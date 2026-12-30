@@ -283,6 +283,26 @@ export async function coverEdges(
   await session.send('Emulation.setSafeAreaInsetsOverride', { insets })
 }
 
+// Has a keyboard on the screen, which leaves the page its height and makes less
+// of it seen, or takes it away where all of the page is seen.
+export async function showKeyboard(
+  page: Page,
+  height: number,
+  offsetTop: number,
+): Promise<void> {
+  await page.evaluate(
+    (seen) => {
+      const viewport = window.visualViewport
+      if (!viewport) throw new Error('The browser has no visual viewport')
+      for (const [name, value] of Object.entries(seen)) {
+        Object.defineProperty(viewport, name, { value, configurable: true })
+      }
+      viewport.dispatchEvent(new Event('resize'))
+    },
+    { height, offsetTop },
+  )
+}
+
 // How much larger than its own size the browser shows the page, with the bars,
 // and how much larger the music or a book's pages are in it.
 export function scales(page: Page): Promise<{ page: number; music: number }> {
@@ -301,12 +321,15 @@ export function places(page: Page): Promise<Record<string, number>> {
   return page.evaluate(() => {
     const found: Record<string, number> = {}
     for (const box of document.querySelectorAll('*')) {
-      const name = box === document.documentElement ? 'page' : box.className
+      const name = box === document.body ? 'page' : box.className
       if (box.scrollLeft !== 0) found[`${name} across`] = box.scrollLeft
       if (box.scrollTop !== 0) found[`${name} down`] = box.scrollTop
     }
-    for (const bar of document.querySelectorAll('.cells, .status')) {
-      found[`the place of ${bar.className}`] = bar.getBoundingClientRect().top
+    const bars =
+      '.cells, .status, .library > header, .popover:popover-open, .song-head, .song-foot'
+    for (const bar of document.querySelectorAll(bars)) {
+      const name = bar.className || bar.localName
+      found[`the place of ${name}`] = bar.getBoundingClientRect().top
     }
     return found
   })

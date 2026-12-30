@@ -41,7 +41,6 @@ import { ImportedChanges } from './ImportedChanges.tsx'
 import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
 import { jumpNotice } from './jumps.ts'
 import { Kit } from './Kit.tsx'
-import { keepOffKeyboard } from './keyboardRoom.ts'
 import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
@@ -354,8 +353,6 @@ export function EditorScreen(props: {
     openNeighbour,
     openHelp: () => document.getElementById('help')?.showPopover(),
   }
-
-  useEffect(keepOffKeyboard, [])
 
   // A kit opens with nothing playing: what is heard would move on from what is
   // being changed, and only a note's kit has the button that stops it.

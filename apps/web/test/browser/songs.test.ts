@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { chromiumOnly, clipboardPermissions } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
-import { swipe } from './phonePage.ts'
+import { moved, places, swipe, swipeToRest } from './phonePage.ts'
 
 const PHONE = { width: 390, height: 844 }
 const COMPUTER = { width: 1280, height: 820 }
@@ -652,6 +652,23 @@ test(
     assert.equal(Math.round((size / before.size) * 100), 150)
     assert.deepEqual(rest, { zoom: 1, across: before.across })
     assert.deepEqual(await tools(page).boundingBox(), bars)
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  'a finger drawn over the bars of a song moves nothing, and one over its words the words alone',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp(PHONE)
+    await paste(page, LONG)
+    const start = await places(page)
+    const swipeUpFrom = (y: number) =>
+      swipeToRest(page, { from: { x: 195, y }, to: { x: 195, y: y - 200 } })
+    await swipeUpFrom(PHONE.height - 20)
+    assert.deepEqual(moved(start, await places(page)), [])
+    await swipeUpFrom(PHONE.height / 2)
+    assert.deepEqual(moved(start, await places(page)), ['song down'])
     assert.deepEqual(errors, [])
   },
 )

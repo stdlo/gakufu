@@ -16,7 +16,8 @@
   min-width: 0;
   overflow: hidden auto;
   overflow-anchor: none;
-  overscroll-behavior: contain;
+  /* Pulled past its end it would take the bars along. */
+  overscroll-behavior: none;
 }
 
 .song-head,
@@ -24,6 +25,8 @@
   position: sticky;
   z-index: 1;
   flex: none;
+  /* A finger drawn over them scrolls a row of tools, and never the sheet. */
+  touch-action: pan-x;
 }
 
 .song-head {
@@ -437,6 +440,7 @@
 .song-text > textarea {
   flex: 1;
   min-height: 0;
+  overscroll-behavior: contain;
   font-family: ui-monospace, monospace;
   line-height: 1.4;
   resize: none;

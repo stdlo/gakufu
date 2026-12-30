@@ -3,10 +3,7 @@
 .editor {
   display: flex;
   flex-direction: column;
-  /* While a phone's keyboard is up, what it leaves of the screen, as
-     `keyboardRoom.ts` says it. */
-  position: relative;
-  top: var(--seen-top, 0);
+  /* While a phone's keyboard is up, what it leaves of the screen. */
   height: var(--seen-height, 100dvh);
 }
 
@@ -340,6 +337,7 @@
 }
 
 .verse-text textarea {
+  overscroll-behavior: contain;
   width: 100%;
   resize: vertical;
   border-color: var(--mode);

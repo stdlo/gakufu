@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { Failure } from './Failure.tsx'
+import { keepOffKeyboard } from './keyboardRoom.ts'
 import { closeOnPressOutside } from './leaving.ts'
 import { LookNotice } from './LookNotice.tsx'
 import { startPlace } from './place.ts'
@@ -33,6 +34,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) watchForUpdates()
 
 closeOnPressOutside()
 followPointer()
+keepOffKeyboard()
 startPlace()
 
 createRoot(root).render(

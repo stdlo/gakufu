@@ -377,6 +377,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### On a phone
 
 - No button is cut by an iPhone's round corners or lies under the bar at its foot, held upright or on its side, and the bars go on to the edge.
+- The library's row stays at the top while the scores scroll under it, no bar moves with a finger, at the end of a page or with the keyboard up, and a field that the keyboard would cover is scrolled into sight.
 - Two fingers make only the music larger, or a book's pages, the original pages, or the words of a song, and the bars stay as they are and where they are.
 - With a finger a score has one bar at the foot of the screen while viewing: back, Play, Fingering, and “This score”, which has Options, Help, and the command list at its foot. A tap on the page puts it away, and one in the middle brings it back.
 - With a finger the note that is tapped is what is changed: “From here” plays from it, and “Change” has fourteen tools for it in the place of the bars, with “+” for all the rest and “Done” to end. One of the fourteen plays from the note, to hear what was changed, and stops. The modes and their bars are for a mouse and a keyboard.

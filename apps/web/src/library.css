@@ -15,6 +15,34 @@
   flex-wrap: wrap;
 }
 
+/* Under a finger it stays where it is, and the scores scroll under it. The
+   ground they go behind is the page's, from side to side of the screen and a
+   little under the row, and is a shadow cut off there, so that it takes no
+   room. A look that prints something on the page's ground prints it on this
+   too. */
+@media screen and (any-pointer: coarse) {
+  .library > header {
+    --over: max(var(--space-24), var(--inset-top));
+    position: sticky;
+    top: var(--over);
+    /* A score's menu goes over it, as the screen may be no higher than that. */
+    z-index: 4;
+    background: var(--desk);
+    box-shadow: 0 0 0 100vmax var(--desk);
+    clip-path: inset(calc(0px - var(--over)) -100vmax -4px);
+  }
+
+  /* What the keyboard goes to is scrolled to under it, not behind it. */
+  body:has(> * > .library:not(.cut-page)) {
+    --row-height: 9rem;
+    scroll-padding-top: var(--row-height);
+  }
+
+  .library .menu [role='menu'] {
+    scroll-margin-top: calc(0px - var(--row-height));
+  }
+}
+
 .library h1 {
   margin-right: var(--space-8);
 }

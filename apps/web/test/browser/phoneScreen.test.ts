@@ -27,6 +27,7 @@ import {
   modeNow,
   press,
   selectedCount,
+  showKeyboard,
   stored,
   swipe,
   swipeToRest,
@@ -219,9 +220,13 @@ test(
     for (let count = 0; count < 9; count += 1) await swipeOn(page, body, DOWN)
     assert.deepEqual(moved(start, await places(page)), [])
     await press(page, 'Close')
-    // The page is longer than the screen, and scrolls again.
+    // The list is longer than the screen, and scrolls again, under the row that
+    // stands over it.
+    const listed = await places(page)
+    await swipeOn(page, '.library > header', UP)
+    assert.deepEqual(moved(listed, await places(page)), [])
     await swipeOn(page, '.library .rows', UP)
-    assert.deepEqual(moved(start, await places(page)), ['page down'])
+    assert.deepEqual(moved(listed, await places(page)), ['page down'])
     assert.deepEqual(errors, [])
   },
 )
@@ -294,32 +299,40 @@ test("the kit and the box for words stay over a phone's keyboard", async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await change(page, 'Word')
-  // A keyboard leaves the page its height and makes less of it seen.
-  const keyboard = (height: number, offsetTop: number) =>
-    page.evaluate(
-      (seen) => {
-        const viewport = window.visualViewport
-        if (!viewport) throw new Error('The browser has no visual viewport')
-        for (const [name, value] of Object.entries(seen)) {
-          Object.defineProperty(viewport, name, { value, configurable: true })
-        }
-        viewport.dispatchEvent(new Event('resize'))
-      },
-      { height, offsetTop },
-    )
   const edgesOf = async (selector: string) => {
     const box = await page.locator(selector).boundingBox()
     assert.ok(box)
     return { top: box.y, bottom: box.y + box.height }
   }
-  await keyboard(460, 30)
+  await showKeyboard(page, 460, 30)
   assert.equal((await edgesOf('.editor')).top, 30)
   assert.equal((await edgesOf('.cells')).bottom, 490)
   const [words, keys] = [await edgesOf('.text-entry'), await edgesOf('.cells')]
   assert.ok(words.bottom <= keys.top)
-  await keyboard(844, 0)
+  await showKeyboard(page, 844, 0)
   assert.equal((await edgesOf('.editor')).top, 0)
   assert.equal((await edgesOf('.cells')).bottom, 844)
+  assert.deepEqual(errors, [])
+})
+
+test("a field that a phone's keyboard would cover is in sight over it, in what is open over the page, and the row at the top stays", async () => {
+  const { page, errors } = await openApp()
+  await press(page, 'Import', 'Paste a tab')
+  const composer = page.getByLabel('Composer')
+  await composer.focus()
+  const covered = await composer.boundingBox()
+  assert.ok(covered && covered.y > 460)
+  const row = page.locator('.library > header')
+  const before = await row.boundingBox()
+  await showKeyboard(page, 460, 0)
+  const field = await composer.boundingBox()
+  assert.ok(field && field.y > 0 && field.y + field.height <= 460)
+  assert.deepEqual(await row.boundingBox(), before)
+  // The next field is over the keyboard too.
+  await page.locator('[name=tab]').focus()
+  await composer.focus()
+  const again = await composer.boundingBox()
+  assert.ok(again && again.y > 0 && again.y + again.height <= 460)
   assert.deepEqual(errors, [])
 })
 

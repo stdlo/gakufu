@@ -88,6 +88,59 @@
   }
 }
 
+/* Where a finger can reach the page, the page itself is as high as what is
+   seen of the screen, less a phone's keyboard, as `keyboardRoom.ts` says it,
+   and never moves: a browser bounces it at its end, and pans it while a
+   keyboard is up. What is longer, as the library is, scrolls in the body. */
+@media screen and (any-pointer: coarse) {
+  :root {
+    --seen-top: 0px;
+    --seen-height: 100dvh;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    position: relative;
+    top: var(--seen-top);
+    height: var(--seen-height);
+    overflow: hidden auto;
+    overscroll-behavior: none;
+  }
+
+  /* A keyboard covers the system's bar at the foot of the screen, and what is
+     open over the page is as high as the keyboard leaves room for: it stands
+     where it stood, or as much higher as it has to. */
+  :root[data-keyboard] {
+    --inset-bottom: 0px;
+    --seen-bottom: calc(var(--seen-top) + var(--seen-height));
+  }
+
+  :root[data-keyboard] .popover {
+    --stands-at: max(
+      var(--seen-top) + 4px,
+      min(var(--opener-bottom, 0px) + 4px, var(--seen-bottom) - 14rem)
+    );
+    top: var(--stands-at);
+    max-height: calc(var(--seen-bottom) - var(--stands-at) - 4px);
+  }
+
+  :root[data-keyboard] .popover[data-over] {
+    top: auto;
+    bottom: calc(100dvh - var(--seen-bottom) + 4px);
+    max-height: calc(var(--seen-height) - 8px);
+  }
+
+  :root[data-keyboard] .palette {
+    top: calc(var(--seen-top) + 8px);
+  }
+
+  :root[data-keyboard] .palette ul {
+    max-height: calc(var(--seen-height) - var(--control) - 3rem);
+  }
+}
+
 @media screen {
   /* A finger needs more room than a mouse. */
   :root[data-pointer='touch'],
@@ -95,12 +148,9 @@
     --control: max(44px, 2.25rem);
   }
 
-  /* The editor is as high as the screen, so the page under it never moves,
-     and nor does the library while something is open over it. A swipe on a
-     popover's heading, which scrolls nothing, would move them. */
-  :root[data-pointer='touch']:has(.editor, .popover:popover-open) {
+  /* The library stays where it is too while something is open over it. */
+  :root[data-pointer='touch']:has(.editor, .popover:popover-open) body {
     overflow: hidden;
-    overscroll-behavior: none;
   }
 
   :where(:root[data-pointer='touch']) {
