@@ -5,7 +5,7 @@
 .update {
   background: var(--paper);
   color: var(--ink);
-  border: 1px solid var(--edge);
+  border: var(--line) solid var(--edge);
   border-radius: var(--round-large);
   --over-shadow: 0 12px 40px var(--shadow-over);
   box-shadow: var(--over-shadow);
@@ -439,7 +439,7 @@ kbd {
 }
 
 .popover-body .choices .tool {
-  border: 1px solid var(--edge);
+  border: var(--line) solid var(--edge);
 }
 
 /* A command that asks: its field, and at the field's foot the button that

@@ -43,6 +43,11 @@
   --shadow-over: transparent;
   /* The heavy line, and the bar that says pressed. */
   --treatise-line: 5px;
+  /* The line under a word that is a button, and under a field. */
+  --treatise-rule: 2px;
+  --sticker-most: 216px;
+  /* The print of the round label, where all of it shows. */
+  --treatise-print: 0.68rem;
 }
 
 /* The page's words alone. A picture of the look in Options has none, and
@@ -79,9 +84,9 @@
   /* A button is a word on a line, and a field a line to write on. */
   [data-look='treatise'] :is(button, .button, .tool) {
     border: none;
-    border-bottom: 2px solid var(--ink);
+    border-bottom: var(--treatise-rule) solid var(--ink);
     background: none;
-    text-transform: lowercase;
+    text-transform: var(--small-case);
     letter-spacing: 0.04em;
   }
 
@@ -96,18 +101,18 @@
 
   /* The keys under the score that have a word on them. */
   [data-look='treatise'] :is(.bar.under, .cells) .tool > span {
-    text-transform: lowercase;
+    text-transform: var(--small-case);
   }
 
   [data-look='treatise'] :is(input, select, textarea):not(.text-entry) {
     border: none;
-    border-bottom: 2px solid var(--ink);
+    border-bottom: var(--treatise-rule) solid var(--ink);
     background: none;
   }
 
   [data-look='treatise'] textarea {
-    border: 1px solid var(--ink);
-    border-bottom-width: 2px;
+    border: var(--line) solid var(--ink);
+    border-bottom-width: var(--treatise-rule);
   }
 
   [data-look='treatise'] :is(input[type='checkbox'], input[type='range']) {
@@ -183,15 +188,15 @@
 
   [data-look='treatise'] .segmented > button,
   [data-look='treatise'] .segmented > label > span {
-    border-bottom: 2px solid var(--ink);
+    border-bottom: var(--treatise-rule) solid var(--ink);
     background: none;
-    text-transform: lowercase;
+    text-transform: var(--small-case);
     letter-spacing: 0.04em;
   }
 
   /* The heavy line under the top of the page. */
   [data-look='treatise'] .bar {
-    border-bottom: 1px solid var(--ink);
+    border-bottom: var(--line) solid var(--ink);
   }
 
   [data-look='treatise'] .bar.top {
@@ -199,7 +204,7 @@
   }
 
   [data-look='treatise'] .cells .tool {
-    border: 1px solid var(--ink);
+    border: var(--line) solid var(--ink);
   }
 
   /* A piano's key is drawn as one, and is no word on a line. */
@@ -306,7 +311,7 @@
     --over-shadow: -6px 0 0 var(--ink), inset 7px 0 0 var(--ink);
     --opens-from-clip: inset(0 100% 0 0);
     border-color: var(--ink);
-    outline: 1px solid var(--ink);
+    outline: var(--line) solid var(--ink);
   }
 
   [data-look='treatise'] .popover-heading h2 {
