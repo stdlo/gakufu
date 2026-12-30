@@ -146,6 +146,31 @@ for (const [name, notes, lines] of [
   })
 }
 
+test('the line at what sounds reaches across both staves of a piano', async () => {
+  const { page, errors } = await openApp()
+  await openPiece(page)
+  await play(page)
+  const { line, staves } = await page.evaluate(() => {
+    const reach = (element: Element) => {
+      const { top, bottom } = element.getBoundingClientRect()
+      return { top, bottom }
+    }
+    const mark = document.querySelector('.playhead')
+    if (!mark) throw new Error('Nothing sounds')
+    return {
+      line: reach(mark),
+      staves: [...document.querySelectorAll('.systems .vf-stave')]
+        .slice(0, 2)
+        .map(reach),
+    }
+  })
+  const [upper, lower] = staves
+  assert.ok(upper && lower && lower.top > upper.bottom)
+  assert.ok(line.top <= upper.top, `${line.top} is under ${upper.top}`)
+  assert.ok(line.bottom >= lower.bottom, `${line.bottom}, ${lower.bottom}`)
+  assert.deepEqual(errors, [])
+})
+
 test('a passage of two lines that fits the screen is brought up as it starts to repeat, and the page then stays', async () => {
   const { page, errors } = await openApp()
   await openPiece(page)
