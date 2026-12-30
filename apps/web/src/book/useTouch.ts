@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from 'react'
 const SWIPE = 40
 const SWIPE_SLANT = 2
 // How long a page is held to be shown the other way, in milliseconds, and how
-// far a finger may slip meanwhile.
+// far a finger may slip meanwhile, and while it presses a button.
 const HOLD = 400
-const SLIP = 10
+export const SLIP = 10
 
 // What a finger or the mouse does on the pages: a tap on either side turns,
 // and one in the middle brings the bars back or puts them away; a finger drawn
@@ -35,6 +35,13 @@ export function useTouch(props: {
     setHeld(false)
   }
   useEffect(() => letGo, [])
+
+  // For a press that is not the page's to answer, as the pencil's is not, nor
+  // that of the hand that rests beside it.
+  function ignore() {
+    letGo()
+    isDone.current = true
+  }
 
   const handlers = {
     onPointerDown(event: React.PointerEvent) {
@@ -89,5 +96,5 @@ export function useTouch(props: {
       else onTurn(third < 1 ? -1 : 1)
     },
   }
-  return { isHeld, handlers }
+  return { isHeld, ignore, handlers }
 }

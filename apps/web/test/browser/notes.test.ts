@@ -1338,6 +1338,7 @@ test('a score read from pages before its unsure measures were kept in it has the
     'books',
     'listed',
     'lists',
+    'marks',
     'noted',
     'pieces',
     'reports',
@@ -1391,7 +1392,7 @@ async function pageWithLibrary(
 }
 
 // What of the library is empty where no book was ever kept.
-const NO_BOOKS = { books: [], bookBytes: [], pieces: [] }
+const NO_BOOKS = { books: [], bookBytes: [], marks: [], pieces: [] }
 
 // What the library holds now, with each page of `sources` as how many bytes
 // it has.

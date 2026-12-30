@@ -60,6 +60,8 @@ export type PagesPiece = {
   // typed for that, if anything was.
   cut?: { title: string; typed?: string }
   book: string
+  // What is written on its pages is not shown.
+  hidesMarks?: boolean
   // Its parts of the book's pages, in order. Without them it is all of the
   // book.
   parts?: Part[]

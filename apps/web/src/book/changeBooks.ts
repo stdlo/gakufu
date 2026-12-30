@@ -17,7 +17,9 @@ import {
 } from '@gakufu/pages'
 import { textThatFits } from '@gakufu/core'
 import {
+  BOOK,
   BOOKS,
+  deleteBook,
   library,
   LISTS,
   newId,
@@ -30,7 +32,6 @@ import {
 import { askToKeep } from '../keeping.ts'
 import type { ScoreList } from '../lists.ts'
 import { deletedNow, storedPiece, type StoredPiece } from '../stored.ts'
-import { BOOK_BYTES, bytesOf } from './bookBytes.ts'
 import { loadPiece } from './books.ts'
 
 // Runs one change in one transaction, and resolves once it is stored. The
@@ -71,10 +72,7 @@ export async function keepBook(book: Book, composer: string): Promise<string> {
 
 // Drops a book that was not kept, and what was taken of it.
 export function dropBook(id: string): Promise<void> {
-  return change([BOOKS, BOOK_BYTES], (transaction) => {
-    transaction.objectStore(BOOKS).delete(id)
-    transaction.objectStore(BOOK_BYTES).delete(bytesOf(id))
-  })
+  return change([...BOOK], (transaction) => deleteBook(transaction, id))
 }
 
 // Changes a book as it is stored then, which another tab may have changed, and
@@ -130,11 +128,11 @@ export async function keepTurned(
   return changed
 }
 
-// Changes what a score that is pages is called, and resolves with it as it is
-// stored then.
-export async function rename(
+// Changes what a score that is pages is called, or whether it shows what is
+// written on them, and resolves with it as it is stored then.
+export async function changePiece(
   id: string,
-  named: Partial<Pick<PagesPiece, 'title' | 'composer'>>,
+  how: Partial<Pick<PagesPiece, 'title' | 'composer' | 'hidesMarks'>>,
 ): Promise<StoredPiece | undefined> {
   let changed: StoredPiece | undefined
   await change([...PIECE], (transaction) => {
@@ -143,7 +141,7 @@ export async function rename(
       .get(id)
     read.onsuccess = () => {
       if (!read.result || read.result.deleted !== undefined) return
-      const piece = { ...read.result.piece, ...named }
+      const piece = { ...read.result.piece, ...how }
       changed = storedPiece(piece, read.result.pages)
       putRecord(transaction, changed)
     }
@@ -311,6 +309,8 @@ export async function keepPieces(
         const given = textThatFits('title', titleIn(name, names[index] ?? ''))
         const ofPiece = parts[index] ?? []
         const piece: PagesPiece = {
+          // What else was set for the score stays.
+          ...record?.piece,
           id: score,
           title: titleKept(given, typed, record?.piece),
           composer: record?.piece.composer ?? whole?.composer ?? '',

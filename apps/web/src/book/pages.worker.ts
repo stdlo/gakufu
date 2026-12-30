@@ -5,7 +5,12 @@
 // it is gone.
 
 import {
+  curveThrough,
+  framedAround,
+  INK_COLOURS,
   partsOf,
+  placesOn,
+  pointsOf,
   screensFor,
   shownOf,
   type Book,
@@ -13,6 +18,8 @@ import {
   type Box,
   type PagesPiece,
   type Part,
+  type Stroke,
+  type Writing,
 } from '@gakufu/pages'
 import {
   cleanedPage,
@@ -22,7 +29,12 @@ import {
 } from '@gakufu/pages/clean'
 import { pngOf } from '@gakufu/pages/files'
 import { inkOf, lightOf, printedPage } from '@gakufu/pages/lines'
-import { pdfOf, type PdfPage, type PdfPicture } from '@gakufu/pages/pdf'
+import {
+  pdfOf,
+  type PdfLine,
+  type PdfPage,
+  type PdfPicture,
+} from '@gakufu/pages/pdf'
 import { isPdf } from '@gakufu/reader'
 import {
   contextOf,
@@ -59,7 +71,14 @@ export type Ask =
   | { kind: 'draw'; book: BookKey; drawing: Drawing }
   // The same as a file, with the words the page holds as text.
   | { kind: 'picture'; book: BookKey; drawing: Drawing }
-  | { kind: 'export'; book: Book; piece: PagesPiece }
+  // Makes a PDF of a piece, with what is written on its pages where that is
+  // given.
+  | {
+      kind: 'export'
+      book: Book
+      piece: PagesPiece
+      strokes?: Writing['strokes']
+    }
 
 export type Answer =
   | { kind: 'stored'; from: Book['from']; original: number; pages: number }
@@ -320,17 +339,52 @@ async function storedPdf(book: Book): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await all.arrayBuffer())
 }
 
+// What is written on a page, as lines on a sheet that has some of the page at
+// a place on it.
+function linesOn(
+  sheet: { left: number; top: number; width: number },
+  page: BookPage,
+  box: Box,
+  strokes: readonly Stroke[],
+): PdfLine[] {
+  const places = placesOn(page, page.asItWas === true)
+  const scale = sheet.width / (box.right - box.left)
+  const across = (x: number) => sheet.left + (x - box.left) * scale
+  const down = (y: number) => sheet.top + (y - box.top) * scale
+  const within = {
+    left: sheet.left,
+    top: sheet.top,
+    right: across(box.right),
+    bottom: down(box.bottom),
+  }
+  return strokes.flatMap((stroke) => {
+    const curve = curveThrough(
+      pointsOf(stroke, places).map(({ x, y }) => ({
+        x: across(x),
+        y: down(y),
+      })),
+    )
+    const colour = INK_COLOURS[stroke.ink].light
+    const width = stroke.width * places.width * scale
+    return curve ? [{ curve, width, colour, within }] : []
+  })
+}
+
 // A piece as a PDF: what it came as where that is just what is shown, and
 // otherwise its parts as they are shown, under each other on pages of one size.
 async function exported(
   book: Book,
   piece: PagesPiece,
+  strokes: Writing['strokes'] | undefined,
   base: string,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  if (await isAsItCame(book, piece, base)) return storedPdf(book)
+  if (!strokes && (await isAsItCame(book, piece, base))) return storedPdf(book)
   const shown = partsOf(piece, book).flatMap((part: Part) => {
     const page = book.pages[part.page]
-    return page ? [{ page, box: shownOf(part, page) }] : []
+    if (!page) return []
+    const written = strokes?.get(page.number) ?? []
+    const around = framedAround(page, written)
+    return [{ page: around, box: shownOf(part, around), written }]
   })
   const highs = shown.map(
     ({ box }) => (box.bottom - box.top) / (box.right - box.left),
@@ -345,10 +399,11 @@ async function exported(
   const pages: PdfPage[] = []
   for (const screen of screensFor(highs, sheet)) {
     const pictures: PdfPage['pictures'] = []
+    const lines: PdfPage['lines'] = []
     for (const { part, left, top, width, height } of screen) {
       const one = shown[part]
       if (!one) continue
-      const { page, box } = one
+      const { page, box, written } = one
       const [wide, high] = [box.right - box.left, box.bottom - box.top]
       const scale = Math.min(1, Math.sqrt(MOST_PIXELS / (wide * high)))
       const context = await drawn(
@@ -364,8 +419,9 @@ async function exported(
       )
       const picture = await forPdf(context)
       pictures.push({ picture, left, top, width, height })
+      lines.push(...linesOn({ left, top, width }, page, box, written))
     }
-    pages.push({ ...sheet, pictures })
+    pages.push({ ...sheet, pictures, lines })
   }
   return pdfOf(piece.title, pages)
 }
@@ -391,7 +447,7 @@ async function answerTo(ask: Ask, base: string): Promise<Answer> {
     case 'export':
       return {
         kind: 'exported',
-        pdf: await exported(ask.book, ask.piece, base),
+        pdf: await exported(ask.book, ask.piece, ask.strokes, base),
       }
   }
 }

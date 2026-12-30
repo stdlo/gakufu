@@ -15,8 +15,8 @@ export const PDF_PIECE = 1024 * 1024
 export type Kind = 'pdf' | 'photo' | 'cleaned'
 type Stored = { type: string; bytes: ArrayBuffer }
 
-// Every key of one book.
-export function bytesOf(book: string): IDBKeyRange {
+// Every key of what is stored under one book's id, its bytes and its marks.
+export function keysOf(book: string): IDBKeyRange {
   return IDBKeyRange.bound([book], [book, []])
 }
 
