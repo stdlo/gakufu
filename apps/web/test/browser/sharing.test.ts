@@ -246,7 +246,7 @@ test('a link that was cut short says so in the library, which still works', asyn
   await openSample(page, 'Ode to Joy')
 
   // The same, pasted over the address of an open score.
-  await page.goto(link.replace('/1/', '/2/'))
+  await page.goto(link.replace('/1/', '/3/'))
   await page
     .getByRole('alert')
     .getByText('The link is from a newer Gakufu')

@@ -1,4 +1,4 @@
-import { isScoreLink, LinkError, type ImportReport } from '@gakufu/core'
+import { isSharedLink, LinkError, type ImportReport } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
 import { useEffect, useState } from 'react'
 import { bookAt } from './book/address.ts'
@@ -36,7 +36,7 @@ function scoreAddress(): string | undefined {
   const { hash } = location
   const isOfLibrary =
     hash.startsWith(IN_LIBRARY) || listedAt(hash)?.score !== undefined
-  return isOfLibrary || isScoreLink(hash) ? hash : undefined
+  return isOfLibrary || isSharedLink(hash) ? hash : undefined
 }
 
 // The list whose own page the address's fragment names.
@@ -283,7 +283,7 @@ export function App() {
       }
     }
 
-    if (isScoreLink(address)) void openFromLink(address)
+    if (isSharedLink(address)) void openFromLink(address)
     else void openStored(address)
     return () => {
       closing.abort()
