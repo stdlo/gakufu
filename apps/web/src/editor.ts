@@ -25,6 +25,7 @@ import {
   type Instrument,
   type MeasureRef,
   type Note,
+  type Passage,
   type Pitch,
   type Score,
 } from '@gakufu/core'
@@ -133,6 +134,9 @@ export type Editor = Snapshot & {
   // The thing to check that was last gone to, by its key. It is the one
   // being checked for as long as the selection stays in its measures.
   checking: string | undefined
+  // What plays round and round while it does. It is no part of the score, and
+  // undo leaves it be.
+  passage?: Passage | undefined
   past: Snapshot[]
   future: Snapshot[]
 }

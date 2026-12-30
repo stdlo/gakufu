@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { KEEP_FIRST, refuse, VIEW, VIEW_ONLY, type Editor } from './editor.ts'
+import { withPassageKept } from './passage.ts'
 import { inWords } from './pointer.ts'
 import { overText } from './verseText.ts'
 
@@ -86,7 +87,11 @@ export function update(change: (editor: Editor) => Editor): void {
   )
   const wouldEdit =
     next.mode.name !== 'view' || next.notice === inWords(VIEW_ONLY)
-  setEditor(unkept && wouldEdit ? refuse(editor, KEEP_FIRST) : next)
+  setEditor(
+    unkept && wouldEdit
+      ? refuse(editor, KEEP_FIRST)
+      : withPassageKept(editor, next),
+  )
 }
 
 export function onChange(listener: () => void): () => void {
