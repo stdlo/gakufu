@@ -7,7 +7,7 @@ import { keepPlace, leftAt } from '../places.ts'
 import { turnedBack, turnedOn } from '../turning.ts'
 
 // The lines of the sheet, and what stands between them.
-const LINES = '.page > section > *, .page > section > details > *'
+const LINES = '.sections > section > *, .sections > section > details > *'
 
 type Place = { element: Element; top: number }
 

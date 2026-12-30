@@ -139,6 +139,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'While they are away, a tap on a side turns, and one in the middle brings them back.',
     'In a list a song stands among the scores, and a turn past its end goes on to the next.',
     '“This song” has “Share a link” and “Save a copy”, and under Export a ChordPro file for other apps.',
+    '“PDF”, under Export too, prints a song in one column or two.',
   ],
   playIn: [
     'A MIDI instrument needs Web MIDI: Chrome, Edge, or Firefox on a computer. Safari has none.',

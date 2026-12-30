@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { loadSongs } from '../lazy.ts'
 import { KeptMark } from '../Place.tsx'
 import { PlainRow, useRowActions, type RowProps } from '../PlainRow.tsx'
+import { printWhenOpen } from '../print.ts'
 import { SharedNote } from '../SharedNote.tsx'
 import type { SharedAs } from '../sharing.ts'
 import { SONG_ACTIONS, type SongAction } from './songActions.ts'
@@ -37,6 +38,7 @@ export function SongRow(props: RowProps) {
   const [told, setTold] = useState<Told[]>([])
 
   async function give({ does }: SongAction) {
+    if (does === 'print') return printWhenOpen(id)
     const { songs, song } = await (reading.current ?? read(id))
     if (does === 'saveCopy') songs.saveSongCopy(song)
     else if (does === 'saveChordPro') setTold(songs.saveChordPro(song))

@@ -34,6 +34,7 @@ export function useSongKeys(on: {
   // Leaves the text, or else the reading view.
   leave: () => void
   saveCopy: () => void
+  print: () => void
   openCommands: () => void
   openLine: () => void
   openHelp: () => void
@@ -43,6 +44,8 @@ export function useSongKeys(on: {
     switch (key.toLowerCase()) {
       case 'k':
         return on.openCommands
+      case 'p':
+        return on.print
       case 'z':
         return shiftKey ? on.redo : on.undo
       default:

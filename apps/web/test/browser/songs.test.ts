@@ -644,3 +644,38 @@ test('“Open a file” takes words with chords from an older program and names 
   }
   assert.deepEqual(errors, [])
 })
+
+test('on paper a song has no control, black letters on white, and as many columns as chosen, with no section broken between them', async () => {
+  const { page, errors } = await openApp()
+  await paste(page, LONG)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('two columns')
+  await page.keyboard.press('Enter')
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark' })
+  const printed = await sheet(page).evaluate((page) => {
+    const sections = [...page.querySelectorAll('section')]
+    return {
+      controls: [
+        ...document.querySelectorAll('.bar, .list-bar, .popover, input, a'),
+      ].filter((control) => control.checkVisibility()).length,
+      ink: getComputedStyle(page).color,
+      chord: getComputedStyle(page.querySelector('section .chord') ?? page)
+        .color,
+      columns: new Set(
+        sections.map((section) =>
+          Math.round(section.getBoundingClientRect().left),
+        ),
+      ).size,
+      broken: sections.filter((section) => section.getClientRects().length > 1)
+        .length,
+    }
+  })
+  assert.deepEqual(printed, {
+    controls: 0,
+    ink: 'rgb(0, 0, 0)',
+    chord: 'rgb(0, 0, 0)',
+    columns: 2,
+    broken: 0,
+  })
+  assert.deepEqual(errors, [])
+})

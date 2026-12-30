@@ -18,6 +18,7 @@ import { ListBar, type ReadIn } from '../ListBar.tsx'
 import { listAddress } from '../lists.ts'
 import { Options } from '../Options.tsx'
 import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
+import { takePrintRequest, usePrint } from '../print.ts'
 import { useScoreDress, useSettings } from '../settings.ts'
 import { SharedNote } from '../SharedNote.tsx'
 import type { SharedAs } from '../sharing.ts'
@@ -90,13 +91,14 @@ export function SongScreen(props: {
   const [left, setLeft] = useState<{ about: string; told: Told[] }>()
   const [saidOnce, setSaidOnce] = useState<string[]>([])
   const sheet = useRef<HTMLDivElement>(null)
-  const { songSize, songShapes } = useSettings()
+  const { songSize, songShapes, songColumns } = useSettings()
   const dress = useScoreDress()
   const isByTouch = usePointer() === 'touch'
   // On a phone or a tablet the words are as large as for reading all the time,
   // so that the bars come and go with no word moved.
   const [isAlwaysLarge] = useState(isHandheld)
   const isUnsaved = useUnsaved()
+  const print = usePrint(setNotice)
   useSteadyPlace(sheet, list && song.id)
 
   useEffect(() => {
@@ -104,6 +106,10 @@ export function SongScreen(props: {
   }, [song.title])
   useEffect(() => keepAwake(), [])
   useEffect(() => hush, [])
+  // A song opened by the library's “Export PDF” is printed at once.
+  useEffect(() => {
+    if (takePrintRequest(song.id)) print()
+  }, [song.id, print])
 
   function edit(how: (editing: SongEditing) => SongEditing): boolean {
     setSharedAs(undefined)
@@ -177,7 +183,8 @@ export function SongScreen(props: {
     document.getElementById(THIS_SONG)?.hidePopover()
     setNotice(undefined)
     setSharedAs(undefined)
-    if (does === 'saveCopy') saveSongCopy(song)
+    if (does === 'print') print()
+    else if (does === 'saveCopy') saveSongCopy(song)
     else if (does === 'shareLink') void shareSong(song).then(setSharedAs)
     else {
       const told = saveChordPro(song)
@@ -233,6 +240,7 @@ export function SongScreen(props: {
       else setReading(false)
     },
     saveCopy: () => saveSongCopy(song),
+    print,
     openCommands: () => setTyping('commands'),
   })
 
@@ -277,6 +285,7 @@ export function SongScreen(props: {
           ref={sheet}
           data-reading={isReading || undefined}
           data-large={isReading || isAlwaysLarge || undefined}
+          data-columns={songColumns}
           style={size}
           onClick={onTap}
           {...(isReading && swipe)}

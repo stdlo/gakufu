@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { OpenKeptMark } from '../OpenKeptMark.tsx'
 import { Opener, Popover } from '../Popover.tsx'
 import { usePointer } from '../pointer.ts'
+import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
 import { commonStrums } from './commonStrums.ts'
 import { SONG_ACTIONS, type SongAction } from './songActions.ts'
 import { TEMPO, type Changed } from './songLine.ts'
@@ -195,8 +196,9 @@ function StrumPatterns({ song, onChange }: { song: Song; onChange: Change }) {
   )
 }
 
-// The files for other programs.
+// The files for other programs, and paper, with how many columns that has.
 function Export(props: { onDo: (action: SongAction) => void }) {
+  const { songColumns } = useSettings()
   return (
     <details>
       <summary>Export</summary>
@@ -211,6 +213,20 @@ function Export(props: { onDo: (action: SongAction) => void }) {
             {action.format}
           </button>
         ))}
+      </div>
+      <div className="field columns-on-paper">
+        <span id="song-columns">Columns on paper</span>
+        <div className="segmented" role="group" aria-labelledby="song-columns">
+          {CHOICES.songColumns.map((columns) => (
+            <button
+              key={columns}
+              aria-pressed={columns === songColumns}
+              onClick={() => chooseSetting('songColumns', columns)}
+            >
+              {columns}
+            </button>
+          ))}
+        </div>
       </div>
     </details>
   )

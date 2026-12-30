@@ -113,6 +113,12 @@ export function songCommands(on: {
       keys: action.keys,
       run: () => on.give(action),
     })),
+    ...CHOICES.songColumns.map((columns) => ({
+      title: columns === '1' ? 'One column on paper' : 'Two columns on paper',
+      words: 'print pdf',
+      keys: [],
+      run: () => chooseSetting('songColumns', columns),
+    })),
     {
       title: 'Type a command',
       words: 'line',
