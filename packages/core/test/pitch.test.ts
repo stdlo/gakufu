@@ -134,6 +134,18 @@ test('a chord symbol moves its root and its bass, and keeps the rest', () => {
   assert.equal(transposeChordSymbol('CmMaj7', majorSecond), 'DmMaj7')
 })
 
+test('a chord symbol moved into a key is spelled as that key has it', () => {
+  const minorThird = { steps: 2, semitones: 3 }
+  const bFlatMajor: KeySignature = { fifths: -2, mode: 'major' }
+  const moved = (symbol: string) =>
+    transposeChordSymbol(symbol, minorThird, bFlatMajor)
+  assert.equal(moved('F#m7/C#'), 'Am7/E')
+  assert.equal(moved('C/E'), 'Eb/G')
+  // A chord of another key would have a double flat.
+  assert.equal(moved('Gb'), 'A')
+  assert.equal(moved('N.C.'), 'N.C.')
+})
+
 test('text that names no chord is not transposed', () => {
   const majorSecond = { steps: 1, semitones: 2 }
   assert.equal(transposeChordSymbol('N.C.', majorSecond), 'N.C.')
