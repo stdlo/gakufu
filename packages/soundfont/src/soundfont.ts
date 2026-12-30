@@ -6,12 +6,18 @@ import { DAMAGED, IN_A_CHIP, SoundfontError } from './error.ts'
 import { layersOf, type Layer } from './layers.ts'
 import { readRecords, type Records, type SampleRecord } from './records.ts'
 import { bytesOf, chunksIn, nameIn, textAt, type Chunk } from './riff.ts'
+import { vorbisIn } from './vorbis.ts'
 
 const NOT_ONE = 'This is no soundfont. Choose an .sf2 or .sf3 file.'
 const TOO_MANY = 'This soundfont has too many sounds. Choose another.'
+const TOO_LONG = 'A recording in that .sf3 is too long. Choose another.'
 
 // The most sounds that are listed. A large soundfont has some three hundred.
 const MOST_SOUNDS = 4000
+// The most frames that a compressed recording may unpack to, which is some six
+// minutes. The longest in a large soundfont lasts 15 seconds, and one of short
+// blocks can be taken for nine times what it is.
+const MOST_UNPACKED = 16_000_000
 
 export type Soundfont = {
   // Two copies of one file have the same, whatever each is called.
@@ -134,19 +140,16 @@ export async function readFrames(
 }
 
 // A compressed recording, as the file has it: a whole Ogg Vorbis file, which
-// the browser decodes.
+// the browser decodes, all of it, however little of it a sound plays.
 export async function readCompressed(
   { file, samples }: Soundfont,
   sample: SampleRecord,
 ): Promise<{ bytes: ArrayBuffer; rate: number }> {
   const { from, to } = rangeOf(samples, sample.from, sample.to)
+  // None is packed to more than a byte a frame.
+  if (to - from > MOST_UNPACKED) throw new SoundfontError(TOO_LONG)
   const view = await bytesOf(file, from, to)
-  // Its first page, of 28 bytes and a header, says how many samples a second
-  // it was packed at, which need not be what the soundfont says.
-  const isVorbis =
-    view.byteLength > 44 &&
-    textAt(view, 0, 4) === 'OggS' &&
-    textAt(view, 29, 6) === 'vorbis'
-  if (!isVorbis) throw new SoundfontError(DAMAGED)
-  return { bytes: view.buffer, rate: view.getUint32(40, true) }
+  const { rate, mostFrames } = vorbisIn(view)
+  if (mostFrames > MOST_UNPACKED) throw new SoundfontError(TOO_LONG)
+  return { bytes: view.buffer, rate }
 }

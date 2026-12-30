@@ -72,6 +72,28 @@ function withInTables(
   return whole
 }
 
+// An Ogg Vorbis file with the first header there is, and so many empty packets
+// after it, each of a block of 2048 frames.
+function vorbis(packets: number): Uint8Array {
+  const page = (isFirst: boolean, sizes: number[], data: number[]) => [
+    ...new TextEncoder().encode('OggS'),
+    ...[0, isFirst ? 2 : 0, ...Array<number>(20).fill(0), sizes.length],
+    ...sizes,
+    ...data,
+  ]
+  const header = new Uint8Array(30)
+  header.set([1, ...new TextEncoder().encode('vorbis')])
+  header[11] = 1
+  new DataView(header.buffer).setUint32(12, 44100, true)
+  header[28] = 0xb8
+  header[29] = 1
+  const pages = [page(true, [header.length], [...header])]
+  for (let left = packets; left > 0; left -= 255) {
+    pages.push(page(false, Array<number>(Math.min(left, 255)).fill(0), []))
+  }
+  return Uint8Array.from(pages.flat())
+}
+
 async function layersIn(written: WrittenSoundfont): Promise<Layer[]> {
   const font = await openBytes(soundfontBytes(written))
   const [sound] = font.presets
@@ -510,6 +532,26 @@ describe('a file is refused in words', () => {
       openBytes(withInTables(soundfontBytes(withOne({})), ...many)),
       DAMAGED,
     )
+  })
+
+  test('when a compressed recording would unpack to more than minutes, however few its bytes are', async () => {
+    const opened = async (data: Uint8Array) => {
+      const font = await openBytes(
+        soundfontBytes(withOne({ samples: [{ data }] })),
+      )
+      const [sample] = font.records.samples
+      assert.ok(sample)
+      return readCompressed(font, sample)
+    }
+    assert.equal((await opened(vorbis(10))).rate, 44100)
+    // An hour of silence, at 1024 frames a packet.
+    await refused(
+      opened(vorbis(155_000)),
+      'A recording in that .sf3 is too long. Choose another.',
+    )
+    // Music after what the first pages own up to.
+    const hidden = Uint8Array.from([...vorbis(10), 0, ...vorbis(10)])
+    await refused(opened(hidden), DAMAGED)
   })
 
   test('when a compressed recording is no Ogg Vorbis', async () => {

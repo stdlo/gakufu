@@ -109,19 +109,24 @@ function lasting(
   return frames
 }
 
-// Reads a recording, its samples added up where it has several.
+// Reads a recording, its samples added up where it has several. They are read
+// one after another, since each takes memory of its own until it is added.
 async function bufferOf(
   font: Soundfont,
   { samples, frames, round }: Recording,
 ): Promise<AudioBuffer> {
-  const read = await Promise.all(
-    samples.map((sample) =>
-      sample.isCompressed
-        ? decoded(font, sample)
-        : readFrames(font, sample, frames),
-    ),
-  )
-  const whole = Math.max(...read.map(({ length }) => length))
+  const sum = new Float32Array(frames)
+  let whole = 0
+  for (const sample of samples) {
+    const read = sample.isCompressed
+      ? await decoded(font, sample)
+      : await readFrames(font, sample, frames)
+    whole = Math.max(whole, read.length)
+    const heard = lasting(read, frames, round)
+    for (let frame = 0; frame < frames; frame += 1) {
+      sum[frame] = (sum[frame] ?? 0) + (heard[frame] ?? 0)
+    }
+  }
   const length = Math.max(1, round ? frames : Math.min(whole, frames))
   const buffer = new AudioBuffer({
     length,
@@ -130,14 +135,10 @@ async function bufferOf(
       Math.max(LEAST_RATE, samples[0]?.rate ?? LEAST_RATE),
     ),
   })
-  const sum = buffer.getChannelData(0)
-  for (const sample of read) {
-    const heard = lasting(sample, length, round)
-    for (let frame = 0; frame < length; frame += 1) {
-      sum[frame] = (sum[frame] ?? 0) + (heard[frame] ?? 0)
-    }
+  buffer.copyToChannel(sum.subarray(0, length), 0)
+  if (length < whole && !round) {
+    fadeEnd(buffer.getChannelData(0), buffer.sampleRate)
   }
-  if (length < whole && !round) fadeEnd(sum, buffer.sampleRate)
   return buffer
 }
 

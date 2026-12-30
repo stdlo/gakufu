@@ -440,9 +440,12 @@ test('only what the notes to be played need is read of a soundfont, and let go o
 test('a sound too large for a phone, one the browser cannot decode, and one of too many recordings at once are refused in words', async () => {
   const { page } = await openPage()
   const refusals = await page.evaluate(async () => {
-    // What a compressed recording starts with, and nothing after it.
+    // What a compressed recording starts with, in one page of one packet, and
+    // nothing after it.
     const data = new Uint8Array(100)
     data.set(new TextEncoder().encode('OggS'))
+    data[5] = 2
+    data.set([1, 72], 26)
     data.set(new TextEncoder().encode('vorbis'), 29)
     new DataView(data.buffer).setUint32(40, 44100, true)
     const loop = { from: 0, to: 50_000_001 }
