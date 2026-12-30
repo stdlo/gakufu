@@ -13,6 +13,7 @@ import {
 } from '@gakufu/core'
 import type { Page } from 'playwright'
 import { accompaniment } from '../../../../packages/core/test/accompaniment.ts'
+import { pageXml } from '../../../../packages/core/test/pageAsRead.ts'
 import type { Command, Place } from '../../src/command.ts'
 import { COMMANDS } from '../../src/commands.ts'
 import { MODE_WORD, type ModeName } from '../../src/editor.ts'
@@ -1098,6 +1099,47 @@ test('the import report is a way in to the list, and a press on a line goes to i
   )
   await page.keyboard.press('u')
   assert.deepEqual(await checkLines(page), FOUR_LINES)
+  assert.deepEqual(errors, [])
+})
+
+test('groups with no figure and a time signature read wrong are each put right with one press in the list', async () => {
+  const { page, errors } = await openApp()
+  const sixes = { right: '(ssssss) q h', left: 'w' }
+  const three = { right: 'qqq', left: 'h.' }
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Exercises.musicxml',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(
+      pageXml(
+        { time: '4/4', right: 'w', left: 'w' },
+        sixes,
+        sixes,
+        { ...three, time: '2/4' },
+        three,
+        three,
+      ),
+    ),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  for (const key of ['!', 'e']) await page.keyboard.press(key)
+  const wrongTime =
+    'Measures 4 to 6: all hold 3 beats where the time signature says 2/4.'
+  assert.deepEqual(await checkLines(page), [
+    'Measures 2 to 3, right hand: 4.5 beats where the time signature wants 4.',
+    wrongTime,
+  ])
+  const list = page.getByLabel('To check')
+  await list.getByRole('button', { name: /Measures 2 to 3/ }).click()
+  await list.getByRole('button', { name: 'Six to a beat' }).click()
+  assert.deepEqual(await checkLines(page), [wrongTime])
+  const tags = page.locator('.overlay .check-tag')
+  assert.deepEqual([...new Set(await tags.allTextContents())], ['time'])
+  await list.getByRole('button', { name: /Measures 4 to 6/ }).click()
+  await list.getByRole('button', { name: 'Make it 3/4' }).click()
+  await list.getByText('Nothing left to check.').waitFor()
+  assert.equal(await tags.count(), 0)
+  await page.keyboard.press('u')
+  assert.deepEqual(await checkLines(page), [wrongTime])
   assert.deepEqual(errors, [])
 })
 

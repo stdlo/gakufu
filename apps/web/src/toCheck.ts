@@ -1,42 +1,35 @@
 // Everything in a score that may be wrong and wants a look, as one list in
-// the order of the music: measures that don't add up, notes an import or a
-// take was unsure of, a measure an import added as a guess, notes the
-// instrument cannot play, and a jump that cannot be followed.
+// the order of the music: a time signature read wrong, measures that don't add
+// up, notes an import or a take was unsure of, a measure an import added as a
+// guess, notes the instrument cannot play, and a jump that cannot be followed.
 
 import {
   beatOf,
-  dropStalePasses,
   durationTicks,
-  jumpProblem,
-  measureFullness,
   measureMetaAt,
   measureNumbers,
   measureTicks,
   pickupAfter,
-  staffMeasureAt,
-  tabPositions,
   unsureFrom,
-  voiceTicks,
   type MeasureRef,
-  type Part,
+  type MisreadTime,
   type Pass,
   type Score,
   type StaffMeasure,
   type TimeSignature,
+  type UnsaidGroups,
 } from '@gakufu/core'
-import { recorderNote } from '@gakufu/theory'
+import {
+  brokenJump,
+  workedOutAt,
+  wrongLength,
+  type BrokenJump,
+  type Finding,
+  type FindingKind,
+} from './findings.ts'
+import { rhythmOf, type Rhythm } from './rhythm.ts'
 
-export type CheckKind =
-  | 'short'
-  | 'long'
-  | 'page'
-  | 'take'
-  | 'guess'
-  | 'unsure'
-  | 'low'
-  | 'high'
-  | 'unplayable'
-  | 'jump'
+export type CheckKind = FindingKind | 'time'
 
 export type Check = {
   // The same for as long as the same thing is to check in the same place.
@@ -54,19 +47,11 @@ export type Check = {
   // For measures that are all as long as one another: the time signature
   // their notes add up to, when there is one.
   time?: TimeSignature
-}
-
-// One thing found in one staff's measure.
-type Finding = {
-  kind: CheckKind
-  // What it is known by where it is passed, and told from another by.
-  words: string
-  // What findings are one line under: every staff and measure in a row
-  // that has the same.
-  group: string
-  // The notes it is about, for a finding that counts them.
-  count: number
-  ticks?: number
+  // For measures that are too long only because the page has groups with no
+  // figure over them: how many notes those have.
+  groups?: UnsaidGroups
+  // For measures that agree on another time signature than the one read.
+  misread?: MisreadTime
 }
 
 const UNSURE_KINDS: CheckKind[] = ['page', 'take', 'guess', 'unsure']
@@ -76,102 +61,11 @@ export function isUnsureKind(kind: CheckKind): boolean {
   return UNSURE_KINDS.includes(kind)
 }
 
-function lengthFinding(score: Score, at: MeasureRef): Finding[] {
-  const fullness = measureFullness(score, at)
-  if (!fullness) return []
-  // Too long is said of the longest voice, and too short of the first,
-  // since a voice after it may end early.
-  const lengths = staffMeasureAt(score, at).voices.map(voiceTicks)
-  const ticks = fullness === 'over' ? Math.max(...lengths) : (lengths[0] ?? 0)
-  const whole = measureTicks(measureMetaAt(score, at.measure).time)
-  const kind = fullness === 'over' ? 'long' : 'short'
-  const words = `${kind} ${ticks} of ${whole}`
-  return [{ kind, words, group: words, count: 0, ticks }]
-}
-
 function unsureFinding(measure: StaffMeasure): Finding[] {
   const from = unsureFrom(measure)
   if (!from) return []
   const kind = from === 'unknown' ? 'unsure' : from
   return [{ kind, words: kind, group: kind, count: 0 }]
-}
-
-// How many of a measure's notes its instrument cannot play, and whether
-// they are all too low for it or all too high.
-function rangeFinding(
-  part: Part,
-  measure: StaffMeasure,
-  at: number,
-): Finding[] {
-  const events = measure.voices.flatMap((voice) =>
-    voice.events.map(({ notes }) => notes),
-  )
-  const { recorder, tuning } = part
-  let low = 0
-  let high = 0
-  let other = 0
-  if (recorder) {
-    for (const note of events.flat()) {
-      const { problem } = recorderNote(note, recorder)
-      if (problem === 'too low') low += 1
-      else if (problem === 'too high') high += 1
-      else if (problem) other += 1
-    }
-  } else if (tuning) {
-    other = events
-      .flatMap((notes) => tabPositions(notes, tuning, part.capo))
-      .filter((place) => place === undefined).length
-  }
-  const count = low + high + other
-  if (count === 0) return []
-  const kind =
-    count === low ? 'low' : count === high ? 'high' : ('unplayable' as const)
-  return [{ kind, words: `${kind} ${count}`, group: `${kind} ${at}`, count }]
-}
-
-// Whether the instrument of each of these measures can play all its notes.
-export function isInRange(score: Score, measures: MeasureRef[]): boolean {
-  return measures.every((at) => {
-    const part = score.parts[at.part]
-    const measure = part?.staves[at.staff]?.measures[at.measure]
-    return (
-      !part || !measure || rangeFinding(part, measure, at.part).length === 0
-    )
-  })
-}
-
-// Where a score's jump is and why it cannot be followed, when that is so. A
-// To Coda, a sign, or a Fine can be what is wrong with no jump in the score.
-function brokenJump(
-  score: Score,
-): { measure: number; why: string } | undefined {
-  const why = jumpProblem(score.measures)
-  if (!why) return undefined
-  const jump = score.measures.findIndex((meta) => meta.jump !== undefined)
-  const sign = score.measures.findIndex(
-    ({ toCoda, segno, coda, fine }) => toCoda ?? segno ?? coda ?? fine,
-  )
-  return { measure: jump === -1 ? sign : jump, why }
-}
-
-// Everything the notes of a staff's measure give to check, passed or not.
-function workedOutAt(
-  score: Score,
-  at: MeasureRef,
-  jump: ReturnType<typeof brokenJump>,
-): Finding[] {
-  const part = score.parts[at.part]
-  const measure = part?.staves[at.staff]?.measures[at.measure]
-  if (!part || !measure) return []
-  const jumps: Finding[] =
-    jump?.measure === at.measure
-      ? [{ kind: 'jump', words: `jump ${jump.why}`, group: 'jump', count: 0 }]
-      : []
-  return [
-    ...lengthFinding(score, at),
-    ...rangeFinding(part, measure, at.part),
-    ...jumps,
-  ]
 }
 
 // What was last found in a staff's measure, and what besides the measure
@@ -182,21 +76,28 @@ const lastFound = new WeakMap<
   { decidedBy: unknown[]; findings: Finding[] }
 >()
 
+// What more than a staff's measure itself decides what is to check in it.
+type Around = { jump: BrokenJump | undefined; rhythm: Rhythm }
+
 // What is left to check in a staff's measure.
 function findingsAt(
   score: Score,
   at: MeasureRef,
-  jump: ReturnType<typeof brokenJump>,
+  { jump, rhythm }: Around,
 ): Finding[] {
   const part = score.parts[at.part]
   const measure = part?.staves[at.staff]?.measures[at.measure]
   if (!part || !measure) return []
-  // The time and the pickups a measure's length is held to, what its
-  // instrument can play, the part a finding is grouped under, and a jump
-  // from the measure that cannot be followed.
+  const groups = rhythm.groups.get(at.measure)
+  const isMisread = rhythm.isMisread(at)
+  // The time and the pickups a measure's length is held to, what was misread
+  // in it, what its instrument can play, the part a finding is grouped under,
+  // and a jump from the measure that cannot be followed.
   const decidedBy = [
     score.measures[at.measure],
     pickupAfter(score, at.measure),
+    groups,
+    isMisread,
     part.recorder,
     part.tuning,
     part.capo,
@@ -208,21 +109,16 @@ function findingsAt(
     return last.findings
   }
   const findings = [
-    ...workedOutAt(score, at, jump).filter(
-      ({ words }) => !measure.passed?.includes(words),
+    ...workedOutAt(score, at, jump, groups).filter(
+      ({ kind, words }) =>
+        !measure.passed?.includes(words) &&
+        // The line of the time signature is for these.
+        !(isMisread && (kind === 'short' || kind === 'long')),
     ),
     ...unsureFinding(measure),
   ]
   lastFound.set(measure, { decidedBy, findings })
   return findings
-}
-
-// The score without the passes of findings that are no longer made.
-export function withoutStalePasses(score: Score): Score {
-  const jump = brokenJump(score)
-  return dropStalePasses(score, (at, finding) =>
-    workedOutAt(score, at, jump).some(({ words }) => words === finding),
-  )
 }
 
 const HANDS = ['right hand', 'left hand']
@@ -306,16 +202,12 @@ type Line = { group: string; staves: string; found: Found[] }
 
 // The findings of one measure, each with the staves that share it. One on
 // every staff of the score is a line; any other is a line for each part.
-function linesAt(
-  score: Score,
-  measure: number,
-  jump: ReturnType<typeof brokenJump>,
-): Line[] {
+function linesAt(score: Score, measure: number, around: Around): Line[] {
   const refs = score.parts.flatMap((part, partIndex) =>
     part.staves.map((_, staff) => ({ part: partIndex, staff, measure })),
   )
   const found = refs.flatMap((at) =>
-    findingsAt(score, at, jump).map((finding) => ({ at, finding })),
+    findingsAt(score, at, around).map((finding) => ({ at, finding })),
   )
   if (found.length === 0) return []
   const shared = Object.values(
@@ -341,21 +233,23 @@ function joinsRuns(kind: CheckKind): boolean {
   return !isUnsureKind(kind) && kind !== 'jump'
 }
 
+function placeWords(numbers: number[], first: number, last: number): string {
+  if (numbers[first] === 0) return 'The pickup measure'
+  return first === last
+    ? `Measure ${numbers[first]}`
+    : `Measures ${numbers[first]} to ${numbers[last]}`
+}
+
 function checkOf(score: Score, numbers: number[], line: Line): Check[] {
   const [head] = line.found
   if (!head) return []
   const at = line.found.map((found) => found.at)
   const first = head.at.measure
   const last = at.at(-1)?.measure ?? first
-  const place =
-    numbers[first] === 0
-      ? 'The pickup measure'
-      : first === last
-        ? `Measure ${numbers[first]}`
-        : `Measures ${numbers[first]} to ${numbers[last]}`
+  const place = placeWords(numbers, first, last)
   const count = line.found.reduce((sum, { finding }) => sum + finding.count, 0)
   const wrong = wrongWords(score, { ...head.finding, count }, head.at)
-  const { kind, ticks } = head.finding
+  const { kind, ticks, groups } = head.finding
   const time =
     ticks !== undefined && first !== last
       ? timeOf(ticks, measureMetaAt(score, first).time)
@@ -375,18 +269,52 @@ function checkOf(score: Score, numbers: number[], line: Line): Check[] {
             finding: found.finding.words,
           })),
       ...(time && { time }),
+      ...(groups && { groups }),
+    },
+  ]
+}
+
+// The line for a time signature that was read wrong, which stands for all the
+// measures that the right one makes right.
+function misreadCheck(
+  score: Score,
+  numbers: number[],
+  { time, at }: Rhythm['misread'][number],
+): Check[] {
+  const first = at[0]?.measure
+  const last = at.at(-1)?.measure
+  if (first === undefined || last === undefined) return []
+  const { time: read } = measureMetaAt(score, first)
+  const place = placeWords(numbers, first, last)
+  const beats = beatsOf(time.length, read)
+  const wrong =
+    `${time.isOfAll ? 'all' : 'most'} hold ${beats} beats where the time ` +
+    `signature says ${read.beats}/${read.beatType}.`
+  return [
+    {
+      key: `${time.from} time`,
+      kind: 'time',
+      at,
+      first,
+      last,
+      says: `${place}: ${wrong}`,
+      passes: at.flatMap((ref) => {
+        const found = wrongLength(score, ref)
+        return found ? [{ at: ref, finding: found.words }] : []
+      }),
+      misread: time,
     },
   ]
 }
 
 function build(score: Score): Check[] {
-  const jump = brokenJump(score)
+  const around = { jump: brokenJump(score), rhythm: rhythmOf(score) }
   const lines: Line[] = []
   // The lines that the next measure may still be joined to.
   let open = new Map<string, Line>()
   for (const [measure, meta] of score.measures.entries()) {
     const next = new Map<string, Line>()
-    for (const line of linesAt(score, measure, jump)) {
+    for (const line of linesAt(score, measure, around)) {
       const key = `${line.group} on ${line.staves}`
       const before = open.get(key)
       const kind = line.found[0]?.finding.kind
@@ -402,7 +330,12 @@ function build(score: Score): Check[] {
     open = next
   }
   const numbers = measureNumbers(score.measures)
-  return lines.flatMap((line) => checkOf(score, numbers, line))
+  return [
+    ...around.rhythm.misread.flatMap((found) =>
+      misreadCheck(score, numbers, found),
+    ),
+    ...lines.flatMap((line) => checkOf(score, numbers, line)),
+  ].toSorted((a, b) => a.first - b.first)
 }
 
 let last: { score: Score; list: Check[] } | undefined

@@ -3,8 +3,10 @@
 
 import {
   clearUnsure,
+  correctTime,
   fillWithRests,
   passAsRight,
+  playUnsaidGroups,
   setPickup,
   setTime,
   shortenHold,
@@ -13,17 +15,13 @@ import {
   type EventRef,
   type MeasureRef,
   type Score,
+  type UnsaidGroups,
 } from '@gakufu/core'
 import { commit, holdsSelecting, refuse, type Editor } from './editor.ts'
+import { isInRange } from './findings.ts'
 import { inWords, type Told } from './pointer.ts'
 import { goToMeasure, select } from './selection.ts'
-import {
-  isInRange,
-  isUnsureKind,
-  toCheck,
-  type Check,
-  type CheckKind,
-} from './toCheck.ts'
+import { isUnsureKind, toCheck, type Check, type CheckKind } from './toCheck.ts'
 
 export const NOTHING_LEFT = 'Nothing left to check.'
 
@@ -132,6 +130,29 @@ function timeFrom(score: Score, first: number): number {
   return score.measures[first - 1]?.pickup ? first - 1 : first
 }
 
+// What the button says that plays groups with no figure over them as groups.
+const TO_A_BEAT: Record<UnsaidGroups, string> = {
+  six: 'Six to a beat',
+  three: 'Three to a beat',
+  both: '3 and 6 to a beat',
+}
+
+// Plays the groups of a thing to check as groups, in its measures and in every
+// other of the score that the same makes right.
+function groupsFix(score: Score, check: Check, groups: UnsaidGroups): Fix {
+  const alike = toCheck(score).filter((other) => other.groups === groups)
+  const measuresOf = (checks: Check[]) => [
+    ...new Set(checks.flatMap(({ at }) => at.map(({ measure }) => measure))),
+  ]
+  const measures = measuresOf(alike)
+  const more = measures.length - measuresOf([check]).length
+  const name = TO_A_BEAT[groups]
+  return {
+    label: more > 0 ? `${name} and ${more} more` : name,
+    does: (editor) => fixed(editor, playUnsaidGroups(editor.score, measures)),
+  }
+}
+
 // What the button says that passes a thing as right.
 function rightLabel(kind: CheckKind): string {
   if (kind === 'guess') return 'Keep it'
@@ -142,9 +163,16 @@ function rightLabel(kind: CheckKind): string {
 // What can be done about a thing to check, each as a button: the changes
 // that put it right, then passing it as right.
 export function fixesFor(check: Check, score: Score): Fix[] {
-  const { kind, first, last, time } = check
+  const { kind, first, last, time, groups, misread } = check
   const one = first === last
   const fixes: Fix[] = []
+  if (misread) {
+    fixes.push({
+      label: `Make it ${misread.time.beats}/${misread.time.beatType}`,
+      does: (editor) => fixed(editor, correctTime(editor.score, misread)),
+    })
+  }
+  if (groups) fixes.push(groupsFix(score, check, groups))
   if (time) {
     fixes.push({
       label: `Set ${time.beats}/${time.beatType} from here`,
@@ -191,6 +219,7 @@ export function fixesFor(check: Check, score: Score): Fix[] {
 export const TAGS: Record<CheckKind, string> = {
   short: 'short',
   long: 'long',
+  time: 'time',
   page: 'unsure',
   take: 'unsure',
   unsure: 'unsure',

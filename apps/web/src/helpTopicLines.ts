@@ -133,6 +133,8 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A press on a line goes to its measure, and to its place on the original page. Its buttons are ways to put it right.',
     'Or change the notes yourself: it leaves the list once it is right.',
     'Each has a tag over its measure. “short” and “long”: the notes don’t add up to the time signature.',
+    '“Six to a beat” and “Three to a beat” play groups printed with no figure, in every measure that comes right by it.',
+    '“time”: most measures agree on another time signature than the one that was read. One press corrects it.',
     '“unsure”: an import or a take may have misread the notes, and the measure is tinted.',
     '“guess”: an import added the measure so that the line comes out even. It holds the chord before it.',
     '“low”, “high”, and “range”: notes the instrument can’t play.',

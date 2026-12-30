@@ -29,9 +29,9 @@ import {
   type Pitch,
   type Score,
 } from '@gakufu/core'
+import { withoutStalePasses } from './findings.ts'
 import { brokenJump } from './jumps.ts'
 import { inWords, type Told } from './pointer.ts'
-import { withoutStalePasses } from './toCheck.ts'
 
 // A run of events in one voice. `head` is the end that moves when the
 // selection grows; a single event has both ends on it. While a chord is

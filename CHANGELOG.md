@@ -158,6 +158,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- A time signature that was read wrong is one line in "To check", where most measures up to the next one agree on another, and one press corrects it: "Make it 3/4".
+- Groups of six sixteenths or three eighths printed with no figure are played six or three to a beat with one press in "To check", in every measure that comes right by it.
 - A chord sheet’s syllable that is longer than a score keeps is told of in what the import changed, as MusicXML’s is, where it was cut without a word.
 - A title or a composer’s name longer than 1,000 characters is refused where it is typed, and cut by an import, which says so: a score with one saved a copy and shared a link that could not be opened.
 - In Firefox, “Cancel” ends the fetch of the file that was arriving for reading a PDF, which went on to its end, up to 53 MB.

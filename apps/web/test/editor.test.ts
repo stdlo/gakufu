@@ -173,6 +173,10 @@ import {
 } from '../src/verseText.ts'
 import { README, withKeys } from '../../../tools/readme-keys.ts'
 import { accompaniment } from '../../../packages/core/test/accompaniment.ts'
+import {
+  pageAsRead,
+  writtenIn,
+} from '../../../packages/core/test/pageAsRead.ts'
 
 // Node has no pointer, so the tests say which the device has: a mouse, but
 // where one says a finger.
@@ -5630,6 +5634,102 @@ test('the time that measures after a pickup add up to is set from the pickup on'
     ['3/4', '3/4', '3/4'],
   )
   assert.deepEqual(lines(set.score), [])
+})
+
+const FULL = { time: '4/4', right: 'qqqq', left: 'w' }
+const SIXES = { right: '(ssssss) q h', left: 'w' }
+
+test('groups printed with no figure are played as groups in every measure that this makes right, with one press that one Undo takes back', () => {
+  const score = pageAsRead(
+    FULL,
+    SIXES,
+    { right: 'rq (ssssss)(ssssss)(ssssss)', left: 'q q xx q xx q xx' },
+    { right: '(eee) q h', left: 'w' },
+    { right: 'h (ssssss) q', left: 'w' },
+    { right: '(eee)(ssssss) h', left: 'w' },
+    { right: '(eeee) q h', left: 'w' },
+  )
+  const sixes = [
+    'Measure 2, right hand: 4.5 beats where the time signature wants 4.',
+    'Measure 3, right hand: 5.5 beats where the time signature wants 4.',
+    'Measure 3, left hand: 5 beats where the time signature wants 4.',
+    'Measure 5, right hand: 4.5 beats where the time signature wants 4.',
+  ]
+  const others = [
+    'Measure 4, right hand: 4.5 beats where the time signature wants 4.',
+    'Measure 6, right hand: 5 beats where the time signature wants 4.',
+    'Measure 7, right hand: 5 beats where the time signature wants 4.',
+  ]
+  assert.deepEqual(lines(score).toSorted(), [...sixes, ...others].toSorted())
+  assert.deepEqual(
+    toCheck(score).map((check) => [
+      check.first + 1,
+      fixesFor(check, score).map(({ label }) => label),
+    ]),
+    [
+      [2, ['Six to a beat and 2 more', 'Right as written']],
+      [3, ['Six to a beat and 2 more', 'Right as written']],
+      [3, ['Six to a beat and 2 more', 'Right as written']],
+      [4, ['Three to a beat', 'Right as written']],
+      [5, ['Six to a beat and 2 more', 'Right as written']],
+      [6, ['3 and 6 to a beat', 'Right as written']],
+      [7, ['Right as written']],
+    ],
+  )
+  const editor = stepTo(score, sixes[0] ?? '')
+  const played = pressed(editor, 'Six to a beat and 2 more')
+  assert.deepEqual(lines(played.score), others)
+  assert.equal(played.notice, '3 left to check.')
+  assert.deepEqual(writtenIn(played.score, 2), ['rq 18×s6', '4×q'])
+  assert.deepEqual(undo(played).score, score)
+})
+
+test('a measure passed as right is not played as groups with the others', () => {
+  const score = pageAsRead(FULL, SIXES, FULL, SIXES)
+  const first =
+    'Measure 2, right hand: 4.5 beats where the time signature wants 4.'
+  const passed = passCheck(stepTo(score, first))
+  assert.deepEqual(fixes(passed.score), [['Six to a beat', 'Right as written']])
+  const played = pressed(stepCheck(passed, 1), 'Six to a beat')
+  assert.deepEqual(writtenIn(played.score, 1), ['6×s q h', 'w'])
+  assert.deepEqual(writtenIn(played.score, 3), ['6×s6 q h', 'w'])
+})
+
+test('a time signature that no measure fits is one line, and one press makes it the time they add up to', () => {
+  const three = { right: 'qqq', left: 'h.' }
+  const score = pageAsRead(
+    { time: '4/4', right: 'q', left: 'q' },
+    three,
+    three,
+    three,
+    { right: 'h', left: 'h' },
+  )
+  const says =
+    'Measures 1 to 4: all hold 3 beats where the time signature says 4/4.'
+  assert.deepEqual(lines(score), [says])
+  assert.deepEqual(fixes(score), [['Make it 3/4', 'Right as written']])
+  const editor = stepTo(score, says)
+  const made = pressed(editor, 'Make it 3/4')
+  assert.deepEqual(lines(made.score), [])
+  assert.equal(made.notice, 'Nothing left to check.')
+  assert.deepEqual(undo(made).score, score)
+  // Passed as right, the measures are asked of no more, one by one or all.
+  assert.deepEqual(lines(passCheck(editor).score), [])
+})
+
+test('a measure that the right time signature leaves wrong keeps a line of its own', () => {
+  const three = { right: 'qqq', left: 'h.' }
+  const score = pageAsRead(
+    { ...three, time: '4/4' },
+    three,
+    three,
+    { right: 'h', left: 'h' },
+    three,
+  )
+  assert.deepEqual(lines(score), [
+    'Measures 1 to 4: most hold 3 beats where the time signature says 4/4.',
+    'Measure 3: 2 beats where the time signature wants 4.',
+  ])
 })
 
 test('a piano measure that is short in one hand names the hand, and one short in both does not', () => {
