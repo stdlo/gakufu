@@ -12,6 +12,7 @@ import {
   legatoTarget,
   newScore,
   performScore,
+  repitchNote,
   scoreFromFile,
   ScoreFileError,
   scoreToFile,
@@ -170,6 +171,15 @@ test('one of two joined notes moved past the other leads there no more, and whic
   const moved = setNotes(HAMMERED, at(1), [{ ...D4, string: 3, fret: 7 }])
   assert.equal(settleLegatos(moved).lost.length, 1)
   assert.equal(settleLegatos(HAMMERED).score, HAMMERED)
+})
+
+test('a joined note moved over another of its chord leaves that one where it was on the neck', () => {
+  const chord = guitar(
+    ...events('quarter', [{ ...C4, string: 2, fret: 1 }, E4], [D4]),
+  )
+  const joined = setLegato(chord, at(0), 0, 'hammerOn')
+  const over = repitchNote(joined, at(0), 0, G4)
+  assert.deepEqual(eventAt(over, at(0)).notes[0], E4)
 })
 
 test('a note cut by the barline leads on from its last piece', () => {

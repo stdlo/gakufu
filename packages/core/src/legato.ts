@@ -350,11 +350,17 @@ export function keepLegatos(before: Score, after: Score): Score {
     const neck = neckOf(part)
     if (!neck) return kept
     return legatoRuns(before, index, neck).reduce((placed, run) => {
-      const isWhole = run.every(
-        ({ ref }) =>
-          eventAt(before, ref).notes.length ===
-          eventAt(placed, ref).notes.length,
-      )
+      // A note that was moved past another of its chord is at another place in
+      // it.
+      const isWhole = run.every(({ ref, note }) => {
+        const [was, is] = [before, placed].map(
+          (score) => eventAt(score, ref).notes,
+        )
+        return (
+          was?.length === is?.length &&
+          was?.[note]?.legato === is?.[note]?.legato
+        )
+      })
       const hasMoved = run.some(
         ({ ref }) => eventAt(before, ref) !== eventAt(placed, ref),
       )
