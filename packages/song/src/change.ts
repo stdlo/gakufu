@@ -181,6 +181,18 @@ export function shownName(
   return (name) => movedName(name, above, key)
 }
 
+// The name to hold for a chord that is typed as it is shown: `shownName` the
+// other way.
+export function heldName(
+  song: Song,
+  shown: 'shapes' | 'sounding',
+): (name: string) => string {
+  const above = semitonesAbove(song)
+  if (shown === 'shapes' || above === 0) return (name) => name
+  const key = keyOfNames(song)
+  return (name) => movedName(name, -above, key)
+}
+
 // The song as it is to be shown, with every name over its words and its riffs
 // as `shownName` gives it. Its chords are at the same places as in the song.
 export function shownSong(song: Song, shown: 'shapes' | 'sounding'): Song {

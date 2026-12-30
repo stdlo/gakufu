@@ -18,6 +18,7 @@ export {
   type WordsLine,
 } from './song.ts'
 export {
+  heldName,
   HIGHEST_CAPO,
   renameChord,
   renameChordAt,
@@ -35,10 +36,11 @@ export {
   songFromFile,
   songToFile,
 } from './file.ts'
-export { keyOf, semitonesAbove } from './key.ts'
+export { keyOf, semitonesAbove, stringNames } from './key.ts'
 export { readSentSheet, readSong } from './read/index.ts'
 export { sectionPlayed } from './sections.ts'
 export {
+  countsOf,
   DIVISIONS,
   stepsInQuarter,
   STROKES,
