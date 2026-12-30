@@ -1147,6 +1147,36 @@ test('the dynamics past pp and ff, a staccatissimo, a breath mark, and a caesura
   assert.deepEqual(again.score.parts, score.parts)
 })
 
+test('words that spell a mark come back as the words they are, and the notes stay where they sound', () => {
+  const empty = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 4,
+  })
+  const said = [
+    ...['8va', 'f', 'loco', 'dolce'],
+    ...['Ped.', '*', 'D.C. al Fine', 'Fine'],
+    ...['rit.', 'Allegro', 'slow vibrato', 'cresc.'],
+    ...['To Coda', 'D.S.', '15mb', 'sfz'],
+  ]
+  const { score } = writeEvents(
+    empty,
+    START,
+    said.map((words, index) => ({
+      duration: { base: 'quarter', dots: 0 },
+      notes: [{ step: 'D', alter: 0, octave: 5 }],
+      words,
+      ...(index % 2 === 1 && { wordsBelow: true }),
+    })),
+  )
+  const again = importMusicXml(exportMusicXml(score), 'test')
+  assert.deepEqual(again.report.items, [])
+  assert.deepEqual(again.score, score)
+})
+
 test('words over a note and under one, and a rehearsal mark, survive export and import', () => {
   const empty = newScore({
     id: 'test',

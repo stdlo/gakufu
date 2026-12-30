@@ -25,9 +25,11 @@ import {
   type Voice,
 } from '../model.ts'
 import { midiNumber } from '../pitch.ts'
+import { spelledMark } from '../spelledMarks.ts'
 import { isSungAt } from '../sungPlaces.ts'
 import { durationTicks } from '../ticks.ts'
 import { writeHarmony } from './harmony.ts'
+import { onlyWords } from './onlyWords.ts'
 import { element, type XmlElement } from './xml.ts'
 
 // What carries on in a voice from one event to the next, across
@@ -193,6 +195,7 @@ function wordsMark(event: Event, place: VoicePlace): XmlElement[] {
       element('direction-type', {}, [element('words', style, event.words)]),
       element('voice', {}, place.number),
       element('staff', {}, place.staff),
+      ...(spelledMark(event.words) ? [onlyWords()] : []),
     ]),
   ]
 }
