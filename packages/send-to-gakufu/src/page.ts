@@ -71,7 +71,7 @@ export function sheetIn(app: unknown, path: string): SheetOnPage {
   const page = at(app, 'store', 'page', 'data')
   if (page === undefined) {
     throw new NoSheetError(
-      'This page couldn’t be read. Copy the tab’s text and paste it in Gakufu.',
+      'This page couldn’t be read. Paste the tab’s text in Gakufu.',
     )
   }
   const tab = at(page, 'tab')
