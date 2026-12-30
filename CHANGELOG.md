@@ -99,6 +99,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### How the page is drawn
 
+- A guitar file with a hammer-on or a pull-off that names no string, beside a second voice, opens, where it could stop the app.
+- What stands over and under a staff is never drawn over anything else there: marks, dynamics, octave lines, words, the pedal, chord symbols, lyrics, note names, fingerings, endings, tempos, and signs go out from the staff in one order, each clear of what is nearer, and a line of music is only as tall as what is on it needs.
+- A hairpin that ends at the dynamic of a line's first note is no longer drawn over it there.
 - A line of words at a note, as “Right hand one octave higher”, runs on over the notes after it and no longer parts them. It ends on the page, goes on in a second row on a narrow one, and stands over or under other words it would meet.
 - A score’s lines break where they did on the page it came from, when its MusicXML, its PDF, or its MuseScore file says so; “Line breaks” under “Layout” in “This score” has as many measures as fit instead, or a number of them, and “Line break here” in the Measure menu adds or takes away one.
 - A glissando is drawn on a guitar’s tablature too.

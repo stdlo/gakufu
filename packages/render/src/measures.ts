@@ -14,6 +14,7 @@ import {
   type StaffMeasure,
 } from '@gakufu/core'
 import type { Line } from './breakLines.ts'
+import { engraveMeasure, type EngravedMeasure } from './engraveMeasure.ts'
 import {
   hasWords,
   ROW_LENGTHS,
@@ -137,6 +138,12 @@ export class Measures {
   private readonly inputs: unknown[][] = []
   private readonly known: number[] = []
   private readonly numbers: number[]
+  // The measures engraved to measure them and not laid out yet, each with what
+  // decided its drawing. They have the small 8 of an octave clef.
+  private readonly engraved = new Map<
+    number,
+    { inputs: unknown[]; engraved: EngravedMeasure }
+  >()
   // For each measure, the one that the line after its own is to start with,
   // where the score says so.
   private readonly lineEnds: number[] | undefined
@@ -244,6 +251,25 @@ export class Measures {
       : inputsIn(this.drawn, index))
   }
 
+  // Measures the width of a measure of a score, whose drawing `inputs` decide.
+  private measure(score: Score, index: number, inputs: unknown[]): number {
+    const engraved = engraveMeasure(score, index, true)
+    this.engraved.set(index, { inputs, engraved })
+    return measureWidth(score, index, engraved)
+  }
+
+  // A measure as it was engraved to measure it, where it was just now and is
+  // drawn so. It can be laid out once, so it is given once.
+  takeEngraved(
+    index: number,
+    hasOctaveMarks: boolean,
+  ): EngravedMeasure | undefined {
+    const kept = this.engraved.get(index)
+    this.engraved.delete(index)
+    const isDrawnSo = hasOctaveMarks && kept?.inputs === this.inputsOf(index)
+    return isDrawnSo ? kept?.engraved : undefined
+  }
+
   // A measure's width as it is written, or undefined where it is not
   // known and may not be measured.
   private ownWidth(index: number, mayMeasure: true): number
@@ -254,7 +280,7 @@ export class Measures {
     const kept = notes && this.widths.get(notes)
     if (kept && sameInputs(kept.inputs, inputs)) return kept.width
     if (!mayMeasure) return undefined
-    const width = measureWidth(this.score, index)
+    const width = this.measure(this.score, index, inputs)
     if (notes) this.widths.set(notes, { inputs, width })
     return width
   }
@@ -271,7 +297,9 @@ export class Measures {
         voices.every(({ events }) => events.length <= 1),
       )
       const tried = withStaves(this.score, new Map([[index, staves]]))
-      return measureWidth(tried, index, isOne ? 1 : undefined) <= room
+      const engraved = engraveMeasure(tried, index, true)
+      const ease = isOne ? 1 : undefined
+      return measureWidth(tried, index, engraved, ease) <= room
     }
     const ways = ROW_LENGTHS.map((longest) =>
       own.map((measure) => withWordsInRows(measure, longest)),
@@ -348,7 +376,7 @@ export class Measures {
     const kept = notes && this.fittedWidths.get(notes)
     if (kept && sameInputs(kept.inputs, inputs)) return kept.width
     if (!mayMeasure) return undefined
-    const width = measureWidth(this.drawn, index)
+    const width = this.measure(this.drawn, index, inputs)
     if (notes) this.fittedWidths.set(notes, { inputs, width })
     return width
   }

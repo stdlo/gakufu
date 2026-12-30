@@ -8,7 +8,7 @@ import {
 } from '@gakufu/core'
 import type { Stave, StaveNote } from 'vexflow/bravura'
 import type { Box } from './clearance.ts'
-import type { EngravedText } from './engrave.ts'
+import type { EngravedStaff } from './engrave.ts'
 
 export type EventGeometry = {
   // The middle of the notehead, and the box around the whole note.
@@ -17,6 +17,8 @@ export type EventGeometry = {
   right: number
   top: number
   bottom: number
+  // Where the letters of its dynamic start and end, where it has one.
+  letters?: { left: number; right: number } | undefined
 }
 
 // Something written at an event besides its notes: a word of a verse, a chord
@@ -37,6 +39,7 @@ export type StaffGeometry = {
   spacing: number
   // For each voice, each event.
   voices: EventGeometry[][]
+  // What is written at its events, once it is drawn.
   texts: TextGeometry[]
 }
 
@@ -52,10 +55,15 @@ export type MeasureGeometry = {
 
 export type SystemGeometry = { height: number; measures: MeasureGeometry[] }
 
+// The middle of a note's heads across the page.
+export function headMiddle(note: StaveNote): number {
+  return (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2
+}
+
 export function eventGeometry(note: StaveNote): EventGeometry {
   const box = note.getBoundingBox()
   return {
-    x: (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2,
+    x: headMiddle(note),
     left: box.getX(),
     right: box.getX() + box.getW(),
     top: box.getY(),
@@ -63,15 +71,38 @@ export function eventGeometry(note: StaveNote): EventGeometry {
   }
 }
 
-export function textGeometry(text: EngravedText): TextGeometry {
-  const { verse, voice, event, note } = text
+// The same notes on a staff further down the page.
+export function movedGeometry(staff: StaffGeometry, by: number): StaffGeometry {
   return {
-    kind: verse === undefined ? 'chordSymbol' : 'word',
-    ...(verse !== undefined && { verse }),
-    voice,
-    event,
-    box: note.drawnBox(),
+    ...staff,
+    top: staff.top + by,
+    voices: staff.voices.map((events) =>
+      events.map((event) => ({
+        ...event,
+        top: event.top + by,
+        bottom: event.bottom + by,
+      })),
+    ),
   }
+}
+
+// The words and chord symbols of a measure of one staff, once they are drawn.
+export function textsOf({ syllables, text }: EngravedStaff): TextGeometry[] {
+  const words = syllables.flatMap((events, voice) =>
+    events.flatMap((own, event) =>
+      own.flatMap(({ verse, rows }) =>
+        rows.map((row): TextGeometry => {
+          return { kind: 'word', verse, voice, event, box: row.drawnBox() }
+        }),
+      ),
+    ),
+  )
+  const chordSymbols = text.chordNames.flatMap((names, voice) =>
+    names.flatMap((name, event): TextGeometry[] =>
+      name ? [{ kind: 'chordSymbol', voice, event, box: name.drawnBox() }] : [],
+    ),
+  )
+  return [...words, ...chordSymbols]
 }
 
 // A measure drawn as one centred rest still has its events, so each

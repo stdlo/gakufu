@@ -20,15 +20,6 @@ function beamSpan(time: TimeSignature): number {
   return ticks * (time.beats === 3 ? 3 : 2)
 }
 
-// The middle line of a staff, in half spaces from the top one.
-const MIDDLE_LINE = 4
-
-// Whether the stems under one beam go up: the way most of its notes lie from
-// the middle line, given where each is in half spaces from the top line.
-export function beamGoesUp(lines: number[]): boolean {
-  return lines.reduce((sum, line) => sum + line - MIDDLE_LINE, 0) > 0
-}
-
 // The runs of notes short enough for a beam that start in the same stretch
 // of the measure with nothing longer and no rest between them, as index
 // ranges of the voice's events. A run may be a single note.

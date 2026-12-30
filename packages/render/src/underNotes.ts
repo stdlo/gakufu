@@ -66,14 +66,6 @@ function namesOf(chord: PlacedNote[]): string[] {
   return [...byPitch.values()]
 }
 
-// The most names any note of a measure has under it.
-export function mostNames(measure: StaffMeasure): number {
-  return Math.max(
-    0,
-    ...struckTogether(measure).map((chord) => namesOf(chord).length),
-  )
-}
-
 function placeKey(at: { voice: number; event: number; note: number }): string {
   return `${at.voice} ${at.event} ${at.note}`
 }

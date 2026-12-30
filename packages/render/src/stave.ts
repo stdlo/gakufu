@@ -19,12 +19,13 @@ import {
   StaveModifierPosition,
   StaveTempo,
   TimeSignature,
+  Volta,
   VoltaType,
   type RenderContext,
   type StaveConnectorType,
+  type StaveModifier,
   type StaveTempoOptions,
 } from 'vexflow/bravura'
-import { SPACE } from './rows.ts'
 import { changeWords } from './signWords.ts'
 import { measuresOf, staffSlots, type StaffSlot } from './staff.ts'
 import { lastShownClef, octaveMark, vexClef } from './clefs.ts'
@@ -68,6 +69,23 @@ function sameEnding(a: MeasureMeta | undefined, b: MeasureMeta): boolean {
   return a?.ending?.join() === b.ending?.join()
 }
 
+// The stave of one measure of a staff.
+export class MeasureStave extends Stave {
+  // Draws a mark over the stave, from `x` on or else where VexFlow has it.
+  // VexFlow places it by the stave's own marks, itself among them, but would
+  // draw it again whenever it draws the stave.
+  drawOver(ctx: RenderContext, mark: StaveModifier, x?: number): void {
+    this.modifiers.push(mark)
+    if (x !== undefined) {
+      const from = this.x + this.getModifierXShift(mark.getPosition())
+      mark.setXShift(x - from)
+    }
+    this.setContext(ctx)
+    mark.setStave(this).setContext(ctx).drawWithStyle()
+    this.modifiers.pop()
+  }
+}
+
 // The barline at the start of a system. A repeat sign stands after the clef
 // there, and VexFlow would draw a line at the left edge too, which a single
 // staff has none of.
@@ -75,7 +93,7 @@ class SystemStartBarline extends Barline {
   override drawVerticalBar(): void {}
 }
 
-class SystemStartStave extends Stave {
+class SystemStartStave extends MeasureStave {
   constructor(...options: ConstructorParameters<typeof Stave>) {
     super(...options)
     const barline = new SystemStartBarline(Barline.type.NONE)
@@ -157,8 +175,63 @@ export function tempoRoom(meta: MeasureMeta): number {
   )
 }
 
-// The stave of one measure of a staff, with its clef, signatures, barlines,
-// and marks.
+export function hasTempo(meta: MeasureMeta): boolean {
+  return tempoMark(meta) !== undefined
+}
+
+// Draws a measure's tempo mark, if it has one, on a line of its stave: over
+// the time signature, where the stave shows one.
+export function drawTempo(
+  ctx: RenderContext,
+  stave: MeasureStave,
+  meta: MeasureMeta,
+  line: number,
+): void {
+  const mark = tempoMark(meta)
+  if (!mark) return
+  const y = stave.getYForLine(line) - stave.getYForTopText(1)
+  const [time] = stave.getModifiers(
+    StaveModifierPosition.BEGIN,
+    TimeSignature.CATEGORY,
+  )
+  const tempo = new StaveTempo(mark, stave.getX(), y)
+  stave.drawOver(ctx, tempo, time?.getX())
+}
+
+export function hasEnding(meta: MeasureMeta): boolean {
+  return meta.ending !== undefined
+}
+
+// Draws the bracket of the ending a measure is in, if it is in one, with its
+// top on a line of the measure's stave.
+export function drawEnding(
+  ctx: RenderContext,
+  stave: MeasureStave,
+  score: Score,
+  index: number,
+  line: number,
+): void {
+  const meta = measureMetaAt(score, index)
+  const after = score.measures[index + 1]
+  if (!meta.ending) return
+  const begins = !sameEnding(score.measures[index - 1], meta)
+  // An ending the music goes on from is left open.
+  const isClosed =
+    !after || (meta.repeatEnd === true && !sameEnding(after, meta))
+  const type = begins
+    ? isClosed
+      ? VoltaType.BEGIN_END
+      : VoltaType.BEGIN
+    : isClosed
+      ? VoltaType.END
+      : VoltaType.MID
+  const label = begins ? `${meta.ending.join(', ')}.` : ''
+  const y = stave.getYForLine(line) - stave.getYForTopText(stave.getNumLines())
+  stave.drawOver(ctx, new Volta(type, label, stave.getX(), y))
+}
+
+// The stave of one measure of a staff, with its clef, signatures, and
+// barlines.
 export function dressedStave(
   score: Score,
   slot: StaffSlot,
@@ -166,25 +239,26 @@ export function dressedStave(
   place: StavePlace,
   options: {
     isSystemStart: boolean
-    // The line the top of tempo marks and ending brackets sits on, for the
-    // staff that carries them.
-    marksLine?: number | undefined
     // The number printed at the start of the system, if one is.
     measureNumber?: number | undefined
     hasOctaveMarks: boolean
   },
-): Stave {
-  const { isSystemStart, marksLine, measureNumber, hasOctaveMarks } = options
+): MeasureStave {
+  const { isSystemStart, measureNumber, hasOctaveMarks } = options
   const meta = measureMetaAt(score, index)
   const before = score.measures[index - 1]
-  const after = score.measures[index + 1]
   const measure = staffMeasureAt(score, { ...slot, measure: index })
   const { clef } = measure
   const nextClef = measuresOf(score, slot)[index + 1]?.clef
   const { x, y, width } = place
-  const stave = new (isSystemStart ? SystemStartStave : Stave)(x, y, width, {
-    clef: vexClef(clef),
-  })
+  const stave = new (isSystemStart ? SystemStartStave : MeasureStave)(
+    x,
+    y,
+    width,
+    {
+      clef: vexClef(clef),
+    },
+  )
   if (isSystemStart) {
     stave.addClef(vexClef(clef), 'default', octaveMark(clef, hasOctaveMarks))
   }
@@ -206,31 +280,7 @@ export function dressedStave(
     stave.setBegBarType(Barline.type.REPEAT_BEGIN)
   }
   stave.setEndBarType(END_BARLINES[endBarline(score, index)])
-  if (marksLine === undefined) return stave
   if (measureNumber !== undefined) stave.setMeasure(measureNumber)
-  const marksTop = stave.getYForLine(marksLine)
-  const tempo = tempoMark(meta)
-  if (tempo) {
-    stave.setTempo(tempo, marksTop + 1.6 * SPACE - stave.getYForTopText(1))
-  }
-  if (meta.ending) {
-    const begins = !sameEnding(before, meta)
-    // An ending the music goes on from is left open.
-    const isClosed =
-      !after || (meta.repeatEnd === true && !sameEnding(after, meta))
-    const type = begins
-      ? isClosed
-        ? VoltaType.BEGIN_END
-        : VoltaType.BEGIN
-      : isClosed
-        ? VoltaType.END
-        : VoltaType.MID
-    stave.setVoltaType(
-      type,
-      begins ? `${meta.ending.join(', ')}.` : '',
-      marksTop - stave.getYForTopText(stave.getNumLines()),
-    )
-  }
   return stave
 }
 
@@ -281,18 +331,6 @@ export function signsWidth(score: Score, index: number): number {
     return stave.getNoteStartX() + UNPLACED.width - stave.getNoteEndX()
   })
   return Math.max(0, ...widths)
-}
-
-// Puts a tempo mark over the time signature, where the stave shows one.
-export function placeTempo(stave: Stave): void {
-  const [tempo] = stave.getModifiers(undefined, StaveTempo.CATEGORY)
-  const [time] = stave.getModifiers(
-    StaveModifierPosition.BEGIN,
-    TimeSignature.CATEGORY,
-  )
-  if (!tempo || !time) return
-  const shifted = stave.getX() + stave.getModifierXShift(tempo.getPosition())
-  tempo.setXShift(time.getX() - shifted)
 }
 
 export type PartStaves = { part: Part; staves: Stave[] }

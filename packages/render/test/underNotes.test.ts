@@ -9,7 +9,6 @@ import {
   type Part,
   type Score,
 } from '@gakufu/core'
-import { staffRows } from '../src/rows.ts'
 import { underNotes } from '../src/underNotes.ts'
 
 // 'C4+E4' is a chord and '' a rest.
@@ -138,41 +137,4 @@ test('only the rows that are on say anything, and only under the first staff', (
   const off = { showFingerings: false, showNoteNames: false }
   assert.deepEqual(read(score(tune, off)), [])
   assert.deepEqual(read(score(tune), 0, 1), [])
-})
-
-const PLACE = {
-  isTop: false,
-  isLower: false,
-  hasSetup: false,
-  hasNoteNames: false,
-  hasFingerings: false,
-}
-
-function rowsOf(events: Event[], change: Partial<typeof PLACE>) {
-  const measures = [{ clef: 'treble' as const, voices: [{ events }] }]
-  return staffRows(measures, [], { ...PLACE, ...change })
-}
-
-test('each row on makes a staff taller, and names stand over fingerings', () => {
-  const tune = [event('whole', 'G4')]
-  const off = rowsOf(tune, {})
-  const names = rowsOf(tune, { hasNoteNames: true })
-  const both = rowsOf(tune, { hasNoteNames: true, hasFingerings: true })
-  assert.ok(off.below < names.below)
-  assert.ok(names.below < both.below)
-  assert.ok(both.text.noteNames < both.text.fingerings)
-})
-
-test('a chord makes room for a name for each of its notes', () => {
-  const one = rowsOf([event('whole', 'G4')], { hasNoteNames: true })
-  const three = rowsOf([event('whole', 'G4+E4+B4')], { hasNoteNames: true })
-  // Two more names, each 1.4 staff spaces of 10 units.
-  assert.equal(Math.round(three.below - one.below), 28)
-})
-
-test('the rows start under the stems a beam may turn down', () => {
-  const beamed = [event('eighth', 'F4'), event('eighth', 'E5')]
-  const plain = rowsOf([event('quarter', 'F4')], { hasNoteNames: true })
-  const turned = rowsOf(beamed, { hasNoteNames: true })
-  assert.ok(turned.text.noteNames > plain.text.noteNames)
 })

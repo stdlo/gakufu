@@ -3,15 +3,10 @@
 // on over the notes after it, as on a printed page, so that it doesn't force
 // them apart. What would then meet stands in rows.
 
-import {
-  eventStarts,
-  type Side,
-  type StaffMeasure,
-  type Voice,
-} from '@gakufu/core'
-import { Element, type Note, type RenderContext } from 'vexflow/bravura'
-import type { TextRows } from './engrave.ts'
-import { SPACE, WORDS_STEP } from './rows.ts'
+import type { Event, Side } from '@gakufu/core'
+import { Element, GhostNote, type RenderContext } from 'vexflow/bravura'
+import { SPACE } from './space.ts'
+import { struct } from './staveNote.ts'
 
 // How wide words may be to keep their room among the notes.
 const KEPT_ROOM = 10 * SPACE
@@ -22,29 +17,13 @@ const GAP = 4
 // Words start at the middle of their note's head, this far from its left edge.
 const HALF_HEAD = 6
 
-// How far a sharp or a flat may push the first note of a measure to the right.
-const SIGN_ROOM = 30
-
-// Words at a note: which measure of the system it is in, from 0, which voice,
-// and which event.
-type WordsRef = { offset: number; voice: number; event: number }
-
-export type PlacedWords = WordsRef & {
+// The words at a note, and the invisible note that says where they are and,
+// unless they are a line of words, keeps their room.
+export type NoteWords = {
   side: Side
-  // The text, in as many rows as the page is too narrow for.
-  rows: string[]
-  // How many rows of words are nearer the staff.
-  level: number
-}
-
-// Where words may be on their row before the notes have their places: the
-// least their left end may be, the most their right end may be, how wide they
-// are, and whether they keep their room.
-export type Reach = WordsRef & {
-  least: number
-  most: number
-  width: number
-  isKept: boolean
+  text: string
+  keepsRoom: boolean
+  note: GhostNote
 }
 
 // The words as they are printed: upright over the staff and in italics under
@@ -58,14 +37,20 @@ function wordsElement(text: string, side: Side): Element {
   return element.setText(text)
 }
 
-// The room words keep among the notes, which is none for a line of them.
-export function roomOfWords(text: string, side: Side): number {
+// The words at an event, if it has any.
+export function wordsAt(event: Event): NoteWords | undefined {
+  const { words: text, wordsBelow } = event
+  if (text === undefined) return undefined
+  const side = wordsBelow ? 'below' : 'above'
   const width = wordsElement(text, side).getWidth()
-  return width > KEPT_ROOM ? 0 : HALF_HEAD + width + GAP
+  const keepsRoom = width <= KEPT_ROOM
+  const room = keepsRoom ? HALF_HEAD + width + GAP : 0
+  const note = new GhostNote(struct(event)).setWidth(room)
+  return { side, text, keepsRoom, note }
 }
 
 // The rows a text takes on a page this wide, broken between words.
-function rowsIn(text: string, side: Side, room: number): string[] {
+function rowsIn(text: string, side: Side, room: number): Element[] {
   const rows: string[] = []
   for (const word of text.split(' ')) {
     const longer = [...rows.slice(-1), word].join(' ')
@@ -73,155 +58,75 @@ function rowsIn(text: string, side: Side, room: number): string[] {
     if (rows.length > 0 && fits) rows[rows.length - 1] = longer
     else rows.push(word)
   }
-  return rows
+  return rows.map((row) => wordsElement(row, side))
 }
 
-// Whether words may meet those of a note after theirs where both are on one
-// row that ends at `edge`. What follows words that keep their room, in the
-// same voice and measure, can't meet them unless it is moved back to end on
-// the page.
-function mayMeet(before: Reach, after: Reach, edge: number): boolean {
-  const isApart =
-    before.offset === after.offset &&
-    before.voice === after.voice &&
-    before.isKept &&
-    after.most <= edge
-  const start = Math.min(after.least, edge - after.width)
-  return !isApart && Math.min(edge, before.most) > start
-}
+// Where words are along a staff, and how many rows they take.
+export type Span = { left: number; right: number; rows: number }
 
 // How many rows from the staff each of the words on one side of it stands, for
-// none of them to meet, given in the order they are read. `heights` has how
-// many rows each takes.
-export function levelsOf(
-  words: Reach[],
-  heights: number[],
-  edge: number,
-): number[] {
-  const levels: number[] = []
-  words.forEach((own, index) => {
-    const height = heights[index] ?? 1
-    const met = words
-      .slice(0, index)
-      .flatMap((before, at) =>
-        mayMeet(before, own, edge)
-          ? [{ from: levels[at] ?? 0, count: heights[at] ?? 1 }]
-          : [],
-      )
+// none of them to meet, given in the order they are read.
+export function levelsOf(words: Span[]): number[] {
+  const placed: (Span & { level: number })[] = []
+  for (const own of words) {
+    const met = placed.filter(
+      ({ left, right }) => left < own.right + GAP && own.left < right + GAP,
+    )
     let level = 0
-    const isTaken = ({ from, count }: { from: number; count: number }) =>
-      level < from + count && from < level + height
+    const isTaken = (one: { level: number; rows: number }) =>
+      level < one.level + one.rows && one.level < level + own.rows
     for (let taken = met.find(isTaken); taken; taken = met.find(isTaken)) {
-      level = taken.from + taken.count
+      level = taken.level + taken.rows
     }
-    levels.push(level)
-  })
-  return levels
+    placed.push({ ...own, level })
+  }
+  return placed.map(({ level }) => level)
 }
 
-export function hasNoteWords({ voices }: StaffMeasure): boolean {
-  return voices.some(({ events }) =>
-    events.some(({ words }) => words !== undefined),
-  )
-}
+// The left and the right edge of the music on a page.
+export type Page = { left: number; right: number }
 
-// Where a measure of a system starts and ends, and its first note stands.
-export type MeasurePlace = { left: number; notes: number; right: number }
+// One row of words in its place along a staff, and how many rows of words are
+// nearer the staff.
+export type PlacedWords = { text: Element; x: number; level: number }
 
-// The words at the notes of a staff on one system.
+// The words on one side of a staff on one system, once its notes have their
+// places. They start at their note, or as far before it as keeps them on the
+// page.
 export function placeWords(
-  measures: StaffMeasure[],
-  places: MeasurePlace[],
-  page: { left: number; right: number },
-): PlacedWords[] {
-  return (['above', 'below'] as const).flatMap((side) => {
-    const found = measures.flatMap(({ voices }, offset) =>
-      voices
-        .flatMap((voice, index) =>
-          wordsIn(voice, side, { offset, voice: index }),
-        )
-        .toSorted((a, b) => a.tick - b.tick),
-    )
-    const texts = found.map(({ text }) =>
-      rowsIn(text, side, page.right - page.left),
-    )
-    const reaches = found.map(({ offset, voice, event }, index): Reach => {
-      const { left = 0, notes = 0, right = 0 } = places[offset] ?? {}
-      const width = Math.max(
-        ...(texts[index] ?? []).map((row) =>
-          wordsElement(row, side).getWidth(),
-        ),
-      )
-      const isKept = width <= KEPT_ROOM
-      const isFirst = event === 0
-      const end = (isFirst ? notes + SIGN_ROOM : right) + width + GAP
-      return {
-        offset,
-        voice,
-        event,
-        least: isFirst ? notes : left,
-        most: isKept ? Math.min(right, end) : end,
-        width,
-        isKept,
-      }
-    })
-    const heights = texts.map((rows) => rows.length)
-    const levels = levelsOf(reaches, heights, page.right)
-    return reaches.map(({ offset, voice, event }, index) => ({
-      offset,
-      voice,
-      event,
-      side,
-      rows: texts[index] ?? [],
-      level: levels[index] ?? 0,
-    }))
-  })
-}
-
-function wordsIn(
-  voice: Voice,
+  words: NoteWords[],
   side: Side,
-  place: { offset: number; voice: number },
-): (WordsRef & { text: string; tick: number })[] {
-  const starts = eventStarts(voice)
-  return voice.events.flatMap(({ words, wordsBelow }, event) =>
-    words !== undefined && (wordsBelow ? 'below' : 'above') === side
-      ? [{ ...place, event, text: words, tick: starts[event] ?? 0 }]
-      : [],
+  page: Page,
+): PlacedWords[] {
+  const found = words
+    .filter((one) => one.side === side)
+    .map(({ text, note }) => {
+      const { glyphPx } = note.checkTickContext().getMetrics()
+      return { text, start: note.getAbsoluteX() + glyphPx / 2 }
+    })
+    .toSorted((a, b) => a.start - b.start)
+    .map(({ text, start }) => {
+      const rows = rowsIn(text, side, page.right - page.left)
+      const width = Math.max(...rows.map((row) => row.getWidth()))
+      const left = Math.max(page.left, Math.min(start, page.right - width))
+      return { rows, left, right: left + width }
+    })
+  const levels = levelsOf(
+    found.map((one) => ({ ...one, rows: one.rows.length })),
+  )
+  return found.flatMap(({ rows, left }, index) =>
+    rows.map((text, row) => {
+      const out = side === 'above' ? rows.length - 1 - row : row
+      return { text, x: left, level: (levels[index] ?? 0) + out }
+    }),
   )
 }
 
-// How many rows the words of a staff take on each side of it.
-export function wordRows(words: PlacedWords[]): Record<Side, number> {
-  const count = (side: Side) =>
-    Math.max(
-      0,
-      ...words
-        .filter((one) => one.side === side)
-        .map(({ level, rows }) => level + rows.length),
-    )
-  return { above: count('above'), below: count('below') }
-}
-
-// Draws words at the note that keeps their room, starting at its left edge or
-// as far before it as keeps them on the page.
+// Draws the words on one side of a staff, given the y of each row of them.
 export function drawWords(
   ctx: RenderContext,
-  { side, rows, level }: PlacedWords,
-  note: Note,
-  staff: { top: number; text: TextRows },
-  page: { left: number; right: number },
+  words: PlacedWords[],
+  yOf: (level: number) => number,
 ): void {
-  const { glyphPx } = note.checkTickContext().getMetrics()
-  const start = note.getAbsoluteX() + glyphPx / 2
-  const elements = rows.map((row) => wordsElement(row, side))
-  const width = Math.max(...elements.map((element) => element.getWidth()))
-  const left = Math.max(page.left, Math.min(start, page.right - width))
-  elements.forEach((element, row) => {
-    const line =
-      side === 'above'
-        ? staff.text.wordsAbove - (level + rows.length - 1 - row) * WORDS_STEP
-        : staff.text.wordsBelow + (level + row) * WORDS_STEP
-    element.renderText(ctx, left, staff.top + line * SPACE)
-  })
+  for (const { text, x, level } of words) text.renderText(ctx, x, yOf(level))
 }

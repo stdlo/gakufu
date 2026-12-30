@@ -1,7 +1,7 @@
 // What is printed over or under a note besides its articulations: a
 // keyboard player's finger numbers, a guitarist's plucking fingers,
-// ornaments, tuplets, and fermatas. They are placed once the notes, beams, slurs, and ties have
-// theirs, so each stands clear of them.
+// ornaments, tuplets, and fermatas. They are placed once the notes, beams,
+// slurs, and ties have theirs, so each stands clear of them.
 
 import {
   SIDES,
@@ -18,6 +18,7 @@ import {
 } from 'vexflow/bravura'
 import { BEND_HEIGHT } from './bends.ts'
 import { clearOf, type Box } from './clearance.ts'
+import { headMiddle } from './geometry.ts'
 import {
   CIRCLED_FINGER_HEIGHT,
   FERMATA_HEIGHT,
@@ -32,7 +33,7 @@ import {
   type MarkPlace,
   type WrittenMark,
 } from './markRoom.ts'
-import { SPACE } from './rows.ts'
+import { SPACE } from './space.ts'
 import type { StaffTuplet } from './tuplets.ts'
 
 // The fermata's two characters in the music font.
@@ -46,6 +47,9 @@ const OUTWARD: Record<Side, number> = { above: -1, below: 1 }
 // A drawn note or rest, with its place among the staves and voices.
 export type Marked = MarkPlace & {
   event: Event
+  // Its measure, and which of its voice's events there it is.
+  measure: number
+  index: number
   note: StaveNote
   stave: Stave
 }
@@ -167,21 +171,14 @@ export function endOf(marked: Marked, notes: Marked[]): number {
   return Math.min(...later, marked.stave.getX() + marked.stave.getWidth())
 }
 
-// A trill's wavy line, from its letters to the end of its note, in whole
-// waves.
-function drawTrillLine(
-  ctx: RenderContext,
-  from: number,
-  baseline: number,
-  until: number,
-): void {
+// A trill's wavy line between two places, in whole waves.
+function trillLine(from: number, until: number): Element | undefined {
   const wave = new Element('Ornament')
   wave.setText(WAVE)
-  const start = from + LINE_GAP
-  const waves = Math.floor((until - LINE_END - start) / wave.getWidth())
-  if (waves < 1) return
+  const waves = Math.floor((until - from) / wave.getWidth())
+  if (waves < 1) return undefined
   wave.setText(WAVE.repeat(waves))
-  wave.renderText(ctx, start, baseline - LINE_RISE)
+  return wave
 }
 
 function drawCircle(
@@ -228,37 +225,8 @@ function edgeOf({ note, stave }: Marked, side: Side): number {
     : Math.max(stave.getYForLine(4), ...ys)
 }
 
-// A note's heads and its stem, which a fermata over the next note may reach.
-function shapeOf(note: StaveNote): Box[] {
-  if (note.isRest()) return []
-  const left = note.getNoteHeadBeginX()
-  const heads = note.getYs().map((y) => ({
-    x: left,
-    y: y - SPACE / 2,
-    w: note.getNoteHeadEndX() - left,
-    h: SPACE,
-  }))
-  if (!note.hasStem()) return heads
-  const { topY, baseY } = note.getStemExtents()
-  const stem = {
-    x: note.getStemX(),
-    y: Math.min(topY, baseY),
-    w: 0,
-    h: Math.abs(topY - baseY),
-  }
-  return [...heads, stem]
-}
-
-// The signs by a note's heads that a mark may meet: its articulations, and
-// the accidentals a wide fermata reaches over.
-function signsOf(note: StaveNote): Box[] {
-  return ['Articulation', 'Accidental'].flatMap((kind) =>
-    note.getModifiersByType(kind).map((sign) => sign.getBoundingBox()),
-  )
-}
-
 // A mark where it was drawn.
-type DrawnMark = Box & { kind: MarkKind; marked: Marked }
+export type DrawnMark = Box & { kind: MarkKind; marked: Marked }
 
 // The marks on one side of a note, and where the next of them starts.
 type Stack = {
@@ -283,57 +251,49 @@ function stacksOf(marked: Marked): Stack[] {
 }
 
 // Draws the marks of these kinds in a stack, from the nearest to its note
-// outward, and gives back where they stand. `notes` are all the notes of
-// the staff, which say where a trill's wavy line ends.
+// outward, each clear of what is in its way, and adds them to that. `notes`
+// are all the notes of the staff, which say where a trill's wavy line ends.
 function drawStack(
   ctx: RenderContext,
   stack: Stack,
   kinds: MarkKind[],
   inTheWay: Box[],
-  notes: Marked[] = [],
+  notes: Marked[],
 ): DrawnMark[] {
   const { marked, side, marks } = stack
-  const { note } = marked
-  const x = (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2
-  return marks
-    .filter(({ kind }) => kinds.includes(kind))
-    .map((written) => {
-      const { kind } = written
-      const { text, height, baseline, isCircled } = markOf(written, side)
-      const width = Math.max(text.getWidth(), isCircled ? height : 0)
-      const left = x - width / 2
-      const span = { left, right: left + width, height }
-      const from = clearOf(inTheWay, side, stack.edge, span)
-      ctx.openGroup(kind)
-      text.renderText(
-        ctx,
-        x - text.getWidth() / 2,
-        from + OUTWARD[side] * baseline(side),
-      )
-      if (isCircled) {
-        drawCircle(ctx, x, from + (OUTWARD[side] * height) / 2, height / 2)
-      }
-      if (kind === 'ornament' && marked.event.ornament?.line) {
-        drawTrillLine(ctx, left + width, from, endOf(marked, notes))
-      }
-      ctx.closeGroup()
-      const to = from + OUTWARD[side] * height
-      stack.edge = to + OUTWARD[side] * MARK_GAP * SPACE
-      return {
-        ...{ kind, marked },
-        ...{ x: left, y: Math.min(from, to), w: width, h: height },
-      }
-    })
+  const wanted = marks.filter(({ kind }) => kinds.includes(kind))
+  return wanted.map((written) => {
+    const { kind } = written
+    const { text, height, baseline, isCircled } = markOf(written, side)
+    const middle = headMiddle(marked.note)
+    const width = isCircled ? height : text.getWidth()
+    const left = middle - width / 2
+    const lineLeft = left + width + LINE_GAP
+    const line =
+      kind === 'ornament' && marked.event.ornament?.line
+        ? trillLine(lineLeft, endOf(marked, notes) - LINE_END)
+        : undefined
+    const right = line ? lineLeft + line.getWidth() : left + width
+    const from = clearOf(inTheWay, side, stack.edge, { left, right, height })
+    ctx.openGroup(kind)
+    const textLeft = middle - text.getWidth() / 2
+    text.renderText(ctx, textLeft, from + OUTWARD[side] * baseline(side))
+    line?.renderText(ctx, lineLeft, from - LINE_RISE)
+    const to = from + OUTWARD[side] * height
+    if (isCircled) drawCircle(ctx, middle, (from + to) / 2, height / 2)
+    ctx.closeGroup()
+    stack.edge = to + OUTWARD[side] * MARK_GAP * SPACE
+    const box = { x: left, y: Math.min(from, to), w: right - left, h: height }
+    inTheWay.push(box)
+    return { ...box, kind, marked }
+  })
 }
 
-// Moves a tuplet's number and bracket out past the fingers of its notes. It
-// keeps clear of them from its first note to its last, though a number alone
-// is narrower, so it never stands in line with them to be read as one.
-function clearFingers(
-  tuplet: StaffTuplet,
-  fingers: Box[],
-  inTheWay: Box[],
-): void {
+// Moves a tuplet's number and bracket out past what is in their way. They
+// keep clear of it from the tuplet's first note to its last, though a number
+// alone is narrower, so it never stands in line with the fingers of its notes
+// to be read as one.
+function clearTuplet(tuplet: StaffTuplet, inTheWay: Box[]): void {
   const side = tuplet.getSide()
   const { x, y, w, h } = tuplet.getBoundingBox()
   const notes = tuplet.getNotes()
@@ -343,44 +303,34 @@ function clearFingers(
     height: h,
   }
   const edge = side === 'above' ? y + h : y
-  if (clearOf(fingers, side, edge, span) === edge) return
-  tuplet.moveBy(clearOf([...fingers, ...inTheWay], side, edge, span) - edge)
+  // VexFlow puts it by the stems and the beam of its own notes, nearer than
+  // other signs stand, so it is moved only where it would be on something.
+  if (clearOf(inTheWay, side, edge, span, 0) === edge) return
+  tuplet.moveBy(clearOf(inTheWay, side, edge, span) - edge)
 }
 
-// The marks that belong to one note and stand next to it.
-const NEAR_THE_NOTE: MarkKind[] = [
-  'finger',
-  'pluck',
-  'ornament',
-  'ornamentSign',
-]
-
 // Draws the tuplets of one staff's notes across a system, and the notes'
-// marks. A finger belongs to its note and stands next to it, a tuplet's number
-// and bracket go around the fingers, and a fermata is outside them all.
-// `curves` is where the slurs and ties by the staff run. Gives back where the
-// fingers of either hand stand.
+// marks, clear of `near`: the ink of what is nearer the notes. A finger
+// belongs to its note and stands next to it, then an ornament, a tuplet's
+// number and bracket go around those, and a fermata is outside them all. Gives
+// back where the fingers of either hand stand.
 export function drawMarks(
   ctx: RenderContext,
   notes: Marked[],
   tuplets: StaffTuplet[],
-  curves: Box[],
+  near: Box[],
 ): DrawnMark[] {
   const stacks = notes.flatMap(stacksOf)
-  const inTheWay = [...curves, ...notes.flatMap(({ note }) => signsOf(note))]
-  const fingers = stacks.flatMap((stack) =>
-    drawStack(ctx, stack, NEAR_THE_NOTE, inTheWay, notes),
-  )
+  const inTheWay = [...near]
+  const drawAll = (kinds: MarkKind[]) =>
+    stacks.flatMap((stack) => drawStack(ctx, stack, kinds, inTheWay, notes))
+  const fingers = drawAll(['finger', 'pluck'])
+  drawAll(['ornament', 'ornamentSign'])
   for (const tuplet of tuplets) {
-    clearFingers(tuplet, fingers, inTheWay)
+    clearTuplet(tuplet, inTheWay)
     tuplet.setContext(ctx).draw()
+    inTheWay.push(tuplet.getBoundingBox())
   }
-  const around = tuplets.map((tuplet) => tuplet.getBoundingBox())
-  const shapes = notes.flatMap(({ note }) => shapeOf(note))
-  inTheWay.push(...fingers, ...around, ...shapes)
-  for (const stack of stacks) {
-    // Fermatas on short notes in a row are wider than the notes are apart.
-    inTheWay.push(...drawStack(ctx, stack, ['fermata'], inTheWay))
-  }
-  return fingers.filter(({ kind }) => kind === 'finger' || kind === 'pluck')
+  drawAll(['fermata'])
+  return fingers
 }

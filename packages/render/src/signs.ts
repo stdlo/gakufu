@@ -8,8 +8,8 @@
 
 import type { MeasureMeta } from '@gakufu/core'
 import { Element, type RenderContext, type Stave } from 'vexflow/bravura'
-import { SPACE } from './rows.ts'
 import { changeWords, endWords } from './signWords.ts'
+import { SPACE } from './space.ts'
 
 const SIGNS = { segno: '\uE047', coda: '\uE048' } as const
 const GAP = 0.8 * SPACE

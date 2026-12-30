@@ -20,7 +20,7 @@ import {
   type TabNote,
 } from 'vexflow/bravura'
 import type { SungOver } from './lyrics.ts'
-import { SPACE } from './rows.ts'
+import { SPACE } from './space.ts'
 import { headIndexes } from './staveNote.ts'
 
 // The sign before a spread chord, as long as the chord is tall. VexFlow

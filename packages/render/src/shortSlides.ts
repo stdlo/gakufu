@@ -14,8 +14,8 @@ import {
   type TabNote,
 } from 'vexflow/bravura'
 import { drawLine } from './figures.ts'
-import { SPACE } from './rows.ts'
 import { boxOnHead } from './signBox.ts'
+import { SPACE } from './space.ts'
 
 // How long a line is, and how far it rises or falls: about as MuseScore draws
 // one.

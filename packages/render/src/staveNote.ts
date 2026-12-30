@@ -27,7 +27,7 @@ import {
   Stem,
 } from 'vexflow/bravura'
 import { vexClef } from './clefs.ts'
-import { SPACE } from './rows.ts'
+import { SPACE } from './space.ts'
 
 const DURATION = {
   whole: 'w',

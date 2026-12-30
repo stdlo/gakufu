@@ -31,6 +31,7 @@ import {
   setLyric,
   setNoteFlag,
   setPluck,
+  setStaffCount,
   setTime,
   sungPlaces,
   toggleArticulation,
@@ -49,6 +50,8 @@ import {
   type EventRef,
   type Finger,
   type Instrument,
+  type MeasureMeta,
+  type OctaveLineKind,
   type Part,
   type PluckingFinger,
   type Score,
@@ -59,15 +62,23 @@ import { chordShapes, chordTones } from '@gakufu/theory'
 import { engine } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
 import { address, newContext } from './app.ts'
-import { isHead, readMarks, type Mark } from './drawn.ts'
+import { isHead, readMarks, type Box, type Mark } from './drawn.ts'
 
 // Opens a score in the app, in a window this wide and tall enough to have
 // every system drawn.
-async function openDrawn(score: Score, width: number): Promise<Page> {
+async function openDrawn(
+  score: Score,
+  width: number,
+  scoreSize: 'small' | 'medium' | 'large' = 'medium',
+): Promise<Page> {
   const context = await newContext({
     viewport: { width, height: 10_000 },
   })
   const page = await context.newPage()
+  await page.addInitScript(
+    (settings) => localStorage.setItem('gakufu.settings', settings),
+    JSON.stringify({ scoreSize }),
+  )
   await page.goto(address)
   await page.locator('input[type=file]').setInputFiles({
     name: 'score.gakufu',
@@ -83,8 +94,12 @@ async function openDrawn(score: Score, width: number): Promise<Page> {
 }
 
 // Opens a score and reads the marks of each system.
-async function draw(score: Score, width = 1200): Promise<Mark[][]> {
-  const page = await openDrawn(score, width)
+async function draw(
+  score: Score,
+  width = 1200,
+  scoreSize?: 'small' | 'medium' | 'large',
+): Promise<Mark[][]> {
+  const page = await openDrawn(score, width, scoreSize)
   const systems: Mark[][] = []
   for (const svg of await page.locator('.systems svg').all()) {
     systems.push(await svg.evaluate(readMarks))
@@ -1385,8 +1400,8 @@ test('finger numbers and a fermata keep clear of a slur, a dynamic, and a chord 
     assert.ok(slurAt(slur, x) < d5.y, 'the slur is over the head')
     assert.ok(two.y < slurAt(slur, x), 'the 2 is over the slur')
   }
-  // From the notes up: the numbers, the fermata over the 5, then the
-  // dynamic and the chord symbol.
+  // From the notes up: the numbers, the fermata over the 5 and the dynamic
+  // over the 1, then over them all the chord symbol.
   assert.equal(fermata.text, FERMATA_OVER)
   assert.ok(fermata.y < five.y - NUMBER_HEIGHT)
   const highest = Math.min(
@@ -1396,7 +1411,7 @@ test('finger numbers and a fermata keep clear of a slur, a dynamic, and a chord 
   const dynamic = system.find(({ text }) => text === FORTE)
   const symbol = system.find(({ text }) => text === 'C')
   assert.ok(dynamic && symbol)
-  assert.ok(dynamic.y < highest, 'the dynamic is over the marks')
+  assert.ok(dynamic.y < one.y - NUMBER_HEIGHT, 'the dynamic is over the 1')
   assert.ok(symbol.y < highest, 'the chord symbol is over the marks')
 })
 
@@ -1545,11 +1560,10 @@ test("a second voice's triplet has its fingers and its number under the staff", 
   assert.equal(Math.round(number.y) - upper.bottom, 80)
 })
 
-// How far under a staff's bottom line the ink of a mark starts and ends. A
-// tuplet's number is a space and a half high over its y, and the letters of a
-// row stand on theirs, a space high.
-function inkUnder(mark: Mark, bottom: number, height: number): number[] {
-  return [mark.y - height - bottom, mark.y - bottom].map(Math.round)
+// How far under a staff's bottom line the ink of a text starts and ends.
+function inkUnder({ ink: [ink] }: Mark, staffBottom: number): number[] {
+  assert.ok(ink)
+  return [ink.top, ink.bottom].map((y) => Math.round(y - staffBottom))
 }
 
 test('a triplet beamed under its notes has its number at the beam, and the lyrics under that', async () => {
@@ -1563,13 +1577,14 @@ test('a triplet beamed under its notes has its number at the beam, and the lyric
   assert.ok(staff)
   assert.deepEqual(bracket, [])
   // The stem of the C ends a space under the staff, and the number is a space
-  // under that.
-  assert.deepEqual(inkUnder(number, staff.bottom, 15), [15, 30])
+  // under that. The words are on one line, half a space under the number
+  // at the tall letters of the first.
+  assert.deepEqual(inkUnder(number, staff.bottom), [15, 31])
   assert.deepEqual(
-    words.map((word) => inkUnder(word, staff.bottom, 10)),
+    words.map((word) => inkUnder(word, staff.bottom)),
     [
-      [46, 56],
-      [46, 56],
+      [36, 52],
+      [41, 49],
     ],
   )
 })
@@ -1584,16 +1599,17 @@ test('a triplet beamed under its notes has its number at the beam, and the names
   const { number } = tupletOf(system)
   const [staff] = staffLines(system).map(edgesOf)
   assert.ok(staff)
-  assert.deepEqual(inkUnder(number, staff.bottom, 15), [15, 30])
+  assert.deepEqual(inkUnder(number, staff.bottom), [15, 31])
+  // The names are a space under the number.
   assert.deepEqual(
     marksIn(system, 'note-name').map((name) => [
       name.text,
-      ...inkUnder(name, staff.bottom, 10),
+      ...inkUnder(name, staff.bottom),
     ]),
     [
-      ['C', 51, 61],
-      ['D', 51, 61],
-      ['E', 51, 61],
+      ['C', 41, 52],
+      ['D', 41, 52],
+      ['E', 41, 52],
     ],
   )
 })
@@ -1620,14 +1636,11 @@ test('no tuplet meets the lyrics, the chord symbols, or the names of the notes, 
     parts: score.parts.map((part) => ({ ...part, showNoteNames: true })),
   }
   const isText = ({ text }: Mark) => /^(long|words|Gmaj7|[A-G])$/.test(text)
-  // A number has nothing under its y, and a line of a bracket its own box.
-  const numberInk = ({ text, y, box }: Mark) =>
-    text === TUPLET_THREE ? { ...box, top: y - 15, bottom: y } : box
   const systems = await draw(named, 700)
   const meeting = systems.flatMap((system) =>
     marksIn(system, 'tuplet').flatMap((mark) =>
       system
-        .filter((other) => isText(other) && overlap(numberInk(mark), other.box))
+        .filter((other) => isText(other) && meet(mark, other))
         .map((other) => `${mark.text} on ${other.text}`),
     ),
   )
@@ -1877,10 +1890,11 @@ test('a hairpin from p to f runs between the staves of a piano, from after the p
   const forte = system.find(({ text }) => text === FORTE)
   const [, barline] = barlines(system)
   assert.ok(upper && lower && hairpin && piano && forte && barline)
-  // Its point is five units after the p, which is 14 wide, on a line half
-  // a space over the one the letters stand on. It opens to 1.15 spaces.
+  // Its point is five units after the ink of the p, which ends 15 after the
+  // letter starts, on a line half a space over the one the letters stand on.
+  // It opens to 1.15 spaces.
   assert.deepEqual(pointsFrom(hairpin.path, piano.x, piano.y).slice(0, 1), [
-    [19, -5],
+    [20, -5],
   ])
   const [, top, , bottom] = pointsFrom(hairpin.path, 0, piano.y)
   assert.deepEqual([top?.[1], bottom?.[1]], [-10.7, 0.8])
@@ -1889,7 +1903,7 @@ test('a hairpin from p to f runs between the staves of a piano, from after the p
   assert.ok(right > piano.x + 100 && right < barline.x && right < forte.x)
   // It is between the staves, nearer the upper one, whose notes it is for.
   assert.equal(Math.round(piano.y - 5 - upper.bottom), 23)
-  assert.equal(Math.round(lower.top - (piano.y - 5)), 52)
+  assert.equal(Math.round(lower.top - (piano.y - 5)), 41)
 })
 
 // Where the hairpins of a system start and end, from the left edge of a note.
@@ -1911,11 +1925,11 @@ test('a dynamic inside a hairpin parts it, and one on its last note ends it', as
   assert.ok(first && third && barline)
   const [before, after, ...others] = hairpinEnds(system, third.x)
   assert.deepEqual(others, [])
-  // Half a space short of the letters, which are 28 wide, and half a space
-  // past them.
+  // Half a space short of the ink of the letters, which starts a unit before
+  // them and ends 32 after they start, and half a space past it.
   assert.equal(before?.[0], Math.round((first.x - third.x) * 10) / 10)
-  assert.equal(before?.[1], -5)
-  assert.equal(after?.[0], 33)
+  assert.equal(before?.[1], -6)
+  assert.equal(after?.[0], 37)
   assert.ok((after?.[1] ?? NaN) + third.x < barline.x)
 
   const [ended = []] = await draw(setDynamic(score, at(0, 0, 3), 'f'))
@@ -1923,7 +1937,27 @@ test('a dynamic inside a hairpin parts it, and one on its last note ends it', as
   assert.ok(last)
   const ends = hairpinEnds(ended, last.x)
   assert.equal(ends.length, 1)
-  assert.equal(ends[0]?.[1], -5)
+  // The tail of the f starts six units before the letter.
+  assert.equal(ends[0]?.[1], -11)
+})
+
+test('a hairpin that ends at the dynamic of the first note of a line is drawn on the line before alone', async () => {
+  const measures = Array.from({ length: 8 }, () => 'C5/q D5/q E5/q F5/q')
+  const plain = written([measures])
+  const [, next = []] = await draw(plain, 700)
+  const start = Number(numberOf(next)) - 1
+  let score = setDynamic(plain, at(0, start, 0), 'f')
+  score = toggleHairpin(
+    score,
+    at(0, start - 1, 0),
+    at(0, start, 0),
+    'crescendo',
+  )
+  const systems = await draw(score, 700)
+  assert.deepEqual(
+    systems.map((system) => marksIn(system, 'hairpin').length),
+    [1, 0],
+  )
 })
 
 test('a piano that a file gives a pedal on each staff at the same time has one line', async () => {
@@ -2037,10 +2071,10 @@ test('words that name a tempo stand with its number over the time signature, and
   assert.equal(slowing?.text, 'rit.')
   assert.equal(slowing?.x, heads[2]?.x)
   // The words of a tempo are written 2.3 spaces over the staff, and "rit."
-  // three spaces over them.
+  // half a space clear of them.
   assert.deepEqual(
     [named.y, slowing?.y].map((y = NaN) => staff.top - Math.round(y)),
-    [23, 53],
+    [23, 52],
   )
   const faster = system.find(({ text }) => text === 'Allegro')
   // A single staff has no line at its start, so this is the third.
@@ -2088,11 +2122,12 @@ test('a segno and a coda sign start at the barline before their measure, and Fin
     ],
     [0, -7, -12, engine === 'firefox' ? -14 : -12, 0],
   )
-  // All are written on one line, 2.3 spaces over the staff.
+  // All are written on one line, two and a half spaces over the staff, with
+  // the foot of the coda sign clear of the clef.
   const [staff] = staffLines(system).map(edgesOf)
   assert.deepEqual(
     signs.map(({ y }) => (staff?.top ?? NaN) - Math.round(y)),
-    [23, 23, 23, 23, 23],
+    [25, 25, 25, 25, 25],
   )
   assert.deepEqual(
     lines.map(({ strokes }) => strokes),
@@ -2100,28 +2135,18 @@ test('a segno and a coda sign start at the barline before their measure, and Fin
   )
 })
 
-type Box = Mark['box']
-
-// The box a mark takes on the page. A character of the music font is
-// drawn from its left end on its y, and is given the two spaces over that
-// and the one under it, which none of those here goes past; the box the
-// page gives it is its font's, far taller than the sign. The 8 and the 15
-// of an octave line stand on their y and are 16 units high, as their ink
-// measures in the page, and a line runs nearer its notes than the wider
-// box would allow.
-function inkOf(mark: Mark): Box {
-  if (/^e51[04]$/.test(mark.text)) {
-    return { ...mark.box, top: mark.y - 16, bottom: mark.y + 1 }
-  }
-  const isMusic = /^[ef][0-9a-f]{3}/.test(mark.text)
-  return isMusic
-    ? { ...mark.box, top: mark.y - 20, bottom: mark.y + 10 }
-    : mark.box
-}
-
-function overlap(a: Box, b: Box): boolean {
-  return (
-    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+// Whether the ink of two marks is on one another, by more than the little
+// their edges are rounded.
+function meet(a: Mark, b: Mark): boolean {
+  const least = 0.4
+  return a.ink.some((one) =>
+    b.ink.some(
+      (other) =>
+        one.left + least < other.right &&
+        other.left + least < one.right &&
+        one.top + least < other.bottom &&
+        other.top + least < one.bottom,
+    ),
   )
 }
 
@@ -2159,13 +2184,13 @@ test('pedal, hairpin, tempo words, and jumps stand clear of each other and of fi
   assert.deepEqual(
     added.map(({ in: groups, text }) => text || groups.at(-1)),
     [
+      'hairpin',
       'Andante',
       SEGNO,
       'rit.',
       'To Coda',
       CODA,
       'D.S. al Coda',
-      'hairpin',
       'hairpin',
       'pedal',
     ],
@@ -2181,15 +2206,17 @@ test('pedal, hairpin, tempo words, and jumps stand clear of each other and of fi
   const name = ({ in: groups, text }: Mark) => `${groups.join('/')} ${text}`
   const meeting = added.flatMap((mark, index) =>
     [...added.slice(index + 1), ...others]
-      .filter((other) => overlap(inkOf(mark), inkOf(other)))
+      .filter((other) => meet(mark, other))
       .map((other) => `${name(mark)} on ${name(other)}`),
   )
   assert.deepEqual(meeting, [])
   // None of them is on a staff.
   const staves = staffLines(system).map(edgesOf)
   const onStaff = added.filter((mark) =>
-    staves.some(
-      ({ top, bottom }) => inkOf(mark).top < bottom && inkOf(mark).bottom > top,
+    staves.some((staff) =>
+      mark.ink.some(
+        ({ top, bottom }) => top < staff.bottom && bottom > staff.top,
+      ),
     ),
   )
   assert.deepEqual(onStaff.map(name), [])
@@ -2404,25 +2431,24 @@ test('an 8va over four notes writes them an octave lower, under a plain 8 and a 
   const [first] = heads
   const [barline] = barlines(system)
   assert.ok(staff && number && line && hook && first && barline)
-  // The line runs 3.2 spaces over the staff: the G in the space over it
-  // reaches a space up, then 0.7 of a space clear, and the number, a space
-  // and a half high, which hangs from the line at the left edge of the
-  // first note.
+  // The line runs 2.3 spaces over the staff: the number, 16 units high, hangs
+  // from it at the left edge of the first note, 0.7 of a space clear of the
+  // staff, and the line is over the G, which reaches a space up.
   assert.deepEqual(
     [number.text, rightOfEdge(number.x, first), number.y - staff.top],
-    [OTTAVA, HEAD_EDGE, -17],
+    [OTTAVA, HEAD_EDGE, -8],
   )
   // The line starts 0.3 of a space after the number.
   assert.deepEqual(
     pointsFrom(line.path, number.textEnd, staff.top)[0],
-    [3, -32],
+    [3, -23],
   )
   // It ends a space before the barline, with a hook a space long toward
   // the staff, and only the line is dashed.
-  assert.deepEqual(pointsFrom(line.path, barline.x, staff.top)[1], [-10, -32])
+  assert.deepEqual(pointsFrom(line.path, barline.x, staff.top)[1], [-10, -23])
   assert.deepEqual(pointsFrom(hook.path, barline.x, staff.top), [
-    [-10, -32],
-    [-10, -22],
+    [-10, -23],
+    [-10, -13],
   ])
   assert.deepEqual(dashesOf(line), [6.6, 6.6])
   assert.equal(hook.dashes, '')
@@ -2458,22 +2484,22 @@ test('an 8vb under a left hand writes it an octave higher, over an 8 that stands
   const last = heads.at(-1)
   const lastBarline = barlines(system).at(-1)
   assert.ok(lower && number && line && hook && first && last && lastBarline)
-  // The line runs 5.2 spaces under the staff: the B hangs two and a half
-  // spaces under it and reaches three, then 0.7 of a space clear, and the
-  // number, which stands on the line.
+  // The line runs five and a half spaces under the staff: the B hangs two and
+  // a half spaces under it and reaches 31 units, then 0.7 of a space clear,
+  // and the number, 17 units high, which stands on the line.
   assert.deepEqual(
     [number.text, rightOfEdge(number.x, first), number.y - lower.bottom],
-    [OTTAVA, HEAD_EDGE, 52],
+    [OTTAVA, HEAD_EDGE, 55],
   )
   assert.deepEqual(
     pointsFrom(line.path, number.textEnd, lower.bottom)[0],
-    [3, 52],
+    [3, 55],
   )
   const [right = NaN] = hook.path
   assert.equal(right, line.path[2])
   assert.deepEqual(pointsFrom(hook.path, right, lower.bottom), [
-    [0, 52],
-    [0, 42],
+    [0, 55],
+    [0, 45],
   ])
   assert.ok(right > last.x + HEAD_WIDTH && right < lastBarline.x)
   assert.deepEqual(dashesOf(line), [6.6, 6.6])
@@ -2565,7 +2591,7 @@ test('octave lines over and under a piano stand clear of a slur, fingers, a ferm
   const name = ({ in: groups, text }: Mark) => `${groups.join('/')} ${text}`
   const meeting = lines.flatMap((mark) =>
     others
-      .filter((other) => overlap(inkOf(mark), inkOf(other)))
+      .filter((other) => meet(mark, other))
       .map((other) => `${name(mark)} on ${name(other)}`),
   )
   assert.deepEqual(meeting, [])
@@ -2576,10 +2602,10 @@ test('octave lines over and under a piano stand clear of a slur, fingers, a ferm
   const [fermata] = marksIn(system, 'fermata')
   assert.ok(upper && lower && over.line && under.line && pedal && fermata)
   // The upper line is over the fermata, and the lower one between the
-  // notes and the pedal, whose line is two spaces farther out.
-  assert.ok(over.line.y < inkOf(fermata).top)
+  // notes and the pedal, whose hooks end half a space under it.
+  assert.ok(over.line.y < fermata.y - FERMATA_HEIGHT)
   assert.ok(under.line.y > lower.bottom)
-  assert.equal(pedal.y - under.line.y, 20)
+  assert.equal(pedal.y - under.line.y, 6)
 })
 
 test('under an octave clef a line adds to the clef: a soprano recorder’s notes under an 8va are written two octaves under their sound', async () => {
@@ -2714,7 +2740,7 @@ test('an 8va runs as near its notes as their slurs and fingers let it, by quarte
     const [staff] = staffLines(system).map(edgesOf)
     const { line } = octaveLineOf(system, '8va')
     assert.ok(staff && line)
-    return (staff.top - line.y) / 10
+    return Math.round(staff.top - line.y) / 10
   }
   const heights: Record<string, number> = {}
   for (const [name, notes] of [
@@ -2730,20 +2756,19 @@ test('an 8va runs as near its notes as their slurs and fingers let it, by quarte
       true,
     )
   }
-  // The highest quarter is on the top line and reaches half a space over
-  // it, and the highest eighth half a space more. A line is 2.2 spaces from
-  // the notes' own shapes: 0.7 clear, and the number a space and a half. A
-  // slur may rise two spaces over the heads, and a finger takes a space and
-  // a half over them or over the slur.
+  // The number hangs 1.6 spaces from the line, over the first note, and is 0.7
+  // of a space clear of the staff, or of that note's finger, which is half a
+  // space over the staff and 0.9 high. The other notes, their fingers, and the
+  // slur are under the line itself, which is as far from them or farther.
   assert.deepEqual(heights, {
-    'quarters, plain': 2.7,
-    'quarters, slurred': 4.7,
-    'quarters, fingered': 4.2,
-    'quarters, slurred and fingered': 6.2,
-    'eighths, plain': 3.2,
-    'eighths, slurred': 5.2,
-    'eighths, fingered': 4.7,
-    'eighths, slurred and fingered': 6.7,
+    'quarters, plain': 2.3,
+    'quarters, slurred': 2.3,
+    'quarters, fingered': 3.7,
+    'quarters, slurred and fingered': 3.7,
+    'eighths, plain': 2.3,
+    'eighths, slurred': 2.3,
+    'eighths, fingered': 3.7,
+    'eighths, slurred and fingered': 3.7,
   })
 })
 
@@ -2769,10 +2794,10 @@ test('an 8vb runs as near the notes under it as it would alone, whatever stands 
     assert.ok(lower && line)
     return (line.y - lower.bottom) / 10
   }
-  // The B is written two and a half spaces under the staff and reaches
-  // three, and an A0 with no line of its own six and a half.
-  assert.equal(await heightUnder('C3/q C3/q C3/q C3/q'), 5.2)
-  assert.equal(await heightUnder('A0/q C3/q C3/q C3/q'), 5.2)
+  // The B is written two and a half spaces under the staff and reaches 31
+  // units, and an A0 with no line of its own six and a half spaces.
+  assert.equal(await heightUnder('C3/q C3/q C3/q C3/q'), 5.5)
+  assert.equal(await heightUnder('A0/q C3/q C3/q C3/q'), 5.5)
 })
 
 test('an octave line over the last note of a second voice that ends early runs up to the next printed note, not to the time left unprinted', async () => {
@@ -2973,18 +2998,18 @@ test('an ornament is over its note and the staff, its accidental over it, and a 
   const isOver = (mark: Mark, head: Mark) =>
     Math.abs(middle(mark) - middle(head)) <= 2
   assert.ok(isOver(trill, half) && isOver(flat, half) && isOver(mordent, last))
-  // The staff's top line is drawn from 72 to 73. The trill is written half
+  // The staff's top line is drawn from 47 to 48. The trill is written half
   // a space over it, its flat over its letters, and the mordent half a
   // space over its note's head, a quarter space higher for its stroke.
-  assert.equal(top, 72.5)
-  assert.deepEqual([trill.y, mordent.y], [67, 54.5])
+  assert.equal(top, 47.5)
+  assert.deepEqual([trill.y, mordent.y], [42, 29.5])
   assert.ok(flat.y < trill.y - 15 && flat.y > trill.y - 30)
   // The line is waves of one sign, from the letters to before the next note.
   assert.match(waves.text, /^(eaa4)+$/)
   assert.ok(waves.box.left > trill.box.right)
   assert.ok(waves.box.right < quarter.box.left)
   assert.ok(waves.box.right > quarter.box.left - 30)
-  assert.equal(waves.y, 64)
+  assert.equal(waves.y, 39)
 })
 
 test('an ornament typed on a note of a drawn score is drawn as a fresh drawing has it', async () => {
@@ -3137,6 +3162,44 @@ test('a guitar’s hammer-on and pull-off have one slur over the staff and their
   assert.ok(h.box.left > first.box.right && h.box.right < second.box.left)
   assert.ok(p.box.left > second.box.right && p.box.right < third.box.left)
   assert.ok(h.y < first.box.top - 10)
+})
+
+test('a run of hammer-ons and pull-offs over many lines leaves every line drawn, those it goes right through too', async () => {
+  const measures = Array.from({ length: 8 }, () => 'C4/q D4/q C4/q D4/q')
+  const plain = showing(
+    written([[...measures, 'C4/w']], { instrument: 'guitar' }),
+    {
+      showTab: true,
+    },
+  )
+  let score = plain
+  for (let measure = 0; measure < 8; measure += 1) {
+    for (const [event, way] of (
+      ['hammerOn', 'pullOff', 'hammerOn', 'pullOff'] as const
+    ).entries()) {
+      score = setLegato(score, at(0, measure, event), 0, way)
+    }
+  }
+  const systems = await draw(score, 390, 'large')
+  assert.ok(systems.length >= 4, `${systems.length} lines`)
+  assert.equal(systems.length, (await draw(plain, 390, 'large')).length)
+  assert.equal(systems.flatMap(fretsOf).length, 33)
+})
+
+test('a hammer-on in a file whose notes say no string is drawn with no arc where the other voice puts the two on different strings', async () => {
+  const score = structuredClone(
+    showing(written([['D3/h E3/h']], { instrument: 'guitar' }), {
+      showTab: true,
+    }),
+  )
+  const [measure] = score.parts[0]?.staves[0]?.measures ?? []
+  const [first] = measure?.voices[0]?.events ?? []
+  assert.ok(measure && first?.notes[0])
+  first.notes[0].legato = 'hammerOn'
+  measure.voices.push({ events: [event('E3/w')] })
+  const [system = []] = await draw(score)
+  assert.equal(fretsOf(system).length, 3)
+  assert.deepEqual(marksIn(system, 'legato'), [])
 })
 
 test('a guitar’s slide is a line from head to head and from fret to fret, slanted the way the pitch goes, under a slur, and a glissando is the same line with none', async () => {
@@ -3337,6 +3400,249 @@ test('words and a rehearsal mark typed on a drawn score are drawn as a fresh dra
   assert.deepEqual(
     lettered,
     await draw(setMeasureMeta(score, 0, { rehearsal: 'A' })),
+  )
+})
+
+test('the room over and under a staff grows only by what stands there', async () => {
+  const plain = written([['C5+E5+G5/w'], ['C3/w']], { instrument: 'piano' })
+  // How far the upper staff is from the top of the page and from the lower one.
+  const roomOf = async (score: Score) => {
+    const [system = []] = await draw(score)
+    const [upper, lower] = staffLines(system).map(edgesOf)
+    assert.ok(upper && lower)
+    return [upper.top, lower.top - upper.bottom].map(Math.floor)
+  }
+  // The G reaches a space over the staff, and a finger's number stands in
+  // the room there is over it already. A chord symbol is higher than that.
+  assert.deepEqual(await roomOf(plain), [30, 50])
+  assert.deepEqual(await roomOf(fingered(plain, UPPER, [['1']])), [30, 50])
+  assert.deepEqual(
+    await roomOf(setChordSymbol(plain, UPPER_FIRST, 'C')),
+    [36, 50],
+  )
+  // A name stands a space under the foot of the clef, and each of the other
+  // two names of a chord takes 1.4 spaces more.
+  const named = (score: Score) => showing(score, { showNoteNames: true })
+  const one = written([['C5/w'], ['C3/w']], { instrument: 'piano' })
+  assert.deepEqual(await roomOf(named(one)), [25, 68])
+  assert.deepEqual(await roomOf(named(plain)), [30, 96])
+})
+
+const FORTISSIMO = 'e522e522'
+const LINE_OF_WORDS = 'Right hand two octaves higher, and gently at first'
+
+// Puts everything there is a place for over or under a staff on a score of
+// four measures, with an octave line over its first three.
+function crowded(score: Score, kind: OctaveLineKind, isSung: boolean): Score {
+  const full = structuredClone(score)
+  const isAbove = kind === '8va'
+  const [part] = full.parts
+  assert.ok(part)
+  const { instrument } = part
+  Object.assign(part, {
+    showNoteNames: true,
+    showFingerings: true,
+    ...(instrument === 'guitar' ? { showTab: true, capo: 2 } : {}),
+  } satisfies Partial<Part>)
+  part.staves.forEach((staff, s) => {
+    staff.octaveLines = [{ kind, ...quarters([0, 0], [3, 0]) }]
+    staff.measures.forEach((measure, m) => {
+      const events = measure.voices[0]?.events ?? []
+      events.forEach((event, e) => {
+        event.notes.forEach((note, n) => {
+          if (e % 2 === 1) note.inParentheses = true
+          if (e % 3 === 1) note.broughtOut = true
+          if (instrument === 'piano') {
+            note.finger = n === 0 ? 1 : 3
+            if (m < 2) note.fingerCircled = true
+          }
+          if (instrument === 'guitar') {
+            note.pluck = 'p'
+            if (m === 0) note.legato = 'slide'
+            if (m === 3) note.bend = { by: 2 }
+          }
+        })
+        if (e % 2 === 0) event.articulations = ['staccato', 'accent']
+        if (e % 2 === 0 && m !== 1) {
+          event.ornament = { kind: 'trill', line: true, alter: -1 }
+        }
+        if (s === 0 && isSung) {
+          event.lyrics = [
+            {
+              verse: 1,
+              text: 'gay',
+              ...(m === 0 ? { hyphenAfter: true } : {}),
+            },
+            { verse: 2, text: 'lap' },
+          ]
+        }
+      })
+      const [first] = events
+      const [note] = first?.notes ?? []
+      assert.ok(first && note)
+      Object.assign(first, {
+        grace: {
+          pitches: [{ ...note, alter: 1 }],
+          slashed: true,
+          slurred: true,
+        },
+        fermata: true,
+        dynamic: 'ff',
+        words: 'gypsy',
+        ...(isAbove ? {} : { wordsBelow: true }),
+        chordSymbol: 'Bbm7(b5)/Gb',
+      } satisfies Partial<Event>)
+      if (m % 2 === 0) {
+        Object.assign(first, {
+          slurStart: true,
+          hairpinStart: 'crescendo',
+          ...(s === 1 ? { pedalStart: true } : {}),
+        } satisfies Partial<Event>)
+      }
+      const second = events[1]
+      if (m === 0 && second) {
+        second.words = LINE_OF_WORDS
+        if (!isAbove) second.wordsBelow = true
+      }
+      const last = events.at(m === 1 ? 3 : 0)
+      if (m % 2 === 1 && last) {
+        Object.assign(last, {
+          slurEnd: true,
+          hairpinEnd: true,
+          ...(s === 1 ? { pedalEnd: true } : {}),
+        } satisfies Partial<Event>)
+      }
+    })
+  })
+  const metas: Partial<MeasureMeta>[] = [
+    { tempo: 90, tempoWords: 'Allegro', rehearsal: 'A' },
+    { ending: [1], repeatEnd: true, segno: true, tempoWords: 'rit.' },
+    { ending: [2], toCoda: true, tempo: 60 },
+    { coda: true, jump: 'dsAlCoda' },
+  ]
+  metas.forEach((meta, index) =>
+    Object.assign(full.measures[index] ?? {}, meta),
+  )
+  return full
+}
+
+// What is drawn as one thing with the notes and their staff, and may touch.
+const MUSIC = [
+  ...['stave', 'stavebarline', 'clef', 'timesignature', 'stavenote', 'beam'],
+  ...['slur', 'glissando', 'tabnote', 'legato'],
+]
+// What is made of several marks, which may touch each other.
+const JOINED = [
+  ...['music', 'ending', 'tempo', 'tuplet', 'rehearsal', 'hairpin', 'pedal'],
+  ...['octave-line-8va', 'octave-line-8vb', 'fingering'],
+]
+
+// What a mark of a crowded score belongs to. The lines and the brace that
+// join the staves at their left end belong to nothing.
+function thingOf({ in: [group], text, height }: Mark): string | undefined {
+  if (group) return MUSIC.includes(group) ? 'music' : group
+  if (text === '') return height > 0 && height < 20 ? 'ending' : undefined
+  if (/^\d\.$/.test(text)) return 'ending'
+  if (/^\d$/.test(text)) return 'measure-number'
+  // A narrow page has it in rows, which stand clear of one another too.
+  if (text.length > 3 && LINE_OF_WORDS.includes(text)) return 'line of words'
+  return /^(Allegro|[(=)]|90|60|eca5)$/.test(text) ? 'tempo' : text
+}
+
+// The things of a crowded score's system that are on one another.
+function meetingIn(system: Mark[]): string[] {
+  const things = system.flatMap((mark) => {
+    const thing = thingOf(mark)
+    return thing ? [{ mark, thing }] : []
+  })
+  return things.flatMap((one, index) =>
+    things
+      .slice(index + 1)
+      .filter(({ thing }) => thing !== one.thing || !JOINED.includes(thing))
+      .filter(({ mark }) => meet(mark, one.mark))
+      .map(({ thing }) => `${one.thing} on ${thing}`),
+  )
+}
+
+test('nothing over or under a staff is on anything else, with all of it on high and low notes, for each instrument, on a phone and a desktop', async () => {
+  // The notes under an octave line sound an octave from where they are drawn.
+  const high = [
+    'A6/q C7/q E7/q D7/q',
+    'C7/e3 D7/e3 E7/e3 C7/q A6/e G6/e F6/q',
+    'G6/h E7/h',
+    'C6/w',
+  ]
+  const low = [
+    'C3/q D3/q E3/q F3/q',
+    'E3/e3 D3/e3 C3/e3 C3/q D3/e E3/e C3/q',
+    'C3/h F3/h',
+    'C5/w',
+  ]
+  const down = (measures: string[], octaves: number) =>
+    measures.map((measure) =>
+      measure.replaceAll(
+        /\d(?=\/)/g,
+        (octave) => `${Number(octave) - octaves}`,
+      ),
+    )
+  // The guitar's clef has an 8 under it, and a piano's left hand has the bass
+  // clef.
+  const staves = {
+    recorder: (measures: string[]) => [measures],
+    guitar: (measures: string[]) => [down(measures, 1)],
+    piano: (measures: string[]) => [measures, down(measures, 2)],
+  }
+  // A piano's left hand with no staff for the right one.
+  const lone = (measures: string[]) => {
+    const rests = measures.map(() => 'r/w')
+    const both = written([rests, down(measures, 2)], { instrument: 'piano' })
+    const alone = setStaffCount(both, 0, 1)
+    assert.ok(alone)
+    return alone
+  }
+  const instruments = (['recorder', 'guitar', 'piano'] as const).map(
+    (instrument) => ({
+      name: instrument,
+      over: written(staves[instrument](high), { instrument }),
+      under: written(staves[instrument](low), { instrument }),
+    }),
+  )
+  const leftHand = { name: 'left hand', over: lone(high), under: lone(low) }
+  const drawn = new Set<string | undefined>()
+  for (const { name, over, under } of [...instruments, leftHand]) {
+    for (const score of [
+      crowded(over, '8va', true),
+      crowded(under, '8vb', false),
+      crowded(under, '8vb', true),
+    ]) {
+      // The least room a line has at the sizes there are, and the most.
+      const systems = [
+        ...(await draw(score, 390, 'large')),
+        ...(await draw(score, 1200, 'small')),
+      ]
+      assert.deepEqual(systems.flatMap(meetingIn), [], name)
+      for (const mark of systems.flat()) drawn.add(thingOf(mark))
+    }
+  }
+  assert.deepEqual(
+    [...drawn].filter((thing) => thing !== undefined).toSorted(),
+    [
+      ...['music', 'ornament', 'ornamentSign', 'finger', 'pluck', 'fermata'],
+      ...['tuplet', 'hairpin', 'octave-line-8va', 'octave-line-8vb', 'pedal'],
+      ...[
+        'gypsy',
+        'line of words',
+        'gay',
+        '-',
+        'lap',
+        'verse-number',
+        'B♭m7(♭5)/G♭',
+        FORTISSIMO,
+      ],
+      ...['note-name', 'fingering', 'no-fingering', 'Capo 2'],
+      ...['ending', 'tempo', 'tempo-words', 'segno', 'coda', 'jump'],
+      ...['rehearsal', 'measure-number'],
+    ].toSorted(),
   )
 })
 
