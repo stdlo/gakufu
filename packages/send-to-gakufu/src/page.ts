@@ -1,7 +1,7 @@
-// What a tab's page on Ultimate Guitar shows, read from the data the site
-// puts in the page for its own scripts: JSON in the `data-content` of the
-// element with the class `js-store`. The site may change it at any time, so
-// nothing in it is taken for granted.
+// What a tab's page on Ultimate Guitar shows, read from what the site's own
+// scripts keep in `window.UGAPP`. The page comes with it written in an element
+// too, which those scripts take out as they start. The site may change it at
+// any time, so nothing in it is taken for granted.
 
 import type { SheetOnPage } from '@gakufu/core/sheetFragment'
 
@@ -22,14 +22,6 @@ function at(value: unknown, ...path: string[]): unknown {
 function textAt(value: unknown, ...path: string[]): string {
   const found = at(value, ...path)
   return typeof found === 'string' ? found.trim() : ''
-}
-
-function parsed(data: string | undefined): unknown {
-  try {
-    return JSON.parse(data ?? '')
-  } catch {
-    return undefined
-  }
 }
 
 // The site has the highest string first, and -1 for one that is not played.
@@ -74,9 +66,14 @@ function isKeptBack(tab: unknown): boolean {
   )
 }
 
-// The sheet in a page's data, for the page at this path.
-export function sheetIn(data: string | undefined, path: string): SheetOnPage {
-  const page = at(parsed(data), 'store', 'page', 'data')
+// The sheet in what the site keeps in `UGAPP`, for the page at this path.
+export function sheetIn(app: unknown, path: string): SheetOnPage {
+  const page = at(app, 'store', 'page', 'data')
+  if (page === undefined) {
+    throw new NoSheetError(
+      'This page couldn’t be read. Copy the tab’s text and paste it in Gakufu.',
+    )
+  }
   const tab = at(page, 'tab')
   if (isKeptBack(tab)) {
     throw new NoSheetError(

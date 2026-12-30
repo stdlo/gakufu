@@ -36,12 +36,8 @@ function linkIn(page: Document, address: string): HTMLAnchorElement {
 }
 
 function sheetOnPage(): SheetOnPage | undefined {
-  const store = document.querySelector('.js-store')
   try {
-    return sheetIn(
-      store?.getAttribute('data-content') ?? undefined,
-      location.pathname,
-    )
+    return sheetIn(Reflect.get(window, 'UGAPP'), location.pathname)
   } catch (error) {
     if (!(error instanceof NoSheetError)) throw error
     say(error.message)

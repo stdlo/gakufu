@@ -180,6 +180,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - "Import PDF" reads the music of a PDF, or of photos of its pages, in the page itself, with nothing sent anywhere, shows the original page beside the score with the measures it was unsure of and a short first one tinted, and takes the title, chord names, and lyrics from a PDF that holds them as words: what reads it, about 200 MB, is fetched the first time Read is pressed and kept for use with no network.
 - A PDF that is damaged or locked with a password says so, and Cancel ends the fetching of what reads it.
 - "Paste a tab" has boxes for the composer, tuning, capo, and key, for what the text does not say or has wrong.
+- “Send to Gakufu” takes the tab from its page on Ultimate Guitar, where it said that the page had none. A script manager brings the new script by itself; a bookmark or a shortcut made before is to be made again.
 - Bringing a tab or a chord sheet straight from its page on Ultimate Guitar, with a userscript or a bookmark that opens it in "Paste a tab" with its title, artist, tuning, capo, key, and chord shapes.
 - A Gakufu file opens with only what Gakufu knows of it, and one with texts, lists, or numbers of notes past any real score is refused.
 - Sharing a score as a link that holds the whole of it, with nothing uploaded: whoever opens it sees the score at once and can keep it in their library.
