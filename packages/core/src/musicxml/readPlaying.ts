@@ -10,6 +10,7 @@ import {
   type Note,
   type Side,
 } from '../model.ts'
+import { isCircled } from './circledFinger.ts'
 import type { MeasureReader } from './rawPart.ts'
 import { elementName } from './report.ts'
 import {
@@ -65,7 +66,9 @@ export function readFingers(
   const { reporter, instrument } = part
   const marks = technicalMarks(element)
   const fingers = fingersOf(instrument)
-  for (const mark of marks.filter(({ name }) => name === 'fingering')) {
+  const isFinger = ({ name }: XmlElement) =>
+    name === 'fingering' || (name === 'string' && instrument === 'piano')
+  for (const mark of marks.filter(isFinger)) {
     const finger = fingers.find((one) => String(one) === mark.text.trim())
     const isSecond =
       note.finger !== undefined ||
@@ -84,7 +87,10 @@ export function readFingers(
     } else {
       note.finger = finger
       const side = placementOf(mark)
-      if (instrument === 'piano' && side) note.fingerSide = side
+      if (instrument === 'piano') {
+        if (side) note.fingerSide = side
+        if (isCircled(element, mark)) note.fingerCircled = true
+      }
     }
   }
   for (const mark of marks.filter(({ name }) => name === 'pluck')) {

@@ -127,8 +127,6 @@ test('the report lists every kind of mark that was left out', () => {
     ).report
   assert.deepEqual(lines(importReport('signs')), [
     'dropped 1 from measure 10: Chord diagrams',
-    'changed 1 from measure 0: The part Piano, now a piano part with ' +
-      'an empty lower staff',
     'dropped 1 from measure 2: Falls, scoops, and other slides off a note',
     'changed 3 from measure 3: Notes in 9:4 tuplets, now plain notes',
     'changed 3 from measure 3: Notes whose length disagreed with their value: value kept',
@@ -137,8 +135,6 @@ test('the report lists every kind of mark that was left out', () => {
     'dropped 1 from measure 7: Double, dashed, and other special barlines',
   ])
   assert.deepEqual(lines(importReport('newer-marks')), [
-    'changed 1 from measure 0: The part Piano, now a piano part with ' +
-      'an empty lower staff',
     'dropped 1 from measure 0: Dashed lines',
     'dropped 1 from measure 1: Ties that let a note ring on',
   ])
@@ -201,11 +197,10 @@ test('a part with one staff and a keyboard for its instrument is a piano part', 
   assert.equal(part?.instrument, 'piano')
   assert.deepEqual(
     part.staves.map(({ measures }) => measures[0]?.voices[0]?.events[0]?.notes),
-    [[{ step: 'C', octave: 5, alter: 0, finger: 3 }], []],
+    [[{ step: 'C', octave: 5, alter: 0, finger: 3 }]],
   )
   assert.deepEqual(lines(piano.report), [
-    'changed 1 from measure 0: The part Study, now a piano part with an ' +
-      'empty lower staff',
+    'changed 1 from measure 0: The part Study, now a piano part',
   ])
 
   const flute = importPart('wind.flutes.flute')
@@ -597,4 +592,68 @@ test('a MuseScore file with the marks past the first books is a score that can b
   assert.deepEqual(again.score, score)
   assert.deepEqual(lines(again.report), [])
   for (const { length } of performScore(score).notes) assert.ok(length > 0)
+})
+
+test('the text of a frame before the music goes over it, and that of one after the last measure under it', () => {
+  const frame = (text: string) =>
+    `<TBox><Text><style>frame</style><text>${text}</text></Text></TBox>`
+  const file = mscx('4.70', '', frame('Hold the chord down.'))
+  const end = file.lastIndexOf('</Measure>') + '</Measure>'.length
+  const { score } = importMuseScore(
+    { mscx: file.slice(0, end) + frame('In all keys.') + file.slice(end) },
+    'test',
+  )
+  assert.equal(score.textAbove, 'Hold the chord down.')
+  assert.equal(score.textBelow, 'In all keys.')
+  // Any number of frames is read in the time their number asks.
+  const start = performance.now()
+  importMuseScore({ mscx: mscx('4.70', '', frame('a').repeat(40_000)) }, 'test')
+  assert.ok(performance.now() - start < 4000)
+})
+
+test('a piano’s note in parentheses, the full-sized note of a chord of small ones, and a number in a circle are read', () => {
+  const note = (pitch: number, tpc: number, marks: string) =>
+    `<Note><pitch>${pitch}</pitch><tpc>${tpc}</tpc>${marks}</Note>`
+  const round =
+    '<Symbol><name>noteheadParenthesisLeft</name></Symbol>' +
+    '<Symbol><name>noteheadParenthesisRight</name></Symbol>'
+  const circled =
+    '<Fingering><style>string_number</style><text>4</text></Fingering>'
+  const { score, report } = importMuseScore(
+    {
+      mscx: `<museScore version="4.50"><Score>
+        <Part><Staff/><trackName>Piano</trackName><Instrument>
+          <instrumentId>keyboard.piano</instrumentId></Instrument></Part>
+        <Staff id="1"><Measure><voice>
+          <Chord><durationType>half</durationType>
+            ${note(60, 14, round)}</Chord>
+          <Chord><durationType>half</durationType>
+            ${note(60, 14, '<small>1</small>')}
+            ${note(64, 18, circled)}</Chord>
+        </voice></Measure></Staff></Score></museScore>`,
+    },
+    'test',
+  )
+  const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+  assert.deepEqual(
+    events?.map(({ notes }) => notes),
+    [
+      [{ step: 'C', alter: 0, octave: 4, inParentheses: true }],
+      [
+        { step: 'C', alter: 0, octave: 4 },
+        {
+          step: 'E',
+          alter: 0,
+          octave: 4,
+          broughtOut: true,
+          finger: 4,
+          fingerCircled: true,
+        },
+      ],
+    ],
+  )
+  assert.deepEqual(
+    report.items.map(({ what }) => what),
+    ['Notes in parentheses, now silent'],
+  )
 })

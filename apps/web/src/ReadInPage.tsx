@@ -4,7 +4,7 @@ import {
   type ImportReportItem,
   type Score,
 } from '@gakufu/core'
-import { layoutOf, measuresIn } from '@gakufu/reader/layout'
+import { layoutOf, measuresIn, withPageStarts } from '@gakufu/reader/layout'
 import type { ReadPages, ReadProgress } from '@gakufu/reader/page'
 import { placeWords } from '@gakufu/reader/words'
 import { useEffect, useRef, useState } from 'react'
@@ -44,7 +44,7 @@ async function saveRead(
     return [left(NOT_MATCHED)]
   }
   const layout = layoutOf(pages, new Set(unevenMeasures(score)))
-  const worded = placeWords(score, pages, layout)
+  const worded = placeWords(withPageStarts(score, pages), pages, layout)
   try {
     // The pages first: they are what may not fit in the browser's storage.
     await saveSource({

@@ -31,6 +31,11 @@ import { openText, shownScore } from './verseText.ts'
 // the sheet and is as large as the screen's width allows.
 const FULL_LINE = 1036
 
+// The smallest the music is drawn on a screen, as a share of the size chosen in
+// Options, for a line to hold the measures that the score says it holds: a
+// staff is then as high as in a pocket score on a phone held as a book is.
+const SMALLEST = 2 / 3
+
 // How far a finger goes sideways, in CSS pixels, and how much further than
 // up or down, to go to another score of a list and not turn the page.
 const SWIPE = 60
@@ -73,6 +78,7 @@ export function ScoreSurface(props: {
   const sheet = useRef<HTMLDivElement>(null)
   const systems = useRef<HTMLDivElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
+  const textUnder = useRef<HTMLParagraphElement>(null)
   const playheadMark = useRef<HTMLDivElement>(null)
   const view = useRef<ScoreView>(undefined)
   // The first measure of the line at the top of the screen, or nothing while
@@ -97,6 +103,7 @@ export function ScoreSurface(props: {
   const look = useMemo(
     (): Look => ({
       scale: SCORE_SCALE[settings.scoreSize],
+      smallest: SMALLEST,
       measureNumbers: settings.measureNumbers === 'shown',
       octaveMarks: settings.octaveMarks === 'shown',
     }),
@@ -179,7 +186,8 @@ export function ScoreSurface(props: {
     }
   }, [score, width, look, selection, cursor, mode, issue, reading])
 
-  // How far down the page the view's own coordinates start.
+  // How far down the page something on it starts: the score's lines, whose own
+  // coordinates start there, or the text under them.
   function viewTop(scroller: HTMLElement, root: HTMLElement): number {
     const above =
       root.getBoundingClientRect().top - scroller.getBoundingClientRect().top
@@ -258,8 +266,15 @@ export function ScoreSurface(props: {
         top: above + top,
         bottom: above + bottom,
       }))
-      const turned = direction === 1 ? turnedOn : turnedBack
-      const to = turned(lines, scroller.scrollTop, scroller.clientHeight)
+      const { scrollTop, clientHeight } = scroller
+      const under = textUnder.current
+      const end = under
+        ? viewTop(scroller, under) + under.offsetHeight
+        : (lines.at(-1)?.bottom ?? 0)
+      const to =
+        direction === 1
+          ? turnedOn(lines, scrollTop, clientHeight, end)
+          : turnedBack(lines, scrollTop, clientHeight)
       if (to === undefined) return false
       showFrom(to - above)
       return true
@@ -410,6 +425,7 @@ export function ScoreSurface(props: {
           <h2>{title}</h2>
           {composer && <p>{composer}</p>}
         </header>
+        {score.textAbove && <p className="page-text">{score.textAbove}</p>}
         <div
           className={mode.name === 'notes' ? 'music entry' : 'music'}
           // While reading, a press on the music is a tap on the page.
@@ -446,6 +462,11 @@ export function ScoreSurface(props: {
             )}
         </div>
         <PrintedScore score={score} look={look} />
+        {score.textBelow && (
+          <p className="page-text" ref={textUnder}>
+            {score.textBelow}
+          </p>
+        )}
       </div>
     </div>
   )

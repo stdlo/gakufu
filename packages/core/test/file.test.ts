@@ -7,7 +7,7 @@ import {
   importGuitarText,
   importMidi,
   importMusicXml,
-  nameThatFits,
+  textThatFits,
   newScore,
   odeToJoy,
   scoreFromFile,
@@ -15,6 +15,7 @@ import {
   scoreToFile,
   staffMeasureAt,
   setClef,
+  setLineBreaks,
   setGraceNotes,
   setOrnament,
   setTremoloToNext,
@@ -26,8 +27,10 @@ import {
   setBreak,
   setLyric,
   setMeasureMeta,
+  setScoreText,
   setWords,
   setSound,
+  toggleLineStart,
   toggleOctaveLine,
   toggleSlur,
   markUnsure,
@@ -167,7 +170,7 @@ test('a file that is not a Gakufu file is refused in plain words', () => {
 test('a file from a newer Gakufu is refused, not half-read', () => {
   const newer = JSON.stringify({
     format: 'gakufu',
-    score: { ...odeToJoy(), schemaVersion: 6 },
+    score: { ...odeToJoy(), schemaVersion: 7 },
   })
   assert.throws(() => scoreFromFile(newer, 'id'), {
     message: 'This file was saved by a newer Gakufu than this one can open.',
@@ -192,6 +195,8 @@ test('a file whose score would break the editor is refused as damaged', () => {
     },
     { ...score, parts: [{ ...score.parts[0], showFingerings: 'yes' }] },
     { ...score, parts: [{ ...score.parts[0], showNoteNames: 1 }] },
+    // Two staves are a hand's each, and a hand is not both.
+    { ...score, parts: [{ ...score.parts[0], hand: 'left' }] },
     { ...score, parts: [{ ...score.parts[0], sound: 'kazoo' }] },
     { ...score, parts: [{ ...score.parts[0], sound: 3 }] },
     { ...score, parts: [{ ...score.parts[0], importedSound: 'Pluck' }] },
@@ -291,10 +296,11 @@ function savedIn(version: number): string {
 }
 
 test('a file saved in an earlier version opens, and saves the same in this one', () => {
-  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(5))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(5))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(5))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(4), 'old')), savedIn(5))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(6))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(6))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(6))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(4), 'old')), savedIn(6))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(5), 'old')), savedIn(6))
 })
 
 // Three quarter notes as a file of a version, the first with a word and all
@@ -472,6 +478,24 @@ test('a breath mark, a caesura, a staccatissimo, and an sfz are kept in a file, 
   )
   assert.notEqual(afterRest, scoreToFile(marked))
   assert.throws(() => scoreFromFile(afterRest, 'id'), ScoreFileError)
+})
+
+test('where the lines of a score break is kept in a file, and a break or a number of measures there is no such thing as is refused as damaged', () => {
+  const printed = toggleLineStart(odeToJoy(), 4)
+  assert.deepEqual(scoreFromFile(scoreToFile(printed), printed.id), printed)
+  const fours = setLineBreaks(printed, 4)
+  assert.deepEqual(scoreFromFile(scoreToFile(fours), fours.id), fours)
+  const damaged = [
+    scoreToFile(printed).replace('"starts":"line"', '"starts":"here"'),
+    scoreToFile(fours).replace('"lines":4', '"lines":0'),
+    scoreToFile(fours).replace('"lines":4', '"lines":2.5'),
+    scoreToFile(fours).replace('"lines":4', '"lines":"printed"'),
+  ]
+  for (const file of damaged) {
+    assert.throws(() => scoreFromFile(file, 'id'), {
+      message: 'This Gakufu file is damaged.',
+    })
+  }
 })
 
 test('words at a note and a rehearsal mark are kept in a file, and words are under the staff only where there are words', () => {
@@ -668,6 +692,11 @@ test('a file with a finger its instrument has not, or a side with nothing to pla
     broken(on('piano'), { note: { finger: 1, fingerSide: 'left' } }),
     broken(on('piano'), { note: { fingerSide: 'above' } }),
     broken(on('piano'), { note: { pluck: 'p' } }),
+    broken(on('piano'), { note: { fingerCircled: true } }),
+    broken(on('piano'), { note: { finger: 1, fingerCircled: 'yes' } }),
+    broken(on('piano'), { note: { inParentheses: 1 } }),
+    broken(on('piano'), { note: { broughtOut: 'large' } }),
+    broken(on('guitar'), { note: { finger: 1, fingerCircled: true } }),
     broken(on('guitar'), { note: { finger: 5 } }),
     broken(on('guitar'), { note: { finger: 1, fingerSide: 'above' } }),
     broken(on('guitar'), { note: { pluck: 'c' } }),
@@ -932,10 +961,10 @@ test('a title and a composer are opened on one line and in their own order', () 
 })
 
 test('a name longer than a file holds is cut to what it holds, and a character of two places is not cut in half', () => {
-  assert.equal(nameThatFits('title', 'a'.repeat(1000)), 'a'.repeat(1000))
-  assert.equal(nameThatFits('title', 'a'.repeat(1001)), 'a'.repeat(1000))
-  assert.equal(nameThatFits('composer', 'b'.repeat(1001)), 'b'.repeat(1000))
-  assert.equal(nameThatFits('title', 'a'.repeat(999) + '𝄞'), 'a'.repeat(999))
+  assert.equal(textThatFits('title', 'a'.repeat(1000)), 'a'.repeat(1000))
+  assert.equal(textThatFits('title', 'a'.repeat(1001)), 'a'.repeat(1000))
+  assert.equal(textThatFits('composer', 'b'.repeat(1001)), 'b'.repeat(1000))
+  assert.equal(textThatFits('title', 'a'.repeat(999) + '𝄞'), 'a'.repeat(999))
 })
 
 test('every import cuts a title and a composer’s name too long for a file, says so, and makes a score whose file opens', () => {
@@ -1056,6 +1085,24 @@ test('a file with an octave line of no kind, without an end, backwards, over ano
       () => scoreFromFile(JSON.stringify({ format: 'gakufu', score }), 'lines'),
       { message: 'This Gakufu file is damaged.' },
       JSON.stringify(octaveLines),
+    )
+  }
+})
+
+test('the text over and under the music is kept in a file line by line, and one that is empty, too long, or could be shown as another than it is, is refused as damaged', () => {
+  const text = 'Play it again in E♭ and in F.\n\nSlowly at first.'
+  const written = setScoreText(odeToJoy(), 'above', `  ${text}\r\n`)
+  const score = setScoreText(written, 'below', 'Then faster.')
+  const opened = scoreFromFile(scoreToFile(score), 'id')
+  assert.equal(opened.textAbove, text)
+  assert.equal(opened.textBelow, 'Then faster.')
+  assert.equal(setScoreText(opened, 'above', ' ').textAbove, undefined)
+  for (const textAbove of ['', 'a'.repeat(5001), '\u202etxet', 'a\u0000b', 4]) {
+    assert.throws(
+      () => scoreFromFile(fileWith({ score: { textAbove } }), 'id'),
+      {
+        message: 'This Gakufu file is damaged.',
+      },
     )
   }
 })

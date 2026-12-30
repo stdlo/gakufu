@@ -39,7 +39,9 @@ import { addArpeggio, tremolosBetween, type Struck } from './figures.ts'
 import { addFrettingFingers } from './frettingFingers.ts'
 import { addGraceFrets, addGraceNotes } from './graceNotes.ts'
 import { widthUnder } from './learnerRows.ts'
+import { addParentheses, enlargeHeads } from './heads.ts'
 import { lyricRows, type Syllable } from './lyrics.ts'
+import { wordsAt, type NoteWords } from './noteWords.ts'
 import { addShortSlides } from './shortSlides.ts'
 import { SpacedText } from './spacedText.ts'
 import { measuresOf, partOf, tabTuning, type StaffSlot } from './staff.ts'
@@ -63,8 +65,7 @@ import { underNotes, type UnderNote } from './underNotes.ts'
 // The text over and under a measure of one staff, by the row it is on. Each
 // is put on its line once the row has one.
 type StaffText = {
-  wordsAbove: TextNote[]
-  wordsBelow: TextNote[]
+  words: NoteWords[]
   // The chord name and the dynamic at each event of each voice, where it has
   // one.
   chordNames: (SpacedText | undefined)[][]
@@ -82,6 +83,9 @@ export type EngravedStaff = {
   // The frets of each event of each voice, for those the tablature has.
   tabNotes: (TabNote | undefined)[][]
   textVoices: Voice[]
+  // The lines of words at the notes, which take no room of their own: a
+  // measure is no wider for these.
+  roomlessVoices: Voice[]
   text: StaffText
   // The syllables drawn under each event of each voice.
   syllables: Syllable[][][]
@@ -154,9 +158,9 @@ function tabNotes(
         return position && written ? [{ position, written }] : []
       },
     )
-    const positions = placed.map(({ position }) => ({
+    const positions = placed.map(({ position, written }) => ({
       str: position.string,
-      fret: position.fret,
+      fret: written.inParentheses ? `(${position.fret})` : position.fret,
     }))
     if (positions.length === 0) return undefined
     const note = new TabNote({ ...struct(event), positions })
@@ -200,17 +204,6 @@ function roomVoice(
   })
   tuplets(notes, runs)
   return softVoice(meta, notes)
-}
-
-// Words at a note start at its left edge, upright over the staff and in
-// italics under it, as expression is printed.
-function wordsNote(event: Event, text: string): SpacedText {
-  const note = leftText(event, text)
-  if (event.wordsBelow) {
-    const { family, size, weight } = note.fontInfo
-    note.setFont(family, size, weight, 'italic')
-  }
-  return note
 }
 
 function leftText(event: Event, text: string): SpacedText {
@@ -265,13 +258,9 @@ function addText(
   )
   text.chordNames[voice] = names
   const chordNames = textVoice(meta, events, (_event, index) => names[index])
-  const words = textVoice(meta, events, (event) => {
-    if (event.words === undefined) return undefined
-    const note = wordsNote(event, event.words)
-    const row = event.wordsBelow ? text.wordsBelow : text.wordsAbove
-    row.push(note)
-    return note
-  })
+  const written = events.map((event) => wordsAt(event))
+  text.words.push(...written.filter((one) => one !== undefined))
+  const words = textVoice(meta, events, (_event, index) => written[index]?.note)
   const letters = events.map((event) =>
     event.dynamic
       ? new TextDynamics({ ...struct(event), text: event.dynamic })
@@ -285,7 +274,12 @@ function addText(
   const lyrics = [...verses].flatMap((verse) =>
     verseVoices(meta, events, verse, engraved.syllables[voice] ?? []),
   )
-  for (const one of [chordNames, words, dynamics, ...lyrics]) {
+  if (words) {
+    const haveRoom = written.some((one) => one?.keepsRoom)
+    const voices = haveRoom ? engraved.textVoices : engraved.roomlessVoices
+    voices.push(words)
+  }
+  for (const one of [chordNames, dynamics, ...lyrics]) {
     if (one) engraved.textVoices.push(one)
   }
 }
@@ -310,7 +304,8 @@ export function engraveStaff(
     tabVoices: [],
     tabNotes: measure.voices.map(() => []),
     textVoices: [],
-    text: { wordsAbove: [], wordsBelow: [], chordNames: [], dynamics: [] },
+    roomlessVoices: [],
+    text: { words: [], chordNames: [], dynamics: [] },
     syllables: measure.voices.map(({ events }) => events.map(() => [])),
     under: underNotes(score, slot, index),
     beams: [],
@@ -354,6 +349,7 @@ export function engraveStaff(
           addBend(note, written.bend, heads[index] ?? 0)
         })
       }
+      addParentheses(note, event)
       addArpeggio(note, event)
       if (event.tremolo) {
         const beams = BEAMS[event.duration.base]
@@ -382,7 +378,9 @@ export function engraveStaff(
     // A beam may have turned a stem, so these come after it.
     events.forEach((event, e) => {
       const note = notes[e]
-      if (note) addArticulations(note, event)
+      if (!note) return
+      enlargeHeads(note, event)
+      addArticulations(note, event)
     })
     engraved.noteVoices.push(softVoice(meta, notes))
     engraved.notes[voiceIndex] = notes

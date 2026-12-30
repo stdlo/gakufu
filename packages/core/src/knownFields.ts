@@ -43,6 +43,9 @@ const SCORE: Fields<Score> = {
   schemaVersion: true,
   title: true,
   composer: true,
+  textAbove: true,
+  textBelow: true,
+  lines: true,
   parts: true,
   measures: true,
 }
@@ -62,6 +65,7 @@ const MEASURE_META: Fields<MeasureMeta> = {
   toCoda: true,
   fine: true,
   jump: true,
+  starts: true,
   recognized: true,
 }
 const TIME: Fields<TimeSignature> = { beats: true, beatType: true }
@@ -69,6 +73,7 @@ const KEY: Fields<KeySignature> = { fifths: true, mode: true }
 const PART: Fields<Part> = {
   instrument: true,
   staves: true,
+  hand: true,
   tuning: true,
   capo: true,
   recorder: true,

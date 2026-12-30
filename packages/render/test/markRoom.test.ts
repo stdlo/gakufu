@@ -13,7 +13,7 @@ function note(step: Note['step'], octave: number, more: Partial<Note>): Note {
 
 const RIGHT_HAND: MarkPlace = {
   instrument: 'piano',
-  staff: 0,
+  hand: 'right',
   voice: 0,
   voices: 1,
 }
@@ -36,7 +36,7 @@ test("a chord's numbers go from the note outward so they read lowest at the bott
   }
   assert.deepEqual(texts(chord, 'above'), ['1', '3', '5', 'fermata'])
   assert.deepEqual(texts(chord, 'below'), [])
-  const leftHand = { ...RIGHT_HAND, staff: 1 }
+  const leftHand: MarkPlace = { ...RIGHT_HAND, hand: 'left' }
   assert.deepEqual(texts(chord, 'below', leftHand), ['5', '3', '1'])
   assert.deepEqual(texts(chord, 'above', leftHand), ['fermata'])
 })
@@ -54,7 +54,7 @@ test('an ornament is over its note on either staff, outside the fingers, with it
     { kind: 'ornamentSign', alter: -1 },
     { kind: 'fermata' },
   ])
-  const leftHand = { ...RIGHT_HAND, staff: 1 }
+  const leftHand: MarkPlace = { ...RIGHT_HAND, hand: 'left' }
   assert.deepEqual(marksOn(trilled, 'above', leftHand), [
     { kind: 'ornament', ornament: 'trill' },
     { kind: 'ornamentSign', alter: -1 },

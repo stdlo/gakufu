@@ -53,6 +53,9 @@ const ARTICULATIONS: Record<string, string> = {
 const PLUCKING_FINGER = ['guitar_fingering_rh', 'RH Guitar Fingering']
 const STRING_NUMBER = ['string_number', 'String Number']
 
+// The two signs of the music font that MuseScore puts round a head.
+const PARENTHESES = ['noteheadParenthesisLeft', 'noteheadParenthesisRight']
+
 const ORNAMENTS: Record<string, string> = {
   ornamentTrill: 'trill-mark',
   ornamentTurn: 'turn',
@@ -134,7 +137,6 @@ export function writeChord(
     placed.grace === undefined
       ? []
       : [element('grace', isSlashed ? { slash: 'yes' } : {})]
-  const written = writeLength(place, placed)
   const marks = writeMarks(place, placed, fermata, trill)
   if (chord.name !== 'Chord') {
     const fillsMeasure = placed.value === undefined
@@ -144,7 +146,7 @@ export function writeChord(
       element('note', isHidden ? { 'print-object': 'no' } : {}, [
         ...lead,
         rest,
-        ...written,
+        ...writeLength(place, placed, 'full'),
         ...marks,
       ]),
     ]
@@ -168,7 +170,10 @@ export function writeChord(
             (childNumber(note, 'pitch') ?? 0) + shift,
             (spelling ?? 14) + fifthsFromStart(part, point),
           ),
-      ...written,
+      ...writeLength(place, placed, isSmall ? 'cue' : 'full'),
+      ...(isInParentheses(note)
+        ? [element('notehead', { parentheses: 'yes' }, 'normal')]
+        : []),
       ...writeNoteMarks(place, note),
       ...writeChordLines(chord),
       ...(index === 0 ? marks : []),
@@ -176,9 +181,17 @@ export function writeChord(
   })
 }
 
+function isInParentheses(note: XmlElement): boolean {
+  const signs = childrenNamed(note, 'Symbol').map((sign) =>
+    childText(sign, 'name'),
+  )
+  return PARENTHESES.every((side) => signs.includes(side))
+}
+
 function writeLength(
   place: ChordPlace,
   { element: chord, ticks, value, tuplet, grace }: Placed,
+  size: 'full' | 'cue',
 ): XmlElement[] {
   const { staff, voice } = place
   // A rest is kept on its voice's own staff, wherever it is drawn.
@@ -194,7 +207,7 @@ function writeLength(
           // both as their type, which is how MusicXML writes them too.
           element(
             'type',
-            {},
+            size === 'cue' ? { size } : {},
             isInTremoloPair(chord)
               ? (childText(chord, 'durationType') ?? value.type)
               : value.type,
@@ -329,26 +342,26 @@ function writeBendTo(
 // A finger is written as MuseScore exports it: a plucking finger by its
 // style, or by its letter under the plain style.
 function writeFingering(
-  { reporter, measure }: ChordPlace,
+  { reporter, measure, part }: ChordPlace,
   mark: XmlElement,
 ): XmlElement[] {
   const style = childText(mark, 'style') ?? ''
+  const text = plainText(child(mark, 'text'))
+  const placement = childText(mark, 'placement')
+  const attributes: Record<string, string> = placement ? { placement } : {}
   if (STRING_NUMBER.includes(style)) {
+    // A piano has no strings to name, so the number is of a finger.
+    const instrument = childText(part.instrument, 'instrumentId')
+    if (instrument?.startsWith('keyboard')) {
+      return [element('string', attributes, text)]
+    }
     reporter.dropped('String numbers', measure)
     return []
   }
-  const text = plainText(child(mark, 'text'))
   const isPlucking =
     PLUCKING_FINGER.includes(style) ||
     (style === '' && ['p', 'i', 'm', 'a', 'c'].includes(text))
-  const placement = childText(mark, 'placement')
-  return [
-    element(
-      isPlucking ? 'pluck' : 'fingering',
-      placement ? { placement } : {},
-      text,
-    ),
-  ]
+  return [element(isPlucking ? 'pluck' : 'fingering', attributes, text)]
 }
 
 // A fermata is under its note where the file says so, and where it says
@@ -537,6 +550,11 @@ function droppedMarks(place: ChordPlace, parent: XmlElement): XmlElement[] {
     const isElement = /^[A-Z]/.test(mark.name)
     if (!isElement || mark.name === 'Articulation') return []
     if (mark.name === 'Fingering' && parent.name === 'Note') return []
+    if (mark.name === 'Symbol' && isInParentheses(parent)) {
+      return PARENTHESES.includes(childText(mark, 'name') ?? '')
+        ? []
+        : droppedMark(place, mark.name)
+    }
     return READ_ELSEWHERE.includes(mark.name)
       ? []
       : droppedMark(place, mark.name)

@@ -1,8 +1,12 @@
 // What is set for the score, and what the app does with the whole of it.
 
-import { DYNAMICS, eventAt, setDynamic, setPickup } from '@gakufu/core'
+import { DYNAMICS, eventAt, partAt, setDynamic, setPickup } from '@gakufu/core'
 import { addMeasure, removeMeasures, transpose } from './changes.ts'
-import { changeRecorderSize, showRecorderSystem } from './partChanges.ts'
+import {
+  changeRecorderSize,
+  changeStaffCount,
+  showRecorderSystem,
+} from './partChanges.ts'
 import { passIssue, stepIssue } from './issueActions.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import {
@@ -13,7 +17,9 @@ import {
   type Editor,
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
+import { LINE_COMMANDS } from './lineCommands.ts'
 import { tooLongFor } from './names.ts'
+import { PAGE_TEXT_COMMANDS } from './pageTextCommands.ts'
 import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
 import { chooseSound, detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
@@ -222,6 +228,7 @@ export const SCORE_COMMANDS: Command[] = [
     })),
   ),
   ...SIGNATURE_COMMANDS,
+  ...LINE_COMMANDS,
   ...DYNAMICS.map((dynamic) => ({
     kind: 'marks' as const,
     button: 'marks' as const,
@@ -269,6 +276,19 @@ export const SCORE_COMMANDS: Command[] = [
     detail: () => detailOf(sound),
     edit: (editor) => chooseSound(editor, sound),
     act: (shell) => shell.fetchSound(sound),
+  })),
+  ...([1, 2] as const).map((count): Command => ({
+    kind: 'score',
+    button: 'score',
+    oneOf: 'Piano staves',
+    title: `Piano staves: ${count === 1 ? 'one' : 'two'}`,
+    words: 'single grand staff hand add remove take away other',
+    typed: `staves ${count}`,
+    isInForce: (editor) => {
+      const part = partAt(editor.score, partAtSelection(editor))
+      return part.instrument === 'piano' && part.staves.length === count
+    },
+    edit: (editor) => changeStaffCount(editor, count),
   })),
   {
     kind: 'playing',
@@ -328,6 +348,7 @@ export const SCORE_COMMANDS: Command[] = [
     unanswered: 'Remove the composer’s name',
     edit: nameComposer,
   },
+  ...PAGE_TEXT_COMMANDS,
   {
     id: 'print',
     in: 'any',

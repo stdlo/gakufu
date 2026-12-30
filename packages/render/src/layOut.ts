@@ -2,6 +2,7 @@
 // as VexFlow objects in their places across the page, ready to be drawn.
 
 import {
+  handOf,
   MAX_VOICES,
   neckOf,
   voicesIn,
@@ -40,6 +41,7 @@ import { inkOf } from './ink.ts'
 import type { PlacedUnder } from './learnerRows.ts'
 import type { Sung, SungOver } from './lyrics.ts'
 import type { Marked } from './marks.ts'
+import type { Page } from './noteWords.ts'
 import { SPACE } from './space.ts'
 import {
   measuresOf,
@@ -70,11 +72,13 @@ export type StaffPlace = {
   tab: { top: number; strings: number } | undefined
 }
 
-// The measures of a system, how wide each is drawn, where the staves go, and
-// for each staff and voice the held syllables whose lines are on the system.
+// The measures of a system, how wide each is drawn, how far the page goes on
+// from the system's left end, where the staves go, and for each staff and voice
+// the held syllables whose lines are on the system.
 export type SystemPlace = {
   line: Line
   widths: number[]
+  room: number
   staves: StaffPlace[]
   held: HeldSyllable[][][]
 }
@@ -124,6 +128,7 @@ export type StaffLayout = {
 
 export type SystemLayout = {
   line: Line
+  page: Page
   measures: MeasureLayout[]
   staves: StaffLayout[]
   // The ties from one staff of a part to another.
@@ -163,7 +168,11 @@ function layOutMeasure(
       hasOctaveMarks: marks.octaveMarks,
     })
     const engraved = engraveStaff(score, slot, index, marks.octaveMarks)
-    const own = [...engraved.noteVoices, ...engraved.textVoices]
+    const own = [
+      ...engraved.noteVoices,
+      ...engraved.textVoices,
+      ...engraved.roomlessVoices,
+    ]
     formatter.joinVoices(own)
     voices.push(...own)
     const part = partOf(score, slot)
@@ -190,7 +199,8 @@ function layOutMeasure(
   const noteEnd = Math.min(...all.map((stave) => stave.getNoteEndX()))
   formatter.format(voices, noteEnd - noteStart - 2 * NOTE_PADDING)
   for (const { stave, tabStave, engraved } of staves) {
-    for (const voice of [...engraved.noteVoices, ...engraved.textVoices]) {
+    const { noteVoices, textVoices, roomlessVoices } = engraved
+    for (const voice of [...noteVoices, ...textVoices, ...roomlessVoices]) {
       for (const note of voice.getTickables()) note.setStave(stave)
     }
     // VexFlow centres a fret on the left edge of the note over it.
@@ -211,7 +221,8 @@ function eventsOf(
   { stave, engraved }: StaffMeasureLayout,
 ): { played: SungOver[][]; marked: Marked[] } {
   const measure = measuresOf(score, slot)[index]
-  const { instrument } = partOf(score, slot)
+  const part = partOf(score, slot)
+  const hand = handOf(part, slot.staff)
   if (!measure) return { played: [], marked: [] }
   const voices = voicesIn(measure)
   const played = measure.voices.map(({ events }, voice) =>
@@ -230,7 +241,7 @@ function eventsOf(
     return events.flatMap(({ event, note }, at) => {
       const shown = note ?? (at === held ? engraved.measureRest : undefined)
       if (!shown) return []
-      const place = { instrument, staff: slot.staff, voice, voices }
+      const place = { instrument: part.instrument, hand, voice, voices }
       return [
         { ...place, event, measure: index, index: at, note: shown, stave },
       ]
@@ -329,7 +340,7 @@ export function layOutSystem(
   place: SystemPlace,
   marks: SystemMarks,
 ): SystemLayout {
-  const { line, widths } = place
+  const { line, widths, room } = place
   let x = SYSTEM_INDENT
   const laidOut = widths.flatMap((width, offset) => {
     const measure = layOutMeasure(score, place, offset, x, marks)
@@ -394,6 +405,7 @@ export function layOutSystem(
   })
   return {
     line,
+    page: { left: SYSTEM_INDENT, right: SYSTEM_INDENT + room },
     measures: laidOut.map(({ measure }) => measure),
     staves,
     tiesAcross: ties.flat().filter(({ from, to }) => from !== to),

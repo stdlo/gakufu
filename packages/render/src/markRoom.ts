@@ -10,6 +10,7 @@ import {
   pluckSide,
   type Alter,
   type Event,
+  type Hand,
   type Instrument,
   type OrnamentKind,
   type Side,
@@ -24,6 +25,7 @@ export const FINGER_SIZE = '13px'
 // number, a plucking finger's letter with its tail, and a fermata, with
 // this gap between one and the next.
 export const FINGER_HEIGHT = 1
+export const CIRCLED_FINGER_HEIGHT = 1.6
 export const PLUCK_HEIGHT = 1.3
 export const FERMATA_HEIGHT = 1.5
 // A trill's letters are taller than the sign of a mordent or a turn, and
@@ -38,17 +40,18 @@ export const ORNAMENT_HEIGHT: Record<OrnamentKind, number> = {
 export const ORNAMENT_SIGN_HEIGHT = 1.9
 export const MARK_GAP = 0.5
 
-// A note's or rest's place among the staves and voices, which decides the
-// sides of its marks.
+// Whose hand and voice a note or rest is in, which decides the sides of its
+// marks. The hand is a piano's.
 export type MarkPlace = {
   instrument: Instrument
-  staff: number
+  hand: Hand
   voice: number
   voices: number
 }
 
 export type WrittenMark =
-  | { kind: 'finger' | 'pluck'; text: string }
+  | { kind: 'finger'; text: string; isCircled?: true }
+  | { kind: 'pluck'; text: string }
   | { kind: 'bend' }
   | { kind: 'ornament'; ornament: OrnamentKind }
   | { kind: 'ornamentSign'; alter: Alter }
@@ -93,10 +96,16 @@ export function marksOn(
   const isHeld = event.fermata && fermataSide(event, place.voice) === side
   return [
     ...bendOn(event, side),
-    ...fingers.flatMap(({ finger }) =>
+    ...fingers.flatMap(({ finger, fingerCircled }) =>
       finger === undefined
         ? []
-        : [{ kind: 'finger' as const, text: String(finger) }],
+        : [
+            {
+              kind: 'finger' as const,
+              text: String(finger),
+              ...(fingerCircled && { isCircled: true as const }),
+            },
+          ],
     ),
     ...plucks.flatMap(({ pluck }) =>
       pluck ? [{ kind: 'pluck' as const, text: pluck }] : [],

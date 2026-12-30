@@ -9,8 +9,10 @@ import { describe, test } from 'node:test'
 import {
   importMuseScore,
   importMusicXml,
+  printedLines,
   readMscz,
   readMxl,
+  type Score,
   type Beam,
 } from '../src/index.ts'
 
@@ -44,6 +46,13 @@ function differences(file: unknown, musicXml: unknown, at = ''): Difference[] {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function withoutLines(score: Score): Score {
+  return {
+    ...score,
+    measures: score.measures.map(({ starts: _, ...meta }) => meta),
+  }
 }
 
 const TRILL_ENDING = [
@@ -127,6 +136,24 @@ const KNOWN: Record<string, Difference[]> = {
       musicXml: 'C',
     }),
   ],
+  // The text of a frame after the music is left out of the MusicXML.
+  'downloaded/zumsteeg-sehnsucht': [
+    change('textBelow', {
+      file: [
+        '(*)',
+        'Guitar notation (c.1817) in',
+        'the original Simrock edition',
+        'for measures 17, 21 and 29:',
+        'the lower two notes of the',
+        'chord are played together,',
+        'and the upper three or four',
+        'notes are arpeggiated.',
+      ].join('\n'),
+      musicXml: undefined,
+    }),
+    beams([0, 0, 13, 0], []),
+    beams([1, 0, 13, 0], []),
+  ],
   // The strings of a guitar without tablature are left out of the MusicXML.
   'guitar-in-drop-d': [change('parts.0.tuning.0', { file: 38, musicXml: 40 })],
   // The MusicXML gives the transposition of a new instrument after its key,
@@ -168,8 +195,6 @@ const KNOWN: Record<string, Difference[]> = {
   signs: [
     beams([0, 0, 3, 0], []),
     beams([0, 0, 4, 0], [{ from: 0, to: 6720 }]),
-    beams([0, 1, 3, 0], []),
-    beams([0, 1, 4, 0], []),
   ],
   'hensel-bitte': [
     beams([0, 0, 1, 0], []),
@@ -184,8 +209,6 @@ const KNOWN: Record<string, Difference[]> = {
     beams([0, 0, 1, 0], []),
     beams([0, 0, 2, 0], [{ from: 0, to: 13440 }]),
     beams([0, 0, 2, 1], [{ from: 0, to: 13440 }]),
-    beams([0, 1, 1, 0], []),
-    beams([0, 1, 2, 0], []),
   ],
   // This dynamic stands between two notes at the end of a measure, where the
   // model has no place for it, and the report says so. MuseScore rounds its
@@ -228,9 +251,17 @@ for (const folder of ['version-3', 'version-4', 'downloaded']) {
       const title = basename(file, extname(file))
       test(title, () => {
         const { score, report } = importFixture(file)
+        const exported = importExport(file).score
         assert.deepEqual(
-          differences(score, importExport(file).score),
+          differences(withoutLines(score), withoutLines(exported)),
           KNOWN[`${folder}/${title}`] ?? KNOWN[title] ?? [],
+        )
+        // The MusicXML says where every line starts, also those that
+        // MuseScore broke by itself, which the file does not.
+        const starts = printedLines(exported)
+        assert.deepEqual(
+          printedLines(score).filter((start) => !starts.includes(start)),
+          [],
         )
         // The report calls things by what they are, and never by a MusicXML
         // name, which the file doesn't have.
@@ -242,6 +273,11 @@ for (const folder of ['version-3', 'version-4', 'downloaded']) {
     }
   })
 }
+
+test('a break in a MuseScore file starts a line after it', () => {
+  const { score } = importFixture('downloaded/hensel-bitte.mscx')
+  assert.deepEqual(printedLines(score), [5, 9, 14])
+})
 
 test('the octave lines of a MuseScore file are read as its own MusicXML export has them', () => {
   const lines = ({ score }: ReturnType<typeof importFixture>) =>

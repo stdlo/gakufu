@@ -27,7 +27,9 @@ import {
   setTremolo,
   setTremoloToNext,
   setKey,
+  setLineBreaks,
   setLyric,
+  setNoteFlag,
   setPluck,
   setTime,
   sungPlaces,
@@ -37,6 +39,7 @@ import {
   setWords,
   setPickup,
   toggleHairpin,
+  toggleLineStart,
   toggleOctaveLine,
   togglePedal,
   type Alter,
@@ -212,6 +215,103 @@ test('a pickup is not counted in the measure numbers', async () => {
   assert.deepEqual(numbers(await draw(score, 700)), [undefined, '9', '17'])
   const pickup = setPickup(score, 0, true)
   assert.deepEqual(numbers(await draw(pickup, 700)), [undefined, '8', '16'])
+})
+
+// How large the music of an open score is, 1 being the size it is asked for in.
+function sizeDrawn(page: Page): Promise<number | undefined> {
+  return page
+    .locator('.systems .vf-stave path')
+    .first()
+    .evaluate((path: SVGPathElement) => path.getScreenCTM()?.a)
+}
+
+// How large the music is on a page of a width, and the measure number of each
+// line.
+async function linesDrawn(
+  score: Score,
+  width: number,
+): Promise<(number | string | undefined)[]> {
+  const page = await openDrawn(score, width)
+  const numbers: (string | undefined)[] = []
+  for (const svg of await page.locator('.systems svg').all()) {
+    numbers.push(numberOf(await svg.evaluate(readMarks)))
+  }
+  const size = await sizeDrawn(page)
+  await page.context().close()
+  return [size, ...numbers]
+}
+
+test('lines start where they did in print, drawn smaller on a narrower page down to two thirds of the size, and are broken further at full size on one narrower still', async () => {
+  const measures = Array.from({ length: 12 }, () => 'C5/e '.repeat(8).trim())
+  const score = toggleLineStart(toggleLineStart(written([measures]), 4), 8)
+  assert.deepEqual(await linesDrawn(score, 1200), [1, undefined, '5', '9'])
+  assert.deepEqual(await linesDrawn(score, 700), [0.85, undefined, '5', '9'])
+  assert.deepEqual(await linesDrawn(score, 400), [
+    1,
+    undefined,
+    '2',
+    '4',
+    '5',
+    '7',
+    '9',
+    '11',
+  ])
+  assert.deepEqual(await linesDrawn(setLineBreaks(score, 3), 1200), [
+    1,
+    undefined,
+    '4',
+    '7',
+    '10',
+  ])
+  assert.deepEqual(await linesDrawn(setLineBreaks(score, 'fit'), 1200), [
+    1,
+    undefined,
+    '6',
+    '11',
+  ])
+})
+
+// A tune of eighth notes with a line in print every four measures, sharps
+// making the last `wide` measures wider, and every line of as many notes.
+function wideAtTheEnd(count: number, wide: number): Score {
+  const measures = Array.from({ length: count }, (_, index) =>
+    `${index < count - wide ? 'C5' : 'C#5'}/e D${index < count - wide ? '' : '#'}5/e `
+      .repeat(4)
+      .trim(),
+  )
+  let score = written([measures])
+  for (let start = 4; start < count; start += 4) {
+    score = toggleLineStart(score, start)
+  }
+  return score
+}
+
+test('a line of print wider than those before it makes the whole score smaller, and is not broken', async () => {
+  const score = wideAtTheEnd(24, 8)
+  const lines = [undefined, '5', '9', '13', '17', '21']
+  assert.deepEqual(await linesDrawn(score, 1200), [1, ...lines])
+  assert.deepEqual(await linesDrawn(score, 900), [0.85, ...lines])
+  assert.deepEqual(await linesDrawn(score, 800), [0.75, ...lines])
+})
+
+test('a line of print far under the screen that is wider than the others makes the score smaller once it is laid out, and the page stays where it is', async () => {
+  const context = await newContext({ viewport: { width: 900, height: 600 } })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'score.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(wideAtTheEnd(160, 4))),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  await page.locator('.system >> nth=39').waitFor({ state: 'attached' })
+  assert.equal(await page.locator('.system').count(), 40)
+  assert.equal(await sizeDrawn(page), 0.85)
+  assert.equal(
+    await page.evaluate(() => document.querySelector('.sheet')?.scrollTop),
+    0,
+  )
+  await context.close()
 })
 
 test('a tempo is counted in the beat and stands over the time signature', async () => {
@@ -3245,10 +3345,10 @@ test('words are over the staff at their note or under it, and a rehearsal mark i
 
 test('the words at two notes in a row stand at least a space apart on a page too narrow for more', async () => {
   const over = setWords(written(WORDED), at(0, 0, 0), 'poco a poco')
-  const score = setWords(over, at(0, 0, 1), 'molto cantabile')
+  const score = setWords(over, at(0, 0, 1), 'cantabile')
   const [system = []] = await draw(score, 300)
   const first = system.find(({ text }) => text === 'poco a poco')
-  const second = system.find(({ text }) => text === 'molto cantabile')
+  const second = system.find(({ text }) => text === 'cantabile')
   assert.ok(first && second)
   // A space is 4 wide at the size of the words.
   const gap = second.box.left - first.box.right
@@ -3487,4 +3587,109 @@ test('nothing over or under a staff is on anything else, with all of it on high 
       ...['rehearsal', 'measure-number'],
     ].toSorted(),
   )
+})
+
+test('a line of words at a note runs on over the measures after it without parting the notes, ends on the page, and is set in rows on a phone', async () => {
+  const measures = Array.from({ length: 4 }, () => HALVES)
+  const plain = written([measures])
+  const text = 'Right hand two octaves higher, and very slowly at first'
+  const long = setWords(plain, at(0, 1, 0), text)
+  const isWords = (mark: Mark) => /^[A-Za-z ,]{6,}$/.test(mark.text)
+  const heads = (system: Mark[] = []) =>
+    system.filter(({ text }) => isHead(text)).map(({ x }) => Math.round(x))
+  const [without] = await draw(plain, 700)
+  const [wide = []] = await draw(long, 700)
+  assert.deepEqual(heads(wide), heads(without))
+  assert.deepEqual(
+    wide.filter(isWords).map((mark) => mark.text),
+    [text],
+  )
+  // At the last note it is moved back to end with the staff.
+  const [late = []] = await draw(setWords(plain, at(0, 3, 1), text), 700)
+  const edge = Math.max(...late.map(({ box }) => box.right))
+  const [moved] = late.filter(isWords)
+  assert.ok(moved && moved.box.right <= edge && moved.box.left > 26)
+  const onPhone = (await draw(long, 320)).flat().filter(isWords)
+  assert.equal(onPhone.map((mark) => mark.text).join(' '), text)
+  assert.ok(onPhone.length > 1)
+})
+
+test('a line of words under a staff runs on under the stems of the notes after its own', async () => {
+  const score = written([['C5/w', 'G4+D5/q G4+D5/q G4+D5/q G4+D5/q']])
+  const text = 'Right hand one octave higher than it is written here'
+  const [system = []] = await draw(
+    setWords(score, at(0, 0, 0), text, 'below'),
+    600,
+  )
+  const words = system.find((mark) => mark.text === text)
+  const stems = marksIn(system, 'stem')
+  const lowest = Math.max(...stems.map(({ box }) => box.bottom))
+  assert.ok(words && stems.length === 4)
+  assert.ok(words.box.right > (stems[0]?.box.left ?? Infinity))
+  assert.ok(words.box.top > lowest)
+})
+
+test('a note in parentheses has one on each side of its own head, and one brought out has a larger head on the same stem', async () => {
+  const plain = written([['C4+E4+G4/q C4/q C5/h']])
+  const flagged = setNoteFlag(
+    plain,
+    [{ at: at(0, 0, 0), place: 1 }],
+    'inParentheses',
+    true,
+  )
+  const large = [
+    { at: at(0, 0, 0), place: 2 },
+    { at: at(0, 0, 1), place: 0 },
+    { at: at(0, 0, 2), place: 0 },
+  ]
+  const [system = []] = await draw(
+    setNoteFlag(flagged, large, 'broughtOut', true),
+  )
+  const lines = staffLines(system)[0] ?? []
+  const quarters = headsOn(system, 'e0a4', lines)
+  const [half] = headsOn(system, 'e0a3', lines)
+  const [g, e, c, alone] = quarters.toSorted(
+    (a, b) => Math.round(a.x - b.x) || a.y - b.y,
+  )
+  assert.ok(g && e && c && alone && half)
+  const sizes = [g, e, c, alone, half].map(({ size }) => size)
+  assert.deepEqual(sizes, [40.5, 30, 30, 40.5, 40.5])
+  const isParenthesis = ({ text }: Mark) => ['e0f5', 'e0f6'].includes(text)
+  const [left, right, ...others] = system.filter(isParenthesis)
+  assert.ok(left && right && others.length === 0)
+  assert.deepEqual([left.y, right.y], [e.y, e.y])
+  assert.ok(left.box.right <= e.box.left + 1 && right.box.left >= e.box.right)
+  // The heads of a chord whose stem points up end together at the stem, and a
+  // stem that points down is at the left edge of its head.
+  assert.equal(g.box.right, c.box.right)
+  const [first, second, third] = system.filter(
+    (mark) => mark.in.at(-1) === 'stem',
+  )
+  assert.ok(first && second && third)
+  assert.ok(Math.abs(first.x - c.box.right) < 1)
+  assert.ok(Math.abs(second.x - alone.box.right) < 1)
+  assert.ok(Math.abs(third.x - half.box.left) < 2)
+})
+
+test('a finger’s number in a circle stands in the middle of the circle, over the staff', async () => {
+  const plain = written([['C5/q E5/q G5/h']], { instrument: 'piano' })
+  const score = setFinger(plain, at(0, 0, 0), 0, 4)
+  const ringed = setNoteFlag(
+    score,
+    [{ at: at(0, 0, 0), place: 0 }],
+    'fingerCircled',
+    true,
+  )
+  const [system = []] = await draw(ringed)
+  const [number, circle] = stacked(system, 'finger')
+  const [top = NaN] = staffLines(system)[0] ?? []
+  assert.ok(number && circle)
+  assert.equal(number.text, '4')
+  const middle = ({ box }: Mark) => (box.left + box.right) / 2
+  assert.equal(middle(number), middle(circle))
+  // The number is 10 high from the line it is written on, and the circle leaves
+  // 3 over it and under it.
+  assert.equal(circle.box.right - circle.box.left, 16)
+  assert.equal(number.y - circle.box.top, 13)
+  assert.ok(circle.box.bottom < top)
 })

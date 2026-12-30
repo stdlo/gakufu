@@ -12,6 +12,7 @@ export {
   childrenNamed,
   childText,
   descendants,
+  element,
   formatXml,
   MusicXmlError,
   parseXml,

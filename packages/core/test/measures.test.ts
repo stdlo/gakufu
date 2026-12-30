@@ -6,17 +6,21 @@ import {
   deleteMeasures,
   holdMeasure,
   insertMeasures,
+  lineBreaksOf,
+  lineStarts,
   measureMetaAt,
   newScore,
   odeToJoy,
   performScore,
   setClef,
   setKey,
+  setLineBreaks,
   setMeasureMeta,
   setPickup,
   setTime,
   shortenHold,
   toggleHairpin,
+  toggleLineStart,
   toggleOctaveLine,
   togglePedal,
   voiceAt,
@@ -936,5 +940,42 @@ describe('the octave lines of a staff when measures are added or removed', () =>
       without.parts[0]?.staves.map((staff) => 'octaveLines' in staff),
       [false, false],
     )
+  })
+})
+
+describe('the lines of a score', () => {
+  const printed = toggleLineStart(toggleLineStart(waltz(8), 3), 6)
+
+  test('break where they did in print until something else is chosen, and as many measures as fit stand on each where nothing says', () => {
+    assert.equal(lineBreaksOf(waltz(8)), 'fit')
+    assert.equal(lineStarts(waltz(8)), undefined)
+    assert.equal(lineBreaksOf(printed), 'printed')
+    assert.deepEqual(lineStarts(printed), [3, 6])
+    const fitted = setLineBreaks(printed, 'fit')
+    assert.equal(lineStarts(fitted), undefined)
+    assert.deepEqual(setLineBreaks(fitted, 'printed'), printed)
+  })
+
+  test('break after a number of measures, the pickup not counted', () => {
+    assert.deepEqual(lineStarts(setLineBreaks(printed, 3)), [3, 6])
+    const pickup = produce(setLineBreaks(waltz(8), 3), (draft) => {
+      measureMetaAt(draft, 0).pickup = true
+    })
+    assert.deepEqual(lineStarts(pickup), [4, 7])
+  })
+
+  test('break no more at a measure whose break is taken away, and the first measure takes none', () => {
+    assert.deepEqual(lineStarts(toggleLineStart(printed, 3)), [6])
+    assert.equal(toggleLineStart(printed, 0), printed)
+  })
+
+  test('stay as they were seen after a number of measures when one break is added to them', () => {
+    const threes = setLineBreaks(waltz(8), 3)
+    assert.deepEqual(lineStarts(toggleLineStart(threes, 5)), [3, 5, 6])
+  })
+
+  test('start with the measure after one that is deleted', () => {
+    assert.deepEqual(lineStarts(deleteMeasures(printed, 3, 1)), [3, 5])
+    assert.deepEqual(lineStarts(deleteMeasures(printed, 0, 3)), [3])
   })
 })

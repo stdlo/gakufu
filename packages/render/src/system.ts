@@ -136,7 +136,8 @@ function roomOf(staff: StaffLayout, ink: Box[]) {
 }
 
 // Where each staff of a system and its rows go, and how tall the system is.
-// The system is laid out with every staff at the top of the page, and the ink
+// The page has this much room for the system from its left end. The system is
+// laid out with every staff at the top of the page, and the ink
 // of each says what room it takes.
 export function planSystem(
   score: Score,
@@ -144,6 +145,7 @@ export function planSystem(
   line: Line,
   widths: number[],
   warningWidth: number,
+  room: number,
   marks: SystemMarks,
 ): SystemPlan {
   const held = heldLines(score, line)
@@ -151,7 +153,7 @@ export function planSystem(
     const tuning = tabTuning(score, slot)
     return { top: 0, tab: tuning && { top: 0, strings: tuning.length } }
   })
-  const place = { line, widths, staves: unplaced, held }
+  const place = { line, widths, room, staves: unplaced, held }
   const layout = layOutSystem(score, written, place, marks)
   const staves: StaffPlace[] = []
   const rowLines: number[][] = []
@@ -175,7 +177,7 @@ export function planSystem(
     rowLines.push(lines)
   }
   const height = y + SYSTEM_GAP
-  return { line, widths, staves, held, rowLines, height, warningWidth }
+  return { ...place, staves, rowLines, height, warningWidth }
 }
 
 // How much wider than they need the notes of a measure are drawn, where the

@@ -1,12 +1,12 @@
 // The rows of a staff on one system, in the order they stand out from it.
 
-import { octaveLineSide, type MeasureMeta, type Score } from '@gakufu/core'
 import {
-  Element,
-  type RenderContext,
-  type Stave,
-  type TextNote,
-} from 'vexflow/bravura'
+  octaveLineSide,
+  type MeasureMeta,
+  type Score,
+  type Side,
+} from '@gakufu/core'
+import { Element, type RenderContext, type Stave } from 'vexflow/bravura'
 import { setupText } from './guitar.ts'
 import {
   NOTE_PADDING,
@@ -21,6 +21,7 @@ import {
   type LyricLine,
   type Sung,
 } from './lyrics.ts'
+import { drawWords, placeWords } from './noteWords.ts'
 import { drawnOn, drawOctaveLine, octaveLinesOn } from './octaveLines.ts'
 import type { Row } from './rows.ts'
 import { drawSigns } from './signs.ts'
@@ -36,23 +37,9 @@ const GAP = 0.5
 // The rows a learner reads are kept apart from the music.
 const LEARNER_GAP = 1
 // From one row of words to the next, of one verse or of two.
-const VERSE_STEP = 1.8
+const TEXT_STEP = 1.8
 
 type Place = { score: Score; layout: SystemLayout; staff: StaffLayout }
-
-function textRow(
-  notes: TextNote[],
-  row: Pick<Row, 'side' | 'least' | 'isAlone'>,
-): Row | undefined {
-  if (notes.length === 0) return undefined
-  return {
-    ...row,
-    gap: GAP,
-    draw: (ctx, line) => {
-      for (const note of notes) drawTextOn(ctx, note, line)
-    },
-  }
-}
 
 // Dynamics, with hairpins between them. They stand under a staff, but between
 // the staves of a piano, and over sung notes, clear of the words.
@@ -96,6 +83,23 @@ function octaveLineRows({ score, layout, staff }: Place): Row[] {
   }))
 }
 
+// The words at the notes on one side of the staff. Those that would meet are in
+// rows one outside the other.
+function wordsRow({ layout, staff }: Place, side: Side): Row | undefined {
+  const { engraved, top } = staff
+  const written = engraved.flatMap(({ text }) => text.words)
+  const words = placeWords(written, side, layout.page)
+  if (words.length === 0) return undefined
+  const step = side === 'above' ? -TEXT_STEP : TEXT_STEP
+  return {
+    side,
+    least: side === 'above' ? 1.5 : 2.6,
+    gap: GAP,
+    draw: (ctx, line) =>
+      drawWords(ctx, words, (level) => top + (line + level * step) * SPACE),
+  }
+}
+
 // The pedal's line under a part's lowest staff.
 function pedalRow({ score, layout, staff }: Place): Row | undefined {
   const { slot, top } = staff
@@ -110,6 +114,22 @@ function pedalRow({ score, layout, staff }: Place): Row | undefined {
   }
 }
 
+function chordNamesRow({ staff }: Place): Row | undefined {
+  const names = staff.engraved
+    .flatMap(({ text }) => text.chordNames.flat())
+    .filter((note) => note !== undefined)
+  if (names.length === 0) return undefined
+  return {
+    side: 'above',
+    least: 1.5,
+    gap: GAP,
+    isAlone: true,
+    draw: (ctx, line) => {
+      for (const name of names) drawTextOn(ctx, name, line)
+    },
+  }
+}
+
 // The line of each row of each verse, counted from the first. A verse has as
 // many rows as its longest syllable is set in.
 function verseLines(sung: Sung[]): LyricLine {
@@ -120,7 +140,7 @@ function verseLines(sung: Sung[]): LyricLine {
     const rows = Math.max(1, ...own.map((one) => one.rows.length))
     rowsOver.push((rowsOver[verse - 1] ?? 0) + rows)
   }
-  return (verse, row) => ((rowsOver[verse - 1] ?? verse - 1) + row) * VERSE_STEP
+  return (verse, row) => ((rowsOver[verse - 1] ?? verse - 1) + row) * TEXT_STEP
 }
 
 function lyricsRow({ staff }: Place): Row | undefined {
@@ -223,19 +243,13 @@ export function rowsOf(
   staff: StaffLayout,
 ): Row[] {
   const place = { score, layout, staff }
-  const text = staff.engraved.map((engraved) => engraved.text)
-  const wordsAbove = text.flatMap((own) => own.wordsAbove)
-  const wordsBelow = text.flatMap((own) => own.wordsBelow)
-  const chordNames = text
-    .flatMap((own) => own.chordNames.flat())
-    .filter((note) => note !== undefined)
   return [
     dynamicsRow(place),
     ...octaveLineRows(place),
-    textRow(wordsAbove, { side: 'above', least: 1.5 }),
-    textRow(wordsBelow, { side: 'below', least: 2.6 }),
+    wordsRow(place, 'above'),
+    wordsRow(place, 'below'),
     pedalRow(place),
-    textRow(chordNames, { side: 'above', least: 1.5, isAlone: true }),
+    chordNamesRow(place),
     lyricsRow(place),
     namesRow(place),
     fingeringsRow(place),

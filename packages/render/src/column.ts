@@ -7,13 +7,14 @@
 
 import type { Score } from '@gakufu/core'
 import { Renderer } from 'vexflow/bravura'
-import { fillLine } from './breakLines.ts'
 import {
+  countFrom,
   endOf,
-  fits,
+  fittedLook,
   holds,
   keptSystem,
   lineWidth,
+  needsOtherSize,
   startOf,
   systemFor,
   type Look,
@@ -73,8 +74,15 @@ export class Column {
   private systems: System[] = []
   private shape: Shape = {
     width: 0,
-    look: { scale: 1, measureNumbers: true, octaveMarks: true },
+    look: {
+      scale: 1,
+      smallest: 1,
+      measureNumbers: true,
+      octaveMarks: true,
+    },
   }
+  // The shape that was asked for, where the music may be larger.
+  private asked: Shape = this.shape
   private readonly observer: IntersectionObserver
   // Calls off the turn of laying out that waits for the page to be idle.
   private cancelTurn: (() => void) | undefined
@@ -113,6 +121,11 @@ export class Column {
     )
   }
 
+  // The size the music is drawn at, which may be smaller than was asked.
+  get scale(): number {
+    return this.shape.look.scale
+  }
+
   // How many measures a line from before keeps if they still fit, or
   // undefined when it is filled afresh: where the score now ends before
   // the line did, and where the score's last line is no longer its last,
@@ -146,16 +159,21 @@ export class Column {
   // width, the score ends under the screen for now.
   update(score: Score, width: number, look: Look): void {
     const old = this.systems
-    // At the same width, lines that still fit stay as they are.
-    const shape = { width, look }
-    const keeps =
-      width === this.shape.width && look.scale === this.shape.look.scale
-    const room = lineWidth(shape)
-    if (score !== this.measures?.score || room !== this.measures.lineWidth) {
-      this.measures = new Measures(score, room, this.measures)
+    const asked = { width, look }
+    let { measures } = this
+    if (measures?.score !== score) {
+      measures = new Measures(score, lineWidth(asked), measures)
     }
-    const { measures } = this
+    const shape = { width, look: fittedLook(measures, asked) }
+    if (measures.lineWidth !== lineWidth(shape)) {
+      measures = new Measures(score, lineWidth(shape), measures)
+    }
+    // At the same width and size, lines that still fit stay as they are.
+    const keeps =
+      width === this.shape.width && shape.look.scale === this.shape.look.scale
+    this.measures = measures
     this.shape = shape
+    this.asked = asked
     const total = measures.count
     const made: System[] = []
     let at = 0
@@ -186,9 +204,9 @@ export class Column {
         // no planning. Any other stays as it was, to be checked when the
         // page is idle or it comes near.
         const line = { first, count: before }
-        const kept = fits(measures, line, shape, false)
-          ? keptSystem(measures, line, shape, here)
-          : undefined
+        const count = countFrom(measures, first, shape, false, before)
+        const kept =
+          count === before ? keptSystem(measures, line, shape, here) : undefined
         if (!kept) here.isChecked = false
         const system = kept ?? here
         made.push(system)
@@ -201,12 +219,7 @@ export class Column {
       // from before, they are made as far as the screen reaches.
       const meets = keeps && before === undefined && at < old.length
       if (!here?.near && !meets && !endsShort()) break
-      const count = fillLine(
-        first,
-        total,
-        (count) => fits(measures, { first, count }, shape, true),
-        before,
-      )
+      const count = countFrom(measures, first, shape, true, before)
       const system = this.systemFor(measures, { first, count }, here)
       made.push(system)
       height += system.height
@@ -217,6 +230,10 @@ export class Column {
       this.page.findNear()
     } else {
       this.replace(0, old.length, made)
+    }
+    if (needsOtherSize(measures, made, asked, shape.look)) {
+      this.update(score, width, look)
+      return
     }
     // A system away from the screen keeps its old drawing until it comes
     // near, however many systems an edit reflows.
@@ -275,13 +292,7 @@ export class Column {
         break
       }
       const before = here && this.countToKeep(here, total)
-      const count = fillLine(
-        first,
-        total,
-        (count) => fits(measures, { first, count }, this.shape, true),
-        before,
-        isHeld,
-      )
+      const count = countFrom(measures, first, this.shape, true, before, isHeld)
       made.push(this.systemFor(measures, { first, count }, here))
       first += count
     }
@@ -292,6 +303,11 @@ export class Column {
     let changed =
       !isAdding && this.page.keep(() => this.replace(from, at, made))
     if (!isAdding) this.page.findNear()
+    if (needsOtherSize(measures, made, this.asked, this.shape.look)) {
+      this.update(measures.score, this.asked.width, this.asked.look)
+      this.tellPlaced()
+      return
+    }
     for (const system of made) {
       if (system.near && this.draw(system)) changed = true
     }
@@ -430,12 +446,12 @@ export class Column {
     const find = () => this.systems.find((system) => holds(system, measure))
     let system = find()
     if (onlyIfDrawn) return system && this.isDrawn(system) ? system : undefined
-    const total = this.measures?.count ?? 0
-    if (system && !system.isChecked) {
-      this.check(this.systems.indexOf(system), () => true)
-      system = find()
-    } else if (!system && measure >= 0 && measure < total) {
-      this.check(this.systems.length, (end) => end > measure)
+    const isIn = measure >= 0 && measure < (this.measures?.count ?? 0)
+    // A line that changes the size of the music as it is laid out has the
+    // others laid out anew, and this one may then be still to come.
+    while (isIn && !system?.isChecked) {
+      if (system) this.check(this.systems.indexOf(system), () => true)
+      else this.check(this.systems.length, (end) => end > measure)
       system = find()
     }
     if (system && this.draw(system)) this.tellPlaced()
@@ -452,7 +468,7 @@ export class Column {
           y < element.offsetTop + element.offsetHeight,
       )
     let system = find()
-    if (system && !system.isChecked) {
+    while (system && !system.isChecked) {
       this.check(this.systems.indexOf(system), () => true)
       system = find()
     }
@@ -503,8 +519,10 @@ export class Column {
   // Draws the lines between two heights down the column that are not drawn
   // yet, laying out those that are not laid out, so a page turned to at once
   // is not blank until the observer has seen it. Laying a line out moves
-  // only those under it.
+  // only those under it, unless it changes the size of the music, which has
+  // this begun again.
   drawBetween(top: number, bottom: number): void {
+    const { scale } = this
     let drew = false
     let y = 0
     for (let index = 0; y < bottom; index += 1) {
@@ -513,6 +531,10 @@ export class Column {
         ? !laidOut.isChecked && y + laidOut.height > top
         : this.goesOn()
       if (isWanted) this.check(index, () => true)
+      if (this.scale !== scale) {
+        this.drawBetween(top, bottom)
+        return
+      }
       const system = this.systems[index]
       if (!system) break
       y += system.height

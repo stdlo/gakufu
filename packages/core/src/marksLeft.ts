@@ -1,7 +1,7 @@
-// The tempo marks and the signs of jumps that are left when measures are
-// taken out of a score. One on a measure that is gone moves to a measure
-// that stays, so that what is left is played in the order and at the speed
-// it was.
+// The tempo marks, the signs of jumps, and the starts of printed lines that
+// are left when measures are taken out of a score. One on a measure that is
+// gone moves to a measure that stays, so that what is left is played in the
+// order and at the speed it was, on the lines it was on.
 
 import type { MeasureMeta } from './model.ts'
 import { closesBefore, firstTempo, hasTempoMark, speedSet } from './pace.ts'
@@ -149,6 +149,14 @@ function carryJumps(
   )
 }
 
+// The measure after those that are gone starts the printed line, or the page,
+// that one of them did.
+function withLineStart(gone: MeasureMeta[], meta: MeasureMeta): MeasureMeta {
+  const starts = gone.map((one) => one.starts)
+  if (starts.includes('page')) return { ...meta, starts: 'page' }
+  return starts.includes('line') ? { ...meta, starts: 'line' } : meta
+}
+
 // What the measures that are left say, `left` as they are without the marks
 // of the `count` measures from `from` on that are gone from `measures`.
 export function withMarksOfGone(
@@ -158,9 +166,14 @@ export function withMarksOfGone(
   count: number,
 ): MeasureMeta[] {
   const first = firstTempo(measures)
+  const gone = measures.slice(from, from + count)
   const carried = carryJumps(measures, left, from, count).map((meta, index) =>
-    index === from ? withTempo(measures, from, count, meta) : meta,
+    index === from
+      ? withLineStart(gone, withTempo(measures, from, count, meta))
+      : meta,
   )
+  // The first measure starts the first line without saying so.
+  delete carried[0]?.starts
   // "Tempo I" says its number once the first tempo is another.
   if (firstTempo(carried) === first) return carried
   return carried.map((meta) =>

@@ -2,9 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   guitarStudy,
+  handOf,
   newScore,
   odeToJoy,
+  partAt,
   performScore,
+  scoreFromFile,
+  scoreToFile,
   setClef,
   setDynamic,
   setInstrument,
@@ -12,6 +16,7 @@ import {
   setRecorderSize,
   setRecorderSystem,
   setSound,
+  setStaffCount,
   soundOf,
   STANDARD_GUITAR_TUNING,
   toggleFermata,
@@ -72,23 +77,92 @@ test('a piano tune becomes a recorder part that reads the same and sounds an oct
   assert.deepEqual(part?.recorder, { size: 'soprano', system: 'baroque' })
 })
 
-test('a recorder tune becomes a piano part with an empty lower staff', () => {
+test('a recorder tune becomes a piano part that has one staff as before', () => {
   const piano = changed(recorderTune(), 'piano')
   assert.deepEqual(firstRead(piano), ['treble', 'G4'])
-  const part = piano.parts[0]
-  assert.equal(part?.recorder, undefined)
-  assert.deepEqual(
-    part?.staves[1]?.measures.map((measure) => [
-      measure.clef,
-      measure.voices[0]?.events.map((event) =>
-        event.notes.length === 0 ? `${event.duration.base} rest` : 'note',
-      ),
-    ]),
+  assert.equal(piano.parts[0]?.recorder, undefined)
+  assert.equal(piano.parts[0]?.staves.length, 1)
+})
+
+// The clef each staff of a part starts in, and how many notes it has.
+function stavesOf(score: Score | undefined) {
+  return score?.parts[0]?.staves.map(({ measures }) => [
+    measures[0]?.clef,
+    measures.flatMap(({ voices }) =>
+      voices.flatMap(({ events }) => events.flatMap(({ notes }) => notes)),
+    ).length,
+  ])
+}
+
+test('a piano part gains the empty staff of the other hand, and gives up the one with nothing on it', () => {
+  const right = changed(recorderTune(), 'piano')
+  const both = setStaffCount(right, 0, 2)
+  assert.deepEqual(stavesOf(both), [
+    ['treble', 1],
+    ['bass', 0],
+  ])
+  assert.ok(both)
+  assert.deepEqual(setStaffCount(both, 0, 1), right)
+  const left = setClef(right, { part: 0, staff: 0, measure: 0 }, 'bass')
+  const beside = setStaffCount(left, 0, 2)
+  assert.deepEqual(stavesOf(beside), [
+    ['treble', 0],
+    ['bass', 1],
+  ])
+  assert.ok(beside)
+  assert.deepEqual(setStaffCount(beside, 0, 1), left)
+})
+
+test('a hand whose staff starts in the other’s clef is still that hand’s once its staff is alone, and beside the other again', () => {
+  const at = { part: 0, staff: 1, measure: 0 }
+  const blank = newScore({
+    id: 'test',
+    title: 'Left hand alone',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const high = writeEvents(
+    setClef(blank, at, 'treble'),
+    { ...at, voice: 0, tick: 0 },
     [
-      ['bass', ['whole rest']],
-      ['bass', ['whole rest']],
+      {
+        duration: { base: 'quarter', dots: 0 },
+        notes: [{ step: 'G', alter: 0, octave: 4 }],
+      },
     ],
-  )
+  ).score
+  const alone = setStaffCount(high, 0, 1)
+  assert.ok(alone)
+  assert.deepEqual(stavesOf(alone), [['treble', 1]])
+  assert.equal(handOf(partAt(alone, 0), 0), 'left')
+  assert.deepEqual(scoreFromFile(scoreToFile(alone), 'test'), alone)
+  assert.deepEqual(stavesOf(setStaffCount(alone, 0, 2)), [
+    ['treble', 0],
+    ['treble', 1],
+  ])
+  assert.equal(changed(alone, 'recorder').parts[0]?.hand, undefined)
+
+  const low = setClef(tune('piano', 3), { ...at, staff: 0 }, 'bass')
+  const right = setStaffCount(low, 0, 1)
+  assert.ok(right)
+  assert.equal(handOf(partAt(right, 0), 0), 'right')
+  assert.deepEqual(setStaffCount(right, 0, 2), low)
+})
+
+test('a piano part with notes on both staves keeps them, and one with none keeps the upper', () => {
+  assert.equal(setStaffCount(odeToJoy(), 0, 1), undefined)
+  const blank = newScore({
+    id: 'test',
+    title: 'Blank',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  assert.deepEqual(stavesOf(setStaffCount(blank, 0, 1)), [['treble', 0]])
+  assert.equal(setStaffCount(blank, 0, 2), blank)
 })
 
 test('a tune for guitar reads the same and sounds an octave below a piano', () => {
@@ -221,9 +295,10 @@ test('a part that changes clef along the way is not given another instrument', (
   assert.equal(setInstrument(mixed, 0, 'guitar'), undefined)
 })
 
-test('the lower staff a piano part gains is as short as a pickup measure', () => {
+test('the staff a piano part gains is as short as a pickup measure', () => {
   const pickup = setPickup(recorderTune(), 0, true)
-  const lower = changed(pickup, 'piano').parts[0]?.staves[1]
+  const both = setStaffCount(changed(pickup, 'piano'), 0, 2)
+  const lower = both?.parts[0]?.staves[1]
   assert.deepEqual(
     lower?.measures.map((measure) =>
       measure.voices[0]?.events.map((event) => event.duration.base),
@@ -346,7 +421,7 @@ test("a piano's fingers go when the part becomes a recorder's or a guitar's, and
 test('a fermata stays where it is when the instrument changes, and one on the lower staff keeps the staff', () => {
   const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
   const held = toggleFermata(tune('recorder', 5), [first])
-  const piano = setInstrument(held, 0, 'piano')
+  const piano = setStaffCount(changed(held, 'piano'), 0, 2)
   assert.ok(piano)
   assert.equal(
     piano.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.fermata,

@@ -28,8 +28,9 @@ import {
   type XmlElement,
 } from './xml.ts'
 
-// Page layout and playback settings, which say nothing about the notes.
-const LAYOUT = ['print', 'listening', 'grouping', 'link', 'bookmark']
+// Playback settings and what groups or points at notes, which say nothing
+// about them.
+const NOT_MUSIC = ['listening', 'grouping', 'link', 'bookmark']
 const PLAIN_BARLINES = ['regular', 'light-heavy', 'heavy-light', 'none']
 const REPEATED_CONTENT = ['beat-repeat', 'measure-repeat', 'slash']
 
@@ -95,11 +96,22 @@ function readElement(reader: MeasureReader, element: XmlElement): void {
     case 'barline':
       readBarline(reader, element)
       break
+    case 'print':
+      readPrint(reader, element)
+      break
     default:
-      if (!LAYOUT.includes(element.name)) {
+      if (!NOT_MUSIC.includes(element.name)) {
         reader.part.reporter.dropped(elementName(element.name), reader.index)
       }
   }
+}
+
+// Of how the page was laid out, only where its lines and pages started is
+// kept.
+function readPrint({ index, raw }: MeasureReader, print: XmlElement): void {
+  if (index === 0) return
+  if (print.attributes['new-page'] === 'yes') raw.meta.starts = 'page'
+  else if (print.attributes['new-system'] === 'yes') raw.meta.starts ??= 'line'
 }
 
 function readAttributes(reader: MeasureReader, attributes: XmlElement): void {

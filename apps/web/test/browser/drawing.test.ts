@@ -68,29 +68,9 @@ function expected(path: string) {
   )
 }
 
-// The staves the app adds to a piano part that has one staff in its file: the
-// other hand's, of rests. Each is given by its place on the page, its clef,
-// and its length. All three scores are in C major and 4/4 throughout.
-const EMPTY_STAVES: Record<
-  string,
-  { at: number; clef: string; measures: number }[]
-> = {
-  'piano-range': [
-    { at: 1, clef: 'bass', measures: 8 },
-    { at: 2, clef: 'treble', measures: 8 },
-  ],
-  'foster-jeanie': [{ at: 1, clef: 'bass', measures: 35 }],
-  'joplin-entertainer': [{ at: 1, clef: 'bass', measures: 41 }],
-}
-
 // What the page must show of a score, staff by staff.
 function expectedStaves(name: string): ExpectedMeasure[][] {
-  const staves: ExpectedMeasure[][] = expected(`drawing/${name}`)
-  for (const { at, clef, measures } of EMPTY_STAVES[name] ?? []) {
-    const rest = { clef, key: 0, time: '4/4', voices: [['rest whole']] }
-    staves.splice(at, 0, Array<ExpectedMeasure>(measures).fill(rest))
-  }
-  return staves
+  return expected(`drawing/${name}`)
 }
 
 // Each file's drawing, kept for every test of that file: a file is drawn

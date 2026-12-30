@@ -1,5 +1,6 @@
 import {
   measureMetaAt,
+  partAt,
   quartersIn,
   TAKE_GRIDS,
   tempoAt,
@@ -116,9 +117,8 @@ export function PlayIn() {
       tempoBeatOf(measureMetaAt(editor.score, takeStart(editor).measure)),
     ),
   )
-  const isPiano = useEditor(
-    (editor) =>
-      editor.score.parts[takeStart(editor).part]?.instrument === 'piano',
+  const hasTwoStaves = useEditor(
+    (editor) => partAt(editor.score, takeStart(editor).part).staves.length > 1,
   )
   const [chosenSource, setSource] = useState('')
   const [way, setWay] = useState<PlayInChoices['way']>('time')
@@ -160,7 +160,7 @@ export function PlayIn() {
       grid,
       countIn,
       clickThrough,
-      hands: isPiano ? hands : 'staff',
+      hands: hasTwoStaves ? hands : 'staff',
     })
   }
 
@@ -257,7 +257,7 @@ export function PlayIn() {
             />
             <span>Click after the count</span>
           </label>
-          {isPiano && !isLine && (
+          {hasTwoStaves && !isLine && (
             <Segments
               legend="Notes go to"
               name="play-in-hands"
