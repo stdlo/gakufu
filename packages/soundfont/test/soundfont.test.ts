@@ -395,6 +395,43 @@ describe('a file is refused in words', () => {
     await refused(readFrames(font, { ...sample, to: 1000 }, Infinity), DAMAGED)
   })
 
+  test('when a sound brings together more zones than any instrument has', async () => {
+    const TOO_MANY = 'This sound has too many parts. Choose another.'
+    // A few kilobytes that come to a million layers, and as many that no key
+    // reaches.
+    for (const keys of [range(0, 127), range(1, 0)]) {
+      const written = withOne({
+        presets: [
+          {
+            name: 'One',
+            program: 0,
+            zones: Array<Zone>(1000).fill([[INSTRUMENT, 0]]),
+          },
+        ],
+        instruments: [
+          Array<Zone>(1000).fill([
+            [KEYS, keys],
+            [SAMPLE, 0],
+          ]),
+        ],
+      })
+      await refused(layersIn(written), TOO_MANY)
+    }
+  })
+
+  test('when it has more sounds than a list is good for', () => {
+    const presets = Array.from({ length: 4001 }, (_, index) => ({
+      name: 'One',
+      bank: index >> 7,
+      program: index % 128,
+      zones: [[[INSTRUMENT, 0]]] as Zone[],
+    }))
+    return refused(
+      openBytes(soundfontBytes(withOne({ presets }))),
+      'This soundfont has too many sounds. Choose another.',
+    )
+  })
+
   test('when a compressed recording is no Ogg Vorbis', async () => {
     const samples = [{ data: new Uint8Array(100) }]
     const font = await openBytes(soundfontBytes(withOne({ samples })))

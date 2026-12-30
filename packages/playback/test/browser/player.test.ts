@@ -414,7 +414,7 @@ test('only what the notes to be played need is read of a soundfont, and let go o
   )
 })
 
-test('a sound too large for a phone, and one the browser cannot decode, are refused in words', async () => {
+test('a sound too large for a phone, one the browser cannot decode, and one of too many recordings at once are refused in words', async () => {
   const { page } = await openPage()
   const refusals = await page.evaluate(async () => {
     // What a compressed recording starts with, and nothing after it.
@@ -429,11 +429,17 @@ test('a sound too large for a phone, and one the browser cannot decode, are refu
         sample: { data, loop },
       }),
       await window.playback.refusalOf({ zone: [], sample: { data } }),
+      await window.playback.refusalOf({
+        zone: [],
+        sample: { data: new Int16Array(100) },
+        times: 33,
+      }),
     ]
   })
   assert.deepEqual(refusals, [
     'This sound needs over 200 MB here. Choose a smaller one.',
     'This browser can’t decode that .sf3. Try its .sf2.',
+    'This sound plays too much at once. Choose another.',
   ])
 })
 

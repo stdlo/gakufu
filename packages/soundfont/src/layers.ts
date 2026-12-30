@@ -80,6 +80,11 @@ const LOOPS = 54
 const CENTS_A_KEY = 56
 const ROOT_KEY = 58
 
+// The most zones a preset may have, its instruments' counted each time it
+// names one. The largest sound of the soundfonts in common use has some two
+// thousand.
+const MOST_ZONES = 20_000
+const TOO_MANY_PARTS = 'This sound has too many parts. Choose another.'
 // A coarse offset counts in as many frames.
 const COARSE = 32768
 // The shortest time a file can give, 1 ms, which is also what one that gives
@@ -184,19 +189,35 @@ function joined(layers: Layer[]): Layer[] {
   )
 }
 
+// Whether some note is in both of two zones.
+function meet(one: Generators, other: Generators): boolean {
+  return [KEYS, VELOCITIES].every((what) => {
+    const { from, to } = overlap(rangeOf(one, what), rangeOf(other, what))
+    return from <= to
+  })
+}
+
+// How many zones there are to bring together for a preset. Its zones can share
+// an instrument, so a small file can come to thousands of millions.
+function zonesOf({ instruments }: Records, { zones }: PresetRecord): number {
+  return zones.reduce((sum, zone) => {
+    const instrument = instruments[zone.get(INSTRUMENT) ?? -1]
+    return sum + 1 + (instrument?.length ?? 0)
+  }, 0)
+}
+
 // Every layer of a preset that some note can reach.
 export function layersOf(records: Records, preset: PresetRecord): Layer[] {
-  const layers = playing(preset.zones, INSTRUMENT)
-    .flatMap((zone) => {
+  if (zonesOf(records, preset) > MOST_ZONES) {
+    throw new SoundfontError(TOO_MANY_PARTS)
+  }
+  return joined(
+    playing(preset.zones, INSTRUMENT).flatMap((zone) => {
       const instrument = records.instruments[zone.get(INSTRUMENT) ?? 0]
       if (!instrument) throw new SoundfontError(DAMAGED)
-      return playing(instrument, SAMPLE).map((sampleZone) =>
-        layerOf(records, zone, sampleZone),
-      )
-    })
-    .filter(
-      ({ keys, velocities }) =>
-        keys.from <= keys.to && velocities.from <= velocities.to,
-    )
-  return joined(layers)
+      return playing(instrument, SAMPLE)
+        .filter((sampleZone) => meet(zone, sampleZone))
+        .map((sampleZone) => layerOf(records, zone, sampleZone))
+    }),
+  )
 }

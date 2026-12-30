@@ -8,6 +8,10 @@ import { readRecords, type Records, type SampleRecord } from './records.ts'
 import { bytesOf, chunksIn, nameIn, textAt, type Chunk } from './riff.ts'
 
 const NOT_ONE = 'This is no soundfont. Choose an .sf2 or .sf3 file.'
+const TOO_MANY = 'This soundfont has too many sounds. Choose another.'
+
+// The most sounds that are listed. A large soundfont has some three hundred.
+const MOST_SOUNDS = 4000
 
 export type Soundfont = {
   // Two copies of one file have the same, whatever each is called.
@@ -41,6 +45,7 @@ function presetsOf(
     if (zones.length === 0 || sounds.has(numbers)) continue
     sounds.set(numbers, { font, fontName, bank, program, name })
   }
+  if (sounds.size > MOST_SOUNDS) throw new SoundfontError(TOO_MANY)
   return [...sounds.values()].toSorted(
     (a, b) => a.bank - b.bank || a.program - b.program,
   )

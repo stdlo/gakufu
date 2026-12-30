@@ -34,12 +34,17 @@ const FRAME_BYTES = Float32Array.BYTES_PER_ELEMENT
 // among them, since most files were made by ear to that.
 const ATTENUATION_SHARE = 0.4
 
+// The most recordings that one note may sound. A full orchestra in one sound has
+// five.
+const MOST_AT_ONCE = 32
+
 // How loud a sound is, is told from this much of a note.
 const LEVEL_SECONDS = 0.5
 // A recording that is all but silent is made no more than this much louder.
 const MOST_LOUDER = 8
 
 const TOO_LARGE = 'This sound needs over 200 MB here. Choose a smaller one.'
+const TOO_FULL = 'This sound plays too much at once. Choose another.'
 const NOT_DECODED = 'This browser can’t decode that .sf3. Try its .sf2.'
 
 // The rates every browser has a buffer at.
@@ -169,6 +174,14 @@ function nearest(wanted: number, { from, to }: Layer['keys']): number {
   return Math.min(to, Math.max(from, wanted))
 }
 
+// The recordings that a note sounds.
+function recordingsFor(layers: PlayedLayer[], note: Struck): Recording[] {
+  const recordings = struckBy(layers, note).map(({ recording }) => recording)
+  const count = recordings.reduce((sum, { samples }) => sum + samples.length, 0)
+  if (count > MOST_AT_ONCE) throw new SoundfontError(TOO_FULL)
+  return recordings
+}
+
 // How much louder than its file has it a sound is played, so that a note of it
 // is about as loud as one of the app's own: files differ by more than ten
 // decibels. It is told from one note, the nearest to middle C, so that between
@@ -183,14 +196,15 @@ async function levelOf(
       Math.abs(nearest(MIDDLE_C, b.keys) - MIDDLE_C),
   )
   if (!first) return 1
-  const struck = struckBy(layers, {
+  const note = {
     midi: nearest(MIDDLE_C, first.keys),
     velocity: nearest(DEFAULT_VELOCITY, first.velocities),
-  })
-  const recordings = new Set(struck.map(({ recording }) => recording))
+  }
+  const recordings = new Set(recordingsFor(layers, note))
   makeRoom(recordings)
   await readAll(font, recordings)
-  const powers = struck.map(({ recording: { buffer }, from, gain }) => {
+  const powers = struckBy(layers, note).map(({ recording, from, gain }) => {
+    const { buffer } = recording
     if (!buffer) return 0
     const heard = from + Math.round(LEVEL_SECONDS * buffer.sampleRate)
     const end = Math.min(buffer.length, heard)
@@ -233,7 +247,7 @@ export async function bringLayers(wanted: Wanted[]): Promise<void> {
     const recordings = needed.get(font) ?? new Set()
     needed.set(font, recordings)
     for (const note of notes) {
-      for (const { recording } of struckBy(layers, note)) {
+      for (const recording of recordingsFor(layers, note)) {
         recordings.add(recording)
       }
     }

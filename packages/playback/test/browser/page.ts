@@ -216,9 +216,11 @@ const TONES = {
 }
 
 // One of the soundfonts made for the tests, or one with a single sound, made
-// of what is given.
+// of what is given, so many times over.
 async function fontOf(
-  made: keyof typeof TONES | { zone: Zone; sample: WrittenSample },
+  made:
+    | keyof typeof TONES
+    | { zone: Zone; sample: WrittenSample; times?: number },
 ): Promise<Soundfont> {
   if (typeof made === 'string') {
     const response = await fetch(TONES[made])
@@ -226,7 +228,7 @@ async function fontOf(
   }
   const bytes = soundfontBytes({
     presets: [{ name: 'One', program: 0, zones: [[[41, 0]]] }],
-    instruments: [[[...made.zone, [53, 0]]]],
+    instruments: [Array<Zone>(made.times ?? 1).fill([...made.zone, [53, 0]])],
     samples: [made.sample],
   })
   return openSoundfont(new File([bytes], 'made.sf2'))

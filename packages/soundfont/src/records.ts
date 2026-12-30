@@ -82,16 +82,18 @@ function rangeOf(
   return Array.from({ length: to - from }, (_, offset) => from + offset)
 }
 
+// The last number the specification gives a generator.
+const LAST_GENERATOR = 60
+
 // What each zone sets. The last of two values for one thing is meant.
 function zonesOf(bags: Table, generators: Table): Generators[] {
   return Array.from({ length: bags.count }, (_, bag) => {
     const set: Generators = new Map()
     for (const index of rangeOf(bags, bag, 0, generators)) {
       const at = index * generators.size
-      set.set(
-        generators.view.getUint16(at, true),
-        generators.view.getInt16(at + 2, true),
-      )
+      const what = generators.view.getUint16(at, true)
+      if (what > LAST_GENERATOR) continue
+      set.set(what, generators.view.getInt16(at + 2, true))
     }
     return set
   })
