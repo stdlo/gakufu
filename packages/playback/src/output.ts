@@ -60,6 +60,8 @@ function noteSurroundings(): void {
 }
 
 let opened = 0
+// When the clock of the output there is now was first seen to move.
+let movingFrom: number | undefined
 
 function openOutput(): Output {
   if (opened === 0) noteSurroundings()
@@ -72,6 +74,7 @@ function openOutput(): Output {
   )
   const made = { context, master: createMaster(context) }
   output = made
+  movingFrom = undefined
   setAudioSession(sessionType)
   return made
 }
@@ -133,19 +136,29 @@ const LOOK_MILLISECONDS = 20
 // from when it was asked to.
 type Patience = { running: number; starting: number }
 
-// One that says it runs moves its clock within a tenth of a second, and one
-// that is starting says so within half a second on most devices.
-const FIRST: Patience = { running: 300, starting: 700 }
-// Nothing better comes after the second, so it is waited for longer than a
-// slow output, such as headphones without a wire, takes to start.
-const SECOND: Patience = { running: 2000, starting: 2000 }
+// One that has been on for a while moves its clock within a tenth of a
+// second of saying that it runs, and says so within half a second on most
+// devices.
+const AWAKE: Patience = { running: 300, starting: 700 }
+// The device behind an output may take up to two seconds to wake, as
+// headphones without a wire do, and the clock may stand still again
+// meanwhile.
+const WAKING: Patience = { running: 2000, starting: 2000 }
+const WAKING_MILLISECONDS = 3000
+
+// How long to wait for the output there is now. A microphone that opens may
+// have the device start again.
+function patienceNow(): Patience {
+  const isAwake =
+    movingFrom !== undefined &&
+    performance.now() - movingFrom >= WAKING_MILLISECONDS
+  return isAwake && sessionType === 'playback' ? AWAKE : WAKING
+}
 
 // Asks an output to run, and settles with whether its clock moved in time.
 // Rejects when the browser refuses.
-async function startsMoving(
-  context: AudioContext,
-  patience: Patience,
-): Promise<boolean> {
+async function startsMoving(context: AudioContext): Promise<boolean> {
+  const patience = patienceNow()
   const { promise, resolve, reject } = Promise.withResolvers<boolean>()
   const stoodAt = context.currentTime
   const asked = performance.now()
@@ -153,8 +166,10 @@ async function startsMoving(
   context.resume().catch(reject)
   const looking = setInterval(() => {
     const now = performance.now()
-    if (context.currentTime > stoodAt) resolve(true)
-    else if (context.state === 'running') {
+    if (context.currentTime > stoodAt) {
+      movingFrom ??= now
+      resolve(true)
+    } else if (context.state === 'running') {
       runningFrom ??= now
       if (now - runningFrom >= patience.running) resolve(false)
     } else if (now - asked >= patience.starting) resolve(false)
@@ -173,7 +188,7 @@ function isForbidden(error: unknown): boolean {
 async function liveOutput(first: Output): Promise<Output> {
   let why = 'its clock stood still'
   try {
-    if (await startsMoving(first.context, FIRST)) return first
+    if (await startsMoving(first.context)) return first
   } catch (error) {
     // Another output would be refused too.
     if (isForbidden(error)) throw error
@@ -184,7 +199,7 @@ async function liveOutput(first: Output): Promise<Output> {
   if (state === 'interrupted') throw new SoundOff(state)
   const second = replaceOutput(first, `${state}, ${why}`)
   try {
-    if (await startsMoving(second.context, SECOND)) return second
+    if (await startsMoving(second.context)) return second
   } catch (error) {
     if (isForbidden(error)) throw error
   }

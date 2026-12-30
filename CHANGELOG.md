@@ -118,6 +118,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing
 
+- Play waits two seconds for a sound that is slow to start, such as in headphones without a wire, where it was opened again after less than one and could be said not to have started; a take from the microphone waits as long.
 - Play no longer needs the app to be started again: where the device has left the page's sound dead, as an iPhone may once Gakufu has been in the background or another app has played, the press opens the sound afresh and plays on from where the score was paused.
 - A score plays at once in the app's own sound while its recordings load, and changes over to them as it plays, where Play waited for them without a word. Recordings that don't come in 40 seconds are told of, and the next Play asks for them afresh.
 - When the sound fails or stops, the status line says why, with a “?” to Help, which shows the state of the sound as text to copy.
