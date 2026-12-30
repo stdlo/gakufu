@@ -2151,6 +2151,43 @@ test('one row counts and deletes all the deleted scores on the screen, those del
   assert.deepEqual(errors, [])
 })
 
+test('after “Yes, delete” by keyboard the next deleted score’s button has the focus, then the one’s before, and the list where none is left', async () => {
+  const { page, errors } = await openApp()
+  await deleteScores(page, SAMPLES)
+  await page.reload()
+  const row = (title: string) =>
+    page.getByRole('listitem').filter({ hasText: `Deleted “${title}”.` })
+  const rows = page.getByRole('listitem').filter({ hasText: /^Deleted “/ })
+  await rows.nth(2).waitFor()
+  const [first = '', second = '', third = ''] = (
+    await rows.allInnerTexts()
+  ).map((text) => text.match(/“(.*)”/)?.[1] ?? '')
+  const forGood = async (title: string) => {
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await row(title).waitFor({ state: 'detached' })
+  }
+  const isFocused = (title: string) =>
+    row(title)
+      .getByRole('button', { name: 'Delete for good' })
+      .evaluate((button) => button === document.activeElement)
+
+  await row(second).getByRole('button', { name: 'Delete for good' }).focus()
+  await forGood(second)
+  assert.equal(await isFocused(third), true)
+  await forGood(third)
+  assert.equal(await isFocused(first), true)
+  await forGood(first)
+  assert.equal(
+    await page
+      .locator('main > .rows')
+      .evaluate((list) => list === document.activeElement),
+    true,
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('all the deleted scores are deleted for good at once, but for one that another tab has put back', async () => {
   const { page, errors } = await openApp()
   await deleteScores(page, SAMPLES)

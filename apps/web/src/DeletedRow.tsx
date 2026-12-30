@@ -56,6 +56,11 @@ export function useQuestions(shown: string): (row: string) => Question {
   })
 }
 
+// The id of the button that asks whether to delete a score for good.
+export function forGoodId(score: string): string {
+  return `for-good-${score}`
+}
+
 // What is deleted for good can't be put back, so that is asked first, in the
 // row. The button pressed stays where it is and the answer is on a line
 // under it, so that no second tap in one place deletes anything.
@@ -65,7 +70,7 @@ function Row(props: {
   undo?: ReactNode
   // The question whether to delete it for good, its answer, and what that
   // does. A list has none, since nothing of it is stored any longer.
-  forGood?: Question & { answer: string; onYes: () => void }
+  forGood?: Question & { id?: string; answer: string; onYes: () => void }
 }) {
   const { forGood } = props
   return (
@@ -76,6 +81,7 @@ function Row(props: {
           {props.undo}
           {forGood && (
             <button
+              id={forGood.id}
               aria-expanded={forGood.state === 'open'}
               onClick={({ detail }) => {
                 // The second click of a double click leaves it asked.
@@ -108,7 +114,7 @@ export function DeletedRow(props: {
   title: string
   isJustNow: boolean
   onUndo: () => void
-  forGood?: Question & { onYes: () => void }
+  forGood?: Question & { id: string; onYes: () => void }
 }) {
   const { forGood } = props
   return (

@@ -1,5 +1,6 @@
 import { sampleScores, type ImportReport } from '@gakufu/core'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { flushSync } from 'react-dom'
 import { CUT_SHORT, wasCutShort } from './cutShort.ts'
 import {
   clearDeleted,
@@ -11,7 +12,12 @@ import {
   type Listed,
   type Stored,
 } from './db.ts'
-import { AllDeletedRow, DeletedRow, useQuestions } from './DeletedRow.tsx'
+import {
+  AllDeletedRow,
+  DeletedRow,
+  forGoodId,
+  useQuestions,
+} from './DeletedRow.tsx'
 import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
@@ -70,6 +76,7 @@ export function Library(props: {
     useState<ComponentType<HelpEntriesProps>>()
   const partAsScore = usePartAsScore()
   const filePicker = useRef<HTMLInputElement>(null)
+  const rows = useRef<HTMLUListElement>(null)
   const { wordmark } = useSettings()
   const syncProblem = useSyncProblem()
   // Until a place has kept a score, the library is this browser's alone.
@@ -220,11 +227,28 @@ export function Library(props: {
     }
   }
 
+  // The keyboard goes from the button that is gone with its row to the next
+  // deleted score's, or to the one's before, or to the list where none is left.
+  function focusAfter(asked: Listed[], left: Listed[]) {
+    if (document.activeElement !== document.body) return
+    const at = deletedShown.findIndex(({ id }) => id === asked.at(-1)?.id)
+    const others = [
+      ...deletedShown.slice(at + 1),
+      ...deletedShown.slice(0, at).toReversed(),
+    ]
+    const next = others.find(({ id }) =>
+      left.some((one) => one.id === id && one.deleted !== undefined),
+    )
+    const button = next && document.getElementById(forGoodId(next.id))
+    ;(button ?? rows.current)?.focus()
+  }
+
   async function forGood(asked: Listed[]) {
     try {
       await deleteForGood(asked)
       const left = await listScores()
-      setScores(left)
+      flushSync(() => setScores(left))
+      focusAfter(asked, left)
       const kept = left.find(({ id }) => asked.some((one) => one.id === id))
       if (kept) {
         const did = kept.deleted === undefined ? 'put back' : 'changed'
@@ -276,6 +300,7 @@ export function Library(props: {
         onUndo={() => void restore(listed)}
         forGood={{
           ...questionOf(listed.id),
+          id: forGoodId(listed.id),
           onYes: () => void forGood([listed]),
         }}
       />
@@ -411,7 +436,7 @@ export function Library(props: {
           onRefused={refuse}
         />
       )}
-      <ul className="rows">
+      <ul className="rows" ref={rows} tabIndex={-1}>
         {shown.map((listed) =>
           listed.deleted !== undefined ? (
             deletedRow(listed, true)

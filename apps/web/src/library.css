@@ -245,6 +245,12 @@
   border-radius: var(--round-large);
 }
 
+/* The keyboard goes to the list when its last deleted row is gone, and with
+   no score there is nothing to draw a line round. */
+.library .rows:empty {
+  outline: none;
+}
+
 @media (hover: hover) {
   .library .rows > li:hover {
     border-color: var(--accent);
