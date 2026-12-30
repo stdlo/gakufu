@@ -1456,6 +1456,37 @@ describe('slashes survive export and import', () => {
   })
 })
 
+test('a tie between slashes has both its ends in the file where the key and the clef change at the barline', () => {
+  const quarter = { base: 'quarter', dots: 0 } as const
+  const slash: Event = { duration: quarter, notes: [], slash: 'rhythm' }
+  const empty = newScore({
+    id: 'id',
+    title: 'Slashes',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 1, beatType: 4 },
+    measures: 3,
+  })
+  const { score } = writeEvents(empty, START, [
+    { ...slash, slashTied: true },
+    { ...slash, slashTied: true },
+    slash,
+  ])
+  const changed = produce(score, (draft) => {
+    const [, second, third] = draft.measures
+    if (second) second.key = { fifths: -2, mode: 'major' }
+    if (third) third.key = { fifths: -2, mode: 'major' }
+    const last = draft.parts[0]?.staves[0]?.measures[2]
+    if (last) last.clef = 'bass'
+  })
+  const xml = exportMusicXml(changed)
+  assert.deepEqual(
+    [...xml.matchAll(/<tie type="(\w+)"/g)].map(([, type]) => type),
+    ['start', 'stop', 'start', 'stop'],
+  )
+  assert.deepEqual(importMusicXml(xml, changed.id).score, changed)
+})
+
 test('a slash is exported as a head of its kind on the middle line, in a stretch of slash notation that stops with its measure', () => {
   const half = { base: 'half', dots: 0 } as const
   const empty = newScore({

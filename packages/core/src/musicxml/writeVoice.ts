@@ -47,6 +47,9 @@ import { element, type XmlElement } from './xml.ts'
 export type VoiceLine = {
   // The MIDI numbers tied into the next event.
   tied: number[]
+  // The last event written is a slash tied into the next. The pitch it is
+  // written at follows the clef and the key, so it does not tell the tie.
+  slashTied: boolean
   // The verses whose last syllable has a hyphen after it.
   hyphenated: Set<number>
   // The verses whose last syllable is held, each with how many more notes
@@ -67,6 +70,7 @@ export type VoiceLine = {
 export function newVoiceLine(): VoiceLine {
   return {
     tied: [],
+    slashTied: false,
     hyphenated: new Set(),
     held: new Map(),
     before: undefined,
@@ -146,7 +150,10 @@ export function writeVoice(
   place: VoicePlace,
 ): XmlElement[] {
   // A voice that is missing from a measure can't be tied into the next.
-  if (voice.events.length === 0) line.tied = []
+  if (voice.events.length === 0) {
+    line.tied = []
+    line.slashTied = false
+  }
   const marks = tupletMarks(voice.events)
   const ends = tremoloEnds(voice.events)
   const styles = slashStyles(voice.events, place)
@@ -297,8 +304,19 @@ type Among = {
 function headsOf(event: Event, clef: Clef, place: VoicePlace): Note[] {
   if (!event.slash) return event.notes
   const line = slashLine(place.voice, place.voices)
-  const head = pitchAtStaffLine(clef, line, place.key)
-  return [event.slashTied ? { ...head, tieToNext: true } : head]
+  return [pitchAtStaffLine(clef, line, place.key)]
+}
+
+// The ends of ties that each head of an event has: of the tie into it, and of
+// the one out of it. Moves the line on to the ties out of this event.
+function tiesOf(event: Event, line: VoiceLine): string[][] {
+  const { tied, slashTied } = line
+  line.tied = event.notes.filter((note) => note.tieToNext).map(midiNumber)
+  line.slashTied = event.slashTied === true
+  if (event.slash) return [tieTypes(slashTied, line.slashTied)]
+  return event.notes.map((note) =>
+    tieTypes(tied.includes(midiNumber(note)), note.tieToNext === true),
+  )
 }
 
 function writeEvent(
@@ -307,9 +325,8 @@ function writeEvent(
   line: VoiceLine,
   place: VoicePlace,
 ): XmlElement[] {
-  const tiedBefore = line.tied
   const heads = headsOf(event, among.clef, place)
-  line.tied = heads.filter((note) => note.tieToNext).map(midiNumber)
+  const tiesOfHeads = tiesOf(event, line)
   const glidesIn = line.glides
   line.glides = event.glissando !== undefined
   const ledTo = line.legatos
@@ -333,7 +350,7 @@ function writeEvent(
   const written = notes.map((note, index) => {
     const isFirst = index === 0
     const isTop = index === notes.length - 1
-    const ties = note ? tieTypes(note, tiedBefore) : []
+    const ties = tiesOfHeads[index] ?? []
     const notations = [
       ...ties.map((type) => element('tied', { type })),
       ...(isFirst ? eventNotations(event, among, place) : []),
@@ -429,11 +446,8 @@ function pitchElement(note: Pitch): XmlElement {
   ])
 }
 
-function tieTypes(note: Note, tiedBefore: number[]): string[] {
-  const types: string[] = []
-  if (tiedBefore.includes(midiNumber(note))) types.push('stop')
-  if (note.tieToNext) types.push('start')
-  return types
+function tieTypes(isTiedInto: boolean, isTiedOn: boolean): string[] {
+  return [...(isTiedInto ? ['stop'] : []), ...(isTiedOn ? ['start'] : [])]
 }
 
 function timeModification(tuplet: Tuplet | undefined): XmlElement[] {
