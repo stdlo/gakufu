@@ -246,20 +246,37 @@
   font-size: 1rem;
 }
 
+/* Two folds side by side while they are folded, the second as wide as the first
+   leaves it, and one that is open across the whole. */
+.folds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-24);
+}
+
+.folds > details:last-child {
+  flex: 1;
+}
+
+.folds > details[open] {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
 /* What is folded: a line as tall as a button, with what is chosen in it at
    the other end. */
-.popover-body > details {
+:is(.popover-body, .folds) > details {
   display: grid;
 }
 
-.popover-body > details > summary,
+:is(.popover-body, .folds) > details > summary,
 .chord-panel > details > summary {
   min-height: var(--control);
   align-content: center;
   cursor: pointer;
 }
 
-.popover-body > details > summary > .detail {
+:is(.popover-body, .folds) > details > summary > .detail {
   float: inline-end;
   line-height: 1lh;
 }

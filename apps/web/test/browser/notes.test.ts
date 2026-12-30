@@ -820,6 +820,7 @@ test('text of several lines is typed in This score and stands over the music, on
   await page.keyboard.press('e')
   const menu = page.getByRole('dialog', { name: 'This score' })
   await openFrom(page, 'This score')
+  await menu.getByText('Layout', { exact: true }).click()
   const field = menu.getByRole('textbox', { name: 'Text above the music' })
   await field.fill('In the keys of B♭ and B.')
   // Enter starts a new line in it.

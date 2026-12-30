@@ -6,7 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
-- A paragraph of text over the music or under it, as a book has with an exercise: “Text above the music” and “Text below the music” in “This score”, or `above` and `below` on the typed line. MusicXML files keep it both ways, and MuseScore’s frames of text come in as one.
+- A paragraph of text over the music or under it, as a book has with an exercise: “Text above the music” and “Text below the music” under “Layout” in “This score”, or `above` and `below` on the typed line. MusicXML files keep it both ways, and MuseScore’s frames of text come in as one.
 - In Notes a click or a tap on a note’s head selects that note, and the next letter is written over it. A tap elsewhere on a staff writes nothing: it says where the piano’s next key writes.
 - Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic; words typed that spell such a mark are refused with what writes it.
 - A guitar’s note pasted on another instrument’s staff leaves its string and fret behind, as it does its fingers.
@@ -99,7 +99,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### How the page is drawn
 
 - A line of words at a note, as “Right hand one octave higher”, runs on over the notes after it and no longer parts them. It ends on the page, goes on in a second row on a narrow one, and stands over or under other words it would meet.
-- A score’s lines break where they did on the page it came from, when its MusicXML, its PDF, or its MuseScore file says so; “Line breaks” in “This score” has as many measures as fit instead, or a number of them, and “Line break here” in the Measure menu adds or takes away one.
+- A score’s lines break where they did on the page it came from, when its MusicXML, its PDF, or its MuseScore file says so; “Line breaks” under “Layout” in “This score” has as many measures as fit instead, or a number of them, and “Line break here” in the Measure menu adds or takes away one.
 - A glissando is drawn on a guitar’s tablature too.
 - A long score opens at once, and transposing one, changing its key, showing or hiding tablature, fingerings, or note names under its staves, changing every measure at once, undoing that, or changing the music's size no longer holds the page: the lines on the screen are laid out and drawn first, and the rest while nothing else is going on. Until then the score ends where it is laid out, and it grows to its full length within seconds.
 - The words under a note, and a chord's name, stand at least a space clear of the next note's, where on a phone the words of two chords in one measure of rests were drawn over each other.
@@ -217,7 +217,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
-- A piano part has one staff or two: “Piano staves” in “This score”, or `staves 1` and `staves 2`, takes away the staff with nothing on it or adds an empty one, and a recorder’s or a guitar’s part changed to a piano’s keeps its one staff.
+- A piano part has one staff or two: “Piano staves” under “Layout” in “This score”, or `staves 1` and `staves 2`, takes away the staff with nothing on it or adds an empty one, and a recorder’s or a guitar’s part changed to a piano’s keeps its one staff.
 - Notes struck together, in one voice or in two, that say no string of their own are where one hand can hold them, lowest on the neck, in the tablature and in the fingering panel alike, where each was on its lowest free fret however far apart; where no hand can hold them the panel says “Not one shape”.
 - A note hammered on, pulled off, or slid to is in the shape of the hand it is reached from, the two notes of a tremolo between them are in one shape or one position, and the filled mark on the neck or the keys stays through a trill and a glissando.
 - The fingering panel shows the whole shape the hand holds around a picked note, each finger numbered, and the shape it goes to next in a broken outline, while the score plays too.

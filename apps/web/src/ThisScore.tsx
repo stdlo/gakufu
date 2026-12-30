@@ -48,9 +48,10 @@ const ROWS = [
 ] as const
 
 // The commands of the menu that it draws in a way of their own.
-function hasOwnControl({ id, oneOf }: Command): boolean {
+function hasOwnControl({ id, isLong, oneOf }: Command): boolean {
   return (
     oneOf !== undefined ||
+    isLong === true ||
     id === 'importSound' ||
     id === 'issues' ||
     id === 'startingTempo' ||
@@ -63,12 +64,15 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
   )
 }
 
-// The rest: what names the score, what is done with the pages it was read
-// from, and the choices a recorder has.
+// The rest: what names the score, how it is laid out, what is done with the
+// pages it was read from, and the choices a recorder has.
 const COMMANDS_HERE = commandsAt('score')
 const NAMING = COMMANDS_HERE.filter(
   (command) => command.ask && !hasOwnControl(command),
 )
+const LINES = COMMANDS_HERE.filter(({ oneOf }) => oneOf === 'Line breaks')
+const STAVES = COMMANDS_HERE.filter(({ oneOf }) => oneOf === 'Piano staves')
+const TEXTS = COMMANDS_HERE.filter(({ isLong }) => isLong)
 const PAGES = COMMANDS_HERE.filter(
   (command) => !command.ask && !hasOwnControl(command),
 )
@@ -100,13 +104,14 @@ function Speed() {
 }
 
 // Everything about the open score and nothing about the app: which score
-// it is, its issues, sharing, saving, exporting, and duplicating it, how it is played, its
-// title and composer, and for the part the selection is in its instrument,
-// what is shown under its staves, and the sound it is played in. The kinds of
-// file and the sounds are folded, and what only some scores have, a
-// recorder's choices and the original pages, is there for those alone. A
-// field or a list that sets something closes the menu, as in every menu of
-// commands, and one that is refused leaves it open.
+// it is, its issues, sharing, saving, exporting, and duplicating it, how it is
+// played, its title and composer, and for the part the selection is in its
+// instrument, what is shown under its staves, its layout on the page, and the
+// sound it is played in. The kinds of file, the layout, and the sounds are
+// folded, and what only some scores have, a recorder's choices, a piano's
+// staves, and the original pages, is there for those alone. A field or a list
+// that sets something closes the menu, as in every menu of commands, and one
+// that is refused leaves it open.
 // What another choice did, or why it did nothing, is said under the heading,
 // since the status line may be under the popover, with the button the status
 // line offers beside it. The way to the app's options is at its foot, and for
@@ -139,6 +144,7 @@ export function ThisScore(props: {
   const measures = score.measures.length
   const hasPages = useSource() !== undefined
   const isRecorder = part.instrument === 'recorder'
+  const isPiano = part.instrument === 'piano'
   const tools = (actions: ScoreAction[]) => (
     <div className="actions">
       {actions.map(({ label, command, format }) => (
@@ -242,7 +248,13 @@ export function ThisScore(props: {
           </label>
         </div>
       </fieldset>
-      <Sounds run={run} />
+      <div className="folds">
+        <details>
+          <summary>Layout</summary>
+          {group([...LINES, ...(isPiano ? STAVES : []), ...TEXTS])}
+        </details>
+        <Sounds run={run} />
+      </div>
       {hasPages && group(PAGES)}
       <div className="actions">
         <Opener
