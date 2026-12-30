@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  beatsBefore,
+  deleteMeasures,
+  newScore,
+  odeToJoy,
+  passageBetween,
+  passageWithin,
+  performPassage,
+  setDynamic,
+  setMeasureMeta,
+  setPickup,
+  TICKS_PER_QUARTER,
+  toggleSlur,
+  wholeMeasures,
+  writeEvents,
+  type DurationBase,
+  type Event,
+  type EventRef,
+  type Performance,
+  type Score,
+  type Step,
+} from '../src/index.ts'
+
+function note(step: Step, base: DurationBase, tieToNext = false): Event {
+  return {
+    duration: { base, dots: 0 },
+    notes: [{ step, alter: 0, octave: 4, ...(tieToNext && { tieToNext }) }],
+  }
+}
+
+function at(measure: number, event: number): EventRef {
+  return { part: 0, staff: 0, measure, voice: 0, event }
+}
+
+// With no tempo written, a quarter note lasts half a second.
+function melody(measures: number, events: Event[], beats = 4): Score {
+  const score = newScore({
+    id: 'test',
+    title: 'Test',
+    instrument: 'recorder',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats, beatType: 4 },
+    measures,
+  })
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  return writeEvents(score, start, events).score
+}
+
+function quarters(...steps: Step[]): Event[] {
+  return steps.map((step) => note(step, 'quarter'))
+}
+
+// Each note as [MIDI note, start, length].
+function heard(performance: Performance): number[][] {
+  return performance.notes.map((n) => [n.midi, n.start, n.length])
+}
+
+const TWO = melody(2, quarters('C', 'D', 'E', 'F', 'G', 'A', 'B', 'C'))
+
+test('a passage of notes is from the start of the first to the end of the last, over a barline too', () => {
+  const passage = passageBetween(TWO, at(0, 2), at(1, 1))
+  assert.deepEqual(passage, {
+    first: 0,
+    from: 2 * TICKS_PER_QUARTER,
+    last: 1,
+    to: 2 * TICKS_PER_QUARTER,
+  })
+  const performance = performPassage(TWO, passage)
+  assert.deepEqual(heard(performance), [
+    [64, 0, 0.5],
+    [65, 0.5, 0.5],
+    [67, 1, 0.5],
+    [69, 1.5, 0.5],
+  ])
+  assert.equal(performance.length, 2)
+  // Its measures are where they would be, so a place in one can be told.
+  assert.deepEqual(
+    performance.measures.map(({ measure, start }) => [measure, start]),
+    [
+      [0, -1],
+      [1, 1],
+    ],
+  )
+})
+
+test('a passage up to the last note of a measure is up to its end, whatever is written there later', () => {
+  const passage = passageBetween(TWO, at(1, 0), at(1, 3))
+  assert.deepEqual(passage, wholeMeasures(1, 1))
+})
+
+test('repeats, endings, and jumps in a passage are passed over', () => {
+  let score = melody(
+    4,
+    (['C', 'D', 'E', 'F'] as const).map((step) => note(step, 'whole')),
+  )
+  score = setMeasureMeta(score, 0, { repeatStart: true })
+  score = setMeasureMeta(score, 1, { ending: [1], repeatEnd: true })
+  score = setMeasureMeta(score, 2, { ending: [2] })
+  score = setMeasureMeta(score, 3, { jump: 'dc' })
+  assert.deepEqual(heard(performPassage(score, wholeMeasures(0, 3))), [
+    [60, 0, 2],
+    [62, 2, 2],
+    [64, 4, 2],
+    [65, 6, 2],
+  ])
+})
+
+test('a note tied over the end of a passage stops there, and one tied into its start is struck', () => {
+  const tied = melody(3, [
+    note('C', 'half'),
+    note('G', 'half', true),
+    note('G', 'whole', true),
+    note('G', 'whole'),
+  ])
+  assert.deepEqual(heard(performPassage(tied, wholeMeasures(0, 1))), [
+    [60, 0, 1],
+    [67, 1, 3],
+  ])
+  assert.deepEqual(heard(performPassage(tied, wholeMeasures(1, 1))), [
+    [67, 0, 2],
+  ])
+})
+
+test('a note of the other hand that is under way where a passage starts is struck there', () => {
+  const ode = odeToJoy()
+  delete ode.measures[0]?.tempo
+  const passage = passageBetween(ode, at(0, 2), at(0, 3))
+  assert.deepEqual(heard(performPassage(ode, passage)), [
+    [48, 0, 1],
+    [52, 0, 1],
+    [55, 0, 1],
+    [65, 0, 0.5],
+    [67, 0.5, 0.5],
+  ])
+})
+
+test('a passage is as loud and as fast as the marks before it make it', () => {
+  const marked = setMeasureMeta(setDynamic(TWO, at(0, 0), 'p'), 0, {
+    tempo: 60,
+  })
+  const { notes, length } = performPassage(marked, wholeMeasures(1, 1))
+  assert.equal(notes[0]?.velocity, 49)
+  assert.equal(length, 4)
+})
+
+test('a slur over an end of a passage joins nothing there', () => {
+  const slurred = toggleSlur(TWO, at(0, 2), at(1, 1))
+  const slurs = (first: number) =>
+    performPassage(slurred, wholeMeasures(first, first)).notes.map(
+      ({ slur }) => slur,
+    )
+  const [, , third, fourth] = slurs(0)
+  assert.deepEqual(third, { fromBefore: false, toNext: true })
+  assert.deepEqual(fourth, { fromBefore: true, toNext: false })
+  const [first, second] = slurs(1)
+  assert.deepEqual(first, { fromBefore: false, toNext: true })
+  assert.deepEqual(second, { fromBefore: true, toNext: false })
+})
+
+test('the pedal lifts at the end of a passage, and what it holds stops', () => {
+  const score = structuredClone(TWO)
+  const events = (measure: number) =>
+    score.parts[0]?.staves[0]?.measures[measure]?.voices[0]?.events ?? []
+  Object.assign(events(0)[1] ?? {}, { pedalStart: true })
+  Object.assign(events(1)[2] ?? {}, { pedalEnd: true })
+  const { notes, pedals } = performPassage(score, wholeMeasures(0, 0))
+  assert.deepEqual(
+    notes.map(({ start, sounds }) => [start, sounds]),
+    [
+      [0, undefined],
+      [0.5, 1.5],
+      [1, 1],
+      [1.5, 0.5],
+    ],
+  )
+  assert.deepEqual(pedals, [{ part: 0, down: 0.5, up: 2 }])
+})
+
+test('a passage keeps to the measures a score still has', () => {
+  const passage = passageBetween(TWO, at(0, 1), at(1, 1))
+  assert.deepEqual(passageWithin(TWO, passage), passage)
+  assert.deepEqual(passageWithin(deleteMeasures(TWO, 1, 1), passage), {
+    first: 0,
+    from: TICKS_PER_QUARTER,
+    last: 0,
+    to: 'end',
+  })
+  assert.deepEqual(
+    passageWithin(melody(1, []), passageBetween(TWO, at(1, 1), at(1, 2))),
+    wholeMeasures(0, 0),
+  )
+  // A pickup of one quarter note has no second one to start at.
+  const short = setPickup(melody(2, quarters('C')), 0, true)
+  assert.deepEqual(passageWithin(short, passage), { ...passage, from: 0 })
+})
+
+// The beats as [seconds before the passage, whether a measure starts there].
+function counted(score: Score, first: EventRef): [number, boolean][] {
+  return beatsBefore(score, passageBetween(score, first, first)).map(
+    ({ time, isDownbeat }) => [time, isDownbeat],
+  )
+}
+
+test('a passage is counted in for one measure, on the beats that lead to its start', () => {
+  assert.deepEqual(counted(TWO, at(1, 0)), [
+    [-2, true],
+    [-1.5, false],
+    [-1, false],
+    [-0.5, false],
+  ])
+  assert.deepEqual(counted(TWO, at(1, 2)), [
+    [-2, false],
+    [-1.5, false],
+    [-1, true],
+    [-0.5, false],
+  ])
+  const pickup = setPickup(melody(2, quarters('C')), 0, true)
+  assert.deepEqual(counted(pickup, at(0, 0)), [
+    [-2, false],
+    [-1.5, true],
+    [-1, false],
+    [-0.5, false],
+  ])
+})
+
+test('a passage is counted in by the beats of its time and at its tempo, off the beat too', () => {
+  const eighths = melody(1, [note('C', 'eighth'), note('D', 'eighth')], 3)
+  const slow = setMeasureMeta(eighths, 0, { tempo: 60 })
+  assert.deepEqual(counted(slow, at(0, 1)), [
+    [-2.5, false],
+    [-1.5, false],
+    [-0.5, true],
+  ])
+})

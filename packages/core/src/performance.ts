@@ -100,7 +100,7 @@ function allVoices(score: Score, measure: number): Voice[] {
 // A measure lasts as long as its longest voice, so a pickup and a measure
 // still being written are played without a gap. One with no events at all
 // lasts what its time signature says.
-function playedTicks(score: Score, measure: number): number {
+export function playedTicks(score: Score, measure: number): number {
   const longest = allVoices(score, measure)
     .map(voiceTicks)
     .reduce((most, ticks) => Math.max(most, ticks), 0)
@@ -174,7 +174,8 @@ function ticksAtFirstTempo(pace: Pace, tick: number): number {
   }, 0)
 }
 
-function secondsAt(measure: PerformedMeasure, tick: number): number {
+// The moment a tick of a measure is played.
+export function secondsAt(measure: PerformedMeasure, tick: number): number {
   const { start, tempo } = measure
   return start + ticksToSeconds(ticksAtFirstTempo(measure, tick), tempo)
 }
@@ -197,11 +198,15 @@ export function ticksPlayed(
   return from + (played - (begins[index] ?? 0)) / lasts
 }
 
-function performMeasures(score: Score, tempoScale: number): PerformedMeasure[] {
+function performMeasures(
+  score: Score,
+  order: number[],
+  tempoScale: number,
+): PerformedMeasure[] {
   const ticks = score.measures.map((_, measure) => playedTicks(score, measure))
   const tempos = measureTempos(score.measures, (measure) => ticks[measure] ?? 0)
   let start = 0
-  return playedOrder(score.measures).map((measure) => {
+  return order.map((measure) => {
     const end = ticks[measure] ?? 0
     const [first, ...later] = tempos[measure] ?? []
     const pace: Pace = {
@@ -381,9 +386,12 @@ export function tempoAt(score: Score, measure: number): number {
   )
 }
 
-// `tempoScale` multiplies every tempo: 0.5 is half speed.
-export function performScore(score: Score, tempoScale = 1): Performance {
-  const measures = performMeasures(score, tempoScale)
+function performInOrder(
+  score: Score,
+  order: number[],
+  tempoScale: number,
+): Performance {
+  const measures = performMeasures(score, order, tempoScale)
   const parts = score.parts.map((part, index) =>
     performPart(part, index, measures),
   )
@@ -396,6 +404,22 @@ export function performScore(score: Score, tempoScale = 1): Performance {
   const last = measures.at(-1)
   const length = last ? last.start + last.length : 0
   return { notes, measures, pedals, length }
+}
+
+// `tempoScale` multiplies every tempo: 0.5 is half speed.
+export function performScore(score: Score, tempoScale = 1): Performance {
+  return performInOrder(score, playedOrder(score.measures), tempoScale)
+}
+
+// The score with each measure played once, from the first to the last, as it
+// stands on the page: no repeat is taken, no ending passed over, and no jump
+// followed.
+export function performAsPrinted(score: Score): Performance {
+  return performInOrder(
+    score,
+    score.measures.map((_, measure) => measure),
+    1,
+  )
 }
 
 // When an event, a rest included, is first played. Undefined for one in a
