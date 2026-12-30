@@ -8,7 +8,7 @@
 import { autosave, isUnsaved } from './autosave.ts'
 import { loadEntry, loadScore } from './db.ts'
 import type { Held } from './place.ts'
-import { isToPlay } from './playback.ts'
+import { isPlaying } from './playback.ts'
 import { isBusy } from './playInState.ts'
 import { onAskedAside } from './stepAside.ts'
 import { bringIn, getEditor, holdEditor } from './store.ts'
@@ -32,7 +32,7 @@ function isBusyWithScore(): boolean {
   return (
     isTyping === true ||
     openText(getEditor()) !== undefined ||
-    isToPlay() ||
+    isPlaying() ||
     isBusy() ||
     isUnsaved()
   )

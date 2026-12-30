@@ -419,7 +419,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ========================================================================
-Shippori Mincho, the font of the name on the front page
+Shippori Mincho, the font of the name on the front page and on the icon
 ========================================================================
 
 Copyright 2021 The Shippori Mincho Project Authors (https://github.com/fontdasu/ShipporiMincho)

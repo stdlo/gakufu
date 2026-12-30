@@ -9,7 +9,7 @@ import {
   type PlayedNote,
   type TakeGrid,
 } from '@gakufu/core'
-import { audioOutput, expectSound, turnOn } from '@gakufu/playback'
+import { expectSound, turnOn, type Output } from '@gakufu/playback'
 import { refuseWhileViewing } from './editor.ts'
 import { toggleNotes } from './modes.ts'
 import { playNote } from './entry.ts'
@@ -45,6 +45,7 @@ import {
   countIn,
   delayThrough,
   ended,
+  endWhenStill,
   SHOW_MILLISECONDS,
   showTake,
 } from './playInTake.ts'
@@ -260,14 +261,16 @@ async function takeFromMidi(
   choices: PlayInChoices,
   signal: AbortSignal,
 ): Promise<void> {
-  const { context } = audioOutput()
   // Sound is turned on while the press of Start still counts as the
   // user's, before the browser asks about the instrument. Why it can't
-  // be is said when the click starts.
+  // be is said when the click is to start.
   expectSound()
+  let output: Output | undefined
   const notes: { midi: number; start: number; end: number | undefined }[] = []
   const onKey = ({ midi, isDown, time }: MidiKey) => {
-    const heard = heardAt(context, time)
+    // Nothing is played to a click that is not there yet.
+    if (!output) return
+    const heard = heardAt(output.context, time)
     const held = notes.findLast(
       (note) => note.midi === midi && note.end === undefined,
     )
@@ -275,29 +278,32 @@ async function takeFromMidi(
     if (isDown) notes.push({ midi, start: heard, end: undefined })
   }
   await hearInstrument(choices.source, onKey, signal)
+  output = await turnOn()
+  signal.throwIfAborted()
   // A key still down has sounded until now.
   const played = (now: number) =>
     notes.map((note) => ({ ...note, end: note.end ?? now }))
-  await runTake(choices, { takeOf: choices.hands, notes: played }, signal)
+  const ear = { output, takeOf: choices.hands, notes: played }
+  await runTake(choices, ear, signal)
 }
 
 async function takeFromMicrophone(
   choices: PlayInChoices,
   signal: AbortSignal,
 ): Promise<void> {
-  const { context } = audioOutput()
   const editor = getEditor()
   const part = editor.score.parts[takeStart(editor).part]
   if (!part) throw new Error('The take starts in no part of the score')
-  await turnOn(context)
+  await turnOn()
   const gone = () => {
     setPlayIn({ message: MICROPHONE_GONE })
     stopPlayIn()
   }
-  const microphone = await openMicrophone(context, gone, signal)
-  const late = await delayThrough(context, microphone, signal)
+  const microphone = await openMicrophone(gone, signal)
+  const { output } = microphone
+  const late = await delayThrough(microphone, signal)
   const tracker = new LineTracker({
-    sampleRate: context.sampleRate,
+    sampleRate: output.context.sampleRate,
     ...hearingRange(part),
     attack: attackOf(part),
   })
@@ -314,12 +320,16 @@ async function takeFromMicrophone(
       end: first + end,
     }))
   }
-  await runTake(choices, { takeOf: 'line', notes }, signal)
+  await runTake(choices, { output, takeOf: 'line', notes }, signal)
 }
 
 // What hears the player during a take. Its notes' times are on the audio
 // clock, as the player heard the click when playing them.
-type Ear = { takeOf: TakeOf; notes: (now: number) => PlayedNote[] }
+type Ear = {
+  output: Output
+  takeOf: TakeOf
+  notes: (now: number) => PlayedNote[]
+}
 
 // Counts in, then writes what the ear hears into the score as it is
 // played. It settles once the take runs, which it does until the signal
@@ -329,12 +339,13 @@ async function runTake(
   ear: Ear,
   signal: AbortSignal,
 ): Promise<void> {
-  const { context } = audioOutput()
+  const { output } = ear
   const base = getEditor()
   const { tempo, grid } = choices
-  const downbeat = await countIn(choices, base, 'playing', signal)
+  endWhenStill(output, stopPlayIn, signal)
+  const downbeat = countIn(output, choices, base, 'playing', signal)
   const write = () => {
-    const notes = ear.notes(context.currentTime).map((note) => ({
+    const notes = ear.notes(output.context.currentTime).map((note) => ({
       midi: note.midi,
       start: note.start - downbeat,
       end: note.end - downbeat,

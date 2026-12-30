@@ -32,6 +32,9 @@ function isOfReader(asset: string): boolean {
 
 // The licences of what the app is made with, fetched when they are opened.
 const LICENCES = 'licences.txt'
+// The pictures of the app that a device takes when it is installed, and an
+// older Safari's for a tab. No page draws them.
+const ICONS = 'icons/'
 
 // Where the build puts a file that the app's own code or stylesheets name.
 // A look's font and the list of what changed are each used by themselves,
@@ -82,7 +85,12 @@ function serviceWorker(): Plugin {
         hash.update(file).update(readFileSync(join(outDir, file)))
       }
       const files = built
-        .filter((file) => !isFetchedLater(file) && file !== LICENCES)
+        .filter(
+          (file) =>
+            !isFetchedLater(file) &&
+            !file.startsWith(ICONS) &&
+            file !== LICENCES,
+        )
         .map((file) => (file === 'index.html' ? './' : file))
       const later = built.filter(isFetchedLater)
       const worker = readFileSync(

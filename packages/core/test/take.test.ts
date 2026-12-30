@@ -553,7 +553,7 @@ describe('a take marks the measures it was unsure of', () => {
     assert.deepEqual(written(soprano), [[['C6 whole']], [['D6 whole']]])
     assert.deepEqual(unsureOfTakes(soprano), SECOND)
     const guitar = setInstrument(score, 0, 'guitar')
-    assert.ok(typeof guitar === 'object')
+    assert.ok(guitar)
     assert.deepEqual(written(guitar), [[['C4 whole']], [['D4 whole']]])
     assert.deepEqual(unsureOfTakes(guitar), SECOND)
   })

@@ -61,3 +61,8 @@ function named(sounds: Sound[]): string {
 export function notLoadedNotice(sounds: Sound[]): string {
   return `${named(sounds)} didn’t load. Check the network, then try again.`
 }
+
+// What is said while a sound that is to be heard is on its way.
+export function loadingNotice(sound: Sound): string {
+  return `${named([sound])} is loading.`
+}

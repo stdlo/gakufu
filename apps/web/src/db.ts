@@ -402,6 +402,36 @@ export async function saveLeaving(score: Score): Promise<void> {
   dropCopy()
 }
 
+// Stores a copy of a score of the user's own, with the pages and the import's
+// report that are kept beside the one it is of. All of it is written in one
+// transaction, so a copy that doesn't fit in the browser's storage leaves
+// nothing behind. What syncing has noted of the first is not the copy's: no
+// place has that yet.
+export async function saveCopyOf(id: string, copy: Score): Promise<void> {
+  const database = await library()
+  await new Promise<void>((resolve, reject) => {
+    const besides = ['sources', 'reports'] as const
+    const transaction = database.transaction(
+      [...RECORD, ...besides],
+      'readwrite',
+    )
+    putRecord(transaction, storedNew(copy))
+    for (const name of besides) {
+      const store = transaction.objectStore(name)
+      const read: IDBRequest<StoredSource | KeptReport | undefined> =
+        store.get(id)
+      read.onsuccess = () => {
+        if (read.result) store.put({ ...read.result, id: copy.id })
+      }
+    }
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(transaction.error)
+  })
+  tellOfChange()
+  // The score is stored whatever the browser answers.
+  void askToKeep().catch(() => undefined)
+}
+
 // What tells one score of the library from another.
 export type Named = Pick<Stored, 'id' | 'title' | 'deleted'>
 

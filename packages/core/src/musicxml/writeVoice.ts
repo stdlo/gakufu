@@ -1,7 +1,11 @@
 // The notes of one voice in one measure as MusicXML, with what is
 // attached to them.
 
-import { tremoloEnds, type TremoloEnd } from '../betweenNotes.ts'
+import {
+  LENGTH_OF_BOTH,
+  tremoloEnds,
+  type TremoloEnd,
+} from '../betweenNotes.ts'
 import {
   fermataSide,
   fingerSide,
@@ -9,7 +13,6 @@ import {
   type Alter,
   type Arpeggio,
   type Articulation,
-  type DurationBase,
   type Event,
   type Hairpin,
   type Instrument,
@@ -22,9 +25,11 @@ import {
   type Voice,
 } from '../model.ts'
 import { midiNumber } from '../pitch.ts'
+import { spelledMark } from '../spelledMarks.ts'
 import { isSungAt } from '../sungPlaces.ts'
 import { durationTicks } from '../ticks.ts'
 import { writeHarmony } from './harmony.ts'
+import { onlyWords } from './onlyWords.ts'
 import { element, type XmlElement } from './xml.ts'
 
 // What carries on in a voice from one event to the next, across
@@ -105,14 +110,6 @@ function tremoloBetween(
   const type = ends[index]
   const strokes = events[type === 'stop' ? index - 1 : index]?.tremoloToNext
   return type && strokes ? { type, strokes } : undefined
-}
-
-// The value each note of a tremolo between two notes is written with: the
-// length of both.
-const LENGTH_OF_BOTH: Partial<Record<DurationBase, DurationBase>> = {
-  half: 'whole',
-  quarter: 'half',
-  eighth: 'quarter',
 }
 
 export function writeVoice(
@@ -198,6 +195,7 @@ function wordsMark(event: Event, place: VoicePlace): XmlElement[] {
       element('direction-type', {}, [element('words', style, event.words)]),
       element('voice', {}, place.number),
       element('staff', {}, place.staff),
+      ...(spelledMark(event.words) ? [onlyWords()] : []),
     ]),
   ]
 }

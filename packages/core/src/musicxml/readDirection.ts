@@ -3,16 +3,12 @@
 // lines the model has no place for.
 
 import { isLine, LONGEST_TEXT } from '../fileValues.ts'
-import {
-  DYNAMICS,
-  type Jump,
-  type MeasureMeta,
-  type NoteValue,
-  type OctaveLineKind,
-} from '../model.ts'
+import { DYNAMICS, type NoteValue, type OctaveLineKind } from '../model.ts'
 import { transposeChordSymbol } from '../pitch.ts'
+import { spelledJump, spelledMark } from '../spelledMarks.ts'
 import { areAboutSpeed } from '../tempoWords.ts'
 import { readHarmony } from './harmony.ts'
+import { areOnlyWords } from './onlyWords.ts'
 import { staffIndex, type Marking, type MeasureReader } from './rawPart.ts'
 import { readMetronome } from './readValues.ts'
 import { elementName } from './report.ts'
@@ -45,23 +41,6 @@ function placeOf(
   return place
 }
 
-// The words of a jump as files write them, without their dots, spaces,
-// and capitals.
-const JUMPS_BY_WORDS: Record<string, Jump> = {
-  dc: 'dc',
-  dacapo: 'dc',
-  dcalfine: 'dcAlFine',
-  dacapoalfine: 'dcAlFine',
-  dcalcoda: 'dcAlCoda',
-  dacapoalcoda: 'dcAlCoda',
-  ds: 'ds',
-  dalsegno: 'ds',
-  dsalfine: 'dsAlFine',
-  dalsegnoalfine: 'dsAlFine',
-  dsalcoda: 'dsAlCoda',
-  dalsegnoalcoda: 'dsAlCoda',
-}
-
 // The words of a direction with its signs in their places, as in "To" and a
 // coda sign. The segno printed after "D.S." says nothing more than the words.
 function wordsWithSigns(marks: XmlElement[]): string {
@@ -72,27 +51,11 @@ function wordsWithSigns(marks: XmlElement[]): string {
     .join(' ')
 }
 
-// What the words of a direction say about a jump, if anything.
-function jumpWords(words: string): Partial<MeasureMeta> | undefined {
-  const said = words.toLowerCase().replaceAll(/[^a-z]/g, '')
-  if (said === 'fine') return { fine: true }
-  if (said === 'tocoda') return { toCoda: true }
-  const jump = JUMPS_BY_WORDS[said]
-  return jump ? { jump } : undefined
-}
-
 const HAIRPIN_WORDS = /^(cresc|dim|decresc)/i
 
-const OCTAVE_WORDS: Record<string, OctaveLineKind> = {
-  '8va': '8va',
-  '8vb': '8vb',
-  '15ma': '15ma',
-  '15mb': '15mb',
-}
-
-// Words that are a mark the model holds are read as that mark: a dynamic's
-// letters, the pedal's "Ped." and star, and an octave line's "8va" up to its
-// "loco". Any others are kept as the words they are, at their note.
+// Words that are another way to write a mark are read as that mark, unless
+// the file says that they are only words. Any others are kept as the words
+// they are, at their note.
 function readWords(
   reader: MeasureReader,
   direction: XmlElement,
@@ -100,22 +63,19 @@ function readWords(
   place: Place,
 ): void {
   const { reporter } = reader.part
-  const said = words.toLowerCase()
-  const dynamic = DYNAMICS.find((one) => one === words)
-  const octaveLine = OCTAVE_WORDS[said]
-  if (dynamic) {
+  const spelled = areOnlyWords(direction) ? undefined : spelledMark(words)
+  const line = { staff: place.staff, tick: reader.position, number: 'words' }
+  if (spelled?.mark === 'dynamic') {
+    const { dynamic } = spelled
     reader.raw.markings.push({ ...place, field: 'dynamic', value: dynamic })
-  } else if (/^ped\.?$/.test(said)) {
-    takePedal(reader, 'start', place)
-  } else if (words === '*') {
-    takePedal(reader, 'stop', place)
-  } else if (octaveLine || said === 'loco') {
-    const line = { staff: place.staff, tick: reader.position, number: 'words' }
-    reader.raw.octaveLines.push(
-      octaveLine
-        ? { ...line, type: 'start', kind: octaveLine, isWrittenUnder: true }
-        : { ...line, type: 'stop' },
-    )
+  } else if (spelled?.mark === 'pedal') {
+    takePedal(reader, spelled.type, place)
+  } else if (spelled?.mark === 'octaveLine') {
+    const { kind } = spelled
+    const start = { type: 'start', kind, isWrittenUnder: true } as const
+    reader.raw.octaveLines.push({ ...line, ...start })
+  } else if (spelled?.mark === 'octaveLineEnd') {
+    reader.raw.octaveLines.push({ ...line, type: 'stop' })
   } else if (isLine(words, LONGEST_TEXT.words)) {
     const below = direction.attributes['placement'] === 'below'
     reader.raw.markings.push({ ...place, field: 'words', value: words, below })
@@ -170,13 +130,13 @@ export function readDirection(
     .trim()
   if (sound) readSound(reader, sound, place.tick, written)
   const hasSoundTempo = sound?.attributes['tempo'] !== undefined
-  const said =
-    words === ''
-      ? undefined
-      : (jumpWords(words) ?? jumpWords(wordsWithSigns(marks)))
+  const canSpell = words !== '' && !areOnlyWords(direction)
+  const said = canSpell
+    ? (spelledJump(words) ?? spelledJump(wordsWithSigns(marks)))
+    : undefined
   if (said) reader.jumpWords.push({ tick: place.tick, said })
   const hasTempo = metronome !== undefined || hasSoundTempo
-  const isAboutSpeed = areAboutSpeed(words)
+  const isAboutSpeed = canSpell && areAboutSpeed(words)
   const isJump =
     said !== undefined ||
     (sound !== undefined && saysJump(sound) && !isAboutSpeed)

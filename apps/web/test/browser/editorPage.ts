@@ -52,6 +52,16 @@ export function settled(page: Page): Promise<void> {
   )
 }
 
+// Moves the page's clock on, and stops it there: only the test moves it
+// from then on, until it is resumed.
+export async function stopClockIn(
+  page: Page,
+  milliseconds: number,
+): Promise<void> {
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(now + milliseconds)
+}
+
 // Opens one of the sample scores an empty library starts with.
 export async function openSample(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: new RegExp(title) }).click()
@@ -145,7 +155,12 @@ export function pianoNotes(page: Page): Promise<PianoNote[]> {
 // Gives the browser the audio session an iPhone's has, which is for
 // whatever the page turns out to play until the page says.
 export function audioSession(): void {
-  Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })
+  Object.defineProperty(navigator, 'audioSession', {
+    value: Object.assign(new EventTarget(), {
+      type: 'auto',
+      state: 'inactive',
+    }),
+  })
 }
 
 // A browser that has never had Gakufu open, at a link.

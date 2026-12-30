@@ -2,25 +2,9 @@ import { newScore, type Score } from '@gakufu/core'
 import { useRef, useState } from 'react'
 import { newId, saveScore, storeLacking } from './db.ts'
 import { INSTRUMENT_NAMES, INSTRUMENTS } from './instrument.ts'
+import { MAJOR_KEYS } from './musicKeys.ts'
 import { tooLongFor } from './names.ts'
 
-const KEYS = [
-  'C♭',
-  'G♭',
-  'D♭',
-  'A♭',
-  'E♭',
-  'B♭',
-  'F',
-  'C',
-  'G',
-  'D',
-  'A',
-  'E',
-  'B',
-  'F♯',
-  'C♯',
-]
 const TIMES = ['2/4', '3/4', '4/4', '6/8', '2/2', '3/8', '9/8', '12/8']
 
 const NOT_STORED = 'The browser refused to store the score. '
@@ -111,7 +95,7 @@ export function NewScore(props: {
           <label className="field">
             <span>Key</span>
             <select name="key" defaultValue="0">
-              {KEYS.map((name, index) => (
+              {MAJOR_KEYS.map((name, index) => (
                 <option key={name} value={index - 7}>
                   {name} major
                 </option>

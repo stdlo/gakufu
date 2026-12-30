@@ -6,7 +6,11 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#a83a22" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <!-- Safari shows an SVG in a tab from version 26, and takes the PNG
+         before it. -->
+    <link rel="icon" href="icons/tab-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="icon.svg" sizes="any" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/apple-touch.png" />
     <title>Gakufu</title>
   </head>
   <body>

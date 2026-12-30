@@ -2362,11 +2362,9 @@ test('a part made a recorder part says how many notes the recorder cannot play',
   )
 })
 
-test('a piano part with notes in its lower staff says why it stays a piano part', () => {
+test('a piano part with notes in its lower staff stays a piano part', () => {
   const editor = setEditing(openScore(odeToJoy()), true)
-  const refused = changeInstrument(editor, 'guitar')
-  assert.equal(refused.score, editor.score)
-  assert.equal(refused.notice, 'The lower staff is in use. Empty it first.')
+  assert.equal(changeInstrument(editor, 'guitar'), editor)
 })
 
 test('a recorder command on another instrument says why it does nothing', () => {
@@ -4296,6 +4294,16 @@ test('Shift+R holds the notes of the selected measures of one staff only, and Sh
   assert.deepEqual(keyed(held, 'Shift+X').score, accompaniment())
 })
 
+test('Shift+X says which marks to the next note went with the half it cut off', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A', 'B')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 1))
+  const marked = typedLine(note, 'glissando')
+  assert.equal(
+    keyed(marked, 'Shift+X').notice,
+    'Removed with them: 1 glissando.',
+  )
+})
+
 test('Shift+R and Shift+X on notes they cannot change say why', () => {
   const tied = { part: 0, staff: 0, measure: 20, voice: 0, event: 6 }
   const onTied = select(accompanied(), tied)
@@ -5863,6 +5871,42 @@ test('words are typed over a note or under it, go with it when it is pasted and 
   const gone = typedLine(under, 'expression')
   assert.deepEqual(wordsOf(gone, 0), [undefined, undefined])
   assert.equal(readLine('text', gone).says, 'No words are at this note.')
+})
+
+test('words that spell a mark are refused with what writes the mark, and words that only speak of speed are written', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A')
+  const first = select(keyed(written, 'Escape'), eventOf(0, 0))
+  for (const [typed, says] of [
+    ['sfz', '“sfz” is a dynamic. “:sfz” writes it.'],
+    ['Ped.', '“Ped.” is a pedal mark. Only a piano has one.'],
+    ['8va', '“8va” is an octave line. “:8va” writes it.'],
+    ['loco', '“loco” is the end of an octave line. “:8va” writes it.'],
+    ['D.C.  al Fine', '“D.C. al Fine” is a jump. “:D.C. al Fine” writes it.'],
+    ['fine', '“fine” is a jump. “:Fine” writes it.'],
+    ['to Coda', '“to Coda” is a jump. “:To Coda” writes it.'],
+    ['rit.', '“rit.” is a tempo mark. “:tempo rit.” writes it.'],
+  ] as const) {
+    for (const command of ['text', 'expression']) {
+      const line = readLine(`${command} ${typed}`, first)
+      assert.equal(line.says, says)
+      assert.equal(line.run, undefined)
+    }
+    // What the refusal names writes the mark.
+    const named = /“:([^”]+)”/.exec(says)?.[1]
+    if (named) assert.ok(readLine(named, first).run, named)
+  }
+  const piano = select(accompanied(), eventOf(0, 0))
+  assert.equal(
+    readLine('text *', piano).says,
+    '“*” is a pedal mark. Shift+P in Normal writes it.',
+  )
+  for (const only of ['slow vibrato', 'cresc.']) {
+    const { words } = eventAt(
+      typedLine(first, `text ${only}`).score,
+      eventOf(0, 0),
+    )
+    assert.equal(words, only)
+  }
 })
 
 test('a rehearsal mark is typed over the selected measure, and goes with nothing typed', () => {
