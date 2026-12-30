@@ -1,15 +1,18 @@
 import { BUILD_DAY, BUILD_NAME } from './buildName.ts'
+import { useIsUnseen } from './news.ts'
+import { NewsMark } from './NewsMark.tsx'
 import { Opener } from './Popover.tsx'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 
 // What names this copy of the app, as a record's round label does, in the
 // form the look gives it. All of it is the button that opens what changed.
 export function RoundLabel() {
+  const isUnseen = useIsUnseen()
   return (
     <aside className="sticker" aria-label="This copy of Gakufu">
       <Opener
         popover="changelog"
-        label={`Pressing ${BUILD_NAME}`}
+        label={`Pressing ${BUILD_NAME}${isUnseen ? ', new' : ''}`}
         title="What changed"
       >
         <svg viewBox={KANJI_BOX} aria-hidden="true">
@@ -22,6 +25,7 @@ export function RoundLabel() {
           <b>{__BUILD__}</b>
           {BUILD_DAY && <time>{BUILD_DAY}</time>}
         </u>
+        <NewsMark />
       </Opener>
     </aside>
   )

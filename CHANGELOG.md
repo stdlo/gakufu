@@ -248,7 +248,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
-- “What changed” is by day, the newest first, and the build’s date stands beside its name.
+- “What changed” starts with what is new since the build you had before, and has the rest by day. “New” beside the build’s name says that there is something, until you open the list, and the build’s date stands beside its name.
 - Help opens at what is on the screen: the popover, the panel, or the mode, or the library. The “?” beside headings and controls is gone.
 - The round label keeps its colour under the pointer, where its print could not be read.
 - Buttons have one size, the smaller of the two there were, and Options has one choice less. Under a finger they are as large as before.

@@ -4,6 +4,7 @@ import { BUILD_NAME } from './buildName.ts'
 import { Changelog } from './Changelog.tsx'
 import { loadEveryLook, LOOKS } from './looks.ts'
 import { Measure } from './Measure.tsx'
+import { NewsMark } from './NewsMark.tsx'
 import { KeptAt, Place } from './Place.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { RoundLabel } from './RoundLabel.tsx'
@@ -313,7 +314,7 @@ function Choices() {
         <span className="build">
           Gakufu,{' '}
           <Opener popover="changelog" title="What changed">
-            build {BUILD_NAME}
+            build {BUILD_NAME} <NewsMark />
           </Opener>
         </span>
         <a href="licences.txt" target="_blank">

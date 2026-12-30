@@ -1,9 +1,14 @@
 // The looks, the colours, print, and the bars' buttons as they are drawn.
 
 import assert from 'node:assert/strict'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import type { BrowserContextOptions, Locator, Page } from 'playwright'
+import type { Changelog } from '../../src/changelog.ts'
+import type { Ran } from '../../src/lastBuild.ts'
 import { address, newContext } from './app.ts'
+import { builtApp } from './builtApp.ts'
 import {
   focusedName,
   openApp,
@@ -1406,6 +1411,75 @@ test('a press on the build opens what changed, and Escape gives the keyboard bac
   await changes.waitFor({ state: 'hidden' })
   assert.equal(await focusedName(page), 'Options')
   assert.deepEqual(errors, [])
+})
+
+// The list of what changed as the build made it.
+async function builtList(): Promise<Changelog> {
+  const folder = join(builtApp(), 'later/changelog')
+  const [file = ''] = await readdir(folder)
+  return JSON.parse(await readFile(join(folder, file), 'utf8'))
+}
+
+// Opens the library in a browser where these builds ran.
+async function openAfter(ran: Ran): Promise<Page> {
+  const page = await (await newContext()).newPage()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(address)
+  await page.evaluate(
+    (kept) => localStorage.setItem('gakufu.build', kept),
+    JSON.stringify(ran),
+  )
+  await page.reload()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  return page
+}
+
+test('what is new since the build before is marked until the list is opened, which starts with it', async () => {
+  const [oldest] = (await builtList()).bringers
+  assert.ok(oldest)
+  const page = await openAfter({
+    newest: { at: oldest.at, lastChange: oldest.name },
+    isOpened: false,
+  })
+  const marked = page.getByRole('button', { name: /^Pressing dev, .*, new$/ })
+  await marked.waitFor()
+  // A visit that doesn't open the list leaves the mark.
+  await page.reload()
+  await marked.click()
+  const changes = page.getByRole('dialog', { name: 'What changed' })
+  const headings = changes.getByRole('heading', { level: 3 })
+  await headings.filter({ hasText: /^New since / }).waitFor()
+  assert.match((await headings.allTextContents())[0] ?? '', /^New since /)
+  await page.locator('.news').first().waitFor({ state: 'detached' })
+
+  // The next visit has no mark, and the list still says what was new.
+  await page.reload()
+  await page.getByRole('button', { name: /^Pressing dev/ }).click()
+  await headings.filter({ hasText: /^New since / }).waitFor()
+  assert.equal(await page.locator('.news').count(), 0)
+})
+
+test('nothing is new on a first visit, in a build older than the last, or where the browser keeps nothing', async () => {
+  const later = { at: 4_000_000_000, lastChange: 'later00' }
+  const first = await (await newContext()).newPage()
+  const keepsNothing = await (await newContext()).newPage()
+  await keepsNothing.addInitScript(() =>
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Denied', 'SecurityError')
+      },
+    }),
+  )
+  for (const page of [first, keepsNothing]) await page.goto(address)
+  const older = await openAfter({ newest: later, isOpened: false })
+  for (const page of [first, keepsNothing, older]) {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.getByRole('button', { name: /^Pressing dev/ }).click()
+    const changes = page.getByRole('dialog', { name: 'What changed' })
+    await changes.getByRole('listitem').first().waitFor()
+    assert.equal(await changes.getByText(/^New since /).count(), 0)
+    assert.equal(await page.locator('.news').count(), 0)
+  }
 })
 
 test('a button turned on looks turned on with the pointer still over it', async () => {

@@ -2,8 +2,9 @@ import { Fragment, useEffect, useState } from 'react'
 // The build puts the list beside the app, to be fetched when it is first
 // opened.
 import address from 'virtual:changelog'
-import { BUILD_NAME, dayOf } from './buildName.ts'
+import { BUILD_NAME, dayAndTimeOf, dayOf } from './buildName.ts'
 import { sortedByDay, type Changelog as List } from './changelog.ts'
+import { newSince, seen } from './news.ts'
 import { Popover } from './Popover.tsx'
 import { useUpdate } from './UpdateNotice.tsx'
 
@@ -38,9 +39,18 @@ function Words(props: { text: string }) {
     )
 }
 
+// What the changes since an earlier build are headed with: its day, and its
+// time too where it is of the same day as this one.
+function headingSince(at: number): string {
+  const isSameDay =
+    __BUILD_DATE__ !== null && dayOf(at) === dayOf(__BUILD_DATE__)
+  return `New since ${isSameDay ? dayAndTimeOf(at) : dayOf(at)}`
+}
+
 // Which build is running, the reload that shows a newer one when one is
-// ready, and what changed by day, each day's by the kind of thing.
-function Changes() {
+// ready, and what changed: first what is new since the build that ran here
+// before, and then the rest by day, each by the kind of thing.
+function Changes(props: { isOpen: boolean }) {
   const [list, setList] = useState<List>()
   const [problem, setProblem] = useState<string>()
   const update = useUpdate()
@@ -51,6 +61,17 @@ function Changes() {
     )
   }, [])
 
+  // It is seen once it is there and open: a slow network may bring it after
+  // it was closed.
+  const isSeen = props.isOpen && list !== undefined
+  useEffect(() => {
+    if (isSeen) seen()
+  }, [isSeen])
+
+  const since = newSince && {
+    heading: headingSince(newSince.at),
+    lastChange: newSince.lastChange,
+  }
   return (
     <>
       <p className="detail">This is build {BUILD_NAME}.</p>
@@ -68,7 +89,7 @@ function Changes() {
         </p>
       )}
       {list &&
-        sortedByDay(list, dayOf).map((section) => (
+        sortedByDay(list, dayOf, since).map((section) => (
           <section key={section.heading}>
             <h3>{section.heading}</h3>
             {section.kinds.map((kind, index) => (
@@ -95,14 +116,19 @@ function Changes() {
 export function Changelog() {
   // The list is asked for again each time it is opened after a failure.
   const [opened, setOpened] = useState(0)
+  const [isOpen, setOpen] = useState(false)
   return (
     <Popover
       id="changelog"
       title="What changed"
       isWide
-      onOpen={() => setOpened((times) => times + 1)}
+      onOpen={() => {
+        setOpened((times) => times + 1)
+        setOpen(true)
+      }}
+      onClose={() => setOpen(false)}
     >
-      <Changes key={opened} />
+      <Changes key={opened} isOpen={isOpen} />
     </Popover>
   )
 }

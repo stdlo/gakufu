@@ -160,6 +160,13 @@
   display: block;
 }
 
+/* On the edge of the disc, clear of its print. */
+.sticker .news {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+}
+
 /* In the library it stands under the scores, and beside them where the
    window leaves room for it there. */
 .library > .sticker {
