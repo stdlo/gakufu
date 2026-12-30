@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { chooseSetting, getSettings } from '../settings.ts'
 
 // How long after the pencil was lifted a hand may still come down beside it,
 // in milliseconds.
@@ -8,11 +9,10 @@ const HAND_FOLLOWS = 500
 const HAND_WIDTH = 70
 
 // Tells a hand from a finger on an open score: what touches it while the pencil
-// is on it or was a moment ago, and, once a pencil was used there, whatever is
-// as wide as the side of a hand.
+// is on it or was a moment ago, and, where a pencil was ever used on the
+// device, whatever is as wide as the side of a hand.
 function handBesidePencil() {
   let isPencilDown = false
-  let wasPencilUsed = false
   let pencilLifted = -Infinity
   // The touches on the screen that are a hand's, by their pointers.
   const hands = new Set<number>()
@@ -28,7 +28,10 @@ function handBesidePencil() {
   function isHand(event: PointerEvent): boolean {
     if (event.pointerType !== 'touch') return false
     const isWide = Math.max(event.width, event.height) > HAND_WIDTH
-    return isPencilAtWork(event.timeStamp) || (wasPencilUsed && isWide)
+    return (
+      isPencilAtWork(event.timeStamp) ||
+      (isWide && getSettings().pencil === 'used')
+    )
   }
 
   // The side of a hand comes down bit by bit, and may be narrow at first.
@@ -37,7 +40,10 @@ function handBesidePencil() {
   }
 
   function onDown(event: PointerEvent) {
-    if (event.pointerType === 'pen') isPencilDown = wasPencilUsed = true
+    if (event.pointerType === 'pen') {
+      isPencilDown = true
+      if (getSettings().pencil === 'none') chooseSetting('pencil', 'used')
+    }
     onTouch(event)
   }
 

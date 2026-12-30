@@ -197,6 +197,13 @@ test(
     await pencil.liftHand()
     await page.waitForTimeout(100)
     await shows(page, 'Page 2')
+    // Nor before the pencil has touched a score that is opened later.
+    await page.reload()
+    await shows(page, 'Page 2')
+    await pencil.touch([780, 800])
+    await pencil.liftHand()
+    await page.waitForTimeout(100)
+    await shows(page, 'Page 2')
   },
 )
 
