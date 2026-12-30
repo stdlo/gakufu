@@ -47,7 +47,7 @@ import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
-import { isReading, touch } from './modes.ts'
+import { isReading, setEditing, touch } from './modes.ts'
 import { duplicate } from './newScores.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
@@ -133,6 +133,13 @@ function keepingTyped(change: (editor: Editor) => Editor): void {
 function goTo(issue: Issue): void {
   keepingTyped((editor) => touch(goToIssue(editor, issue), NORMAL))
   showSource()
+}
+
+// Does what a button of the list of issues says. While viewing nothing else
+// changes the score: this turns editing on as well, which brings the bar or
+// the kit that has Undo.
+function fix(change: (editor: Editor) => Editor): void {
+  keepingTyped((editor) => change(setEditing(touch(editor, NORMAL), true)))
 }
 
 function openStored(id: string): void {
@@ -510,7 +517,7 @@ export function EditorScreen(props: {
           <IssuesPanel
             report={props.keptReport}
             onGo={goTo}
-            onFix={keepingTyped}
+            onFix={fix}
             onClose={() => setSidePanel(undefined)}
           />
         )}

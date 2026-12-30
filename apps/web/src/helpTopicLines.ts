@@ -167,6 +167,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   issues: [
     'What may be wrong in the score, in the order of the music. “Issues” in “This score” opens it, and so does the count.',
     'A press on a line goes to its measure, and to its place on the original page. Its buttons are ways to fix it.',
+    'A button pressed while viewing turns editing on. Undo takes back what it did.',
     'On a phone “Original” turns from the score to the page. A press on a measure of the page goes back to the score.',
     'Or change the notes yourself: it leaves the list once it is right.',
     'Each has a tag over its measure. “short” and “long”: the notes don’t add up to the time signature.',

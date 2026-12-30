@@ -7,11 +7,10 @@ import {
   TAGS,
 } from './issueActions.ts'
 import type { KeptReport } from './db.ts'
-import { VIEW_ONLY, type Editor } from './editor.ts'
+import type { Editor } from './editor.ts'
 import { useInSight } from './inSight.ts'
 import { ImportedItems } from './ImportedItems.tsx'
 import { commandById } from './lookup.ts'
-import { inWords } from './pointer.ts'
 import { turnSource, turnToScore, useSource } from './source.ts'
 import { useEditor } from './store.ts'
 import { issuesOf, type Issue } from './issues.ts'
@@ -72,7 +71,7 @@ function showLine(lines: HTMLElement): void {
 // an import left out or changed is folded under the list, since nothing there
 // is left to do. On a screen too small for the score and the original pages
 // at once, “Original” gives the one the other's place; the score has it when
-// the list opens.
+// the list opens. A button there works while viewing too, and turns editing on.
 export function IssuesPanel(props: {
   // What came of the score's import, for one that was imported.
   report: KeptReport | undefined
@@ -84,7 +83,6 @@ export function IssuesPanel(props: {
   const score = useEditor((editor) => editor.score)
   const list = issuesOf(score)
   const current = useEditor(currentIssue)
-  const viewing = useEditor((editor) => editor.mode.name === 'view')
   const source = useSource()
   const lines = useRef<HTMLDivElement>(null)
   useInSight(lines, showLine, current?.key)
@@ -133,14 +131,12 @@ export function IssuesPanel(props: {
                     {fixesFor(issue, score).map(({ label, does }) => (
                       <button
                         key={label}
-                        disabled={viewing}
                         onPointerDown={keepFocus}
                         onClick={() => props.onFix(does)}
                       >
                         {label}
                       </button>
                     ))}
-                    {viewing && <p className="said">{inWords(VIEW_ONLY)}</p>}
                   </div>
                 )}
               </li>

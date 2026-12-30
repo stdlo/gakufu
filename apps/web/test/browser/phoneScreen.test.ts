@@ -1099,7 +1099,13 @@ test('on a phone a score with four issues is walked down to none by taps', async
 
   // A tap on a mark on the page goes to it, and its line has the buttons.
   await page.locator('.overlay .issue-mark', { hasText: 'short' }).tap()
-  await press(page, 'Change')
+  assert.equal(await modeNow(page), 'view')
+  await list.getByRole('button', { name: 'Fill with rests' }).tap()
+  assert.equal(await lines.count(), 3)
+  // That turned editing on, and Undo is in sight for it.
+  assert.equal(await modeNow(page), 'normal')
+  await press(page, 'Undo')
+  assert.equal(await lines.count(), 4)
   await list.getByRole('button', { name: 'Fill with rests' }).tap()
   assert.equal(await lines.count(), 3)
   await lines.first().tap()

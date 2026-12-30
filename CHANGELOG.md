@@ -168,6 +168,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - In Firefox, “Cancel” ends the fetch of the file that was arriving for reading a PDF, which went on to its end, up to 53 MB.
 - A score opened with its pages is kept in a Safari private window too, and a file the browser can't store says why, where it said "null".
 - Everything that may be wrong in a score is in one list, "Issues", opened from “This score” or by a button that says how many are left: each line says what is wrong and where, goes to its measure, offers what can be done about it, and can be passed as right, with Undo.
+- A button in Issues does what it says while viewing too, and turns editing on, with Undo in sight.
 - Each mark on the page for an issue is a tag with a word for its kind, which says the whole of it when pointed at; a measure that does not add up no longer has a bar in the colour of a problem, on the screen or in print.
 - Verses past the 20th and syllables over 1,000 letters are left out of an import, which says so, where the copy saved of such a score could not be opened.
 - What an import left out or changed is kept with the score, and is read again under the list of issues.

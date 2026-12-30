@@ -468,11 +468,6 @@
   font-size: inherit;
 }
 
-/* Why the buttons are dimmed. */
-.issues .said {
-  color: var(--soft);
-}
-
 .issues ol {
   margin: 0;
   padding: 0;
@@ -504,10 +499,6 @@
   flex-wrap: wrap;
   gap: var(--space-6);
   padding: 0 var(--space-4) var(--space-12);
-}
-
-.issues .fixes p {
-  flex: 1 0 100%;
 }
 
 .side .neck {

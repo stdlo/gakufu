@@ -1114,7 +1114,7 @@ test('a score with four issues is walked down to none by its keys, each said and
   assert.deepEqual(errors, [])
 })
 
-test('the import report is a way in to the list, and a press on a line goes to its measure with what can be done', async () => {
+test('the import report is a way in to the list, and a press on a line goes to its measure with what can be done, which a press does while viewing too', async () => {
   const { page, errors } = await openApp()
   await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
   await page.locator('.systems svg').first().waitFor()
@@ -1128,14 +1128,15 @@ test('the import report is a way in to the list, and a press on a line goes to i
     await page.locator('.status .issue').textContent(),
     FOUR_LINES[1],
   )
-  // While viewing, what can be done is shown and says why it does nothing.
-  const right = list.getByRole('button', { name: 'Fine as written' })
-  assert.equal(await right.isDisabled(), true)
-  await list.getByText('Viewing. E to edit.').waitFor()
-  await page.keyboard.press('e')
+  // While viewing, a fix does what it says and turns editing on.
   await list.getByRole('button', { name: /Measure 2: 3 beats/ }).click()
   await list.getByRole('button', { name: 'Fill with rests' }).click()
   assert.deepEqual(await issueLines(page), FOUR_LINES.slice(1))
+  assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
+  await page
+    .getByRole('toolbar', { name: 'Editing' })
+    .getByRole('button', { name: 'Undo' })
+    .waitFor()
   assert.equal(
     await page.locator('.status .notice').textContent(),
     '3 issues left.',
