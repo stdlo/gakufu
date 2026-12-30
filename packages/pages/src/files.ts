@@ -35,9 +35,11 @@ export async function sixteenGrays(page: Gray): Promise<Packed> {
   for (let y = 0; y < height; y += 1) {
     const start = y * (rowBytes + 1)
     rows[start] = FROM_ABOVE
-    // Two pixels to a byte.
-    const grayAt = (x: number) =>
-      x < width ? Math.round((data[y * width + x] ?? 0) / 17) : 0
+    // Two pixels to a byte. Only white is white: the faintest line stays.
+    const grayAt = (x: number) => {
+      const light = x < width ? (data[y * width + x] ?? 0) : 0
+      return light === 255 ? 15 : Math.min(14, Math.round(light / 17))
+    }
     for (let at = 0; at < rowBytes; at += 1) {
       const value = (grayAt(at * 2) << 4) | grayAt(at * 2 + 1)
       rows[start + 1 + at] = value - (above[at] ?? 0)

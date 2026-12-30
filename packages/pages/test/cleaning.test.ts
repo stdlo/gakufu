@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { inflateSync } from 'node:zlib'
 import {
   cleanedPage,
   placeAsItCame,
   unturned,
   type Turn,
 } from '../src/clean.ts'
+import { sixteenGrays } from '../src/files.ts'
 import type { Colours, Gray } from '../src/picture.ts'
 import { turned } from '../src/picture.ts'
 import { placesBefore } from '../src/straighten.ts'
@@ -81,6 +83,28 @@ function cleanedFrom(page: Page, how: Seen, turn: Turn = 0) {
   return { picture, cleaning, placeOf }
 }
 
+// A cleaned page with its picture as it is stored, in sixteen grays.
+async function stored<Cleaned extends { picture: Gray }>(
+  cleaned: Cleaned,
+): Promise<Cleaned> {
+  const { width, height, data } = await sixteenGrays(cleaned.picture)
+  const rows = inflateSync(data)
+  const long = Math.ceil(width / 2)
+  const picture = { width, height, data: new Uint8Array(width * height) }
+  const row = new Uint8Array(long)
+  for (let y = 0; y < height; y += 1) {
+    // Each row says what differs from the one above it.
+    for (let at = 0; at < long; at += 1) {
+      row[at] = (row[at] ?? 0) + (rows[y * (long + 1) + 1 + at] ?? 0)
+    }
+    for (let x = 0; x < width; x += 1) {
+      const two = row[Math.floor(x / 2)] ?? 0
+      picture.data[y * width + x] = (x % 2 === 0 ? two >> 4 : two & 15) * 17
+    }
+  }
+  return { ...cleaned, picture }
+}
+
 // The darkest pixel on or beside a place.
 function darkestAt(picture: Gray, [x, y]: [number, number]): number {
   const near = [-1, 0, 1].flatMap((down) =>
@@ -103,32 +127,32 @@ function lost(
     .map(({ name }) => name)
 }
 
-test('every dot of a slanting scan is there and dark once it is cleaned', () => {
+test('every dot of a slanting scan is there and dark once it is cleaned', async () => {
   const page = madePage({ space: SPACE })
   assert.equal(page.marks.length, 116)
-  assert.deepEqual(lost(page, cleanedFrom(page, SCAN)), [])
+  assert.deepEqual(lost(page, await stored(cleanedFrom(page, SCAN))), [])
 })
 
-test('every dot of a photo of a curled page in a shadow is there and dark', () => {
+test('every dot of a photo of a curled page in a shadow is there and dark', async () => {
   const page = madePage({ space: SPACE })
-  assert.deepEqual(lost(page, cleanedFrom(page, PHOTO)), [])
+  assert.deepEqual(lost(page, await stored(cleanedFrom(page, PHOTO))), [])
 })
 
-test('a speck of one pixel stays, and is not taken for dirt', () => {
+test('a speck of one pixel stays, and is not taken for dirt', async () => {
   const page = madePage({ space: SPACE })
   page.line([500, 100.5], [501, 100.5], 1)
-  const { picture } = cleanedFrom(page, {})
+  const { picture } = await stored(cleanedFrom(page, {}))
   assert.equal(picture.data[100 * picture.width + 500], 0)
 })
 
-test('a beam as thin as a staff line is dark along all of it', () => {
+test('a beam as thin as a staff line is dark along all of it', async () => {
   const page = madePage({ space: SPACE })
   const [from, to] = [
     [200, 100],
     [400, 112],
   ] as const
   page.line([...from], [...to], SPACE * 0.15)
-  const cleaned = cleanedFrom(page, PHOTO)
+  const cleaned = await stored(cleanedFrom(page, PHOTO))
   const along = Array.from({ length: 51 }, (_, step) => {
     const share = 0.01 + (step / 50) * 0.98
     return darkestAt(
@@ -142,11 +166,17 @@ test('a beam as thin as a staff line is dark along all of it', () => {
   assert.ok(Math.max(...along) < 160, `as light as ${Math.max(...along)}`)
 })
 
-test('a pencil’s faint line is still seen, on paper that is white', () => {
+test('a pencil’s faint line is still seen, on paper that is white', async () => {
   const page = madePage({ space: SPACE })
   page.line([300, 80], [360, 100], SPACE * 0.25, 0.3)
-  const { picture, placeOf } = cleanedFrom(page, SCAN)
+  // And one hardly darker than the grain of the paper.
+  page.line([500, 80], [560, 80], SPACE * 0.25, 0.04)
+  const { picture, placeOf } = await stored(cleanedFrom(page, SCAN))
   assert.ok(darkestAt(picture, placeOf(330, 90)) < 215)
+  const faintest = Array.from({ length: 50 }, (_, at) =>
+    darkestAt(picture, placeOf(505 + at, 80)),
+  )
+  assert.ok(faintest.filter((light) => light < 255).length > 45)
   const white = picture.data.filter((light) => light === 255).length
   assert.ok(white > picture.data.length * 0.85)
 })

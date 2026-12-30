@@ -4,12 +4,12 @@ import { test } from 'node:test'
 import { pngOf, sixteenGrays } from '../src/files.ts'
 import { pdfOf } from '../src/pdf.ts'
 
-test('a page is written as a PNG of sixteen grays', async () => {
+test('a page is written as a PNG of sixteen grays, of which only white is white', async () => {
   const png = pngOf(
     await sixteenGrays({
       width: 3,
       height: 2,
-      data: Uint8Array.from([0, 255, 128, 0, 17, 255]),
+      data: Uint8Array.from([0, 255, 128, 0, 17, 254]),
     }),
   )
   const view = new DataView(png.buffer)
@@ -19,7 +19,7 @@ test('a page is written as a PNG of sixteen grays', async () => {
   // Each row starts with 2, for what differs from the row above.
   assert.deepEqual(
     [...inflateSync(data)],
-    [2, 0x0f, 0x80, 2, 0x01 - 0x0f + 256, 0xf0 - 0x80],
+    [2, 0x0f, 0x80, 2, 0x01 - 0x0f + 256, 0xe0 - 0x80],
   )
 })
 
