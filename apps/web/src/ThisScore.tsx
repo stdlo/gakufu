@@ -6,7 +6,7 @@ import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
 import { commandById } from './lookup.ts'
 import { Offer } from './Offer.tsx'
-import { OpenKeptMark } from './Place.tsx'
+import { OpenKeptMark } from './OpenKeptMark.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import {
   instrumentActions,

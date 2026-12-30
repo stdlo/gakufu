@@ -3,7 +3,7 @@
 // popover holds is fetched when it is first opened.
 
 import { useEffect, useState, type ComponentType } from 'react'
-import { listEntries, loadEntry, onLibraryChange } from './db.ts'
+import { listEntries, onLibraryChange } from './db.ts'
 import { HelpAt } from './HelpAt.tsx'
 import { loadPlacePanel } from './lazy.ts'
 import { onSynced, usePlace } from './place.ts'
@@ -85,7 +85,7 @@ async function readAtPlace(): Promise<AtPlace> {
 
 // Does `read` now, and again each time a score is stored or the place has
 // been told of one. It returns the function that ends that.
-function readAsKept(read: () => void): () => void {
+export function readAsKept(read: () => void): () => void {
   read()
   const stopLibrary = onLibraryChange(read)
   const stopSynced = onSynced(read)
@@ -115,24 +115,4 @@ export function KeptMark() {
       ✓
     </span>
   )
-}
-
-// The same mark for the open score, which alone is read for it: it is
-// stored after nearly every edit.
-export function OpenKeptMark(props: { id: string }) {
-  const { id } = props
-  const { address } = usePlace()
-  const [isMarked, setMarked] = useState(false)
-  useEffect(() => {
-    if (!address) return
-    return readAsKept(
-      () =>
-        void loadEntry(id).then(
-          ({ listed, noted }) =>
-            setMarked(isKeptAtPlace({ stored: listed, noted })),
-          () => undefined,
-        ),
-    )
-  }, [address, id])
-  return address !== undefined && isMarked && <KeptMark />
 }
