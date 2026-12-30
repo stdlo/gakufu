@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./chordText": "./src/chordText.ts",
     "./guitarText": "./src/guitarText.ts",
+    "./leadSheet": "./src/chordsheet/leadSheet.ts",
     "./link": "./src/link.ts",
     "./musicxmlExport": "./src/musicxml/export.ts",
     "./sheetFragment": "./src/sheetFragment.ts"

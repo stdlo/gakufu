@@ -97,6 +97,14 @@ export function endedVoice(events: Event[]): Event[] {
   return events.slice(0, group?.to ?? end)
 }
 
+// Events as a second voice has them that sounds only now and then: its rests
+// are time left empty, and are not printed.
+export function asSecondVoice(events: Event[]): Event[] {
+  return endedVoice(
+    events.map((event) => (event.notes.length > 0 ? event : unprinted(event))),
+  )
+}
+
 export function emptyStaffMeasure(
   clef: StaffMeasure['clef'],
   time: TimeSignature,
