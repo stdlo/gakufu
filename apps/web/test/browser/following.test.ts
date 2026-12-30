@@ -1,6 +1,6 @@
 // The page going with the sound while a score plays, frame by frame, on a
-// phone. How it turns while reading, and with a passage there, is in
-// `tablet.test.ts`.
+// phone and, where a mouse is needed, on a desk. How it turns while reading,
+// and with a passage there, is in `tablet.test.ts`.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -13,6 +13,7 @@ import {
 } from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
+import { openApp as openDesk } from './editorPage.ts'
 import { notehead, openApp, press, swipeToRest } from './phonePage.ts'
 
 const QUARTERS = { base: 'quarter', count: 4 } as const
@@ -59,7 +60,8 @@ type Frame = {
   // page is scrolled.
   left: number
   down: number
-  // The line of music that sounds, from 0, and whether all of it shows.
+  // The line of music that sounds, from 0, and whether all of it shows, clear
+  // of the bar a mouse has over the page's foot.
   line: number
   isWhole: boolean
   // How far across and down the part that is zoomed into starts, and whether
@@ -91,6 +93,8 @@ function frames(page: Page, seconds: number): Promise<Frame[]> {
             ({ top, bottom }) => middle >= top && middle < bottom,
           )
           const sounding = lines[line]
+          const bar = document.querySelector('.bar.under')
+          const foot = bar?.getBoundingClientRect().top ?? screen.bottom
           found.push({
             left: music.getBoundingClientRect().left,
             down: sheet.scrollTop,
@@ -98,7 +102,7 @@ function frames(page: Page, seconds: number): Promise<Frame[]> {
             isWhole:
               sounding !== undefined &&
               sounding.top >= screen.top - 2 &&
-              sounding.bottom <= screen.bottom + 2,
+              sounding.bottom <= foot + 2,
             window: `${zoomed.offsetLeft}, ${zoomed.offsetTop}`,
             isInWindow:
               at.left >= zoomed.offsetLeft &&
@@ -296,3 +300,19 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('the line that sounds is clear of the bar a mouse has over the foot of the page', async () => {
+  const { page, errors } = await openDesk()
+  await page.setViewportSize({ width: 1280, height: 625 })
+  await openPiece(page)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const { x, y } = await notehead(page, 0)
+  await page.mouse.click(x, y)
+  await page.locator('.bar.under').waitFor()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.locator('.playhead').waitFor()
+  const seen = await frames(page, 8)
+  assert.ok(changes(seen.map(({ down }) => down)).length >= 2)
+  assert.equal(seen.filter(({ isWhole }) => !isWhole).length, 0)
+  assert.deepEqual(errors, [])
+})

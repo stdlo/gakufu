@@ -234,18 +234,23 @@ export function ScoreSurface(props: {
   }
 
   // What of the score is on the screen, down its own lines: all but what is
-  // under a panel over the page's foot, by `hands.css`.
+  // under a panel or a bar over the page's foot, for which `hands.css` and
+  // `bars.css` give the page a padding, as a share of its height or in pixels.
   function screen(): { top: number; bottom: number } {
     const scroller = sheet.current
     const root = systems.current
     if (!scroller || !root) return { top: 0, bottom: 0 }
     const { scrollTop, clientHeight } = scroller
     const { scrollPaddingBottom } = getComputedStyle(scroller)
-    const share = scrollPaddingBottom.endsWith('%')
-      ? Number.parseFloat(scrollPaddingBottom) / 100
-      : 0
+    const padding =
+      scrollPaddingBottom === 'auto'
+        ? 0
+        : Number.parseFloat(scrollPaddingBottom)
+    const covered = scrollPaddingBottom.endsWith('%')
+      ? (clientHeight * padding) / 100
+      : padding
     const top = scrollTop - viewTop(scroller, root)
-    return { top, bottom: top + clientHeight * (1 - share) }
+    return { top, bottom: top + clientHeight - covered }
   }
 
   // The bars a mouse has are over the page and a finger's under it. The music
