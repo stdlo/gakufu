@@ -44,6 +44,23 @@ type Step =
 // a passkey can be added without asking for it again.
 let inHand: Uint8Array<ArrayBuffer> | undefined
 
+// Whether a secret is this person's.
+async function isOf(
+  { key }: Kept,
+  secret: Uint8Array<ArrayBuffer>,
+): Promise<boolean> {
+  return (await identityOf(secret)).key === key
+}
+
+// The secret in hand, while it is this person's. Another tab may have left
+// the place since, and begun there as someone else.
+async function secretInHand(
+  person: Kept,
+): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  if (inHand && !(await isOf(person, inHand))) inHand = undefined
+  return inHand
+}
+
 // Whether this browser can sign for a place and stop asking one. One that
 // can't gets no further than its address, and says why.
 async function isAble(): Promise<boolean> {
@@ -348,7 +365,8 @@ function Chosen(props: { address: string; standing: string | undefined }) {
   const hasPasskeys = usePasskeys()
   // Whether the words are asked for, to add a passkey with.
   const [isAsking, setAsking] = useState(false)
-  const [words, setWords] = useState<string[]>()
+  // The words that were asked for, and the key of whose they are.
+  const [shown, setShown] = useState<{ key: string; words: string[] }>()
   const [note, setNote] = useState<string>()
   // The place is named, and can be left, before its keys are read.
   const place = kept ?? { address: props.address, name: '' }
@@ -356,11 +374,10 @@ function Chosen(props: { address: string; standing: string | undefined }) {
   // The secret, checked to be this person's: a passkey or the words of
   // another person's scores would wrap or show the wrong one.
   async function own(
-    { key }: Kept,
+    person: Kept,
     secret: Uint8Array<ArrayBuffer>,
   ): Promise<Uint8Array<ArrayBuffer>> {
-    const identity = await identityOf(secret)
-    if (identity.key !== key) throw new WrapError()
+    if (!(await isOf(person, secret))) throw new WrapError()
     return secret
   }
 
@@ -397,7 +414,8 @@ function Chosen(props: { address: string; standing: string | undefined }) {
             onClick={() =>
               run(async () => {
                 setNote(undefined)
-                if (inHand) return add(kept, inHand)
+                const secret = await secretInHand(kept)
+                if (secret) return add(kept, secret)
                 if (kept.hasPasskey) return addByPasskey(kept)
                 setAsking(true)
               })
@@ -412,9 +430,9 @@ function Chosen(props: { address: string; standing: string | undefined }) {
             onClick={() =>
               run(async () => {
                 const secret =
-                  inHand ??
+                  (await secretInHand(kept)) ??
                   (await own(kept, await secretByPasskey(kept.address)))
-                setWords(await phraseOf(secret))
+                setShown({ key: kept.key, words: await phraseOf(secret) })
               })
             }
           >
@@ -446,7 +464,7 @@ function Chosen(props: { address: string; standing: string | undefined }) {
           </button>
         </form>
       )}
-      {words && <Words words={words} />}
+      {shown && shown.key === kept?.key && <Words words={shown.words} />}
       {note && <p role="status">{note}</p>}
       {refusal}
     </>

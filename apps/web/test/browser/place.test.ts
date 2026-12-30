@@ -1921,3 +1921,37 @@ test(
     await page.getByRole('alert').getByText('The place is full.').waitFor()
   },
 )
+
+test(
+  'the words shown are those of the person who has the place now, though another tab began anew there since',
+  chromiumOnly('only Chromium gives a test a passkey'),
+  async () => {
+    const page = await device()
+    await authenticator(page, { hasPrf: true })
+    const words = await startKeeping(page)
+
+    // A second tab leaves the place, and takes it as someone else.
+    const second = await page.context().newPage()
+    await authenticator(second, { hasPrf: true })
+    await second.goto(address)
+    await second.getByText('Kept at the place.').waitFor()
+    await openPanel(second)
+    await second.getByRole('button', { name: 'Leave the place' }).click()
+    await second.getByLabel('Address').fill(place.address)
+    await second.getByRole('button', { name: 'Find it' }).click()
+    await second.getByRole('button', { name: 'Keep my scores here' }).click()
+    await second.getByRole('button', { name: 'Add a passkey' }).click()
+    await inPanel(second, 'Kept at the place.').waitFor()
+    await second.getByRole('button', { name: 'Show the words' }).click()
+    const shown = second.locator('.words-to-save li')
+    await shown.nth(23).waitFor()
+    assert.notEqual((await shown.allInnerTexts()).join(' '), words)
+
+    // The first tab still had the first person's secret. The second's
+    // passkey is on a key that the first has not.
+    await openPanel(page)
+    await page.getByRole('button', { name: 'Show the words' }).click()
+    await page.getByRole('alert').getByText('No passkey was used.').waitFor()
+    assert.equal(await page.locator('.words-to-save li').count(), 0)
+  },
+)
