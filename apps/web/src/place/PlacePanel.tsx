@@ -2,6 +2,7 @@ import {
   AddressError,
   checkInvite,
   checkPlace,
+  handoverOf,
   identityOf,
   inviteOf,
   newSecret,
@@ -9,24 +10,25 @@ import {
   phraseOf,
   placeAddress,
   PlaceError,
+  secretLeft,
   secretOf,
 } from '@gakufu/place'
 import { useEffect, useState } from 'react'
-import { onSynced, usePlace } from '../place.ts'
-import { loadKept, type Kept } from './identity.ts'
-import { PLAIN, typedIn, useWork, WordsField } from './panelParts.tsx'
-import { RoomLine } from './RoomLine.tsx'
-import { wordsOf } from './standingWords.ts'
-import { isKnownAt, joinPlace, leavePlace, noteWords } from './syncing.ts'
+import { usePlace } from '../place.ts'
+import { Chosen } from './Chosen.tsx'
+import { PLAIN, typedIn, useWork, WordList, WordsField } from './panelParts.tsx'
+import { ScanCode } from './ScanCode.tsx'
+import { isKnownAt, joinPlace } from './syncing.ts'
 
 // The place that is asked unless a person names another.
 const OWN_PLACE = 'https://place.gakufu.workers.dev'
 
 // Where turning syncing on has come to. No place is used before the words
-// that bring the secret back were shown and some of them typed back, or all
-// of them typed in.
+// that bring the secret back were shown and some of them typed back, or the
+// secret itself came: by all of the words, or from a device that is in.
 type Step =
   | { at: 'code' }
+  | { at: 'scan' }
   | { at: 'words' }
   | {
       at: 'saving'
@@ -93,11 +95,7 @@ function Choosing() {
     return (
       <>
         <p>Write these down. Nothing else brings your scores back.</p>
-        <ol className="words-to-save">
-          {words.map((word, index) => (
-            <li key={index}>{word}</li>
-          ))}
-        </ol>
+        <WordList words={words} />
         <form
           className="form"
           onSubmit={(event) => {
@@ -147,6 +145,26 @@ function Choosing() {
       </label>
     </details>
   )
+
+  if (step.at === 'scan') {
+    return (
+      <>
+        <ScanCode
+          isBusy={isBusy}
+          refusal={refusal}
+          onCode={(code, address = server) =>
+            void run(async () => {
+              const asked = handoverOf(code)
+              const at = await placeAt(address)
+              await joinPlace(at, await secretLeft(at, asked))
+            })
+          }
+        />
+        <button onClick={() => goTo({ at: 'code' })}>Back</button>
+        {otherServer}
+      </>
+    )
+  }
 
   if (step.at === 'words') {
     return (
@@ -210,70 +228,9 @@ function Choosing() {
         {refusal}
       </form>
       <p>Synced on another device already?</p>
+      <button onClick={() => goTo({ at: 'scan' })}>Scan a code</button>
       <button onClick={() => goTo({ at: 'words' })}>Type the words</button>
       {otherServer}
-    </>
-  )
-}
-
-// What this browser keeps of its place, read again whenever syncing has
-// gone on.
-function useKept(): Kept | undefined {
-  const [kept, setKept] = useState<Kept>()
-  useEffect(() => {
-    const read = () => void loadKept().then(setKept, () => undefined)
-    read()
-    return onSynced(read)
-  }, [])
-  return kept
-}
-
-// Asks a person whose way back was a passkey for their words, while
-// syncing goes on.
-function WordsCheck(props: { kept: Kept }) {
-  const { kept } = props
-  const { run, isBusy, refusal } = useWork()
-  return (
-    <form
-      className="form"
-      onSubmit={(event) => {
-        const [typed = ''] = typedIn(event, 'words')
-        void run(async () => {
-          const { key } = await identityOf(await secretOf(typed))
-          if (key !== kept.key) {
-            throw new PhraseError('Those words are for other scores.')
-          }
-          await noteWords(kept.address)
-        })
-      }}
-    >
-      <p>Passkeys are gone. Only your words bring your scores back.</p>
-      <WordsField label="Your 24 words" />
-      <button className="primary" disabled={isBusy}>
-        Check them
-      </button>
-      {refusal}
-      <p>Lost them? Stop syncing, then start again with a new code.</p>
-    </form>
-  )
-}
-
-function Chosen(props: { address: string }) {
-  const { standing, says } = usePlace()
-  const kept = useKept()
-  const { run, isBusy, refusal } = useWork()
-  return (
-    <>
-      {props.address !== OWN_PLACE && (
-        <p className="detail typed">{new URL(props.address).host}</p>
-      )}
-      <p role="status">{standing === 'noWords' ? wordsOf('kept') : says}</p>
-      {kept && <RoomLine address={kept.address} />}
-      {kept?.hasPasskey && <WordsCheck kept={kept} />}
-      <button disabled={isBusy} onClick={() => run(leavePlace)}>
-        Stop syncing
-      </button>
-      {refusal}
     </>
   )
 }
@@ -285,5 +242,6 @@ export function PlacePanel() {
   if (!window.isSecureContext) {
     return <p className="problem">Syncing needs Gakufu over HTTPS.</p>
   }
-  return address === undefined ? <Choosing /> : <Chosen address={address} />
+  if (address === undefined) return <Choosing />
+  return <Chosen address={address} isOwnServer={address === OWN_PLACE} />
 }

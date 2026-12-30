@@ -194,7 +194,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Make a score, for every form that ends in one, Make a song for one that ends in a song, and Make it where the text says which.
 - Export for MusicXML, MIDI, and PDF, Print for paper, Save a copy for a Gakufu file, and Share a link for an address that holds the score.
 - Keep for storing a score that came from a link.
-- Syncing is what keeps scores on all of a person's devices: they turn it on, an invite code lets them in, the words bring their scores back, and “Stop syncing” ends it. A score is synced, or not synced yet. The other end is the server, named only where a sentence needs it. Never place, which is the code's own name for it, nor cloud, account, login, or upload.
+- Syncing is what keeps scores on all of a person's devices: they turn it on, an invite code lets them in, “Add a device” shows a code that “Scan a code” reads on the new one, the words bring their scores back, and “Stop syncing” ends it. A score is synced, or not synced yet. The other end is the server, named only where a sentence needs it. Never place, which is the code's own name for it, nor cloud, account, login, or upload.
 - Room is how much a person may keep on the server, said as “You use 12 MB of 900 MB.” People is who uses it, which only who runs the server sees: never owner, user, admin, or key. Someone with no name is “Joined on 12 December”, and oneself is “You”. Block keeps someone out and deletes nothing of theirs, and Unblock lets them in again.
 - The ✓ after a score's date, in the library and in “This score”, is the one mark that it is synced as it is here. Without syncing there is none.
 - Duplicate for a second score in the library, which “Save a copy” does not make.

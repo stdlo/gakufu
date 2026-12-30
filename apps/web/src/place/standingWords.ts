@@ -22,6 +22,7 @@ const STANDING_WORDS: Record<Standing, string> = {
   wrongInvite: 'No such code. Check each letter.',
   usedInvite: 'This code was used. Used it yourself? Type the words.',
   tooManyTries: 'Too many codes were tried. Wait a minute.',
+  noHandover: 'That code is wrong, used, or too old. Show a new one.',
   refused: 'The server refused. Ask who runs it.',
   wrong: 'The server gave a wrong answer. Ask who runs it.',
   newer: 'Not synced. Reload for a newer Gakufu.',

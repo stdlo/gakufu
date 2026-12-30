@@ -5,6 +5,7 @@
 export { sha256Hex, toBase64Url, utf8 } from './bytes.ts'
 export {
   FILE_PART_BYTES,
+  HANDOVER_LASTS,
   MOST_CHANGES,
   MOST_NAMED,
   MOST_PARTS,
@@ -17,6 +18,7 @@ export {
   type Invited,
   type People,
   type Person,
+  type HandoverStanding,
   type Reason,
   type Refused,
   type Room,

@@ -3,19 +3,21 @@
 
 import {
   AddressError,
-  InviteError,
+  CodeError,
   OtherProtocol,
   PhraseError,
   PlaceError,
   PlaceLies,
 } from '@gakufu/place'
 import { useState, type FormEvent } from 'react'
+import { NotFetched } from '../lazy.ts'
 import { wordsOf } from './standingWords.ts'
 
 export function whyNot(error: unknown): string {
   if (
     error instanceof AddressError ||
-    error instanceof InviteError ||
+    error instanceof CodeError ||
+    error instanceof NotFetched ||
     error instanceof PhraseError
   ) {
     return error.message
@@ -31,7 +33,7 @@ export function whyNot(error: unknown): string {
     }
     if (reason) return wordsOf(reason)
     if (status >= 500) return 'The server is down. Try again later.'
-    // A place from before there were invite codes knows of none.
+    // A place from before it was asked such a thing knows nothing of it.
     if (status === 404) return wordsOf('older')
     return wordsOf('refused')
   }
@@ -89,4 +91,15 @@ export function useWork() {
     </p>
   )
   return { run, isBusy, refusal, forget: () => setProblem(undefined) }
+}
+
+// The 24 words, numbered.
+export function WordList(props: { words: string[] }) {
+  return (
+    <ol className="words-to-save">
+      {props.words.map((word, index) => (
+        <li key={index}>{word}</li>
+      ))}
+    </ol>
+  )
 }

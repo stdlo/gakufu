@@ -34,8 +34,8 @@
   --shadow-near: rgb(0 0 0 / 0.12);
   --shadow-far: rgb(0 0 0 / 0.08);
   --shadow-over: rgb(0 0 0 / 0.25);
-  /* The ground of an original page that was scanned, and the tint on a
-     measure its reader was unsure of. */
+  /* The ground of an original page that was scanned, and of a code for a
+     camera to scan, and the tint on a measure its reader was unsure of. */
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
   --side: 360px;

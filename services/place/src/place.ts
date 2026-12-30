@@ -22,6 +22,7 @@ import { bytes, bytesOf, HEADERS, json, Refusal, refused } from './answers.ts'
 import type { Database, Value } from './database.ts'
 import type { FileStore } from './fileStore.ts'
 import { ARE_ALL_THERE, filesIn, namedIn, statedHash } from './files.ts'
+import { handoversIn } from './handovers.ts'
 import { peopleIn } from './people.ts'
 import { senderOf } from './sender.ts'
 import type { Settings } from './settings.ts'
@@ -85,6 +86,7 @@ export function createPlace(
   const now = () => Math.floor(Date.now() / 1000)
   const files = filesIn(database, fileStore, limits, now)
   const people = peopleIn(database, fileStore !== undefined, limits, now)
+  const handovers = handoversIn(database, now)
 
   async function count(sql: string, ...values: Value[]): Promise<number> {
     const [row] = await database.all(sql, ...values)
@@ -485,6 +487,22 @@ export function createPlace(
     throw new Refusal(404, 'No such')
   }
 
+  // A person's secret on its way to a new device of theirs.
+  async function handover(
+    request: Request,
+    url: URL,
+    name: string,
+    body: Uint8Array<ArrayBuffer>,
+  ): Promise<Response> {
+    await handovers.dropOld()
+    if (request.method === 'POST') return handovers.take(name)
+    const key = await signer(request, url, body)
+    if (request.method === 'GET') return handovers.standing(key, name)
+    if (!(await isKnown(key))) throw notKnown()
+    await handovers.leave(key, name, body)
+    return bytes(new Uint8Array())
+  }
+
   // The body of a request, refused before it is read when it says it is
   // larger than anything a place takes.
   async function bodyOf(request: Request): Promise<Uint8Array<ArrayBuffer>> {
@@ -525,6 +543,13 @@ export function createPlace(
     if (kind === 'invite' && !name && method === 'POST') {
       await goodInvite(body, from)
       return bytes(new Uint8Array())
+    }
+    if (
+      kind === 'handover' &&
+      name &&
+      (method === 'PUT' || method === 'GET' || method === 'POST')
+    ) {
+      return handover(request, url, name, body)
     }
     if (kind === 'library' && !name && method === 'PUT') {
       await letIn(await signer(request, url, body), body, from)

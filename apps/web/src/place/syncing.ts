@@ -479,17 +479,22 @@ export async function joinPlace(
   await inTurn(async () => {
     await forgetNoted()
     const reached = { since: 0, store: undefined }
-    await saveKept({ address, ...identity, ...reached })
+    await saveKept({ address, secret, ...identity, ...reached })
     choosePlace(address)
   })
   void startSyncing()
 }
 
-// Notes that the person has their words, where a passkey stood for them,
-// and says again how syncing stands.
-export async function noteWords(address: string): Promise<void> {
-  await changeKept(address, { hasPasskey: false })
-  await syncNow()
+// Keeps the secret of the person this browser already syncs as, once they
+// have typed their words: an earlier Gakufu kept none, and took a passkey in
+// their stead. Syncing then says again how it stands.
+export async function keepSecret(
+  address: string,
+  secret: Uint8Array<ArrayBuffer>,
+): Promise<void> {
+  await changeKept(address, { secret, hasPasskey: false })
+  tellSynced()
+  void syncNow()
 }
 
 // Leaves the place, at once and in every tab. What is kept of the place

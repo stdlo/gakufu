@@ -63,10 +63,13 @@ function folderOf(sources: string[]): string {
   return alone ? `${LATER}${parse(alone).name.toLowerCase()}/` : 'assets/'
 }
 
-// What keeps scores at a place is fetched once a place is chosen, or its
-// panel opened, and by nobody else.
+// What keeps scores at a place, with the package that draws and reads the
+// codes its devices show, is fetched once a place is chosen, or its panel
+// opened, and by nobody else.
 function isOfPlace(module: string): boolean {
-  return module.includes('/src/place/') || module.includes('/packages/place/')
+  return ['/src/place/', '/packages/place/', '/node_modules/qr/'].some((part) =>
+    module.includes(part),
+  )
 }
 
 // What the build is called: GitHub's workflow names the commit it builds.

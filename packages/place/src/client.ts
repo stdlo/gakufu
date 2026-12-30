@@ -8,6 +8,7 @@ import {
   type Change,
   type Changes,
   type Description,
+  type HandoverStanding,
   type Reason,
 } from './contract.ts'
 import type { Identity } from './identity.ts'
@@ -214,6 +215,28 @@ export async function checkInvite(
   )
 }
 
+const handoverAt = (name: string) => `/v1/handover/${encodeURIComponent(name)}`
+
+// Takes what a person's other device left for this one under a name, sealed.
+// The place gives it out once.
+export async function takeHandover(
+  address: string,
+  name: string,
+): Promise<Uint8Array<ArrayBuffer>> {
+  return ask(
+    address + handoverAt(name),
+    { method: 'POST' },
+    unlessRefused(bytesOf),
+  )
+}
+
+function standingOf(value: unknown): HandoverStanding {
+  if (!isRecord(value) || typeof value.taken !== 'boolean') {
+    throw new PlaceLies('Not how a handover stands')
+  }
+  return { taken: value.taken }
+}
+
 function revOf(response: Response): number {
   const rev = Number(response.headers.get('ETag')?.replaceAll('"', ''))
   if (!Number.isInteger(rev) || rev < 1) {
@@ -315,6 +338,11 @@ export function placeOf(
   // Makes the person known to the place by an invite code, which then lets
   // nobody else in. For one it knows it does nothing.
   makeKnown(code: string): Promise<void>
+  // Leaves the person's secret, sealed, for a new device of theirs to take
+  // under that name, in the place of what was left before.
+  leaveHandover(name: string, sealed: Uint8Array<ArrayBuffer>): Promise<void>
+  // Whether a device has taken it.
+  isHandoverTaken(name: string): Promise<boolean>
 } {
   const signed = signerFor(address, identity, stopped)
   const scoreAt = (id: string) => `/v1/library/${encodeURIComponent(id)}`
@@ -352,6 +380,21 @@ export function placeOf(
       signed(
         { method: 'PUT', path: '/v1/library', body: utf8(code) },
         unlessRefused(async () => undefined),
+      ),
+
+    leaveHandover: (name, sealed) =>
+      signed(
+        { method: 'PUT', path: handoverAt(name), body: sealed },
+        unlessRefused(async () => undefined),
+      ),
+
+    isHandoverTaken: (name) =>
+      signed(
+        { method: 'GET', path: handoverAt(name) },
+        unlessRefused(async (response) => {
+          const stands = await response.json().catch(() => undefined)
+          return standingOf(stands).taken
+        }),
       ),
 
     write: (id, body, replaces, isDeleted, files) =>
