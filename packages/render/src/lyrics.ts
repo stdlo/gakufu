@@ -7,8 +7,8 @@ import {
   type RenderContext,
   type Stave,
   type StaveNote,
-  type TextNote,
 } from 'vexflow/bravura'
+import { drawTextOn, type SpacedText } from './spacedText.ts'
 
 // Words sung under one note are set in rows of about this many letters, so
 // that they fit a phone.
@@ -31,29 +31,22 @@ export function lyricRows(text: string, longest = LONGEST_ROW): string[] {
 }
 
 export type Syllable = {
-  // Its last row, which a hyphen or a line follows, and its first, which the
-  // number of its verse stands before.
-  note: TextNote
-  first: { note: TextNote; line: number }
+  // Its words, row by row. The number of its verse stands before the first
+  // row, and a hyphen or a line follows the last.
+  rows: SpacedText[]
+  first: SpacedText
+  last: SpacedText
   verse: number
-  // The staff line its last row sits on.
-  line: number
   text: string
   hyphenAfter: boolean
 }
 
 export type Sung = Syllable & { stave: Stave }
 
-const FONT = 'TextNote.text'
+// The staff line that a row of a verse sits on, the first row being 0.
+export type LyricLine = (verse: number, row: number) => number
 
-// Where a centred text note's text starts and ends, which VexFlow works
-// out as it draws: around the middle of the note's place in its beat.
-function textSpan(note: TextNote): { left: number; right: number } {
-  const middle =
-    note.getAbsoluteX() + note.checkTickContext().getMetrics().glyphPx / 2
-  const half = note.getWidth() / 2
-  return { left: middle - half, right: middle + half }
-}
+const FONT = 'TextNote.text'
 
 // The syllables of each verse, in the order sung.
 function byVerse(sung: Sung[]): Sung[][] {
@@ -63,35 +56,51 @@ function byVerse(sung: Sung[]): Sung[][] {
 // The hyphens of words sung over several notes, each drawn midway
 // between its syllable and the next one of the verse. After the last
 // syllable of a system it follows its syllable closely.
-export function drawHyphens(ctx: RenderContext, sung: Sung[]): void {
+function drawHyphens(ctx: RenderContext, sung: Sung[], lineOf: LyricLine) {
   const hyphen = new Element(FONT)
   hyphen.setText('-')
   for (const syllables of byVerse(sung)) {
-    syllables.forEach((syllable, index) => {
-      if (!syllable.hyphenAfter) return
-      const end = textSpan(syllable.note).right
+    syllables.forEach(({ rows, last, verse, hyphenAfter, stave }, index) => {
+      if (!hyphenAfter) return
+      const box = last.drawnBox()
+      const end = box.x + box.w
       const next = syllables[index + 1]
       const x = next
-        ? (end + textSpan(next.note).left - hyphen.getWidth()) / 2
+        ? (end + next.last.drawnBox().x - hyphen.getWidth()) / 2
         : end + 2
-      hyphen.renderText(ctx, x, syllable.stave.getYForLine(syllable.line))
+      const line = lineOf(verse, rows.length - 1)
+      hyphen.renderText(ctx, x, stave.getYForLine(line))
     })
   }
 }
 
 // Where a system has more than one verse, each one's number before its
 // first syllable there. One whose text brings its own number gets no other.
-export function drawVerseNumbers(ctx: RenderContext, sung: Sung[]): void {
+function drawVerseNumbers(ctx: RenderContext, sung: Sung[], lineOf: LyricLine) {
   if (sung.every(({ verse }) => verse === 1)) return
   for (const [first] of byVerse(sung)) {
     if (!first || /^\d/.test(first.text)) continue
     const number = new Element(FONT)
     number.setText(`${first.verse}.`)
-    const x = textSpan(first.first.note).left - number.getWidth() - 5
+    const x = first.first.drawnBox().x - number.getWidth() - 5
     ctx.openGroup('verse-number')
-    number.renderText(ctx, x, first.stave.getYForLine(first.first.line))
+    number.renderText(ctx, x, first.stave.getYForLine(lineOf(first.verse, 0)))
     ctx.closeGroup()
   }
+}
+
+// Draws the words sung to one staff across a system, with their hyphens and
+// the numbers of their verses.
+export function drawSyllables(
+  ctx: RenderContext,
+  sung: Sung[],
+  lineOf: LyricLine,
+): void {
+  for (const { rows, verse } of sung) {
+    rows.forEach((note, row) => drawTextOn(ctx, note, lineOf(verse, row)))
+  }
+  drawHyphens(ctx, sung, lineOf)
+  drawVerseNumbers(ctx, sung, lineOf)
 }
 
 // An event of a voice across a system, as far as its lyrics go.
@@ -108,12 +117,12 @@ export type SungOver = {
 // The lines after the held syllables of a voice, on one system: each from
 // its syllable to the last note it sounds on, or from the system's start
 // when it is held from the system before, and to its end when it is held
-// on. `lineOf` is the staff line a verse sits on.
+// on.
 export function drawExtenders(
   ctx: RenderContext,
   voice: SungOver[],
   held: HeldSyllable[],
-  lineOf: (verse: number) => number,
+  lineOf: LyricLine,
 ): void {
   const first = voice[0]
   const last = voice.at(-1)
@@ -130,9 +139,8 @@ export function drawExtenders(
     const end = at(to)
     const leaves = to.measure > last.measure
     if (!leaves && !end?.note) continue
-    const x = syllable
-      ? textSpan(syllable.note).right + 2
-      : first.stave.getNoteStartX()
+    const box = syllable?.last.drawnBox()
+    const x = box ? box.x + box.w + 2 : first.stave.getNoteStartX()
     const right =
       leaves || !end?.note
         ? last.stave.getNoteEndX()
@@ -142,7 +150,7 @@ export function drawExtenders(
     ctx.openGroup('extender')
     ctx.fillRect(
       x,
-      stave.getYForLine(syllable?.line ?? lineOf(verse)),
+      stave.getYForLine(lineOf(verse, (syllable?.rows.length ?? 1) - 1)),
       right - x,
       1,
     )

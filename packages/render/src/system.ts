@@ -4,104 +4,59 @@
 import {
   heldSyllables,
   MAX_VOICES,
-  neckOf,
-  voicesIn,
   type HeldSyllable,
   type Score,
-  type StaffMeasure,
 } from '@gakufu/core'
 import {
-  Barline,
-  Element,
   Formatter,
-  Stave,
   TabStave,
   type RenderContext,
-  type StaveNote,
   type Voice,
 } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
-import { bendsRoom } from './bends.ts'
-import { drawBreaks } from './breaks.ts'
-import { drawLegatoSlurs, drawSlurs, drawTies } from './curves.ts'
-import { drawGlissandos, drawSlides, drawTremolo } from './figures.ts'
-import { engraveStaff, lyricLine, type EngravedStaff } from './engrave.ts'
+import type { Box } from './clearance.ts'
+import { engraveStaff } from './engrave.ts'
 import {
-  eventGeometry,
-  spreadGeometry,
-  textGeometry,
-  type StaffGeometry,
+  textsOf,
+  type MeasureGeometry,
   type SystemGeometry,
 } from './geometry.ts'
-import { setupText } from './guitar.ts'
-import { drawLearnerRows, type PlacedUnder } from './learnerRows.ts'
-import { legatosReach, marksReach, tupletsReach } from './markRoom.ts'
-import { drawMarks, type Marked } from './marks.ts'
-import { drawOctaveLines, octaveLineRows } from './octaveLines.ts'
-import { drawSigns, signsRoom } from './signs.ts'
-import { drawSpans, hasHairpin, hasPedalUnder } from './spans.ts'
+import { inkOf } from './ink.ts'
 import {
-  drawExtenders,
-  drawHyphens,
-  drawVerseNumbers,
-  type Sung,
-  type SungOver,
-} from './lyrics.ts'
-import { staffRows, type StaffRows } from './rows.ts'
-import { SPACE } from './space.ts'
-import {
-  measuresOf,
-  partOf,
-  soundingOf,
-  staffSlots,
-  tabTuning,
-  type StaffSlot,
-} from './staff.ts'
-import {
-  connect,
-  dressedStave,
-  placeTempo,
-  signsWidth,
-  tempoRoom,
-  warningStave,
-  type PartStaves,
-} from './stave.ts'
-import { drawAlongStrings, type OnTab } from './tabMarks.ts'
-import type { StaffTuplet } from './tuplets.ts'
+  drawBetweenNotes,
+  drawNotes,
+  layOutSystem,
+  NOTE_PADDING,
+  STAVE_HEADROOM,
+  type StaffLayout,
+  type StaffPlace,
+  type SystemMarks,
+  type SystemPlace,
+} from './layOut.ts'
+import { drawMarks, type DrawnMark } from './marks.ts'
+import { rowsOf } from './rowOrder.ts'
+import { stackRows } from './rows.ts'
+import { signsRoom } from './signs.ts'
+import { BOTTOM_LINE, SPACE } from './space.ts'
+import { measuresOf, staffSlots, tabTuning, type StaffSlot } from './staff.ts'
+import { drawStrings } from './tablature.ts'
+import { connect, signsWidth, tempoRoom, warningStave } from './stave.ts'
 
-const STAFF_HEIGHT = 4 * SPACE
 const TAB_GAP = 3 * SPACE
 const TAB_LINE_GAP = 13
-// VexFlow leaves four staff spaces above a stave's top line.
-const STAVE_HEADROOM = 4 * SPACE
 const SYSTEM_GAP = 2.5 * SPACE
-// Room on the left of every system for a brace.
-export const SYSTEM_INDENT = 26
-const NOTE_PADDING = 12
-// From the left edge of a notehead to its middle.
-const HALF_HEAD = 6
+// The room there is over a staff and under it from its notes' outermost
+// heads, and the least there is beyond the outermost ink.
+const STAFF_ROOM = 2.5 * SPACE
+const INK_ROOM = 0.5 * SPACE
 
-// What is drawn on a system besides the music: its first measure's number,
-// if it shows one, and the small 8 on an octave clef.
-export type SystemMarks = { number: number | undefined; octaveMarks: boolean }
-
-export type SystemPlan = {
-  // The measures on the system, and the width each is drawn at.
-  line: Line
-  first: number
-  widths: number[]
-  rows: StaffRows[]
-  // The y of each staff's top line, and its tablature: the y of the top line
-  // and how many strings it has.
-  tops: number[]
-  tabs: ({ top: number; strings: number } | undefined)[]
+export type SystemPlan = SystemPlace & {
+  // For each staff, the line of each of its rows, in their order.
+  rowLines: number[][]
   height: number
   // The width of the warning after its last measure of a new key or time on
   // the next system, or 0 when it has none.
   warningWidth: number
-  // For each staff and voice, the held syllables whose lines are on the
-  // system, those that started on an earlier one included.
-  held: HeldSyllable[][][]
 }
 
 // For each voice of a staff, the held syllables that sound on any of these
@@ -123,89 +78,104 @@ function heldOn(
 // For each staff of a system and each of its voices, the held syllables
 // whose lines are on the system. The measures before it and after it decide
 // them too, so they are worked out apart from the rest of its plan.
-export function heldLines(
-  score: Score,
-  rows: StaffRows[],
-  line: Line,
-): HeldSyllable[][][] {
-  return staffSlots(score).map((slot, index) =>
-    rows[index]?.verses ? heldOn(score, slot, line.first, line.count) : [],
-  )
+export function heldLines(score: Score, line: Line): HeldSyllable[][][] {
+  const { first, count } = line
+  return staffSlots(score).map((slot) => {
+    const isSung = measuresOf(score, slot)
+      .slice(first, first + count)
+      .some(({ voices }) =>
+        voices.some(({ events }) =>
+          events.some(({ lyrics }) => lyrics?.length),
+        ),
+      )
+    return isSung ? heldOn(score, slot, first, count) : []
+  })
 }
 
-// Where each staff of a system goes and how tall the system is, from the
-// notes alone.
-export function planSystem(
-  score: Score,
-  first: number,
-  widths: number[],
-  warningWidth: number,
-): SystemPlan {
-  const metas = score.measures.slice(first, first + widths.length)
-  const slots = staffSlots(score)
-  const rows = slots.map((slot, index) => {
-    const part = partOf(score, slot)
-    const measures = measuresOf(score, slot).slice(first, first + widths.length)
-    const at = { instrument: part.instrument, staff: slot.staff }
-    const marks = marksReach(measures, metas, at)
-    const legatos = legatosReach(measures, metas, at)
-    return staffRows(
-      measures,
-      metas,
-      {
-        isTop: index === 0,
-        isLower: slot.staff > 0,
-        hasSetup: first === 0 && setupText(part) !== '',
-        hasNoteNames: slot.staff === 0 && part.showNoteNames === true,
-        hasFingerings: slot.staff === 0 && part.showFingerings === true,
-        hasHairpin: hasHairpin(score, slot, first, widths.length),
-        hasPedal: hasPedalUnder(score, slot, first, widths.length),
-      },
-      {
-        above: Math.max(marks.above, legatos.above),
-        below: Math.max(marks.below, legatos.below),
-      },
-      tupletsReach(measures, metas, at),
-      octaveLineRows(score, slot, first, widths.length),
-    )
+// Draws what stands by the notes of a staff: what leads from one to another,
+// and their marks. Gives back where the fingers of either hand stand.
+function drawByNotes(ctx: RenderContext, staff: StaffLayout): DrawnMark[] {
+  drawBetweenNotes(ctx, staff)
+  const tuplets = staff.engraved.flatMap((engraved) => engraved.tuplets)
+  return drawMarks(ctx, staff.marked, tuplets, staff.noteInk)
+}
+
+// The ink of a staff with its notes and what stands by them.
+function staffInk(staff: StaffLayout): Box[] {
+  return inkOf((ctx) => {
+    for (const stave of staff.staves) stave.setContext(ctx).draw()
+    for (const engraved of staff.engraved) drawNotes(ctx, engraved)
+    drawByNotes(ctx, staff)
   })
-  const line = { first, count: widths.length }
-  const tops: number[] = []
-  const tabs: SystemPlan['tabs'] = []
-  let y = 0
-  slots.forEach((slot, index) => {
-    const row = rows[index]
-    if (!row) return
-    y += row.above
-    tops.push(y)
-    y += STAFF_HEIGHT + row.below
-    const tuning = tabTuning(score, slot)
-    if (tuning) {
-      const measures = soundingOf(score, slot)
-      y += bendsRoom(measures.slice(first, first + widths.length))
-      tabs.push({ top: y + TAB_GAP, strings: tuning.length })
-      y += TAB_GAP + (tuning.length - 1) * TAB_LINE_GAP + 2 * SPACE
-    } else {
-      tabs.push(undefined)
-    }
+}
+
+// How far what is over a staff's tablature reaches from its top line, when
+// that is at 0.
+function tabReach({ tab, beside, edges }: StaffLayout): number {
+  if (!tab) return 0
+  const ink = inkOf((ctx) => {
+    for (const voice of tab.voices.flat()) voice.draw(ctx)
+    drawStrings(ctx, tab, beside, edges)
   })
+  return Math.max(0, ...ink.map(({ y }) => -y))
+}
+
+// The room a staff takes over its top line and under its bottom one, given
+// the ink of all that is drawn with it when its top line is at 0.
+function roomOf(staff: StaffLayout, ink: Box[]) {
+  const bottom = BOTTOM_LINE * SPACE
+  const heads = staff.marked.flatMap(({ note }) => note.getYs())
+  const highest = Math.min(...ink.map(({ y }) => y))
+  const lowest = Math.max(...ink.map(({ y, h }) => y + h))
   return {
-    line,
-    first,
-    widths,
-    rows,
-    tops,
-    tabs,
-    height: y + SYSTEM_GAP,
-    warningWidth,
-    held: heldLines(score, rows, line),
+    above: Math.max(STAFF_ROOM - Math.min(0, ...heads), INK_ROOM - highest),
+    below:
+      Math.max(STAFF_ROOM + Math.max(bottom, ...heads), INK_ROOM + lowest) -
+      bottom,
   }
 }
 
-type Drawn = {
-  engraved: EngravedStaff
-  stave: Stave
-  measure: StaffMeasure
+// Where each staff of a system and its rows go, and how tall the system is.
+// The system is laid out with every staff at the top of the page, and the ink
+// of each says what room it takes.
+export function planSystem(
+  score: Score,
+  written: Score,
+  line: Line,
+  widths: number[],
+  warningWidth: number,
+  marks: SystemMarks,
+): SystemPlan {
+  const held = heldLines(score, line)
+  const unplaced = staffSlots(score).map((slot) => {
+    const tuning = tabTuning(score, slot)
+    return { top: 0, tab: tuning && { top: 0, strings: tuning.length } }
+  })
+  const place = { line, widths, staves: unplaced, held }
+  const layout = layOutSystem(score, written, place, marks)
+  const staves: StaffPlace[] = []
+  const rowLines: number[][] = []
+  let y = 0
+  for (const staff of layout.staves) {
+    const { lines, ink } = stackRows(
+      rowsOf(score, layout, staff),
+      staffInk(staff),
+    )
+    const { above, below } = roomOf(staff, ink)
+    // VexFlow draws the lines of a staff at whole units and its notes where
+    // they are, so a staff and its tablature are put at whole ones.
+    const top = Math.ceil(y + above)
+    y = top + BOTTOM_LINE * SPACE + below
+    const tab = staff.tab && {
+      top: Math.ceil(y + Math.max(TAB_GAP, tabReach(staff))),
+      strings: staff.tab.neck.tuning.length,
+    }
+    if (tab) y = tab.top + (tab.strings - 1) * TAB_LINE_GAP + 2 * SPACE
+    staves.push({ top, tab })
+    rowLines.push(lines)
+  }
+  const height = y + SYSTEM_GAP
+  return { line, widths, staves, held, rowLines, height, warningWidth }
 }
 
 // How much wider than they need the notes of a measure are drawn, where the
@@ -217,17 +187,10 @@ const EASE = 1.15
 export function measureWidth(score: Score, index: number, ease = EASE): number {
   const meta = score.measures[index]
   if (!meta) return 0
-  const rows = staffRows([], [], {
-    isTop: false,
-    isLower: false,
-    hasSetup: false,
-    hasNoteNames: false,
-    hasFingerings: false,
-  })
   const voices: Voice[] = []
   const formatter = new Formatter()
   for (const slot of staffSlots(score)) {
-    const engraved = engraveStaff(score, slot, index, rows.text, true)
+    const engraved = engraveStaff(score, slot, index, true)
     const group = [...engraved.noteVoices, ...engraved.textVoices]
     formatter.joinVoices(group)
     voices.push(...group)
@@ -245,18 +208,6 @@ export function measureWidth(score: Score, index: number, ease = EASE): number {
   )
 }
 
-// Each guitar's tuning and capo, over the left end of its staff.
-function drawSetups(ctx: RenderContext, score: Score, plan: SystemPlan): void {
-  staffSlots(score).forEach((slot, k) => {
-    const top = plan.tops[k]
-    const line = plan.rows[k]?.text.setup
-    const text = new Element('TextNote.text')
-    text.setText(setupText(partOf(score, slot)))
-    if (top === undefined || line === undefined || !text.getText()) return
-    text.renderText(ctx, SYSTEM_INDENT, top + line * SPACE)
-  })
-}
-
 // The warning at the end of a line, on every staff.
 function drawWarnings(
   ctx: RenderContext,
@@ -264,14 +215,14 @@ function drawWarnings(
   plan: SystemPlan,
   x: number,
 ): void {
-  const next = plan.first + plan.widths.length
+  const next = plan.line.first + plan.line.count
   const width = plan.warningWidth
   if (width === 0) return
   ctx.openGroup('warning')
   staffSlots(score).forEach((slot, k) => {
-    const y = (plan.tops[k] ?? 0) - STAVE_HEADROOM
+    const { top = 0, tab } = plan.staves[k] ?? {}
+    const y = top - STAVE_HEADROOM
     warningStave(score, slot, next, { x, y, width })?.setContext(ctx).draw()
-    const tab = plan.tabs[k]
     if (!tab) return
     new TabStave(x, tab.top - STAVE_HEADROOM, width, {
       numLines: tab.strings,
@@ -284,9 +235,27 @@ function drawWarnings(
   ctx.closeGroup()
 }
 
-// Draws a system of the score as it is fitted to its line. Where the events
-// of a measure of rests are, and whether a measure is full, is read from the
-// score as it is written.
+// Adds what is written at the events of a drawn staff to where its notes are.
+function addTexts(
+  measures: MeasureGeometry[],
+  { index, engraved }: StaffLayout,
+  fingers: DrawnMark[],
+): void {
+  measures.forEach(({ measure, staves }, offset) => {
+    const own = engraved[offset]
+    const texts = staves[index]?.texts
+    if (!own || !texts) return
+    texts.push(...textsOf(own))
+    for (const { marked, x, y, w, h } of fingers) {
+      if (marked.measure !== measure) continue
+      const { voice, index: event } = marked
+      texts.push({ kind: 'finger', voice, event, box: { x, y, w, h } })
+    }
+  })
+}
+
+// Draws a system of the score as it is fitted to its line, given the score as
+// it is written too.
 export function drawSystem(
   ctx: RenderContext,
   score: Score,
@@ -294,266 +263,28 @@ export function drawSystem(
   marks: SystemMarks,
   written: Score,
 ): SystemGeometry {
-  const slots = staffSlots(score)
-  const geometry: SystemGeometry = { height: plan.height, measures: [] }
-  // For each staff and voice, the events drawn so far with their notes.
-  const played: SungOver[][][] = slots.map(() => [[], []])
-  // The same on each staff's tablature, where it has one.
-  const onTab: OnTab[][][] = slots.map(() => [[], []])
-  // For each measure and staff, the drawn notes of each voice.
-  const notes: StaveNote[][][][] = []
-  // For each staff, its syllables across the system.
-  const sung: Sung[][] = slots.map(() => [])
-  // For each staff, what stands under its notes across the system.
-  const placed: PlacedUnder[][] = slots.map(() => [])
-  // For each staff, its notes and rests across the system, for their marks,
-  // and the tuplets those stand among.
-  const marked: Marked[][] = slots.map(() => [])
-  // The place among a staff's events of each note that has marks.
-  const placeOf = new Map<Marked, { staff: StaffGeometry; event: number }>()
-  const tuplets: StaffTuplet[][] = slots.map(() => [])
-  let x = SYSTEM_INDENT
-  plan.widths.forEach((width, offset) => {
-    const index = plan.first + offset
-    const meta = score.measures[index]
-    if (!meta) return
-    const staves: Stave[] = []
-    const tabStaves: TabStave[] = []
-    const parts: PartStaves[] = []
-    const drawn: Drawn[] = []
-    const formatter = new Formatter()
-    const voices: Voice[] = []
-    slots.forEach((slot, k) => {
-      const measures = measuresOf(score, slot)
-      const measure = measures[index]
-      const row = plan.rows[k]
-      const top = plan.tops[k]
-      if (!measure || !row || top === undefined) return
-      const place = { x, y: top - STAVE_HEADROOM, width }
-      const stave = dressedStave(score, slot, index, place, {
-        isSystemStart: offset === 0,
-        marksLine: k === 0 ? row.text.marks : undefined,
-        measureNumber: k === 0 && offset === 0 ? marks.number : undefined,
-        hasOctaveMarks: marks.octaveMarks,
-      })
-      const part = partOf(score, slot)
-      const engraved = engraveStaff(
-        score,
-        slot,
-        index,
-        row.text,
-        marks.octaveMarks,
-      )
-      const group = [...engraved.noteVoices, ...engraved.textVoices]
-      for (const voice of group) voice.setStave(stave)
-      formatter.joinVoices(group)
-      voices.push(...group)
-      staves.push(stave)
-      drawn.push({ engraved, stave, measure })
-      if (slot.staff === 0) parts.push({ part, staves: [] })
-      parts.at(-1)?.staves.push(stave)
-      const tabPlace = plan.tabs[k]
-      if (tabPlace) {
-        const tab = new TabStave(x, tabPlace.top - STAVE_HEADROOM, width, {
-          numLines: tabPlace.strings,
-          leftBar: offset > 0,
-        })
-        if (offset === 0) tab.addClef('tab')
-        if (!score.measures[index + 1]) tab.setEndBarType(Barline.type.END)
-        for (const voice of engraved.tabVoices) {
-          voice.setStave(tab)
-          formatter.joinVoices([voice])
-          voices.push(voice)
-        }
-        staves.push(tab)
-        tabStaves.push(tab)
-        parts.at(-1)?.staves.push(tab)
-      }
-    })
-    // Clefs, signatures, and first notes stand under one another.
-    Stave.formatBegModifiers(staves)
-    const noteStart = staves[0]?.getNoteStartX() ?? x
-    const noteEnd = Math.min(...staves.map((stave) => stave.getNoteEndX()))
-    formatter.format(voices, noteEnd - noteStart - 2 * NOTE_PADDING)
-    // VexFlow centres a fret on the left edge of the note over it.
-    for (const tab of tabStaves) tab.setNoteStartX(noteStart + HALF_HEAD)
-    for (const stave of staves) {
-      placeTempo(stave)
+  const layout = layOutSystem(score, written, plan, marks)
+  layout.measures.forEach(({ index, parts }, offset) => {
+    for (const stave of parts.flatMap(({ staves }) => staves)) {
       stave.setContext(ctx).draw()
     }
-    const [top] = drawn
-    const signsLine = plan.rows[0]?.text.signs
-    if (top && signsLine !== undefined) {
-      drawSigns(ctx, top.stave, meta, signsLine, noteStart + NOTE_PADDING)
-    }
-    for (const voice of voices) voice.draw(ctx)
-    for (const { engraved } of drawn) {
-      for (const beam of engraved.beams) beam.setContext(ctx).draw()
-      for (const tremolo of engraved.tremolos) tremolo.setContext(ctx).draw()
-      for (const struck of engraved.struck) drawTremolo(ctx, struck)
+    for (const { engraved, tab } of layout.staves) {
+      const notes = engraved[offset]
+      if (notes) drawNotes(ctx, notes)
+      for (const voice of tab?.voices[offset] ?? []) voice.draw(ctx)
     }
     connect(ctx, parts, score, index, offset === 0)
-
-    geometry.measures.push({
-      measure: index,
-      left: x,
-      right: x + width,
-      noteStart,
-      noteEnd,
-      staves: drawn.map(({ engraved, stave, measure }, k) => ({
-        top: stave.getYForLine(0),
-        spacing: stave.getSpacingBetweenLines(),
-        voices: engraved.isMeasureRest
-          ? spreadGeometry(
-              (slots[k] && measuresOf(written, slots[k])[index]) ?? measure,
-              meta,
-              stave,
-            )
-          : engraved.notes.map((notes) => notes.map(eventGeometry)),
-        texts: engraved.texts.map(textGeometry),
-      })),
-    })
-    notes.push(drawn.map(({ engraved }) => engraved.notes))
-    drawn.forEach(({ engraved, stave, measure }, k) => {
-      tuplets[k]?.push(...engraved.tuplets)
-      for (const syllable of engraved.syllables.flat(2)) {
-        sung[k]?.push({ ...syllable, stave })
-      }
-      for (const under of engraved.under) {
-        const note = engraved.notes[under.voice]?.[under.event]
-        if (note) placed[k]?.push({ under, x: eventGeometry(note).x })
-      }
-      const slot = slots[k]
-      const voices = voicesIn(measure)
-      measure.voices.forEach((voice, v) => {
-        const held = voice.events.findIndex(({ fermata }) => fermata)
-        voice.events.forEach((event, e) => {
-          const syllables = engraved.syllables[v]?.[e] ?? []
-          const note = engraved.notes[v]?.[e]
-          played[k]?.[v]?.push({
-            event,
-            note,
-            stave,
-            syllables,
-            measure: index,
-            index: e,
-          })
-          const heard = slot && soundingOf(score, slot)[index]
-          onTab[k]?.[v]?.push({
-            event: heard?.voices[v]?.events[e] ?? event,
-            note: engraved.tabNotes[v]?.[e],
-          })
-          // A measure drawn as one rest shows the fermata of its rests there,
-          // once.
-          const shown = note ?? (e === held ? engraved.measureRest : undefined)
-          if (!shown || !slot) return
-          const { instrument } = partOf(score, slot)
-          const { staff } = slot
-          const one: Marked = {
-            event,
-            note: shown,
-            stave,
-            instrument,
-            staff,
-            voice: v,
-            voices,
-          }
-          marked[k]?.push(one)
-          const drawnStaff = geometry.measures.at(-1)?.staves[k]
-          if (drawnStaff) placeOf.set(one, { staff: drawnStaff, event: e })
-        })
-      })
-    })
-    x += width
   })
-  drawWarnings(ctx, score, plan, x)
-  for (const line of sung) {
-    drawHyphens(ctx, line)
-    drawVerseNumbers(ctx, line)
+  for (const staff of layout.staves) {
+    const { index, tab, beside, edges } = staff
+    const fingers = drawByNotes(ctx, staff)
+    rowsOf(score, layout, staff).forEach((row, at) => {
+      row.draw(ctx, plan.rowLines[index]?.[at] ?? 0)
+    })
+    if (tab) drawStrings(ctx, tab, beside, edges)
+    addTexts(layout.geometry, staff, fingers)
   }
-  played.forEach((voices, k) => {
-    const rows = plan.rows[k]
-    if (!rows) return
-    voices.forEach((events, v) => {
-      const held = plan.held[k]?.[v] ?? []
-      drawExtenders(ctx, events, held, (verse) => lyricLine(rows.text, verse))
-    })
-  })
-  placed.forEach((notes, k) => {
-    const rows = plan.rows[k]
-    const top = plan.tops[k]
-    if (rows && top !== undefined) drawLearnerRows(ctx, notes, rows, top)
-  })
-  if (plan.first === 0) drawSetups(ctx, score, plan)
-  drawSpans(ctx, score, plan.rows, geometry)
-  drawOctaveLines(ctx, score, plan.rows, geometry)
-  // The events of a voice beside the system, for what comes in from the one
-  // before it and goes out to the one after it.
-  const besideOf = (k: number, v: number) => {
-    const measures = slots[k] ? soundingOf(score, slots[k]) : []
-    const events = played[k]?.[v] ?? []
-    const eventsIn = (measure: number) =>
-      measures[measure]?.voices[v]?.events ?? []
-    const after = plan.first + plan.widths.length
-    return {
-      // Only a voice that starts and ends with the system goes on past it.
-      before:
-        events[0]?.measure === plan.first
-          ? eventsIn(plan.first - 1).at(-1)
-          : undefined,
-      after:
-        events.at(-1)?.measure === after - 1 ? eventsIn(after)[0] : undefined,
-    }
-  }
-  const slurs = played.map((voices, k) =>
-    voices.flatMap((events, v) => {
-      const { before } = besideOf(k, v)
-      const leadsIn = before?.notes.some(({ legato }) => legato) ?? false
-      return [
-        ...drawSlurs(ctx, events),
-        ...drawLegatoSlurs(ctx, events, leadsIn),
-      ]
-    }),
-  )
-  const [firstMeasure, lastMeasure] = [
-    geometry.measures[0],
-    geometry.measures.at(-1),
-  ]
-  if (firstMeasure && lastMeasure) {
-    const edges = { left: firstMeasure.noteStart, right: lastMeasure.noteEnd }
-    played.forEach((voices, k) => {
-      const slot = slots[k]
-      const part = slot && partOf(score, slot)
-      const neck = part && neckOf(part)
-      const tuning = slot && tabTuning(score, slot)
-      voices.forEach((events, v) => {
-        const beside = besideOf(k, v)
-        drawGlissandos(ctx, events, edges, beside.before?.glissando)
-        if (neck) drawSlides(ctx, events, beside, neck, edges)
-        if (!tuning) return
-        const frets = onTab[k]?.[v] ?? []
-        const shown = { tuning, capo: part?.capo ?? 0 }
-        drawAlongStrings(ctx, frets, beside, shown, edges)
-      })
-    })
-  }
-  const ties = score.parts.map((part, partIndex) => {
-    const own = notes.map((staves) =>
-      staves.filter((_, k) => slots[k]?.part === partIndex),
-    )
-    return drawTies(ctx, part, plan.first, own)
-  })
-  slots.forEach(({ part }, k) => {
-    const curves = [...(slurs[k] ?? []), ...(ties[part] ?? [])]
-    const fingers = drawMarks(ctx, marked[k] ?? [], tuplets[k] ?? [], curves)
-    for (const { marked: one, x, y, w, h } of fingers) {
-      const place = placeOf.get(one)
-      if (!place) continue
-      const { staff, event } = place
-      const box = { x, y, w, h }
-      staff.texts.push({ kind: 'finger', voice: one.voice, event, box })
-    }
-    drawBreaks(ctx, marked[k] ?? [])
-  })
-  return geometry
+  for (const { tie } of layout.tiesAcross) tie.setContext(ctx).draw()
+  drawWarnings(ctx, score, plan, layout.measures.at(-1)?.right ?? 0)
+  return { height: plan.height, measures: layout.geometry }
 }

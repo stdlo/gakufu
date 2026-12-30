@@ -4,7 +4,6 @@ import { legatoSlurs, type Event, type Part } from '@gakufu/core'
 import {
   Curve,
   StaveTie,
-  type BoundingBox,
   type CurveOptions,
   type RenderContext,
   type StaveNote,
@@ -40,13 +39,13 @@ function riseOver(notes: StaveNote[]): number {
 }
 
 // A slur lies along the heads when all its stems go one way, and over the
-// notes when they are mixed. Gives back where it runs, as boxes along it.
+// notes when they are mixed.
 function drawSlur(
   ctx: RenderContext,
   from: StaveNote | undefined,
   to: StaveNote | undefined,
   under: StaveNote[],
-): BoundingBox[] {
+): void {
   const directions = new Set(under.map((note) => note.getStemDirection()))
   const rise = riseOver(under)
   const options: CurveOptions =
@@ -60,18 +59,14 @@ function drawSlur(
           ],
         }
       : {}
-  const curve = new Curve(from, to, options).setContext(ctx)
   ctx.openGroup('slur')
-  curve.draw()
+  new Curve(from, to, options).setContext(ctx).draw()
   ctx.closeGroup()
-  return curve.getRouteParts()
 }
 
 // The slurs along one voice of one staff, across the system's measures. One
-// that leaves or enters the system is drawn to its edge. Gives back where
-// they run.
-export function drawSlurs(ctx: RenderContext, played: Played[]): BoundingBox[] {
-  const parts: BoundingBox[] = []
+// that leaves or enters the system is drawn to its edge.
+export function drawSlurs(ctx: RenderContext, played: Played[]): void {
   let from: StaveNote | undefined
   // The notes since the slur started, or since the system did.
   let under: StaveNote[] = []
@@ -79,7 +74,7 @@ export function drawSlurs(ctx: RenderContext, played: Played[]): BoundingBox[] {
     if (!note) continue
     if (event.notes.length > 0) under.push(note)
     if (event.slurEnd) {
-      parts.push(...drawSlur(ctx, from, note, under))
+      drawSlur(ctx, from, note, under)
       from = undefined
     }
     if (event.slurStart) {
@@ -87,41 +82,42 @@ export function drawSlurs(ctx: RenderContext, played: Played[]): BoundingBox[] {
       under = [note]
     }
   }
-  if (from) parts.push(...drawSlur(ctx, from, undefined, under))
-  return parts
+  if (from) drawSlur(ctx, from, undefined, under)
 }
 
 // The slurs over a guitar's hammer-ons, pull-offs, and slides along one voice
 // of one staff, as classical print has them: one over each group of notes that
 // lead from one to the next. `leadsIn` says that the note before the system
-// leads into it. Gives back where they run.
+// leads into it.
 export function drawLegatoSlurs(
   ctx: RenderContext,
   played: Played[],
   leadsIn: boolean,
-): BoundingBox[] {
+): void {
   const events = played.map(({ event }) => event)
-  return legatoSlurs(events, leadsIn).flatMap(({ from, to }) => {
+  for (const { from, to } of legatoSlurs(events, leadsIn)) {
     const under = played
       .slice(Math.max(0, from), to + 1)
       .flatMap(({ note }) => note ?? [])
-    return under.length > 0
-      ? drawSlur(ctx, played[from]?.note, played[to]?.note, under)
-      : []
-  })
+    if (under.length === 0) continue
+    drawSlur(ctx, played[from]?.note, played[to]?.note, under)
+  }
 }
+
+// A tie as it is drawn on a system, and the staves of its part it starts
+// and ends on there.
+export type StaffTie = { tie: StaveTie; from: number; to: number }
 
 // The ties of one part across a system that starts at measure `first`.
 // `notes` holds the drawn notes of each of its measures: each staff, each
 // voice, each event. A tie that leaves or enters the system is drawn to its
-// edge. Gives back where they run.
-export function drawTies(
-  ctx: RenderContext,
+// edge.
+export function tiesOn(
   part: Part,
   first: number,
   notes: StaveNote[][][][],
-): BoundingBox[] {
-  const parts: BoundingBox[] = []
+): StaffTie[] {
+  const ties: StaffTie[] = []
   // The drawn note at a place, and which of its heads the place is.
   const headAt = (offset: number, place: NotePlace | undefined) => {
     if (!place) return undefined
@@ -130,23 +126,23 @@ export function drawTies(
     const written =
       part.staves[staff]?.measures[first + offset]?.voices[voice]?.events[event]
     if (!note || !written) return undefined
-    return { note, head: headIndexes(written)[place.note] ?? 0 }
+    return { note, staff, head: headIndexes(written)[place.note] ?? 0 }
   }
   for (let offset = -1; offset < notes.length; offset += 1) {
     for (const { from, to } of tiesFrom(part, first + offset)) {
       const start = headAt(offset, from)
       const end = headAt(offset + (to?.isInNext ? 1 : 0), to)
       const leaves = start && !end && offset === notes.length - 1
-      if (!end && !leaves) continue
+      const [left, right] = [start ?? end, end ?? start]
+      if (!left || !right || (!end && !leaves)) continue
       const tie = new StaveTie({
         firstNote: start?.note ?? null,
         lastNote: end?.note ?? null,
-        firstIndexes: [start?.head ?? end?.head ?? 0],
-        lastIndexes: [end?.head ?? start?.head ?? 0],
-      }).setContext(ctx)
-      tie.draw()
-      parts.push(...tie.getRouteParts())
+        firstIndexes: [left.head],
+        lastIndexes: [right.head],
+      })
+      ties.push({ tie, from: left.staff, to: right.staff })
     }
   }
-  return parts
+  return ties
 }

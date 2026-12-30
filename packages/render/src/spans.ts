@@ -13,12 +13,7 @@ import {
   voiceTicks,
 } from '@gakufu/core'
 import type { RenderContext } from 'vexflow/bravura'
-import type {
-  EventGeometry,
-  MeasureGeometry,
-  SystemGeometry,
-} from './geometry.ts'
-import type { StaffRows } from './rows.ts'
+import type { EventGeometry, MeasureGeometry } from './geometry.ts'
 import { SPACE } from './space.ts'
 import { measuresOf, partOf, staffSlots, type StaffSlot } from './staff.ts'
 
@@ -30,7 +25,6 @@ const HAIRPIN_CONTINUED = 0.5 * SPACE
 // A hairpin keeps this far from the dynamic it leads from and the note it
 // leads to.
 const HAIRPIN_GAP = 0.5 * SPACE
-const DYNAMIC_LETTER = 1.4 * SPACE
 // The pedal line's hooks, and half the width of the notch where the foot
 // lifts and goes down again.
 const PEDAL_HOOK = SPACE
@@ -181,11 +175,11 @@ function placedIn(
   score: Score,
   slot: StaffSlot,
   k: number,
-  geometry: SystemGeometry,
+  measures: MeasureGeometry[],
 ): Placed[][] {
-  const measures = measuresOf(score, slot)
+  const written = measuresOf(score, slot)
   const starts = [0]
-  for (const [index, { measure }] of geometry.measures.entries()) {
+  for (const [index, { measure }] of measures.entries()) {
     const voices = staffSlots(score).flatMap(
       (one) => measuresOf(score, one)[measure]?.voices ?? [],
     )
@@ -193,13 +187,11 @@ function placedIn(
     starts.push((starts[index] ?? 0) + longest)
   }
   return Array.from({ length: MAX_VOICES }, (_, voice) =>
-    geometry.measures.flatMap((measure, index) => {
-      const written = measures[measure.measure]?.voices[voice] ?? { events: [] }
+    measures.flatMap((measure, index) => {
+      const own = written[measure.measure]?.voices[voice] ?? { events: [] }
       const drawn = measure.staves[k]?.voices[voice] ?? []
-      const ticks = eventStarts(written).map(
-        (tick) => (starts[index] ?? 0) + tick,
-      )
-      return written.events.flatMap((event, e) => {
+      const ticks = eventStarts(own).map((tick) => (starts[index] ?? 0) + tick)
+      return own.events.flatMap((event, e) => {
         const at = drawn[e]
         const [start = 0, end = 0] = ticks.slice(e, e + 2)
         return at ? [{ event, at, measure, start, end }] : []
@@ -239,27 +231,14 @@ function stroke(ctx: RenderContext, group: string, lines: number[][]): void {
 
 type OpenHairpin = { kind: Hairpin; from: number; hasEntered: boolean }
 
-// Where the letters of a dynamic are, from their left to their right.
-type Letters = { left: number; right: number }
-
-function lettersOf({ event, at }: Placed): Letters | undefined {
-  const { dynamic } = event
-  return (
-    dynamic && {
-      left: at.left,
-      right: at.left + dynamic.length * DYNAMIC_LETTER,
-    }
-  )
-}
-
 // The hairpins of one voice, with their middle at `y`. A dynamic of the staff
 // that stands inside one parts it: it leads to the dynamic, and goes on from
 // it as another. A hairpin whose last note has a dynamic has got there, and
 // ends at it.
-function drawHairpins(
+function drawVoiceHairpins(
   ctx: RenderContext,
   placed: Placed[],
-  dynamics: Letters[],
+  dynamics: { left: number; right: number }[],
   entering: Hairpin | undefined,
   y: number,
 ): void {
@@ -301,7 +280,7 @@ function drawHairpins(
   }
   placed.forEach((one, index) => {
     const { event, at } = one
-    const letters = lettersOf(one)
+    const { letters } = at
     if (event.hairpinStart) {
       // A hairpin that leads from a dynamic starts after its letters.
       open = {
@@ -392,58 +371,48 @@ function drawPedal(
   })
 }
 
-// Draws the hairpins and pedal lines of every staff of a system.
-export function drawSpans(
+// Draws the hairpins of the staff that is `k` from the top of a system, with
+// their middle at `y`.
+export function drawHairpins(
   ctx: RenderContext,
   score: Score,
-  rows: (StaffRows | undefined)[],
-  geometry: SystemGeometry,
+  k: number,
+  measures: MeasureGeometry[],
+  y: number,
 ): void {
-  const start = geometry.measures[0]
-  const last = geometry.measures.at(-1)
+  const slot = staffSlots(score)[k]
+  const [start] = measures
+  if (!slot || !start) return
+  const voices = placedIn(score, slot, k, measures)
+  const dynamics = voices.flat().flatMap(({ at }) => at.letters ?? [])
+  voices.forEach((placed, voice) => {
+    const entering = runningInto(score, slot, voice, start.measure, HAIRPIN)
+    drawVoiceHairpins(ctx, placed, dynamics, entering, y)
+  })
+}
+
+// Draws the pedal line of a part of a system at `y`, whichever of the part's
+// staves has its marks.
+export function drawPedals(
+  ctx: RenderContext,
+  score: Score,
+  part: number,
+  measures: MeasureGeometry[],
+  y: number,
+): void {
+  const start = measures[0]
+  const last = measures.at(-1)
   if (!start || !last) return
-  const first = start.measure
-  const slots = staffSlots(score)
-  const lineY = (k: number, line: number) => {
-    const staff = start.staves[k]
-    return staff ? staff.top + line * staff.spacing : 0
-  }
-  const staves = slots.map((slot, k) => placedIn(score, slot, k, geometry))
-  slots.forEach((slot, k) => {
-    const text = rows[k]?.text
-    const voices = staves[k]
-    if (!text || !voices) return
-    const dynamics = voices.flat().flatMap((one) => lettersOf(one) ?? [])
-    voices.forEach((placed, voice) => {
-      drawHairpins(
-        ctx,
-        placed,
-        dynamics,
-        runningInto(score, slot, voice, first, HAIRPIN),
-        lineY(k, text.dynamics) - SPACE / 2,
-      )
-    })
-  })
-  score.parts.forEach((_, part) => {
-    const pedals = slots.flatMap((slot, k) =>
-      slot.part === part
-        ? (staves[k] ?? []).flatMap((placed, voice) =>
-            pedalsOf(
-              placed,
-              runningInto(score, slot, voice, first, PEDAL) === true,
-            ),
-          )
-        : [],
-    )
-    // The line is under the part's lowest staff, whichever has the marks.
-    const lowest = slots.findLastIndex((slot) => slot.part === part)
-    const line = rows[lowest]?.text.pedal
-    if (line === undefined) return
-    drawPedal(
-      ctx,
-      asOnePedal(pedals),
-      { from: start.noteStart, to: last.noteEnd },
-      lineY(lowest, line),
-    )
-  })
+  const pedals = staffSlots(score).flatMap((slot, k) =>
+    slot.part === part
+      ? placedIn(score, slot, k, measures).flatMap((placed, voice) =>
+          pedalsOf(
+            placed,
+            runningInto(score, slot, voice, start.measure, PEDAL) === true,
+          ),
+        )
+      : [],
+  )
+  const edges = { from: start.noteStart, to: last.noteEnd }
+  drawPedal(ctx, asOnePedal(pedals), edges, y)
 }

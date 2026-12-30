@@ -1,7 +1,28 @@
 // Text over or under a note, with its room kept where it is drawn.
 
-import { Note, TextNote, type NoteMetrics } from 'vexflow/bravura'
+import {
+  Note,
+  TextNote,
+  type NoteMetrics,
+  type RenderContext,
+  type TextDynamics,
+} from 'vexflow/bravura'
 import type { Box } from './clearance.ts'
+
+// VexFlow draws a text note three lines above the line it is given.
+const LINE_OFFSET = 3
+
+// Draws the text of a note on a line of its staff.
+export function drawTextOn(
+  ctx: RenderContext,
+  note: TextNote | TextDynamics,
+  line: number,
+): void {
+  note
+    .setLine(line + LINE_OFFSET)
+    .setContext(ctx)
+    .drawWithStyle()
+}
 
 // The least room between the texts of two notes on one row, about a space
 // between words at their size.
@@ -40,14 +61,17 @@ export class SpacedText extends TextNote {
   }
 
   // Where the text is drawn, once it is. The box VexFlow gives a text that has
-  // no anchor starts at the corner of the page.
+  // no anchor starts at the corner of the page. A centred text starts half the
+  // note's width before the middle of the note's place in its beat, and that
+  // width has the signs beside the beat's heads in it, which the text itself
+  // has not.
   drawnBox(): Box {
     const ink = this.getBoundingBox()
     const isCentred = this.justification === TextNote.Justification.CENTER
     const beat = this.checkTickContext().getMetrics().glyphPx / 2
     return {
       x: this.getAbsoluteX() + beat - (isCentred ? this.getWidth() / 2 : 0),
-      y: this.checkStave().getYForLine(this.line - 3) + ink.getY(),
+      y: this.checkStave().getYForLine(this.line - LINE_OFFSET) + ink.getY(),
       w: ink.getW(),
       h: ink.getH(),
     }

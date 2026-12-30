@@ -3,7 +3,7 @@
 // where the string is bent before it is plucked, and one back down where it
 // is released.
 
-import type { Bend, BentBy, StaffMeasure } from '@gakufu/core'
+import type { Bend, BentBy } from '@gakufu/core'
 import {
   Bend as BendSign,
   type BendPhrase,
@@ -25,8 +25,6 @@ const AMOUNTS: Record<BentBy, string> = {
 // The room an arrow up and its words take over what is highest under them, in
 // spaces.
 export const BEND_HEIGHT = 2.4
-// How much more than the room over every tablature a bend needs there.
-const ROOM_OVER_TAB = SPACE
 const LINE_WIDTH = 1
 
 // Drawn as dark as the staff, where VexFlow's own is gray.
@@ -61,14 +59,4 @@ export function addBend(
     : { type: BendSign.UP, text }
   const back = bend.released ? [{ type: BendSign.DOWN, text: '' }] : []
   drawn.addModifier(new Arrow([up, ...back]), place)
-}
-
-// The room the bends of a staff's notes need over its tablature.
-export function bendsRoom(measures: StaffMeasure[]): number {
-  const hasBend = measures.some(({ voices }) =>
-    voices.some(({ events }) =>
-      events.some(({ notes }) => notes.some(({ bend }) => bend)),
-    ),
-  )
-  return hasBend ? ROOM_OVER_TAB : 0
 }

@@ -3,7 +3,6 @@
 
 import type { Fingering, Hole } from '@gakufu/theory'
 import { Element, type RenderContext } from 'vexflow/bravura'
-import { NAME_STEP, type StaffRows } from './rows.ts'
 import { SPACE } from './space.ts'
 import type { UnderNote } from './underNotes.ts'
 
@@ -25,6 +24,8 @@ const SMALLEST = 0.7
 const GAP = 2
 
 const NAME_SIZE = 10
+// From one name of a chord's notes to the next.
+const NAME_STEP = 1.4 * SPACE
 
 function nameElement(name: string): Element {
   const text = new Element('TextNote.text')
@@ -44,19 +45,22 @@ export function widthUnder({ names, fingering }: UnderNote): number {
 // What stands under a drawn note, and the x of the middle of its head.
 export type PlacedUnder = { under: UnderNote; x: number }
 
-function drawNames(
+// Draws the names of the notes of one staff across a system, those of a chord
+// one under another, with the first on the line at `y`.
+export function drawNames(
   ctx: RenderContext,
-  { under, x }: PlacedUnder,
+  placed: PlacedUnder[],
   y: number,
 ): void {
-  if (under.names.length === 0) return
-  ctx.openGroup('note-name')
-  under.names.forEach((name, line) => {
-    const text = nameElement(name)
-    const left = x - text.getWidth() / 2
-    text.renderText(ctx, left, y + line * NAME_STEP * SPACE)
-  })
-  ctx.closeGroup()
+  for (const { under, x } of placed) {
+    if (under.names.length === 0) continue
+    ctx.openGroup('note-name')
+    under.names.forEach((name, line) => {
+      const text = nameElement(name)
+      text.renderText(ctx, x - text.getWidth() / 2, y + line * NAME_STEP)
+    })
+    ctx.closeGroup()
+  }
 }
 
 type Circle = { x: number; y: number; radius: number }
@@ -123,20 +127,15 @@ function diagramSize(places: number[]): number {
   return Math.min(1, Math.max(SMALLEST, (closest - GAP) / WIDTH))
 }
 
-// Draws the rows of one staff across a system. `top` is the y of the
-// staff's top line.
-export function drawLearnerRows(
+// Draws the recorder fingerings of the notes of one staff across a system,
+// from `y` down.
+export function drawFingerings(
   ctx: RenderContext,
   placed: PlacedUnder[],
-  rows: StaffRows,
-  top: number,
+  y: number,
 ): void {
-  const namesY = top + rows.text.noteNames * SPACE
-  for (const place of placed) drawNames(ctx, place, namesY)
   const fingered = placed.filter(({ under }) => under.fingering)
-  if (fingered.length === 0) return
   const size = diagramSize(fingered.map(({ x }) => x))
-  const y = top + rows.text.fingerings * SPACE
   ctx.save()
   ctx.setLineWidth(0.7)
   for (const { under, x } of fingered) {

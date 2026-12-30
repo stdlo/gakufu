@@ -3,15 +3,11 @@
 
 import { justify, type Line } from './breakLines.ts'
 import type { SystemGeometry } from './geometry.ts'
+import { SYSTEM_INDENT, type SystemMarks } from './layOut.ts'
 import { heldLinesKey } from './lyrics.ts'
 import { sameInputs, type Measures } from './measures.ts'
+import { heldLines, planSystem, type SystemPlan } from './system.ts'
 import { leadingOut } from './tabMarks.ts'
-import {
-  heldLines,
-  planSystem,
-  SYSTEM_INDENT,
-  type SystemPlan,
-} from './system.ts'
 
 // How the score is drawn, as the user has set it.
 export type Look = {
@@ -27,14 +23,12 @@ export type System = {
   plan: SystemPlan
   // How tall it is on the page, in CSS pixels.
   height: number
-  // The number printed at its start, if one is.
-  number: number | undefined
-  // What decides the plan, but for the lines after held syllables: its
-  // measures and the hairpins and pedals that run into them. The plan is
-  // kept while this is the same.
-  plannedFrom: unknown[]
-  // What decides the drawing, and what the drawing on screen was made
-  // from: the system is redrawn when the two differ.
+  // What is drawn on it besides the music.
+  marks: SystemMarks
+  // What decides the plan and the drawing, and what the drawing on screen
+  // was made from. The room a system has is measured from its drawing, so
+  // whatever changes one changes the other: the plan is kept while this is
+  // the same, and the system is redrawn when the two differ.
   inputs: unknown[]
   drawnFrom: unknown[] | undefined
   geometry: SystemGeometry | undefined
@@ -107,30 +101,40 @@ export function fits(
   return sum <= lineWidth(shape) - margins
 }
 
-// What decides the plan of the system of a line, but for the lines after
-// held syllables.
-function plannedFrom(measures: Measures, line: Line, shape: Shape): unknown[] {
+function marksOf(
+  measures: Measures,
+  { first }: Line,
+  { look }: Shape,
+): SystemMarks {
+  const isPickup = measures.score.measures[first]?.pickup
+  const hasNumber = look.measureNumbers && first > 0 && !isPickup
+  return {
+    number: hasNumber ? measures.number(first) : undefined,
+    octaveMarks: look.octaveMarks,
+  }
+}
+
+// What decides the plan of the system of a line, and its drawing.
+function inputsOf(measures: Measures, line: Line, shape: Shape): unknown[] {
   const end = line.first + line.count
+  const { number, octaveMarks } = marksOf(measures, line, shape)
   const inputs: unknown[] = [
     shape.width,
     shape.look.scale,
+    number,
+    octaveMarks,
     line.first,
     line.count,
     end === measures.count,
     measures.warningWidth(end),
     measures.runningInto(line.first),
+    heldLinesKey(heldLines(measures.drawnTo(end), line)),
+    leadingOut(measures.score, end),
   ]
   for (let index = line.first; index < end; index += 1) {
     inputs.push(...measures.inputsOf(index))
   }
   return inputs
-}
-
-// The plan of the system that was on a line before, with the syllables now
-// held on the line.
-function keptPlan(measures: Measures, line: Line, old: System): SystemPlan {
-  const score = measures.drawnTo(line.first + line.count)
-  return { ...old.plan, held: heldLines(score, old.plan.rows, line) }
 }
 
 // The plan of the system of a line, from its measures.
@@ -141,16 +145,19 @@ function newPlan(measures: Measures, line: Line, shape: Shape): SystemPlan {
   for (let index = line.first; index < end; index += 1) {
     own.push(measures.widthOf(index))
   }
+  const widths = justify(
+    own,
+    lineWidth(shape) - warning,
+    measures.startWidth(line.first),
+    end === measures.count,
+  )
   return planSystem(
     measures.drawnTo(end),
-    line.first,
-    justify(
-      own,
-      lineWidth(shape) - warning,
-      measures.startWidth(line.first),
-      end === measures.count,
-    ),
+    measures.score,
+    line,
+    widths,
     warning,
+    marksOf(measures, line, shape),
   )
 }
 
@@ -158,35 +165,23 @@ function newPlan(measures: Measures, line: Line, shape: Shape): SystemPlan {
 // there before, with its drawing, or on a new one.
 function withPlan(
   measures: Measures,
-  { look }: Shape,
+  shape: Shape,
   plan: SystemPlan,
-  plannedFrom: unknown[],
+  inputs: unknown[],
   old: System | undefined,
   element: HTMLDivElement,
 ): System {
-  const { first, count } = plan.line
-  const isPickup = measures.score.measures[first]?.pickup
-  const number =
-    look.measureNumbers && first > 0 && !isPickup
-      ? measures.number(first)
-      : undefined
+  const { line } = plan
   return {
     element,
     plan,
-    height: plan.height * look.scale,
-    number,
-    plannedFrom,
-    inputs: [
-      number,
-      heldLinesKey(plan.held),
-      leadingOut(measures.score, first + count),
-      look.octaveMarks,
-      ...plannedFrom,
-    ],
+    height: plan.height * shape.look.scale,
+    marks: marksOf(measures, line, shape),
+    inputs,
     drawnFrom: old?.drawnFrom,
     geometry: old?.geometry,
     near: old?.near,
-    isLast: first + count === measures.count,
+    isLast: line.first + line.count === measures.count,
     isChecked: true,
   }
 }
@@ -200,10 +195,9 @@ export function keptSystem(
   shape: Shape,
   old: System,
 ): System | undefined {
-  const key = plannedFrom(measures, line, shape)
-  if (!sameInputs(old.plannedFrom, key)) return undefined
-  const plan = keptPlan(measures, line, old)
-  return withPlan(measures, shape, plan, key, old, old.element)
+  const inputs = inputsOf(measures, line, shape)
+  if (!sameInputs(old.inputs, inputs)) return undefined
+  return withPlan(measures, shape, old.plan, inputs, old, old.element)
 }
 
 // The system of a line: that of the system that was there before, with
@@ -216,12 +210,12 @@ export function systemFor(
   old: System | undefined,
   element: HTMLDivElement,
 ): System {
-  const key = plannedFrom(measures, line, shape)
-  // Planning reads every note of the system, so the plan of a system
-  // that an edit left alone is kept, however long the score is.
+  const inputs = inputsOf(measures, line, shape)
+  // Planning lays the whole system out, so the plan of a system that an edit
+  // left alone is kept, however long the score is.
   const plan =
-    old && sameInputs(old.plannedFrom, key)
-      ? keptPlan(measures, line, old)
+    old && sameInputs(old.inputs, inputs)
+      ? old.plan
       : newPlan(measures, line, shape)
-  return withPlan(measures, shape, plan, key, old, element)
+  return withPlan(measures, shape, plan, inputs, old, element)
 }

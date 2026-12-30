@@ -382,12 +382,11 @@ export class Column {
     renderer.resize(width, system.height)
     const context = renderer.getContext()
     context.scale(scale, scale)
-    const marks = { number: system.number, octaveMarks: look.octaveMarks }
     system.geometry = drawSystem(
       context,
       measures.drawnTo(endOf(system)),
       system.plan,
-      marks,
+      system.marks,
       measures.score,
     )
     system.drawnFrom = system.inputs

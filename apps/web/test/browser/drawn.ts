@@ -277,6 +277,8 @@ export function drawnVoices(notes: DrawnNote[]): DrawnNote[][] {
   return voices
 }
 
+export type Box = { left: number; top: number; right: number; bottom: number }
+
 // One character, text, line, or box of a drawing, and the kinds of the
 // groups it is in, outermost first. Several music characters drawn as one
 // text are one mark.
@@ -295,8 +297,12 @@ export type Mark = {
   isOutline: boolean
   // The lengths of a dashed line's dashes and gaps, as the page has them.
   dashes: string
-  // The box around all of it as it is drawn.
-  box: { left: number; top: number; right: number; bottom: number }
+  // The box around all of it as it is drawn, which for a text is as tall as
+  // its font.
+  box: Box
+  // The boxes of its ink: one around a text or a box, and for a line or a
+  // curve one around each short piece of it.
+  ink: Box[]
   // Where the last letter of a text ends on its line. The box of slanted
   // letters does not say: Firefox makes it as wide as their ink, which
   // leans past the end.
@@ -305,6 +311,62 @@ export type Mark = {
 
 // Runs in the page, so it can use nothing from outside itself.
 export function readMarks(svg: Element): Mark[] {
+  const PIECE = 6
+  const letters = document.createElement('canvas').getContext('2d')
+  const around = (points: DOMPoint[], by = 0): Box => {
+    const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)]
+    return {
+      left: Math.min(...xs) - by,
+      top: Math.min(...ys) - by,
+      right: Math.max(...xs) + by,
+      bottom: Math.max(...ys) + by,
+    }
+  }
+  const inkOfText = (text: SVGTextElement): Box[] => {
+    if (!letters) return []
+    const { fontStyle, fontWeight, fontSize, fontFamily } =
+      getComputedStyle(text)
+    letters.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`
+    const ink = letters.measureText(text.textContent)
+    const x = Number(text.getAttribute('x'))
+    const y = Number(text.getAttribute('y'))
+    // An arpeggio's sign is a text turned on its side.
+    const turn = new DOMMatrix(
+      getComputedStyle(text.closest('[transform]') ?? text).transform,
+    )
+    const corners = [
+      new DOMPoint(
+        x - ink.actualBoundingBoxLeft,
+        y - ink.actualBoundingBoxAscent,
+      ),
+      new DOMPoint(
+        x + ink.actualBoundingBoxRight,
+        y + ink.actualBoundingBoxDescent,
+      ),
+    ]
+    return [around(corners.map((corner) => corner.matrixTransform(turn)))]
+  }
+  const inkOfPath = (path: SVGPathElement): Box[] => {
+    const isLine = path.getAttribute('stroke') !== 'none'
+    const by = isLine ? Number(path.getAttribute('stroke-width') ?? 1) / 2 : 0
+    // Each stroke of the pen on its own, for nothing is drawn between two.
+    const strokes = (path.getAttribute('d') ?? '').match(/M[^M]*/g) ?? []
+    return strokes.flatMap((stroke) => {
+      const drawn = document.createElementNS(path.namespaceURI, 'path')
+      if (!(drawn instanceof SVGPathElement)) return []
+      drawn.setAttribute('d', stroke)
+      const length = drawn.getTotalLength()
+      const pieces = Math.ceil(length / PIECE)
+      return Array.from({ length: pieces }, (_, index) =>
+        around(
+          [index, index + 1].map((end) =>
+            drawn.getPointAtLength((length * end) / pieces),
+          ),
+          by,
+        ),
+      )
+    })
+  }
   return [...svg.querySelectorAll('text, rect, path')]
     .filter((element) => element.getAttribute('opacity') !== '0')
     .map((element) => {
@@ -317,6 +379,12 @@ export function readMarks(svg: Element): Mark[] {
       }
       const number = (name: string) => Number(element.getAttribute(name))
       const drawn = (element as SVGGraphicsElement).getBBox()
+      const box = {
+        left: drawn.x,
+        top: drawn.y,
+        right: drawn.x + drawn.width,
+        bottom: drawn.y + drawn.height,
+      }
       const path = (
         element.getAttribute('d')?.match(/-?\d+(\.\d+)?/g) ?? []
       ).map(Number)
@@ -336,12 +404,13 @@ export function readMarks(svg: Element): Mark[] {
         path,
         isOutline: element.getAttribute('fill') === 'none',
         dashes: element.getAttribute('stroke-dasharray') ?? '',
-        box: {
-          left: drawn.x,
-          top: drawn.y,
-          right: drawn.x + drawn.width,
-          bottom: drawn.y + drawn.height,
-        },
+        box,
+        ink:
+          element instanceof SVGTextElement
+            ? inkOfText(element)
+            : element instanceof SVGPathElement
+              ? inkOfPath(element)
+              : [box],
         textEnd:
           element instanceof SVGTextElement
             ? number('x') + element.getComputedTextLength()

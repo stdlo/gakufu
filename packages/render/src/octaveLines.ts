@@ -7,34 +7,22 @@ import {
   isEarlier,
   OCTAVES_ABOVE_WRITTEN,
   octaveLineSide,
-  type Event,
   type OctaveLine,
   type Score,
-  type StaffMeasure,
   type StaffTime,
 } from '@gakufu/core'
 import { Element, type RenderContext } from 'vexflow/bravura'
-import { accidentalsOf } from './accidentals.ts'
-import type {
-  EventGeometry,
-  MeasureGeometry,
-  SystemGeometry,
-} from './geometry.ts'
-import { curvesReach, marksReach, tupletsReach } from './markRoom.ts'
-import {
-  OCTAVE_LINE_HOOK,
-  OCTAVE_NUMBER,
-  octaveLineReach,
-  type OctaveLineRow,
-  type StaffRows,
-} from './rows.ts'
+import type { EventGeometry, MeasureGeometry } from './geometry.ts'
 import { SPACE } from './space.ts'
-import { measuresOf, partOf, staffSlots, type StaffSlot } from './staff.ts'
+import type { StaffSlot } from './staff.ts'
 
 // The music font's 8 and 15 for an octave line, at the size at which they
-// are as high as the layout has room for.
+// are a space and a half high.
 const NUMBERS = { 1: '\uE510', 2: '\uE514' } as const
 const NUMBER_SIZE = 26
+// How far the number and the hook reach from the line, back toward the staff.
+const NUMBER_HEIGHT = 1.5 * SPACE
+const HOOK = SPACE
 // From the number to the start of its line.
 const NUMBER_GAP = 0.3 * SPACE
 const LINE_WIDTH = 0.11 * SPACE
@@ -46,10 +34,6 @@ const SHORTEST = SPACE
 // From the left edge of a notehead to its middle.
 const HALF_HEAD = 6
 
-function linesOf(score: Score, slot: StaffSlot): OctaveLine[] {
-  return score.parts[slot.part]?.staves[slot.staff]?.octaveLines ?? []
-}
-
 // Whether a line runs over any of `count` measures from `first` on.
 function isOver({ from, to }: OctaveLine, first: number, count: number) {
   const start = { measure: first, tick: 0 }
@@ -57,91 +41,34 @@ function isOver({ from, to }: OctaveLine, first: number, count: number) {
   return isEarlier(from, end) && isEarlier(start, to)
 }
 
-// A measure with a rest for every note that does not start under a line,
-// so that what is worked out from it is of the line's own notes.
-function underLine(
-  measure: StaffMeasure,
-  { from, to }: OctaveLine,
-  index: number,
-): StaffMeasure {
-  return {
-    ...measure,
-    voices: measure.voices.map((voice) => {
-      const starts = eventStarts(voice)
-      return {
-        events: voice.events.map((event, at) => {
-          const time = { measure: index, tick: starts[at] ?? 0 }
-          return !isEarlier(time, from) && isEarlier(time, to)
-            ? event
-            : { duration: event.duration, notes: [] }
-        }),
-      }
-    }),
-  }
-}
-
 // The octave lines that run along a staff on a system of `count` measures
-// from `first` on, each as far out as the notes under it there put it:
-// clear of their stems, beams, slurs, marks, and tuplets, and no farther
-// for what stands elsewhere on the system.
-export function octaveLineRows(
+// from `first` on.
+export function octaveLinesOn(
   score: Score,
   slot: StaffSlot,
   first: number,
   count: number,
-): OctaveLineRow[] {
-  const { instrument } = partOf(score, slot)
-  const at = { instrument, staff: slot.staff }
-  const lines = linesOf(score, slot).filter((line) =>
-    isOver(line, first, count),
-  )
-  if (lines.length === 0) return []
-  const metas = score.measures.slice(first, first + count)
-  const measures = measuresOf(score, slot).slice(first, first + count)
-  // A sign before a head reaches farther than the head, and which heads
-  // have one is known here, so the line is no farther out for those that
-  // have none.
-  const signed = new Set<Event>()
-  measures.forEach((measure, index) => {
-    const meta = metas[index]
-    if (!meta) return
-    const shown = accidentalsOf(score, slot, first + index, meta.key).notes
-    measure.voices.forEach(({ events }, voice) => {
-      events.forEach((event, at) => {
-        if (shown[voice]?.[at]?.includes(true)) {
-          signed.add(event)
-        }
-      })
-    })
-  })
-  return lines.map((line) => {
-    const side = octaveLineSide(line.kind)
-    const under = measures.map((measure, index) =>
-      underLine(measure, line, first + index),
-    )
-    const shapes = Math.max(
-      marksReach(under, metas, at, signed)[side],
-      tupletsReach(under, metas, at, signed)[side],
-      curvesReach(under, metas, at, signed)[side],
-    )
-    return { line, reach: octaveLineReach(under, metas, side, shapes) }
-  })
+): OctaveLine[] {
+  const lines = score.parts[slot.part]?.staves[slot.staff]?.octaveLines ?? []
+  return lines.filter((line) => isOver(line, first, count))
 }
 
 // A note or rest as it is drawn on a system, with when it starts. Time a
 // second voice leaves unprinted is not drawn, and a line does not end by it.
 type Drawn = { time: StaffTime; at: EventGeometry; measure: MeasureGeometry }
 
-function drawnOn(
+// The notes and rests of the staff that is `k` from the top of a system, in
+// the order they are played.
+export function drawnOn(
   score: Score,
   slot: StaffSlot,
   k: number,
-  geometry: SystemGeometry,
+  measures: MeasureGeometry[],
 ): Drawn[] {
-  const measures = score.parts[slot.part]?.staves[slot.staff]?.measures ?? []
-  return geometry.measures
+  const written = score.parts[slot.part]?.staves[slot.staff]?.measures ?? []
+  return measures
     .flatMap((measure) =>
-      (measures[measure.measure]?.voices ?? []).flatMap((voice, v) => {
+      (written[measure.measure]?.voices ?? []).flatMap((voice, v) => {
         const starts = eventStarts(voice)
         return voice.events.flatMap(({ hidden }, e) => {
           const at = measure.staves[k]?.voices[v]?.[e]
@@ -162,7 +89,7 @@ function drawnOn(
 // of its number, and one under it from the foot. Where it comes from the system
 // before it starts with the system's notes, with its number again, and where
 // it goes on to the next it runs to the end with no hook.
-function drawLine(
+export function drawOctaveLine(
   ctx: RenderContext,
   line: OctaveLine,
   drawn: Drawn[],
@@ -195,9 +122,9 @@ function drawLine(
     endsHere ? stop : last.measure.noteEnd,
     lineLeft + SHORTEST,
   )
-  const hook = (side === 'above' ? 1 : -1) * OCTAVE_LINE_HOOK * SPACE
+  const hook = side === 'above' ? HOOK : -HOOK
   ctx.openGroup(`octave-line-${line.kind}`)
-  number.renderText(ctx, left, side === 'above' ? y + OCTAVE_NUMBER * SPACE : y)
+  number.renderText(ctx, left, side === 'above' ? y + NUMBER_HEIGHT : y)
   ctx.save()
   ctx.setLineWidth(LINE_WIDTH)
   ctx.setLineDash([DASH, DASH])
@@ -214,25 +141,4 @@ function drawLine(
   }
   ctx.restore()
   ctx.closeGroup()
-}
-
-// Draws the octave lines of every staff of a system.
-export function drawOctaveLines(
-  ctx: RenderContext,
-  score: Score,
-  rows: (StaffRows | undefined)[],
-  geometry: SystemGeometry,
-): void {
-  const start = geometry.measures[0]
-  if (!start) return
-  staffSlots(score).forEach((slot, k) => {
-    const lines = rows[k]?.octaveLines ?? []
-    const staff = start.staves[k]
-    if (!staff || lines.length === 0) return
-    const drawn = drawnOn(score, slot, k, geometry)
-    for (const { line, reach } of lines) {
-      const row = octaveLineSide(line.kind) === 'above' ? -reach : 4 + reach
-      drawLine(ctx, line, drawn, staff.top + row * staff.spacing)
-    }
-  })
 }
