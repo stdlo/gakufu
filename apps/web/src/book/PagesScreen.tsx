@@ -184,10 +184,11 @@ export function PagesScreen(props: {
   // Cleans a page anew, turned a quarter further to the right.
   async function turnPage(index: number) {
     const page = book?.pages[index]
-    if (!book || !page?.cleaned) return
-    const turn = addedTurns(page.cleaned.turn, 1)
+    if (!book || !page) return
+    const turn = addedTurns(page.cleaned?.turn ?? 0, 1)
     const taken = await worker.take(book, page.number, { turn })
-    const asItWas = page.asItWas === true
+    // A picture that was left as it came is still shown so.
+    const asItWas = page.asItWas === true || !page.cleaned
     const changed = await keepTurned(book.id, index, { ...taken, asItWas })
     const stored = await loadPiece(id)
     if (changed) setBook(changed)

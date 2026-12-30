@@ -45,6 +45,7 @@ export function PagesScore(props: {
     .filter(({ index }, at) => inSight[at - 1]?.index !== index)
     .map(({ index, page }) => ({ index, page, name: pages.indexOf(index) + 1 }))
   const cleaned = numbered.filter(({ page }) => page.cleaned)
+  const toTurn = numbered.filter(({ page }) => page.cleaned || page.isPicture)
   const ofBook = book.pages.flatMap(({ cleaned }, index) =>
     cleaned ? [index] : [],
   )
@@ -222,11 +223,11 @@ export function PagesScore(props: {
           </label>
         </fieldset>
       )}
-      {cleaned.length > 0 && (
+      {toTurn.length > 0 && (
         <fieldset>
           <legend>Turn</legend>
           <div className="actions">
-            {cleaned.map(({ index, name }) => (
+            {toTurn.map(({ index, name }) => (
               <button
                 key={index}
                 className="tool"
