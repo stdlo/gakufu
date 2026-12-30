@@ -130,9 +130,6 @@ const ACCIDENTALS: Record<string, string> = {
   e263: '##',
   e264: 'bb',
 }
-// A sign in parentheses only recalls that an accidental no longer holds.
-// It is Gakufu's own help, which the reference answers have none of.
-const PARENTHESIS = 'e26a'
 const HEADS: Record<string, string> = {
   e0a2: 'whole',
   e0a3: 'half',
@@ -242,9 +239,7 @@ export function noteName(
   const lines = heads
     .map(({ y }) => {
       const beside = glyphs.filter((glyph) => Math.abs(glyph.y - y) < 0.01)
-      const sign = beside.some(({ code }) => code === PARENTHESIS)
-        ? undefined
-        : beside.find(({ code }) => code in ACCIDENTALS)
+      const sign = beside.find(({ code }) => code in ACCIDENTALS)
       return { line: lineAt(staff, y), sign: ACCIDENTALS[sign?.code ?? ''] }
     })
     .toSorted((a, b) => a.line - b.line)
