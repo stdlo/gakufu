@@ -396,7 +396,7 @@ test(
     await shows(page, 'Pages 1, 2')
     const pencil = await pencilOn(page)
     await pencil.write([300, 200], [500, 200])
-    await pencil.write([300, 450], [500, 450])
+    await pencil.write([300, 600], [500, 600])
     await areStored(page, 2)
 
     // How many of the marks are where the piece shows its part of the page.

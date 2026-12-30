@@ -469,7 +469,20 @@ test('a picture in colour, as a cover is, is left as it is until it is turned', 
   const picture = { width, height, data }
   assert.ok(!cleanedPage(picture))
   // It can be turned all the same.
-  assert.equal(cleanedPage(picture, 1)?.cleaning.turn, 1)
+  const result = cleanedPage(picture, 1)
+  assert.ok(result)
+  assert.equal(result.cleaning.turn, 1)
+  // What was written on it before is then where it was.
+  const frame = { left: 0, top: 0, right: width, bottom: height }
+  const came = { number: 1, width, height, frame, lines: [], cuts: [] }
+  const { x, y } = placesOn(came, false).taken(100, 60)
+  const place = placesOn(pageOf(result), true).shown(x, y)
+  const [a, b, c, d, e, f] = placeAsItCame(result.cleaning)
+  const [atX, atY] = [
+    a * place.x + c * place.y + e,
+    b * place.x + d * place.y + f,
+  ]
+  assert.ok(Math.hypot(atX - 100, atY - 60) < 0.01, `${atX}, ${atY}`)
 })
 
 // The page's small marks as lines written on it as it came, each a dot.
@@ -483,7 +496,10 @@ function writtenOver(page: Page, how: Seen, turn: Turn): Stroke[] {
   })
 }
 
-function pageOf({ picture, cleaning }: ReturnType<typeof cleanedFrom>) {
+function pageOf({
+  picture,
+  cleaning,
+}: Pick<ReturnType<typeof cleanedFrom>, 'picture' | 'cleaning'>) {
   const { width, height } = picture
   return {
     number: 1,
