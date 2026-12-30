@@ -98,6 +98,8 @@ export type Song = {
   time?: TimeSignature
   // Quarter notes a minute.
   tempo?: number
+  // How many seconds it takes to play from its start to its end.
+  duration?: number
   capo?: number
   // The MIDI note of each open string, the lowest first. Without it the guitar
   // is in standard tuning.

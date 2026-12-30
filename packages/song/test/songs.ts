@@ -9,6 +9,7 @@ export function paperKites(): Song {
     artist: 'The Tea Towels',
     key: { fifths: 3, mode: 'major' },
     tempo: 96,
+    duration: 200,
     capo: 2,
     strums: [
       {

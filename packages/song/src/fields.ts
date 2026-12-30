@@ -15,6 +15,7 @@ type Field =
   | 'key'
   | 'time'
   | 'tempo'
+  | 'duration'
   | 'tuning'
   | 'strums'
   | 'shapes'

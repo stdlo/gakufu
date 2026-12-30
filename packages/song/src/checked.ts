@@ -38,6 +38,9 @@ import {
 } from './song.ts'
 import { DIVISIONS, STROKES, type Stroke, type StrumPattern } from './strum.ts'
 
+// The shortest a song may be, in seconds.
+export const LEAST = { duration: 10 }
+
 export const MOST = {
   sections: 1000,
   linesInSong: 20_000,
@@ -45,6 +48,7 @@ export const MOST = {
   marks: 500,
   times: 99,
   tempo: 1000,
+  duration: 3 * 60 * 60,
   capo: 24,
   beats: 64,
   strums: 50,
@@ -354,6 +358,9 @@ export function checkedSong(value: unknown, id: string): Song {
   const key = optional(value.key, keyOf)
   const time = optional(value.time, timeOf)
   const tempo = optional(value.tempo, tempoOf)
+  const duration = optional(value.duration, (given) =>
+    whole(given, LEAST.duration, MOST.duration, 'how long it takes'),
+  )
   const capo = optional(value.capo, (given) =>
     whole(given, 0, MOST.capo, 'the capo'),
   )
@@ -376,6 +383,7 @@ export function checkedSong(value: unknown, id: string): Song {
     ...(key && { key }),
     ...(time && { time }),
     ...(tempo !== undefined && { tempo }),
+    ...(duration !== undefined && { duration }),
     ...(capo && { capo }),
     ...(tuning && { tuning }),
     ...(strums?.length && { strums }),

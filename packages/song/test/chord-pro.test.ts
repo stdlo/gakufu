@@ -8,6 +8,7 @@ const IN_CHORDPRO = `{title: Paper Kites}
 {key: G}
 {capo: 2}
 {tempo: 96}
+{duration: 3:20}
 {define: G base-fret 1 frets 3 2 0 0 0 3}
 {define: Em7 base-fret 7 frets x 1 3 1 2 1}
 {comment: Strum (Verse), eighths: D - D U - U D U}
