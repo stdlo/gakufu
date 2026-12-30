@@ -135,9 +135,13 @@
     }
   }
 
-  @media (max-width: 335px) {
+  @media (max-width: 560px) {
+    [data-look='treatise'] .library > header {
+      padding-bottom: var(--space-6);
+    }
+
     [data-look='treatise'] .wordmark {
-      font-size: 2rem;
+      font-size: min(2.4rem, 8vw);
     }
   }
 }

@@ -852,11 +852,12 @@ function headerRows(page: Page) {
       '.library > header > :not([hidden])',
     )) {
       const box = child.getBoundingClientRect()
+      if (box.width === 0) continue
       const row = Math.round(box.top + box.height / 2)
       const name =
-        child instanceof HTMLInputElement
-          ? child.placeholder
-          : child.textContent
+        child.querySelector('input')?.placeholder ??
+        child.getAttribute('aria-label') ??
+        child.textContent
       rows.set(row, [...(rows.get(row) ?? []), { name, box }])
     }
     const inOrder = [...rows.entries()]
@@ -878,18 +879,29 @@ function headerRows(page: Page) {
   })
 }
 
-test('the top of the library is one row from a tablet up and two on a phone, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
+// Resolves once the buttons of the row have given up what words it has no room
+// for, which is done at the frame after its width has changed.
+function fitted(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        )
+      }),
+  )
+}
+
+test('the top of the library is one row, on a phone with a button in place of the search, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
   const wide = [['Gakufu', 'Search', 'New score', 'Import', 'Options', 'Help']]
-  const phone = [
-    ['Gakufu', 'New score', 'Options'],
-    ['Search', 'Import', 'Help'],
-  ]
+  const phone = [['Gakufu', 'New score', 'Import', 'Search', 'Options', 'Help']]
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     await page.locator(`:root[data-look=${look}]`).waitFor()
     await page.evaluate(() => document.fonts.ready)
     for (const width of [320, 390, 560, 561, 768, 821, 1440]) {
       await page.setViewportSize({ width, height: 900 })
+      await fitted(page)
       const worn = `${look} at ${width}`
       const latin = await headerRows(page)
       assert.deepEqual(latin.rows, width > 560 ? wide : phone, worn)

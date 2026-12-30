@@ -33,6 +33,7 @@ const PATHS = {
   note: 'M10 18.5a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zM10 18.5V5l8-2v4l-8 2',
   stand: 'M5 4h14v10H5zM12 14v6M8 20h8',
   grip: 'M5 9h14M5 15h14',
+  import: 'M12 3v12M7 10l5 5 5-5M4 16v4h16v-4',
 } as const
 
 export type IconName = keyof typeof PATHS

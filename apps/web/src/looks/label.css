@@ -199,7 +199,7 @@
   /* On a narrow phone the name leaves room for the buttons beside it. */
   @media (max-width: 400px) {
     [data-look='label'] .wordmark {
-      font-size: 1.8rem;
+      font-size: min(1.8rem, 6.4vw);
     }
   }
 

@@ -23,6 +23,7 @@ import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { loadEditingWhenIdle, loadHelpEntries } from './lazy.ts'
+import { LibraryHeader } from './LibraryHeader.tsx'
 import { Lists, NewList, NewListOpener } from './Lists.tsx'
 import type { ScoreList } from './lists.ts'
 import { NewScore } from './NewScore.tsx'
@@ -41,9 +42,8 @@ import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
 import { ScoreRow } from './ScoreRow.tsx'
-import { chooseSetting, getSettings, useSettings } from './settings.ts'
+import { chooseSetting, getSettings } from './settings.ts'
 import { listingOf, markOf } from './stored.ts'
-import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 
 function open(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
@@ -78,7 +78,6 @@ export function Library(props: {
   const partAsScore = usePartAsScore()
   const filePicker = useRef<HTMLInputElement>(null)
   const rows = useRef<HTMLUListElement>(null)
-  const { wordmark } = useSettings()
   const syncProblem = useSyncProblem()
   // Until a place has kept a score, the library is this browser's alone.
   const atPlace = useAtPlace()
@@ -361,63 +360,26 @@ export function Library(props: {
 
   return (
     <main className="library" data-help="library">
-      <header>
-        <h1>
-          <button
-            className="wordmark"
-            lang={wordmark === '楽譜' ? 'ja' : undefined}
-            title={
-              wordmark === '楽譜'
-                ? 'Gakufu, in Latin letters'
-                : 'Gakufu, in Japanese'
-            }
-            onClick={() =>
-              chooseSetting('wordmark', wordmark === '楽譜' ? 'Gakufu' : '楽譜')
-            }
-          >
-            {/* Both forms take their room, so that the name is as wide in
-                one as in the other and nothing beside it moves. */}
-            <span aria-hidden={wordmark === '楽譜'}>Gakufu</span>
-            <svg
-              viewBox={KANJI_BOX}
-              role="img"
-              aria-label="楽譜"
-              aria-hidden={wordmark !== '楽譜'}
-            >
-              <path d={KANJI_PATH} />
-            </svg>
-          </button>
-        </h1>
-        <input
-          type="search"
-          aria-label="Search scores"
-          placeholder="Search"
-          value={search}
-          onChange={(event) => {
-            forgetProblem()
-            setSearch(event.target.value)
-          }}
-        />
-        <Opener popover="new-score" className="primary">
-          New score
-        </Opener>
-        <Opener popover="import">Import</Opener>
-        {/* No `accept`: Safari on a phone lets only the endings it knows be
-            chosen, and .gakufu is not one. What a file is, is read from
-            what is in it. */}
-        <input
-          ref={filePicker}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => {
-            void openFiles([...(event.target.files ?? [])])
-            event.target.value = ''
-          }}
-        />
-        <Opener popover="options">Options</Opener>
-        <Opener popover="help">Help</Opener>
-      </header>
+      <LibraryHeader
+        search={search}
+        onSearch={(text) => {
+          forgetProblem()
+          setSearch(text)
+        }}
+      />
+      {/* No `accept`: Safari on a phone lets only the endings it knows be
+          chosen, and .gakufu is not one. What a file is, is read from what is
+          in it. */}
+      <input
+        ref={filePicker}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => {
+          void openFiles([...(event.target.files ?? [])])
+          event.target.value = ''
+        }}
+      />
       <RoundLabel />
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={open} />
