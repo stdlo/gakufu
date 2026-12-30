@@ -150,6 +150,27 @@ test('a piano score that can’t be changed whole is asked what a recorder takes
   assert.deepEqual(errors, [])
 })
 
+test('a pitch chosen in the form goes back to the best once another answer is changed', async () => {
+  const { page, errors } = await openApp()
+  await chooseFor(page, 'Ode to Joy', 'Change to recorder')
+  const pitch = form(page).getByLabel('Pitch')
+  const best = await pitch.inputValue()
+  for (const [field, answer, bestThen] of [
+    ['Take', 'Left hand', '2 octaves up'],
+    ['Of a chord', 'Lowest note', '3 octaves up'],
+  ] as const) {
+    await pitch.selectOption('As written')
+    await form(page).getByLabel(field).selectOption(answer)
+    assert.equal(await pitch.inputValue(), bestThen)
+  }
+  await form(page).getByLabel('Take').selectOption('Right hand')
+  await pitch.selectOption('As written')
+  await form(page).getByLabel('Instrument').selectOption('Guitar')
+  await form(page).getByLabel('Instrument').selectOption('Recorder')
+  assert.equal(await pitch.inputValue(), best)
+  assert.deepEqual(errors, [])
+})
+
 test('the form opened from a row by the keyboard stands at the row, and Escape goes back to its button', async () => {
   const { page, errors } = await openApp()
   const more = page.getByRole('button', { name: 'More for Ode to Joy' })

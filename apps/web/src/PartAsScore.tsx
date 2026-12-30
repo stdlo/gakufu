@@ -47,6 +47,7 @@ function PartForm(props: { asked: Asked; onMade: (id: string) => void }) {
   )
   const [lineName, setLineName] = useState<string>()
   const [chordNote, setChordNote] = useState<ChordNote>('highest')
+  // The pitch chosen, until another answer brings other pitches.
   const [pitchName, setPitchName] = useState<string>()
   const [problem, setProblem] = useState<string>()
 
@@ -106,7 +107,9 @@ function PartForm(props: { asked: Asked; onMade: (id: string) => void }) {
           value={instrument}
           onChange={(event) => {
             const next = INSTRUMENTS.find((name) => name === event.target.value)
-            if (next) setInstrument(next)
+            if (!next) return
+            setInstrument(next)
+            setPitchName(undefined)
           }}
         >
           {INSTRUMENTS.map((name) => (
@@ -121,7 +124,10 @@ function PartForm(props: { asked: Asked; onMade: (id: string) => void }) {
           <span>Take</span>
           <select
             value={chosen.name}
-            onChange={(event) => setLineName(event.target.value)}
+            onChange={(event) => {
+              setLineName(event.target.value)
+              setPitchName(undefined)
+            }}
           >
             {lines.map(({ name }) => (
               <option key={name}>{name}</option>
@@ -134,11 +140,12 @@ function PartForm(props: { asked: Asked; onMade: (id: string) => void }) {
           <span>Of a chord</span>
           <select
             value={chordNote}
-            onChange={(event) =>
+            onChange={(event) => {
               setChordNote(
                 event.target.value === 'lowest' ? 'lowest' : 'highest',
               )
-            }
+              setPitchName(undefined)
+            }}
           >
             <option value="highest">Highest note</option>
             <option value="lowest">Lowest note</option>
