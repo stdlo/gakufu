@@ -15,7 +15,7 @@ const STANDING_WORDS: Record<Standing, string> = {
   noNewKeys: 'The server doesn’t know you. Start again with a new code.',
   blocked: 'The server has blocked you. Ask who runs it.',
   wrongInvite: 'No such code. Check each letter.',
-  usedInvite: 'This code was used. Ask for a new one.',
+  usedInvite: 'This code was used. Used it yourself? Type the words.',
   tooManyTries: 'Too many codes were tried. Wait a minute.',
   refused: 'The server refused. Ask who runs it.',
   wrong: 'The server gave a wrong answer. Ask who runs it.',

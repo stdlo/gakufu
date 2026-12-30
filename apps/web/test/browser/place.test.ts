@@ -430,7 +430,7 @@ test('the owner’s server is filled in, out of the way, and asked for a code on
   await page.getByRole('button', { name: 'Next' }).click()
   await page
     .getByRole('alert')
-    .getByText('This code was used. Ask for a new one.')
+    .getByText('This code was used. Used it yourself? Type the words.')
     .waitFor()
   assert.deepEqual(
     asked().map(({ path, body }) => [path, body]),
@@ -1526,7 +1526,7 @@ test('words nothing is synced with bring no scores back and start nothing, and t
   assert.equal(await page.locator('.words-to-save li').count(), 0)
 })
 
-test('a code that someone else used while the words were written down starts nothing, and says to ask for another', async () => {
+test('a code that someone else used while the words were written down starts nothing, and says that it was used', async () => {
   const [first, friend] = [await device(), await device()]
   const code = await place.invite()
   const words: string[][] = []
@@ -1540,7 +1540,7 @@ test('a code that someone else used while the words were written down starts not
   await typeAsked(friend, words[1] ?? [])
   await friend
     .getByRole('alert')
-    .getByText('This code was used. Ask for a new one.')
+    .getByText('This code was used. Used it yourself? Type the words.')
     .waitFor()
   assert.equal(
     await friend.evaluate(() => localStorage.getItem('gakufu.place')),
