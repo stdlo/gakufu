@@ -995,11 +995,11 @@ test('what keeps scores at a place is fetched when its panel is first opened, no
   asked.length = 0
   const page = await openControlled()
   await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByText('This browser', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Turn on syncing' }).waitFor()
   assert.deepEqual(askedLater(), [])
 
   await page.getByRole('button', { name: 'Turn on syncing' }).click()
-  await page.getByLabel('Address').waitFor()
+  await page.getByLabel('Invite code').waitFor()
   assert.deepEqual(askedLater(), [
     'later/place/PlacePanel.js',
     'later/place/syncing.js',
@@ -1009,7 +1009,7 @@ test('what keeps scores at a place is fetched when its panel is first opened, no
   await page.reload()
   await page.getByRole('button', { name: 'Options' }).click()
   await page.getByRole('button', { name: 'Turn on syncing' }).click()
-  await page.getByLabel('Address').waitFor()
+  await page.getByLabel('Invite code').waitFor()
   await page.context().close()
 })
 
