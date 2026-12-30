@@ -53,6 +53,10 @@
     padding: var(--space-8) var(--space-4) 0;
   }
 
+  .page {
+    padding-inline: var(--space-6);
+  }
+
   .sheet.full .page {
     padding-inline: var(--space-8);
   }
