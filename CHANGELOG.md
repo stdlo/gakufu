@@ -153,6 +153,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing
 
+- While a score plays the page keeps still and turns once a screenful, with every staff of the line that sounds in sight, where it shook sideways at the end of each line and showed only the top staff at the foot of the screen; and it leaves the page alone when you scroll away, until what sounds is on the screen again.
 - How fast a score is played is set in “This score”, beside a field for the tempo it opens at, and no longer on the top bar.
 - “Import a sound” in “This score” brings a sound for a part from a soundfont on the device, an `.sf2` or an `.sf3`: each sound in it is heard before it is chosen, and the file is kept in the browser for use with no network. The score has the sound’s name, and plays in the app’s own sound where the soundfont is missing.
 - “Repeat”, beside Play, on a note you tap, and first in “+”, or `%`, plays the selected notes or measures round and round in time, at the speed you choose, with a measure counted in first if you like; the passage is marked on the page, and its ends are dragged along the music as it plays.
