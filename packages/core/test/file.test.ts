@@ -195,6 +195,8 @@ test('a file whose score would break the editor is refused as damaged', () => {
     },
     { ...score, parts: [{ ...score.parts[0], showFingerings: 'yes' }] },
     { ...score, parts: [{ ...score.parts[0], showNoteNames: 1 }] },
+    // Two staves are a hand's each, and a hand is not both.
+    { ...score, parts: [{ ...score.parts[0], hand: 'left' }] },
     { ...score, parts: [{ ...score.parts[0], sound: 'kazoo' }] },
     { ...score, parts: [{ ...score.parts[0], sound: 3 }] },
     { ...score, parts: [{ ...score.parts[0], importedSound: 'Pluck' }] },

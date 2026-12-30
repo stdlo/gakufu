@@ -2,9 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   guitarStudy,
+  handOf,
   newScore,
   odeToJoy,
+  partAt,
   performScore,
+  scoreFromFile,
+  scoreToFile,
   setClef,
   setDynamic,
   setInstrument,
@@ -107,6 +111,44 @@ test('a piano part gains the empty staff of the other hand, and gives up the one
   ])
   assert.ok(beside)
   assert.deepEqual(setStaffCount(beside, 0, 1), left)
+})
+
+test('a hand whose staff starts in the other’s clef is still that hand’s once its staff is alone, and beside the other again', () => {
+  const at = { part: 0, staff: 1, measure: 0 }
+  const blank = newScore({
+    id: 'test',
+    title: 'Left hand alone',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const high = writeEvents(
+    setClef(blank, at, 'treble'),
+    { ...at, voice: 0, tick: 0 },
+    [
+      {
+        duration: { base: 'quarter', dots: 0 },
+        notes: [{ step: 'G', alter: 0, octave: 4 }],
+      },
+    ],
+  ).score
+  const alone = setStaffCount(high, 0, 1)
+  assert.ok(alone)
+  assert.deepEqual(stavesOf(alone), [['treble', 1]])
+  assert.equal(handOf(partAt(alone, 0), 0), 'left')
+  assert.deepEqual(scoreFromFile(scoreToFile(alone), 'test'), alone)
+  assert.deepEqual(stavesOf(setStaffCount(alone, 0, 2)), [
+    ['treble', 0],
+    ['treble', 1],
+  ])
+  assert.equal(changed(alone, 'recorder').parts[0]?.hand, undefined)
+
+  const low = setClef(tune('piano', 3), { ...at, staff: 0 }, 'bass')
+  const right = setStaffCount(low, 0, 1)
+  assert.ok(right)
+  assert.equal(handOf(partAt(right, 0), 0), 'right')
+  assert.deepEqual(setStaffCount(right, 0, 2), low)
 })
 
 test('a piano part with notes on both staves keeps them, and one with none keeps the upper', () => {

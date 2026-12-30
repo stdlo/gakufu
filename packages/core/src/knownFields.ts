@@ -72,6 +72,7 @@ const KEY: Fields<KeySignature> = { fifths: true, mode: true }
 const PART: Fields<Part> = {
   instrument: true,
   staves: true,
+  hand: true,
   tuning: true,
   capo: true,
   recorder: true,

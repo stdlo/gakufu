@@ -390,6 +390,9 @@ export type Part = {
   // A piano has two staves, or one where its page has one, and the others
   // have one. Every staff has one measure for each of the score's measures.
   staves: Staff[]
+  // Whose the one staff of a piano part is, where the clef it starts in says
+  // the other hand.
+  hand?: Hand
   // Guitar: the MIDI note of each open string, lowest first.
   tuning?: number[]
   capo?: number
@@ -552,14 +555,17 @@ function voiceSide(voice: number): Side {
   return voice === 0 ? 'above' : 'below'
 }
 
-export type Hand = 'right' | 'left'
+export const HANDS = ['right', 'left'] as const
+export type Hand = (typeof HANDS)[number]
 
 // The hand a staff of a piano is for: the lower of two staves is the left
-// hand's, and of one alone the clef it starts in says it.
-export function handOf(staves: Staff[], staff: number): Hand {
-  const isLeft =
-    staves.length > 1 ? staff > 0 : staves[0]?.measures[0]?.clef === 'bass'
-  return isLeft ? 'left' : 'right'
+// hand's, and of one alone the part says it or else the clef it starts in.
+export function handOf(
+  { staves, hand }: Pick<Part, 'staves' | 'hand'>,
+  staff: number,
+): Hand {
+  if (staves.length > 1) return staff > 0 ? 'left' : 'right'
+  return hand ?? (staves[0]?.measures[0]?.clef === 'bass' ? 'left' : 'right')
 }
 
 // Whose hand a voice of a piano's staff is, and how many voices the staff's

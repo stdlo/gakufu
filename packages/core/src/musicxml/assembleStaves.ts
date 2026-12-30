@@ -87,7 +87,7 @@ export function assembleStaves(
     return { measures }
   })
   staves.forEach(({ measures }, staff) => {
-    const hand = handOf(staves, staff)
+    const hand = handOf({ staves }, staff)
     for (const measure of measures) keepOtherSides(measure, hand)
   })
   octaveLinesOf(part, staves, reporter).forEach((octaveLines, staff) => {

@@ -91,8 +91,9 @@ export function octaveLineRows(
   first: number,
   count: number,
 ): OctaveLineRow[] {
-  const { instrument, staves } = partOf(score, slot)
-  const at = { instrument, hand: handOf(staves, slot.staff) }
+  const part = partOf(score, slot)
+  const hand = handOf(part, slot.staff)
+  const at = { instrument: part.instrument, hand }
   const lines = linesOf(score, slot).filter((line) =>
     isOver(line, first, count),
   )

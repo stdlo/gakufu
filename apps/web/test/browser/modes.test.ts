@@ -11,6 +11,7 @@ import {
   setGlissando,
   setGraceNotes,
   setOrnament,
+  setStaffCount,
   setTremolo,
   setTremoloToNext,
   writeEvents,
@@ -317,6 +318,42 @@ test('a piano’s hand is shown on its keys with its fingers, the right for the 
   await panel
     .locator('.hand-keys .mark.now >> nth=2')
     .waitFor({ state: 'attached' })
+  assert.deepEqual(errors, [])
+})
+
+test('a piano part of one staff has on its keys the hand that its staff is for', async () => {
+  const { page, errors } = await openApp()
+  const both = newScore({
+    id: 'left',
+    title: 'Left hand alone',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const { score } = writeEvents(
+    both,
+    { part: 0, staff: 1, measure: 0, voice: 0, tick: 0 },
+    [
+      {
+        duration: { base: 'whole', dots: 0 },
+        notes: [{ step: 'C', alter: 0, octave: 3 }],
+      },
+    ],
+  )
+  const alone = setStaffCount(score, 0, 1)
+  assert.ok(alone)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'left.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(alone)),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('p')
+  await page
+    .getByRole('complementary', { name: 'Fingering' })
+    .getByRole('heading', { name: 'Left hand' })
+    .waitFor()
   assert.deepEqual(errors, [])
 })
 

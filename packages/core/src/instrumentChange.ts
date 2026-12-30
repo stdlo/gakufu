@@ -52,6 +52,7 @@ export function giveInstrument(
   // instrument's and stay.
   for (const event of eventsOf(staff)) dropMarksOfAnother(event, instrument)
   part.instrument = instrument
+  delete part.hand
   delete part.tuning
   delete part.capo
   delete part.showTab

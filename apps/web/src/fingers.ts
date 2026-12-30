@@ -76,7 +76,7 @@ function isOtherSideAsked({ mode }: Editor): boolean {
 }
 
 function handAt({ score }: Editor, { part, staff }: EventRef): Hand {
-  return handOf(partAt(score, part).staves, staff)
+  return handOf(partAt(score, part), staff)
 }
 
 // The side of the staff the numbers of a piano's note are printed on unless

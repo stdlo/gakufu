@@ -4,6 +4,7 @@
 
 import {
   FASTEST_TEMPO,
+  HANDS,
   JUMP_WORDS,
   LINE_STARTS,
   MOST_ON_LINE,
@@ -238,6 +239,10 @@ function isPart(value: unknown, measures: number): value is Part {
         ) &&
         areStaffOctaveLines(staff.octaveLines, measures),
     ) &&
+    (value.hand === undefined ||
+      (instrument === 'piano' &&
+        staves.length === 1 &&
+        isOneOf(value.hand, HANDS))) &&
     (tuning === undefined ||
       (Array.isArray(tuning) &&
         isWithin(tuning.length, 1, MOST.strings) &&

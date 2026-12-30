@@ -71,7 +71,7 @@ export function setInstrument(
 
 // Gives a piano part one staff or two. The staff it gains is empty, and the
 // other hand's than the one it has. The one it gives up has nothing written on
-// it. Undefined where both staves have, for they can't be made one.
+// it, and the one it keeps stays its hand's. Undefined where both staves have, for they can't be made one.
 export function setStaffCount(
   score: Score,
   partIndex: number,
@@ -84,16 +84,22 @@ export function setStaffCount(
   const [upper, lower] = part.staves
   if (!upper || part.staves.length === count) return score
   if (!lower) {
-    const isLeft = handOf(part.staves, 0) === 'left'
+    const isLeft = handOf(part, 0) === 'left'
     const added = emptyStaffBeside(score, upper, isLeft ? 'treble' : 'bass')
     return produce(score, (draft) => {
-      partAt(draft, partIndex).staves = isLeft ? [added, upper] : [upper, added]
+      const changed = partAt(draft, partIndex)
+      changed.staves = isLeft ? [added, upper] : [upper, added]
+      delete changed.hand
     })
   }
   const kept = [upper, lower].filter(({ measures }) => !measures.every(isEmpty))
   if (kept.length > 1) return undefined
+  const only = kept[0] ?? upper
+  const hand = only === lower ? 'left' : 'right'
   return produce(score, (draft) => {
-    partAt(draft, partIndex).staves = [kept[0] ?? upper]
+    const changed = partAt(draft, partIndex)
+    changed.staves = [only]
+    if (handOf(changed, 0) !== hand) changed.hand = hand
   })
 }
 

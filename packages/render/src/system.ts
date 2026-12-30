@@ -191,7 +191,7 @@ export function planSystem(
   const rows = slots.map((slot, index) => {
     const part = partOf(score, slot)
     const measures = measuresOf(score, slot).slice(first, first + widths.length)
-    const hand = handOf(part.staves, slot.staff)
+    const hand = handOf(part, slot.staff)
     const at = { instrument: part.instrument, hand }
     const marks = marksReach(measures, metas, at)
     const legatos = legatosReach(measures, metas, at)
@@ -504,13 +504,13 @@ export function drawSystem(
           // once.
           const shown = note ?? (e === held ? engraved.measureRest : undefined)
           if (!shown || !slot) return
-          const { instrument, staves } = partOf(score, slot)
+          const part = partOf(score, slot)
           const one: Marked = {
             event,
             note: shown,
             stave,
-            instrument,
-            hand: handOf(staves, slot.staff),
+            instrument: part.instrument,
+            hand: handOf(part, slot.staff),
             voice: v,
             voices,
           }
