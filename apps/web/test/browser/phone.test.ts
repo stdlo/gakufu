@@ -173,6 +173,27 @@ test(
   },
 )
 
+test(
+  'a run drawn with a finger while viewing is played from its start or changed whole',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    const [second, fourth] = [await notehead(page, 1), await notehead(page, 3)]
+    await swipe(page, { from: second, to: fourth })
+    await page.getByRole('button', { name: 'From here' }).waitFor()
+    assert.equal(await selectedCount(page), 3)
+    await press(page, 'Change', 'Up a step')
+    assert.deepEqual(await stored(page, 'Ode to Joy'), [
+      'E4 quarter',
+      'F4 quarter',
+      'G4 quarter',
+      'A4 quarter',
+    ])
+    assert.deepEqual(errors, [])
+  },
+)
+
 test('two quick taps on two heads of one chord pick one and then the other, and do not take the measure', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

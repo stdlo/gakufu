@@ -10,6 +10,7 @@ import { goToWrite, headAt, pickToWriteOver, pressOn } from './chordNotes.ts'
 import {
   holdsSelecting,
   isPrinted,
+  NORMAL,
   sameEvent,
   type EditingMode,
   type Editor,
@@ -363,11 +364,21 @@ export function useScorePointer(props: {
     }
   }
 
+  // A run drawn while viewing is offered what a tapped note is, once the
+  // finger is off it, so that nothing moves under the finger. What was said of
+  // the run stays.
+  function offerRun() {
+    const { mode, notice } = getEditor()
+    if (!contact.current?.isSelecting || mode.name !== 'view') return
+    update((editor) => ({ ...touch(editor, NORMAL), notice }))
+  }
+
   // A finger lifted from a note it rested on, while editing, selects on to
   // it from what is selected.
   function onPointerUp(event: React.PointerEvent) {
     const from = contact.current
     if (from?.pointerId !== event.pointerId) return
+    offerRun()
     const { name } = getEditor().mode
     const isResting =
       !from.hasMoved &&
@@ -557,6 +568,7 @@ export function useScorePointer(props: {
       mouseDrag.current = undefined
     },
     onPointerCancel: () => {
+      offerRun()
       contact.current = undefined
     },
     // A finger resting on a note selects, and opens no menu of the
