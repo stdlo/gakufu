@@ -345,3 +345,31 @@ test('a page made wider as it plays stays with what sounds, and goes to a note t
   })
   assert.deepEqual(errors, [])
 })
+
+test('a line that an edit gives the measure that sounds, off the screen, is brought up at once', async () => {
+  const { page, errors } = await openDesk()
+  // Room for the first line, and not for the next.
+  await page.setViewportSize({ width: 700, height: 480 })
+  await openPiece(page)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  // The first measure of the five on the first line.
+  const { x, y } = await notehead(page, 0)
+  await page.mouse.click(x, y)
+  for (let note = 0; note < 3; note += 1) {
+    await page.keyboard.press('Shift+ArrowRight')
+  }
+  const last = await notehead(page, 4 * 4)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForFunction((across) => {
+    const mark = document.querySelector('.playhead')
+    return mark !== null && mark.getBoundingClientRect().left >= across
+  }, last.x)
+  // As 32nd notes with rests it is wider, and the line has no room for the
+  // last measure, which sounds.
+  await page.keyboard.press('2')
+  const seen = await frames(page, 1.5)
+  const next = seen.filter(({ line }) => line === 1)
+  assert.ok(next.length > 0)
+  assert.equal(next.filter(({ isWhole }) => !isWhole).length, 0)
+  assert.deepEqual(errors, [])
+})

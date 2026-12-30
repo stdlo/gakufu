@@ -47,7 +47,8 @@ export function startFollowing(page: Page): Follower {
   // zoomed into was last moved.
   let movedTo: number | undefined
   let pannedAt = -Infinity
-  // The measure that was sounding when the page was last looked at.
+  // The first measure of the line that sounded when the page was last looked
+  // at.
   let followed: number | undefined
   let isStale = true
   let wasHeld = false
@@ -107,15 +108,15 @@ export function startFollowing(page: Page): Follower {
         wasHeld = true
         return
       }
-      if (measure === followed && !isStale && !wasHeld) return
       const line = lineWith(measure)
       if (!line) return
-      const before = followed === undefined ? undefined : lineWith(followed)
+      const isSame = line.first === followed && !isStale
+      if (isSame && !wasHeld) return
       if (wasHeld && !isStale) {
+        const before = followed === undefined ? undefined : lineWith(followed)
         isLeft = ![before, line].some((one) => one && isPartlySeen(one))
       }
-      const isSame = before?.first === line.first && !isStale
-      followed = measure
+      followed = line.first
       isStale = false
       wasHeld = false
       if (isWhole(line)) isLeft = false
