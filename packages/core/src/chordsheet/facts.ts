@@ -4,39 +4,11 @@
 
 import type { KeySignature, TimeSignature } from '../model.ts'
 import type { Reporter } from '../musicxml/report.ts'
-import { parsePitchClass, SHARP_ORDER } from '../pitch.ts'
 import { TabError } from '../tab/systems.ts'
 import { tuningIn } from '../tab/tuning.ts'
 import { capoIn, lengthsIn, sectionIn, timeIn, titleIn } from '../tab/words.ts'
+import { keyIn, keyNamed } from './key.ts'
 import type { SheetLine } from './lines.ts'
-
-// Looked up with words of the text, so these are maps: a plain object
-// would also answer to "constructor".
-const MODES = new Map<string, KeySignature['mode']>([
-  ['', 'major'],
-  ['M', 'major'],
-  ['maj', 'major'],
-  ['major', 'major'],
-  ['m', 'minor'],
-  ['min', 'minor'],
-  ['minor', 'minor'],
-])
-
-// The key with a name such as "G", "F#m", or "Bb major", with any remark
-// after it in parentheses passed over, as in "A (shapes G)".
-function keyNamed(name: string): KeySignature | undefined {
-  const [, tonic = '', word = ''] =
-    /^\s*([A-G][#b]?)\s*([A-Za-z]*)\s*(?:\([^()]*\)\s*)?$/.exec(name) ?? []
-  const pitch = parsePitchClass(tonic)?.pitch
-  const mode = MODES.get(word) ?? MODES.get(word.toLowerCase())
-  if (!pitch || !mode) return undefined
-  const fifths =
-    SHARP_ORDER.indexOf(pitch.step) -
-    1 +
-    7 * pitch.alter -
-    (mode === 'minor' ? 3 : 0)
-  return Math.abs(fifths) <= 7 ? { fifths, mode } : undefined
-}
 
 export type Facts = {
   title: string
@@ -50,7 +22,7 @@ export type Facts = {
 // A ChordPro directive, such as "{capo: 2}" or "{start_of_chorus}".
 type Directive = { name: string; value: string }
 
-function directiveIn(line: string): Directive {
+export function directiveIn(line: string): Directive {
   const [, name = '', written = ''] =
     /^\s*\{\s*([^\s:}]*)\s*:?([^}]*)\}/.exec(line) ?? []
   const [, label] = /^\s*label=["']([^"']*)["']\s*$/.exec(written) ?? []
@@ -222,8 +194,7 @@ function knownFacts(known: KnownFacts, strings: number): Partial<Facts> {
 function readFactsIn(line: string, strings: number, facts: Facts): boolean {
   const capo = capoIn(line)
   const time = timeIn(line)
-  const [, keyName] = /^\s*key\b\s*(?:of\b|:)?(.*)$/i.exec(line) ?? []
-  const key = keyName === undefined ? undefined : keyNamed(keyName)
+  const key = keyIn(line)
   const tuning = tuningIn(line, strings)
   facts.capo ??= capo
   facts.time ??= time
