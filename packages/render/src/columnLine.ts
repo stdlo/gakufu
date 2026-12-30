@@ -4,7 +4,7 @@
 import type { Score } from '@gakufu/core'
 import { fillLine, justify, type Line } from './breakLines.ts'
 import type { SystemGeometry } from './geometry.ts'
-import { SYSTEM_INDENT, type SystemMarks } from './layOut.ts'
+import { SYSTEM_INDENT, type SystemLayout, type SystemMarks } from './layOut.ts'
 import { heldLinesKey } from './lyrics.ts'
 import { sameInputs, type Measures } from './measures.ts'
 import { heldLines, planSystem, type SystemPlan } from './system.ts'
@@ -25,6 +25,9 @@ export type Look = {
 export type System = {
   element: HTMLDivElement
   plan: SystemPlan
+  // What its plan was measured from, kept until its first drawing is made of
+  // it, or it is clear that there is none for now.
+  layout: SystemLayout | undefined
   // How tall it is on the page, in CSS pixels.
   height: number
   // What is drawn on it besides the music.
@@ -279,8 +282,11 @@ function inputsOf(measures: Measures, line: Line, shape: Shape): unknown[] {
   return inputs
 }
 
-// The plan of the system of a line, from its measures.
-function newPlan(measures: Measures, line: Line, shape: Shape): SystemPlan {
+type Planned = Pick<System, 'plan' | 'layout'>
+
+// The plan of the system of a line, from its measures, and the layout that it
+// was measured from.
+function newPlan(measures: Measures, line: Line, shape: Shape): Planned {
   const end = line.first + line.count
   const warning = measures.warningWidth(end)
   const own: number[] = []
@@ -309,7 +315,7 @@ function newPlan(measures: Measures, line: Line, shape: Shape): SystemPlan {
 function withPlan(
   measures: Measures,
   shape: Shape,
-  plan: SystemPlan,
+  { plan, layout }: Planned,
   inputs: unknown[],
   old: System | undefined,
   element: HTMLDivElement,
@@ -318,6 +324,7 @@ function withPlan(
   return {
     element,
     plan,
+    layout,
     height: plan.height * shape.look.scale,
     marks: marksOf(measures, line, shape),
     inputs,
@@ -340,7 +347,7 @@ export function keptSystem(
 ): System | undefined {
   const inputs = inputsOf(measures, line, shape)
   if (!sameInputs(old.inputs, inputs)) return undefined
-  return withPlan(measures, shape, old.plan, inputs, old, old.element)
+  return withPlan(measures, shape, old, inputs, old, old.element)
 }
 
 // The system of a line: that of the system that was there before, with
@@ -356,9 +363,7 @@ export function systemFor(
   const inputs = inputsOf(measures, line, shape)
   // Planning lays the whole system out, so the plan of a system that an edit
   // left alone is kept, however long the score is.
-  const plan =
-    old && sameInputs(old.inputs, inputs)
-      ? old.plan
-      : newPlan(measures, line, shape)
-  return withPlan(measures, shape, plan, inputs, old, element)
+  const planned =
+    old && sameInputs(old.inputs, inputs) ? old : newPlan(measures, line, shape)
+  return withPlan(measures, shape, planned, inputs, old, element)
 }

@@ -21,7 +21,7 @@ import {
 } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
 import { drawBreaks } from './breaks.ts'
-import type { Box } from './clearance.ts'
+import { movedDown, type Box } from './clearance.ts'
 import { drawLegatoSlurs, drawSlurs, tiesOn, type StaffTie } from './curves.ts'
 import { engraveStaff, type EngravedStaff } from './engrave.ts'
 import {
@@ -33,6 +33,7 @@ import {
 import {
   eventGeometry,
   headMiddle,
+  movedGeometry,
   spreadGeometry,
   type MeasureGeometry,
   type StaffGeometry,
@@ -48,9 +49,10 @@ import {
   partOf,
   soundingOf,
   staffSlots,
+  tabTuning,
   type StaffSlot,
 } from './staff.ts'
-import { dressedStave, type PartStaves } from './stave.ts'
+import { dressedStave, type MeasureStave, type PartStaves } from './stave.ts'
 import { layOutTab, type Beside, type TabLayout } from './tablature.ts'
 
 // VexFlow leaves four staff spaces above a stave's top line.
@@ -73,13 +75,12 @@ export type StaffPlace = {
 }
 
 // The measures of a system, how wide each is drawn, how far the page goes on
-// from the system's left end, where the staves go, and for each staff and voice
-// the held syllables whose lines are on the system.
-export type SystemPlace = {
+// from the system's left end, and for each staff and voice the held syllables
+// whose lines are on the system.
+export type SystemMeasures = {
   line: Line
   widths: number[]
   room: number
-  staves: StaffPlace[]
   held: HeldSyllable[][][]
 }
 
@@ -103,7 +104,8 @@ export type StaffLayout = {
   // Which staff of the system it is, from the top.
   index: number
   top: number
-  staves: Stave[]
+  staves: MeasureStave[]
+  tabStaves: TabStave[]
   engraved: EngravedStaff[]
   // Of each voice, its events in the order they are played.
   played: SungOver[][]
@@ -137,16 +139,28 @@ export type SystemLayout = {
 }
 
 type StaffMeasureLayout = {
-  stave: Stave
+  stave: MeasureStave
   tabStave: TabStave | undefined
   engraved: EngravedStaff
 }
 
+// Puts notes and text where their staves are now.
+function putOnStaves(
+  { noteVoices, textVoices, roomlessVoices, tabVoices }: EngravedStaff,
+  stave: Stave,
+  tabStave: TabStave | undefined,
+): void {
+  for (const voice of [...noteVoices, ...textVoices, ...roomlessVoices]) {
+    for (const note of voice.getTickables()) note.setStave(stave)
+  }
+  if (tabStave) for (const voice of tabVoices) voice.setStave(tabStave)
+}
+
 // Lays out the measure that is `offset` measures into a system, and its notes
-// on each staff from the top down.
+// on each staff.
 function layOutMeasure(
   score: Score,
-  { line, widths, staves: places }: SystemPlace,
+  { line, widths }: SystemMeasures,
   offset: number,
   x: number,
   marks: SystemMarks,
@@ -160,8 +174,7 @@ function layOutMeasure(
   const voices: Voice[] = []
   const parts: PartStaves[] = []
   const staves = staffSlots(score).map((slot, k) => {
-    const { top = 0, tab } = places[k] ?? {}
-    const at = { x, y: top - STAVE_HEADROOM, width }
+    const at = { x, y: -STAVE_HEADROOM, width }
     const stave = dressedStave(score, slot, index, at, {
       isSystemStart: isStart,
       measureNumber: k === 0 && isStart ? marks.number : undefined,
@@ -178,10 +191,11 @@ function layOutMeasure(
     const part = partOf(score, slot)
     if (slot.staff === 0) parts.push({ part, staves: [] })
     parts.at(-1)?.staves.push(stave)
+    const tuning = tabTuning(score, slot)
     let tabStave: TabStave | undefined
-    if (tab) {
-      tabStave = new TabStave(x, tab.top - STAVE_HEADROOM, width, {
-        numLines: tab.strings,
+    if (tuning) {
+      tabStave = new TabStave(x, -STAVE_HEADROOM, width, {
+        numLines: tuning.length,
         leftBar: !isStart,
       })
       if (isStart) tabStave.addClef('tab')
@@ -199,14 +213,9 @@ function layOutMeasure(
   const noteEnd = Math.min(...all.map((stave) => stave.getNoteEndX()))
   formatter.format(voices, noteEnd - noteStart - 2 * NOTE_PADDING)
   for (const { stave, tabStave, engraved } of staves) {
-    const { noteVoices, textVoices, roomlessVoices } = engraved
-    for (const voice of [...noteVoices, ...textVoices, ...roomlessVoices]) {
-      for (const note of voice.getTickables()) note.setStave(stave)
-    }
     // VexFlow centres a fret on the left edge of the note over it.
     tabStave?.setNoteStartX(noteStart + HALF_HEAD)
-    if (tabStave)
-      for (const voice of engraved.tabVoices) voice.setStave(tabStave)
+    putOnStaves(engraved, stave, tabStave)
   }
   const span = { left: x, right: x + width, noteStart, noteEnd }
   return { measure: { index, meta, parts, ...span }, staves }
@@ -333,11 +342,12 @@ function staffGeometry(
 }
 
 // Lays out a system of the score as it is fitted to its line, given the score
-// as it is written too.
+// as it is written too. Every staff and its tablature are at the top of the
+// page, for the ink of each says what room it takes.
 export function layOutSystem(
   score: Score,
   written: Score,
-  place: SystemPlace,
+  place: SystemMeasures,
   marks: SystemMarks,
 ): SystemLayout {
   const { line, widths, room } = place
@@ -374,8 +384,9 @@ export function layOutSystem(
     const staff = {
       slot,
       index: k,
-      top: place.staves[k]?.top ?? 0,
+      top: 0,
       staves: own.map(({ stave }) => stave),
+      tabStaves: own.flatMap(({ tabStave }) => tabStave ?? []),
       engraved: own.map(({ engraved }) => engraved),
       played,
       beside: besideOf(score, slot, line, played),
@@ -423,4 +434,32 @@ export function layOutSystem(
       }),
     })),
   }
+}
+
+// Puts the staves of a system where they go down the page.
+export function putStaves(
+  layout: SystemLayout,
+  places: StaffPlace[],
+): SystemLayout {
+  const staves = layout.staves.map((staff, k): StaffLayout => {
+    const { top = 0, tab } = places[k] ?? {}
+    staff.staves.forEach((stave) => stave.setY(top - STAVE_HEADROOM))
+    staff.tabStaves.forEach((stave) =>
+      stave.setY((tab?.top ?? 0) - STAVE_HEADROOM),
+    )
+    staff.engraved.forEach((engraved, offset) => {
+      const stave = staff.staves[offset]
+      if (stave) putOnStaves(engraved, stave, staff.tabStaves[offset])
+    })
+    const noteInk = staff.noteInk.map((box) => movedDown(box, top - staff.top))
+    return { ...staff, top, noteInk }
+  })
+  const geometry = layout.geometry.map((measure) => ({
+    ...measure,
+    staves: measure.staves.map((staff, k) => {
+      const by = (staves[k]?.top ?? 0) - (layout.staves[k]?.top ?? 0)
+      return movedGeometry(staff, by)
+    }),
+  }))
+  return { ...layout, staves, geometry }
 }

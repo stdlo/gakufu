@@ -3,7 +3,7 @@
 
 import type { Side } from '@gakufu/core'
 import type { RenderContext } from 'vexflow/bravura'
-import { isAcross, type Box } from './clearance.ts'
+import { isAcross, movedDown, type Box } from './clearance.ts'
 import { inkOf } from './ink.ts'
 import { BOTTOM_LINE, SPACE } from './space.ts'
 
@@ -20,10 +20,6 @@ export type Row = {
   // level with it, however far along the line. Others may stand side by side.
   isAlone?: boolean
   draw: (ctx: RenderContext, line: number) => void
-}
-
-function movedDown(box: Box, by: number): Box {
-  return { ...box, y: box.y + by }
 }
 
 // The line of a row, in spaces from the staff's nearest one: as near as it

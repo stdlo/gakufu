@@ -6,7 +6,7 @@ import {
   type Score,
   type Side,
 } from '@gakufu/core'
-import { Element, type RenderContext, type Stave } from 'vexflow/bravura'
+import { Element, type RenderContext } from 'vexflow/bravura'
 import { setupText } from './guitar.ts'
 import {
   NOTE_PADDING,
@@ -30,7 +30,13 @@ import { SPACE } from './space.ts'
 import { drawTextOn } from './spacedText.ts'
 import { drawHairpins, drawPedals, hasHairpin, hasPedalUnder } from './spans.ts'
 import { partOf } from './staff.ts'
-import { drawEnding, drawTempo, hasEnding, hasTempo } from './stave.ts'
+import {
+  drawEnding,
+  drawTempo,
+  hasEnding,
+  hasTempo,
+  type MeasureStave,
+} from './stave.ts'
 
 // How far most rows keep from what is nearer the staff, in spaces.
 const GAP = 0.5
@@ -194,7 +200,7 @@ function measuresRow(
   isIn: (meta: MeasureMeta) => boolean,
   drawIn: (
     ctx: RenderContext,
-    stave: Stave,
+    stave: MeasureStave,
     measure: MeasureLayout,
     line: number,
   ) => void,

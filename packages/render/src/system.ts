@@ -27,18 +27,20 @@ import {
   drawNotes,
   layOutSystem,
   NOTE_PADDING,
+  putStaves,
   STAVE_HEADROOM,
   type StaffLayout,
   type StaffPlace,
+  type SystemLayout,
   type SystemMarks,
-  type SystemPlace,
+  type SystemMeasures,
 } from './layOut.ts'
 import { drawMarks, type DrawnMark } from './marks.ts'
 import { rowsOf } from './rowOrder.ts'
 import { stackRows } from './rows.ts'
 import { signsRoom } from './signs.ts'
 import { BOTTOM_LINE, SPACE } from './space.ts'
-import { measuresOf, staffSlots, tabTuning, type StaffSlot } from './staff.ts'
+import { measuresOf, staffSlots, type StaffSlot } from './staff.ts'
 import { drawStrings } from './tablature.ts'
 import { connect, signsWidth, tempoRoom, warningStave } from './stave.ts'
 
@@ -50,7 +52,8 @@ const SYSTEM_GAP = 2.5 * SPACE
 const STAFF_ROOM = 2.5 * SPACE
 const INK_ROOM = 0.5 * SPACE
 
-export type SystemPlan = SystemPlace & {
+export type SystemPlan = SystemMeasures & {
+  staves: StaffPlace[]
   // For each staff, the line of each of its rows, in their order.
   rowLines: number[][]
   height: number
@@ -92,21 +95,20 @@ export function heldLines(score: Score, line: Line): HeldSyllable[][][] {
   })
 }
 
-// Draws what stands by the notes of a staff: what leads from one to another,
-// and their marks. Gives back where the fingers of either hand stand.
-function drawByNotes(ctx: RenderContext, staff: StaffLayout): DrawnMark[] {
-  drawBetweenNotes(ctx, staff)
+// Draws the marks of a staff's notes, clear of the notes. Gives back where the
+// fingers of either hand stand.
+function drawMarksOf(ctx: RenderContext, staff: StaffLayout): DrawnMark[] {
   const tuplets = staff.engraved.flatMap((engraved) => engraved.tuplets)
   return drawMarks(ctx, staff.marked, tuplets, staff.noteInk)
 }
 
 // The ink of a staff with its notes and what stands by them.
 function staffInk(staff: StaffLayout): Box[] {
-  return inkOf((ctx) => {
+  const ink = inkOf((ctx) => {
     for (const stave of staff.staves) stave.setContext(ctx).draw()
-    for (const engraved of staff.engraved) drawNotes(ctx, engraved)
-    drawByNotes(ctx, staff)
+    drawMarksOf(ctx, staff)
   })
+  return [...ink, ...staff.noteInk]
 }
 
 // How far what is over a staff's tablature reaches from its top line, when
@@ -135,10 +137,9 @@ function roomOf(staff: StaffLayout, ink: Box[]) {
   }
 }
 
-// Where each staff of a system and its rows go, and how tall the system is.
-// The page has this much room for the system from its left end. The system is
-// laid out with every staff at the top of the page, and the ink
-// of each says what room it takes.
+// Where each staff of a system and its rows go, and how tall the system is, by
+// the ink of the system once it is laid out, which comes with it. The page has
+// this much room for the system from its left end.
 export function planSystem(
   score: Score,
   written: Score,
@@ -147,14 +148,9 @@ export function planSystem(
   warningWidth: number,
   room: number,
   marks: SystemMarks,
-): SystemPlan {
-  const held = heldLines(score, line)
-  const unplaced = staffSlots(score).map((slot) => {
-    const tuning = tabTuning(score, slot)
-    return { top: 0, tab: tuning && { top: 0, strings: tuning.length } }
-  })
-  const place = { line, widths, room, staves: unplaced, held }
-  const layout = layOutSystem(score, written, place, marks)
+): { plan: SystemPlan; layout: SystemLayout } {
+  const measures = { line, widths, room, held: heldLines(score, line) }
+  const layout = layOutSystem(score, written, measures, marks)
   const staves: StaffPlace[] = []
   const rowLines: number[][] = []
   let y = 0
@@ -177,7 +173,8 @@ export function planSystem(
     rowLines.push(lines)
   }
   const height = y + SYSTEM_GAP
-  return { ...place, staves, rowLines, height, warningWidth }
+  const plan = { ...measures, staves, rowLines, height, warningWidth }
+  return { plan, layout }
 }
 
 // How much wider than they need the notes of a measure are drawn, where the
@@ -256,16 +253,15 @@ function addTexts(
   })
 }
 
-// Draws a system of the score as it is fitted to its line, given the score as
-// it is written too.
+// Draws a system of the score as it is fitted to its line, as it is laid out,
+// where its plan has its staves.
 export function drawSystem(
   ctx: RenderContext,
   score: Score,
   plan: SystemPlan,
-  marks: SystemMarks,
-  written: Score,
+  laidOut: SystemLayout,
 ): SystemGeometry {
-  const layout = layOutSystem(score, written, plan, marks)
+  const layout = putStaves(laidOut, plan.staves)
   layout.measures.forEach(({ index, parts }, offset) => {
     for (const stave of parts.flatMap(({ staves }) => staves)) {
       stave.setContext(ctx).draw()
@@ -279,7 +275,8 @@ export function drawSystem(
   })
   for (const staff of layout.staves) {
     const { index, tab, beside, edges } = staff
-    const fingers = drawByNotes(ctx, staff)
+    drawBetweenNotes(ctx, staff)
+    const fingers = drawMarksOf(ctx, staff)
     rowsOf(score, layout, staff).forEach((row, at) => {
       row.draw(ctx, plan.rowLines[index]?.[at] ?? 0)
     })

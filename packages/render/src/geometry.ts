@@ -71,6 +71,21 @@ export function eventGeometry(note: StaveNote): EventGeometry {
   }
 }
 
+// The same notes on a staff further down the page.
+export function movedGeometry(staff: StaffGeometry, by: number): StaffGeometry {
+  return {
+    ...staff,
+    top: staff.top + by,
+    voices: staff.voices.map((events) =>
+      events.map((event) => ({
+        ...event,
+        top: event.top + by,
+        bottom: event.bottom + by,
+      })),
+    ),
+  }
+}
+
 // The words and chord symbols of a measure of one staff, once they are drawn.
 export function textsOf({ syllables, text }: EngravedStaff): TextGeometry[] {
   const words = syllables.flatMap((events, voice) =>

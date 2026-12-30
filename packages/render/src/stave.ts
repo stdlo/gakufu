@@ -17,7 +17,9 @@ import {
   Stave,
   StaveConnector,
   StaveModifierPosition,
+  StaveTempo,
   TimeSignature,
+  Volta,
   VoltaType,
   type RenderContext,
   type StaveConnectorType,
@@ -67,6 +69,23 @@ function sameEnding(a: MeasureMeta | undefined, b: MeasureMeta): boolean {
   return a?.ending?.join() === b.ending?.join()
 }
 
+// The stave of one measure of a staff.
+export class MeasureStave extends Stave {
+  // Draws a mark over the stave, from `x` on or else where VexFlow has it.
+  // VexFlow places it by the stave's own marks, itself among them, but would
+  // draw it again whenever it draws the stave.
+  drawOver(ctx: RenderContext, mark: StaveModifier, x?: number): void {
+    this.modifiers.push(mark)
+    if (x !== undefined) {
+      const from = this.x + this.getModifierXShift(mark.getPosition())
+      mark.setXShift(x - from)
+    }
+    this.setContext(ctx)
+    mark.setStave(this).setContext(ctx).drawWithStyle()
+    this.modifiers.pop()
+  }
+}
+
 // The barline at the start of a system. A repeat sign stands after the clef
 // there, and VexFlow would draw a line at the left edge too, which a single
 // staff has none of.
@@ -74,7 +93,7 @@ class SystemStartBarline extends Barline {
   override drawVerticalBar(): void {}
 }
 
-class SystemStartStave extends Stave {
+class SystemStartStave extends MeasureStave {
   constructor(...options: ConstructorParameters<typeof Stave>) {
     super(...options)
     const barline = new SystemStartBarline(Barline.type.NONE)
@@ -164,23 +183,19 @@ export function hasTempo(meta: MeasureMeta): boolean {
 // the time signature, where the stave shows one.
 export function drawTempo(
   ctx: RenderContext,
-  stave: Stave,
+  stave: MeasureStave,
   meta: MeasureMeta,
   line: number,
 ): void {
   const mark = tempoMark(meta)
   if (!mark) return
-  stave.setTempo(mark, stave.getYForLine(line) - stave.getYForTopText(1))
+  const y = stave.getYForLine(line) - stave.getYForTopText(1)
   const [time] = stave.getModifiers(
     StaveModifierPosition.BEGIN,
     TimeSignature.CATEGORY,
   )
-  const tempo = stave.getModifiers().at(-1)
-  if (tempo && time) {
-    const shifted = stave.getX() + stave.getModifierXShift(tempo.getPosition())
-    tempo.setXShift(time.getX() - shifted)
-  }
-  drawMark(ctx, stave, tempo)
+  const tempo = new StaveTempo(mark, stave.getX(), y)
+  stave.drawOver(ctx, tempo, time?.getX())
 }
 
 export function hasEnding(meta: MeasureMeta): boolean {
@@ -191,7 +206,7 @@ export function hasEnding(meta: MeasureMeta): boolean {
 // top on a line of the measure's stave.
 export function drawEnding(
   ctx: RenderContext,
-  stave: Stave,
+  stave: MeasureStave,
   score: Score,
   index: number,
   line: number,
@@ -212,18 +227,7 @@ export function drawEnding(
       : VoltaType.MID
   const label = begins ? `${meta.ending.join(', ')}.` : ''
   const y = stave.getYForLine(line) - stave.getYForTopText(stave.getNumLines())
-  stave.setVoltaType(type, label, y)
-  drawMark(ctx, stave, stave.getModifiers().at(-1))
-}
-
-// Draws one of a stave's own marks over the stave, which is drawn already.
-function drawMark(
-  ctx: RenderContext,
-  stave: Stave,
-  mark: StaveModifier | undefined,
-): void {
-  stave.setContext(ctx)
-  mark?.setStave(stave).setContext(ctx).drawWithStyle()
+  stave.drawOver(ctx, new Volta(type, label, stave.getX(), y))
 }
 
 // The stave of one measure of a staff, with its clef, signatures, and
@@ -239,7 +243,7 @@ export function dressedStave(
     measureNumber?: number | undefined
     hasOctaveMarks: boolean
   },
-): Stave {
+): MeasureStave {
   const { isSystemStart, measureNumber, hasOctaveMarks } = options
   const meta = measureMetaAt(score, index)
   const before = score.measures[index - 1]
@@ -247,9 +251,14 @@ export function dressedStave(
   const { clef } = measure
   const nextClef = measuresOf(score, slot)[index + 1]?.clef
   const { x, y, width } = place
-  const stave = new (isSystemStart ? SystemStartStave : Stave)(x, y, width, {
-    clef: vexClef(clef),
-  })
+  const stave = new (isSystemStart ? SystemStartStave : MeasureStave)(
+    x,
+    y,
+    width,
+    {
+      clef: vexClef(clef),
+    },
+  )
   if (isSystemStart) {
     stave.addClef(vexClef(clef), 'default', octaveMark(clef, hasOctaveMarks))
   }

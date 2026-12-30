@@ -6,6 +6,10 @@ import { SPACE } from './space.ts'
 
 export type Box = { x: number; y: number; w: number; h: number }
 
+export function movedDown(box: Box, by: number): Box {
+  return { ...box, y: box.y + by }
+}
+
 // Signs side by side may stand closer than those over one another.
 const GAP_ALONG = 0.2 * SPACE
 

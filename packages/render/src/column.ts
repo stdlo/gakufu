@@ -23,6 +23,7 @@ import {
 } from './columnLine.ts'
 import { NEAR, PagePlace, topIn, type Place } from './columnPlace.ts'
 import { Measures, sameInputs } from './measures.ts'
+import { layOutSystem } from './layOut.ts'
 import { drawSystem } from './system.ts'
 
 export type { Look, System }
@@ -239,6 +240,7 @@ export class Column {
     // near, however many systems an edit reflows.
     for (const system of made) {
       if (system.near) this.draw(system)
+      system.layout = undefined
     }
     this.queueTurn()
   }
@@ -310,6 +312,7 @@ export class Column {
     }
     for (const system of made) {
       if (system.near && this.draw(system)) changed = true
+      system.layout = undefined
     }
     if (changed) this.tellPlaced()
   }
@@ -398,13 +401,12 @@ export class Column {
     renderer.resize(width, system.height)
     const context = renderer.getContext()
     context.scale(scale, scale)
-    system.geometry = drawSystem(
-      context,
-      measures.drawnTo(endOf(system)),
-      system.plan,
-      system.marks,
-      measures.score,
-    )
+    const { plan, marks } = system
+    const score = measures.drawnTo(endOf(system))
+    const layout =
+      system.layout ?? layOutSystem(score, measures.score, plan, marks)
+    system.layout = undefined
+    system.geometry = drawSystem(context, score, plan, layout)
     system.drawnFrom = system.inputs
     return true
   }
