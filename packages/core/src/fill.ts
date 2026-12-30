@@ -9,6 +9,7 @@ import type {
 } from './model.ts'
 import {
   durationTicks,
+  isSameLength,
   measureTicks,
   splitRest,
   splitSpan,
@@ -20,11 +21,11 @@ export function rest(duration: Duration): Event {
   return { duration, notes: [] }
 }
 
-// An event with another length. A slash that is given one is on a written
-// rhythm, and no longer on a beat.
+// An event with a length given to it. A slash that is given another than it
+// has is on a written rhythm, and no longer on a beat.
 export function lasting(event: Event, duration: Duration): Event {
-  if (!event.slash) return { ...event, duration }
-  return { ...event, duration, slash: 'rhythm' }
+  const isOffBeat = event.slash && !isSameLength(event.duration, duration)
+  return { ...event, duration, ...(isOffBeat && { slash: 'rhythm' }) }
 }
 
 // The rests that fill a span of a measure in this time.

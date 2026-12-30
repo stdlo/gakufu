@@ -79,6 +79,17 @@ export function durationTicks(duration: Duration): number {
   return (ticks * duration.tuplet.normal) / duration.tuplet.actual
 }
 
+// Whether two lengths are written alike: a triplet's quarter is not one of
+// no tuplet.
+export function isSameLength(a: Duration, b: Duration): boolean {
+  return (
+    a.base === b.base &&
+    a.dots === b.dots &&
+    a.tuplet?.actual === b.tuplet?.actual &&
+    a.tuplet?.normal === b.tuplet?.normal
+  )
+}
+
 export function measureTicks(time: TimeSignature): number {
   return (time.beats * TICKS_PER_QUARTER * 4) / time.beatType
 }

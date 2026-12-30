@@ -7,6 +7,7 @@ import {
   eventAt,
   eventStarts,
   isRest,
+  isSameLength,
   measureNumbers,
   setDuration,
   setDurations,
@@ -82,15 +83,6 @@ function wouldTakeNote(
     if (end <= 0) return false
   }
   return false
-}
-
-function isSameLength(a: Duration, b: Duration): boolean {
-  return (
-    a.base === b.base &&
-    a.dots === b.dots &&
-    a.tuplet?.actual === b.tuplet?.actual &&
-    a.tuplet?.normal === b.tuplet?.normal
-  )
 }
 
 // Gives the typed length to the selected event when one event is

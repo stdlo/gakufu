@@ -17,7 +17,6 @@ import {
   partAt,
   SPANS,
   staffMeasureAt,
-  type Duration,
   type Event,
   type MeasureRef,
   type Score,
@@ -27,7 +26,7 @@ import {
 import { touchingEvent } from './navigate.ts'
 import { isSameNote } from './pitch.ts'
 import { eventsOf } from './repair.ts'
-import { eventStarts, splitRest, tupletGroups } from './ticks.ts'
+import { eventStarts, isSameLength, splitRest, tupletGroups } from './ticks.ts'
 import { asFirstVoice, rest } from './fill.ts'
 import { barTicks } from './write.ts'
 
@@ -46,15 +45,6 @@ export type VoicesJoined = {
   joined: MeasureRef[]
   apart: VoicesApart[]
   removed: MarksRemoved
-}
-
-function sameLength(a: Duration, b: Duration): boolean {
-  return (
-    a.base === b.base &&
-    a.dots === b.dots &&
-    a.tuplet?.actual === b.tuplet?.actual &&
-    a.tuplet?.normal === b.tuplet?.normal
-  )
 }
 
 // Two notes or chords that start together and last as long, as one chord.
@@ -178,7 +168,7 @@ function inOneLine(
     const both = [last.event, placed.event]
     const isSameTime =
       placed.start === last.start &&
-      sameLength(placed.event.duration, last.event.duration)
+      isSameLength(placed.event.duration, last.event.duration)
     const one = isSameTime ? merged(last.event, placed.event) : undefined
     if (one) last.event = one
     else if (!both.some(isRest)) {
