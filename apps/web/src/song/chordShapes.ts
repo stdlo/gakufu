@@ -42,7 +42,11 @@ function onGuitar(song: Song, name: string): ChordShown | undefined {
   const voicings = chord
     ? guitarVoicings(soundingChord(chord, guitar), guitar)
     : []
-  const given = shapes?.find((shape) => shape.name === name)
+  // A shape for as many strings as the song's instrument has not is another
+  // instrument's, as a ukulele's is on a guitar.
+  const given = shapes?.find(
+    (shape) => shape.name === name && shape.frets.length === tuning.length,
+  )
   if (given) {
     const frets = given.frets.map((fret) => fret ?? undefined)
     // A sheet names no fingers, and those of a shape that is known are.

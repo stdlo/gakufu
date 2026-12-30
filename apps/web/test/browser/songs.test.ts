@@ -339,6 +339,20 @@ test('a chord of a section that is named again says that its new name goes to th
   assert.deepEqual(errors, [])
 })
 
+test('a shape for four strings that a sheet gives is not shown as a guitar’s', async () => {
+  const { page, errors } = await openApp()
+  await paste(page, 'Small Hours\n\n{define: C frets 0 0 0 3}\n\nC\nla la')
+  await button(sheet(page).locator('section'), 'C').click()
+  assert.equal(
+    await page
+      .getByRole('dialog', { name: 'Chord' })
+      .getByRole('img')
+      .getAttribute('aria-label'),
+    'Frets x 3 2 0 1 0',
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('a song moves by half steps and by a capo from the sheet, the typed line, and the command list, and each change is undone and done again', async () => {
   const { page, errors } = await openApp()
   await paste(page)
