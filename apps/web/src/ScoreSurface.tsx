@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EVENT_PLACE } from './editor.ts'
 import { toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
+import { PassageMarks } from './PassageMarks.tsx'
+import { passageLines, type PassageLine } from './passageMarks.ts'
 import { playhead, usePlaying } from './playback.ts'
 import { takePlayhead, useTakeUnderWay } from './playInTake.ts'
 import { PrintedScore } from './PrintedScore.tsx'
@@ -24,6 +26,7 @@ export function ScoreSurface(props: {
   const cursor = useEditor((editor) => editor.cursor)
   const mode = useEditor((editor) => editor.mode)
   const checking = useEditor((editor) => editor.checking)
+  const passage = useEditor((editor) => editor.passage)
   // The marks call what is given now, though they were made before.
   const onCheck = useRef(props.onCheck)
   useEffect(() => {
@@ -54,8 +57,11 @@ export function ScoreSurface(props: {
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
+  // Where the passage that repeats is marked, read then too.
+  const [repeating, setRepeating] = useState<PassageLine[]>([])
+  const [isDrawingEnd, setDrawingEnd] = useState(false)
   // How many times the view has drawn or moved systems by itself while
-  // that box was open: it is placed again each time.
+  // that box or those marks were there: they are placed again each time.
   const [placings, setPlacings] = useState(0)
 
   useLayoutEffect(() => {
@@ -67,7 +73,8 @@ export function ScoreSurface(props: {
       if (overlay.current) {
         drawOverlay(created, overlay.current, editor, false, pressCheck)
       }
-      if (editor.mode.name === 'lyrics' || editor.mode.name === 'chords') {
+      const { name } = editor.mode
+      if (name === 'lyrics' || name === 'chords' || editor.passage) {
         setPlacings((count) => count + 1)
       }
     })
@@ -110,9 +117,15 @@ export function ScoreSurface(props: {
     setTextBox(at && width > 0 ? view.current?.eventBox(at) : undefined)
   }, [mode, selection, score, width, look, placings])
 
+  useLayoutEffect(() => {
+    const drawn = isPlaying && passage && width > 0 ? view.current : undefined
+    setRepeating(drawn ? passageLines(drawn, getEditor()) : [])
+  }, [isPlaying, passage, score, width, look, placings])
+
   // While the score plays, a line follows the sound across the staff,
   // and while a take is played in, the click. It is placed each frame, and
-  // no frame is asked for while neither plays.
+  // no frame is asked for while neither plays. The page waits for a finger
+  // that is drawing an end of the passage over it.
   const isFollowing = isPlaying || isTaking
   useEffect(() => {
     const mark = playheadMark.current
@@ -123,7 +136,7 @@ export function ScoreSurface(props: {
       mark.hidden = !box
       if (box) {
         place(mark, box, 8)
-        mark.scrollIntoView({ block: 'nearest' })
+        if (!isDrawingEnd) mark.scrollIntoView({ block: 'nearest' })
       }
       frame = requestAnimationFrame(follow)
     })
@@ -131,7 +144,7 @@ export function ScoreSurface(props: {
       cancelAnimationFrame(frame)
       mark.hidden = true
     }
-  }, [isFollowing])
+  }, [isFollowing, isDrawingEnd])
 
   const head = selection?.head
   const verse = mode.name === 'lyrics' ? mode.verse : 1
@@ -150,6 +163,14 @@ export function ScoreSurface(props: {
           <div className="systems" ref={systems} />
           <div className="overlay" ref={overlay} />
           <div className="ghost" ref={ghost} hidden />
+          {repeating.length > 0 && (
+            <PassageMarks
+              lines={repeating}
+              view={view}
+              systems={systems}
+              onDrawing={setDrawingEnd}
+            />
+          )}
           <div className="playhead" ref={playheadMark} hidden />
           {(mode.name === 'lyrics' || mode.name === 'chords') &&
             !isTextOpen &&

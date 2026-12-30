@@ -187,6 +187,55 @@
   margin-left: var(--space-8);
 }
 
+/* What repeats: a tint over all its staves, and a line at each end with a
+   knob to draw it by, which stands over the staves at the start and under
+   them at the end, clear of each other and of the notes. */
+.passage {
+  position: absolute;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  pointer-events: none;
+  scroll-margin-block: var(--control);
+}
+
+.passage-end {
+  position: absolute;
+  width: 0;
+  border-left: 2px solid var(--accent);
+  translate: -1px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.passage-end > span {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  width: var(--control);
+  height: var(--control);
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.passage-end > span::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.passage-end.start > span {
+  bottom: 100%;
+  align-items: end;
+}
+
+.passage-end.end > span {
+  top: 100%;
+}
+
 /* In Lyrics and Chords, the box that is typed in. */
 .text-entry {
   position: absolute;
