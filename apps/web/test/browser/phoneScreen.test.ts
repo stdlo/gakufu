@@ -390,14 +390,8 @@ test('the piano keys open at the octave of the note at the cursor, follow it, an
   // The first four heads are the right hand's, and then come the chord's.
   const chord = await notehead(page, 4)
   await page.touchscreen.tap(chord.x, chord.y)
-  // The mark of what is selected comes with the next frame, and Change goes by
-  // where it is.
-  await page.waitForFunction((y) => {
-    const box = document
-      .querySelector('.overlay .selected')
-      ?.getBoundingClientRect()
-    return box !== undefined && box.top < y && box.bottom > y
-  }, chord.y)
+  // The tap has put Change on the bar, which goes on from the chord.
+  await press(page, 'Change')
   await change(page, 'Piano keys')
   assert.deepEqual(await lit(), ['C3', 'E3', 'G3'])
   assert.equal(await has('C3', 'B3'), true)
