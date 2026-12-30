@@ -3,14 +3,18 @@
 // codes are shown here and nowhere again. With `PLACE_DB` naming the Node
 // place's SQLite file they are for that place, and without it for the one
 // on Cloudflare, or for the one the options after the number tell wrangler
-// of, such as `--local`.
+// of, such as `--local`. Wrangler reads `wrangler.own.toml` where there is one:
+// the settings of the user's own place, which git ignores.
 
 import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { inviteHash, inviteOf, newInvite } from '@gakufu/place/protocol'
 
 const MOST = 100
+const OWN_SETTINGS = 'wrangler.own.toml'
 
 const [typed, ...options] = process.argv.slice(2)
 const count = Number(typed)
@@ -28,9 +32,14 @@ const statement = `INSERT INTO invites (hash, made) VALUES ${rows.join(', ')}`
 function storeOnCloudflare(): void {
   const service = fileURLToPath(new URL('..', import.meta.url))
   const where = options.length > 0 ? options : ['--remote']
+  const hasOwn = existsSync(join(service, OWN_SETTINGS))
+  const settings = hasOwn ? ['--config', OWN_SETTINGS] : []
   const run = spawnSync(
     'node_modules/.bin/wrangler',
-    ['d1', 'execute', 'gakufu-place', ...where, '--command', statement],
+    [
+      ...['d1', 'execute', 'gakufu-place', ...where, ...settings],
+      ...['--command', statement],
+    ],
     // Told that nobody is there to answer, wrangler asks nothing.
     { cwd: service, env: { ...process.env, CI: 'true' }, encoding: 'utf8' },
   )

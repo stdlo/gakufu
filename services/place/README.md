@@ -57,7 +57,7 @@ D1's free 500 MB has room for 25 people of 20 MB each, so give out no more codes
 It needs a Cloudflare account, which is free, and this repo with `pnpm install` done. From `services/place`:
 
 1. `pnpm exec wrangler login` opens a browser to sign in.
-2. `pnpm exec wrangler d1 create gakufu-place` makes the database and prints its `database_id`. Put that id in `wrangler.toml`, in the place of the zeros. It is a name, not a secret.
+2. `pnpm exec wrangler d1 create gakufu-place` makes the database and prints its `database_id`. Put that id in `wrangler.toml`, in the place of the zeros. It is a name, not a secret. To leave the repo as it came, put it in a copy named `wrangler.own.toml` instead, which git ignores: `pnpm invite` finds it there, and every `wrangler` command from here on takes `--config wrangler.own.toml`.
 3. `pnpm exec wrangler d1 migrations apply gakufu-place --remote` makes the tables.
 4. `pnpm exec wrangler deploy` uploads the Worker and prints its address, `https://gakufu-place.<your account's name>.workers.dev`.
 5. `pnpm invite 1` shows an invite code, for yourself.
