@@ -52,7 +52,7 @@ export async function secretOf(
   const secret = bytes.slice(0, SECRET_BYTES)
   const [check] = await sha256(secret)
   if (check !== bytes[SECRET_BYTES]) {
-    throw new PhraseError('A word is wrong, or out of its place.')
+    throw new PhraseError('A word is wrong, or out of order.')
   }
   return secret
 }

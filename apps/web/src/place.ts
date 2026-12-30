@@ -2,6 +2,7 @@
 // stands. This is all of it that every visitor loads: the rest is fetched
 // once a place is chosen, or its panel opened.
 
+import type { Reason } from '@gakufu/place/protocol'
 import { useSyncExternalStore } from 'react'
 
 // Where syncing with the place stands.
@@ -14,16 +15,15 @@ export type Standing =
   | 'copied'
   | 'full'
   | 'tooLarge'
-  | 'clock'
-  | 'noNewKeys'
-  | 'blocked'
   | 'refused'
   | 'wrong'
   | 'newer'
   | 'older'
+  | 'noWords'
   | 'failed'
+  | Reason
 
-export const WAITING = 'Waiting for the network.'
+export const WAITING = 'Not synced yet. Waiting for the network.'
 
 // The place's address is kept where it is read without waiting, so that a
 // visit with no place asks for nothing more.
@@ -80,9 +80,16 @@ export function standingNow(): Standing | undefined {
 
 export function setStanding(standing: Standing, says: string): void {
   // That a second copy was made stays said until the page is opened again.
-  const isOver = ['kept', 'asking', 'behind'].includes(standing)
+  const isOver = ['kept', 'asking', 'behind', 'noWords'].includes(standing)
   if (state.standing === 'copied' && isOver) return
   set({ address: state.address, standing, says })
+}
+
+// What is wrong with syncing, in words, and nothing while all is well: each
+// score's mark then says it.
+export function useSyncProblem(): string | undefined {
+  const { standing, says } = usePlace()
+  return standing === 'kept' || standing === 'asking' ? undefined : says
 }
 
 export function onSynced(listener: () => void): () => void {

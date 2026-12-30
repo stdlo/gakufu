@@ -43,9 +43,9 @@ export function conditionOf(headers: Headers): string {
 //
 // The address makes a request for one place worth nothing at another. The
 // condition makes a write worth nothing twice: it is taken only while the
-// score is at the revision it names, which the write itself ends. A read,
-// and a passkey's wrapped secret, can be asked again within `SIGNED_FOR`,
-// which gives out or stores only what was there.
+// score is at the revision it names, which the write itself ends. A read
+// can be asked again within `SIGNED_FOR`, which gives out only what is
+// there, and so can the key's own making known, which changes nothing.
 async function signedLines(
   asked: Asked,
   seconds: string,

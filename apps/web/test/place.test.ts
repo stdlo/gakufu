@@ -25,8 +25,6 @@ import {
   type Score,
 } from '@gakufu/core'
 import {
-  identityOf,
-  newSecret,
   nothingFound,
   PlaceError,
   PlaceLies,
@@ -41,6 +39,7 @@ import {
   type Synced,
 } from '@gakufu/place'
 import {
+  someoneAt,
   startOnNode,
   type TestPlace,
 } from '../../../services/place/test/testPlace.ts'
@@ -71,7 +70,7 @@ import {
 
 let running: TestPlace
 before(async () => {
-  running = await startOnNode({ PLACE_MOST_KEYS: '100' })
+  running = await startOnNode()
 })
 after(() => running.stop())
 
@@ -198,7 +197,7 @@ async function held(
 const QUIET = { copies: 0, waiting: 0, unsent: 0, wrong: [], newer: [] }
 
 async function twoDevices() {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   return { identity, phone: device(identity), desk: device(identity) }
 }
 
@@ -360,7 +359,7 @@ test('a score that is open and was edited there becomes two, and nothing waits f
 test('a place with no room for a score leaves the library as it is and says why', async (t) => {
   const small = await startOnNode({ PLACE_SCORE_BYTES: '100' })
   t.after(() => small.stop())
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(small)
   const phone = device(identity, placeOf(small.address, identity))
   phone.save(score('a', 'Aria'))
   assert.deepEqual(await phone.sync(), {
@@ -393,7 +392,7 @@ function whileSending(identity: Identity, then: (() => void)[]): Place {
 }
 
 test('a score deleted while it is being sent is deleted at the place too, and a deleted one put back while its deletion is being sent is there again', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   const phone = device(
     identity,
     whileSending(identity, [() => phone.delete('a'), () => phone.putBack('a')]),
@@ -418,7 +417,7 @@ test('a score deleted while it is being sent is deleted at the place too, and a 
 })
 
 test('a score edited while another is being sent is sent once, as it was edited', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   const sent: string[] = []
   const phone = device(
     identity,
@@ -439,7 +438,7 @@ test('a score edited while another is being sent is sent once, as it was edited'
 })
 
 test('a new score whose first write got no answer, deleted before the next sync, is still to be told of until it is deleted at the place too', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   for (const isReached of [true, false]) {
     let isLosing = true
     const id = isReached ? 'reached' : 'never reached'
@@ -466,7 +465,7 @@ test('a new score whose first write got no answer, deleted before the next sync,
 })
 
 test('a score whose write reached the place but whose answer was lost stays one score, edited again or not', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   let isLosing = false
   const phone = device(
     identity,
@@ -498,7 +497,7 @@ test('a score whose write reached the place but whose answer was lost stays one 
 })
 
 test('a write whose answer was lost, and that another device has since written over, is known for this device’s own: the newer score is taken, and no second one is made', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   let isLosing = false
   const phone = device(
     identity,
@@ -525,7 +524,7 @@ test('a write whose answer was lost, and that another device has since written o
 })
 
 test('a write that never reached the place is sent again, for a new score and for an edit', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   let isDown = true
   const phone = device(
     identity,
@@ -551,10 +550,14 @@ test('a write that never reached the place is sent again, for a new score and fo
   assert.equal(await held(identity, 'a'), 'Aria in G @2')
 })
 
-// A place for one test, with nothing in it.
-async function anotherPlace(t: TestContext): Promise<string> {
+// A place for one test, which knows the person and has nothing of theirs.
+async function anotherPlace(
+  t: TestContext,
+  identity: Identity,
+): Promise<string> {
   const place = await startOnNode()
   t.after(() => place.stop())
+  await someoneAt(place, identity)
   return place.address
 }
 
@@ -569,7 +572,7 @@ function placeAt(identity: Identity, address: () => string): Place {
 }
 
 test('a second copy is made at a second place too, where the revisions begin again', async (t) => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   let address = running.address
   const desk = device(
     identity,
@@ -582,7 +585,7 @@ test('a second copy is made at a second place too, where the revisions begin aga
   await desk.sync()
 
   await desk.leave()
-  address = await anotherPlace(t)
+  address = await anotherPlace(t, identity)
   const tablet = device(identity, placeOf(address, identity))
   tablet.save(score('a', 'Aria, on the tablet'))
   await tablet.sync()
@@ -596,7 +599,7 @@ test('a second copy is made at a second place too, where the revisions begin aga
 })
 
 test('a place that has lost what it had is given every score again, and none is said to be kept that it does not have', async (t) => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   let address = running.address
   const phone = device(
     identity,
@@ -608,7 +611,7 @@ test('a place that has lost what it had is given every score again, and none is 
   phone.save(score('a', 'Aria in G'))
   assert.deepEqual(await phone.sync(), { ...QUIET, since: 2 })
 
-  address = await anotherPlace(t)
+  address = await anotherPlace(t, identity)
   assert.deepEqual(await phone.sync(), { ...QUIET, since: 0 })
   assert.deepEqual(phone.scores(), ['Aria in G @1', 'Bourrée @1'])
   const there = placeOf(address, identity)
@@ -617,7 +620,7 @@ test('a place that has lost what it had is given every score again, and none is 
 })
 
 test('a store that was lost, made again, and filled by another device is met anew: what only this device had is sent again, and a score both have changed becomes two', async (t) => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   let address = running.address
   const phone = device(
     identity,
@@ -634,7 +637,7 @@ test('a store that was lost, made again, and filled by another device is met ane
 
   // The same address answers from a new store, where the desk has brought
   // the score to the same revision, with as many changes as there were.
-  address = await anotherPlace(t)
+  address = await anotherPlace(t, identity)
   const desk = device(identity, placeOf(address, identity))
   for (const title of [
     'Aria',
@@ -682,7 +685,7 @@ function placeInTurns(identity: Identity, address: () => string) {
 }
 
 test('a sync cut short at a store made again goes on from where it came to: each score is sent once, and the store is met anew once', async (t) => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   let address = running.address
   const { place, turn, asked } = placeInTurns(identity, () => address)
   const phone = device(identity, place)
@@ -692,7 +695,7 @@ test('a sync cut short at a store made again goes on from where it came to: each
   turn.left = 6
   assert.deepEqual(await phone.sync(), { ...QUIET, since: 0 })
 
-  address = await anotherPlace(t)
+  address = await anotherPlace(t, identity)
   asked.length = 0
   turn.left = 4
   await assert.rejects(phone.sync(), PlaceError)
@@ -719,7 +722,7 @@ test('a sync cut short at a store made again goes on from where it came to: each
 test('a sync cut short goes on past the scores a place refused: each is asked for once, and one written since is sent again', async (t) => {
   const small = await startOnNode({ PLACE_SCORE_BYTES: '100' })
   t.after(() => small.stop())
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(small)
   const { place, turn, asked } = placeInTurns(identity, () => small.address)
   const phone = device(identity, place)
   for (const id of ['a', 'b', 'c', 'd']) phone.save(score(id, `Study ${id}`))
@@ -741,7 +744,7 @@ test('a sync cut short goes on past the scores a place refused: each is asked fo
 })
 
 test('a sync cut short goes on past the scores a newer Gakufu sealed, and comes to the others', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   for (const id of ['x', 'y', 'z']) {
     const newer = score(id, `Study ${id}`)
     await writeAsVersion(identity, newer, SCHEMA_VERSION + 1, undefined)
@@ -767,7 +770,7 @@ test('a sync cut short goes on past the scores a newer Gakufu sealed, and comes 
 })
 
 test('a score written on another device each time it is sent is said to be still unsent', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   const desk = device(identity)
   desk.save(score('a', 'Aria'))
   await desk.sync()
@@ -796,7 +799,7 @@ test('a score written on another device each time it is sent is said to be still
 })
 
 test('a new device passes over the deletions of scores it never had without asking, and a sync cut short while taking scores goes on after the last it took', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   const desk = device(identity)
   for (const id of ['x', 'y', 'z']) desk.save(score(id, `Deleted ${id}`))
   await desk.sync()
@@ -823,7 +826,7 @@ test('a new device passes over the deletions of scores it never had without aski
 })
 
 test('a place that went back to an older state of the library takes no score back with it: what it has of one becomes a second score', async (t) => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   let address = running.address
   const phone = device(
     identity,
@@ -836,7 +839,7 @@ test('a place that went back to an older state of the library takes no score bac
   await phone.sync()
 
   // The same place as it was before the edit, with one change in all.
-  address = await anotherPlace(t)
+  address = await anotherPlace(t, identity)
   const before = device(identity, placeOf(address, identity))
   before.save(score('a', 'Aria'))
   await before.sync()
@@ -852,7 +855,7 @@ test('a place that went back to an older state of the library takes no score bac
 })
 
 test('a place that hands out another score, another key’s score, an earlier revision, a deletion nobody made, or nothing is found out for that score alone: none of it is taken, and the other scores are synced', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   const phone = device(identity)
   phone.save(score('a', 'Aria'))
   phone.save(score('b', 'Bourrée'))
@@ -863,7 +866,7 @@ test('a place that hands out another score, another key’s score, an earlier re
   phone.save(score('a', 'Aria in G'))
   phone.save(score('c', 'Courante'))
   await phone.sync()
-  const stranger = await identityOf(newSecret())
+  const stranger = await someoneAt(running)
   const theirs = device(stranger)
   theirs.save(score('a', 'A stranger’s'))
   await theirs.sync()
@@ -901,7 +904,7 @@ test('a place that hands out another score, another key’s score, an earlier re
 })
 
 test('a place that goes back to an earlier revision of a score is found out: the score stays as it is here, and an edit made after it is still to be sent', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   let isLying = false
   const earlier = { id: 'a', rev: 1, seq: 9, deleted: false }
   const phone = device(
@@ -1029,7 +1032,7 @@ test('a score played in a sound of a soundfont comes back from the place with th
 
 test('a score sealed before a score’s file had grace notes, a guitar’s bends, or notes in parentheses is taken as this Gakufu holds it, and is not sent again', async () => {
   for (const version of [3, 4, 5]) {
-    const identity = await identityOf(newSecret())
+    const identity = await someoneAt(running)
     await writeAsVersion(identity, score('a', 'Aria'), version, undefined)
     const phone = device(identity)
     assert.deepEqual(await phone.sync(), { ...QUIET, since: 1 })
@@ -1040,7 +1043,7 @@ test('a score sealed before a score’s file had grace notes, a guitar’s bends
 })
 
 test('a score an older Gakufu sealed is taken as this one holds it, and is not sent again nor made a second score', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   await writeAsVersion(identity, sung({}), 2, undefined)
   const phone = device(identity)
   assert.deepEqual(await phone.sync(), { ...QUIET, since: 1 })
@@ -1055,7 +1058,7 @@ test('a score an older Gakufu sealed is taken as this one holds it, and is not s
 })
 
 test('a score a newer Gakufu sealed is left as it is at the place and here, with an edit made here still to be sent', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   const phone = device(identity)
   phone.save(score('a', 'Aria'))
   assert.deepEqual(await phone.sync(), { ...QUIET, since: 0 })
@@ -1069,7 +1072,7 @@ test('a score a newer Gakufu sealed is left as it is at the place and here, with
 })
 
 test('a place whose list of changes does not go on is asked no further, and nothing is changed', async () => {
-  const identity = await identityOf(newSecret())
+  const identity = await someoneAt(running)
   let asked = 0
   const same = Array.from({ length: 500 }, (_, index) => ({
     id: `score ${index}`,

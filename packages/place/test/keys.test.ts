@@ -4,19 +4,18 @@ import { odeToJoy, scoreToFile } from '@gakufu/core'
 import {
   AddressError,
   identityOf,
+  InviteError,
+  inviteOf,
   newSecret,
-  passkeyName,
   PhraseError,
   phraseOf,
   placeAddress,
   secretOf,
-  unwrapSecret,
-  WrapError,
-  wrapSecret,
 } from '../src/index.ts'
 import {
   authorization,
   conditionOf,
+  newInvite,
   signerOf,
   type Asked,
 } from '../src/protocol.ts'
@@ -64,7 +63,7 @@ test('words that are too few, not of the list, or wrong say which', async () => 
   )
   await assert.rejects(
     secretOf([...words.slice(0, 23), 'useful'].join(' ')),
-    new PhraseError('A word is wrong, or out of its place.'),
+    new PhraseError('A word is wrong, or out of order.'),
   )
 })
 
@@ -162,16 +161,29 @@ test('the condition that is signed is the revision a write replaces, a star for 
   assert.equal(conditionOf(new Headers()), '')
 })
 
-test('a secret wrapped by a passkey opens with what that passkey gives, and with nothing else', async () => {
-  const secret = filled(5)
-  const wrapped = await wrapSecret(filled(8), secret)
-  assert.equal(wrapped.length, 60)
-  assert.deepEqual(await unwrapSecret(filled(8), wrapped), secret)
-  await assert.rejects(unwrapSecret(filled(9), wrapped), WrapError)
-  assert.equal(
-    await passkeyName(Uint8Array.from([1, 2, 3])),
-    'A5BYxvLAy0ksUzsKTRTvd8wPeKvMztUofYShogEc-4E',
-  )
+test('an invite code is taken however it is typed, and one that can’t be one says so', () => {
+  const code = 'AB1D0FGH23456789'
+  for (const typed of [
+    'AB1D-0FGH-2345-6789',
+    ' ab1d 0fgh 2345 6789 ',
+    // Letters that are read as the digits they look like.
+    'abLd-Ofgh-2345-6789',
+  ]) {
+    assert.equal(inviteOf(typed), code)
+  }
+  const isNone = new InviteError('A code has 16 letters and digits.')
+  for (const typed of ['', 'AB1D-0FGH-2345', 'AB1D-0FGH-2345-678!']) {
+    assert.throws(() => inviteOf(typed), isNone)
+  }
+})
+
+test('invite codes are made in four groups of four, none like another', () => {
+  const codes = Array.from({ length: 1000 }, newInvite)
+  assert.equal(new Set(codes).size, 1000)
+  for (const code of codes) {
+    assert.match(code, /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$/)
+    assert.equal(inviteOf(code), code.replaceAll('-', ''))
+  }
 })
 
 test('a place’s address is HTTPS with no path, or this computer itself', () => {
@@ -186,7 +198,7 @@ test('a place’s address is HTTPS with no path, or this computer itself', () =>
   assert.equal(placeAddress('http://localhost:8718'), 'http://localhost:8718')
   assert.throws(
     () => placeAddress('http://place.example.org'),
-    new AddressError('A place needs HTTPS.'),
+    new AddressError('The address must start with https://.'),
   )
   assert.throws(
     () => placeAddress('not an address'),

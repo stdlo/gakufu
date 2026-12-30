@@ -9,7 +9,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65_535) {
 }
 
 const place = await startPlace(readSettings(process.env), file, port)
-console.log(`The place listens on port ${place.port}`)
+console.log(`The server listens on port ${place.port}`)
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {

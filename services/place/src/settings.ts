@@ -14,24 +14,19 @@ export type Settings = {
   // request arrives with: behind a proxy that takes HTTPS, or another name.
   // Every request is signed for the place's address.
   address: string | undefined
-  // What the app shows a person before they take the place as theirs.
-  name: string
-  // How many keys it keeps scores for. Keys cost nothing to make, so this
-  // is what bounds the room a place can be made to give.
-  mostKeys: number
+  // Whether every request comes through a proxy that says in
+  // `X-Forwarded-For` whom it had it from. Node only.
+  isBehindProxy: boolean
   limits: Limits
 }
 
 // What a place is told by its environment, on either runtime.
 export type Environment = Record<string, unknown>
 
-// A place is one person's own until it is told to take more, so that no
-// stranger who learns its address has room there.
 export function readSettings(env: Environment): Settings {
   return {
     address: address(env),
-    name: text(env, 'PLACE_NAME') ?? 'A Gakufu place',
-    mostKeys: wholeNumber(env, 'PLACE_MOST_KEYS', 1),
+    isBehindProxy: yesOrNo(env, 'PLACE_BEHIND_PROXY'),
     limits: {
       scores: wholeNumber(env, 'PLACE_MOST_SCORES', 2000),
       scoreBytes: wholeNumber(env, 'PLACE_SCORE_BYTES', 512 * 1024),
@@ -51,6 +46,14 @@ function address(env: Environment): string | undefined {
     throw new Error('PLACE_ADDRESS must be an address with no path')
   }
   return value
+}
+
+function yesOrNo(env: Environment, name: string): boolean {
+  const value = text(env, name) ?? 'no'
+  if (value !== 'yes' && value !== 'no') {
+    throw new Error(`${name} must be yes or no`)
+  }
+  return value === 'yes'
 }
 
 function wholeNumber(env: Environment, name: string, fallback: number): number {
