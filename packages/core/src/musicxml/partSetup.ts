@@ -106,20 +106,17 @@ function saysKeyboard(
 // name for.
 const NO_NAME = /^\s*(voice)?\s*$/i
 
-// Whether a part that no one gave a name has what a hand on a keyboard plays,
-// and a voice or a recorder does not: chords, or finger numbers. What is sung
-// has words.
-function isPlayedByAHand(
+// Whether a part that no one gave a name has a chord, which a hand on a keyboard
+// plays, and a voice or a recorder does not.
+function isUnnamedWithChords(
   part: XmlElement,
   names: string[],
   clefs: XmlElement[],
 ): boolean {
-  const has = (name: string) => descendants(part, name).length > 0
   return (
     names.every((name) => NO_NAME.test(name)) &&
     !isForDrums(clefs) &&
-    (has('chord') || has('fingering')) &&
-    !has('lyric')
+    descendants(part, 'chord').length > 0
   )
 }
 
@@ -205,7 +202,7 @@ export function setUpPart(
   else if (isGuitar) instrument = 'guitar'
   else if (
     saysKeyboard(names, description, clefs) ||
-    isPlayedByAHand(part, names, clefs)
+    isUnnamedWithChords(part, names, clefs)
   ) {
     instrument = 'piano'
   }

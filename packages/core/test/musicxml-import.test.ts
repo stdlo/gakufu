@@ -268,7 +268,7 @@ describe('importing a part with one staff', () => {
     }
   })
 
-  test('a part with no name, or the one a page’s reader gives any single staff, is a piano’s where it has chords or fingers and no words', () => {
+  test('a part with no name, or the one a page’s reader gives any single staff, is a piano’s where it has a chord, and else a recorder’s', () => {
     const chord =
       quarter('C') + quarter('E').replace('<note>', '<note><chord/>')
     const finger = quarter(
@@ -282,9 +282,10 @@ describe('importing a part with one staff', () => {
       )
     assert.equal(partOf('Voice', chord), 'piano')
     assert.equal(partOf('', chord), 'piano')
-    assert.equal(partOf('Voice', finger), 'piano')
+    assert.equal(partOf('Voice', chord + quarter('C', sung)), 'piano')
+    assert.equal(partOf('Voice', finger), 'recorder')
+    assert.equal(partOf('', finger), 'recorder')
     assert.equal(partOf('Voice', FOUR_NOTES), 'recorder')
-    assert.equal(partOf('Voice', chord + quarter('C', sung)), 'recorder')
     assert.equal(partOf('Violin', chord), 'recorder')
   })
 

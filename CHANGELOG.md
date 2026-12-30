@@ -166,7 +166,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
-- A piano piece printed on one staff opens on one staff, with its fingerings, where it became a recorder part. A part is a piano’s when its name or its instrument is a keyboard’s, when it has no name and a piano’s MIDI program, or when it has no name but has chords or finger numbers and no words, as an exercise read from a PDF does.
+- A piano piece printed on one staff opens on one staff, with its fingerings, where it became a recorder part. A part is a piano’s when its name or its instrument is a keyboard’s, when it has no name and a piano’s MIDI program, or when it has no name but has a chord, which no recorder plays.
 - A pasted tab keeps its hammer-ons (`5h7`), pull-offs (`7p5`), slides (`5/7`, `/7`, `7\`), and bends (`7b9`, `7b9r7`): the fret a bend goes to was a note of its own before.
 - A chord sheet’s syllable that is longer than a score keeps is told of in what the import changed, as MusicXML’s is, where it was cut without a word.
 - A title or a composer’s name longer than 1,000 characters is refused where it is typed, and cut by an import, which says so: a score with one saved a copy and shared a link that could not be opened.
