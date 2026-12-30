@@ -101,8 +101,7 @@ test('a page with no sheet says so', () => {
 })
 
 test('a page whose data is not where the site keeps it is not taken for one with no tab', () => {
-  const unread =
-    'This page couldn’t be read. Copy the tab’s text and paste it in Gakufu.'
+  const unread = 'This page couldn’t be read. Paste the tab’s text in Gakufu.'
   assert.equal(refusalOf(undefined), unread)
   assert.equal(refusalOf({ store: null }), unread)
 })
