@@ -622,6 +622,55 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await assertListed(desk)
 })
 
+test('a deleted score that is put back is not marked as kept before the place has it again', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  await desk.clock.install()
+  await desk.reload()
+  await kept(desk, 'Aria')
+  const { rev = 0 } = await stored(desk, 'Aria')
+  await deleteScore(desk, 'Aria')
+  await syncDue(desk)
+  await until(async () => (await stored(desk, 'Aria')).rev === rev + 1)
+
+  await turnsOver(desk)
+
+  // What the place has is read late from here on, as on a busy machine,
+  // until the page is told to go on.
+  const sends = await holdSends(desk.context())
+  await desk.evaluate(() => {
+    const goneOn = new Promise((resolve) =>
+      window.addEventListener('go on', resolve, { once: true }),
+    )
+    const begin = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (stores, mode) {
+      const transaction = begin.call(this, stores, mode)
+      if (mode === 'readonly' && [...stores].includes('noted')) {
+        Object.defineProperty(transaction, 'oncomplete', {
+          set(read: () => void) {
+            this.addEventListener('complete', () => goneOn.then(read))
+          },
+        })
+      }
+      return transaction
+    }
+  })
+  await desk.getByRole('button', { name: 'Undo' }).click()
+  await row(desk, 'Aria').waitFor()
+  const mark = row(desk, 'Aria').getByRole('img', { name: 'Kept at the place' })
+  assert.equal(await mark.count(), 0)
+  await desk.evaluate(() => window.dispatchEvent(new Event('go on')))
+  await syncDue(desk)
+  await sends.held
+  assert.equal(await mark.count(), 0)
+  sends.release()
+  await kept(desk, 'Aria')
+  assert.equal((await stored(desk, 'Aria')).rev, rev + 2)
+})
+
 test('with a place chosen, the marks of the library and a sync with nothing to send read no score but the samples', async () => {
   const desk = await device()
   await startKeeping(desk)

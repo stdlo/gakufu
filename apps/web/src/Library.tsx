@@ -32,7 +32,7 @@ import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
-import { listingOf } from './stored.ts'
+import { listingOf, markOf } from './stored.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 
 function open(id: string): void {
@@ -369,7 +369,7 @@ export function Library(props: {
             <ScoreRow
               key={listed.id}
               listed={listed}
-              isKept={atPlace.kept.has(listed.id)}
+              isKept={atPlace.kept.get(listed.id) === markOf(listed)}
               onChanged={() => listScores().then(setScores)}
               onRead={(stored) => listAgain(listed.id, stored)}
               onDeleted={async () => {

@@ -8,7 +8,7 @@ import { HelpAt } from './HelpAt.tsx'
 import { loadPlacePanel } from './lazy.ts'
 import { onSynced, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
-import { isKeptAtPlace } from './stored.ts'
+import { isKeptAtPlace, markOf } from './stored.ts'
 
 // Where the library is kept: this browser alone, or a place as well. It
 // is a line of Options and not one of its settings, which are each a choice.
@@ -65,18 +65,20 @@ export function Place(props: { standsUnder?: string }) {
   )
 }
 
-// What a place has of the library: the ids of the scores it has as they
-// are here, and whether it has ever had one.
-type AtPlace = { kept: ReadonlySet<string>; isUsed: boolean }
-const NOTHING: AtPlace = { kept: new Set(), isUsed: false }
+// What a place has of the library: the scores it has as they are here, each
+// by its id with the mark of its record then, and whether it has ever had
+// one. A record written since has another mark, so what was read before it
+// says nothing of it.
+type AtPlace = { kept: ReadonlyMap<string, string>; isUsed: boolean }
+const NOTHING: AtPlace = { kept: new Map(), isUsed: false }
 
 async function readAtPlace(): Promise<AtPlace> {
   const entries = await listEntries()
-  const inStep = entries.filter(({ listed, noted }) =>
+  const kept = entries.filter(({ listed, noted }) =>
     isKeptAtPlace({ stored: listed, noted }),
   )
   return {
-    kept: new Set(inStep.map(({ listed }) => listed.id)),
+    kept: new Map(kept.map(({ listed }) => [listed.id, markOf(listed)])),
     isUsed: entries.some(({ noted }) => noted?.rev !== undefined),
   }
 }
@@ -120,17 +122,17 @@ export function KeptMark() {
 export function OpenKeptMark(props: { id: string }) {
   const { id } = props
   const { address } = usePlace()
-  const [isKept, setIsKept] = useState(false)
+  const [isMarked, setMarked] = useState(false)
   useEffect(() => {
     if (!address) return
     return readAsKept(
       () =>
         void loadEntry(id).then(
           ({ listed, noted }) =>
-            setIsKept(isKeptAtPlace({ stored: listed, noted })),
+            setMarked(isKeptAtPlace({ stored: listed, noted })),
           () => undefined,
         ),
     )
   }, [address, id])
-  return address !== undefined && isKept && <KeptMark />
+  return address !== undefined && isMarked && <KeptMark />
 }
