@@ -415,7 +415,7 @@ export function ScoreSurface(props: {
     let frame = requestAnimationFrame(function follow() {
       const at = takePlayhead() ?? playhead()
       if (at && !isDrawingEnd) follower.current?.follow(at.measure)
-      const box = at && view.current?.cursorBox(at)
+      const box = at && view.current?.soundBox(at)
       mark.hidden = !box
       if (box) {
         const { left, top, height: high } = box
