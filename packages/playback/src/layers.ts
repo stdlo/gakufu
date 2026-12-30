@@ -35,22 +35,27 @@ export function nameOf({ font, bank, program }: ImportedSound): string {
 // What tells one note's sound from another's.
 export type Struck = Pick<PerformedNote, 'midi' | 'velocity'>
 
+function isIn({ from, to }: Range, value: number): boolean {
+  return value >= from && value <= to
+}
+
 // The number of a range that is nearest to one wanted.
 export function nearest(wanted: number, { from, to }: Range): number {
   return Math.min(to, Math.max(from, wanted))
 }
 
-// The layers that sound for a note: none for one outside the sound's keys.
+// The layers that sound for a note. One outside the sound's keys is played at
+// its own pitch by those of the nearest key.
 export function struckBy(layers: PlayedLayer[], note: Struck): PlayedLayer[] {
   // Inside a hairpin a note may be struck between two whole numbers.
   const velocity = Math.round(note.velocity ?? DEFAULT_VELOCITY)
-  return layers.filter(
-    ({ keys, velocities }) =>
-      note.midi >= keys.from &&
-      note.midi <= keys.to &&
-      velocity >= velocities.from &&
-      velocity <= velocities.to,
-  )
+  const asHard = layers.filter(({ velocities }) => isIn(velocities, velocity))
+  const own = asHard.filter(({ keys }) => isIn(keys, note.midi))
+  if (own.length > 0) return own
+  const [key = note.midi] = asHard
+    .map(({ keys }) => nearest(note.midi, keys))
+    .toSorted((a, b) => Math.abs(a - note.midi) - Math.abs(b - note.midi))
+  return asHard.filter(({ keys }) => isIn(keys, key))
 }
 
 // The layers that sound for a note, or nothing when the sound's recordings

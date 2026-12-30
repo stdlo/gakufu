@@ -368,6 +368,33 @@ test('a key struck harder plays the recording that is for it', async () => {
   assert.ok(Math.abs(hard.soon / soft.soon - 2) < 0.02)
 })
 
+test("a note outside a soundfont's keys is played at its own pitch by the recording of the nearest", async (t) => {
+  const { page } = await openPage()
+  const { inside, above, below } = await page.evaluate(async () => {
+    const zone: [number, number][] = [
+      // Keys 60 to 72, of a recording of the A above middle C.
+      [43, 60 | (72 << 8)],
+      [54, 1],
+      [58, 69],
+    ]
+    const data = Int16Array.from({ length: 1000 }, (_, frame) =>
+      Math.round(8000 * Math.sin((2 * Math.PI * frame) / 50)),
+    )
+    const sample = { data, rate: 22000, loop: { from: 100, to: 900 } }
+    const heard = (midi: number) =>
+      window.playback.renderImported({ zone, sample }, 0, { midi }, 1)
+    return {
+      inside: await heard(72),
+      above: await heard(79),
+      below: await heard(48),
+    }
+  })
+  t.diagnostic(JSON.stringify({ inside, above, below }))
+  assert.deepEqual([above.pitch, below.pitch], [79, 48])
+  assert.ok(above.soon > inside.soon * 0.7)
+  assert.ok(below.soon > inside.soon * 0.7)
+})
+
 test('a soundfont whose numbers are far out of range is played, and nothing fails', async () => {
   const { page, errors } = await openPage()
   const levels = await page.evaluate(async () => {
