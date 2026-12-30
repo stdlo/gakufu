@@ -20,6 +20,7 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 - The time is held: a browser test that takes two minutes fails, or ten where it starts what reads a PDF, and so does the workflow's whole check, which takes under one, when it takes three.
 - A new test goes in the test file of its area, and at the lowest layer that can prove it: what a key or a command does to a score in a unit test, and in a browser test only what the page itself does.
 - `pnpm typecheck` type-checks every package.
+- `node apps/web/icon/draw.ts` draws the icons a device or an older Safari takes, in `apps/web/public/icons`, from `apps/web/icon/icon.svg` and the simpler `apps/web/public/icon.svg` of a browser's tab, after either is changed. It runs in Chromium, as the browser tests do.
 - `node tools/readme-keys.ts` writes the key tables below from the app's table of commands, after a key or a command's name changes; a test fails until it is run.
 - `pnpm lint` runs oxlint and checks formatting; `pnpm format` formats.
 - A change gets one line in [`CHANGELOG.md`](CHANGELOG.md), written for whoever uses the app: under `## Unreleased`, at the top of the list under the `###` heading for the kind of thing it changed, so each list has its newest line first. A new kind of thing gets a new `###` heading. The app shows the file as it is when the build's name is pressed, and a test fails for a line that stands outside a kind.

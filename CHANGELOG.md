@@ -212,6 +212,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- The app’s icon is the round label with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and the label with its lines in a browser’s tab.
 - On an iPhone or iPad, “Open a file” lets every file be chosen, a .gakufu among them, and a saved copy keeps its .gakufu ending.
 - “Duplicate”, in a score's menu in the library, in “This score”, and in `Ctrl+K`, makes a second score with all that the first has, its original pages too.
 - A tab left open while a newer build is published goes on opening files, importing, and showing Help until it is reloaded, where these could fail and blame the network. What can’t be fetched says to reload for the new build, or to check the network, whichever it is.
