@@ -346,6 +346,23 @@ async function writeFirstNote(page: Page, letter: string): Promise<void> {
   await toLibrary(page)
 }
 
+// Makes a list of scores, from the library, and stays at the list's page.
+async function makeList(
+  page: Page,
+  name: string,
+  titles: string[],
+): Promise<void> {
+  await page.getByRole('button', { name: 'New list' }).click()
+  await page.getByLabel('Name of a new list').fill(name)
+  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  for (const title of titles) {
+    await page.getByRole('button', { name: `Add ${title}` }).click()
+    await page
+      .getByRole('button', { name: `Move ${title}`, exact: true })
+      .waitFor()
+  }
+}
+
 async function deleteScore(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: `More for ${title}` }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
@@ -680,12 +697,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await kept(phone, 'Aria')
   await kept(phone, 'Bourrée')
 
-  await desk.getByRole('button', { name: 'New list' }).click()
-  await desk.getByLabel('Name of a new list').fill('Evening')
-  await desk.getByRole('button', { name: 'Make', exact: true }).click()
-  for (const title of ['Aria', 'Bourrée']) {
-    await desk.getByRole('button', { name: `Add ${title}` }).click()
-  }
+  await makeList(desk, 'Evening', ['Aria', 'Bourrée'])
   const inList = (title: string) =>
     desk.getByRole('button', { name: `Move ${title}`, exact: true })
   const syncDesk = () =>
@@ -835,16 +847,34 @@ test('a new score whose first write reached the place with its answer lost, and 
   await toLibrary(desk)
   await desk.getByText('Not synced yet. Waiting for the network.').waitFor()
   const { id } = await storedScore(desk, 'Aria')
-  await deleteScore(desk, 'Aria')
-  await deletedLongAgo(desk, 'Aria')
+  await makeList(desk, 'Evening', ['Aria'])
+  await toLibrary(desk)
+  for (const title of ['Aria', 'Jingle Bells']) {
+    await deleteScore(desk, title)
+    await deletedLongAgo(desk, title)
+  }
 
-  // The next start clears it, but for the note that the place is to be told.
+  // The next start clears what was deleted too long ago: the sample, which
+  // no place was sent. The other stays whole, with its place in the list,
+  // since another device's edit may yet bring it back.
   await desk.reload()
   await desk.getByRole('link', { name: /Ode to Joy/ }).waitFor()
-  assert.deepEqual(await keptOf(desk, id), ['noted'])
+  await until(() =>
+    stored(desk, 'Jingle Bells').then(
+      () => false,
+      () => true,
+    ),
+  )
+  assert.deepEqual(await keptOf(desk, id), [
+    'listed',
+    'lists',
+    'noted',
+    'scores',
+  ])
   await desk.context().unroute(isOfPlace)
   await askNow(desk)
   await synced(desk)
+  assert.equal((await stored(desk, 'Aria')).rev, 2)
   assert.equal(await row(desk, 'Aria').count(), 0)
   const phone = await device()
   await getBack(phone, words)

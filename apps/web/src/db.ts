@@ -26,6 +26,7 @@ import {
   goneOf,
   isNoteOver,
   isPastUndo,
+  isToBeTold,
   listingOf,
   putBack,
   storedNew,
@@ -655,7 +656,7 @@ const isDeleted = (listed: Listed): listed is Deleted =>
 // one that a place has had, a note stays for as long as `isNoteOver` says. It
 // resolves with the ids of those it cleared.
 async function clearThose(
-  isOver: (stored: Deleted) => boolean,
+  isOver: (stored: Deleted, noted: Noted | undefined) => boolean,
 ): Promise<string[]> {
   const database = await library()
   const cleared = await new Promise<string[]>((resolve, reject) => {
@@ -672,7 +673,9 @@ async function clearThose(
         if (isNoteOver(gone)) noted.delete(gone.id)
       }
       const notedOf = new Map(notes.result.map((one) => [one.id, one]))
-      const over = read.result.filter(isDeleted).filter(isOver)
+      const over = read.result
+        .filter(isDeleted)
+        .filter((stored) => isOver(stored, notedOf.get(stored.id)))
       if (over.length === 0) return
       ids = over.map(({ id }) => id)
       for (const stored of over) {
@@ -701,9 +704,15 @@ async function clearThose(
   return cleared
 }
 
-// Clears the scores that were deleted too long ago to be put back.
+// Clears the scores that were deleted too long ago to be put back. One whose
+// deletion a place is still to be told of stays whole until it has been: an
+// edit made on another device may yet bring it back, with its pages and its
+// places in the lists.
 export async function clearDeleted(): Promise<void> {
-  await clearThose(({ deleted }) => isPastUndo(deleted))
+  await clearThose(
+    (stored, noted) =>
+      isPastUndo(stored.deleted) && !isToBeTold({ stored, noted }),
+  )
 }
 
 // Clears deleted scores before their time, for good. One that another tab
