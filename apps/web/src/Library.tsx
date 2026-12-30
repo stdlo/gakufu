@@ -287,10 +287,12 @@ export function Library(props: {
             Open a file
           </button>
           <HelpAt topic="files" />
+          {/* No `accept`: Safari on a phone lets only the endings it knows be
+              chosen, and .gakufu is not one. What a file is, is read from
+              what is in it. */}
           <input
             ref={filePicker}
             type="file"
-            accept=".gakufu,.musicxml,.xml,.mxl,.mscz,.mscx,.mid,.midi,.omr"
             multiple
             hidden
             onChange={(event) => {
