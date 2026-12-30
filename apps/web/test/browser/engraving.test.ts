@@ -3158,6 +3158,28 @@ test('a guitar’s hammer-on and pull-off have one slur over the staff and their
   assert.ok(h.y < first.box.top - 10)
 })
 
+test('a run of hammer-ons and pull-offs over many lines leaves every line drawn, those it goes right through too', async () => {
+  const measures = Array.from({ length: 8 }, () => 'C4/q D4/q C4/q D4/q')
+  const plain = showing(
+    written([[...measures, 'C4/w']], { instrument: 'guitar' }),
+    {
+      showTab: true,
+    },
+  )
+  let score = plain
+  for (let measure = 0; measure < 8; measure += 1) {
+    for (const [event, way] of (
+      ['hammerOn', 'pullOff', 'hammerOn', 'pullOff'] as const
+    ).entries()) {
+      score = setLegato(score, at(0, measure, event), 0, way)
+    }
+  }
+  const systems = await draw(score, 390, 'large')
+  assert.ok(systems.length >= 4, `${systems.length} lines`)
+  assert.equal(systems.length, (await draw(plain, 390, 'large')).length)
+  assert.equal(systems.flatMap(fretsOf).length, 33)
+})
+
 test('a hammer-on in a file whose notes say no string is drawn with no arc where the other voice puts the two on different strings', async () => {
   const score = structuredClone(
     showing(written([['D3/h E3/h']], { instrument: 'guitar' }), {

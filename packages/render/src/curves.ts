@@ -99,8 +99,11 @@ export function drawLegatoSlurs(
     const under = played
       .slice(Math.max(0, from), to + 1)
       .flatMap(({ note }) => note ?? [])
-    if (under.length === 0) continue
-    drawSlur(ctx, played[from]?.note, played[to]?.note, under)
+    const [start, end] = [played[from]?.note, played[to]?.note]
+    // A run so long that it passes right through this system has neither end
+    // on it, and no slur is drawn there.
+    if (!start && !end) continue
+    drawSlur(ctx, start, end, under)
   }
 }
 

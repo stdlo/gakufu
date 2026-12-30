@@ -43,6 +43,9 @@ const IDLE_WAIT_MS = 100
 // last, keep their drawing: enough that scrolling a little way back and
 // forth draws nothing again.
 const KEPT_DRAWN = 8
+// How many of the lines measured last keep what they were laid out as, for
+// their drawing: more than a tall screen shows of them.
+const LAYOUTS_HELD = 24
 
 // Runs something when the page next has nothing to do, with how many
 // milliseconds it may take, and returns what calls that off. A browser
@@ -296,6 +299,10 @@ export class Column {
       const before = here && this.countToKeep(here, total)
       const count = countFrom(measures, first, this.shape, true, before, isHeld)
       made.push(this.systemFor(measures, { first, count }, here))
+      // What a line was laid out as is kept for its drawing, but a long score
+      // laid out to its end would hold hundreds of them at once.
+      const far = made.at(-1 - LAYOUTS_HELD)
+      if (far && !far.near) far.layout = undefined
       first += count
     }
     while (startOf(old[at]) < first) at += 1
