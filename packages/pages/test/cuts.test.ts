@@ -1,158 +1,234 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  cutOver,
-  cutsFrom,
-  cutUnder,
-  isWhole,
-  partsOfCuts,
-  titlesOf,
+  cutAt,
+  endedAt,
+  joined,
+  movedTo,
+  namesIn,
+  partsBetween,
+  partsOfPieces,
+  piecesFound,
+  placeFrom,
+  placesIn,
+  titleIn,
+  type Piece,
+  type Place,
 } from '../src/cuts.ts'
+import type { PrintedLine } from '../src/printedLines.ts'
 
-const PAGES = [{ height: 1000 }, { height: 1000 }, { height: 1000 }]
+// Two pages, each to be cut at its top and at 300, 500, and 700.
+const PAGES = [0, 1].map(() => ({ height: 1000, cuts: [0, 300, 500, 700] }))
+const PLACES = placesIn(PAGES)
 
-test('a piece goes on to where the next one starts, over the pages between', () => {
-  const parts = partsOfCuts(
-    [
-      { start: { page: 0, y: 0 } },
-      { start: { page: 0, y: 400 } },
-      { start: { page: 2, y: 300 } },
-    ],
-    PAGES,
-  )
-  assert.deepEqual(parts, [
-    [{ page: 0, top: 0, bottom: 400 }],
-    [
-      { page: 0, top: 400, bottom: 1000 },
-      { page: 1, top: 0, bottom: 1000 },
-      { page: 2, top: 0, bottom: 300 },
-    ],
-    [{ page: 2, top: 300, bottom: 1000 }],
+const at = (page: number, y: number): Place => ({ page, y })
+
+// Three pieces: from the top of the first page, from its last line on over the
+// second page's first, and from there to the book's end.
+const PIECES: Piece[] = [
+  { id: 'a', start: at(0, 0), isTicked: true },
+  { id: 'b', start: at(0, 700), isTicked: false },
+  { id: 'c', start: at(1, 300), isTicked: true },
+]
+
+const starts = (pieces: Piece[]) =>
+  pieces.map(({ start }) => [start.page, start.y])
+const ticks = (pieces: Piece[]) => pieces.map(({ isTicked }) => isTicked)
+
+function line(cut: number, end: PrintedLine['end']): PrintedLine {
+  return {
+    staves: 1,
+    left: 100,
+    right: 900,
+    top: cut + 60,
+    bottom: cut + 100,
+    unit: 10,
+    end,
+    isNamed: true,
+    cut,
+  }
+}
+
+test('a book is found to have a ticked piece from its top, and from each other line that begins one', () => {
+  const unread = { lines: [] }
+  const first = { lines: [line(0, 'other'), line(300, 'final')] }
+  const second = { lines: [line(0, 'final'), line(400, 'other')] }
+  let count = 0
+  const pieces = piecesFound([unread, first, second], () => `${(count += 1)}`)
+  assert.deepEqual(pieces, [
+    { id: '1', start: at(0, 0), isTicked: true },
+    { id: '2', start: at(2, 0), isTicked: true },
+    { id: '3', start: at(2, 400), isTicked: true },
   ])
 })
 
-test('a piece that is said to end sooner ends there', () => {
-  const parts = partsOfCuts(
-    [
-      { start: { page: 0, y: 100 }, end: { page: 0, y: 500 } },
-      { start: { page: 1, y: 0 } },
-    ],
-    PAGES,
-  )
-  assert.deepEqual(parts[0], [{ page: 0, top: 100, bottom: 500 }])
+test('a piece cut in two is ticked or not in both parts, and where a piece begins no other can', () => {
+  const cut = cutAt(PIECES, at(1, 0), 'd')
+  assert.deepEqual(starts(cut), [
+    [0, 0],
+    [0, 700],
+    [1, 0],
+    [1, 300],
+  ])
+  assert.deepEqual(ticks(cut), [true, false, false, true])
+  assert.deepEqual(cutAt(PIECES, at(1, 300), 'd'), PIECES)
 })
 
-test('an end after the next start is that start', () => {
-  const parts = partsOfCuts(
-    [
-      { start: { page: 0, y: 100 }, end: { page: 2, y: 500 } },
-      { start: { page: 0, y: 600 } },
-    ],
-    PAGES,
-  )
-  assert.deepEqual(parts[0], [{ page: 0, top: 100, bottom: 600 }])
-})
-
-test('a piece that ends at a page’s foot has nothing of the next page', () => {
-  const parts = partsOfCuts(
-    [{ start: { page: 0, y: 100 } }, { start: { page: 1, y: 0 } }],
-    PAGES,
-  )
-  assert.deepEqual(parts[0], [{ page: 0, top: 100, bottom: 1000 }])
-})
-
-test('the pieces of a book are read back as the cuts they were made by', () => {
-  const cuts = [
-    { id: 'a', title: 'One', start: { page: 0, y: 0 } },
-    {
-      id: 'b',
-      title: 'Two',
-      start: { page: 0, y: 400 },
-      end: { page: 1, y: 200 },
-    },
-    { id: 'c', title: 'Three', start: { page: 2, y: 0 } },
-  ]
-  const parts = partsOfCuts(cuts, PAGES)
-  const pieces = cuts.map(({ id, title }, index) => ({
-    id,
-    title,
-    parts: parts[index] ?? [],
-  }))
-  assert.deepEqual(cutsFrom(pieces.toReversed(), PAGES), cuts)
-})
-
-test('numbers count up, and on from one that is typed', () => {
-  const start = { page: 0, y: 0 }
+test('of a piece that a score was made of, cut in two, the first part keeps the score, and joined again too', () => {
+  const read = PIECES.map((piece) => ({ ...piece, score: `of ${piece.id}` }))
+  const cut = cutAt(read, at(0, 300), 'd')
   assert.deepEqual(
-    titlesOf(
-      [
-        { start },
-        { start },
-        { start, title: 'Finger book, No. 16' },
-        { start },
-      ],
-      'Finger book',
-    ),
+    cut.slice(0, 2).map(({ id, score }) => [id, score]),
     [
-      'Finger book, No. 1',
-      'Finger book, No. 2',
-      'Finger book, No. 16',
-      'Finger book, No. 17',
+      ['a', 'of a'],
+      ['d', undefined],
     ],
   )
+  assert.deepEqual(joined(cut, 'd'), read)
 })
 
-test('a title with no number is not counted, and a book may have no name', () => {
-  const start = { page: 0, y: 0 }
+test('a piece cut in two ends where it ended', () => {
+  const ended = endedAt(PIECES, 'c', at(1, 700), PLACES)
+  const cut = cutAt(ended, at(1, 500), 'd')
+  assert.deepEqual(cut.slice(2), [
+    { id: 'c', start: at(1, 300), isTicked: true },
+    { id: 'd', start: at(1, 500), end: at(1, 700), isTicked: true },
+  ])
+})
+
+test('what is in no piece can be cut into one, which is ticked', () => {
+  const ended = endedAt(PIECES, 'b', at(1, 0), PLACES)
+  assert.deepEqual(cutAt(ended, at(1, 0), 'd').slice(1, 3), [
+    { id: 'b', start: at(0, 700), isTicked: false },
+    { id: 'd', start: at(1, 0), isTicked: true },
+  ])
+})
+
+test('two pieces joined are one, ticked if either was, that ends where the second did', () => {
+  const [first, , last] = PIECES
+  assert.deepEqual(joined(PIECES, 'c'), [
+    first,
+    { id: 'b', start: at(0, 700), isTicked: true },
+  ])
+  assert.deepEqual(joined(PIECES, 'b'), [first, last])
+  const ended = endedAt(
+    endedAt(PIECES, 'a', at(0, 500), PLACES),
+    'b',
+    at(1, 0),
+    PLACES,
+  )
+  assert.deepEqual(joined(ended, 'b')[0], {
+    id: 'a',
+    start: at(0, 0),
+    end: at(1, 0),
+    isTicked: true,
+  })
+  // The first has none before it.
+  assert.deepEqual(joined(PIECES, 'a'), PIECES)
+})
+
+test('a start moves between the starts on either side of it, and leaves each piece something', () => {
+  const startOf = (place: Place) =>
+    starts(movedTo(PIECES, 'b', place, PLACES))[1]
+  assert.deepEqual(startOf(at(0, 500)), [0, 500])
+  assert.deepEqual(startOf(at(0, 0)), [0, 300])
+  assert.deepEqual(startOf(at(1, 700)), [1, 0])
+})
+
+test('a start moved over the end of the piece before takes that end away', () => {
+  const ended = endedAt(PIECES, 'a', at(0, 500), PLACES)
+  assert.deepEqual(movedTo(ended, 'b', at(0, 300), PLACES).slice(0, 2), [
+    { id: 'a', start: at(0, 0), isTicked: true },
+    { id: 'b', start: at(0, 300), isTicked: false },
+  ])
+})
+
+test('an end moves between the start of its piece and that of the next', () => {
+  const endOf = (place: Place) => endedAt(PIECES, 'a', place, PLACES)[0]?.end
+  assert.deepEqual(endOf(at(0, 300)), at(0, 300))
+  assert.deepEqual(endOf(at(0, 0)), at(0, 300))
+  assert.deepEqual(endOf(at(1, 300)), at(0, 500))
   assert.deepEqual(
-    titlesOf([{ start }, { start, title: 'Rest' }, { start }], ''),
-    ['No. 1', 'Rest', 'No. 2'],
+    endedAt(endedAt(PIECES, 'a', at(0, 300), PLACES), 'a', undefined, PLACES),
+    PIECES,
   )
 })
 
-test('all of every page is the whole book', () => {
-  const book = {
-    pages: PAGES.map((page) => ({
-      ...page,
-      number: 1,
-      width: 1,
-      frame: { left: 0, top: 0, right: 1, bottom: 1 },
-    })),
-  }
-  const whole = PAGES.map((_, page) => ({ page, top: 0, bottom: 1000 }))
-  assert.equal(isWhole(whole, book), true)
-  assert.equal(isWhole(whole.slice(1), book), false)
-  assert.equal(
-    isWhole([...whole.slice(0, 2), { page: 2, top: 0, bottom: 900 }], book),
-    false,
-  )
+test('from one place it goes to the next or the last, over the end of a page, and not past the book', () => {
+  assert.deepEqual(placeFrom(PLACES, at(0, 700), 1), at(1, 0))
+  assert.deepEqual(placeFrom(PLACES, at(1, 0), -1), at(0, 700))
+  assert.deepEqual(placeFrom(PLACES, at(1, 700), 1), at(1, 700))
 })
 
-// Rows of a page with something on those that are named.
-function rowsWith(...marked: [number, number][]): boolean[] {
-  return Array.from(
-    { length: 1000 },
-    (_, row) => !marked.some(([from, to]) => row >= from && row < to),
-  )
+test('a piece has its part of each page it is on, to where the next one begins or to its own end', () => {
+  const parts = partsOfPieces(endedAt(PIECES, 'c', at(1, 700), PLACES), PAGES)
+  assert.deepEqual(parts, [
+    [{ page: 0, top: 0, bottom: 700 }],
+    [
+      { page: 0, top: 700, bottom: 1000 },
+      { page: 1, top: 0, bottom: 300 },
+    ],
+    [{ page: 1, top: 300, bottom: 700 }],
+  ])
+})
+
+test('what is between two places runs over every page between them, and from the book’s top or to its foot with one of them', () => {
+  const pages = [...PAGES, ...PAGES]
+  assert.deepEqual(partsBetween(at(0, 700), at(2, 300), pages), [
+    { page: 0, top: 700, bottom: 1000 },
+    { page: 1, top: 0, bottom: 1000 },
+    { page: 2, top: 0, bottom: 300 },
+  ])
+  assert.deepEqual(partsBetween(undefined, at(1, 0), pages), [
+    { page: 0, top: 0, bottom: 1000 },
+  ])
+  assert.deepEqual(partsBetween(at(3, 500), undefined, pages), [
+    { page: 3, top: 500, bottom: 1000 },
+  ])
+})
+
+function namesOf(...typed: (string | undefined)[]): string[] {
+  return namesIn(typed.map((one) => (one === undefined ? {} : { typed: one })))
 }
 
-test('a cut is made in the empty paper over what was pressed', () => {
-  const rows = rowsWith([100, 180], [240, 320])
-  assert.equal(cutOver(rows, 280), 210)
-  assert.equal(cutOver(rows, 200), 191)
+test('pieces are numbered from 1, and go on from a number that is typed', () => {
+  assert.deepEqual(namesOf(undefined, undefined, '14', undefined), [
+    'No. 1',
+    'No. 2',
+    'No. 14',
+    'No. 15',
+  ])
+  assert.deepEqual(namesOf('No. 12', '16a', undefined), [
+    'No. 12',
+    'No. 16a',
+    'No. 17',
+  ])
 })
 
-test('over the first thing on a page, the cut is at the page’s top', () => {
-  assert.equal(cutOver(rowsWith([100, 180]), 140), 0)
-  assert.equal(cutOver(rowsWith([100, 180]), 40), 0)
+test('a name that only begins with a number stays as it is typed, and is not counted', () => {
+  assert.deepEqual(namesOf('24 Preludes', undefined, '2nd Minuet', undefined), [
+    '24 Preludes',
+    'No. 1',
+    '2nd Minuet',
+    'No. 2',
+  ])
 })
 
-test('with no empty paper near, the cut is where it was pressed', () => {
-  assert.equal(cutOver(rowsWith([100, 600]), 500), 500)
+test('a piece with a name of its own is not counted, and one whose name is emptied is', () => {
+  assert.deepEqual(namesOf(undefined, 'Coda', undefined, ' '), [
+    'No. 1',
+    'Coda',
+    'No. 2',
+    'No. 3',
+  ])
 })
 
-test('an end is made in the empty paper under what was pressed', () => {
-  const rows = rowsWith([100, 180], [240, 320])
-  assert.equal(cutUnder(rows, 150), 210)
-  assert.equal(cutUnder(rows, 280), 1000)
+test('the only piece of a book has no number until one is typed', () => {
+  assert.deepEqual(namesOf(undefined), [''])
+  assert.deepEqual(namesOf('3'), ['No. 3'])
+})
+
+test('a piece’s title is the book’s name and its own', () => {
+  assert.equal(titleIn('Evening studies', 'No. 1'), 'Evening studies, No. 1')
+  assert.equal(titleIn('Evening studies', ''), 'Evening studies')
 })

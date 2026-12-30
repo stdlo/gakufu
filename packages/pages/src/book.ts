@@ -1,6 +1,8 @@
 // A book kept as its own pages, and the scores that are pieces of it. A piece
 // holds no page: it names the book and says which parts of its pages it is.
 
+import type { Cutting } from './cuts.ts'
+import type { PrintedLine, PrintedPage } from './printedLines.ts'
 import type { Straightening } from './straighten.ts'
 
 // A place on a page, or how much of it, in the pixels of the page's picture.
@@ -9,11 +11,13 @@ export type Box = { left: number; top: number; right: number; bottom: number }
 // The part of a page between two heights. Pages are counted from 0.
 export type Part = { page: number; top: number; bottom: number }
 
-export type BookPage = {
+// With what music is on it, and where it can be cut.
+export type BookPage = PrintedPage & {
   // Which page of the PDF it is, or which photo, from 1.
   number: number
   // The size of its picture, in which its parts are measured. A page that is
-  // drawn from a PDF has the size it has at 300 dots an inch.
+  // drawn from a PDF has the size it has at 300 dots an inch, or the largest a
+  // canvas may have.
   width: number
   height: number
   // What of it is shown where all of the page is.
@@ -40,15 +44,18 @@ export type Book = {
   pages: BookPage[]
   // How many bytes what it came as takes.
   original: number
+  // How it is being cut, once anything in that was changed, whether or not
+  // scores were made of it since.
+  cutting?: Cutting
 }
 
 export type PagesPiece = {
   id: string
   title: string
   composer: string
-  // For one that was cut from the book: whether its title is the book's name
-  // and its number, or one that was typed.
-  cut?: 'numbered' | 'named'
+  // For one that was cut from the book: the title that gave it, and what was
+  // typed for that, if anything was.
+  cut?: { title: string; typed?: string }
   book: string
   // Its parts of the book's pages, in order. Without them it is all of the
   // book.
@@ -70,6 +77,15 @@ export function wholePage(page: BookPage, index: number): Part {
 
 export function partsOf(piece: PagesPiece, book: Book): Part[] {
   return piece.parts ?? book.pages.map(wholePage)
+}
+
+// The lines of music that a part has.
+export function linesOn(
+  { page, top, bottom }: Part,
+  pages: Pick<BookPage, 'lines'>[],
+): PrintedLine[] {
+  const lines = pages[page]?.lines ?? []
+  return lines.filter((line) => line.top >= top && line.top < bottom)
 }
 
 // How many pages some parts are on.

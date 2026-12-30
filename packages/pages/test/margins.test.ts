@@ -49,9 +49,10 @@ test('print among the scans of a book keeps all of its page, and a scan is frame
   const whole = { left: 0, top: 0, right: 1200, bottom: 1600 }
   const cleaning = { ...size, turn: 0 as const, slant: 0, bend: [], bytes: 9 }
   const content = { left: 100, top: 80, right: 1100, bottom: 1480 }
+  const page = { ...size, frame: whole, lines: [], cuts: [0] }
   const pages = framed([
-    { number: 1, ...size, frame: whole },
-    { number: 2, ...size, frame: whole, cleaned: { ...cleaning, content } },
+    { ...page, number: 1 },
+    { ...page, number: 2, cleaned: { ...cleaning, content } },
   ])
   assert.deepEqual(
     pages.map(({ frame }) => frame),

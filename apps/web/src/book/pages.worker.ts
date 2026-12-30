@@ -21,9 +21,16 @@ import {
   type Turn,
 } from '@gakufu/pages/clean'
 import { pngOf } from '@gakufu/pages/files'
+import { inkOf, lightOf, printedPage } from '@gakufu/pages/lines'
 import { pdfOf, type PdfPage, type PdfPicture } from '@gakufu/pages/pdf'
 import { isPdf } from '@gakufu/reader'
-import { contextOf, faultOf, MOST_PIXELS } from '@gakufu/reader/pdf'
+import {
+  contextOf,
+  faultOf,
+  MOST_PIXELS,
+  pictureOf,
+  type PagePicture,
+} from '@gakufu/reader/pdf'
 import { loadBytes, PDF_PIECE, saveBytes } from './bookBytes.ts'
 import {
   openCameAs,
@@ -50,16 +57,15 @@ export type Ask =
   // photo, and turned as it is told to be, or else as its music says.
   | { kind: 'take'; book: BookKey; number: number; turn?: Turn }
   | { kind: 'draw'; book: BookKey; drawing: Drawing }
-  // Looks for the empty paper between the lines of a page.
-  | { kind: 'look'; book: BookKey; page: BookPage }
+  // The same as a file, with the words the page holds as text.
+  | { kind: 'picture'; book: BookKey; drawing: Drawing }
   | { kind: 'export'; book: Book; piece: PagesPiece }
 
 export type Answer =
   | { kind: 'stored'; from: Book['from']; original: number; pages: number }
   | { kind: 'taken'; page: BookPage }
   | { kind: 'drawn'; picture: ImageBitmap }
-  // For each row of the page, made that many rows high, whether it is empty.
-  | { kind: 'looked'; isEmpty: boolean[] }
+  | { kind: 'pictured'; picture: PagePicture }
   | { kind: 'exported'; pdf: Uint8Array<ArrayBuffer> }
   | { kind: 'refused'; refusal: Refusal }
   | { kind: 'failed'; why: string }
@@ -157,12 +163,14 @@ async function take(
   const { isPicture, ...size } = await source.look(number)
   const { width, height } = size
   const frame = { left: 0, top: 0, right: width, bottom: height }
-  const asItCame = { number, width, height, frame }
-  if (!isPicture) return asItCame
   const context = whiteCanvas(width, height)
   await source.paint(context, number, size, [1, 0, 0, 1, 0, 0])
-  const cleaned = cleanedPage(takenOff(context), turn)
-  if (!cleaned) return asItCame
+  const came = takenOff(context)
+  const cleaned = isPicture && cleanedPage(came, turn)
+  if (!cleaned) {
+    const music = printedPage(inkOf(lightOf(came)))
+    return { number, width, height, frame, ...music }
+  }
   const { picture, cleaning } = cleaned
   const { buffer: bytes } = pngOf(await sixteenGrays(picture))
   await saveBytes(book.id, 'cleaned', number, { type: 'image/png', bytes })
@@ -172,6 +180,7 @@ async function take(
     height: picture.height,
     frame: { left: 0, top: 0, right: picture.width, bottom: picture.height },
     cleaned: { ...cleaning, bytes: bytes.byteLength },
+    ...printedPage(inkOf(picture)),
   }
 }
 
@@ -220,29 +229,37 @@ async function drawn(
   return context
 }
 
-// A page is looked at for empty paper made this many pixels high: a line of
-// music is then some thirty, and the least gap that is one is four.
-const LOOKED_AT = 1000
-// Lighter than this is paper.
-const LIGHT = 200
-
-async function look(
+// Some of a page as a file: a photo or a page in colour as a JPEG, and any other
+// as a PNG, which loses nothing. The words of a page that was cleaned are left
+// out, since it no longer stands as they do.
+async function pictured(
   book: BookKey,
-  page: BookPage,
+  drawing: Drawing,
   base: string,
-): Promise<boolean[]> {
-  const { frame, width, height } = page
-  const box = { ...frame, top: 0, bottom: height }
-  const wide = Math.round((LOOKED_AT / height) * (frame.right - frame.left))
-  const drawing = { page, box, width: Math.min(wide, width), height: LOOKED_AT }
-  const context = await drawn(book, { ...drawing, asItWas: false }, base)
-  const { data } = takenOff(context)
-  const rowBytes = drawing.width * 4
-  return Array.from({ length: LOOKED_AT }, (_, row) =>
-    data
-      .subarray(row * rowBytes, (row + 1) * rowBytes)
-      .every((light) => light >= LIGHT),
+): Promise<PagePicture> {
+  const { page, box, width, asItWas } = drawing
+  const { canvas } = await drawn(book, drawing, base)
+  const source = await cameAs(book, base)
+  const isPhoto = page.cleaned ? asItWas : book.from === 'photos'
+  const picture = await pictureOf(
+    canvas,
+    isPhoto ? { type: 'image/jpeg', quality: 0.92 } : { type: 'image/png' },
   )
+  if (page.cleaned) return picture
+  const scale = width / (box.right - box.left)
+  const words = await source.words(page.number, page)
+  return {
+    ...picture,
+    words: words
+      .filter(({ baseline }) => baseline >= box.top && baseline < box.bottom)
+      .map((word) => ({
+        ...word,
+        left: (word.left - box.left) * scale,
+        right: (word.right - box.left) * scale,
+        baseline: (word.baseline - box.top) * scale,
+        size: word.size * scale,
+      })),
+  }
 }
 
 // The pages of an exported PDF are as wide as a sheet of letter paper, in the
@@ -251,7 +268,7 @@ const SHEET_WIDTH = 612
 
 // What is on a canvas as a picture for a PDF: the grays of a cleaned page or
 // of print, which lose nothing, and a photo or a page in colour as a JPEG.
-async function pictureOf(
+async function forPdf(
   context: OffscreenCanvasRenderingContext2D,
 ): Promise<PdfPicture> {
   const { canvas } = context
@@ -345,7 +362,7 @@ async function exported(
         },
         base,
       )
-      const picture = await pictureOf(context)
+      const picture = await forPdf(context)
       pictures.push({ picture, left, top, width, height })
     }
     pages.push({ ...sheet, pictures })
@@ -366,8 +383,11 @@ async function answerTo(ask: Ask, base: string): Promise<Answer> {
       const { canvas } = await drawn(ask.book, ask.drawing, base)
       return { kind: 'drawn', picture: canvas.transferToImageBitmap() }
     }
-    case 'look':
-      return { kind: 'looked', isEmpty: await look(ask.book, ask.page, base) }
+    case 'picture':
+      return {
+        kind: 'pictured',
+        picture: await pictured(ask.book, ask.drawing, base),
+      }
     case 'export':
       return {
         kind: 'exported',

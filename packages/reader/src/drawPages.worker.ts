@@ -1,9 +1,13 @@
-// Draws pages, a few at a time, or cuts parts out of drawn ones, once, and is
-// then ended. It is a worker of its own for that end: Safari's engine holds
-// several times the size of a page for each canvas until the thread that drew
-// on it is gone.
+// Draws a few pages, once, and is then ended. It is a worker of its own for
+// that end: Safari's engine holds several times the size of a page for each
+// canvas until the thread that drew on it is gone.
 
-import { inkOf, printedPage, type PrintedLine } from '@gakufu/pages/lines'
+import {
+  inkOf,
+  lightOf,
+  printedPage,
+  type PrintedLine,
+} from '@gakufu/pages/lines'
 import { isPdf } from './isPdf.ts'
 import { pagesIn } from './pageRange.ts'
 import {
@@ -31,18 +35,12 @@ export type Chosen = {
 // A page with the lines of music found on it.
 export type DrawnPage = PagePicture & { lines: PrintedLine[] }
 
-// The part of a page between two heights, in the pixels of its picture.
-export type PagePart = { page: PagePicture; top: number; bottom: number }
-
-export type ToDrawing =
-  // `from` and `to` count among the pages that were typed.
-  | { kind: 'draw'; chosen: Chosen; from: number; to: number }
-  | { kind: 'cut'; parts: PagePart[] }
+// The pages to draw: `from` and `to` count among those that were typed.
+export type ToDrawing = { chosen: Chosen; from: number; to: number }
 
 export type FromDrawing =
   // A page is drawn, of so many that were typed.
   | { kind: 'page'; page: DrawnPage; of: number }
-  | { kind: 'part'; page: PagePicture }
   | { kind: 'finished' }
   | { kind: 'refused'; refusal: Refusal }
   | { kind: 'failed'; why: string }
@@ -109,11 +107,12 @@ async function pagesOf(
 
 function linesOn(canvas: OffscreenCanvas): PrintedLine[] {
   const { width, height } = canvas
-  const { data } = contextOf(canvas).getImageData(0, 0, width, height)
-  return printedPage(inkOf(data, width, height)).lines
+  const pixels = contextOf(canvas).getImageData(0, 0, width, height)
+  return printedPage(inkOf(lightOf(pixels))).lines
 }
 
-async function draw({ files, typed, base }: Chosen, from: number, to: number) {
+async function draw({ chosen, from, to }: ToDrawing) {
+  const { files, typed, base } = chosen
   const source = await pagesOf(files, base)
   const numbers = pagesIn(typed, source.count)
   if (!numbers) {
@@ -128,34 +127,12 @@ async function draw({ files, typed, base }: Chosen, from: number, to: number) {
   }
 }
 
-async function cut(parts: PagePart[]) {
-  for (const { page, top, bottom } of parts) {
-    const picture = await createImageBitmap(page.picture)
-    const canvas = new OffscreenCanvas(page.width, bottom - top)
-    contextOf(canvas).drawImage(picture, 0, -top)
-    picture.close()
-    const words = page.words
-      ?.filter(({ baseline }) => baseline >= top && baseline < bottom)
-      .map((word) => ({ ...word, baseline: word.baseline - top }))
-    const isPhoto = page.picture.type === 'image/jpeg'
-    const toFile = isPhoto ? AS_JPEG : AS_PNG
-    tell({
-      kind: 'part',
-      page: { ...(await pictureOf(canvas, toFile)), words },
-    })
-  }
-}
-
 function tell(message: FromDrawing): void {
   postMessage(message)
 }
 
 addEventListener('message', ({ data }: MessageEvent<ToDrawing>) => {
-  const work =
-    data.kind === 'draw'
-      ? draw(data.chosen, data.from, data.to)
-      : cut(data.parts)
-  work.then(
+  draw(data).then(
     () => tell({ kind: 'finished' }),
     (error: unknown) =>
       tell(

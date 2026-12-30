@@ -1,0 +1,747 @@
+// The screen where a book is cut into its pieces: the cuts it proposes, how
+// they are put right with a mouse, a finger, and the keys, and what is made of
+// the pieces, read into notes or kept as pages. The reader itself is stood in
+// for.
+
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { chromiumOnly } from '@gakufu/test-browser'
+import type { BrowserContextOptions, Locator, Page } from 'playwright'
+import { address, newContext } from './app.ts'
+import {
+  BOOK,
+  type DrawnLine,
+  names,
+  photosOf,
+  standInForReader,
+} from './bookPages.ts'
+import { swipe } from './phonePage.ts'
+import { storedScore } from './savedScore.ts'
+
+const TABLET = {
+  viewport: { width: 820, height: 1180 },
+  hasTouch: true,
+  isMobile: true,
+}
+const PHONE = { ...TABLET, viewport: { width: 390, height: 844 } }
+const NARROW_PHONE = { ...TABLET, viewport: { width: 320, height: 568 } }
+
+type Opened = { page: Page; errors: string[] }
+
+// The app with photos of pages chosen and a button of the form pressed.
+async function choosePhotos(
+  pages: DrawnLine[][],
+  press: 'Read' | 'Keep as pages',
+  options: BrowserContextOptions = {},
+): Promise<Opened> {
+  const photos = await photosOf(pages)
+  const context = await newContext(options)
+  const page = await context.newPage()
+  await page.addInitScript(standInForReader)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(address)
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByLabel('PDF or photos').setInputFiles(photos)
+  await page.getByRole('button', { name: press, exact: true }).click()
+  return { page, errors }
+}
+
+// A book whose pieces are to be read into notes, open to be cut.
+async function openBook(options: BrowserContextOptions = {}): Promise<Opened> {
+  const opened = await choosePhotos(BOOK, 'Read', options)
+  await opened.page.getByLabel('Name of the book').waitFor()
+  return opened
+}
+
+// The same book just kept as pages.
+async function keepBook(options: BrowserContextOptions = {}): Promise<Opened> {
+  const opened = await choosePhotos(BOOK, 'Keep as pages', options)
+  const { page } = opened
+  await page.getByLabel('Title').fill('Studies')
+  await page.getByLabel('Composer').fill('A. Teacher')
+  await button(page, 'Keep').click()
+  await page.getByLabel('Name of the book').waitFor()
+  return opened
+}
+
+function button(page: Page, name: string): Locator {
+  return page.getByRole('button', { name, exact: true })
+}
+
+// How many of the lines each piece has, counted by the places it can be cut.
+function lineCounts(page: Page): Promise<number[]> {
+  return page
+    .locator('.pieces > li')
+    .evaluateAll((pieces) =>
+      pieces.map((piece) => piece.querySelectorAll('[data-place]').length + 1),
+    )
+}
+
+// The place to cut over a line, counted from 0 over the whole book, that no
+// piece begins with.
+async function gapOver(page: Page, line: number): Promise<Locator> {
+  let left = line
+  for (const [piece, count] of (await lineCounts(page)).entries()) {
+    if (left < count) {
+      assert.ok(left > 0, `a piece begins with line ${line}`)
+      return page
+        .locator('.pieces > li')
+        .nth(piece)
+        .locator('[data-place]')
+        .nth(left - 1)
+    }
+    left -= count
+  }
+  throw new Error(`There is no line ${line}`)
+}
+
+// The middle of what is on the page.
+async function middleOf(what: Locator): Promise<{ x: number; y: number }> {
+  const box = await what.boundingBox()
+  assert.ok(box)
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+test('pages with several pieces open cut before each line that begins one, each ticked and numbered, and one that goes on over the page is whole', async () => {
+  const { page, errors } = await openBook()
+  assert.deepEqual(await names(page), ['No. 1', 'No. 2', 'No. 3'])
+  assert.deepEqual(await lineCounts(page), [2, 3, 1])
+  const pieces = page.locator('.pieces > li')
+  assert.equal(await pieces.nth(1).locator('.strip').count(), 2)
+  assert.equal(
+    await page.getByLabel('Name of the book').inputValue(),
+    'Studies 1',
+  )
+  await button(page, 'Read 3').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a click between two lines cuts there, also between two pages, and “Join” takes a cut away', async () => {
+  const { page, errors } = await openBook()
+  await (await gapOver(page, 4)).click()
+  assert.deepEqual(await lineCounts(page), [2, 2, 1, 1])
+  assert.deepEqual(await names(page), ['No. 1', 'No. 2', 'No. 3', 'No. 4'])
+  await (await gapOver(page, 1)).click()
+  assert.deepEqual(await lineCounts(page), [1, 1, 2, 1, 1])
+  await button(page, 'Join No. 4 to the one before').click()
+  await button(page, 'Join No. 2 to the one before').click()
+  assert.deepEqual(await lineCounts(page), [2, 3, 1])
+  await button(page, 'Join No. 2 to the one before').click()
+  assert.deepEqual(await lineCounts(page), [5, 1])
+  assert.deepEqual(errors, [])
+})
+
+test('a cut is dragged by its handle to a gap over it or under it, and no further than the next cut', async () => {
+  const { page, errors } = await openBook()
+  const handle = button(page, 'Move the start of No. 2')
+  const drag = async (y: (from: number) => Promise<number>) => {
+    await handle.scrollIntoViewIfNeeded()
+    const from = await middleOf(handle)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x, await y(from.y), { steps: 8 })
+    await page.mouse.up()
+  }
+  await drag(async () => (await middleOf(await gapOver(page, 1))).y - 4)
+  assert.deepEqual(await lineCounts(page), [1, 4, 1])
+  await drag(async () => (await middleOf(await gapOver(page, 2))).y + 4)
+  assert.deepEqual(await lineCounts(page), [2, 3, 1])
+  await drag(async (from) => from - 2000)
+  assert.deepEqual(await lineCounts(page), [1, 4, 1])
+  assert.deepEqual(errors, [])
+})
+
+test('with the keys a cut is made, moved, and taken away, and the keyboard stays on it', async () => {
+  const { page, errors } = await openBook()
+  const focused = () =>
+    page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
+  await (await gapOver(page, 3)).focus()
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await lineCounts(page), [2, 1, 2, 1])
+  assert.equal(await focused(), 'Move the start of No. 3')
+  await page.keyboard.press('ArrowDown')
+  // Over the end of the page.
+  assert.deepEqual(await lineCounts(page), [2, 2, 1, 1])
+  assert.equal(await focused(), 'Move the start of No. 3')
+  await page.keyboard.press('ArrowUp')
+  assert.deepEqual(await lineCounts(page), [2, 1, 2, 1])
+  await button(page, 'Join No. 3 to the one before').focus()
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await lineCounts(page), [2, 3, 1])
+  assert.ok(
+    await (
+      await gapOver(page, 3)
+    ).evaluate((gap) => gap === document.activeElement),
+  )
+  assert.deepEqual(errors, [])
+})
+
+test(
+  'on a tablet a finger cuts, joins, and drags a cut, and the places to cut are in sight and as high as a finger',
+  chromiumOnly('it draws a finger over the screen with Chromium’s protocol'),
+  async () => {
+    const { page, errors } = await openBook(TABLET)
+    const gap = await gapOver(page, 1)
+    assert.equal(
+      await gap
+        .locator('span')
+        .evaluate((word) => getComputedStyle(word).visibility),
+      'visible',
+    )
+    assert.equal((await gap.boundingBox())?.height, 44)
+    await gap.tap()
+    assert.deepEqual(await lineCounts(page), [1, 1, 3, 1])
+    await button(page, 'Join No. 2 to the one before').tap()
+    assert.deepEqual(await lineCounts(page), [2, 3, 1])
+    const from = await middleOf(button(page, 'Move the start of No. 2'))
+    const to = await middleOf(await gapOver(page, 3))
+    await swipe(page, { from, to: { x: from.x, y: to.y + 4 } })
+    assert.deepEqual(await lineCounts(page), [3, 2, 1])
+    assert.deepEqual(errors, [])
+  },
+)
+
+for (const phone of [PHONE, NARROW_PHONE]) {
+  const { width } = phone.viewport
+  test(`on a phone ${width} wide the pieces are shown, ended, and ticked, and nothing goes past the side of the page`, async () => {
+    const { page, errors } = await openBook(phone)
+    await button(page, 'End No. 1').tap()
+    await (await gapOver(page, 1)).tap()
+    await page.getByRole('checkbox', { name: 'Read No. 2', exact: true }).tap()
+    await button(page, 'Read 2').waitFor()
+    assert.deepEqual(
+      await page
+        .locator('.cut-page > header > *, .piece-head > *, .piece-end > *')
+        .evaluateAll((all) =>
+          all
+            .filter((one) => {
+              const { left, right } = one.getBoundingClientRect()
+              return left < 0 || right > window.innerWidth
+            })
+            .map((one) => one.outerHTML),
+        ),
+      [],
+    )
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+      0,
+    )
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('“End” ends a piece before the next one, its end is moved with the keys, and “Join” takes it away', async () => {
+  const { page, errors } = await openBook()
+  const end = page.getByText('End of No. 2')
+  await button(page, 'End No. 2').click()
+  // Only the piece that is to end can be pressed.
+  assert.deepEqual(await lineCounts(page), [1, 3, 1])
+  await page.locator('[data-place]').first().click()
+  await end.waitFor()
+  const handle = button(page, 'Move the end of No. 2')
+  assert.ok(await handle.evaluate((one) => one === document.activeElement))
+  // What of each piece can be cut, and what is in no piece.
+  const places = () =>
+    page
+      .locator('.pieces > li:nth-child(2) > div')
+      .evaluateAll((all) =>
+        all.map((one) => one.querySelectorAll('[data-place]').length),
+      )
+  assert.deepEqual(await places(), [0, 0, 0, 2])
+  await handle.press('ArrowDown')
+  assert.deepEqual(await places(), [0, 1, 0, 1])
+  await button(page, 'Join what follows to No. 2').click()
+  assert.equal(await end.count(), 0)
+  assert.deepEqual(await lineCounts(page), [2, 3, 1])
+  assert.deepEqual(errors, [])
+})
+
+test('the numbers count on from one that is typed', async () => {
+  const { page, errors } = await openBook()
+  await page.getByLabel('Number or name').nth(1).fill('12')
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await names(page), ['No. 1', 'No. 12', 'No. 13'])
+  assert.deepEqual(errors, [])
+})
+
+// The titles of the scores of the list that is open.
+function listed(page: Page): Promise<string[]> {
+  return page.locator('.rows .title').allTextContents()
+}
+
+test('only the ticked pieces are read, each a score of its own with its part of the pages, in a list named for the book, with the instrument asked once', async () => {
+  const { page, errors } = await openBook()
+  await page.getByLabel('Name of the book').fill('Evening studies')
+  const all = page.getByRole('checkbox', { name: 'All' })
+  await all.uncheck()
+  assert.ok(await button(page, 'Read 0').isDisabled())
+  // The first has two staves on every line, which are a piano’s.
+  const instrument = page.getByLabel('Lines of one staff')
+  await page.getByRole('checkbox', { name: 'Read No. 1', exact: true }).check()
+  assert.equal(await instrument.count(), 0)
+  await page.getByRole('checkbox', { name: 'Read No. 2', exact: true }).check()
+  assert.equal(await instrument.inputValue(), 'Piano')
+  await instrument.selectOption('Guitar')
+  await button(page, 'Read 2').click()
+
+  await button(page, 'Move Evening studies, No. 1').waitFor()
+  assert.equal(
+    await page.getByLabel('Name', { exact: true }).inputValue(),
+    'Evening studies',
+  )
+  assert.deepEqual(await listed(page), [
+    'Evening studies, No. 1',
+    'Evening studies, No. 2',
+  ])
+  const second = await storedScore(page, 'Evening studies, No. 2')
+  assert.equal(second.parts[0]?.instrument, 'guitar')
+  const asked = await page.evaluate(() => window.standInReader.asked)
+  const [heights = []] = asked
+  assert.equal(asked.length, 1)
+  // The first page is cut between its lines at 340 to 470 and at 600, over
+  // the name of the second piece, and the second page over the third.
+  assert.deepEqual(
+    heights.map((pages) => pages.length),
+    [1, 2],
+  )
+  const [[first = 0] = [], [top = 0, over = 0] = []] = heights
+  assert.ok(first > 470 && first < 565, `cut at ${first}`)
+  assert.equal(first + top, 1100)
+  assert.ok(over > 160 && over < 285, `cut at ${over}`)
+
+  await page.getByRole('link', { name: /Evening studies, No. 2/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a piece the reader breaks at loses none of the others, and is still ticked to be read again into its place in the list', async () => {
+  const { page, errors } = await openBook()
+  await page.evaluate(() => {
+    window.standInReader.breaksAt = 1
+  })
+  await button(page, 'Read 3').click()
+  await page.getByText('1 piece wasn’t read. It is still ticked.').waitFor()
+  await page.getByText('The reader stopped.').waitFor()
+  assert.equal(
+    await page
+      .getByRole('checkbox', { name: 'Read No. 2', exact: true })
+      .isChecked(),
+    true,
+  )
+  assert.equal(
+    await page.getByRole('link', { name: 'Open the score' }).count(),
+    2,
+  )
+  // A new reader went on with the piece that was left.
+  assert.deepEqual(
+    await page.evaluate(() =>
+      window.standInReader.asked.map((pieces) => pieces.length),
+    ),
+    [3, 1],
+  )
+  await button(page, 'Read 1').click()
+  await button(page, 'Move Studies 1, No. 1').waitFor()
+  assert.deepEqual(await listed(page), [
+    'Studies 1, No. 1',
+    'Studies 1, No. 2',
+    'Studies 1, No. 3',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a book of many pieces is read ten at a time, all into one list', async () => {
+  const six = Array.from({ length: 6 }, (_, index) => ({
+    top: 100 + index * 160,
+    name: 'No.',
+    isLast: true,
+  }))
+  const { page, errors } = await choosePhotos([six, six], 'Read')
+  await button(page, 'Read 12').click()
+  await button(page, 'Move Studies 1, No. 12').waitFor()
+  assert.equal((await listed(page)).length, 12)
+  assert.deepEqual(
+    await page.evaluate(() =>
+      window.standInReader.asked.map((pieces) => pieces.length),
+    ),
+    [10, 2],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('“Cancel” keeps the pieces that were read, and leaves the rest ticked', async () => {
+  const { page, errors } = await openBook()
+  await page.evaluate(() => {
+    window.standInReader.waits = true
+  })
+  await button(page, 'Read 3').click()
+  await page.getByText('Reading 1 of 3: Studies 1, No. 1…').waitFor()
+  await page.evaluate(() => window.dispatchEvent(new Event('next')))
+  await page.getByText('Reading 2 of 3: Studies 1, No. 2…').waitFor()
+  await page.locator('.pieces p').getByText('Read').waitFor()
+  await button(page, 'Cancel').click()
+  await button(page, 'Read 2').waitFor()
+  await page.getByRole('link', { name: 'Open the score' }).waitFor()
+  await storedScore(page, 'Studies 1, No. 1')
+  assert.deepEqual(errors, [])
+})
+
+test('the cuts are as they were left when the page is gone back to', async () => {
+  const { page, errors } = await openBook()
+  await button(page, 'Join No. 2 to the one before').click()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await page.goBack()
+  await page.getByLabel('Name of the book').waitFor()
+  assert.deepEqual(await lineCounts(page), [5, 1])
+  assert.deepEqual(errors, [])
+})
+
+const ONE_PIECE: DrawnLine[][] = [
+  [{ top: 120, name: 'Air' }, { top: 320 }, { top: 520, isLast: true }],
+]
+
+test('pages with one piece are read with no more presses, as a score named for the file', async () => {
+  const { page, errors } = await choosePhotos(ONE_PIECE, 'Read')
+  await page.locator('.systems svg').first().waitFor()
+  const score = await storedScore(page, 'Studies 1')
+  assert.equal(score.parts[0]?.instrument, 'recorder')
+  assert.deepEqual(errors, [])
+})
+
+test('pages taken for one piece can be cut while they are being read, and one piece read of them is opened', async () => {
+  const photos = await photosOf(ONE_PIECE)
+  const context = await newContext()
+  const page = await context.newPage()
+  await page.addInitScript(standInForReader)
+  await page.goto(address)
+  await page.evaluate(() => {
+    window.standInReader.waits = true
+  })
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByLabel('PDF or photos').setInputFiles(photos)
+  await button(page, 'Read').click()
+  await button(page, 'Cut into pieces').click()
+  await page.getByLabel('Name of the book').waitFor()
+  await (await gapOver(page, 2)).click()
+  assert.deepEqual(await names(page), ['No. 1', 'No. 2'])
+  await page
+    .getByRole('checkbox', { name: 'Read No. 1', exact: true })
+    .uncheck()
+  await page.evaluate(() => {
+    window.standInReader.waits = false
+  })
+  await button(page, 'Read 1').click()
+  await page.locator('.systems svg').first().waitFor()
+  const score = await storedScore(page, 'Studies 1, No. 2')
+  assert.equal(score.title, 'Studies 1, No. 2')
+  // Its part of the page, from over its line at 520 to the foot, is beside it.
+  const original = page.getByRole('img', { name: 'Original page 1' })
+  await original.waitFor()
+  const height = await original.evaluate((picture) =>
+    picture instanceof HTMLImageElement ? picture.naturalHeight : 0,
+  )
+  assert.ok(height > 580 && height < 740, `${height} pixels high`)
+  // The reading of the whole was ended, and made none.
+  await assert.rejects(storedScore(page, 'Studies 1'))
+})
+
+test('a score that is pages is read into notes from “This score”, under its own name and with its own part of the pages as its original', async () => {
+  const { page, errors } = await keepBook()
+  await button(page, 'Keep 3').click()
+  await page.getByRole('link', { name: /Studies, No. 3/ }).click()
+  await page.locator('.editor[data-reading]').waitFor()
+  await page.keyboard.press('Escape')
+  await button(page, 'This score').click()
+  const menu = page.locator('#this-score')
+  await menu.getByText('Read into notes').click()
+  assert.equal(
+    await menu.getByLabel('Lines of one staff').inputValue(),
+    'Piano',
+  )
+  await menu.getByRole('button', { name: 'Read', exact: true }).click()
+  await page.locator('.systems svg').first().waitFor()
+  const score = await storedScore(page, 'Studies, No. 3')
+  assert.equal(score.composer, 'A. Teacher')
+  assert.equal(score.parts[0]?.instrument, 'piano')
+  const original = page.getByRole('img', { name: 'Original page 1' })
+  await original.waitFor()
+  const height = await original.evaluate((picture) =>
+    picture instanceof HTMLImageElement ? picture.naturalHeight : 0,
+  )
+  assert.ok(height > 815 && height < 940, `${height} pixels high`)
+  assert.deepEqual(errors, [])
+})
+
+test('a book that is kept as pages opens with its cuts proposed and nothing made of them, and one press makes them all, in a list that is read through', async () => {
+  const { page, errors } = await keepBook()
+  assert.deepEqual(await names(page), ['No. 1', 'No. 2', 'No. 3'])
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: /^Studies\s*2 pages/ }).waitFor()
+  assert.equal(await page.getByRole('link', { name: /No\. 1/ }).count(), 0)
+
+  await page.goBack()
+  await button(page, 'Keep 3').click()
+  await button(page, 'Move Studies, No. 1').waitFor()
+  assert.deepEqual(await listed(page), [
+    'Studies, No. 1',
+    'Studies, No. 2',
+    'Studies, No. 3',
+  ])
+  await button(page, 'Read').click()
+  const bar = page.locator('.list-bar')
+  await bar.getByText('1 of 3').waitFor()
+  await page.getByRole('img', { name: 'Page 1', exact: true }).waitFor()
+  await page.keyboard.press('PageDown')
+  await bar.getByText('2 of 3').waitFor()
+  // Its part of each page, one under the other.
+  await page.getByRole('img', { name: 'Pages 1, 2', exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a book that was cut opens as it was cut, and what is changed there is changed in its scores once they are kept again', async () => {
+  const { page, errors } = await keepBook()
+  await button(page, 'Keep 3').click()
+  const cutAgain = async () => {
+    await page.goto(address)
+    await page
+      .locator('main > .rows')
+      .getByRole('button', { name: 'More for Studies', exact: true })
+      .click()
+    await page.getByRole('menuitem', { name: 'Cut into pieces' }).click()
+    await page.getByLabel('Name of the book').waitFor()
+  }
+  await button(page, 'Move Studies, No. 1').waitFor()
+  // A title that a score was given by itself stays.
+  await page.getByRole('link', { name: /Studies, No. 1/ }).click()
+  await page.locator('.editor[data-reading]').waitFor()
+  await page.keyboard.press('Escape')
+  await button(page, 'This score').click()
+  await page.getByLabel('Title').fill('Air')
+  await page.getByLabel('Title').press('Enter')
+  await page.getByRole('heading', { name: 'Air' }).waitFor()
+
+  await cutAgain()
+  await page
+    .getByRole('checkbox', { name: 'Keep No. 3', exact: true })
+    .uncheck()
+  await page.getByLabel('Number or name').nth(1).fill('Minuet')
+  await page.keyboard.press('Enter')
+  await button(page, 'End Minuet').click()
+  await page.locator('[data-place]').last().click()
+  await button(page, 'Keep 2').click()
+  await button(page, 'Move Air').waitFor()
+  assert.deepEqual(await listed(page), ['Air', 'Studies, Minuet'])
+
+  await cutAgain()
+  assert.deepEqual(await names(page), ['No. 1', 'Minuet', 'No. 2'])
+  await page.getByText('End of Minuet').waitFor()
+  assert.equal(
+    await page
+      .getByRole('checkbox', { name: 'Keep No. 2', exact: true })
+      .isChecked(),
+    false,
+  )
+  assert.deepEqual(errors, [])
+})
+
+// How many of the book's scores are in the library, how many of the pictures
+// kept beside scores have none, and how many scores each list has.
+function kept(page: Page): Promise<unknown> {
+  return page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open('gakufu')
+      request.onsuccess = () => resolve(request.result)
+    })
+    const all = (name: string) =>
+      new Promise<{ id: string; title: string; scores: string[] }[]>(
+        (resolve) => {
+          const read = database.transaction(name).objectStore(name).getAll()
+          read.onsuccess = () => resolve(read.result)
+        },
+      )
+    const scores = await all('scores')
+    const sources = await all('sources')
+    const lists = await all('lists')
+    database.close()
+    return {
+      scores: scores.filter(({ title }) => title.startsWith('Studies')).length,
+      picturesAlone: sources.filter(
+        (source) => !scores.some(({ id }) => id === source.id),
+      ).length,
+      lists: lists.map((list) => list.scores.length),
+    }
+  })
+}
+
+test('one piece that is read of several leaves the book as it was cut, to go back to, also once the page is loaded again', async () => {
+  const { page, errors } = await openBook()
+  await (await gapOver(page, 1)).click()
+  await page.getByLabel('Number or name').nth(2).fill('16a')
+  await page.keyboard.press('Enter')
+  await page.getByRole('checkbox', { name: 'All' }).uncheck()
+  await page.getByRole('checkbox', { name: 'Read No. 1', exact: true }).check()
+  await button(page, 'Read 1').click()
+  await page.locator('.systems svg').first().waitFor()
+
+  const isAsLeft = async () => {
+    await page.getByRole('link', { name: 'Open the score' }).waitFor()
+    assert.deepEqual(await names(page), ['No. 1', 'No. 2', 'No. 16a', 'No. 17'])
+    assert.deepEqual(await lineCounts(page), [1, 1, 3, 1])
+    await button(page, 'Read 0').waitFor()
+  }
+  await page.goBack()
+  await isAsLeft()
+  await page.reload()
+  await isAsLeft()
+
+  // The rest go into one list with it.
+  await page.getByRole('checkbox', { name: 'All' }).check()
+  await button(page, 'Read 3').click()
+  await button(page, 'Move Studies 1, No. 1').waitFor()
+  assert.deepEqual(await listed(page), [
+    'Studies 1, No. 1',
+    'Studies 1, No. 2',
+    'Studies 1, No. 16a',
+    'Studies 1, No. 17',
+  ])
+  assert.deepEqual(await kept(page), {
+    scores: 4,
+    picturesAlone: 0,
+    lists: [4],
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('a page on which no line is found is shown in the piece it goes on with, and goes to the reader with it', async () => {
+  const [first = [], second = []] = BOOK
+  const { page, errors } = await choosePhotos([[], first, [], second], 'Read')
+  await page.getByLabel('Name of the book').waitFor()
+  assert.deepEqual(
+    await page
+      .locator('.pieces > li')
+      .evaluateAll((pieces) =>
+        pieces.map((piece) => piece.querySelectorAll('.strip').length),
+      ),
+    [2, 3, 1],
+  )
+  await button(page, 'Read 3').click()
+  await button(page, 'Move Studies 1, No. 1').waitFor()
+  const [asked = []] = await page.evaluate(() => window.standInReader.asked)
+  assert.deepEqual(
+    asked.map((heights) => heights.length),
+    [2, 3, 1],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('“All” leaves a piece alone that was read, and one that is ticked and read again takes its place in the list', async () => {
+  const { page, errors } = await openBook()
+  await page.evaluate(() => {
+    window.standInReader.breaksAt = 1
+  })
+  await button(page, 'Read 3').click()
+  await page.getByText('1 piece wasn’t read. It is still ticked.').waitFor()
+  const all = page.getByRole('checkbox', { name: 'All' })
+  await all.uncheck()
+  await all.check()
+  await button(page, 'Read 1').waitFor()
+  await page.getByRole('checkbox', { name: 'Read No. 1', exact: true }).check()
+  await button(page, 'Read 2').click()
+  await button(page, 'Move Studies 1, No. 1').waitFor()
+  assert.deepEqual(await listed(page), [
+    'Studies 1, No. 1',
+    'Studies 1, No. 2',
+    'Studies 1, No. 3',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a score that is still being stored as the page is left is known of when it is gone back to', async () => {
+  const { page, errors } = await openBook()
+  await page.evaluate(() => {
+    window.standInReader.waits = true
+    // The pictures of the first score, which are stored before it, are not
+    // given until that is asked for.
+    const real = Blob.prototype.arrayBuffer
+    Blob.prototype.arrayBuffer = async function wait() {
+      Blob.prototype.arrayBuffer = real
+      const told = new Promise((resolve) =>
+        window.addEventListener('store', resolve, { once: true }),
+      )
+      window.dispatchEvent(new Event('storing'))
+      await told
+      return real.call(this)
+    }
+  })
+  await button(page, 'Read 3').click()
+  await page.getByText('Reading 1 of 3: Studies 1, No. 1…').waitFor()
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        window.addEventListener('storing', resolve, { once: true })
+        window.dispatchEvent(new Event('next'))
+      }),
+  )
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await page.goBack()
+  await page.evaluate(() => {
+    window.standInReader.waits = false
+    window.dispatchEvent(new Event('store'))
+  })
+  await button(page, 'Read 2').click()
+  await button(page, 'Move Studies 1, No. 1').waitFor()
+  assert.deepEqual(await kept(page), {
+    scores: 3,
+    picturesAlone: 0,
+    lists: [3],
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('a reading stops at the first piece the browser has no room for, says so once, and leaves no pictures behind', async () => {
+  const { page, errors } = await openBook()
+  await page.evaluate(() => {
+    window.standInReader.waits = true
+  })
+  await button(page, 'Read 3').click()
+  await page.getByText('Reading 1 of 3: Studies 1, No. 1…').waitFor()
+  await page.evaluate(() => window.dispatchEvent(new Event('next')))
+  await page.locator('.pieces p').getByText('Read').waitFor()
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function refuse(...sent) {
+      if (this.name === 'scores') {
+        throw new DOMException('No room', 'QuotaExceededError')
+      }
+      return put.apply(this, sent)
+    }
+    window.dispatchEvent(new Event('next'))
+  })
+  await page
+    .getByText('The browser couldn’t store it. Make room, then “Read”.')
+    .waitFor()
+  await button(page, 'Read 2').waitFor()
+  assert.equal(await page.locator('.problem').count(), 1)
+  assert.deepEqual(await kept(page), {
+    scores: 1,
+    picturesAlone: 0,
+    lists: [1],
+  })
+  assert.deepEqual(errors, [])
+})
+
+test('a double click on “Read” reads, and does not cancel it', async () => {
+  const { page, errors } = await openBook()
+  await page.evaluate(() => {
+    window.standInReader.waits = true
+  })
+  await button(page, 'Read 3').dblclick()
+  await page.getByText('Reading 1 of 3: Studies 1, No. 1…').waitFor()
+  await button(page, 'Cancel').click()
+  await button(page, 'Read 3').waitFor()
+  assert.deepEqual(errors, [])
+})

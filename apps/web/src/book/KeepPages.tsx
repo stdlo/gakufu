@@ -1,6 +1,7 @@
-import { sizeOf, type Book } from '@gakufu/pages'
+import { linesThatBegin, sizeOf, type Book } from '@gakufu/pages'
 import { nameThatFits } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
+import { bookAddress } from './address.ts'
 import { dropBook, keepBook } from './changeBooks.ts'
 import { PagesFailed } from './drawing.ts'
 import { pagesInWords, sizeInWords } from './inWords.ts'
@@ -9,7 +10,8 @@ import { takeBook } from './takeBook.ts'
 const NOT_STORED = 'The browser refused to store the pages.'
 
 // Takes the pages of what was chosen, says how much room they take, and keeps
-// them as a score once it is said what that is called.
+// them as a score once it is said what that is called. One in which several
+// pieces are found opens to be cut into them.
 export function KeepPages(props: {
   files: File[]
   // Which pages, as typed.
@@ -59,7 +61,9 @@ export function KeepPages(props: {
     isKept.current = true
     try {
       const id = await keepBook({ ...book, name }, composer)
-      location.hash = `#/score/${encodeURIComponent(id)}`
+      const pieces = linesThatBegin(book.pages).filter(Boolean).length
+      location.hash =
+        pieces > 1 ? bookAddress(book.id) : `#/score/${encodeURIComponent(id)}`
     } catch {
       isKept.current = false
       props.onLeft(NOT_STORED)

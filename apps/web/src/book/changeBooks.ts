@@ -3,12 +3,14 @@
 // cleared with the last of these, by `clearDeleted`.
 
 import {
+  namesIn,
   pagesUnder,
   partsOf,
-  partsOfCuts,
-  titlesOf,
+  partsOfPieces,
+  titleIn,
+  withScore,
   type Book,
-  type KeptCut,
+  type Cutting,
   type PagesPiece,
 } from '@gakufu/pages'
 import { nameThatFits } from '@gakufu/core'
@@ -25,7 +27,7 @@ import {
 } from '../db.ts'
 import { askToKeep } from '../keeping.ts'
 import type { ScoreList } from '../lists.ts'
-import { storedPiece, type StoredPiece } from '../stored.ts'
+import { deletedNow, storedPiece, type StoredPiece } from '../stored.ts'
 import { BOOK_BYTES, bytesOf } from './bookBytes.ts'
 import { loadPiece } from './books.ts'
 
@@ -44,8 +46,8 @@ async function change(
   })
 }
 
-// Says that a book's pages are being taken, so that they are cleared if they
-// are never kept.
+// Stores a book that is not in the library, so that its pages are cleared if
+// it is never kept.
 export async function beginBook(book: Book): Promise<void> {
   const begun: StoredBook = { ...book, begun: Date.now() }
   await run(BOOKS, 'readwrite', (store) => store.put(begun))
@@ -77,12 +79,12 @@ export function dropBook(id: string): Promise<void> {
 // resolves with it.
 export async function changeBook(
   id: string,
-  made: (book: Book) => Book,
-): Promise<Book | undefined> {
-  let changed: Book | undefined
+  made: (book: StoredBook) => StoredBook,
+): Promise<StoredBook | undefined> {
+  let changed: StoredBook | undefined
   await change([BOOKS], (transaction) => {
     const store = transaction.objectStore(BOOKS)
-    const read: IDBRequest<Book | undefined> = store.get(id)
+    const read: IDBRequest<StoredBook | undefined> = store.get(id)
     read.onsuccess = () => {
       if (!read.result) return
       changed = made(read.result)
@@ -106,7 +108,6 @@ export async function rename(
     read.onsuccess = () => {
       if (!read.result || read.result.deleted !== undefined) return
       const piece = { ...read.result.piece, ...named }
-      if (piece.cut && named.title !== undefined) piece.cut = 'named'
       changed = storedPiece(piece, read.result.pages)
       putRecord(transaction, changed)
     }
@@ -120,8 +121,8 @@ export async function rename(
 export async function duplicatePiece(id: string): Promise<string> {
   const stored = await loadPiece(id)
   if (!stored) throw new Error('It is no longer in the library.')
+  const title = nameThatFits('title', `Copy of ${stored.piece.title}`)
   const { cut: _, ...piece } = stored.piece
-  const title = nameThatFits('title', `Copy of ${piece.title}`)
   const copy = { ...piece, id: newId(), title }
   await change([...PIECE], (transaction) =>
     putRecord(transaction, storedPiece(copy, stored.pages)),
@@ -140,54 +141,121 @@ export async function piecesOf(book: string): Promise<PagesPiece[]> {
     .map(({ piece }) => piece)
 }
 
-// Makes the scores that were cut from a book what `cuts`, in order, say they
-// are, and a list of them under the book's id and name. One that is no longer
-// cut is gone for good: it held nothing but its place and its name.
-export async function saveCuts(book: Book, cuts: KeptCut[]): Promise<void> {
-  const parts = partsOfCuts(cuts, book.pages)
-  const titles = titlesOf(cuts, book.name)
-  await change([...PIECE, BOOKS, LISTS], (transaction) => {
-    const pieces = transaction.objectStore('pieces')
+// A book as it is cut now. One that is not in the library is not cleared for
+// another day.
+function asCut(book: StoredBook, cutting: Cutting): StoredBook {
+  const isKept = book.begun === undefined
+  return { ...book, cutting, ...(!isKept && { begun: Date.now() }) }
+}
+
+export async function saveCutting(id: string, cutting: Cutting): Promise<void> {
+  await changeBook(id, (book) => asCut(book, cutting))
+}
+
+// Stores that a score of notes was read of a piece, in one step with its place
+// in the list of the book's scores, which is under the book's id. It takes the
+// place of one that was read of the piece before.
+export async function keepRead(
+  id: string,
+  { piece, score }: { piece: string; score: string },
+  isInList: boolean,
+): Promise<void> {
+  await change([BOOKS, LISTS], (transaction) => {
+    const books = transaction.objectStore(BOOKS)
     const lists = transaction.objectStore(LISTS)
-    transaction.objectStore(BOOKS).put(book)
-    const all: IDBRequest<StoredPiece[]> = pieces.getAll()
-    const kept: IDBRequest<ScoreList | undefined> = lists.get(book.id)
+    const read: IDBRequest<StoredBook | undefined> = books.get(id)
+    const kept: IDBRequest<ScoreList | undefined> = lists.get(id)
     kept.onsuccess = () => {
-      const ofBook = all.result.filter(({ piece }) => piece.book === book.id)
-      const composer = ofBook.find(({ piece }) => !piece.parts)?.piece.composer
-      const wanted = new Set(cuts.map(({ id }) => id))
-      const dropped = ofBook
-        .filter(({ piece, deleted }) => piece.cut && !deleted)
-        .filter(({ id }) => !wanted.has(id))
-        .map(({ id }) => id)
-      for (const id of dropped) {
-        pieces.delete(id)
-        transaction.objectStore('listed').delete(id)
-      }
-      for (const [index, { id, title }] of cuts.entries()) {
-        const before = ofBook.find((one) => one.id === id)?.piece
-        const piece: PagesPiece = {
-          id,
-          title: titles[index] ?? book.name,
-          composer: before?.composer ?? composer ?? '',
-          cut: title === undefined ? 'numbered' : 'named',
-          book: book.id,
-          parts: parts[index] ?? [],
-        }
-        if (JSON.stringify(piece) === JSON.stringify(before)) continue
-        putRecord(
-          transaction,
-          storedPiece(piece, pagesUnder(parts[index] ?? [])),
-        )
-      }
-      // What else the user put in the list stays in it, after the pieces.
+      const { cutting } = read.result ?? {}
+      if (!read.result || !cutting) return
+      const earlier = cutting.pieces.find((one) => one.id === piece)?.score
+      const pieces = withScore(cutting.pieces, piece, score)
+      books.put(asCut(read.result, { ...cutting, pieces }))
+      if (!isInList) return
+      const scores = pieces.flatMap((one) => one.score ?? [])
       const others = (kept.result?.scores ?? []).filter(
-        (id) => !wanted.has(id) && !dropped.includes(id),
+        (one) => one !== earlier && !scores.includes(one),
       )
-      const scores = [...cuts.map(({ id }) => id), ...others]
-      if (scores.length === 0) lists.delete(book.id)
-      else lists.put({ id: book.id, name: book.name, scores })
+      const { name } = kept.result ?? cutting
+      lists.put({ id, name, scores: [...scores, ...others] })
+    }
+  })
+}
+
+// Makes each ticked piece of a book a score that is pages, or the score it was
+// made before what it is now, and puts them in order in a list under the book's
+// id and name. The score of a piece that is no longer ticked, or no longer cut,
+// is deleted, and can be put back as any other.
+export async function keepPieces(id: string, cutting: Cutting): Promise<void> {
+  const { name } = cutting
+  const pieces = cutting.pieces.map((piece) =>
+    piece.isTicked ? { ...piece, score: piece.score ?? newId() } : piece,
+  )
+  const names = namesIn(pieces)
+  const wanted = pieces.flatMap(({ isTicked, score }) =>
+    isTicked && score !== undefined ? [score] : [],
+  )
+  await change([...PIECE, BOOKS, LISTS], (transaction) => {
+    const books = transaction.objectStore(BOOKS)
+    const lists = transaction.objectStore(LISTS)
+    const read: IDBRequest<Book | undefined> = books.get(id)
+    const all: IDBRequest<StoredPiece[]> = transaction
+      .objectStore('pieces')
+      .getAll()
+    const kept: IDBRequest<ScoreList | undefined> = lists.get(id)
+    kept.onsuccess = () => {
+      const book = read.result
+      if (!book) return
+      const ofBook = all.result.filter(({ piece }) => piece.book === id)
+      books.put({ ...book, name, cutting: { ...cutting, pieces } })
+      for (const record of ofBook) {
+        const { piece, deleted } = record
+        const isDropped = piece.cut && !wanted.includes(piece.id)
+        if (isDropped && !deleted) putRecord(transaction, deletedNow(record))
+      }
+      const whole = ofBook.find(({ piece }) => !piece.parts)?.piece
+      const parts = partsOfPieces(pieces, book.pages)
+      for (const [index, { score, isTicked, typed }] of pieces.entries()) {
+        if (!isTicked || score === undefined) continue
+        const record = ofBook.find((one) => one.id === score)
+        const given = nameThatFits('title', titleIn(name, names[index] ?? ''))
+        const ofPiece = parts[index] ?? []
+        const piece: PagesPiece = {
+          id: score,
+          title: titleKept(given, typed, record?.piece),
+          composer: record?.piece.composer ?? whole?.composer ?? '',
+          cut: { title: given, ...(typed !== undefined && { typed }) },
+          book: id,
+          parts: ofPiece,
+        }
+        const isAsItWas =
+          record?.deleted === undefined &&
+          JSON.stringify(piece) === JSON.stringify(record?.piece)
+        if (isAsItWas) continue
+        putRecord(transaction, storedPiece(piece, pagesUnder(ofPiece)))
+      }
+      // What else the user put in the list stays in it, after the pieces, and so
+      // does a name that was given to the list itself.
+      const { name: listed = book.name, scores = [] } = kept.result ?? {}
+      const others = scores.filter((one) => !wanted.includes(one))
+      lists.put({
+        id,
+        name: listed === book.name ? name : listed,
+        scores: [...wanted, ...others],
+      })
     }
   })
   tellOfChange()
+}
+
+// What a score is called once its piece is kept again: the title that gives it,
+// but for one that was given to the score itself, which stays until the piece is
+// given another name.
+function titleKept(
+  given: string,
+  typed: string | undefined,
+  made: PagesPiece | undefined,
+): string {
+  const isItsOwn = made?.cut && made.title !== made.cut.title
+  return isItsOwn && made.cut?.typed === typed ? made.title : given
 }

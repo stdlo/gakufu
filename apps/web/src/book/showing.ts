@@ -5,6 +5,7 @@ import './pages.css'
 
 export { duplicatePiece } from './changeBooks.ts'
 export { CutScreen } from './CutScreen.tsx'
+export { openCutting } from './cutting.ts'
 export { PagesWorker } from './drawing.ts'
 export { KeepPages } from './KeepPages.tsx'
 export { PagesScreen } from './PagesScreen.tsx'

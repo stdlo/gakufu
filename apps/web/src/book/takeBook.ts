@@ -11,7 +11,7 @@ const ONE_KIND = 'One PDF, or photos: not both, and not two PDFs.'
 const NO_SUCH_PAGES = 'No such pages. Type them as “2 4-6”, or nothing for all.'
 
 // Takes the pages that are typed, or all, and gives the book they make, which
-// is stored and not kept yet. `onPage` hears which page is being taken. When it
+// is stored and not in the library yet. `onPage` hears which page is being taken. When it
 // fails, with a `PagesFailed`, or is aborted, nothing of it is left.
 export async function takeBook(
   files: File[],
@@ -40,7 +40,9 @@ export async function takeBook(
       onPage(index + 1, numbers.length)
       pages.push(await worker.take({ id, from, original }, number, { signal }))
     }
-    return { ...begun, from, original, pages: framed(pages) }
+    const taken = { ...begun, from, original, pages: framed(pages) }
+    await beginBook(taken)
+    return taken
   } catch (error) {
     worker.end()
     await dropBook(id)

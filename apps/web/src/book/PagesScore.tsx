@@ -1,5 +1,5 @@
+import { nameThatFits, type ImportReport } from '@gakufu/core'
 import { sizeOf, type Book, type PagesPiece, type Part } from '@gakufu/pages'
-import { nameThatFits } from '@gakufu/core'
 import { useState } from 'react'
 import { HelpAt } from '../HelpAt.tsx'
 import { Icon } from '../icons.tsx'
@@ -9,6 +9,7 @@ import { bookAddress } from './address.ts'
 import { duplicatePiece, piecesOf, rename } from './changeBooks.ts'
 import { PagesFailed } from './drawing.ts'
 import { ON_THIS_DEVICE, pagesInWords, sizeInWords } from './inWords.ts'
+import { ReadIntoNotes } from './ReadIntoNotes.tsx'
 import type { Shown } from './showPages.ts'
 import { usePdfExport } from './usePdfExport.tsx'
 
@@ -29,6 +30,8 @@ export function PagesScore(props: {
   // Shows pages of the book as they were, or cleaned.
   onAsItWas: (pages: number[], asItWas: boolean) => Promise<void>
   onTurn: (page: number) => Promise<void>
+  // It was read into a score of notes.
+  onRead: (id: string, report: ImportReport) => void
 }) {
   const { piece, book, parts, inSight, onPiece } = props
   const { address } = usePlace()
@@ -70,12 +73,17 @@ export function PagesScore(props: {
   async function turn(index: number) {
     const pieces = await piecesOf(book.id)
     const height = book.pages[index]?.height ?? 0
-    const isCut = pieces.some(({ parts = [] }) =>
-      parts.some(
-        ({ page, top, bottom }) =>
-          page === index && (top > 0 || bottom < height),
-      ),
+    const places = (book.cutting?.pieces ?? []).flatMap(
+      ({ start, end = start }) => [start, end],
     )
+    const isCut =
+      places.some(({ page, y }) => page === index && y > 0) ||
+      pieces.some(({ parts = [] }) =>
+        parts.some(
+          ({ page, top, bottom }) =>
+            page === index && (top > 0 || bottom < height),
+        ),
+      )
     if (isCut) return setProblem(IS_CUT)
     setTurning(true)
     try {
@@ -169,6 +177,12 @@ export function PagesScore(props: {
         </button>
       </div>
       {pdf.said && <p role="status">{pdf.said}</p>}
+      <ReadIntoNotes
+        piece={piece}
+        book={book}
+        parts={parts}
+        onRead={props.onRead}
+      />
       {ofBook.length > 0 && (
         <fieldset className="kind">
           <legend>As it was</legend>

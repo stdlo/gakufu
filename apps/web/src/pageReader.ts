@@ -85,13 +85,15 @@ function refusedAtOnce(files: File[]): string | undefined {
 }
 
 // Draws the pages of one PDF, or of photos, and finds the lines of music on
-// them, which takes no fetching. `typed` is which pages. Fails with a
-// `ReadFailed`, and once the signal is aborted never settles.
+// them, which takes no fetching. `typed` is which pages, and it stops at those
+// that are `enough`. Fails with a `ReadFailed`, and once the signal is aborted
+// never settles.
 export async function drawChosen(
   files: File[],
   typed: string,
   signal: AbortSignal,
   onPage: (drawn: number, of: number) => void,
+  enough: (pages: DrawnPage[]) => boolean,
 ): Promise<DrawnPage[]> {
   const refusal = refusedAtOnce(files)
   if (refusal) throw new ReadFailed(refusal)
@@ -99,7 +101,7 @@ export async function drawChosen(
   const takeOffMark = markReading()
   signal.addEventListener('abort', takeOffMark)
   try {
-    return await drawPages({ files, typed, base }, signal, onPage)
+    return await drawPages({ files, typed, base }, signal, onPage, enough)
   } catch (error) {
     if (!(error instanceof ReadRefused)) throw new ReadFailed(NOT_FETCHED)
     throw new ReadFailed(refused(error.refusal, files))
@@ -172,13 +174,15 @@ function readUntilItBreaks(
   })
 }
 
-// Reads the music of each piece, its pages in order, as a score of its own,
-// a worker for every few. One that the reader breaks at is told of, and a new reader goes on with
-// those that are left. `oneStaffPart` is what plays the parts of one staff,
+// Reads the music of so many pieces, each as a score of its own, a worker for
+// every few, whose pages `picturesOf` gives, in order, just before. One that the
+// reader breaks at is told of, and a new reader goes on with those that are
+// left. `oneStaffPart` is what plays the parts of one staff,
 // by its name in MusicXML, where that was asked. Fails with a `ReadFailed`
 // where nothing can be read, and once the signal is aborted never settles.
 export async function readInPage(
-  pieces: PagePicture[][],
+  count: number,
+  picturesOf: (pieces: number[]) => Promise<PagePicture[][]>,
   oneStaffPart: string | undefined,
   signal: AbortSignal,
   hears: Hears,
@@ -191,7 +195,7 @@ export async function readInPage(
   }
   signal.addEventListener('abort', end)
   try {
-    let left = [...pieces.keys()]
+    let left = Array.from({ length: count }, (_, piece) => piece)
     while (left.length > 0) {
       const now = left.slice(0, PIECES_A_WORKER)
       // The worker counts the pieces it is sent, and whoever asked all.
@@ -200,10 +204,11 @@ export async function readInPage(
         left = left.filter((one) => one !== numberOf(piece))
       }
       const message: ToRead = {
-        pieces: now.map((piece) => pieces[piece] ?? []),
+        pieces: await picturesOf(now),
         oneStaffPart,
         base: readerFolder(),
       }
+      signal.throwIfAborted()
       const brokeAt = await readUntilItBreaks(message, signal, {
         onProgress: (progress) =>
           hears.onProgress(
@@ -220,7 +225,8 @@ export async function readInPage(
           hears.onUnread(numberOf(piece), why)
         },
       })
-      if (brokeAt === undefined) continue
+      // It may break once a piece is read, before it says what it goes on with.
+      if (brokeAt === undefined || !left.includes(numberOf(brokeAt))) continue
       done(brokeAt)
       hears.onUnread(numberOf(brokeAt), inWords(STOPPED))
     }

@@ -78,8 +78,8 @@ export function loadEditingWhenIdle(): void {
   else setTimeout(load, SETTLE_MS)
 }
 
-// What keeps a book as its pages, shows it, and cuts it into its pieces. Most
-// visits have none.
+// What keeps a book as its pages, shows it, and cuts any book into its pieces.
+// Most visits have none.
 export function loadPages(): Promise<typeof import('./book/showing.ts')> {
   return fetched(
     () => import('./book/showing.ts'),
@@ -97,25 +97,11 @@ export function loadReaders(): Promise<typeof import('./readers.ts')> {
 
 // What reads the pages of a PDF or of photos, but for the reader itself, which
 // it fetches in its turn. Most visits read none.
-export async function loadImportPages(): Promise<
-  typeof import('./importPages.ts').importPages
-> {
-  const { importPages } = await fetched(
+export function loadImportPages(): Promise<typeof import('./importPages.ts')> {
+  return fetched(
     () => import('./importPages.ts'),
     'The reader didn’t load. Check the network, then “Read”.',
   )
-  return importPages
-}
-
-// Where a book of music is cut into its pieces. Most visits open none.
-export async function loadBookPage(): Promise<
-  typeof import('./BookPage.tsx').BookPage
-> {
-  const { BookPage } = await fetched(
-    () => import('./BookPage.tsx'),
-    'The pieces didn’t load. Check the network, then try again.',
-  )
-  return BookPage
 }
 
 // What makes a score of a pasted tab or chord sheet. Most visits paste

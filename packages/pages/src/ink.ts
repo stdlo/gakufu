@@ -2,6 +2,8 @@
 // paper, told by the light round each, since a photo is lighter in one corner
 // than in another.
 
+import { newGray, type Colours, type Gray } from './picture.ts'
+
 export type Ink = {
   width: number
   height: number
@@ -48,20 +50,20 @@ function paperOf(light: Uint8Array, width: number, height: number) {
   return { paper, across }
 }
 
-// `pixels` are a canvas's: red, green, blue, and how opaque, a byte each.
-export function inkOf(
-  pixels: Uint8ClampedArray,
-  width: number,
-  height: number,
-): Ink {
-  const light = new Uint8Array(width * height)
-  for (let index = 0; index < light.length; index += 1) {
+// How light each pixel of a picture in colour is.
+export function lightOf({ width, height, data }: Colours): Gray {
+  const light = newGray(width, height)
+  for (let index = 0; index < light.data.length; index += 1) {
     const at = index * 4
-    const red = pixels[at] ?? 0
-    const green = pixels[at + 1] ?? 0
-    const blue = pixels[at + 2] ?? 0
-    light[index] = (red * 2 + green * 5 + blue) >> 3
+    const red = data[at] ?? 0
+    const green = data[at + 1] ?? 0
+    const blue = data[at + 2] ?? 0
+    light.data[index] = (red * 2 + green * 5 + blue) >> 3
   }
+  return light
+}
+
+export function inkOf({ width, height, data: light }: Gray): Ink {
   const { paper, across } = paperOf(light, width, height)
   const ink = new Uint8Array(width * height)
   for (let y = 0; y < height; y += 1) {

@@ -3,11 +3,14 @@
 
 import type { Book } from '@gakufu/pages'
 import {
+  MOST_PIXELS,
   openDocument,
   OPS,
   PDFDataRangeTransport,
+  wordsOn,
   type PDFPageProxy,
 } from '@gakufu/reader/pdf'
+import type { Word } from '@gakufu/reader/words'
 import { loadBytes, PDF_PIECE } from './bookBytes.ts'
 
 // The six numbers of a flat change of place, as a canvas takes them.
@@ -26,14 +29,16 @@ export type CameAs = {
     size: { width: number; height: number },
     change: Change,
   ) => Promise<void>
+  // The words that a page which was painted holds as text, for a size as above.
+  words: (number: number, size: { width: number }) => Promise<Word[]>
 }
 
 // Which book, and what of it is needed to open it.
 export type BookKey = Pick<Book, 'id' | 'from' | 'original'>
 
-// No page is made of more pixels than this, which is a sheet of A4 at 300 dots
-// an inch: cleaning one takes ten times as many bytes for a moment.
-const MOST_PIXELS = 9_000_000
+// No page is cleaned with more pixels than this, which is a sheet of A4 at 300
+// dots an inch: it takes ten times as many bytes for a moment.
+const MOST_CLEANED = 9_000_000
 // A scan is taken at the resolution it has, between these, in dots an inch.
 const LEAST_DOTS = 200
 const MOST_DOTS = 300
@@ -170,12 +175,11 @@ function pagesOfPdf(pdf: Awaited<ReturnType<typeof openStoredPdf>>): CameAs {
       const wanted = isPicture
         ? Math.min(MOST_DOTS, Math.max(LEAST_DOTS, dots))
         : MOST_DOTS
-      const scale = isPicture
-        ? Math.min(
-            wanted,
-            Math.sqrt(MOST_PIXELS / (inches.width * inches.height)),
-          )
-        : wanted
+      const most = isPicture ? MOST_CLEANED : MOST_PIXELS
+      const scale = Math.min(
+        wanted,
+        Math.sqrt(most / (inches.width * inches.height)),
+      )
       return {
         width: Math.round(inches.width * scale),
         height: Math.round(inches.height * scale),
@@ -196,6 +200,11 @@ function pagesOfPdf(pdf: Awaited<ReturnType<typeof openStoredPdf>>): CameAs {
       }).promise
       page.cleanup()
     },
+    async words(number, { width }) {
+      const page = await pdf.getPage(number)
+      const whole = page.getViewport({ scale: 1 })
+      return wordsOn(page, page.getViewport({ scale: width / whole.width }))
+    },
   }
 }
 
@@ -207,7 +216,7 @@ function photosOf(book: string): CameAs {
       const picture = await photo(number)
       const { width, height } = picture
       picture.close()
-      const scale = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)))
+      const scale = Math.min(1, Math.sqrt(MOST_CLEANED / (width * height)))
       return {
         width: Math.round(width * scale),
         height: Math.round(height * scale),
@@ -223,6 +232,7 @@ function photosOf(book: string): CameAs {
       context.restore()
       picture.close()
     },
+    words: async () => [],
   }
 }
 

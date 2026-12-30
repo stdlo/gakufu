@@ -163,7 +163,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
-- A PDF or photos of a book are cut into its pieces before they are read: a cut is proposed before each line that begins a piece and can be added, moved, or taken away, and the pieces you tick are read one by one, each a named and numbered score of its own with its part of the page, in a list for the book.
+- A PDF or photos of a book are cut into its pieces before they are read: a cut is proposed before each line that begins a piece and can be added, moved, or taken away, a piece can end before the next begins, and the pieces you tick are read one by one, each a named and numbered score of its own with its part of the page, straightened and on white paper, in a list for the book.
 - A time signature that was read wrong is one line in "To check", where most measures up to the next one agree on another, and one press corrects it: "Make it 3/4".
 - Groups of six sixteenths or three eighths printed with no figure are played six or three to a beat with one press in "To check", in every measure that comes right by it.
 - A PDF or a photo is read in Safari from 17.4, on an iPhone and an iPad too, in Chrome from 119, and in Firefox from 124, where it needed Safari 27, Chrome 137, or Firefox 153.
@@ -243,7 +243,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
-- A book is cut into its pieces with “Cut into pieces”: press where each starts, and each is a score under the book’s name and a number, or the name you type, in a list in their order.
+- “Read into notes”, in “This score”, reads a score that is pages into a second score of notes, with the pages as its original.
+- A book that is kept as pages opens cut into the pieces found in it: “Keep” makes each one you tick a score under the book’s name and a number, or the name you type, in a list in their order, and “Cut into pieces” opens the cuts again.
 - “Keep as pages”, in “Import PDF”, keeps a book, a printout, or photos of one as its own pages beside the scores: no notes are read, scans and photos are straightened on white paper with the page as it was one press away, and they open to be read, in lists too, with no network.
 - The round label keeps its colour under the pointer, where its print could not be read.
 - Buttons have one size, the smaller of the two there were, and Options has one choice less. Under a finger they are as large as before.

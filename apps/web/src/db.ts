@@ -76,8 +76,8 @@ type StoreName =
   | typeof BOOKS
   | typeof SOUNDFONTS
 
-// A book as it is stored. One has `begun`, when that was, while its pages are
-// still being taken: it is not in the library yet, and may never be.
+// A book as it is stored. One that is not in the library has `begun`, when its
+// pages were taken: it may be kept yet, or its pieces read into notes.
 export type StoredBook = Book & { begun?: number }
 
 // A soundfont that the user imported: its own name, and its file. It is kept as
@@ -666,7 +666,7 @@ export async function restoreScore(id: string): Promise<boolean> {
 }
 
 // How long the pages of a book are kept that were taken and neither kept nor
-// cancelled, as when the tab was closed: another tab may still be at it.
+// done with, as when the tab was closed: another tab may still be at it.
 const BEGUN_FOR = 24 * 60 * 60 * 1000
 
 // Clears the books that no score is pages of any longer, once `cleared` are

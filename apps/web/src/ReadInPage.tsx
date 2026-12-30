@@ -1,8 +1,9 @@
 import type { ImportReport } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
-import type { ImportProgress } from './importPages.ts'
+import { bookAddress } from './book/address.ts'
+import { READING_TAKES } from './book/inWords.ts'
+import type { HearsOfImport, Imported, ImportProgress } from './importPages.ts'
 import { loadImportPages } from './lazy.ts'
-import { openBook, type Book } from './openBook.ts'
 
 type Progress = ImportProgress | { kind: 'opening' }
 
@@ -11,6 +12,7 @@ function statusOf(progress: Progress): string {
   if (progress.kind === 'fetching') return 'Fetching the reader…'
   const page = `page ${progress.page} of ${progress.of}…`
   if (progress.kind === 'drawing') return `Looking at ${page}`
+  if (progress.kind === 'taking') return `Taking ${page}`
   if (progress.kind === 'finding') return `Finding the staves: ${page}`
   const { staves } = progress
   const read =
@@ -19,6 +21,11 @@ function statusOf(progress: Progress): string {
       : ` ${staves === 1 ? '1 staff' : `${staves} staves`} read.`
   return `Reading ${page}${read}`
 }
+
+// The files that were chosen, and which of their pages, as typed.
+type Chosen = { files: File[]; typed: string }
+
+type Importing = Awaited<ReturnType<typeof loadImportPages>>
 
 // Reads the music of a PDF, or of photos of its pages, in the page itself,
 // and saves it as a score. Pages that several pieces are found on open to be
@@ -30,30 +37,35 @@ export function ReadInPage(props: {
 }) {
   const [progress, setProgress] = useState<Progress>()
   const [problem, setProblem] = useState<string>()
-  // The pages that are being read as one piece, which can still be cut.
-  const [whole, setWhole] = useState<Book>()
+  // The files whose pages are being read as one piece, which can still be cut.
+  const [whole, setWhole] = useState<Chosen>()
   const reading = useRef<AbortController>(undefined)
 
   // Leaving the library stops a reading under way: its score would
   // otherwise open over whatever she has gone on to.
   useEffect(() => cancel, [])
 
-  async function read(files: File[], typed: string) {
+  async function run(
+    take: (
+      importing: Importing,
+      signal: AbortSignal,
+      onProgress: HearsOfImport['onProgress'],
+    ) => Promise<Imported>,
+  ) {
+    cancel()
     const stopped = new AbortController()
     const { signal } = stopped
     reading.current = stopped
     setProblem(undefined)
     setProgress({ kind: 'opening' })
     try {
-      const importPages = await loadImportPages()
+      const importing = await loadImportPages()
       signal.throwIfAborted()
-      const imported = await importPages(files, typed, signal, {
-        onProgress: setProgress,
-        onWhole: setWhole,
-      })
+      const imported = await take(importing, signal, setProgress)
       if (signal.aborted) return
       if (imported.kind === 'refused') setProblem(imported.why)
-      else if (imported.kind === 'book') openBook(imported.book)
+      else if (imported.kind === 'book')
+        location.hash = bookAddress(imported.id)
       else props.onImported(imported.id, imported.report)
     } catch (error) {
       if (signal.aborted) return
@@ -61,6 +73,21 @@ export function ReadInPage(props: {
     } finally {
       if (reading.current === stopped) cancel()
     }
+  }
+
+  function read(chosen: Chosen) {
+    return run(({ importPages }, signal, onProgress) =>
+      importPages(chosen.files, chosen.typed, signal, {
+        onProgress,
+        onWhole: () => setWhole(chosen),
+      }),
+    )
+  }
+
+  function cut({ files, typed }: Chosen) {
+    return run(({ importToCut }, signal, onProgress) =>
+      importToCut(files, typed, signal, { onProgress }),
+    )
   }
 
   function cancel() {
@@ -85,7 +112,7 @@ export function ReadInPage(props: {
         const pages = String(form.get('pages') ?? '')
         const { submitter } = event.nativeEvent
         if (submitter?.matches('[value=keep]')) props.onKeepPages(files, pages)
-        else void read(files, pages)
+        else void read({ files, typed: pages })
       }}
     >
       <p>Read in this browser. Nothing is sent.</p>
@@ -104,7 +131,7 @@ export function ReadInPage(props: {
         <span>Pages (all if empty)</span>
         <input name="pages" placeholder="2 4-6" disabled={running} />
       </label>
-      <p>“Read” downloads 200 MB, once. About a minute a page.</p>
+      <p>{READING_TAKES}</p>
       {problem && (
         <p className="problem" role="alert">
           {problem}
@@ -118,7 +145,14 @@ export function ReadInPage(props: {
           “Cancel” to “Read” while it was being clicked would go on to send
           the form, and so begin the reading it had just cancelled. */}
       {running ? (
-        <button key="cancel" type="button" onClick={cancel}>
+        <button
+          key="cancel"
+          type="button"
+          // The second click of a double click on “Read” falls on it.
+          onClick={(event) => {
+            if (event.detail <= 1) cancel()
+          }}
+        >
           Cancel
         </button>
       ) : (
@@ -132,7 +166,7 @@ export function ReadInPage(props: {
         </div>
       )}
       {whole && (
-        <button type="button" onClick={() => openBook(whole)}>
+        <button type="button" onClick={() => void cut(whole)}>
           Cut into pieces
         </button>
       )}

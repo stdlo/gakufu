@@ -1,7 +1,7 @@
 // A page of music drawn in the pixels of a picture, as a scan of one would
 // have it: staves, their bar lines, and print over them.
 
-import { inkOf } from '../src/ink.ts'
+import { inkOf, lightOf } from '../src/ink.ts'
 import { printedPage, type PrintedPage } from '../src/printedLines.ts'
 
 // How far apart the lines of its staves are.
@@ -89,7 +89,9 @@ export class Drawing {
         )
       }
     }
-    return printedPage(inkOf(pixels, WIDTH, HEIGHT))
+    return printedPage(
+      inkOf(lightOf({ width: WIDTH, height: HEIGHT, data: pixels })),
+    )
   }
 }
 

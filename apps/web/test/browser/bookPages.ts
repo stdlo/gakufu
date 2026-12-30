@@ -26,11 +26,17 @@ function lineOf({ top, staves = 1, isLast = false, name = '' }: DrawnLine) {
   const staffLines = Array.from({ length: staves * 5 }, (_, line) =>
     box(80, top + Math.floor(line / 5) * 90 + (line % 5) * UNIT, 690, 2),
   )
+  // Every staff begins with the same sign, which is how a page says which way up
+  // it is.
+  const signs = Array.from({ length: staves }, (_, staff) => {
+    const [x, y] = [92, top + staff * 90]
+    return `<path d="M${x} ${y + 40}V${y - 8}h14v20h-14" fill="none" stroke="black" stroke-width="4"/>`
+  })
   const bars = isLast
     ? box(757, top, 2, bottom - top) + box(764, top, 6, bottom - top)
     : box(768, top, 2, bottom - top)
   return (
-    `${staffLines.join('')}${box(80, top, 2, bottom - top)}${bars}` +
+    `${staffLines.join('')}${signs.join('')}${box(80, top, 2, bottom - top)}${bars}` +
     `<text x="80" y="${top - 18}" font-size="26">${name}</text>`
   )
 }

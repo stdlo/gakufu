@@ -1,155 +1,228 @@
-// Cutting a book into its pieces: where each starts, where it ends when that
-// is not where the next one starts, and what it is called.
+// The pieces a book is cut into: where each begins and ends, whether it is to
+// be made a score, and what it is called.
 
-import type { Book, BookPage, Part } from './book.ts'
+import type { BookPage, Part } from './book.ts'
+import { linesThatBegin } from './linesThatBegin.ts'
 
 // A height on a page, in the pixels of its picture. Pages are counted from 0.
 export type Place = { page: number; y: number }
 
-export type Cut = {
+export type Piece = {
+  id: string
   start: Place
   // Where it ends, unless at the next one's start or the book's end.
   end?: Place
-  // Its title, once one is typed: until then it is numbered.
-  title?: string
+  // What was typed as its name in the book, where it has no counted number.
+  typed?: string
+  // Whether a score is to be made of it.
+  isTicked: boolean
+  // The score that was made of it.
+  score?: string
 }
 
-// A cut that is a score of its own, with that score's id.
-export type KeptCut = Cut & { id: string }
+// How a book is being cut: the name its pieces are to be under, and what plays
+// their lines of one staff, where that was said.
+export type Cutting = { name: string; pieces: Piece[]; instrument?: string }
 
 type Pages = Pick<BookPage, 'height'>[]
 
-function compared(one: Place, other: Place): number {
+export function compared(one: Place, other: Place): number {
   return one.page - other.page || one.y - other.y
 }
 
-// The foot of a page is the same place as the top of the next.
-function plain({ page, y }: Place, pages: Pages): Place {
-  const height = pages[page]?.height ?? 0
-  return y >= height && page + 1 < pages.length
-    ? { page: page + 1, y: 0 }
-    : { page, y }
+export function isSamePlace(one: Place, other: Place): boolean {
+  return compared(one, other) === 0
 }
 
-export function inOrder<One extends Cut>(cuts: One[]): One[] {
-  return cuts.toSorted((a, b) => compared(a.start, b.start))
+// Every place a book can be cut at, in order.
+export function placesIn(pages: Pick<BookPage, 'cuts'>[]): Place[] {
+  return pages.flatMap(({ cuts }, page) => cuts.map((y) => ({ page, y })))
 }
 
-// The parts of the pages between two places.
-function between(start: Place, end: Place, pages: Pages): Part[] {
+// The pieces that a book's pages show it to have, all ticked. The first begins
+// with the book, so that no page is left out on which no line was found.
+export function piecesFound(
+  pages: Pick<BookPage, 'lines'>[],
+  newId: () => string,
+): Piece[] {
+  const places = pages.flatMap(({ lines }, page) =>
+    lines.map(({ cut }) => ({ page, y: cut })),
+  )
+  const begins = linesThatBegin(pages)
+  const others = places.filter((_, line) => line > 0 && begins[line])
+  return [{ page: 0, y: 0 }, ...others].map((start) => ({
+    id: newId(),
+    start,
+    isTicked: true,
+  }))
+}
+
+// An end that the next piece has come to or gone past is no end any more.
+function withoutIdleEnds(pieces: Piece[]): Piece[] {
+  return pieces.map((piece, index) => {
+    const next = pieces[index + 1]
+    if (!piece.end || !next || compared(piece.end, next.start) < 0) return piece
+    const { end: _, ...endless } = piece
+    return endless
+  })
+}
+
+// Begins a piece at this place: the rest of the piece it is in, ticked as that
+// is, or what was in none.
+export function cutAt(pieces: Piece[], place: Place, id: string): Piece[] {
+  if (pieces.some(({ start }) => isSamePlace(start, place))) return pieces
+  const index = pieces.findLastIndex(({ start }) => compared(start, place) < 0)
+  const piece = pieces[index]
+  const isInside = piece && !(piece.end && compared(piece.end, place) <= 0)
+  const cut: Piece = {
+    id,
+    start: place,
+    ...(isInside && piece.end && { end: piece.end }),
+    isTicked: isInside ? piece.isTicked : true,
+  }
+  return withoutIdleEnds(pieces.toSpliced(index + 1, 0, cut))
+}
+
+// Takes away the cut a piece begins at, which joins it to the one before. The
+// two are ticked if either was.
+export function joined(pieces: Piece[], id: string): Piece[] {
+  const index = pieces.findIndex((piece) => piece.id === id)
+  const piece = pieces[index]
+  const before = pieces[index - 1]
+  if (!piece || !before) return pieces
+  const { end: _, ...endless } = before
+  const both = {
+    ...endless,
+    ...(piece.end && { end: piece.end }),
+    isTicked: before.isTicked || piece.isTicked,
+  }
+  return pieces.toSpliced(index - 1, 2, both)
+}
+
+// The pieces once a score was made of one of them, which is then not ticked.
+export function withScore(pieces: Piece[], id: string, score: string): Piece[] {
+  return pieces.map((piece) =>
+    piece.id === id ? { ...piece, score, isTicked: false } : piece,
+  )
+}
+
+// The place that is so many after another, or the last there is that way.
+export function placeFrom(places: Place[], from: Place, by: number): Place {
+  const index = places.findIndex((place) => isSamePlace(place, from))
+  return places[index + by] ?? from
+}
+
+// Of the places between two others, neither of which it may be, the last that
+// is no further than what is asked for, or else the first.
+function freePlace(
+  places: Place[],
+  asked: Place,
+  after: Place | undefined,
+  before: Place | undefined,
+): Place | undefined {
+  const free = places.filter(
+    (one) =>
+      (!after || compared(one, after) > 0) &&
+      (!before || compared(one, before) < 0),
+  )
+  return free.findLast((one) => compared(one, asked) <= 0) ?? free[0]
+}
+
+// Moves the place a piece begins at, no further than leaves something of the
+// piece before and of its own.
+export function movedTo(
+  pieces: Piece[],
+  id: string,
+  place: Place,
+  places: Place[],
+): Piece[] {
+  const index = pieces.findIndex((piece) => piece.id === id)
+  const piece = pieces[index]
+  if (!piece) return pieces
+  const before = pieces[index - 1]
+  const until = piece.end ?? pieces[index + 1]?.start
+  const start = freePlace(places, place, before?.start, until)
+  if (!start || isSamePlace(start, piece.start)) return pieces
+  return withoutIdleEnds(pieces.with(index, { ...piece, start }))
+}
+
+// Has a piece end at a place before the next one begins, or with none, where
+// that begins.
+export function endedAt(
+  pieces: Piece[],
+  id: string,
+  place: Place | undefined,
+  places: Place[],
+): Piece[] {
+  const index = pieces.findIndex((piece) => piece.id === id)
+  const piece = pieces[index]
+  if (!piece) return pieces
+  const { end: _, ...endless } = piece
+  const next = pieces[index + 1]?.start
+  const end = place && freePlace(places, place, piece.start, next)
+  if (end && piece.end && isSamePlace(end, piece.end)) return pieces
+  return pieces.with(index, end ? { ...endless, end } : endless)
+}
+
+// The parts of the pages between two places: from the top of the book where no
+// start is given, and to its foot where no end is.
+export function partsBetween(
+  start: Place = { page: 0, y: 0 },
+  end: Place = { page: Infinity, y: Infinity },
+  pages: Pages,
+): Part[] {
   return pages
-    .map(({ height }, page) => ({
-      page,
-      top: page === start.page ? start.y : 0,
-      bottom: page === end.page ? Math.min(end.y, height) : height,
-    }))
     .slice(start.page, end.page + 1)
+    .map(({ height }, index) => {
+      const page = start.page + index
+      return {
+        page,
+        top: page === start.page ? start.y : 0,
+        bottom: page === end.page ? Math.min(end.y, height) : height,
+      }
+    })
     .filter(({ top, bottom }) => bottom > top)
 }
 
-// The parts of each cut, in order. One goes on to the next one's start, or to
-// where it ends if that comes first.
-export function partsOfCuts(cuts: Cut[], pages: Pages): Part[][] {
-  const last = pages.length - 1
-  const foot = { page: last, y: pages[last]?.height ?? 0 }
-  return cuts.map(({ start, end }, index) => {
-    const next = cuts[index + 1]?.start ?? foot
-    const until = end && compared(end, next) < 0 ? end : next
-    return between(start, until, pages)
-  })
-}
-
-// The cuts that pieces of a book were made by, in order.
-export function cutsFrom(
-  pieces: { id: string; title?: string; parts: Part[] }[],
+// The parts of the pages each piece has, in order.
+export function partsOfPieces(
+  pieces: Pick<Piece, 'start' | 'end'>[],
   pages: Pages,
-): KeptCut[] {
-  const cuts = inOrder(
-    pieces.flatMap(({ id, title, parts }): KeptCut[] => {
-      const [first] = parts
-      const last = parts.at(-1)
-      if (!first || !last) return []
-      return [
-        {
-          id,
-          ...(title !== undefined && { title }),
-          start: { page: first.page, y: first.top },
-          end: plain({ page: last.page, y: last.bottom }, pages),
-        },
-      ]
-    }),
+): Part[][] {
+  return pieces.map(({ start, end }, index) =>
+    partsBetween(start, end ?? pieces[index + 1]?.start, pages),
   )
-  const last = pages.length - 1
-  const foot = { page: last, y: pages[last]?.height ?? 0 }
-  return cuts.map(({ end, ...cut }, index) => {
-    const next = cuts[index + 1]?.start ?? foot
-    const isSaid = end && compared(end, plain(next, pages)) < 0
-    return isSaid ? { ...cut, end } : cut
-  })
 }
 
-const LAST_NUMBER = /\d+(?!.*\d)/
+// A name that is a number, with a letter or none, as “12a” or “No. 12a”.
+const NUMBERED = /^(?:no?\.?\s*)?((\d+)[a-z]?)$/i
 
-// What each cut is called: what was typed for it, or the book's name and a
-// number, which counts on from the last number before it.
-export function titlesOf(cuts: Cut[], book: string): string[] {
+// What a piece is called from what was typed: a number alone is “No.” that.
+function nameTyped(typed: string): string {
+  const name = typed.trim()
+  const [, number] = NUMBERED.exec(name) ?? []
+  return number === undefined ? name : `No. ${number}`
+}
+
+// What each piece is called in the book: what was typed for it, or a number,
+// which counts on from the last one before it, typed or not. A name with no
+// number is not counted, and nor is the only piece of a book.
+export function namesIn(pieces: Pick<Piece, 'typed'>[]): string[] {
   let count = 0
-  return cuts.map(({ title }) => {
-    if (title === undefined) {
-      count += 1
-      return [book.trim(), `No. ${count}`].filter(Boolean).join(', ')
+  return pieces.map(({ typed }) => {
+    const name = nameTyped(typed ?? '')
+    if (name) {
+      const [, , number] = NUMBERED.exec(name) ?? []
+      if (number !== undefined) count = Number(number)
+      return name
     }
-    const [number] = LAST_NUMBER.exec(title) ?? []
-    count = number === undefined ? count : Number(number)
-    return title
+    if (pieces.length === 1) return ''
+    count += 1
+    return `No. ${count}`
   })
 }
 
-// Whether a piece is all of a book, and so none that was cut from it.
-export function isWhole(
-  parts: Part[],
-  { pages }: Pick<Book, 'pages'>,
-): boolean {
-  return (
-    parts.length === pages.length &&
-    parts.every(
-      ({ page, top, bottom }, index) =>
-        page === index && top <= 0 && bottom >= (pages[page]?.height ?? 0),
-    )
-  )
-}
-
-// How far over what was pressed the paper between two lines is looked for, and
-// how high it must be, as shares of the page's height.
-const REACH = 0.09
-const LEAST_GAP = 0.004
-
-// Where to cut for something that starts where the page was pressed: in the
-// empty paper over it, so that no line of music is cut through. `isEmpty` says
-// of each row of the page, from its top, whether nothing is on it. Where all
-// that is over it is empty, that is the page's own top, and where there is no
-// empty paper near, the place that was pressed. Rows are counted in both.
-export function cutOver(isEmpty: boolean[], pressed: number): number {
-  const least = Math.max(1, Math.round(isEmpty.length * LEAST_GAP))
-  const furthest = pressed - isEmpty.length * REACH
-  let foot: number | undefined
-  for (let row = Math.min(pressed, isEmpty.length - 1); row >= 0; row -= 1) {
-    if (isEmpty[row]) {
-      foot ??= row
-      continue
-    }
-    if (foot !== undefined && foot - row >= least) {
-      return Math.round((row + 1 + foot + 1) / 2)
-    }
-    foot = undefined
-    if (row < furthest) return pressed
-  }
-  return foot === undefined ? pressed : 0
-}
-
-// Where to end what goes on to where the page was pressed: in the empty paper
-// under it.
-export function cutUnder(isEmpty: boolean[], pressed: number): number {
-  const { length } = isEmpty
-  return length - cutOver(isEmpty.toReversed(), length - 1 - pressed)
+// The title of a piece's score.
+export function titleIn(book: string, name: string): string {
+  return [book.trim(), name].filter((part) => part !== '').join(', ')
 }

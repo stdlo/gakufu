@@ -1,18 +1,16 @@
 // The pages of a PDF or of photos as pictures, with the lines of music on
-// each, and parts cut out of them, made by workers that end once they are.
+// each, made by workers that end once they are.
 
 import type {
   Chosen,
   DrawnPage,
   FromDrawing,
-  PagePart,
   ToDrawing,
 } from './drawPages.worker.ts'
 import DrawingWorker from './drawPages.worker.ts?worker'
-import type { PagePicture } from './pdf.ts'
 import { ReadRefused } from './refused.ts'
 
-export type { Chosen, DrawnPage, PagePart } from './drawPages.worker.ts'
+export type { Chosen, DrawnPage } from './drawPages.worker.ts'
 export type { PagePicture } from './pdf.ts'
 export { ReadRefused, type Refusal } from './refused.ts'
 
@@ -20,7 +18,7 @@ export { ReadRefused, type Refusal } from './refused.ts'
 // the worker ends, and a book has many.
 const PAGES_A_WORKER = 4
 
-// Has a worker do one thing, and hears what it tells until it has finished.
+// Has a worker draw a few pages, and hears what it tells until it has finished.
 // Aborted, it ends at once and the promise never settles.
 function work(
   message: ToDrawing,
@@ -53,19 +51,21 @@ function work(
   })
 }
 
-// Draws the pages that were chosen, and tells of each how many there are to
-// be. Fails with a `ReadRefused` where the files or what was typed is wrong.
+// Draws the pages that were chosen, or the first of them until those drawn are
+// `enough`, and tells of each how many there are to be. Fails with a
+// `ReadRefused` where the files or what was typed is wrong.
 export async function drawPages(
   chosen: Chosen,
   signal: AbortSignal,
   onPage: (drawn: number, of: number) => void,
+  enough: (pages: DrawnPage[]) => boolean,
 ): Promise<DrawnPage[]> {
   const pages: DrawnPage[] = []
   let count = Infinity
-  while (pages.length < count) {
+  while (pages.length < count && !enough(pages)) {
     const from = pages.length
     const to = from + PAGES_A_WORKER
-    await work({ kind: 'draw', chosen, from, to }, signal, (told) => {
+    await work({ chosen, from, to }, signal, (told) => {
       if (told.kind !== 'page') return
       pages.push(told.page)
       count = told.of
@@ -74,19 +74,4 @@ export async function drawPages(
     if (pages.length === from) throw new Error('No page was drawn')
   }
   return pages
-}
-
-// Cuts parts out of drawn pages, each as a page of its own.
-export async function cutOut(
-  parts: PagePart[],
-  signal: AbortSignal,
-): Promise<PagePicture[]> {
-  const cut: PagePicture[] = []
-  for (let from = 0; from < parts.length; from += PAGES_A_WORKER) {
-    const some = parts.slice(from, from + PAGES_A_WORKER)
-    await work({ kind: 'cut', parts: some }, signal, (told) => {
-      if (told.kind === 'part') cut.push(told.page)
-    })
-  }
-  return cut
 }

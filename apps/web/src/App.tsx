@@ -1,6 +1,5 @@
 import { isScoreLink, LinkError, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
-import { BookOpener } from './BookOpener.tsx'
 import { bookAt } from './book/address.ts'
 import { loadPiece } from './book/books.ts'
 import { CutOpener } from './book/CutOpener.tsx'
@@ -19,7 +18,6 @@ import type { ReadIn } from './ListBar.tsx'
 import { ListPage } from './ListPage.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
-import { BOOK_ADDRESS } from './openBook.ts'
 import { askFirst, holdOpen } from './place.ts'
 import { openLink } from './sharing.ts'
 import type { StoredPiece } from './stored.ts'
@@ -78,7 +76,6 @@ export function App() {
   const [address, setAddress] = useState(scoreAddress)
   const [list, setList] = useState(listPage)
   const [book, setBook] = useState(() => bookAt(location.hash))
-  const [isCutting, setCutting] = useState(location.hash === BOOK_ADDRESS)
   // The score that is open, and the screen that shows it.
   const [opened, setOpened] = useState<
     Open & { Screen: Editing['EditorScreen'] }
@@ -100,7 +97,6 @@ export function App() {
       setAddress(scoreAddress())
       setList(listPage())
       setBook(bookAt(location.hash))
-      setCutting(location.hash === BOOK_ADDRESS)
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -267,19 +263,21 @@ export function App() {
     }
   }, [address])
 
-  // A score whose report can't be stored is opened all the same.
-  async function openImported(id: string, report: ImportReport) {
+  // Opens a score that was just imported, whose report is stored.
+  function showImported(id: string, report: ImportReport) {
     setImported({ id, report })
-    await keepReport(id, report).catch(() => undefined)
     location.hash = `#/score/${encodeURIComponent(id)}`
   }
 
+  // A score whose report can't be stored is opened all the same.
+  async function openImported(id: string, report: ImportReport) {
+    await keepReport(id, report).catch(() => undefined)
+    showImported(id, report)
+  }
+
   if (list) return <ListPage key={list} id={list} />
-  if (book) return <CutOpener key={book} book={book} />
-  if (isCutting) {
-    return (
-      <BookOpener onImported={(id, report) => void openImported(id, report)} />
-    )
+  if (book) {
+    return <CutOpener key={book} book={book} onImported={showImported} />
   }
   if (!address) {
     return (
@@ -291,7 +289,14 @@ export function App() {
   }
   if (openPages?.address === address) {
     const { Screen, stored, list } = openPages
-    return <Screen key={address} stored={stored} list={list} />
+    return (
+      <Screen
+        key={address}
+        stored={stored}
+        list={list}
+        onImported={showImported}
+      />
+    )
   }
   if (opened?.address !== address) {
     return (

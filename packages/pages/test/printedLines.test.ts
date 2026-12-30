@@ -100,6 +100,25 @@ test('a line is cut from the one before over its number, and with none in the mi
   assert.ok(unnamed && unnamed >= 660 && unnamed <= 680, `cut at ${unnamed}`)
 })
 
+test('a page can be cut over each line, and over and under words where no line is', () => {
+  const drawing = new Drawing()
+  drawing.line({ top: 300 })
+  drawing.line({ top: 500 })
+  // Two paragraphs, at 900 to 960 and at 1100 to 1160.
+  for (const top of [900, 1100]) drawing.box(LEFT, top, 600, 60)
+  const [first, second, ...round] = drawing.printed().cuts
+  assert.equal(first, 0)
+  // Between the first staff's end at 350 and the notes over the second.
+  assert.ok(second && second > 350 && second < 488, `cut at ${second}`)
+  assert.deepEqual(
+    round.map((cut) => [cut > 550, cut > 960, cut > 1160]),
+    [
+      [true, false, false],
+      [true, true, false],
+    ],
+  )
+})
+
 // The numbers of the lines that begin a piece, from 0 on the first page.
 function beginningsOf(...pages: ReturnType<typeof pageOf>[]): number[] {
   return linesThatBegin(pages).flatMap((isFirst, line) =>

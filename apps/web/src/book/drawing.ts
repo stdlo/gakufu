@@ -3,6 +3,7 @@
 // canvas until the thread that drew on it is gone.
 
 import type { Book, BookPage, PagesPiece, Turn } from '@gakufu/pages'
+import type { PagePicture } from '@gakufu/reader/draw'
 import type { BookKey } from './cameAs.ts'
 import type { Answer, Ask, Drawing, Refusal, ToPages } from './pages.worker.ts'
 
@@ -159,12 +160,14 @@ export class PagesWorker {
     return (await this.#answer(ask, 'drawn', signal)).picture
   }
 
-  async look(
+  // Some of a page as a file, with the words on it.
+  async picture(
     { id, from, original }: BookKey,
-    page: BookPage,
-  ): Promise<boolean[]> {
-    const ask: Ask = { kind: 'look', book: { id, from, original }, page }
-    return (await this.#answer(ask, 'looked')).isEmpty
+    drawing: Drawing,
+    signal?: AbortSignal,
+  ): Promise<PagePicture> {
+    const ask: Ask = { kind: 'picture', book: { id, from, original }, drawing }
+    return (await this.#answer(ask, 'pictured', signal)).picture
   }
 
   async exported(book: Book, piece: PagesPiece) {

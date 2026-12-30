@@ -4,7 +4,7 @@
 import type { Ink } from './ink.ts'
 import { stavesIn, type Staff } from './printedStaves.ts'
 
-export { inkOf } from './ink.ts'
+export { inkOf, lightOf } from './ink.ts'
 
 export type PrintedLine = {
   // How many staves are played together.
@@ -27,11 +27,12 @@ export type PrintedLine = {
   cut: number
 }
 
+// What is on a page, from its top.
 export type PrintedPage = {
-  width: number
-  height: number
-  // From the top of the page.
   lines: PrintedLine[]
+  // The heights the page can be cut at: its top, over each of the other lines,
+  // and round what no line was found in, as words.
+  cuts: number[]
 }
 
 // Two staves are joined by a line down from one to the next at their left
@@ -259,6 +260,28 @@ function cutBetween(
   return Math.round(band ? (band.top + band.bottom) / 2 : (from + to) / 2)
 }
 
+// Where no line is found over this much of the page's height there is something
+// else, as words, or a staff that was missed: the page can be cut there in each
+// blank band that is so high.
+const WITHOUT_LINES = 0.15
+const LEAST_BAND = 0.01
+
+function cutsWithoutLines(ink: Ink, lines: PrintedLine[]): number[] {
+  const { height } = ink
+  return [...lines, { top: height }].flatMap(({ top }, index) => {
+    const from = lines[index - 1]?.bottom ?? 0
+    if (top - from < WITHOUT_LINES * height) return []
+    return blankBands(ink, from, top)
+      .filter((band) => band.bottom - band.top >= LEAST_BAND * height)
+      .filter((band) => band.top > 0 && band.bottom < height - 1)
+      .filter(
+        (band) =>
+          !lines.some(({ cut }) => cut >= band.top && cut <= band.bottom),
+      )
+      .map((band) => Math.round((band.top + band.bottom) / 2))
+  })
+}
+
 export function printedPage(ink: Ink): PrintedPage {
   const systems: Staff[][] = []
   for (const staff of stavesIn(ink)) {
@@ -295,5 +318,10 @@ export function printedPage(ink: Ink): PrintedPage {
       cut: before ? cutBetween(ink, from, top, name) : 0,
     })
   }
-  return { width: ink.width, height: ink.height, lines }
+  const cuts = [
+    0,
+    ...lines.map(({ cut }) => cut),
+    ...cutsWithoutLines(ink, lines),
+  ]
+  return { lines, cuts: [...new Set(cuts)].toSorted((a, b) => a - b) }
 }

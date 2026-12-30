@@ -6,7 +6,9 @@ import {
   GlobalWorkerOptions,
   InvalidPDFException,
   PasswordException,
+  type PageViewport,
   type PDFDocumentProxy,
+  type PDFPageProxy,
 } from 'pdfjs-dist/legacy/build/pdf.mjs'
 // What else of pdf.js a document is opened and looked through with.
 export { OPS, PDFDataRangeTransport } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -124,6 +126,42 @@ export function openDocument(
   }).promise
 }
 
+// The words a page holds as text, by where they are in a viewport of it. It is
+// asked for once the page is drawn, which brings its fonts, told by their names.
+export async function wordsOn(
+  page: PDFPageProxy,
+  viewport: PageViewport,
+): Promise<Word[]> {
+  const text = await page.getTextContent()
+  return text.items.flatMap((item): Word[] => {
+    // Words that stand upright, which marked content and turned text
+    // are not.
+    if (!('str' in item) || item.str.trim() === '') return []
+    const [across, up, , , x, y] = item.transform
+    if (up !== 0 || across <= 0) return []
+    // A notation program draws notes and clefs as the letters of a
+    // font of its own, which are no words.
+    const font: { name?: string } | undefined = page.commonObjs.has(
+      item.fontName,
+    )
+      ? page.commonObjs.get(item.fontName)
+      : undefined
+    if (MUSIC_FONTS.test(font?.name ?? '') || SIGN.test(item.str.trim())) {
+      return []
+    }
+    const [left, baseline] = viewport.convertToViewportPoint(x, y)
+    return [
+      {
+        text: item.str,
+        left,
+        right: left + item.width * viewport.scale,
+        baseline,
+        size: item.height * viewport.scale,
+      },
+    ]
+  })
+}
+
 // Opens a PDF. `base` is the address of the app's `reader/`.
 export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
   const pdf = await openDocument({ data: file }, base)
@@ -149,34 +187,7 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
           CanvasRenderingContext2D,
         viewport,
       }).promise
-      const text = await page.getTextContent()
-      const words = text.items.flatMap((item): Word[] => {
-        // Words that stand upright, which marked content and turned text
-        // are not.
-        if (!('str' in item) || item.str.trim() === '') return []
-        const [across, up, , , x, y] = item.transform
-        if (up !== 0 || across <= 0) return []
-        // A notation program draws notes and clefs as the letters of a
-        // font of its own, which are no words.
-        const font: { name?: string } | undefined = page.commonObjs.has(
-          item.fontName,
-        )
-          ? page.commonObjs.get(item.fontName)
-          : undefined
-        if (MUSIC_FONTS.test(font?.name ?? '') || SIGN.test(item.str.trim())) {
-          return []
-        }
-        const [left, baseline] = viewport.convertToViewportPoint(x, y)
-        return [
-          {
-            text: item.str,
-            left,
-            right: left + item.width * viewport.scale,
-            baseline,
-            size: item.height * viewport.scale,
-          },
-        ]
-      })
+      const words = await wordsOn(page, viewport)
       page.cleanup()
       return { canvas, words }
     },

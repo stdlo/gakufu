@@ -1,3 +1,4 @@
+import type { ImportReport } from '@gakufu/core'
 import { addedTurns, framed, partsOf, type Book } from '@gakufu/pages'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { keepAwake } from '../awake.ts'
@@ -55,6 +56,8 @@ export function PagesScreen(props: {
   stored: StoredPiece
   // Given for a score read in a list: the list, and where the score is in it.
   list: ReadIn | undefined
+  // A score of notes was read from it, and is to be opened.
+  onImported: (id: string, report: ImportReport) => void
 }) {
   const { list } = props
   const { id } = props.stored
@@ -284,6 +287,7 @@ export function PagesScreen(props: {
           onGo={(part) => setPlace(part === 0 ? START : { part, from: 0 })}
           onAsItWas={showAsItWas}
           onTurn={turnPage}
+          onRead={props.onImported}
         />
       )}
       <Options standsUnder="this-score" />

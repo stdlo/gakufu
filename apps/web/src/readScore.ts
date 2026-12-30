@@ -10,7 +10,7 @@ import {
 import { layoutOf, measuresIn } from '@gakufu/reader/layout'
 import type { ReadPages } from '@gakufu/reader/page'
 import { placeWords } from '@gakufu/reader/words'
-import { newId, saveScore, saveSource } from './db.ts'
+import { deleteSource, newId, saveScore, saveSource } from './db.ts'
 import { loadReaders } from './lazy.ts'
 import { tiedToPages, withUnsureOfPages } from './pages.ts'
 
@@ -36,7 +36,11 @@ async function saveWithPages(
   const layout = layoutOf(pages, new Set(unevenMeasures(score)))
   const placed = placeWords(score, pages, layout)
   const worded = isNamed
-    ? { ...placed.score, title: score.title }
+    ? {
+        ...placed.score,
+        title: score.title,
+        ...(score.composer && { composer: score.composer }),
+      }
     : placed.score
   try {
     // The pages first: they are what may not fit in the browser's storage.
@@ -49,19 +53,32 @@ async function saveWithPages(
     await saveScore(worded)
     return [...placed.items, left(NO_ROOM)]
   }
-  await saveScore(withUnsureOfPages(tiedToPages(worded), layout))
+  try {
+    await saveScore(withUnsureOfPages(tiedToPages(worded), layout))
+  } catch (error) {
+    await deleteSource(score.id)
+    throw error
+  }
   return placed.items
 }
 
-// Makes a score of what was read and saves it. It has the title given where
-// its pages hold none, or in any case where whoever asked for it `isNamed` it.
+// What a score that was read is called where its pages hold no title, or in any
+// case where whoever asked for it `isNamed` it, and who is known to have
+// written it.
+type Called = { title: string; composer?: string | undefined; isNamed: boolean }
+
+// Makes a score of what was read and saves it.
 export async function saveRead(
   { musicXml, pages }: ReadPages,
-  { title, isNamed }: { title: string; isNamed: boolean },
+  { title, composer, isNamed }: Called,
 ): Promise<{ id: string; report: ImportReport }> {
   const { importMusicXml } = await loadReaders()
   const { score, report } = importMusicXml(musicXml, newId())
-  const named = { ...score, title: nameThatFits('title', title) }
+  const named = {
+    ...score,
+    title: nameThatFits('title', title),
+    ...(composer && { composer }),
+  }
   const more = await saveWithPages(named, pages, isNamed)
   return { id: score.id, report: { items: [...report.items, ...more] } }
 }
