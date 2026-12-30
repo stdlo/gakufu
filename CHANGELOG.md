@@ -158,6 +158,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- A PDF or photos of a book are cut into its pieces before they are read: a cut is proposed before each line that begins a piece and can be added, moved, or taken away, and the pieces you tick are read one by one, each a named and numbered score of its own with its part of the page, in a list for the book.
 - A time signature that was read wrong is one line in "To check", where most measures up to the next one agree on another, and one press corrects it: "Make it 3/4".
 - Groups of six sixteenths or three eighths printed with no figure are played six or three to a beat with one press in "To check", in every measure that comes right by it.
 - A PDF or a photo is read in Safari from 17.4, on an iPhone and an iPad too, in Chrome from 119, and in Firefox from 124, where it needed Safari 27, Chrome 137, or Firefox 153.

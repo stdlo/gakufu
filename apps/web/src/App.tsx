@@ -1,5 +1,6 @@
 import { isScoreLink, LinkError, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
+import { BookOpener } from './BookOpener.tsx'
 import {
   listScores,
   loadList,
@@ -15,6 +16,7 @@ import type { ReadIn } from './ListBar.tsx'
 import { ListPage } from './ListPage.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
+import { BOOK_ADDRESS } from './openBook.ts'
 import { askFirst, holdOpen } from './place.ts'
 import { openLink } from './sharing.ts'
 
@@ -62,6 +64,7 @@ async function readIn(
 export function App() {
   const [address, setAddress] = useState(scoreAddress)
   const [list, setList] = useState(listPage)
+  const [isBook, setBook] = useState(location.hash === BOOK_ADDRESS)
   // The score that is open, and the screen that shows it.
   const [opened, setOpened] = useState<
     Open & { Screen: Editing['EditorScreen'] }
@@ -81,6 +84,7 @@ export function App() {
     const onHash = () => {
       setAddress(scoreAddress())
       setList(listPage())
+      setBook(location.hash === BOOK_ADDRESS)
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -237,6 +241,11 @@ export function App() {
   }
 
   if (list) return <ListPage key={list} id={list} />
+  if (isBook) {
+    return (
+      <BookOpener onImported={(id, report) => void openImported(id, report)} />
+    )
+  }
   if (!address) {
     return (
       <Library

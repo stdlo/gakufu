@@ -2,6 +2,7 @@ import type { ImportReport } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
 import type { ImportProgress } from './importPages.ts'
 import { loadImportPages } from './lazy.ts'
+import { openBook, type Book } from './openBook.ts'
 
 type Progress = ImportProgress | { kind: 'opening' }
 
@@ -20,12 +21,15 @@ function statusOf(progress: Progress): string {
 }
 
 // Reads the music of a PDF, or of photos of its pages, in the page itself,
-// and saves it as a score.
+// and saves it as a score. Pages that several pieces are found on open to be
+// cut into them first.
 export function ReadInPage(props: {
   onImported: (id: string, report: ImportReport) => void
 }) {
   const [progress, setProgress] = useState<Progress>()
   const [problem, setProblem] = useState<string>()
+  // The pages that are being read as one piece, which can still be cut.
+  const [whole, setWhole] = useState<Book>()
   const reading = useRef<AbortController>(undefined)
 
   // Leaving the library stops a reading under way: its score would
@@ -41,9 +45,13 @@ export function ReadInPage(props: {
     try {
       const importPages = await loadImportPages()
       signal.throwIfAborted()
-      const imported = await importPages(files, typed, signal, setProgress)
+      const imported = await importPages(files, typed, signal, {
+        onProgress: setProgress,
+        onWhole: setWhole,
+      })
       if (signal.aborted) return
       if (imported.kind === 'refused') setProblem(imported.why)
+      else if (imported.kind === 'book') openBook(imported.book)
       else props.onImported(imported.id, imported.report)
     } catch (error) {
       if (signal.aborted) return
@@ -57,6 +65,7 @@ export function ReadInPage(props: {
     reading.current?.abort()
     reading.current = undefined
     setProgress(undefined)
+    setWhole(undefined)
   }
 
   const running = progress !== undefined
@@ -110,6 +119,11 @@ export function ReadInPage(props: {
       ) : (
         <button key="read" type="submit" className="primary">
           Read
+        </button>
+      )}
+      {whole && (
+        <button type="button" onClick={() => openBook(whole)}>
+          Cut into pieces
         </button>
       )}
     </form>

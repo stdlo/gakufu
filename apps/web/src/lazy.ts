@@ -95,6 +95,17 @@ export async function loadImportPages(): Promise<
   return importPages
 }
 
+// Where a book of music is cut into its pieces. Most visits open none.
+export async function loadBookPage(): Promise<
+  typeof import('./BookPage.tsx').BookPage
+> {
+  const { BookPage } = await fetched(
+    () => import('./BookPage.tsx'),
+    'The pieces didn’t load. Check the network, then try again.',
+  )
+  return BookPage
+}
+
 // What makes a score of a pasted tab or chord sheet. Most visits paste
 // neither. It is asked of its own file, as the chord shapes below are.
 export async function loadGuitarText(): Promise<

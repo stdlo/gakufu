@@ -65,6 +65,8 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   pdf: [
     'A PDF, or photos of its pages, is read here in the browser. Nothing is sent anywhere.',
     'The first time, about 200 MB is fetched, then kept for use with no network.',
+    'Pages with several pieces open to be cut first: each piece you tick is a score, in a list for the book.',
+    'A press between two lines cuts. A piece’s handle moves its cut, and “Join” takes it away.',
     'A page takes about a minute and about 1 GB of memory. A phone with other tabs open may stop it.',
     'Lyrics and chord names come from a PDF that holds them as words, not from a scan or a photo.',
     'The script reads a scan’s words too. It runs Audiveris on your own computer, and sends the PDF nowhere.',
