@@ -79,6 +79,10 @@ export function writtenLine(line: WordsLine | ChordsLine): string {
   return `{${line.kind}${countOf(line.times)}: ${inBrackets(line, escaped)}}`
 }
 
+export function writtenRemark(text: string): string {
+  return `# ${text}`
+}
+
 export function writtenSection({ name, times }: Section): string {
   return `{section${countOf(times)}${name === undefined ? '' : `: ${name}`}}`
 }

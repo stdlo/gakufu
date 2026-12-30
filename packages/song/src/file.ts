@@ -32,6 +32,9 @@ function contentOf(text: string): unknown {
 // The song in a file, under a new id, so that opening a copy never replaces the
 // song it was copied from.
 export function songFromFile(text: string, id: string): Song {
+  if (text.length > LARGEST_SONG_FILE) {
+    throw new SongError('This file is too large to be a song’s.')
+  }
   const file = contentOf(text)
   if (!isObject(file) || file.format !== FORMAT || !isObject(file.song)) {
     throw new SongError('This is not a Gakufu song.')

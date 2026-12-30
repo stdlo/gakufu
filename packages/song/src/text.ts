@@ -7,10 +7,16 @@ import { typedChord } from './chordNames.ts'
 import { columnsOf, isEvenlySpaced } from './columns.ts'
 import { checkedSong } from './checked.ts'
 import { sectionsOf } from './read/body.ts'
-import { inBrackets, writtenLine, writtenSection } from './read/explicit.ts'
+import {
+  inBrackets,
+  writtenLine,
+  writtenRemark,
+  writtenSection,
+} from './read/explicit.ts'
 import { linesOfText } from './read/line.ts'
 import { withRiffs } from './read/riffs.ts'
 import { orSongError } from './refusals.ts'
+import { areSame } from './same.ts'
 import type { ChordsLine, Line, Section, Song, WordsLine } from './song.ts'
 import { createTeller, type Told } from './told.ts'
 
@@ -68,7 +74,7 @@ function waysToWrite(line: Line): string[] {
     case 'blank':
       return ['']
     case 'remark':
-      return [`# ${line.text}`]
+      return [writtenRemark(line.text)]
     case 'riff':
       return [line.text, `{start_of_tab}\n${line.text}\n{end_of_tab}`]
     case 'chords':
@@ -89,21 +95,6 @@ function waysToWrite(line: Line): string[] {
       ]
     }
   }
-}
-
-// Whether two values of a song are the same, in whatever order their fields
-// were set.
-function areSame(one: unknown, other: unknown): boolean {
-  if (typeof one !== 'object' || typeof other !== 'object') return one === other
-  if (one === null || other === null) return one === other
-  const fields = Object.entries(one).filter(([, value]) => value !== undefined)
-  const others = new Map(
-    Object.entries(other).filter(([, value]) => value !== undefined),
-  )
-  return (
-    fields.length === others.size &&
-    fields.every(([name, value]) => areSame(value, others.get(name)))
-  )
 }
 
 // How many lines before a line can change how it is read: a riff before a

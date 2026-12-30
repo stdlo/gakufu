@@ -28,6 +28,7 @@ export {
 } from './change.ts'
 export { isChordName } from './chordNames.ts'
 export { songToChordPro } from './chordPro.ts'
+export { newSong, withFields, type SongFields } from './fields.ts'
 export {
   LARGEST_SONG_FILE,
   NewerSongError,

@@ -21,17 +21,20 @@ import {
   typedChord,
 } from './chordNames.ts'
 import { startsOfCharacters } from './columns.ts'
+import { writtenLine, writtenRemark } from './read/explicit.ts'
 import { chordsLine, LONGEST_LINE, typedLine, wordsLine } from './read/line.ts'
 import {
   SONG_VERSION,
   SongError,
   type ChordShape,
+  type ChordsLine,
   type Line,
   type PlacedChord,
   type PlacedText,
   type Section,
   type Song,
   type Unmoved,
+  type WordsLine,
 } from './song.ts'
 import { DIVISIONS, STROKES, type Stroke, type StrumPattern } from './strum.ts'
 
@@ -181,6 +184,13 @@ function timesOf(value: unknown): number | undefined {
   return times === 1 ? undefined : times
 }
 
+// A line that can be written in the song's text, where every line can be edited.
+function writable<T extends WordsLine | ChordsLine>(line: T): T {
+  return writtenLine(line).length <= LONGEST_LINE
+    ? line
+    : refuse('a line is too long with its chords')
+}
+
 function lineOf(value: unknown): Line {
   if (!isObject(value)) return refuse('a line is damaged')
   switch (value.kind) {
@@ -190,17 +200,20 @@ function lineOf(value: unknown): Line {
       const over = optional(value.over, (given) =>
         marksOf(given, text, 'marks over words', overOf),
       )
-      return wordsLine(text, chords, over ?? [], timesOf(value.times))
+      return writable(wordsLine(text, chords, over ?? [], timesOf(value.times)))
     }
     case 'chords': {
       const text = typedText(value.text, 'a line')
       const chords = marksOf(value.chords, text, 'chords', chordOf)
-      return chordsLine(text, chords, timesOf(value.times))
+      return writable(chordsLine(text, chords, timesOf(value.times)))
     }
     case 'riff':
       return { kind: 'riff', text: riffText(value.text) }
     case 'remark': {
       const text = typedText(value.text, 'a remark').trim()
+      if (writtenRemark(text).length > LONGEST_LINE) {
+        return refuse('a remark is too long')
+      }
       return text ? { kind: 'remark', text } : refuse('a remark is empty')
     }
     case 'blank':
@@ -314,6 +327,14 @@ function unmovedOf(value: unknown): Unmoved {
   }
 }
 
+function shapesOf(value: unknown): ChordShape[] {
+  const shapes = listOf(value, MOST.shapes, 'shapes of chords', shapeOf)
+  const names = new Set(shapes.map(({ name }) => name))
+  return names.size === shapes.length
+    ? shapes
+    : refuse('a chord has two shapes')
+}
+
 // Standard tuning goes without saying.
 function tuningOf(value: unknown): number[] | undefined {
   const tuning = listOf(value, MOST.strings, 'strings', (string) =>
@@ -340,9 +361,7 @@ export function checkedSong(value: unknown, id: string): Song {
   const strums = optional(value.strums, (given) =>
     listOf(given, MOST.strums, 'strum patterns', strumOf),
   )
-  const shapes = optional(value.shapes, (given) =>
-    listOf(given, MOST.shapes, 'shapes of chords', shapeOf),
-  )
+  const shapes = optional(value.shapes, shapesOf)
   const unmoved = optional(value.unmoved, unmovedOf)
   const sections = listOf(value.sections, MOST.sections, 'sections', sectionOf)
   const lines = sections.reduce((sum, section) => sum + section.lines.length, 0)

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   chordNames,
   keyOf,
+  newSong,
   readSong,
   renameChord,
   renameChordAt,
@@ -14,6 +15,7 @@ import {
   songToFile,
   transposeSong,
   withCapo,
+  withFields,
   withText,
   type Song,
 } from '../src/index.ts'
@@ -229,4 +231,36 @@ test('one chord is made another at one place, with the signs round it', () => {
     () => renameChordAt(song, place, 'loud'),
     new SongError('“loud” is no chord’s name. Write it as “Fmaj7”.'),
   )
+})
+
+test('an empty song is a whole one, to be filled in as text', () => {
+  const song = newSong('new')
+  assert.deepEqual(songFromFile(songToFile(song), 'new'), song)
+  const { song: filled } = withText(song, 'G  D\nla la')
+  assert.deepEqual(chordNames(filled), ['G', 'D'])
+})
+
+test('the fields of a song are set by themselves, taken away, or refused as in a file', () => {
+  const song = paperKites()
+  const { artist: _, ...rest } = song
+  assert.deepEqual(
+    withFields(song, { title: ' Kites\n', tempo: 80, artist: undefined }),
+    { ...rest, title: 'Kites', tempo: 80 },
+  )
+  assert.throws(
+    () => withFields(song, { tempo: 0 }),
+    new SongError('This song can’t be kept: the tempo is not from 1 to 1000.'),
+  )
+  assert.throws(
+    () => withFields(song, { title: 'a'.repeat(1001) }),
+    new SongError('This song can’t be kept: the title is too long.'),
+  )
+})
+
+test('a moved song given another key is written as that key has it from then on', () => {
+  const up = transposeSong(songOf('Key: G\n\nG  A#\nla la'), 1).song
+  const back = (song: Song) => chordNames(transposeSong(song, -1).song)
+  assert.deepEqual(back(withFields(up, { title: 'Kites' })), ['G', 'A#'])
+  const inDFlat = withFields(up, { key: { fifths: -5, mode: 'major' } })
+  assert.deepEqual(back(inDFlat), ['G', 'Bb'])
 })

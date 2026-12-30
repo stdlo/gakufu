@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  LARGEST_SONG_FILE,
   NewerSongError,
   SongError,
   songFromFile,
+  songText,
   songToFile,
+  withText,
   type Song,
 } from '../src/index.ts'
 import { paperKites } from './songs.ts'
@@ -102,6 +105,61 @@ test('a file with more than a song holds, or with what no song has, is refused',
   assert.equal(
     refusalOf(withLine({ kind: 'riff', text: 'a\n{end_of_tab}\nb' })),
     'This song can’t be kept: a riff has a line that ends it.',
+  )
+})
+
+test('a file with two shapes of one chord is refused', () => {
+  const shape = { name: 'G', frets: [3, 2, 0, 0, 0, 3] }
+  assert.equal(
+    refusalOf({ shapes: [shape, { ...shape, frets: [3, 2, 0, 0, 3, 3] }] }),
+    'This song can’t be kept: a chord has two shapes.',
+  )
+})
+
+test('a file larger than any song’s is refused before it is read', () => {
+  assert.throws(
+    () => songFromFile(' '.repeat(LARGEST_SONG_FILE + 1), 'copy'),
+    new SongError('This file is too large to be a song’s.'),
+  )
+})
+
+test('a line that would be too long to edit as text is refused, and the longest that is not can be edited', () => {
+  const words = (length: number) => ({
+    kind: 'words',
+    text: 'a'.repeat(length),
+    chords: Array.from({ length: 200 }, () => ({ at: 0, name: 'Gmaj7' })),
+  })
+  assert.equal(
+    refusalOf(withLine(words(1000))),
+    'This song can’t be kept: a line is too long with its chords.',
+  )
+  assert.equal(
+    refusalOf(withLine({ kind: 'remark', text: 'a'.repeat(1999) })),
+    'This song can’t be kept: a remark is too long.',
+  )
+  const file = JSON.stringify({
+    format: 'gakufu-song',
+    song: { ...paperKites(), ...withLine(words(591)) },
+  })
+  const song = songFromFile(file, 'copy')
+  assert.deepEqual(withText(song, songText(song)).song, song)
+})
+
+test('a song’s way back from where it moved is checked as the rest is', () => {
+  const unmoved = {
+    key: { fifths: 1, mode: 'major' },
+    names: ['G', 'am'],
+    keyUp: 2,
+    namesUp: 2,
+  }
+  assert.equal(refusalOf({ unmoved }), 'none')
+  assert.equal(
+    refusalOf({ unmoved: { ...unmoved, names: ['<b>'] } }),
+    'This song can’t be kept: a name from before it moved is no chord’s.',
+  )
+  assert.equal(
+    refusalOf({ unmoved: { ...unmoved, keyUp: 12 } }),
+    'This song can’t be kept: how far its key is moved is not from 0 to 11.',
   )
 })
 
