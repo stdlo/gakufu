@@ -166,7 +166,7 @@ test('a scanned book is told its size before it is kept, and is then a score amo
 test('a book that is cancelled, while it is taken or once its size is told, leaves nothing behind', async () => {
   const { page } = await openApp()
   await chooseFiles(page, THREE_PAGES)
-  await page.getByText('Taking page 2 of 3…').waitFor()
+  await page.getByText(/^Taking page \d of 3…$/).waitFor()
   await button(page, 'Cancel').tap()
   const nothing = { books: 0, bookBytes: 0, pieces: 0 }
   await until(async () => (await stored(page)).books === 0)

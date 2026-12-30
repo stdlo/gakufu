@@ -13,7 +13,7 @@ import type { Shown } from './showPages.ts'
 import { usePdfExport } from './usePdfExport.tsx'
 
 const NOT_DONE = 'It couldn’t be stored. Reload the page.'
-const IS_CUT = 'A piece is cut on it. Remove the cut, then turn it.'
+const IS_CUT = 'A piece is cut on it. Join the pieces, then turn it.'
 
 // Everything about an open score that is pages: what it is called, its pages,
 // what is done with it, and which of its pages are shown as they were before

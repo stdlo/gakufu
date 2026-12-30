@@ -4,7 +4,6 @@ export {
   partsOf,
   shownOf,
   sizeOf,
-  wholePage,
   type Book,
   type BookPage,
   type Box,
@@ -15,7 +14,6 @@ export {
 export {
   cutAt,
   endedAt,
-  isSamePlace,
   joined,
   movedTo,
   namesIn,
@@ -31,7 +29,6 @@ export {
   type Place,
 } from './cuts.ts'
 export { linesThatBegin } from './linesThatBegin.ts'
-export type { PrintedLine, PrintedPage } from './printedLines.ts'
 export { screensFor, type Placed, type Screen, type Size } from './screens.ts'
 export { framed } from './margins.ts'
 export { addedTurns, type Turn } from './picture.ts'

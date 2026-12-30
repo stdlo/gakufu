@@ -71,7 +71,7 @@ export function sizeOf(book: Book): number {
 }
 
 // The part that is all of a page.
-export function wholePage(page: BookPage, index: number): Part {
+function wholePage(page: BookPage, index: number): Part {
   return { page: index, top: 0, bottom: page.height }
 }
 

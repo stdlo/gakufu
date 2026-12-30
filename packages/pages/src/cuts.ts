@@ -26,11 +26,11 @@ export type Cutting = { name: string; pieces: Piece[]; instrument?: string }
 
 type Pages = Pick<BookPage, 'height'>[]
 
-export function compared(one: Place, other: Place): number {
+function compared(one: Place, other: Place): number {
   return one.page - other.page || one.y - other.y
 }
 
-export function isSamePlace(one: Place, other: Place): boolean {
+function isSamePlace(one: Place, other: Place): boolean {
   return compared(one, other) === 0
 }
 
