@@ -38,6 +38,7 @@ jobs:
           key: reader-${{ hashFiles('packages/reader/src/files.ts') }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @gakufu/test-browser exec playwright install --with-deps --no-shell chromium
+      - run: sudo apt-get install --yes fonts-inter fonts-dejavu-core
       # `pnpm test:browser`, but one part of its files.
       - run: >-
           node --test
@@ -46,3 +47,5 @@ jobs:
           --test-timeout=120000
           --test-concurrency=3
           "{packages,apps}/*/test/browser/*.test.ts"
+        env:
+          FONTCONFIG_FILE: ${{ github.workspace }}/.github/fonts.conf
