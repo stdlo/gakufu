@@ -16,7 +16,7 @@ import {
   standInForReader,
 } from './bookPages.ts'
 import { swipe } from './phonePage.ts'
-import { storedScore } from './savedScore.ts'
+import { scoreDeleted, storedScore } from './savedScore.ts'
 
 const TABLET = {
   viewport: { width: 820, height: 1180 },
@@ -448,6 +448,33 @@ test('pages taken for one piece can be cut while they are being read, and one pi
   assert.ok(height > 580 && height < 740, `${height} pixels high`)
   // The reading of the whole was ended, and made none.
   await assert.rejects(storedScore(page, 'Studies 1'))
+})
+
+test('a reading cancelled while its score is being saved leaves none in the library', async () => {
+  const photos = await photosOf(ONE_PIECE)
+  const context = await newContext()
+  const page = await context.newPage()
+  await page.addInitScript(standInForReader)
+  await page.goto(address)
+  await page.evaluate(() => {
+    window.standInReader.waits = true
+  })
+  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByLabel('PDF or photos').setInputFiles(photos)
+  await button(page, 'Read').click()
+  await page.getByText('Reading page 1 of 1…').waitFor()
+  // The page is told, and Cancel pressed, before the browser has stored
+  // anything.
+  await button(page, 'Cancel').evaluate(async (cancel) => {
+    window.dispatchEvent(new Event('next'))
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve()
+    if (cancel instanceof HTMLElement) cancel.click()
+  })
+  // The score is stored whole before the page takes it out again.
+  await scoreDeleted(page, 'Studies 1')
+  await assert.rejects(storedScore(page, 'Studies 1'))
+  await context.close()
 })
 
 test('a score that is pages is read into notes from “This score”, under its own name and with its own part of the pages as its original', async () => {
