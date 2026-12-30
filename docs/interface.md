@@ -130,7 +130,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - What stopped it, then the way on, each with a full stop. After a colon comes a small letter.
 - The words on a button, a command's name, and what is typed are in “curly” quotes, and an apostrophe is curly too, as in “the note’s fingers”; a test reads the source for it.
 - A refusal stands where whoever caused it is looking: beside what caused it, or under the heading of the popover that is open, in the colour of a problem, with `role="alert"`, and goes when something else is done. In the editor it is a notice on the status line, in ink, and Escape clears it. Where one command would have worked, such as Edit while viewing or the mode a key belongs to, its button stands beside the notice, and only where a press on it does what the notice says, in the mode and on the instrument at hand; a test presses each.
-- Where syncing with a place stands is one short sentence at the foot of the library and in Options: kept, a change that waits for the open score, waiting for the network or for a place that is down, a second copy made, or what the place refused and the way on, as “Check this device’s clock.” is. The line that says scores are only in this browser stays over it until the place has kept one. It never opens anything and never stops an edit.
+- How syncing stands is one short sentence in Options: “Synced.”, “Syncing.”, “Not synced yet.” with why, or what is wrong and what to do, as “Not synced. Set this device’s clock.” is. The foot of the library has it only while something is wrong, since the ✓ beside each score says the rest. The line that says scores are only in this browser stays over it until a score has been synced. It never opens anything and never stops an edit.
 - While a notice says that the sound failed, Help opens at the entry that shows the state of the sound as text to copy: such a fault is seen on the user's own device and on no other. A finger, whose bar has no way to Help, has Help's button beside that notice. The text names no score and no person.
 - What means that work is not kept is a bar across the page with the button that keeps it. A score opened from a link has one, and is only for viewing until it is kept.
 - What came of sharing a link is a bar over the score, or a line in its row in the library, with the link's length, until something else is done.
@@ -158,8 +158,8 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Make a score, for every form that ends in one.
 - Export for MusicXML, MIDI, and PDF, Print for paper, Save a copy for a Gakufu file, and Share a link for an address that holds the score.
 - Keep for storing a score that came from a link.
-- A place is where scores are kept beyond the browser, and “Kept at” is its line in Options. A score is kept at the place, the words bring scores back, and a person leaves a place. Never cloud, account, login, or upload, and sync only in Help.
-- The ✓ after a score's date, in the library and in “This score”, is the one mark that the place has it as it is here. With no place there is none.
+- Syncing is what keeps scores on all of a person's devices: they turn it on, an invite code lets them in, the words bring their scores back, and “Stop syncing” ends it. A score is synced, or not synced yet. The other end is the server, named only where a sentence needs it. Never place, which is the code's own name for it, nor cloud, account, login, or upload.
+- The ✓ after a score's date, in the library and in “This score”, is the one mark that it is synced as it is here. Without syncing there is none.
 - Duplicate for a second score in the library, which “Save a copy” does not make.
 - Close for what has opened, Cancel for stopping work under way, and Later for a notice that will be back.
 - Delete for a score or a measure, and remove for a mark.
