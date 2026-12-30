@@ -17,7 +17,8 @@ import { TICKS_PER_QUARTER, type ImportReport, type Score } from '@gakufu/core'
 import { chordShapes, chordTones } from '@gakufu/theory'
 import { chordRows } from '../read/riffs.ts'
 import { orSongError } from '../refusals.ts'
-import type { ChordsLine, Line, Section, Song, WordsLine } from '../song.ts'
+import { sectionPlayed } from '../sections.ts'
+import type { ChordsLine, Line, Song, WordsLine } from '../song.ts'
 import {
   stepsInQuarter,
   strumFor,
@@ -163,17 +164,6 @@ function sheetLines(line: Line, { tell }: Teller): SheetLine[] {
   }
 }
 
-// The lines a section is played with: its own, or where it has none those of
-// the last one before it with its name.
-function linesPlayed(sections: Section[], at: number): Line[] {
-  const section = sections[at]
-  if (!section || section.lines.length > 0) return section?.lines ?? []
-  const before = sections
-    .slice(0, at)
-    .findLast(({ name, lines }) => name === section.name && lines.length > 0)
-  return before?.lines ?? []
-}
-
 export function leadSheetFromSong(
   song: Song,
   id: string,
@@ -187,7 +177,7 @@ export function leadSheetFromSong(
   )
   if (strums.length > 0) teller.tell('Which way each strum goes, down or up')
   const stretches = sections.flatMap((section, index): Stretch[] => {
-    const lines = linesPlayed(sections, index).flatMap((line) =>
+    const lines = sectionPlayed(song, index).lines.flatMap((line) =>
       sheetLines(line, teller),
     )
     if (!lines.some(({ kind }) => kind !== 'blank')) {

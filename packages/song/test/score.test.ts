@@ -77,6 +77,25 @@ test('a song is a lead sheet with its words and chord names over rests, and a re
   assert.deepEqual(scoreFromFile(scoreToFile(score), 'lead'), score)
 })
 
+test('a section named again in another way is written out again, and a verse of another number is not', () => {
+  const measuresOf = (name: string) => {
+    const song = songOf(
+      `[Verse 1]\nG  D\nla la\n[Chorus]\nC\nla\n${name}\n[End]\nD`,
+    )
+    return leadSheetFromSong(song, 'lead').score.measures.length
+  }
+  const ways = [
+    '[Chorus]',
+    '[CHORUS]',
+    '[Chorus 1]',
+    'Repeat Chorus',
+    '(Repeat chorus)',
+  ]
+  assert.deepEqual(ways.map(measuresOf), [5, 5, 5, 5, 5])
+  assert.equal(measuresOf('[VERSE 1]'), 6)
+  assert.equal(measuresOf('[Verse 2]'), 4)
+})
+
 test('words in letters with no spaces between them are sung to the chords they stand under', () => {
   const { score } = leadSheetFromSong(songOf('[G]そら[C]のうた'), 'lead')
   assert.deepEqual(writtenAt(score, 0), ['rest whole G そら'])

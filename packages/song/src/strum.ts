@@ -6,6 +6,7 @@ import {
   type StrumOnPage,
   type TimeSignature,
 } from '@gakufu/core/chordText'
+import { kindOfSection } from './sections.ts'
 import type { Section, Song } from './song.ts'
 
 export const STROKES = [
@@ -107,7 +108,7 @@ export function strumFor(
   { strums = [] }: Pick<Song, 'strums'>,
   { name = '' }: Pick<Section, 'name'>,
 ): StrumPattern | undefined {
-  const kind = name.replace(/[\s\d.:]+$/, '')
+  const kind = kindOfSection(name)
   return (
     strums.find(({ part }) => isFor(part, name)) ??
     strums.find(({ part }) => isFor(part, kind)) ??

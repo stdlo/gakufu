@@ -65,7 +65,8 @@ export type Section = {
   name?: string
   // How often it is played, when that is more than once.
   times?: number
-  // None for one that is only named, which is played again as it was.
+  // None for one that is only named, which is played again as it was: see
+  // `sectionPlayed`.
   lines: Line[]
 }
 

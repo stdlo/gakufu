@@ -20,6 +20,7 @@ test('a section is strummed in the pattern whose part names it, or else in the o
   const strums = [verse, second, whole]
   assert.equal(strumFor({ strums }, { name: 'Verse 1' }), verse)
   assert.equal(strumFor({ strums }, { name: 'verse 2' }), second)
+  assert.equal(strumFor({ strums }, { name: 'Repeat verse' }), verse)
   assert.equal(strumFor({ strums }, { name: 'Bridge' }), whole)
   assert.equal(strumFor({ strums: [verse] }, {}), verse)
   assert.equal(strumFor({}, { name: 'Verse' }), undefined)

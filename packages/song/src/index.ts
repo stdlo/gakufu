@@ -36,6 +36,7 @@ export {
 } from './file.ts'
 export { keyOf, semitonesAbove } from './key.ts'
 export { readSentSheet, readSong } from './read/index.ts'
+export { sectionPlayed } from './sections.ts'
 export {
   DIVISIONS,
   stepsInQuarter,
