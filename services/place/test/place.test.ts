@@ -9,24 +9,20 @@ import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
-  authorization,
-  conditionOf,
-  describePlace,
   identityOf,
-  MovedOn,
   newSecret,
   PlaceError,
   placeOf,
   readWrapped,
-  type Asked,
   type Identity,
 } from '@gakufu/place'
+import { authorization, conditionOf, type Asked } from '@gakufu/place/protocol'
+import { MovedOn } from '../../../packages/place/src/client.ts'
 import { startOnNode, startOnWorker, type TestPlace } from './testPlace.ts'
 
 // Small enough for a test to reach each limit.
 const SETTINGS = {
   PLACE_NAME: 'A test place',
-  PLACE_CONTACT: 'whoever runs it',
   PLACE_MOST_KEYS: '12',
   PLACE_MOST_SCORES: '4',
   PLACE_SCORE_BYTES: '2000',
@@ -35,6 +31,17 @@ const SETTINGS = {
 
 const bytes = (...values: number[]) => Uint8Array.from(values)
 const someone = async () => identityOf(newSecret())
+
+// The id the store of the place at `address` made for itself.
+async function storeOf(address: string): Promise<string> {
+  const { store } = await placeOf(address, await someone()).changes(0)
+  return store
+}
+
+const isNoNewKeys = (error: unknown) =>
+  error instanceof PlaceError &&
+  error.status === 403 &&
+  error.reason === 'noNewKeys'
 
 for (const [runtime, start] of [
   ['Node with SQLite', startOnNode],
@@ -46,7 +53,7 @@ for (const [runtime, start] of [
     let store: string
     before(async () => {
       place = await start(SETTINGS)
-      store = (await describePlace(place.address)).store
+      store = await storeOf(place.address)
     })
     after(() => place.stop())
 
@@ -87,15 +94,10 @@ for (const [runtime, start] of [
 
     test('says what it is and what it takes to a page of any site', async () => {
       const asked = await fetch(`${place.address}/v1/place`)
-      assert.match(store, /^[0-9a-f]{32}$/)
       assert.deepEqual(await asked.json(), {
         protocol: 1,
         address: place.address,
-        store,
         name: 'A test place',
-        publishing: 'off',
-        limits: { scores: 4, scoreBytes: 2000, bytes: 5000 },
-        contact: 'whoever runs it',
       })
       const preflight = await fetch(`${place.address}/v1/library/a`, {
         method: 'OPTIONS',
@@ -110,6 +112,7 @@ for (const [runtime, start] of [
     })
 
     test('keeps a score for the key that signed it, and gives it to no other key and to no request that is not signed', async () => {
+      assert.match(store, /^[0-9a-f]{32}$/)
       const hers = placeOf(place.address, await someone())
       await hers.write('a score', bytes(1, 2, 3), undefined, false)
       assert.deepEqual(await hers.read('a score'), {
@@ -342,10 +345,6 @@ for (const [runtime, start] of [
       await known.makeKnown()
       assert.equal((await known.changes(0)).known, true)
 
-      const isNoNewKeys = (error: unknown) =>
-        error instanceof PlaceError &&
-        error.status === 403 &&
-        error.reason === 'noNewKeys'
       const oneMore = placeOf(place.address, await someone())
       await assert.rejects(oneMore.makeKnown(), isNoNewKeys)
       await assert.rejects(
@@ -374,13 +373,13 @@ test('a backup put back on Node is a store with the same scores and a new id, an
   const before = await startOnNode({}, backup)
   const identity = await someone()
   await placeOf(before.address, identity).write('a', bytes(1), undefined, false)
-  const { store } = await describePlace(before.address)
+  const store = await storeOf(before.address)
   await before.stop()
 
   restore()
   const restored = await startOnNode({}, file)
   t.after(() => restored.stop())
-  const renewed = (await describePlace(restored.address)).store
+  const renewed = await storeOf(restored.address)
   assert.match(renewed, /^[0-9a-f]{32}$/)
   assert.notEqual(renewed, store)
   const held = await placeOf(restored.address, identity).read('a')

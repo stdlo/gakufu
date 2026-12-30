@@ -30,9 +30,7 @@ import {
   PlaceError,
   PlaceLies,
   placeOf,
-  seal,
   sync,
-  unseal,
   type Found,
   type Identity,
   type LocalLibrary,
@@ -45,6 +43,7 @@ import {
   startOnNode,
   type TestPlace,
 } from '../../../services/place/test/testPlace.ts'
+import { seal, unseal } from '../../../packages/place/src/sealing.ts'
 import {
   added,
   isSample,
@@ -402,7 +401,6 @@ test('a new score whose first write got no answer, deleted before the next sync,
     assert.equal(await held(identity, id), isReached ? 'deleted @2' : 'nothing')
   }
 })
-
 
 test('a score whose write reached the place but whose answer was lost stays one score, edited again or not', async () => {
   const identity = await identityOf(newSecret())

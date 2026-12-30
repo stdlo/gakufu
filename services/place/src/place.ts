@@ -413,11 +413,7 @@ export function createPlace(
       const description: Description = {
         protocol: PROTOCOL,
         address: settings.address ?? url.origin,
-        store: await store(),
         name: settings.name,
-        publishing: 'off',
-        limits,
-        contact: settings.contact,
       }
       return json(description)
     }

@@ -7,7 +7,6 @@ export {
   type Change,
   type Changes,
   type Description,
-  type Limits,
   type Reason,
   type Refused,
 } from './contract.ts'

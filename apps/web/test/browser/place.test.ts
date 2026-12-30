@@ -4,9 +4,10 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { odeToJoy, type Score } from '@gakufu/core'
-import { identityOf, placeOf, seal, secretOf } from '@gakufu/place'
+import { identityOf, placeOf, secretOf } from '@gakufu/place'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { BrowserContext, Page } from 'playwright'
+import { seal } from '../../../../packages/place/src/sealing.ts'
 import {
   startOnNode,
   type TestPlace,

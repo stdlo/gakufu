@@ -1,4 +1,13 @@
-import type { Limits } from '@gakufu/place/protocol'
+// What a place holds for one key, at most.
+type Limits = {
+  // Scores that are not deleted.
+  scores: number
+  // The bytes of one sealed score.
+  scoreBytes: number
+  // The bytes of everything of the key's: its scores, and what each held
+  // before its last writes.
+  bytes: number
+}
 
 export type Settings = {
   // The address people reach the place at, where that is not the address a
@@ -7,8 +16,6 @@ export type Settings = {
   address: string | undefined
   // What the app shows a person before they take the place as theirs.
   name: string
-  // How to reach whoever runs it.
-  contact: string
   // How many keys it keeps scores for. Keys cost nothing to make, so this
   // is what bounds the room a place can be made to give.
   mostKeys: number
@@ -23,7 +30,6 @@ export function readSettings(env: Environment): Settings {
   return {
     address: address(env),
     name: text(env, 'PLACE_NAME') ?? 'A Gakufu place',
-    contact: text(env, 'PLACE_CONTACT') ?? '',
     mostKeys: wholeNumber(env, 'PLACE_MOST_KEYS', 25),
     limits: {
       scores: wholeNumber(env, 'PLACE_MOST_SCORES', 2000),

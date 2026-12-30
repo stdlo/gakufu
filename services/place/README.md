@@ -12,7 +12,7 @@ The same code runs two ways: as a Cloudflare Worker over a D1 database, which ne
 
 | Request | Signed | What it does |
 |---|---|---|
-| `GET /v1/place` | no | The version of the protocol it speaks, the address it takes itself to be at, the id of its store, its name, its limits, and its contact. |
+| `GET /v1/place` | no | The version of the protocol it speaks, the address it takes itself to be at, and its name. |
 | `PUT /v1/library` | yes | Makes the key known to the place, as its first write does too. `403` where the place takes no more keys. |
 | `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted, 500 at most; the number of the key's last change; the id of the store; and whether the place knows the key. |
 | `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes. |
@@ -45,7 +45,6 @@ Environment variables for the Node program, and `[vars]` in `wrangler.toml` for 
 |---|---|---|
 | `PLACE_ADDRESS` | the address a request arrives with | The address people reach the place at, as `https://place.example.org`. Needed behind a proxy: every request is signed for the place's address. |
 | `PLACE_NAME` | A Gakufu place | What the app shows before a person takes the place as theirs. |
-| `PLACE_CONTACT` | | How to reach whoever runs it. |
 | `PLACE_MOST_KEYS` | 25 | How many keys it keeps scores for. A key costs nothing to make, so this is what bounds the room a stranger can take. |
 | `PLACE_MOST_SCORES` | 2000 | Scores of one key that are not deleted. |
 | `PLACE_SCORE_BYTES` | 524288 | The bytes of one sealed score. A long score is under 20,000. |
