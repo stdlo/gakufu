@@ -1,19 +1,30 @@
 // Lines of words and chords into a lead sheet: the chord names and the words
-// over rests, where a melody is to be written, and the chords strummed in a
-// second voice where the song says in what rhythm.
+// over rests, where a melody is to be written, and under it slashes in the
+// rhythm the song is strummed in, where it says one. A slash plays the chord
+// named over it, so the names are written once and the page stays clear for the
+// melody.
 
 import { produce } from 'immer'
 import { LONGEST_TEXT } from '../fileValues.ts'
 import { asSecondVoice } from '../fill.ts'
 import { newScore } from '../measures.ts'
-import { barAt, type Bar } from '../midi/bars.ts'
-import { writeChords, type WrittenChord } from '../midi/notate.ts'
-import type { KeySignature, Score, TimeSignature } from '../model.ts'
+import type { Bar } from '../midi/bars.ts'
+import { writeChords } from '../midi/notate.ts'
+import {
+  isRest,
+  isTiedOn,
+  type Event,
+  type KeySignature,
+  type Note,
+  type Score,
+  type TimeSignature,
+} from '../model.ts'
 import {
   createReporter,
   LETTERS_PAST_LONGEST,
   type ImportReport,
 } from '../musicxml/report.ts'
+import { isNoChord } from '../tab/chordLine.ts'
 import type { Guitar } from '../tab/music.ts'
 import { TabError } from '../tab/systems.ts'
 import { semitonesAboveNames } from '../tab/tuning.ts'
@@ -23,21 +34,22 @@ import { fittingKey } from './key.ts'
 import type { SheetLine } from './lines.ts'
 import { eventsOf } from './measures.ts'
 import { chordsOf, readSheet, type Sheet } from './music.ts'
-import type { GivenShape } from './shapes.ts'
-import { chooseStrums, inKey, type ChordShapes, type Strums } from './strums.ts'
+import {
+  struckIn,
+  strumsOver,
+  timedChords,
+  type StrumRhythm,
+} from './timing.ts'
 
-// What happens at a step of a rhythm: the chord is struck, or struck harder,
-// what sounds goes on, or it is stopped.
-export type Step = 'struck' | 'accented' | 'ringing' | 'stopped'
-
-// Even steps, played round and round from the start of a stretch.
-export type StrumRhythm = { steps: Step[]; ticks: number }
+// What happens at a step of the rhythm: the chord is struck, or struck harder,
+// or it is stopped.
+export type Step = 'struck' | 'accented' | 'stopped'
 
 // A part of the song from its first line to its last, once through.
 export type Stretch = {
   name?: string | undefined
   lines: SheetLine[]
-  rhythm?: StrumRhythm | undefined
+  rhythm?: StrumRhythm<Step> | undefined
 }
 
 export type LeadSheet = {
@@ -50,7 +62,6 @@ export type LeadSheet = {
   tempo?: number | undefined
   guitar: Guitar
   stretches: Stretch[]
-  shapes: GivenShape[]
 }
 
 // The measures of one stretch.
@@ -59,121 +70,69 @@ type Laid = Sheet & Pick<Stretch, 'name' | 'rhythm'>
 // As many measures as a Gakufu file may hold.
 const MOST_MEASURES = 10_000
 
-// A strum, from the tick it is struck at to the one it sounds until.
-type Strum = { start: number; end: number; isAccented: boolean }
+// Any note: a length is written as a note is, and then made a slash.
+const NOTE: Note = { step: 'B', alter: 0, octave: 4 }
 
-// The strums of a rhythm played over a stretch of measures. One that neither
-// fills whole measures nor goes evenly into one starts again with each.
-function strumsOver(
-  { steps, ticks }: StrumRhythm,
-  { start: from, end }: { start: number; end: number },
-  whole: number,
-): Strum[] {
-  const length = steps.length * ticks
-  const isEven = length % whole === 0 || whole % length === 0
-  const round = isEven ? length : whole
-  const inRound = Array.from({ length: Math.ceil(round / ticks) }, (_, at) => ({
-    step: steps[at % steps.length],
-    start: at * ticks,
-  })).filter(({ step }) => step !== 'ringing')
-  const rounds = Array.from(
-    { length: Math.ceil((end - from) / round) },
-    (_, index) => from + index * round,
-  )
-  const changes = rounds
-    .flatMap((at) =>
-      inRound.map(({ step, start }) => ({ step, start: at + start })),
-    )
-    .filter(({ start }) => start < end)
-  return changes.flatMap(({ step, start }, index) =>
-    step === 'stopped'
-      ? []
-      : [
-          {
-            start,
-            end: changes[index + 1]?.start ?? end,
-            isAccented: step === 'accented',
-          },
-        ],
-  )
-}
-
-type Named = { start: number; name: string }
-
-// The chord names of the first voice, each at its tick of the score.
-function namesIn(score: Score, whole: number): Named[] {
-  return (score.parts[0]?.staves[0]?.measures ?? []).flatMap(
-    ({ voices: [voice] }, measure) => {
-      if (!voice) return []
-      const starts = eventStarts(voice)
-      return voice.events.flatMap(({ chordSymbol: name }, event) =>
-        name ? [{ start: measure * whole + (starts[event] ?? 0), name }] : [],
-      )
-    },
-  )
-}
-
-// A strum as chords: in the chord that is on as it is struck, and struck once
-// more where the chord changes while it sounds.
-function chordsStruck(
-  strum: Strum,
-  names: Named[],
-  strums: Strums,
-): WrittenChord[] {
-  const chords: WrittenChord[] = []
-  for (let at = barAt(names, strum.start); at < names.length; at += 1) {
-    const { start = 0, name = '' } = names[at] ?? {}
-    if (start >= strum.end) break
-    const end = Math.min(names[at + 1]?.start ?? Infinity, strum.end)
-    const notes = strums.get(name)
-    if (notes) chords.push({ start: Math.max(start, strum.start), end, notes })
+function slashFor(event: Event, isAccented: boolean): Event {
+  if (isRest(event)) return event
+  return {
+    ...event,
+    notes: [],
+    slash: 'rhythm',
+    ...(isTiedOn(event) && { slashTied: true }),
+    ...(isAccented && { articulations: ['accent'] }),
   }
-  return chords
 }
 
-// Writes the strums of every stretch that has a rhythm into the second voice.
-function writeStrums(
-  score: Score,
-  laid: Laid[],
-  strums: Strums,
-  time: TimeSignature,
-): Score {
+// Writes a slash for each strum of every stretch that has a rhythm into the
+// second voice. Nothing is struck at "N.C.".
+function writeStrums(score: Score, laid: Laid[], time: TimeSignature): Score {
   const whole = measureTicks(time)
-  const names = namesIn(score, whole)
-  const played = laid.flatMap(({ first, measures, rhythm }) => {
+  const chords = laid.flatMap(({ first, measures }) =>
+    timedChords(measures, time).map(({ start, name }) => ({
+      start: first * whole + start,
+      name,
+    })),
+  )
+  const struck = laid.flatMap(({ first, measures, rhythm }) => {
     if (!rhythm) return []
     const stretch = {
       start: first * whole,
       end: (first + measures.length) * whole,
     }
-    return strumsOver(rhythm, stretch, whole).map((strum) => ({
-      isAccented: strum.isAccented,
-      chords: chordsStruck(strum, names, strums),
-    }))
+    return strumsOver(rhythm, stretch, time).flatMap((strum) =>
+      strum.step === 'stopped'
+        ? []
+        : struckIn(strum, chords)
+            .filter(({ chord }) => !isNoChord(chord.name))
+            .map(({ start, end }, index) => ({
+              start,
+              end,
+              isAccented: strum.step === 'accented' && index === 0,
+            })),
+    )
   })
   const bars = score.measures.map((_, index): Bar => ({
     start: index * whole,
     end: (index + 1) * whole,
     time,
   }))
-  const chords = played.flatMap((one) => one.chords)
-  const at = { part: 0, staff: 0, measure: 0, voice: 1 }
-  const written = writeChords(score, at, chords, bars)
+  const written = writeChords(
+    score,
+    { part: 0, staff: 0, measure: 0, voice: 1 },
+    struck.map(({ start, end }) => ({ start, end, notes: [NOTE] })),
+    bars,
+  )
   const accents = new Set(
-    played.flatMap(({ isAccented, chords: [first] }) =>
-      isAccented && first ? [first.start] : [],
-    ),
+    struck.flatMap(({ isAccented, start }) => (isAccented ? [start] : [])),
   )
   return produce(written, ({ parts: [part] }) => {
     part?.staves[0]?.measures.forEach(({ voices: [, voice] }, measure) => {
       if (!voice) return
       const starts = eventStarts(voice)
-      voice.events.forEach((event, index) => {
-        if (accents.has(measure * whole + (starts[index] ?? 0))) {
-          event.articulations = ['accent']
-        }
-      })
-      voice.events = asSecondVoice(voice.events)
+      voice.events = asSecondVoice(voice.events).map((event, index) =>
+        slashFor(event, accents.has(measure * whole + (starts[index] ?? 0))),
+      )
     })
   })
 }
@@ -183,7 +142,6 @@ function writeStrums(
 export function writeLeadSheet(
   sheet: LeadSheet,
   chordTones: ChordTones,
-  shapes: ChordShapes,
 ): { score: Score; report: ImportReport } {
   const { id, title, composer, time, tempo, guitar } = sheet
   const reporter = createReporter()
@@ -247,12 +205,10 @@ export function writeLeadSheet(
       })
     }
   })
-  const isStrummed = laid.some(({ rhythm }) => rhythm !== undefined)
-  const strums = isStrummed
-    ? inKey(chooseStrums(names, sheet.shapes, guitar, shapes, reporter), key)
-    : undefined
   return {
-    score: strums ? writeStrums(named, laid, strums, time) : named,
+    score: laid.some(({ rhythm }) => rhythm !== undefined)
+      ? writeStrums(named, laid, time)
+      : named,
     report: reporter.report,
   }
 }

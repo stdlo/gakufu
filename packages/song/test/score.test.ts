@@ -8,6 +8,7 @@ import {
   type Event,
   type Score,
 } from '@gakufu/core'
+import { withSlashChords } from '@gakufu/theory'
 import { readSong, SongError, type Line, type Song } from '../src/index.ts'
 import {
   leadSheetFromSong,
@@ -108,9 +109,7 @@ test('a song whose repeats make it far longer than any score is refused before t
   }
   assert.throws(
     () => leadSheetFromSong(song, 'lead'),
-    new SongError(
-      'With its repeats written out, this is too long for a score.',
-    ),
+    new SongError('With its repeats written out, this is too long.'),
   )
 })
 
@@ -120,7 +119,7 @@ test('words in letters with no spaces between them are sung to the chords they s
   assert.deepEqual(writtenAt(score, 1), ['rest whole C のうた'])
 })
 
-test('the chords are strummed in the rhythm of the song’s pattern, under the empty melody', () => {
+test('slashes in the rhythm of the song’s pattern stand under the empty melody', () => {
   const song: Song = {
     ...songOf('G  D\nla la'),
     strums: [
@@ -145,28 +144,27 @@ test('the chords are strummed in the rhythm of the song’s pattern, under the e
   assert.equal(score.measures[0]?.tempo, 90)
   assert.deepEqual(writtenAt(score, 0), ['rest whole G la'])
   assert.deepEqual(
-    eventsAt(score, 0, 1).map(({ duration, notes, hidden, articulations }) => {
+    eventsAt(score, 0, 1).map((event) => {
+      const { duration, slash, slashTied, hidden, articulations } = event
       if (hidden) return `${duration.base} left empty`
-      const isTied = notes.every(({ tieToNext }) => tieToNext)
       return [
         duration.base,
-        notes.length,
-        ...(isTied ? ['tied'] : []),
+        slash,
+        ...(slashTied ? ['tied'] : []),
         ...(articulations ?? []),
       ].join(' ')
     }),
     [
-      'quarter 6',
-      'eighth 6 accent',
-      'eighth 6 tied',
-      'eighth 6',
-      'eighth 6',
+      'quarter rhythm',
+      'eighth rhythm accent',
+      'eighth rhythm tied',
+      'eighth rhythm',
+      'eighth rhythm',
       'eighth left empty',
-      'eighth 6',
+      'eighth rhythm',
     ],
   )
   assert.deepEqual(whatIn(report.items), [
-    'Chord shapes: none given for G, D, so the usual ones',
     'Strums on damped strings, left silent',
     'Which way each strum goes, down or up',
   ])
@@ -181,71 +179,46 @@ function strummedOnce(...lines: string[]) {
   return leadSheetFromSong({ ...song, strums }, 'lead')
 }
 
-// What is held in each measure, as "string/fret".
+// What the slash of each measure is played as, by "string/fret".
 function heldIn(score: Score): string[] {
-  return score.measures.map((_, measure) =>
-    (eventsAt(score, measure, 1)[0]?.notes ?? [])
+  return withSlashChords(score).measures.map((_, measure) =>
+    (eventsAt(withSlashChords(score), measure, 1)[0]?.notes ?? [])
       .map(({ string, fret }) => `${string}/${fret}`)
       .join(' '),
   )
-}
-
-// The pitches of the first strum, from the lowest.
-function firstStruck(score: Score): string {
-  return (eventsAt(score, 0, 1)[0]?.notes ?? [])
-    .map(({ step, alter, octave }) => {
-      const sign = alter === 0 ? '' : alter > 0 ? '#' : 'b'
-      return `${step}${sign}${octave}`
-    })
-    .join(' ')
 }
 
 const G = '6/3 5/2 4/0 3/0 2/0 1/3'
 const C = '5/3 4/2 3/0 2/1 1/0'
 const A = '5/0 4/2 3/2 2/2 1/0'
 
-test('chords are strummed in their usual shapes, and over a capo or on strings tuned down they sound as they would', () => {
+test('the slashes sound as the usual shapes of the chords, over a capo and on strings tuned down too', () => {
   const over = strummedOnce('Capo 2', '', 'G  C').score
   assert.deepEqual(heldIn(over), [G, C])
-  assert.equal(firstStruck(over), 'A2 C#3 E3 A3 C#4 A4')
-  const down = strummedOnce('Tune down half a step', '', 'E  A').score
-  assert.deepEqual(heldIn(down), ['6/0 5/2 4/2 3/1 2/0 1/0', A])
-  assert.equal(firstStruck(down), 'Eb2 Bb2 Eb3 G3 Bb3 Eb4')
   const drop = strummedOnce('Tuning: D A D G B E', '', 'D  A').score
   assert.deepEqual(heldIn(drop), ['6/0 5/0 4/0 3/2 2/3 1/2', A])
 })
 
-test('chords are strummed in the shapes the song gives, but for one that is another chord or for another tuning', () => {
+test('the report names each chord shape of the song that is another than its slash plays', () => {
   const { score, report } = strummedOnce(
     'G 320033',
-    'Dadd4 xx0033',
-    'C 320002',
+    'C x32010',
     '',
-    'G  Dadd4  C  A',
+    'G  C  Dadd4  Eadd4',
   )
-  assert.deepEqual(heldIn(score), [
-    '6/3 5/2 4/0 3/0 2/3 1/3',
-    '4/0 3/0 2/3 1/3',
-    C,
-    A,
+  assert.deepEqual(heldIn(score), [G, C, '', ''])
+  assert.deepEqual(whatIn(report.items), [
+    'Which way each strum goes, down or up',
+    'The song’s own chord shapes, played in the usual ones: G',
+    'Chords with no known shape, silent: Dadd4, Eadd4',
   ])
-  assert.deepEqual(whatIn(report.items).slice(0, 2), [
-    'Chord shape “C 3 2 0 0 0 2”: not that chord in this tuning',
-    'Chord shapes: none given for A, so the usual ones',
-  ])
-  assert.deepEqual(
-    heldIn(strummedOnce('Tuning: D A D G B E', 'E 022100', '', 'E').score),
-    ['6/2 5/2 4/2 3/1 2/0 1/0'],
-  )
 })
 
-test('nothing is strummed at “N.C.” or for a name with no known shape', () => {
-  const { score, report } = strummedOnce('[N.C.]so [Dadd4]long, [C]love')
-  assert.deepEqual(heldIn(score), ['', '', C])
-  assert.ok(
-    whatIn(report.items).includes(
-      'Chords with no known shape, their names over rests: Dadd4',
-    ),
+test('no slash stands under “N.C.”', () => {
+  const { score } = strummedOnce('[N.C.]so [C]long')
+  assert.deepEqual(
+    [0, 1].map((measure) => eventsAt(score, measure, 1)[0]?.slash),
+    [undefined, 'rhythm'],
   )
 })
 

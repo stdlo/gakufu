@@ -14,7 +14,7 @@ import {
 } from '@gakufu/core'
 import { parseChord } from './chord.ts'
 import { pianoShapes } from './piano.ts'
-import { chordShapes } from './strumShapes.ts'
+import { usualShape } from './strumShapes.ts'
 
 // The notes a chord's name is played as in a part: on a guitar the first
 // shape that the fingering panel shows for it, and else a chord in close
@@ -22,7 +22,7 @@ import { chordShapes } from './strumShapes.ts'
 function chordOf(part: Part, name: string): Note[] {
   if (part.instrument === 'guitar') {
     const { tuning = STANDARD_GUITAR_TUNING, capo = 0 } = part
-    return chordShapes.usual(name, { tuning, capo }) ?? []
+    return usualShape(name, { tuning, capo })?.notes ?? []
   }
   const chord = parseChord(name)
   return (chord && pianoShapes(chord)[0]?.pitches) ?? []
