@@ -266,7 +266,8 @@ export async function keepRead(
 // made before what it is now, and puts the new ones in order in a list under the
 // book's id and name. The score of a piece that is no longer ticked, or no longer
 // cut, is deleted, and can be put back as any other. It fails as `saveCutting`
-// does: the scores that were made in another tab are no piece's here.
+// does, also where the book is gone: the scores that were made in another tab
+// are no piece's here.
 export async function keepPieces(
   id: string,
   cutting: Cutting,
@@ -291,9 +292,10 @@ export async function keepPieces(
     const kept: IDBRequest<ScoreList | undefined> = lists.get(id)
     kept.onsuccess = () => {
       const book = read.result
-      if (!book) return
-      isElsewhere = !isStillCut(book, known)
-      if (isElsewhere) return
+      if (!book || !isStillCut(book, known)) {
+        isElsewhere = true
+        return
+      }
       const ofBook = all.result.filter(({ piece }) => piece.book === id)
       books.put({ ...book, name, cutting: { ...cutting, pieces } })
       for (const record of ofBook) {

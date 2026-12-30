@@ -704,9 +704,24 @@ export async function restoreScore(id: string): Promise<boolean> {
 // done with, as when the tab was closed: another tab may still be at it.
 const BEGUN_FOR = 24 * 60 * 60 * 1000
 
+// A book without the scores that are cleared, in how it is cut. A piece that
+// was kept as pages is then not ticked, so that it is made a score again only
+// when that is asked for. One that was read into notes is only not read yet.
+function withoutCleared(book: StoredBook, cleared: Set<string>): StoredBook {
+  const { cutting, begun } = book
+  if (!cutting) return book
+  const isKept = begun === undefined
+  const pieces = cutting.pieces.map((piece) => {
+    const { score, ...unmade } = piece
+    if (score === undefined || !cleared.has(score)) return piece
+    return isKept ? { ...unmade, isTicked: false } : unmade
+  })
+  return { ...book, cutting: { ...cutting, pieces } }
+}
+
 // Clears the books that no score is pages of any longer, once `cleared` are
-// gone, with every page of them. A deleted score that can still be put back
-// keeps its book.
+// gone, with every page of them, and has the others know of none that is gone.
+// A deleted score that can still be put back keeps its book.
 function clearBooks(transaction: IDBTransaction, cleared: Set<string>): void {
   const store = transaction.objectStore(BOOKS)
   const pieces: IDBRequest<StoredPiece[]> = transaction
@@ -720,10 +735,14 @@ function clearBooks(transaction: IDBTransaction, cleared: Set<string>): void {
         .map(({ piece }) => piece.book),
     )
     const latest = Date.now() - BEGUN_FOR
-    for (const { id, begun = 0 } of books.result) {
-      if (used.has(id) || begun > latest) continue
-      store.delete(id)
-      transaction.objectStore(BOOK_BYTES).delete(bytesOf(id))
+    for (const book of books.result) {
+      const { id, begun = 0, cutting } = book
+      if (!used.has(id) && begun <= latest) {
+        store.delete(id)
+        transaction.objectStore(BOOK_BYTES).delete(bytesOf(id))
+      } else if (cutting?.pieces.some(({ score = '' }) => cleared.has(score))) {
+        store.put(withoutCleared(book, cleared))
+      }
     }
   }
 }

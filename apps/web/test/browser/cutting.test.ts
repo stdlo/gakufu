@@ -16,7 +16,7 @@ import {
   standInForReader,
 } from './bookPages.ts'
 import { swipe } from './phonePage.ts'
-import { scoreDeleted, storedScore } from './savedScore.ts'
+import { keptOf, scoreDeleted, storedScore } from './savedScore.ts'
 
 const TABLET = {
   viewport: { width: 820, height: 1180 },
@@ -530,13 +530,18 @@ test('a book that is kept as pages opens with its cuts proposed and nothing made
   assert.deepEqual(errors, [])
 })
 
+// Opens the menu of a score in the library, where a list may have its name.
+async function openRowMenu(page: Page, title: string): Promise<void> {
+  await page
+    .locator('main > .rows')
+    .getByRole('button', { name: `More for ${title}`, exact: true })
+    .click()
+}
+
 // Opens the cuts of the book from the library.
 async function cutAgain(page: Page): Promise<void> {
   await page.goto(address)
-  await page
-    .locator('main > .rows')
-    .getByRole('button', { name: 'More for Studies', exact: true })
-    .click()
+  await openRowMenu(page, 'Studies')
   await page.getByRole('menuitem', { name: 'Cut into pieces' }).click()
   await page.getByLabel('Name of the book').waitFor()
 }
@@ -637,6 +642,98 @@ test('a book that was cut in another tab since is not cut over that, and no scor
   await page.keyboard.press('Enter')
   await button(page, 'Keep 4').click()
   await button(page, 'Move Studies, Minuet').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+// Deletes scores from their menus in the library, and then for good.
+async function deleteForGood(page: Page, titles: string[]): Promise<void> {
+  await page.goto(address)
+  for (const title of titles) {
+    await openRowMenu(page, title)
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByText(`Deleted “${title}”.`).waitFor()
+  }
+  await button(page, 'Delete for good').last().click()
+  const yes = page.getByRole('button', { name: /^Yes, delete/ })
+  await yes.click()
+  await yes.waitFor({ state: 'detached' })
+}
+
+test('a piece whose score is deleted for good is left out when the pieces are kept again, and is made anew once it is ticked', async () => {
+  const { page, errors } = await keepBook()
+  await button(page, 'Keep 3').click()
+  const second = page.getByRole('link', { name: /Studies, No. 2/ })
+  const id = (await second.getAttribute('href'))?.split('/').at(-1) ?? ''
+  await deleteForGood(page, ['Studies, No. 2'])
+  assert.deepEqual(await keptOf(page, id), [])
+
+  await cutAgain(page)
+  assert.deepEqual(await names(page), ['No. 1', 'No. 2', 'No. 3'])
+  await button(page, 'Keep 2').click()
+  await button(page, 'Move Studies, No. 3').waitFor()
+  assert.deepEqual(await listed(page), ['Studies, No. 1', 'Studies, No. 3'])
+
+  await cutAgain(page)
+  await page.getByRole('checkbox', { name: 'Keep No. 2', exact: true }).check()
+  await button(page, 'Keep 3').click()
+  await button(page, 'Move Studies, No. 2').waitFor()
+  assert.deepEqual(await listed(page), [
+    'Studies, No. 1',
+    'Studies, No. 2',
+    'Studies, No. 3',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a book that is open to be cut makes no score that another tab has deleted for good since, and is gone with the last of them', async () => {
+  const { page, errors } = await keepBook()
+  await button(page, 'Keep 3').click()
+  await button(page, 'Move Studies, No. 1').waitFor()
+  await cutAgain(page)
+  const other = await page.context().newPage()
+  await deleteForGood(other, ['Studies, No. 2'])
+
+  await page.bringToFront()
+  await button(page, 'Keep 3').click()
+  const why = page.getByText(
+    'The pieces were changed in another tab. Reload to see them.',
+  )
+  await why.waitFor()
+  await page.reload()
+  await button(page, 'Keep 2').waitFor()
+
+  await other.bringToFront()
+  await deleteForGood(other, ['Studies', 'Studies, No. 1', 'Studies, No. 3'])
+  await page.bringToFront()
+  await button(page, 'Keep 2').click()
+  await why.waitFor()
+  await page.reload()
+  await button(page, 'New score').waitFor()
+  assert.equal(await page.getByRole('link', { name: /^Studies, / }).count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a score that was read of a piece and is deleted for good leaves the piece to be read again', async () => {
+  const { page, errors } = await openBook()
+  await page.getByRole('checkbox', { name: 'All' }).uncheck()
+  await page.getByRole('checkbox', { name: 'Read No. 1', exact: true }).check()
+  await button(page, 'Read 1').click()
+  await page.locator('.systems svg').first().waitFor()
+  const id = decodeURIComponent(page.url().split('/').at(-1) ?? '')
+  await page.goBack()
+  await page.getByRole('link', { name: 'Open the score' }).waitFor()
+  const bookAddress = page.url()
+
+  await deleteForGood(page, ['Studies 1, No. 1'])
+  assert.deepEqual(await keptOf(page, id), [])
+
+  await page.goto(bookAddress)
+  await page.getByRole('checkbox', { name: 'All' }).check()
+  await button(page, 'Read 3').waitFor()
+  assert.equal(
+    await page.getByRole('link', { name: 'Open the score' }).count(),
+    0,
+  )
   assert.deepEqual(errors, [])
 })
 
