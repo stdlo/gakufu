@@ -739,6 +739,23 @@ test('the round label covers nothing and makes no page wider, from a tablet up, 
   }
 })
 
+test('the round label keeps its ground under the pointer, in every look that has one', async () => {
+  for (const look of ['label', 'treatise', 'riso']) {
+    const { page, errors } = await openWith({ look })
+    const print = page.locator('.library > .sticker button')
+    await print.hover()
+    assert.equal(
+      await print.evaluate(
+        (button) => getComputedStyle(button).backgroundColor,
+      ),
+      'rgba(0, 0, 0, 0)',
+      look,
+    )
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
+
 test('the Treatise label’s line that names the build stands clear of its black foot, at every width', async () => {
   const { page, errors } = await openWith({ look: 'treatise' })
   for (const width of [600, 768, 1024, 1180, 1280, 1440]) {
