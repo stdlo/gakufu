@@ -1,10 +1,10 @@
-// The list of changes the app shows is read from the repository's
-// CHANGELOG.md, which has to keep the shape the app reads.
+// The list of changes the app shows is made from the repository's
+// CHANGELOG.md, which has to keep the shape the build reads.
 
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { readChangelog } from '../src/changelog.ts'
+import { readChangelog, sortedByDay, type Changelog } from '../src/changelog.ts'
 
 const FILE = new URL('../../../CHANGELOG.md', import.meta.url)
 
@@ -65,5 +65,109 @@ test('every line of CHANGELOG.md is a heading or a change under a kind of change
   assert.deepEqual(
     kinds.filter((kind) => kind.name === ''),
     [],
+  )
+})
+
+// Commits of three days, as a history has them: a branch made on the first
+// day, and merged on the third, after a change made on the second.
+const HISTORY: Changelog = {
+  releases: [
+    {
+      name: 'Unreleased',
+      kinds: [
+        {
+          name: 'Playing',
+          changes: [
+            { text: 'Not committed.' },
+            { text: 'On the second day.', broughtBy: 2 },
+            { text: 'At first.', broughtBy: 0 },
+          ],
+        },
+        {
+          name: 'On a phone',
+          changes: [{ text: 'On the branch.', broughtBy: 1 }],
+        },
+      ],
+    },
+  ],
+  bringers: [
+    { name: 'first00', at: 100, after: [] },
+    { name: 'branch0', at: 150, after: [0] },
+    { name: 'second0', at: 200, after: [0] },
+    { name: 'merge00', at: 300, after: [2, 1] },
+  ],
+}
+const dayOf = (at: number) => `Day ${Math.floor(at / 100)}`
+const NOT_COMMITTED = {
+  heading: 'Unreleased',
+  kinds: [{ name: 'Playing', changes: [{ text: 'Not committed.' }] }],
+}
+const ALL_BY_DAY = [
+  NOT_COMMITTED,
+  {
+    heading: 'Day 2',
+    kinds: [
+      {
+        name: 'Playing',
+        changes: [{ text: 'On the second day.', broughtBy: 2 }],
+      },
+    ],
+  },
+  {
+    heading: 'Day 1',
+    kinds: [
+      { name: 'Playing', changes: [{ text: 'At first.', broughtBy: 0 }] },
+      {
+        name: 'On a phone',
+        changes: [{ text: 'On the branch.', broughtBy: 1 }],
+      },
+    ],
+  },
+]
+
+test('the changes are listed by day, the newest first, after those with no date', () => {
+  assert.deepEqual(sortedByDay(HISTORY, dayOf), ALL_BY_DAY)
+})
+
+test('what came since a build is first, with a change made before it on a branch it did not have', () => {
+  assert.deepEqual(
+    sortedByDay(HISTORY, dayOf, { heading: 'New', lastChange: 'second0' }),
+    [
+      {
+        heading: 'New',
+        kinds: [
+          {
+            name: 'On a phone',
+            changes: [{ text: 'On the branch.', broughtBy: 1 }],
+          },
+        ],
+      },
+      NOT_COMMITTED,
+      ALL_BY_DAY[1],
+      {
+        heading: 'Day 1',
+        kinds: [
+          { name: 'Playing', changes: [{ text: 'At first.', broughtBy: 0 }] },
+        ],
+      },
+    ],
+  )
+})
+
+test('nothing is called new since a build that the history does not have', () => {
+  assert.deepEqual(
+    sortedByDay(HISTORY, dayOf, { heading: 'New', lastChange: 'unknown' }),
+    ALL_BY_DAY,
+  )
+})
+
+test('changes with no history are under the headings of the file', () => {
+  const kinds = [{ name: 'Playing', changes: [{ text: 'One.' }] }]
+  assert.deepEqual(
+    sortedByDay(
+      { releases: [{ name: 'Unreleased', kinds }], bringers: [] },
+      dayOf,
+    ),
+    [{ heading: 'Unreleased', kinds }],
   )
 })

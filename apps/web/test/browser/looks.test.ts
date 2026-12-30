@@ -1377,8 +1377,8 @@ test('a press on the build opens what changed, and Escape gives the keyboard bac
   await pressing.focus()
   await page.keyboard.press('Enter')
   const changes = page.getByRole('dialog', { name: 'What changed' })
-  await changes.getByText('This is build dev.').waitFor()
-  await changes.getByRole('heading', { name: 'On a phone' }).waitFor()
+  await changes.getByText('This is build dev').waitFor()
+  await changes.getByRole('listitem').first().waitFor()
   await page.keyboard.press('Escape')
   await changes.waitFor({ state: 'hidden' })
   assert.equal(
@@ -1391,7 +1391,7 @@ test('a press on the build opens what changed, and Escape gives the keyboard bac
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'build dev' }).focus()
   await page.keyboard.press('Enter')
-  await changes.getByRole('heading', { name: 'Unreleased' }).waitFor()
+  await changes.getByRole('listitem').first().waitFor()
   assert.deepEqual(
     (await popoversOpen(page)).map(({ name }) => name),
     ['What changed'],

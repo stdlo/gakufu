@@ -114,6 +114,16 @@
     height: calc(var(--sticker) * 0.13);
   }
 
+  /* All of its print is a line longer. */
+  @media (min-width: 1180px) {
+    [data-look='riso']:not([data-riso='simple'])
+      .library
+      > .sticker
+      button::before {
+      height: calc(var(--sticker) * 0.07);
+    }
+  }
+
   /* At the foot of Options the second disc runs off the edge. */
   [data-look='riso'] #options .detail {
     overflow: clip;

@@ -111,7 +111,11 @@
     [data-look='treatise'] .library > .sticker button {
       align-content: center;
       font-size: var(--treatise-print);
-      line-height: 1.6;
+      line-height: 1.4;
+    }
+
+    [data-look='treatise'] .library > .sticker svg {
+      width: min(44px, var(--sticker) * 0.24);
     }
 
     [data-look='treatise'] .library > .sticker button::before {

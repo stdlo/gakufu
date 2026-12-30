@@ -156,6 +156,10 @@
   font-weight: inherit;
 }
 
+.sticker time {
+  display: block;
+}
+
 /* In the library it stands under the scores, and beside them where the
    window leaves room for it there. */
 .library > .sticker {

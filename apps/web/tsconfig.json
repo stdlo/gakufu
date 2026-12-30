@@ -11,6 +11,8 @@
     "test",
     "tune",
     "vite.config.ts",
+    "changelogHistory.ts",
+    "changelogList.ts",
     "sendToGakufu.ts"
   ]
 }

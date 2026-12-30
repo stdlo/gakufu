@@ -1125,21 +1125,20 @@ test('what changed is the changelog, fetched when it is first opened, and opens 
   await page.getByRole('button', { name: 'build dev' }).click()
   const changes = page.getByRole('dialog', { name: 'What changed' })
   await changes.getByRole('listitem').first().waitFor()
-  assert.deepEqual(askedLater(), ['later/changelog/CHANGELOG.md'])
+  assert.deepEqual(askedLater(), ['later/changelog/changelog.json'])
 
-  // Every heading and every line of the file, in its order, with the
-  // marks round a key taken off.
+  // Every line of the file, by day, with the marks round a key taken off.
   const file = await readFile(
     fileURLToPath(new URL('../../../../CHANGELOG.md', import.meta.url)),
     'utf8',
   )
   const written = file
     .split('\n')
-    .filter((line) => /^(##|###|-) /.test(line))
-    .map((line) => line.replace(/^\S+ /, '').replaceAll('`', ''))
+    .filter((line) => line.startsWith('- '))
+    .map((line) => line.slice(2).replaceAll('`', ''))
   assert.deepEqual(
-    await changes.locator('h3, h4, li').allTextContents(),
-    written,
+    (await changes.getByRole('listitem').allTextContents()).toSorted(),
+    written.toSorted(),
   )
   assert.ok(written.length > 100)
 

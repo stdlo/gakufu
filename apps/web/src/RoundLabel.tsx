@@ -1,3 +1,4 @@
+import { BUILD_DAY, BUILD_NAME } from './buildName.ts'
 import { Opener } from './Popover.tsx'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 
@@ -8,7 +9,7 @@ export function RoundLabel() {
     <aside className="sticker" aria-label="This copy of Gakufu">
       <Opener
         popover="changelog"
-        label={`Pressing ${__BUILD__}`}
+        label={`Pressing ${BUILD_NAME}`}
         title="What changed"
       >
         <svg viewBox={KANJI_BOX} aria-hidden="true">
@@ -17,7 +18,9 @@ export function RoundLabel() {
         <span>Gakufu sheet music</span>
         <span>Piano, recorder, guitar</span>
         <u>
-          Pressing <b>{__BUILD__}</b>
+          <span>Pressing </span>
+          <b>{__BUILD__}</b>
+          {BUILD_DAY && <time>{BUILD_DAY}</time>}
         </u>
       </Opener>
     </aside>

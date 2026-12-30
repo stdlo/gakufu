@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
+import { BUILD_NAME } from './buildName.ts'
 import { Changelog } from './Changelog.tsx'
 import { loadEveryLook, LOOKS } from './looks.ts'
 import { Measure } from './Measure.tsx'
@@ -312,7 +313,7 @@ function Choices() {
         <span className="build">
           Gakufu,{' '}
           <Opener popover="changelog" title="What changed">
-            build {__BUILD__}
+            build {BUILD_NAME}
           </Opener>
         </span>
         <a href="licences.txt" target="_blank">

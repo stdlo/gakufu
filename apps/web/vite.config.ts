@@ -12,6 +12,7 @@ import { sampledSounds } from '@gakufu/playback/build'
 import { readerFiles } from '@gakufu/reader/fetch'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { changelogList } from './changelogList.ts'
 import { sendToGakufu } from './sendToGakufu.ts'
 
 const WORKER = 'sw.js'
@@ -172,6 +173,7 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(BUILD) },
   plugins: [
     react(),
+    changelogList(),
     sendToGakufu(),
     sampledSounds(),
     reader(),

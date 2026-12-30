@@ -1,9 +1,10 @@
 import { soundState } from '@gakufu/playback'
 import { useEffect, useState } from 'react'
+import { BUILD_NAME } from './buildName.ts'
 
 function whereItRuns(): string {
   const isInstalled = window.matchMedia('(display-mode: standalone)').matches
-  return `Gakufu ${__BUILD__}, ${isInstalled ? 'installed' : 'in a browser'}`
+  return `Gakufu ${BUILD_NAME}, ${isInstalled ? 'installed' : 'in a browser'}`
 }
 
 // The state of the sound as it is when this is shown, as text to copy.

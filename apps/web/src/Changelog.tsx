@@ -1,22 +1,22 @@
 import { Fragment, useEffect, useState } from 'react'
-// The build puts the file beside the app as it is, to be fetched when the
-// list is first opened.
-import address from '../../../CHANGELOG.md?url'
-import { readChangelog, type Release } from './changelog.ts'
+// The build puts the list beside the app, to be fetched when it is first
+// opened.
+import address from 'virtual:changelog'
+import { BUILD_NAME, dayOf } from './buildName.ts'
+import { sortedByDay, type Changelog as List } from './changelog.ts'
 import { Popover } from './Popover.tsx'
 import { useUpdate } from './UpdateNotice.tsx'
 
-let fetching: Promise<Release[]> | undefined
+let fetching: Promise<List> | undefined
 
 // The changes, fetched once. A fetch that failed is made again the next
 // time they are asked for.
-function fetchChangelog(): Promise<Release[]> {
+function fetchChangelog(): Promise<List> {
   fetching ??= fetch(address)
     .then((response) => {
       if (!response.ok) throw new Error(`The server said ${response.status}.`)
-      return response.text()
+      return response.json()
     })
-    .then(readChangelog)
     .catch((error: unknown) => {
       fetching = undefined
       throw error
@@ -39,21 +39,21 @@ function Words(props: { text: string }) {
 }
 
 // Which build is running, the reload that shows a newer one when one is
-// ready, and what changed, by the kind of thing and the newest first.
+// ready, and what changed by day, each day's by the kind of thing.
 function Changes() {
-  const [releases, setReleases] = useState<Release[]>()
+  const [list, setList] = useState<List>()
   const [problem, setProblem] = useState<string>()
   const update = useUpdate()
 
   useEffect(() => {
-    fetchChangelog().then(setReleases, () =>
+    fetchChangelog().then(setList, () =>
       setProblem('The list didn’t load. Check the network.'),
     )
   }, [])
 
   return (
     <>
-      <p className="detail">This is build {__BUILD__}.</p>
+      <p className="detail">This is build {BUILD_NAME}.</p>
       {update.isReady && (
         <p className="newer" role="status">
           {update.isRefused
@@ -67,23 +67,24 @@ function Changes() {
           {problem}
         </p>
       )}
-      {releases?.map((release) => (
-        <section key={release.name}>
-          <h3>{release.name}</h3>
-          {release.kinds.map((kind) => (
-            <Fragment key={kind.name}>
-              {kind.name && <h4>{kind.name}</h4>}
-              <ul>
-                {kind.changes.map((change, index) => (
-                  <li key={index}>
-                    <Words text={change} />
-                  </li>
-                ))}
-              </ul>
-            </Fragment>
-          ))}
-        </section>
-      ))}
+      {list &&
+        sortedByDay(list, dayOf).map((section) => (
+          <section key={section.heading}>
+            <h3>{section.heading}</h3>
+            {section.kinds.map((kind, index) => (
+              <Fragment key={index}>
+                {kind.name && <h4>{kind.name}</h4>}
+                <ul>
+                  {kind.changes.map(({ text }) => (
+                    <li key={text}>
+                      <Words text={text} />
+                    </li>
+                  ))}
+                </ul>
+              </Fragment>
+            ))}
+          </section>
+        ))}
     </>
   )
 }

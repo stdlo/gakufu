@@ -134,7 +134,7 @@ test('Options on a phone has the round label, in the form each look gives it, wh
     assert.deepEqual(size, [92, 92], look)
     await label.getByRole('button', { name: 'Pressing dev' }).tap()
     const changes = page.getByRole('dialog', { name: 'What changed' })
-    await changes.getByText('This is build dev.').waitFor()
+    await changes.getByText('This is build dev').waitFor()
     await press(page, 'Close')
   }
   assert.deepEqual(errors, [])
