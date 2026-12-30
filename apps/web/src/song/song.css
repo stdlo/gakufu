@@ -1,0 +1,458 @@
+/* A song's sheet, with its text beside it while that is open. */
+.song-work {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* The bars lie over the sheet, at its head and its foot, and have their room in
+   it, so that no word moves when they go. The sheet keeps the line that is read
+   in place by itself (`useSheet.ts`), which not every browser does. */
+.song {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
+.song-head,
+.song-foot {
+  position: sticky;
+  z-index: 1;
+  flex: none;
+}
+
+.song-head {
+  top: 0;
+}
+
+.song-foot {
+  bottom: 0;
+}
+
+.song[data-away] :is(.song-head, .song-foot) {
+  visibility: hidden;
+}
+
+.song-foot > :is(.report, .notice, .song-tools) {
+  border-top: var(--line) solid var(--edge);
+  border-bottom: none;
+}
+
+.song-foot > .notice {
+  margin: 0;
+  padding: var(--space-4) var(--space-12);
+  background: var(--chrome);
+}
+
+/* The tools share the row, and take a second one on the narrowest phone. */
+.song-tools {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4) var(--space-24);
+}
+
+.song-tools :is(.sizes, .transpose) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.song-tools button {
+  min-width: var(--control);
+  font-variant-numeric: tabular-nums;
+}
+
+.song > .page {
+  --words: clamp(1.3rem, 1rem + 1.2vw, 1.85rem);
+  container-type: inline-size;
+  flex: 1 0 auto;
+  width: min(1100px, 100% - 2 * var(--space-24));
+  max-width: none;
+  margin: var(--space-24) auto;
+}
+
+/* Its end can be scrolled up the screen. */
+.song > .page::after {
+  content: '';
+  display: block;
+  height: 40dvh;
+}
+
+.song .heading {
+  text-align: start;
+}
+
+.song .heading p {
+  text-align: start;
+}
+
+.song .facts {
+  margin: 0 0 var(--space-16);
+  color: var(--soft);
+}
+
+/* The shapes of its chords, and how it is strummed. */
+.chord-shapes,
+.strums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: 0 0 var(--space-16);
+  padding: 0;
+  list-style: none;
+}
+
+.strums {
+  gap: var(--space-8) var(--space-24);
+}
+
+.strums p {
+  margin: 0 0 var(--space-4);
+}
+
+/* A chord on the sheet is a part of its text, in whatever way a look draws a
+   button, so this names all it is in to come before the look. */
+.editor .song > .page :is(section .chord, .chord-shapes button) {
+  border: none;
+  box-shadow: none;
+  background: none;
+  font-family: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.editor .song > .page .chord-shapes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-4);
+  font-size: 1rem;
+}
+
+.chord-shapes .guitar-diagram {
+  width: 92px;
+  height: auto;
+}
+
+.chord-shapes .piano-keys {
+  width: 132px;
+}
+
+/* On a phone they are one row, slid to, so that the words begin on its first
+   screen. */
+@media (max-width: 660px) {
+  .chord-shapes {
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+  }
+
+  .chord-shapes li {
+    flex: none;
+  }
+}
+
+.song :is(.guitar-diagram, .piano-keys),
+.chord-held :is(.guitar-diagram, .piano-keys) {
+  --key-white: var(--paper);
+  --key-black: var(--ink);
+}
+
+/* Ink is light on a dark page, and a piano's black keys stay black. */
+[data-dark] :is(.chord-shapes, .chord-held) .piano-keys {
+  --key-white: var(--ink);
+  --key-black: var(--paper);
+}
+
+:is(.chord-shapes, .chord-held) svg text {
+  fill: var(--ink);
+  font-size: 12px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+:is(.chord-shapes, .chord-held) .guitar-diagram .finger {
+  fill: var(--paper);
+}
+
+:is(.chord-shapes, .chord-held) .piano-keys .white text {
+  fill: var(--key-black);
+}
+
+:is(.chord-shapes, .chord-held) .piano-keys .pressed text {
+  fill: var(--paper);
+  font-weight: 600;
+}
+
+.strum-arrows {
+  display: inline-flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-4);
+}
+
+.strum-arrows > span {
+  display: inline-flex;
+}
+
+.strum-arrows .step {
+  display: inline-grid;
+  justify-items: center;
+  width: 1.5rem;
+  line-height: 1.2;
+}
+
+.strum-arrows svg {
+  width: 1.3rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.strum-arrows .step > span {
+  min-height: 1lh;
+  font-size: max(11px, var(--text-small));
+}
+
+/* The sections. Everything in them is as large as the words are chosen to be. */
+.song section {
+  margin-bottom: var(--space-24);
+  font-size: calc(var(--words) * var(--size, 1));
+  line-height: 1.3;
+}
+
+.song section :is(h3, summary) {
+  margin: 0 0 var(--space-6);
+  color: var(--accent);
+  font-size: 0.75em;
+  font-weight: 600;
+}
+
+.song summary {
+  align-content: center;
+  min-height: var(--control);
+  cursor: pointer;
+}
+
+.song .times {
+  color: var(--soft);
+  font-size: 0.75em;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* A line that goes on is set in under the one before. */
+.song .words,
+.song .chords-alone {
+  margin: 0;
+  padding-inline-start: var(--space-24);
+  text-indent: calc(-1 * var(--space-24));
+  overflow-wrap: anywhere;
+}
+
+/* Lines a whole number of pixels high leave a syllable under a chord as high
+   as the words beside it. */
+.song .words {
+  line-height: round(1.3em, 1px);
+}
+
+.song .words > *,
+.song .chords-alone > * {
+  text-indent: 0;
+}
+
+.song .unit {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.song .chunk {
+  display: inline-block;
+}
+
+.song .chunk > :first-child {
+  display: block;
+  padding-inline-end: var(--space-8);
+}
+
+.song .under {
+  display: block;
+  white-space: pre;
+}
+
+/* Where a chord has no words under it, a letter without width holds their
+   line, which the words beside it are lined up with. */
+.song .under:empty::before {
+  content: '\200b';
+}
+
+.editor .song > .page section .chord {
+  position: relative;
+  display: inline-block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  color: var(--accent);
+  font-size: 0.85em;
+  font-weight: 700;
+  line-height: round(1.2em, 1px);
+  text-align: start;
+  white-space: nowrap;
+}
+
+/* A finger has more to press than the letters are high. */
+.song .chord::before {
+  content: '';
+  position: absolute;
+  inset: -0.35em -0.3em;
+}
+
+.song .chord:is(:hover, [aria-expanded='true']) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.song .over,
+.song .remark {
+  color: var(--soft);
+  font-size: 0.8em;
+}
+
+.song .remark {
+  margin: var(--space-4) 0;
+  overflow-wrap: anywhere;
+}
+
+.song .chords-alone {
+  white-space: pre-wrap;
+}
+
+.song .blank {
+  height: 0.8em;
+}
+
+/* As large as lets its longest line fit the page, each letter being six tenths
+   as wide as it is high, and no smaller than can be read: then it is slid to. */
+.song .riff {
+  margin: var(--space-8) 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  font-family: ui-monospace, monospace;
+  font-size: clamp(11px, 100cqi / (var(--columns, 80) * 0.61), 0.75em);
+  line-height: 1.25;
+}
+
+.editor .song > .page section .riff .chord {
+  font-size: 1em;
+  line-height: inherit;
+  vertical-align: baseline;
+}
+
+/* The text, beside the song where there is room for both. */
+.song-text {
+  display: flex;
+  flex: 0 0 min(46%, 46rem);
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-8) var(--space-12);
+  background: var(--chrome);
+  border-inline-start: var(--line) solid var(--edge);
+}
+
+.song-text > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.song-text > p {
+  margin: 0;
+  font-size: var(--text-small);
+}
+
+.song-text > textarea {
+  flex: 1;
+  min-height: 0;
+  font-family: ui-monospace, monospace;
+  line-height: 1.4;
+  resize: none;
+}
+
+@media (max-width: 800px) {
+  .song-text {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border: none;
+  }
+}
+
+/* The popovers of a song. */
+.chord-held {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.chord-held > strong {
+  font-size: var(--text-title);
+  line-height: 1.2;
+}
+
+.editor .chord-held .play {
+  justify-self: start;
+  height: auto;
+  padding: var(--space-6);
+  border-radius: var(--round);
+}
+
+.chord-held .piano-keys {
+  width: 240px;
+}
+
+.strum-choices {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+}
+
+.strum-choices > button {
+  height: auto;
+  padding: var(--space-4) var(--space-8);
+}
+
+.strum-kept {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  width: 100%;
+}
+
+.strum-kept > span {
+  display: grid;
+}
+
+/* Under a finger the sheet has the screen's whole width, as a score's has. */
+:root[data-pointer='touch'] .song > .page {
+  width: 100%;
+  margin: 0;
+  padding-inline: var(--space-24);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 660px) {
+  :root[data-pointer='touch'] .song > .page {
+    padding-inline: var(--space-12);
+  }
+}

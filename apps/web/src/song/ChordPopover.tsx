@@ -1,0 +1,149 @@
+import {
+  chordsOf,
+  heldName,
+  isChordName,
+  renameChord,
+  renameChordAt,
+  type ChordPlace,
+  type Song,
+} from '@gakufu/song'
+import { useRef, useState } from 'react'
+import { Popover } from '../Popover.tsx'
+import { ChordPicture } from './ChordPicture.tsx'
+import { instrumentFor, namesFor, shapeOf, type Shapes } from './chordShapes.ts'
+
+export const CHORD_POPOVER = 'chord'
+
+// A chord of the sheet that was pressed: its button, where it stands in the
+// song, and its name as the sheet has it.
+export type ChordHeld = { id: string; place: ChordPlace; shownAs: string }
+
+// The name the song holds the pressed chord under.
+export function nameHeld(song: Song, { place }: ChordHeld): string | undefined {
+  const line = song.sections[place.section]?.lines[place.line]
+  return line && chordsOf(line)[place.chord]?.name
+}
+
+function timesOf(song: Song, name: string): number {
+  return song.sections
+    .flatMap(({ lines }) => lines.flatMap(chordsOf))
+    .filter((chord) => chord.name === name).length
+}
+
+function Rename(props: {
+  song: Song
+  held: ChordHeld
+  name: string
+  shapes: Shapes
+  onChange: (change: (song: Song) => Song) => void
+}) {
+  const { song, held, name, shapes } = props
+  const [problem, setProblem] = useState<string>()
+  const input = useRef<HTMLInputElement>(null)
+  const times = timesOf(song, name)
+
+  function rename(isEverywhere: boolean) {
+    const typed = input.current?.value.trim() ?? ''
+    if (!isChordName(typed)) {
+      setProblem(
+        typed ? `“${typed}” is no chord’s name.` : 'Type the new name first.',
+      )
+      input.current?.focus()
+      return
+    }
+    const to = heldName(song, namesFor(shapes))(typed)
+    props.onChange((song) =>
+      isEverywhere
+        ? renameChord(song, name, to)
+        : renameChordAt(song, held.place, to),
+    )
+    document.getElementById(CHORD_POPOVER)?.hidePopover()
+  }
+
+  return (
+    <form
+      className="form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        rename(false)
+      }}
+    >
+      <label className="field">
+        <span>Make it</span>
+        <input
+          ref={input}
+          placeholder={`${held.shownAs}, or another`}
+          autoCapitalize="none"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="done"
+          onChange={() => setProblem(undefined)}
+        />
+      </label>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <div className="actions">
+        <button type="submit" className="tool">
+          {times > 1 ? 'Here' : 'Change'}
+        </button>
+        {times > 1 && (
+          <button type="button" className="tool" onClick={() => rename(true)}>
+            Everywhere, {times} times
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}
+
+// What a press on a chord opens: its shape, which plays it again, and under it
+// the box that makes it another chord.
+export function ChordPopover(props: {
+  song: Song
+  shapes: Shapes
+  held: ChordHeld | undefined
+  onPlay: (name: string) => void
+  onChange: (change: (song: Song) => Song) => void
+  onClose: () => void
+}) {
+  const { song, shapes, held } = props
+  const name = held && nameHeld(song, held)
+  const shown =
+    name === undefined ? undefined : shapeOf(song, name, instrumentFor(shapes))
+  return (
+    <Popover
+      id={CHORD_POPOVER}
+      title="Chord"
+      about="song"
+      onClose={props.onClose}
+    >
+      {held && name !== undefined && (
+        <div className="chord-held" key={held.id}>
+          <strong>{held.shownAs}</strong>
+          {shown ? (
+            <button
+              className="play"
+              aria-label={`Play ${held.shownAs}`}
+              onClick={() => props.onPlay(name)}
+            >
+              <ChordPicture shown={shown} />
+            </button>
+          ) : (
+            <p>No shape is known for it.</p>
+          )}
+          <Rename
+            song={song}
+            held={held}
+            name={name}
+            shapes={shapes}
+            onChange={props.onChange}
+          />
+        </div>
+      )}
+    </Popover>
+  )
+}

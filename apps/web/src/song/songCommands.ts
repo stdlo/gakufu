@@ -1,0 +1,103 @@
+// Everything that can be done with an open song, for the command list, with its
+// keys.
+
+import type { Song } from '@gakufu/song'
+import { CHOICES, chooseSetting } from '../settings.ts'
+import { ASKED, inSemitones, TRANSPOSE, type Changed } from './songLine.ts'
+import { changeSize, SHAPE_NAMES } from './SongTools.tsx'
+
+export type SongCommand = {
+  title: string
+  words?: string
+  keys: string[]
+  ask?: string
+  run: (answer: string) => void
+}
+
+export function songCommands(on: {
+  song: Song
+  songSize: string
+  change: (how: (song: Song) => Changed) => void
+  undo: () => void
+  redo: () => void
+  toggleText: () => void
+  // Says why nothing was done.
+  refuse: (why: string) => void
+  read: () => void
+  typeLine: () => void
+  showSong: () => void
+  showOptions: () => void
+  showHelp: () => void
+}): SongCommand[] {
+  const { song } = on
+  const move = (semitones: number): SongCommand => ({
+    title: `Transpose ${inSemitones(semitones)}`,
+    words: 'key half step',
+    keys: [],
+    run: () => {
+      const { change } = TRANSPOSE.read(String(semitones), song)
+      if (change) on.change(change)
+    },
+  })
+  return [
+    { title: 'Undo', keys: ['u', 'Ctrl+z'], run: on.undo },
+    { title: 'Redo', keys: ['Shift+U', 'Ctrl+Shift+z'], run: on.redo },
+    move(1),
+    move(-1),
+    ...ASKED.map(({ title, words, ask, read }) => ({
+      title,
+      words,
+      keys: [],
+      ask,
+      run: (answer: string) => {
+        const { says, change } = read(answer, song)
+        if (change) on.change(change)
+        else on.refuse(says)
+      },
+    })),
+    {
+      title: 'Larger words',
+      words: 'size zoom font bigger',
+      keys: [],
+      run: () => changeSize(on.songSize, 1),
+    },
+    {
+      title: 'Smaller words',
+      words: 'size zoom font',
+      keys: [],
+      run: () => changeSize(on.songSize, -1),
+    },
+    ...CHOICES.songShapes.map((shapes) => ({
+      title: `Chord shapes: ${SHAPE_NAMES[shapes].toLowerCase()}`,
+      words: 'diagrams fingering',
+      keys: [],
+      run: () => chooseSetting('songShapes', shapes),
+    })),
+    {
+      title: 'Edit the text',
+      words: 'words lyrics chords riffs type',
+      keys: ['e'],
+      run: on.toggleText,
+    },
+    {
+      title: 'Read',
+      words: 'full screen stand bars hide show',
+      keys: ['r'],
+      run: on.read,
+    },
+    {
+      title: 'Type a command',
+      words: 'line',
+      keys: [':'],
+      run: on.typeLine,
+    },
+    {
+      title: 'This song',
+      words: 'title artist strum duplicate',
+      keys: [],
+      run: on.showSong,
+    },
+    { title: 'Options', words: 'look dark', keys: [], run: on.showOptions },
+    { title: 'Help', keys: ['?', 'F1'], run: on.showHelp },
+  ]
+}

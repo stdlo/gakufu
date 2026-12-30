@@ -1,0 +1,269 @@
+import { textThatFits } from '@gakufu/core'
+import {
+  HIGHEST_CAPO,
+  timeOf,
+  withCapo,
+  withFields,
+  type Song,
+  type StrumPattern,
+} from '@gakufu/song'
+import { useState } from 'react'
+import { useAtPlace } from '../Place.tsx'
+import { Opener, Popover } from '../Popover.tsx'
+import { ON_THIS_DEVICE } from '../RowOnDevice.tsx'
+import { usePointer } from '../pointer.ts'
+import { duplicateSong, saveSong } from './changeSongs.ts'
+import { commonStrums } from './commonStrums.ts'
+import { TEMPO, type Changed } from './songLine.ts'
+import { StrumArrows } from './StrumArrows.tsx'
+
+export const THIS_SONG = 'this-song'
+
+type Change = (change: (song: Song) => Changed) => void
+
+function Names({ song, onChange }: { song: Song; onChange: Change }) {
+  function name(field: 'title' | 'artist', input: HTMLInputElement) {
+    const kind = field === 'title' ? 'title' : 'composer'
+    const typed = textThatFits(kind, input.value.trim())
+    // A song always has a title, and need not say whose it is.
+    if (field === 'title' && !typed) input.value = song.title
+    else if (typed !== (song[field] ?? '')) {
+      onChange((song) => ({
+        song: withFields(song, { [field]: typed || undefined }),
+        told: [],
+      }))
+    }
+  }
+  const fields = [
+    { field: 'title', label: 'Title' },
+    { field: 'artist', label: 'Artist' },
+  ] as const
+  return fields.map(({ field, label }) => (
+    <label key={field} className="field">
+      <span>{label}</span>
+      <input
+        key={song[field]}
+        defaultValue={song[field]}
+        autoComplete="off"
+        onBlur={(event) => name(field, event.currentTarget)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+        }}
+      />
+    </label>
+  ))
+}
+
+// The capo is moved with other chords under it, for the same sound, or with the
+// same ones, which then sound higher or lower.
+function Capo({ song, onChange }: { song: Song; onChange: Change }) {
+  const { capo = 0 } = song
+  const [fret, setFret] = useState(capo)
+  return (
+    <form
+      className="asked"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onChange((song) => withCapo(song, fret, 'sound'))
+      }}
+    >
+      <label className="field">
+        <span>Capo</span>
+        <select
+          value={fret}
+          onChange={(event) => setFret(Number(event.target.value))}
+        >
+          <option value={0}>None</option>
+          {Array.from({ length: HIGHEST_CAPO }, (_, index) => (
+            <option key={index} value={index + 1}>
+              Fret {index + 1}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" title="Other chords, the same key">
+        Same key
+      </button>
+      <button
+        type="button"
+        title="The same chords, another key"
+        onClick={() => onChange((song) => withCapo(song, fret, 'shapes'))}
+      >
+        Same chords
+      </button>
+    </form>
+  )
+}
+
+function Tempo(props: {
+  song: Song
+  onChange: Change
+  onRefused: (why: string) => void
+}) {
+  const { song } = props
+  const [typed, setTyped] = useState(String(song.tempo ?? ''))
+  return (
+    <form
+      className="asked"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const { change, says } = TEMPO.read(typed || 'none', song)
+        if (change) props.onChange(change)
+        else props.onRefused(says)
+      }}
+    >
+      <label className="field">
+        <span>Tempo</span>
+        <input
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="None"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+      </label>
+      <button type="submit" aria-label="Set tempo">
+        Set
+      </button>
+    </form>
+  )
+}
+
+const WHOLE_SONG = 'Whole song'
+
+// The patterns the song has, each to be taken away, and a few common ones to
+// add, for all of it or for a section.
+function StrumPatterns({ song, onChange }: { song: Song; onChange: Change }) {
+  const { strums = [] } = song
+  const [part, setPart] = useState(WHOLE_SONG)
+  const time = timeOf(song)
+  const names = song.sections.flatMap(({ name }) => name ?? [])
+
+  function keep(patterns: StrumPattern[]) {
+    onChange((song) => ({
+      song: withFields(song, {
+        strums: patterns.length > 0 ? patterns : undefined,
+      }),
+      told: [],
+    }))
+  }
+
+  return (
+    <details>
+      <summary>Strum pattern</summary>
+      <div className="strum-choices">
+        {strums.map((pattern, index) => (
+          <div key={index} className="strum-kept">
+            <span>
+              {pattern.part || 'Strum'}
+              <StrumArrows pattern={pattern} time={time} />
+            </span>
+            <button
+              aria-label={`Remove ${pattern.part || 'the pattern'}`}
+              onClick={() => keep(strums.filter((one) => one !== pattern))}
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+        <label className="field">
+          <span>Add one for</span>
+          <select
+            value={part}
+            onChange={(event) => setPart(event.target.value)}
+          >
+            {[...new Set([WHOLE_SONG, ...names])].map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+        {commonStrums(time).map((common, index) => (
+          <button
+            key={index}
+            onClick={() =>
+              // A part has one pattern, and another takes its place.
+              keep([
+                ...strums.filter((one) => one.part !== part),
+                { ...common, part },
+              ])
+            }
+          >
+            <StrumArrows pattern={{ ...common, part }} time={time} />
+          </button>
+        ))}
+      </div>
+    </details>
+  )
+}
+
+// Everything about the open song that is not on its sheet, as “This score” has
+// it for a score.
+export function ThisSong(props: {
+  song: Song
+  onChange: Change
+  onCommands: () => void
+}) {
+  const { song, onChange } = props
+  const [problem, setProblem] = useState<string>()
+  const atPlace = useAtPlace()
+  const isByTouch = usePointer() === 'touch'
+
+  // The copy is of the song as it is now, which may not be stored yet.
+  async function duplicate() {
+    setProblem(undefined)
+    try {
+      await saveSong(song)
+      const id = await duplicateSong(song.id)
+      location.hash = `#/score/${encodeURIComponent(id)}`
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  return (
+    <Popover
+      id={THIS_SONG}
+      title="This song"
+      about="song"
+      refusal={
+        problem && (
+          <div className="refusal">
+            <p className="problem" role="alert">
+              {problem}
+            </p>
+          </div>
+        )
+      }
+      onClose={() => setProblem(undefined)}
+    >
+      {atPlace.isUsed && <p className="detail">{ON_THIS_DEVICE}</p>}
+      <Names song={song} onChange={onChange} />
+      <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
+      <Tempo
+        key={`tempo ${song.tempo}`}
+        song={song}
+        onChange={onChange}
+        onRefused={setProblem}
+      />
+      <StrumPatterns song={song} onChange={onChange} />
+      <div className="actions">
+        <button className="tool" onClick={() => void duplicate()}>
+          Duplicate
+        </button>
+        <Opener popover="options" className="tool">
+          Options
+        </Opener>
+        {isByTouch && (
+          <>
+            <button className="tool" onClick={props.onCommands}>
+              Commands
+            </button>
+            <Opener popover="help" className="tool">
+              Help
+            </Opener>
+          </>
+        )}
+      </div>
+    </Popover>
+  )
+}

@@ -88,6 +88,15 @@ export function loadPages(): Promise<typeof import('./book/showing.ts')> {
   )
 }
 
+// What makes a song sheet, shows it, and changes it. Most visits open scores
+// alone.
+export function loadSongs(): Promise<typeof import('./song/showing.ts')> {
+  return fetched(
+    () => import('./song/showing.ts'),
+    'Songs didn’t load. Check the network, then try again.',
+  )
+}
+
 // The readers of other programs' files. Most visits open none.
 export function loadReaders(): Promise<typeof import('./readers.ts')> {
   return fetched(
