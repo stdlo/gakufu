@@ -5,6 +5,8 @@ compatibility_date = "2026-11-01"
 
 [vars]
 PLACE_NAME = "Gakufu"
+# How many people it keeps scores for: 1 is you, on all your devices.
+PLACE_MOST_KEYS = "1"
 
 [[d1_databases]]
 binding = "DB"

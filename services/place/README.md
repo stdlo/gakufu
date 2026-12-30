@@ -45,14 +45,14 @@ Environment variables for the Node program, and `[vars]` in `wrangler.toml` for 
 |---|---|---|
 | `PLACE_ADDRESS` | the address a request arrives with | The address people reach the place at, as `https://place.example.org`. Needed behind a proxy: every request is signed for the place's address. |
 | `PLACE_NAME` | A Gakufu place | What the app shows before a person takes the place as theirs. |
-| `PLACE_MOST_KEYS` | 25 | How many keys it keeps scores for. A key costs nothing to make, so this is what bounds the room a stranger can take. |
+| `PLACE_MOST_KEYS` | 1 | How many keys it keeps scores for: one a person, the same on all their devices. A key costs nothing to make, so this is what bounds the room a stranger can take. |
 | `PLACE_MOST_SCORES` | 2000 | Scores of one key that are not deleted. |
 | `PLACE_SCORE_BYTES` | 524288 | The bytes of one sealed score. A long score is under 20,000. |
 | `PLACE_KEY_BYTES` | 20971520 | The bytes of everything of one key's: its scores, and what each held before its last ten writes. |
 | `PLACE_DB` | | Node only, and needed: the SQLite file. |
 | `PLACE_PORT` | 8718 | Node only. |
 
-The defaults fit D1's free 500 MB: 25 keys of 20 MB.
+D1's free 500 MB has room for 25 keys of 20 MB.
 
 ## Run it on Cloudflare
 
@@ -63,7 +63,7 @@ It needs a Cloudflare account, which is free, and this repo with `pnpm install` 
 3. `pnpm exec wrangler d1 migrations apply gakufu-place --remote` makes the tables.
 4. `pnpm exec wrangler deploy` uploads the Worker and prints its address, `https://gakufu-place.<your account's name>.workers.dev`.
 
-That address is the place: type it in the app, under Options. A later version is steps 3 and 4 again.
+That address is the place: type it in the app, under Options, right away, since the place is the first person's who takes it. A later version is steps 3 and 4 again.
 
 On the free plan nothing is billed. Past a day's limits (100,000 requests, 100,000 rows written) requests fail until midnight UTC, and the app waits and tries again.
 
@@ -78,6 +78,14 @@ podman compose -f services/place/compose.yaml up --build -d
 The place then listens on port 8718, with its scores in the volume `place`. Without a container, `PLACE_DB=place.sqlite pnpm --filter @gakufu/place-service start` runs the same program under Node 26.
 
 **A browser reaches a place only over HTTPS**, unless the app and the place are on the same computer: a page served over HTTPS may not ask an `http://` address. So the port needs a reverse proxy or a tunnel with a certificate in front of it, the app is given that `https://` address, and the place is told it as `PLACE_ADDRESS`.
+
+## Let another person in
+
+A place takes one person, on all their devices, and says "The place takes no one new." to the next. Your own next device brings your scores back with the passkey or the 24 words, which is the same key. "Keep my scores here" makes a new one, which counts as another person.
+
+For each further person, raise `PLACE_MOST_KEYS` by one: under `[vars]` in `wrangler.toml`, then `pnpm exec wrangler deploy`; or in `compose.yaml`, then the `podman compose` line above again. Give them the address, and have them take the place soon: until they do, whoever finds the address can. Lowering the number again puts no one out.
+
+If a stranger was first and you are not in yet, run the statement `DELETE FROM owners` as the next part says, and take the place.
 
 ## Looking after it
 

@@ -306,15 +306,24 @@ for (const [runtime, start] of [
       )
     })
 
-    test('refuses one score more than one key may have', async () => {
+    test('refuses one score more than one key may have, a new one and a deleted one that is put back', async () => {
       const hers = placeOf(place.address, await someone())
+      const isFull = (error: unknown) =>
+        error instanceof PlaceError && error.status === 507
+      await hers.write('deleted', bytes(1), undefined, false)
+      await hers.write('deleted', bytes(0), 1, true)
       for (const id of ['a', 'b', 'c', 'd']) {
         await hers.write(id, bytes(1), undefined, false)
       }
-      await assert.rejects(
-        hers.write('e', bytes(1), undefined, false),
-        (error) => error instanceof PlaceError && error.status === 507,
-      )
+      await assert.rejects(hers.write('e', bytes(1), undefined, false), isFull)
+      await assert.rejects(hers.write('deleted', bytes(1), 2, false), isFull)
+      assert.equal((await hers.read('deleted'))?.isDeleted, true)
+
+      // The scores it has are written all the same, and one that is deleted
+      // makes room.
+      await hers.write('a', bytes(2), 1, false)
+      await hers.write('a', bytes(0), 2, true)
+      await hers.write('deleted', bytes(1), 2, false)
     })
 
     test('holds a passkey’s wrapped secret for whoever names it, and lets only the key that stored it replace it', async () => {
@@ -354,6 +363,14 @@ for (const [runtime, start] of [
       assert.equal((await oneMore.changes(0)).known, false)
       await last.write('a', bytes(2), 1, false)
       await known.write('a', bytes(1), undefined, false)
+    })
+
+    test('set up with no settings, keeps the scores of the first person who takes it and of no other', async (t) => {
+      const own = await start()
+      t.after(() => own.stop())
+      await placeOf(own.address, await someone()).makeKnown()
+      const stranger = placeOf(own.address, await someone())
+      await assert.rejects(stranger.makeKnown(), isNoNewKeys)
     })
   })
 }

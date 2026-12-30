@@ -25,12 +25,13 @@ export type Settings = {
 // What a place is told by its environment, on either runtime.
 export type Environment = Record<string, unknown>
 
-// The defaults fit Cloudflare's free database of 500 MB: 25 keys of 20 MB.
+// A place is one person's own until it is told to take more, so that no
+// stranger who learns its address has room there.
 export function readSettings(env: Environment): Settings {
   return {
     address: address(env),
     name: text(env, 'PLACE_NAME') ?? 'A Gakufu place',
-    mostKeys: wholeNumber(env, 'PLACE_MOST_KEYS', 25),
+    mostKeys: wholeNumber(env, 'PLACE_MOST_KEYS', 1),
     limits: {
       scores: wholeNumber(env, 'PLACE_MOST_SCORES', 2000),
       scoreBytes: wholeNumber(env, 'PLACE_SCORE_BYTES', 512 * 1024),

@@ -18,7 +18,11 @@ import { savedScore, storedScore } from './savedScore.ts'
 let place: TestPlace
 
 before(async () => {
-  place = await startOnNode({ PLACE_NAME: 'The test’s place' })
+  place = await startOnNode({
+    PLACE_NAME: 'The test’s place',
+    // Each test is a person of its own.
+    PLACE_MOST_KEYS: '100',
+  })
 })
 
 after(() => place?.stop())
@@ -907,7 +911,7 @@ test('words the place has nothing for bring no scores back and choose no place, 
 })
 
 test('a place that takes no one new says so before it is taken, and is not chosen', async (t) => {
-  const full = await startOnNode({ PLACE_MOST_KEYS: '1' })
+  const full = await startOnNode()
   t.after(() => full.stop())
   const first = await device()
   await startKeeping(first, full.address)

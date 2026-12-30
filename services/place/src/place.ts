@@ -247,6 +247,28 @@ export function createPlace(
     return bytes(bytesOf(row.body), Number(row.rev), row.deleted ? 410 : 200)
   }
 
+  // Refuses one more score that is not deleted than a key may have.
+  async function refuseOneMore(key: string): Promise<void> {
+    const scores = await count(
+      `SELECT COUNT(*) AS count FROM library
+       WHERE owner = ? AND deleted = 0`,
+      key,
+    )
+    if (scores >= limits.scores) {
+      throw new Refusal(507, 'This key has no room for another score here')
+    }
+  }
+
+  async function isDeleted(key: string, id: string): Promise<boolean> {
+    const deleted = await count(
+      `SELECT COUNT(*) AS count FROM library
+       WHERE owner = ? AND id = ? AND deleted = 1`,
+      key,
+      id,
+    )
+    return deleted > 0
+  }
+
   async function write(
     key: string,
     id: string,
@@ -278,20 +300,13 @@ export function createPlace(
       '(SELECT COALESCE(MAX(seq), 0) + 1 FROM library WHERE owner = ?)'
     let changed: number
     if (isNew) {
-      const scores = await count(
-        `SELECT COUNT(*) AS count FROM library
-         WHERE owner = ? AND deleted = 0`,
-        key,
-      )
+      await refuseOneMore(key)
       const entries = await count(
         'SELECT COUNT(*) AS count FROM library WHERE owner = ?',
         key,
       )
-      if (
-        scores >= limits.scores ||
-        entries >= limits.scores * ENTRIES_A_SCORE
-      ) {
-        throw new Refusal(507, 'This key has no room for another score here')
+      if (entries >= limits.scores * ENTRIES_A_SCORE) {
+        throw new Refusal(507, 'This key has no room for another entry here')
       }
       changed = await database.run(
         `INSERT INTO library (owner, id, rev, seq, body, written)
@@ -303,6 +318,8 @@ export function createPlace(
         now(),
       )
     } else {
+      // A deleted score that is put back is one more as well.
+      if (!isDelete && (await isDeleted(key, id))) await refuseOneMore(key)
       await database.run(
         `INSERT OR IGNORE INTO library_versions
          SELECT owner, id, rev, body, written FROM library
