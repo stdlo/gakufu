@@ -1,6 +1,7 @@
 import { ScoreView, type Box, type Look } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EVENT_PLACE } from './editor.ts'
+import { startFollowing, type Follower } from './following.ts'
 import { isReading, setReading, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
 import { PassageMarks } from './PassageMarks.tsx'
@@ -40,6 +41,10 @@ const SMALLEST = 2 / 3
 // up or down, to go to another score of a list and not turn the page.
 const SWIPE = 60
 const SWIPE_SLANT = 2
+
+// How far the line that follows the sound reaches past the staff, in CSS
+// pixels.
+const PAST_STAFF = 8
 
 // The marks where nothing repeats: one list, so that an edit then draws the
 // surface no second time.
@@ -101,6 +106,9 @@ export function ScoreSurface(props: {
   const heldAt = useRef<number>(undefined)
   const swipe = useRef<{ pointerId: number; x: number; y: number }>(undefined)
   const [width, setWidth] = useState(0)
+  const [height, setHeight] = useState(0)
+  // What keeps the sound in sight, while there is one to follow.
+  const follower = useRef<Follower>(undefined)
   const settings = useSettings()
   const dress = useScoreDress()
   const look = useMemo(
@@ -140,16 +148,19 @@ export function ScoreSurface(props: {
       }
     })
     view.current = created
-    let height = scroller.clientHeight
+    let lastHeight = scroller.clientHeight
     const observer = new ResizeObserver(() => {
       setWidth(root.clientWidth)
+      setHeight(scroller.clientHeight)
       // Where something else takes room from the score, such as a panel or a
-      // phone's keyboard, what is worked on stays in sight. While reading,
-      // the line at the top of the screen stays there instead.
-      const isLower = scroller.clientHeight < height
-      height = scroller.clientHeight
+      // phone's keyboard, what is worked on stays in sight, or what sounds
+      // where the score plays. While reading, the line at the top of the
+      // screen stays there instead.
+      const isLower = scroller.clientHeight < lastHeight
+      lastHeight = scroller.clientHeight
       if (!isLower || !overlay.current || isReading(getEditor())) return
-      drawOverlay(created, overlay.current, getEditor(), true, pressIssue)
+      const isIdle = follower.current === undefined
+      drawOverlay(created, overlay.current, getEditor(), isIdle, pressIssue)
       const { activeElement } = document
       if (activeElement?.matches('.text-entry')) {
         activeElement.scrollIntoView({ block: 'nearest' })
@@ -191,11 +202,12 @@ export function ScoreSurface(props: {
 
   // What is worked on comes out from under a panel that opens over it, and that
   // is higher once a finger can put notes on it. What the reader has scrolled
-  // away from stays where it is.
+  // away from stays where it is, and so does all of it while the score plays:
+  // what sounds is kept in sight then.
   useEffect(() => {
     const scroller = sheet.current
     const mark = overlay.current?.querySelector('.measure, .selected, .cursor')
-    if (!props.isFootCovered || !scroller || !mark) return
+    if (!props.isFootCovered || follower.current || !scroller || !mark) return
     const { top, bottom } = mark.getBoundingClientRect()
     const screen = scroller.getBoundingClientRect()
     if (bottom > screen.top && top < screen.bottom) {
@@ -219,6 +231,21 @@ export function ScoreSurface(props: {
     if (!scroller || !root) return
     view.current?.drawBetween(lineTop, lineTop + scroller.clientHeight)
     scroller.scrollTop = viewTop(scroller, root) + lineTop
+  }
+
+  // What of the score is on the screen, down its own lines: all but what is
+  // under a panel over the page's foot, by `hands.css`.
+  function screen(): { top: number; bottom: number } {
+    const scroller = sheet.current
+    const root = systems.current
+    if (!scroller || !root) return { top: 0, bottom: 0 }
+    const { scrollTop, clientHeight } = scroller
+    const { scrollPaddingBottom } = getComputedStyle(scroller)
+    const share = scrollPaddingBottom.endsWith('%')
+      ? Number.parseFloat(scrollPaddingBottom) / 100
+      : 0
+    const top = scrollTop - viewTop(scroller, root)
+    return { top, bottom: top + clientHeight * (1 - share) }
   }
 
   // The bars a mouse has are over the page and a finger's under it. The music
@@ -367,40 +394,19 @@ export function ScoreSurface(props: {
     setRepeating(drawn ? passageLines(drawn, getEditor()) : NOT_REPEATING)
   }, [isPlaying, passage, score, width, look, placings])
 
-  // While reading, a passage that starts to repeat, or that repeats as
-  // reading starts, has its first line brought to the top unless all of it is
-  // in sight. Where it fits the screen the page then stays there, also as an
-  // end of it is drawn along the music.
+  // A passage that starts to repeat has its first line brought to the top
+  // unless all of it is in sight. Where it fits the screen the page then stays
+  // there, also as an end of it is drawn along the music.
   const isRepeating = isPlaying && passage !== undefined
   useEffect(() => {
-    const scroller = sheet.current
-    const root = systems.current
     const starting = getEditor().passage
-    if (!reading || !isRepeating || !starting || !scroller || !root) return
+    if (!isRepeating || !starting) return
     const first = view.current?.lineWith(starting.first)
     const last = view.current?.lineWith(starting.last)
     if (!first || !last) return
-    const from = scroller.scrollTop - viewTop(scroller, root)
-    const to = from + scroller.clientHeight
-    if (first.top < from || last.bottom > to) showFrom(first.top)
-  }, [reading, isRepeating])
-
-  // Keeps the line that follows the sound in sight. While reading, the page
-  // turns as the sound leaves the screen: the line that sounds goes to the
-  // top, with what follows it under it.
-  function keepInSight(mark: HTMLElement, measure: number): void {
-    if (!isReading(getEditor())) {
-      mark.scrollIntoView({ block: 'nearest' })
-      return
-    }
-    const scroller = sheet.current
-    if (!scroller) return
-    const screen = scroller.getBoundingClientRect()
-    const { top: markTop, bottom } = mark.getBoundingClientRect()
-    if (markTop >= screen.top && bottom <= screen.bottom) return
-    const line = view.current?.lineWith(measure)
-    if (line) showFrom(line.top)
-  }
+    const { top, bottom } = screen()
+    if (first.top < top || last.bottom > bottom) showFrom(first.top)
+  }, [isRepeating])
 
   // While the score plays, a line follows the sound across the staff,
   // and while a take is played in, the click. It is placed each frame, and
@@ -408,15 +414,39 @@ export function ScoreSurface(props: {
   // that is drawing an end of the passage over it.
   const isFollowing = isPlaying || isTaking
   useEffect(() => {
+    if (!isFollowing || !sheet.current) return
+    const started = startFollowing({
+      scroller: sheet.current,
+      screen,
+      lineWith: (measure) => view.current?.lineWith(measure),
+      showFrom,
+    })
+    follower.current = started
+    return () => {
+      started.stop()
+      follower.current = undefined
+    }
+  }, [isFollowing])
+  useEffect(() => {
+    follower.current?.lookAgain()
+  }, [width, height, look, props.isFootCovered])
+  useEffect(() => {
     const mark = playheadMark.current
     if (!isFollowing || !mark) return
     let frame = requestAnimationFrame(function follow() {
       const at = takePlayhead() ?? playhead()
+      if (at && !isDrawingEnd) follower.current?.follow(at.measure)
       const box = at && view.current?.cursorBox(at)
       mark.hidden = !box
-      if (at && box) {
-        place(mark, box, 8)
-        if (!isDrawingEnd) keepInSight(mark, at.measure)
+      if (box) {
+        const { left, top, height: high } = box
+        place(mark, {
+          left,
+          top: top - PAST_STAFF,
+          width: 0,
+          height: high + 2 * PAST_STAFF,
+        })
+        if (!isDrawingEnd) follower.current?.followZoomed(mark)
       }
       frame = requestAnimationFrame(follow)
     })

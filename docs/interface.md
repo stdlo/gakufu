@@ -85,6 +85,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A box scrolls one way, and only when it holds more than fits: a row of tools sideways, and the score, a panel, and what opens over the page up and down. The page itself never scrolls sideways, and in the editor not at all.
 - Letters set larger in the browser make a control higher, and wider only where its row has the room. The buttons of a bar for a finger share its width, and a word on one grows no further than its row still fits, by a size capped in `vw`: at twice the size nothing slides sideways that does not at the usual one.
 - At its end a box keeps the swipe (`overscroll-behavior`), so nothing behind it moves, and the page behind what is open over it stays put.
+- While a score plays, the page moves for a line that is not whole on the screen, which goes to the top, at once, and otherwise stays still. Who scrolls what sounds off the screen has the page to themselves until it is on the screen again, and by touch the scroll bar shows for them alone. A page zoomed into with two fingers goes along a line in steps.
 
 ## Reading
 
