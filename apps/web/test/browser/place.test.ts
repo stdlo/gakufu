@@ -1406,6 +1406,65 @@ test('the words bring a person back on another device before any score has been 
   )
 })
 
+test('a browser that lacks what a place needs says so, and chooses none', async () => {
+  const context = await newContext()
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    const importKey = crypto.subtle.importKey.bind(crypto.subtle)
+    Object.defineProperty(crypto.subtle, 'importKey', {
+      value: (...asked: Parameters<typeof importKey>) =>
+        asked[2] === 'Ed25519'
+          ? Promise.reject(
+              new DOMException('Unrecognized name', 'NotSupportedError'),
+            )
+          : importKey(...asked),
+    })
+  })
+  await page.goto(address)
+  await openPanel(page)
+  await inPanel(page, 'This browser is too old for a place.').waitFor()
+  assert.equal(await page.getByLabel('Address').count(), 0)
+})
+
+test('what fails unforeseen is said, in the panel and by syncing, and nothing says that the scores are kept', async () => {
+  const desk = await device()
+  // The browser refuses to store who the person is.
+  await desk.evaluate(() => {
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'identity') {
+        throw new DOMException('No room', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await findPlace(desk)
+  await desk.getByRole('button', { name: 'Keep my scores here' }).click()
+  const words = await desk.locator('.words-to-save li').allInnerTexts()
+  await desk.getByLabel('The words, typed back').fill(words.join(' '))
+  await desk.getByRole('button', { name: 'Start keeping' }).click()
+  await desk
+    .getByRole('alert')
+    .getByText('It failed: QuotaExceededError.')
+    .waitFor()
+
+  await desk.reload()
+  await startKeeping(desk)
+  await desk.evaluate(() => {
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'noted') {
+        throw new DOMException('No room', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await desk.getByText('Asking the place failed. Reload the page.').waitFor()
+  assert.equal(await desk.getByText('Kept at the place.').count(), 0)
+})
+
 test('a place that fails is said to be down and is tried again, and is not said to have refused', async () => {
   const desk = await device()
   await startKeeping(desk)

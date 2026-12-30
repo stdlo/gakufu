@@ -44,6 +44,16 @@ type Step =
 // a passkey can be added without asking for it again.
 let inHand: Uint8Array<ArrayBuffer> | undefined
 
+// Whether this browser can sign for a place and stop asking one. One that
+// can't gets no further than its address, and says why.
+async function isAble(): Promise<boolean> {
+  if (!('any' in AbortSignal)) return false
+  return identityOf(newSecret()).then(
+    () => true,
+    () => false,
+  )
+}
+
 function whyNot(error: unknown): string {
   if (
     error instanceof AddressError ||
@@ -65,7 +75,9 @@ function whyNot(error: unknown): string {
     if (error.status >= 500) return 'The place is down. Try again later.'
     return wordsOf(error.reason ?? 'refused')
   }
-  throw error
+  // Nothing foreseen: what it was is in the browser's log, and its name here.
+  console.error(error)
+  return `It failed: ${error instanceof Error ? error.name : 'no reason given'}.`
 }
 
 function typedIn(event: FormEvent<HTMLFormElement>, name: string): string {
@@ -154,9 +166,17 @@ async function join(
 }
 
 function Choosing() {
+  const [isTooOld, setTooOld] = useState(false)
+  useEffect(() => {
+    void isAble().then((able) => setTooOld(!able))
+  }, [])
   const [step, setStep] = useState<Step>({ at: 'address' })
   const { run, isBusy, refusal } = useWork()
   const hasPasskeys = usePasskeys()
+
+  if (isTooOld) {
+    return <p className="problem">This browser is too old for a place.</p>
+  }
 
   if (step.at === 'address') {
     return (

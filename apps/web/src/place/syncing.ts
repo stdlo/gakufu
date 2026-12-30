@@ -282,7 +282,12 @@ function placeWhile(place: Place, goOn: () => Promise<void>): Place {
 function standingOf(error: unknown): Standing {
   if (error instanceof OtherProtocol) return error.isLater ? 'newer' : 'older'
   if (error instanceof PlaceLies) return 'wrong'
-  if (!(error instanceof PlaceError)) throw error
+  if (!(error instanceof PlaceError)) {
+    // Not the place's doing: the browser refused to store something, or the
+    // fault is ours.
+    console.error(error)
+    return 'failed'
+  }
   if (error.status === undefined) return 'waiting'
   // A fault of the place's own is not its refusal.
   if (error.status >= 500) return 'down'

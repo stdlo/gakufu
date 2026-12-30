@@ -18,6 +18,7 @@ const STANDING_WORDS: Record<Standing, string> = {
   wrong: 'The place gave a wrong answer.',
   newer: 'Reload for a newer Gakufu.',
   older: 'The place is too old for this Gakufu.',
+  failed: 'Asking the place failed. Reload the page.',
 }
 
 export function wordsOf(standing: Standing): string {

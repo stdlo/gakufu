@@ -21,6 +21,7 @@ export type Standing =
   | 'wrong'
   | 'newer'
   | 'older'
+  | 'failed'
 
 export const WAITING = 'Waiting for the network.'
 

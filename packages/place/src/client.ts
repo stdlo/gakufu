@@ -102,13 +102,13 @@ async function ask<T>(
   stopped?: AbortSignal,
 ): Promise<T> {
   const limit = AbortSignal.timeout(ANSWER_WITHIN)
-  let response: Response
+  const signal = stopped ? AbortSignal.any([limit, stopped]) : limit
   try {
     stopped?.throwIfAborted()
-    response = await fetch(address, {
+    const response = await fetch(address, {
       ...init,
       redirect: 'error',
-      signal: stopped ? AbortSignal.any([limit, stopped]) : limit,
+      signal,
     })
     // Read here, since the answer's body may stop arriving as well.
     return await read(response)
