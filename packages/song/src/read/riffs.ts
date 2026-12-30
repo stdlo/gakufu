@@ -4,9 +4,11 @@
 import {
   edgeOfTab,
   isStringOfTab,
+  splitSigns,
   withPlainSigns,
 } from '@gakufu/core/chordText'
-import type { TypedLine } from './line.ts'
+import { isKnownChord } from '../chordNames.ts'
+import { isCount, typedLine, type TypedLine } from './line.ts'
 
 export type Piece =
   | { kind: 'line'; line: TypedLine }
@@ -33,6 +35,39 @@ function isString({ text, read }: TypedLine): boolean {
 
 function isDashes({ text }: TypedLine): boolean {
   return /^\s*-{3,}[\s-]*$/.test(withPlainSigns(text))
+}
+
+// Whether a line that reads as chords is note lengths or strokes, as "Q E E"
+// and "D D U" are: they are signs for the hands, one of which is no chord.
+function isLengthsOrStrokes(line: TypedLine): boolean {
+  const signs = line.text.match(/[a-z]\S*/gi) ?? []
+  return (
+    isHandSigns(line) &&
+    signs.some((sign) => !isCount(sign) && !isKnownChord(splitSigns(sign).name))
+  )
+}
+
+// A line of chord names in a riff.
+export type ChordRow = {
+  // Its number among the riff's lines, from 0, and where it starts in the text.
+  index: number
+  from: number
+  line: TypedLine
+}
+
+export function chordRows(riff: string): ChordRow[] {
+  let next = 0
+  return riff.split('\n').flatMap((text, index) => {
+    const from = next
+    next += text.length + 1
+    const line = typedLine(text, index + 1)
+    const isOfChords =
+      line.read.kind === 'chords' &&
+      !isString(line) &&
+      !isDashes(line) &&
+      !isLengthsOrStrokes(line)
+    return isOfChords ? [{ index, from, line }] : []
+  })
 }
 
 // The row of strings that starts at a line, or none. One line alone is a string

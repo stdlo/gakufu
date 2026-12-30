@@ -7,6 +7,7 @@ import {
   renameChord,
   renameChordAt,
   shownName,
+  shownSong,
   SongError,
   songFromFile,
   songText,
@@ -66,11 +67,93 @@ test('a chord new to a moved song moves back with the others', () => {
   assert.deepEqual(chordNames(back), ['G', 'Bb', 'F'])
 })
 
-test('transposing leaves the riffs of tab and says so', () => {
-  const song = paperKites()
-  const { song: moved, told } = transposeSong(song, 2)
-  assert.deepEqual(moved.sections[0], song.sections[0])
+const INTRO = [
+  '[Intro]',
+  'Am    C  |  F   x2',
+  'e|--0---3-|--1--|',
+  'B|--1---1-|--1--|',
+  '   Q   E    Q',
+].join('\n')
+
+function introOf(song: Song): string[] {
+  const [line] = song.sections[0]?.lines ?? []
+  return line?.kind === 'riff' ? line.text.split('\n') : []
+}
+
+test('the chord names over a riff move with the others, each in its column, and its frets stay and are told of', () => {
+  const song = songOf(`${INTRO}\n[Verse]\nAm   F\nla la`)
+  assert.deepEqual(chordNames(song), ['Am', 'C', 'F'])
+  const { song: up, told } = transposeSong(song, 1)
+  assert.deepEqual(introOf(up), [
+    'Bbm   Db |  Gb  x2',
+    ...introOf(song).slice(1),
+  ])
+  assert.deepEqual(chordNames(up), ['Bbm', 'Db', 'Gb'])
   assert.deepEqual(told, RIFF_STAYS)
+  assert.deepEqual(introOf(transposeSong(up, -1).song), introOf(song))
+})
+
+test('names over a riff that stand too close for longer ones push what comes after them no further than they must', () => {
+  const song = songOf('Key: C\n\nC D E   F|G\ne|--0--|\nB|--1--|')
+  assert.equal(introOf(transposeSong(song, 1).song)[0], 'Db Eb F Gb|Ab')
+})
+
+test('note lengths and strokes over a riff are no chords, though they have the same letters', () => {
+  const rows = 'Q  E  E\nD  D  U  D\ne|--0--|\nB|--1--|'
+  const song = songOf(`{sot}\n${rows}\nE -------\n{eot}\n\nG\nla`)
+  assert.deepEqual(chordNames(song), ['G'])
+  assert.deepEqual(introOf(transposeSong(song, 2).song), introOf(song))
+})
+
+test('one chord is made another over a riff too, everywhere or at one place', () => {
+  const song = songOf(`${INTRO}\n[Verse]\nF    F\nla la`)
+  const everywhere = renameChord(song, 'F', 'Fmaj7')
+  assert.equal(introOf(everywhere)[0], 'Am    C  |  Fmaj7 x2')
+  assert.deepEqual(chordNames(everywhere), ['Am', 'C', 'Fmaj7'])
+  const place = { section: 0, line: 0, chord: 1 }
+  const once = renameChordAt(song, place, 'C7')
+  assert.equal(introOf(once)[0], 'Am    C7 |  F   x2')
+  assert.deepEqual(chordNames(once), ['Am', 'C7', 'F'])
+})
+
+test('a name that is no chord’s known here moves by its root, and keeps the rest', () => {
+  const song = songOf(
+    '[Verse]\nam  F  G△7  (em)\nla la la la la\n[am/g]la [g]la [F]la\nG  C7(no3rd)  (dm x2)  D',
+  )
+  const { song: up, told } = transposeSong(song, 2)
+  assert.equal(
+    songText(up),
+    [
+      '[Verse]',
+      'bm  G  A△7  (f#m)',
+      'la la la la la',
+      '[*bm/a]la [*A]la [G]la',
+      'A  D7(no3rd)  (em x2)  E',
+    ].join('\n'),
+  )
+  assert.deepEqual(told, [])
+  assert.deepEqual(transposeSong(up, -2).song.sections, song.sections)
+})
+
+test('what may name a chord and can’t be moved with the others is told of, and words are not', () => {
+  const song = songOf(
+    'G  H7  (hold D)  G+F#  C  D\nla la la\nG  Fine  C  (I am)  D.S.  D\nla la\ndm  am',
+  )
+  const { song: up, told } = transposeSong(song, 2)
+  assert.deepEqual(
+    up.sections.flatMap(({ lines }) =>
+      lines.flatMap((line) =>
+        line.kind === 'words' ? (line.over ?? []).map(({ text }) => text) : [],
+      ),
+    ),
+    ['H7', '(hold D)', 'A+F#', 'Fine', '(I am)', 'D.S.'],
+  )
+  assert.deepEqual(told, [
+    { what: '“H7”, which stays as it is', count: 1 },
+    { what: '“(hold D)”, which stays as it is', count: 1 },
+    { what: '“G+F#”, moved by its first note alone', count: 1 },
+    { what: '“dm  am”, which stays as it is', count: 1 },
+  ])
 })
 
 test('a capo moved for the same sound has other shapes under it, and one moved with its shapes another key', () => {
@@ -96,6 +179,17 @@ test('the chords over a capo are shown as the shapes held or as they sound', () 
   const names = chordNames(song)
   assert.deepEqual(names.map(shownName(song, 'shapes')), ['G', 'D/F#', 'C'])
   assert.deepEqual(names.map(shownName(song, 'sounding')), ['A', 'E/G#', 'D'])
+})
+
+test('a song shown as it sounds has the names over its riffs and those not known as they sound too', () => {
+  const song = songOf(`Capo 2\nKey: B\n\n${INTRO}\n[Verse]\nam  F  C\nla la la`)
+  const shown = shownSong(song, 'sounding')
+  assert.equal(introOf(shown)[0], 'Bm    D  |  G   x2')
+  assert.equal(
+    songText({ sections: shown.sections.slice(1) }),
+    '[Verse]\nbm  G  D\nla la la',
+  )
+  assert.deepEqual(shownSong(song, 'shapes'), song)
 })
 
 test('one chord is made another at every place it stands, and no other chord with it', () => {

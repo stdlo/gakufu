@@ -111,19 +111,3 @@ export type Song = {
 
 // Where a chord stands in a song.
 export type ChordPlace = { section: number; line: number; chord: number }
-
-// The chords of a line, which only words and chords have.
-export function chordsOf(line: Line): PlacedChord[] {
-  return line.kind === 'words' || line.kind === 'chords' ? line.chords : []
-}
-
-// Every chord name of a song once, in the order they come in.
-export function chordNames({ sections }: Song): string[] {
-  return [
-    ...new Set(
-      sections.flatMap(({ lines }) =>
-        lines.flatMap((line) => chordsOf(line).map(({ name }) => name)),
-      ),
-    ),
-  ]
-}

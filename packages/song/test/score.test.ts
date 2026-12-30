@@ -175,6 +175,20 @@ test('a song of riffs alone makes no lead sheet, and one of its riffs a score of
   )
 })
 
+test('the chords over a riff are in the lead sheet, and its tab is told of', () => {
+  const song = songOf(
+    '[Intro]\nAm    C\ne|--0--3--|\nB|--1--1--|\n[Verse]\nG\nla',
+  )
+  const { score, report } = leadSheetFromSong(song, 'lead')
+  assert.deepEqual(
+    [0, 1, 2].map((measure) => writtenAt(score, measure)),
+    [['rest whole Am'], ['rest whole C'], ['rest whole G la']],
+  )
+  assert.deepEqual(whatIn(report.items), [
+    'Riffs of tab, each of which can be made a score of its own',
+  ])
+})
+
 const QUARTER = { base: 'quarter', dots: 0 } as const
 const HALF = { base: 'half', dots: 0 } as const
 

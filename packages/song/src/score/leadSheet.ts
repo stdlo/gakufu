@@ -15,6 +15,7 @@ import {
 } from '@gakufu/core/leadSheet'
 import { TICKS_PER_QUARTER, type ImportReport, type Score } from '@gakufu/core'
 import { chordShapes, chordTones } from '@gakufu/theory'
+import { chordRows } from '../read/riffs.ts'
 import { orSongError } from '../refusals.ts'
 import type { ChordsLine, Line, Section, Song, WordsLine } from '../song.ts'
 import {
@@ -153,7 +154,7 @@ function sheetLines(line: Line, { tell }: Teller): SheetLine[] {
     }
     case 'riff':
       tell('Riffs of tab, each of which can be made a score of its own')
-      return []
+      return chordRows(line.text).map(({ line: row }) => row.read)
     case 'remark':
       tell('Remarks')
       return []

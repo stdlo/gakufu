@@ -11,7 +11,8 @@ import {
   type KeySignature,
 } from '@gakufu/core/chordText'
 import { chordTones } from '@gakufu/theory'
-import { chordNames, type Song } from './song.ts'
+import { chordNames } from './chords.ts'
+import type { Song } from './song.ts'
 
 // How many semitones a song sounds above the names of its chords, which are of
 // the shapes that are held.

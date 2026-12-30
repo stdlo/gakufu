@@ -165,6 +165,31 @@ test('a chord past the last word stands past it, and signs round chords and over
   ])
 })
 
+test('a line of chords most of which are not known is one of chords, and each of those stays over the words', () => {
+  assert.deepEqual(
+    linesOf('am  F  G△7  h7  em\nla la la la la la\n[am]la [C]la'),
+    [
+      {
+        kind: 'words',
+        text: 'la la la la la la',
+        chords: [{ at: 4, name: 'F' }],
+        over: [
+          { at: 0, text: 'am' },
+          { at: 7, text: 'G△7' },
+          { at: 12, text: 'h7' },
+          { at: 16, text: 'em' },
+        ],
+      },
+      {
+        kind: 'words',
+        text: 'la la',
+        chords: [{ at: 3, name: 'C' }],
+        over: [{ at: 0, text: 'am' }],
+      },
+    ],
+  )
+})
+
 test('how often a line or a section is played is read from beside it or from its name', () => {
   const text = [
     'Intro (x2)',

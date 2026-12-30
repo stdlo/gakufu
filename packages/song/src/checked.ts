@@ -14,7 +14,12 @@ import {
   type KeySignature,
   type TimeSignature,
 } from '@gakufu/core/chordText'
-import { chordTyped, isChordName, typedChord } from './chordNames.ts'
+import {
+  chordTyped,
+  isChordName,
+  looksLikeChord,
+  typedChord,
+} from './chordNames.ts'
 import { startsOfCharacters } from './columns.ts'
 import { chordsLine, LONGEST_LINE, typedLine, wordsLine } from './read/line.ts'
 import {
@@ -300,7 +305,7 @@ function unmovedOf(value: unknown): Unmoved {
   return {
     key: keyOf(value.key),
     names: listOf(value.names, MOST.names, 'names from before', (name) =>
-      typeof name === 'string' && isChordName(name)
+      typeof name === 'string' && (isChordName(name) || looksLikeChord(name))
         ? name
         : refuse('a name from before it moved is no chord’s'),
     ),

@@ -5,12 +5,18 @@ import {
   chordsInBracket,
   plainLine,
   readLine,
+  splitSigns,
   typedLines,
   withoutSiteMarks,
   withPlainSigns,
   type SheetLine,
 } from '@gakufu/core/chordText'
-import { chordTyped, isChordName, isKnownChord } from '../chordNames.ts'
+import {
+  chordTyped,
+  isChordName,
+  isKnownChord,
+  mayBeChord,
+} from '../chordNames.ts'
 import { columnsOf, startsOfCharacters } from '../columns.ts'
 import {
   SongError,
@@ -30,8 +36,22 @@ export type TypedLine = {
   read: SheetLine
 }
 
+// A line of more names that are not known than names that are reads as words. It
+// is read as the chords it has, unless something else is among them too.
+function readTyped(text: string): SheetLine {
+  const read = readLine(text, isKnownChord)
+  if (read.kind !== 'words') return read
+  const known = text.replaceAll(/[^\s|]+/g, (typed) => {
+    const { name } = splitSigns(typed)
+    const isOdd = mayBeChord(name) && !isKnownChord(name)
+    return isOdd ? ' '.repeat(typed.length) : typed
+  })
+  const chords = readLine(known, isKnownChord)
+  return chords.kind === 'chords' && chords.chords?.strays === 0 ? chords : read
+}
+
 export function typedLine(text: string, number: number): TypedLine {
-  return { number, text, read: readLine(withPlainSigns(text), isKnownChord) }
+  return { number, text, read: readTyped(withPlainSigns(text)) }
 }
 
 // In characters: longer than any line of a song.
@@ -53,6 +73,11 @@ export function hasWord(text: string): boolean {
 }
 
 const TIMES = /(?<![^\s,–-])\(?(?:[x×] ?(\d{1,2})|(\d{1,2})[x×])\)?$/i
+
+// Whether a word only says how often something is played, as "x2".
+export function isCount(word: string): boolean {
+  return withoutTimes(word).times !== undefined
+}
 
 // A text without the count at its end that says how often it is played, as
 // "x2" or "(3x)".
@@ -111,7 +136,7 @@ type TypedChord = { start: number; end: number } & Omit<PlacedChord, 'at'>
 
 // The chords of a line that has nothing else, or little, each with where it is
 // typed.
-function chordsTyped({ read }: TypedLine): TypedChord[] {
+export function chordsTyped({ read }: TypedLine): TypedChord[] {
   return (read.chords?.marks ?? []).flatMap((mark) => {
     if (mark.kind !== 'chord') return []
     const { column: start, width } = mark
@@ -185,6 +210,12 @@ function chordWritten(bracket: string): Omit<PlacedChord, 'at'>[] {
   return isChordName(chord.name) ? [chord] : []
 }
 
+// Whether a bracket has a chord's name that is not known, as "[am]" or "[H7]".
+export function isOddChord(bracket: string): boolean {
+  const [, name = ''] = /^\[([^\s[\]]+)\]$/.exec(bracket) ?? []
+  return mayBeChord(name)
+}
+
 // The pieces of a text with chords in brackets: a sign that a backslash says is
 // only itself, a bracket, or a run of anything else.
 const PIECES = /\\[\\[\]]|\[(?:\\[\\[\]]|[^\][])*\]|[^\\[]+|[\\[]/g
@@ -212,6 +243,8 @@ export function chordsAmongWords(
       over.push({ at, text: plain(piece.slice(2, -1)).trim() })
     } else if (named.length > 0) {
       chords.push(...named.map((chord) => ({ at, ...chord })))
+    } else if (!escapes && isOddChord(piece)) {
+      over.push({ at, text: piece.slice(1, -1) })
     } else words += plain(piece)
   }
   return { text: words, chords, over }

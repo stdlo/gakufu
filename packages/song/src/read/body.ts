@@ -15,6 +15,7 @@ import {
   chordsOverWords,
   hasWord,
   inlineLine,
+  isOddChord,
   withoutTimes,
   wordsLine,
   type TypedLine,
@@ -57,8 +58,8 @@ function headOf({ text, read }: TypedLine): Head | undefined {
   const rest = read.text.length - read.text.trimStart().length
   const isOfWords =
     after.startsWith(']') &&
-    read.kind === 'words' &&
-    sectionIn(section) === undefined
+    (isOddChord(`[${section}]`) ||
+      (read.kind === 'words' && sectionIn(section) === undefined))
   const head = isOfWords ? undefined : headNamed(section)
   return head && { ...head, rest }
 }

@@ -3,15 +3,8 @@
 import { movedChordName, type KeySignature } from '@gakufu/core/chordText'
 import { isChordName } from './chordNames.ts'
 import { inOctave, keyMoved, keyOf, semitonesAbove } from './key.ts'
-import {
-  chordsOf,
-  SongError,
-  type ChordPlace,
-  type Line,
-  type PlacedChord,
-  type Song,
-  type Unmoved,
-} from './song.ts'
+import { chordsOf, lineWithNames, type NewNames } from './chords.ts'
+import { SongError, type ChordPlace, type Song, type Unmoved } from './song.ts'
 import { createTeller, type Told } from './told.ts'
 
 // The highest fret a capo goes to.
@@ -19,25 +12,22 @@ export const HIGHEST_CAPO = 12
 
 type Changed = { song: Song; told: Told[] }
 
-function withChords(
-  line: Line,
-  change: (chord: PlacedChord, index: number) => PlacedChord,
-): Line {
-  return line.kind === 'words' || line.kind === 'chords'
-    ? { ...line, chords: line.chords.map(change) }
-    : line
-}
-
-function withNames(song: Song, nameFor: (name: string) => string): Song {
+function withNames(song: Song, names: NewNames): Song {
   return {
     ...song,
     sections: song.sections.map((section) => ({
       ...section,
-      lines: section.lines.map((line) =>
-        withChords(line, (chord) => ({ ...chord, name: nameFor(chord.name) })),
-      ),
+      lines: section.lines.map((line) => lineWithNames(line, names)),
     })),
   }
+}
+
+// One way to name every chord, and what only looks like one too.
+function named(
+  nameFor: (name: string) => string,
+  left: NewNames['left'] = () => {},
+): NewNames {
+  return { chord: nameFor, odd: nameFor, left }
 }
 
 // The key the names of the chords are in, which are of the shapes held. That of
@@ -52,11 +42,37 @@ function keyOfNames(song: Song): KeySignature {
 
 function namesIn(song: Song): string[] {
   const names: string[] = []
-  withNames(song, (name) => {
-    names.push(name)
-    return name
-  })
+  withNames(
+    song,
+    named((name) => {
+      names.push(name)
+      return name
+    }),
+  )
   return names
+}
+
+// A name moved to another key. A root or a bass in a small letter stays in one,
+// but for an A alone, since "a" would be taken for the word.
+function movedName(name: string, semitones: number, key: KeySignature): string {
+  const capital = name.replaceAll(/^[a-g]|(?<=\/)[a-g](?=[#b♯♭]?$)/g, (note) =>
+    note.toUpperCase(),
+  )
+  const moved = movedChordName(capital, semitones, key)
+  if (capital === name || moved === 'A') return moved
+  const isSmall = (pattern: RegExp) => pattern.test(name)
+  const withRoot = isSmall(/^[a-g]/)
+    ? moved.slice(0, 1).toLowerCase() + moved.slice(1)
+    : moved
+  return isSmall(/\/[a-g][#b♯♭]?$/)
+    ? withRoot.replace(/(?<=\/)[A-G](?=[#b]?$)/, (note) => note.toLowerCase())
+    : withRoot
+}
+
+// Whether a name has another note in it than its root and its bass, as "G+F#"
+// has, which is not moved with them.
+function hasAnotherNote(name: string): boolean {
+  return /[A-G]/.test(name.slice(1).replace(/\/[A-G](?:##|bb|[#b♯♭])?$/, ''))
 }
 
 // Gives each name of a moved song, from first to last, the one it had before.
@@ -70,7 +86,7 @@ function namesBefore(
   const key = keyOfNames(song)
   const before = new Map<string, string[]>()
   for (const name of names.toReversed()) {
-    const now = namesUp === 0 ? name : movedChordName(name, namesUp, key)
+    const now = namesUp === 0 ? name : movedName(name, namesUp, key)
     const known = before.get(now)
     if (known) known.push(name)
     else before.set(now, [name])
@@ -88,7 +104,7 @@ function moved(
   keyUp: number,
   namesUp: number,
   capo = song.capo,
-): Song {
+): Changed {
   const { unmoved, capo: _, ...others } = song
   const first = unmoved ?? {
     key: keyOf(song),
@@ -107,38 +123,32 @@ function moved(
     ...(capo && { capo }),
     ...((now.keyUp !== 0 || now.namesUp !== 0) && { unmoved: now }),
   }
-  if (now.namesUp === first.namesUp) return placed
+  if (now.namesUp === first.namesUp) return { song: placed, told: [] }
+  const { tell, told } = createTeller()
   const key = keyOfNames(placed)
   const beforeOf = namesBefore(song, first)
-  return withNames(placed, (name) => {
+  const nameFor = (name: string) => {
+    if (hasAnotherNote(name)) tell(`“${name}”, moved by its first note alone`)
     const before = beforeOf(name)
-    if (before === undefined) return movedChordName(name, namesUp, key)
-    return now.namesUp === 0 ? before : movedChordName(before, now.namesUp, key)
-  })
-}
-
-function countRiffs({ sections }: Song): number {
-  return sections
-    .flatMap(({ lines }) => lines)
-    .filter(({ kind }) => kind === 'riff').length
-}
-
-function tellOfRiffs(song: Song): Told[] {
-  const { tell, told } = createTeller()
-  for (let riff = 0; riff < countRiffs(song); riff += 1) {
-    tell('Riffs of tab, whose frets stay as they are')
+    if (before === undefined) return movedName(name, namesUp, key)
+    return now.namesUp === 0 ? before : movedName(before, now.namesUp, key)
   }
-  return told
+  const left = (text: string) => tell(`“${text}”, which stays as it is`)
+  const renamed = withNames(placed, named(nameFor, left))
+  for (const { lines } of song.sections) {
+    for (const { kind } of lines) {
+      if (kind === 'riff') tell('Riffs of tab, whose frets stay as they are')
+    }
+  }
+  return { song: renamed, told }
 }
 
 // The song so many semitones higher, or lower for a number below 0, with
 // another chord held for each of its chords.
 export function transposeSong(song: Song, semitones: number): Changed {
-  if (semitones === 0) return { song, told: [] }
-  return {
-    song: moved(song, semitones, semitones),
-    told: tellOfRiffs(song),
-  }
+  return semitones === 0
+    ? { song, told: [] }
+    : moved(song, semitones, semitones)
 }
 
 // The song with its capo at another fret, or at 0 for none. It keeps either its
@@ -155,12 +165,12 @@ export function withCapo(
   const higher = capo - (song.capo ?? 0)
   if (higher === 0) return { song, told: [] }
   return keep === 'shapes'
-    ? { song: moved(song, higher, 0, capo), told: [] }
-    : { song: moved(song, 0, -higher, capo), told: tellOfRiffs(song) }
+    ? moved(song, higher, 0, capo)
+    : moved(song, 0, -higher, capo)
 }
 
-// The name to show for each chord of a song: that of the shape that is held, as
-// the song has it, or that of the chord which sounds.
+// The name to show for a chord of a song: that of the shape that is held, as the
+// song has it, or that of the chord which sounds.
 export function shownName(
   song: Song,
   shown: 'shapes' | 'sounding',
@@ -168,7 +178,13 @@ export function shownName(
   const above = semitonesAbove(song)
   if (shown === 'shapes' || above === 0) return (name) => name
   const key = keyOf(song)
-  return (name) => movedChordName(name, above, key)
+  return (name) => movedName(name, above, key)
+}
+
+// The song as it is to be shown, with every name over its words and its riffs
+// as `shownName` gives it. Its chords are at the same places as in the song.
+export function shownSong(song: Song, shown: 'shapes' | 'sounding'): Song {
+  return withNames(song, named(shownName(song, shown)))
 }
 
 function checkName(name: string): void {
@@ -181,7 +197,10 @@ function checkName(name: string): void {
 // name, as F/A has to F, is another chord and stays.
 export function renameChord(song: Song, from: string, to: string): Song {
   checkName(to)
-  return withNames(song, (name) => (name === from ? to : name))
+  return withNames(
+    song,
+    named((name) => (name === from ? to : name)),
+  )
 }
 
 // The chord at one place made another.
@@ -191,6 +210,11 @@ export function renameChordAt(song: Song, place: ChordPlace, to: string): Song {
   if (!line || !chordsOf(line)[place.chord]) {
     throw new RangeError('No chord at this place of the song')
   }
+  const names: NewNames = {
+    chord: (name, index) => (index === place.chord ? to : name),
+    odd: (name) => name,
+    left: () => {},
+  }
   return {
     ...song,
     sections: song.sections.map((section, sectionIndex) =>
@@ -198,11 +222,7 @@ export function renameChordAt(song: Song, place: ChordPlace, to: string): Song {
         ? {
             ...section,
             lines: section.lines.map((other, lineIndex) =>
-              lineIndex === place.line
-                ? withChords(other, (chord, index) =>
-                    index === place.chord ? { ...chord, name: to } : chord,
-                  )
-                : other,
+              lineIndex === place.line ? lineWithNames(other, names) : other,
             ),
           }
         : section,
