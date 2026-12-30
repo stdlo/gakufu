@@ -11,6 +11,8 @@ import {
 } from './instrumentChange.ts'
 import { HOME_CLEFS, isEmpty } from './measures.ts'
 import {
+  handOf,
+  partAt,
   type Clef,
   HIGHEST_OCTAVE,
   type ImportedSound,
@@ -24,11 +26,11 @@ import {
 import { CLEF_SOUNDS } from './staff.ts'
 import { moveUnchecked } from './take/unsure.ts'
 
-// Changes the instrument a part is written for. The page reads the same
-// and the notes move to where the new instrument sounds them: a guitar an
-// octave below a plain treble clef, a soprano recorder an octave above.
-// A piano part gains an empty lower staff, and gives up the staff that has
-// nothing written on it, when one has not. A staff keeps its octave lines,
+// Changes the instrument a part is written for. The page reads the same and
+// the notes move to where the new instrument sounds them: a guitar an octave
+// below a plain treble clef, a soprano recorder an octave above. Of a piano
+// part's two staves the one that has nothing written on it is given up, and a
+// part made a piano's has one staff as before. A staff keeps its octave lines,
 // which move what is written under them as before, and a staff that is given
 // up takes its own with it. Undefined for a part that can't be changed whole:
 // one with both staves in use, one in the bass clef, which a recorder or
@@ -63,10 +65,35 @@ export function setInstrument(
     if (!changed || !staff) return
     moveOctaves(staff, octaves, (clef) => (clef === 'bass' ? clef : home))
     giveInstrument(changed, staff, instrument)
-    changed.staves =
-      instrument === 'piano'
-        ? [staff, changed.staves[1] ?? emptyStaffBeside(draft, staff, 'bass')]
-        : [staff]
+    changed.staves = [staff]
+  })
+}
+
+// Gives a piano part one staff or two. The staff it gains is empty, and the
+// other hand's than the one it has. The one it gives up has nothing written on
+// it. Undefined where both staves have, for they can't be made one.
+export function setStaffCount(
+  score: Score,
+  partIndex: number,
+  count: 1 | 2,
+): Score | undefined {
+  const part = partAt(score, partIndex)
+  if (part.instrument !== 'piano') {
+    throw new RangeError(`Part ${partIndex} is not a piano part`)
+  }
+  const [upper, lower] = part.staves
+  if (!upper || part.staves.length === count) return score
+  if (!lower) {
+    const isLeft = handOf(part.staves, 0) === 'left'
+    const added = emptyStaffBeside(score, upper, isLeft ? 'treble' : 'bass')
+    return produce(score, (draft) => {
+      partAt(draft, partIndex).staves = isLeft ? [added, upper] : [upper, added]
+    })
+  }
+  const kept = [upper, lower].filter(({ measures }) => !measures.every(isEmpty))
+  if (kept.length > 1) return undefined
+  return produce(score, (draft) => {
+    partAt(draft, partIndex).staves = [kept[0] ?? upper]
   })
 }
 

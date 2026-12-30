@@ -1767,7 +1767,7 @@ test("a score's menu in the library changes its instrument, and takes the change
   await page.getByRole('menuitem', { name: 'Change to piano' }).click()
   await study.getByText('piano · 8 measures').waitFor()
   const changed = await savedScore(page, 'Study in A minor')
-  assert.equal(changed.parts[0]?.staves.length, 2)
+  assert.equal(changed.parts[0]?.staves.length, 1)
 
   // The change is taken back from the row, strings and frets and all.
   await study.getByRole('status').getByText('Now a piano score.').waitFor()

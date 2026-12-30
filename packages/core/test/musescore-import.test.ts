@@ -127,8 +127,6 @@ test('the report lists every kind of mark that was left out', () => {
     ).report
   assert.deepEqual(lines(importReport('signs')), [
     'dropped 1 from measure 10: Chord diagrams',
-    'changed 1 from measure 0: The part Piano, now a piano part with ' +
-      'an empty lower staff',
     'dropped 1 from measure 2: Falls, scoops, and other slides off a note',
     'changed 3 from measure 3: Notes in 9:4 tuplets, now plain notes',
     'changed 3 from measure 3: Notes whose length disagreed with their value: value kept',
@@ -137,8 +135,6 @@ test('the report lists every kind of mark that was left out', () => {
     'dropped 1 from measure 7: Double, dashed, and other special barlines',
   ])
   assert.deepEqual(lines(importReport('newer-marks')), [
-    'changed 1 from measure 0: The part Piano, now a piano part with ' +
-      'an empty lower staff',
     'dropped 1 from measure 0: Dashed lines',
     'dropped 1 from measure 1: Ties that let a note ring on',
   ])
@@ -201,11 +197,10 @@ test('a part with one staff and a keyboard for its instrument is a piano part', 
   assert.equal(part?.instrument, 'piano')
   assert.deepEqual(
     part.staves.map(({ measures }) => measures[0]?.voices[0]?.events[0]?.notes),
-    [[{ step: 'C', octave: 5, alter: 0, finger: 3 }], []],
+    [[{ step: 'C', octave: 5, alter: 0, finger: 3 }]],
   )
   assert.deepEqual(lines(piano.report), [
-    'changed 1 from measure 0: The part Study, now a piano part with an ' +
-      'empty lower staff',
+    'changed 1 from measure 0: The part Study, now a piano part',
   ])
 
   const flute = importPart('wind.flutes.flute')

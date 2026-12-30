@@ -1,6 +1,7 @@
 // A score as a MusicXML 4.0 document.
 
 import {
+  handOf,
   JUMP_WORDS,
   STANDARD_GUITAR_TUNING,
   unfingered,
@@ -145,7 +146,7 @@ function lineStart({ starts }: MeasureMeta): XmlElement[] {
 // The staves of a measure one after another, voice by voice, going back
 // to the start of the measure before each voice after the first.
 function writeStaves(
-  { instrument }: Part,
+  { instrument, staves: ownStaves }: Part,
   staves: Staff[],
   measure: number,
   lines: VoiceLine[][],
@@ -179,6 +180,7 @@ function writeStaves(
           staff: staffIndex + 1,
           number: staffIndex * MAX_VOICES + voiceIndex + 1,
           instrument,
+          hand: handOf(ownStaves, staffIndex),
           voice: voiceIndex,
           voices,
           isPedalledNext:

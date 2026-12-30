@@ -30,7 +30,6 @@ What established music programs make of the scores in `fixtures/musicxml` and of
 ## Where Gakufu differs on purpose
 
 - An import keeps two voices to a staff and no cue notes, and its report says so. The test lists each note this leaves out.
-- A keyboard part with one staff in its file gets an empty one for the other hand, as in `foster-jeanie`, `joplin-entertainer`, and `piano-range`. The tests leave it out or expect it by name.
 - No note is given three sharps or flats: music21's B triple flat is written as the A flat it sounds like.
 - An imported MIDI file keeps two voices to a staff. Where its notes need three, in `kralik-einleitung`, `quilter-interlude`, and `quilter-prelude`, each keeps its start and pitch but some get another length, which the import's report counts. The test lists each.
 - `brahms-scheiden-und-meiden` is played otherwise: MuseScore holds a tie from a first ending into the second, which is not what is played next.

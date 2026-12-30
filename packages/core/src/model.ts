@@ -376,8 +376,8 @@ export const STANDARD_GUITAR_TUNING = [40, 45, 50, 55, 59, 64]
 
 export type Part = {
   instrument: Instrument
-  // A piano has two staves, the others one. Every staff has one measure
-  // for each of the score's measures.
+  // A piano has two staves, or one where its page has one, and the others
+  // have one. Every staff has one measure for each of the score's measures.
   staves: Staff[]
   // Guitar: the MIDI note of each open string, lowest first.
   tuning?: number[]
@@ -538,16 +538,26 @@ function voiceSide(voice: number): Side {
   return voice === 0 ? 'above' : 'below'
 }
 
-// A voice's place among the staves of a piano, and how many voices its
-// staff's measure has.
-type HandPlace = { staff: number; voice: number; voices: number }
+export type Hand = 'right' | 'left'
+
+// The hand a staff of a piano is for: the lower of two staves is the left
+// hand's, and of one alone the clef it starts in says it.
+export function handOf(staves: Staff[], staff: number): Hand {
+  const isLeft =
+    staves.length > 1 ? staff > 0 : staves[0]?.measures[0]?.clef === 'bass'
+  return isLeft ? 'left' : 'right'
+}
+
+// Whose hand a voice of a piano's staff is, and how many voices the staff's
+// measure has.
+type HandPlace = { hand: Hand; voice: number; voices: number }
 
 // Where a piano's hand has its finger numbers printed. A staff's one voice
-// is a hand: the upper staff's numbers stand over it and the lower staff's
+// is a hand: the right hand's numbers stand over it and the left hand's
 // under it. Two voices on a staff keep to their own sides.
 export function handSide(place: HandPlace): Side {
   if (place.voices > 1) return voiceSide(place.voice)
-  return place.staff === 0 ? 'above' : 'below'
+  return place.hand === 'right' ? 'above' : 'below'
 }
 
 // Where a piano note's finger is printed: on its hand's side, unless the

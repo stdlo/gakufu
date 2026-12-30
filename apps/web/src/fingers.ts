@@ -5,6 +5,7 @@
 
 import {
   eventAt,
+  handOf,
   handSide,
   nextEvent,
   partAt,
@@ -16,6 +17,7 @@ import {
   voicesIn,
   type EventRef,
   type Finger,
+  type Hand,
   type Instrument,
   type PluckingFinger,
   type Score,
@@ -73,12 +75,21 @@ function isOtherSideAsked({ mode }: Editor): boolean {
   return mode.name === 'fingers' && mode.otherSide
 }
 
+function handAt({ score }: Editor, { part, staff }: EventRef): Hand {
+  return handOf(partAt(score, part).staves, staff)
+}
+
+// The side of the staff the numbers of a piano's note are printed on unless
+// they say otherwise.
+function ownSide(editor: Editor, at: EventRef): Side {
+  const voices = voicesIn(staffMeasureAt(editor.score, at))
+  return handSide({ hand: handAt(editor, at), voice: at.voice, voices })
+}
+
 // The side of the staff the next number of a piano's note is printed on:
 // its hand's own, or the other one when that was asked for.
 export function sideAt(editor: Editor, at: EventRef): Side {
-  const { staff, voice } = at
-  const voices = voicesIn(staffMeasureAt(editor.score, at))
-  const own = handSide({ staff, voice, voices })
+  const own = ownSide(editor, at)
   return isOtherSideAsked(editor) ? OTHER_SIDE[own] : own
 }
 
@@ -90,9 +101,7 @@ export function numbersNearer(
   editor: Editor,
   { at, note }: FingerPlace,
 ): number {
-  const { staff, voice } = at
-  const voices = voicesIn(staffMeasureAt(editor.score, at))
-  const own = handSide({ staff, voice, voices })
+  const own = ownSide(editor, at)
   const side = sideAt(editor, at)
   const { notes } = eventAt(editor.score, at)
   const numbered = notes
@@ -215,6 +224,5 @@ export function fingersDetail(editor: Editor): string {
     // for.
     return chord ? `0 to 4 · p i m a${chord}` : '0 to 4 left · p i m a right'
   }
-  const hand = at.staff === 0 ? 'right hand' : 'left hand'
-  return `${hand}, ${sideAt(editor, at)}${chord}`
+  return `${handAt(editor, at)} hand, ${sideAt(editor, at)}${chord}`
 }

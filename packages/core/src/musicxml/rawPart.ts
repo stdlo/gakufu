@@ -120,7 +120,7 @@ export type PartReader = RawPart & {
   length: ScoreLength
   instrument: Instrument
   // Undefined for an empty staff the file has not.
-  staffNumbers: (number | undefined)[]
+  staffNumbers: number[]
   // The tablature staves, which are not kept as staves of their own.
   tabStaffNumbers: number[]
   writtenKeys: KeySignature[]

@@ -2,7 +2,6 @@
 // which of its staves are kept, and how far its notes sound from where
 // they are written.
 
-import { HOME_CLEFS } from '../measures.ts'
 import {
   STANDARD_GUITAR_TUNING,
   type Clef,
@@ -17,7 +16,7 @@ import {
   type Interval,
 } from '../pitch.ts'
 import { checkStaffCount, checkTransposition } from './limits.ts'
-import { readClef, readKey, readPitch } from './readValues.ts'
+import { readKey, readPitch } from './readValues.ts'
 import type { Reporter } from './report.ts'
 import {
   childNumber,
@@ -48,9 +47,8 @@ const ONE_LINE_NAME =
 export type PartSetup = {
   // The part with its staves still to be filled.
   part: Part
-  // The numbers in the file of the staves that are kept, top first, and
-  // undefined for an empty one the file has not.
-  staffNumbers: (number | undefined)[]
+  // The numbers in the file of the staves that are kept, top first.
+  staffNumbers: number[]
   // The clef each of those staves has until the file gives one.
   startClefs: Clef[]
   // Those of its tablature staves, when it is a guitar part with a staff of
@@ -71,6 +69,10 @@ function isGuitarProgram(program: XmlElement): boolean {
 function isPianoProgram(program: XmlElement): boolean {
   const number = toNumber(program.text)
   return number !== undefined && number >= 1 && number <= 8
+}
+
+function isForDrums(clefs: XmlElement[]): boolean {
+  return clefs.some((clef) => childText(clef, 'sign') === 'percussion')
 }
 
 // Whether a part says it is a keyboard's: by its names, the part's own
@@ -95,21 +97,30 @@ function saysKeyboard(
   // Drums have programs of their own, the first of which is no piano.
   return (
     names.every((name) => name.trim() === '') &&
-    clefs.every((clef) => childText(clef, 'sign') !== 'percussion') &&
+    !isForDrums(clefs) &&
     descendants(description, 'midi-program').some(isPianoProgram)
   )
 }
 
-// The clef a part starts in, when it gives one before its first note.
-function startingClef(part: XmlElement): Clef | undefined {
-  const [first] = childrenNamed(part, 'measure')
-  const children = first?.children ?? []
-  const note = children.findIndex(({ name }) => name === 'note')
-  const clef = children
-    .slice(0, note === -1 ? undefined : note)
-    .flatMap((element) => childrenNamed(element, 'clef'))
-    .at(-1)
-  return clef && readClef(clef, 0).clef
+// What the programs that read a page call a part of one staff they found no
+// name for.
+const NO_NAME = /^\s*(voice)?\s*$/i
+
+// Whether a part that no one gave a name has what a hand on a keyboard plays,
+// and a voice or a recorder does not: chords, or finger numbers. What is sung
+// has words.
+function isPlayedByAHand(
+  part: XmlElement,
+  names: string[],
+  clefs: XmlElement[],
+): boolean {
+  const has = (name: string) => descendants(part, name).length > 0
+  return (
+    names.every((name) => NO_NAME.test(name)) &&
+    !isForDrums(clefs) &&
+    (has('chord') || has('fingering')) &&
+    !has('lyric')
+  )
 }
 
 // Tab lines are counted from the bottom, where the lowest string is.
@@ -189,23 +200,17 @@ export function setUpPart(
     tuning !== undefined ||
     names.some((name) => INSTRUMENT_NAMES.guitar.test(name)) ||
     programs.some(isGuitarProgram)
-  let instrument: Instrument = isGuitar ? 'guitar' : 'recorder'
-  // A piano has two staves. Of one that has a single staff in the file, the
-  // clef says which hand's it is, and the other is empty.
-  const isOneHand =
-    !isGuitar &&
-    staffNumbers.length === 1 &&
-    saysKeyboard(names, description, clefs)
-  const isLeftHand = isOneHand && startingClef(part) === 'bass'
-  if (staffNumbers.length === MAX_STAVES || isOneHand) instrument = 'piano'
+  let instrument: Instrument = 'recorder'
+  if (staffNumbers.length === MAX_STAVES) instrument = 'piano'
+  else if (isGuitar) instrument = 'guitar'
+  else if (
+    saysKeyboard(names, description, clefs) ||
+    isPlayedByAHand(part, names, clefs)
+  ) {
+    instrument = 'piano'
+  }
   const shownName = partName.replace(/\s+/g, ' ') || 'without a name'
-  if (isOneHand) {
-    const empty = isLeftHand ? 'upper' : 'lower'
-    reporter.changed(
-      `The part ${shownName}, now a piano part with an empty ${empty} staff`,
-      0,
-    )
-  } else if (!INSTRUMENT_NAMES[instrument].test(partName)) {
+  if (!INSTRUMENT_NAMES[instrument].test(partName)) {
     reporter.changed(`The part ${shownName}, now a ${instrument} part`, 0)
   }
 
@@ -222,14 +227,8 @@ export function setUpPart(
 
   const setup: PartSetup = {
     part: { instrument, staves: [] },
-    ...(isOneHand
-      ? {
-          staffNumbers: isLeftHand
-            ? [undefined, ...staffNumbers]
-            : [...staffNumbers, undefined],
-          startClefs: HOME_CLEFS.piano,
-        }
-      : { staffNumbers, startClefs: staffNumbers.map(() => 'treble') }),
+    staffNumbers,
+    startClefs: staffNumbers.map(() => 'treble'),
     tabStaffNumbers:
       instrument === 'guitar' && !isOnlyTab ? [...tabStaves] : [],
     transposition: isOctaveUnsaid ? OCTAVE_DOWN : AS_WRITTEN,

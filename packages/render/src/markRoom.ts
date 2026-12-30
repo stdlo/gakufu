@@ -19,6 +19,7 @@ import {
   type Alter,
   type Clef,
   type Event,
+  type Hand,
   type Instrument,
   type MeasureMeta,
   type OrnamentKind,
@@ -68,11 +69,11 @@ const HEAD_REACH = 0.5
 // How far a rest shifted for a second voice reaches out of the staff.
 const SHIFTED_REST = 1.5
 
-// A note's or rest's place among the staves and voices, which decides the
-// sides of its marks.
+// Whose hand and voice a note or rest is in, which decides the sides of its
+// marks. The hand is a piano's.
 export type MarkPlace = {
   instrument: Instrument
-  staff: number
+  hand: Hand
   voice: number
   voices: number
 }
@@ -365,7 +366,7 @@ function voiceReach(
 export function marksReach(
   measures: StaffMeasure[],
   metas: MeasureMeta[],
-  place: Pick<MarkPlace, 'instrument' | 'staff'>,
+  place: Pick<MarkPlace, 'instrument' | 'hand'>,
   signed?: ReadonlySet<Event>,
 ): Record<Side, number> {
   const voices = Array.from({ length: MAX_VOICES }, (_, voice) =>
@@ -382,7 +383,7 @@ export function marksReach(
 export function curvesReach(
   measures: StaffMeasure[],
   metas: MeasureMeta[],
-  place: Pick<MarkPlace, 'instrument' | 'staff'>,
+  place: Pick<MarkPlace, 'instrument' | 'hand'>,
   signed?: ReadonlySet<Event>,
 ): Record<Side, number> {
   const voices = Array.from({ length: MAX_VOICES }, (_, voice) =>
@@ -411,7 +412,7 @@ const ROOM_BY_NOTES = 2
 export function legatosReach(
   measures: StaffMeasure[],
   metas: MeasureMeta[],
-  place: Pick<MarkPlace, 'instrument' | 'staff'>,
+  place: Pick<MarkPlace, 'instrument' | 'hand'>,
 ): Record<Side, number> {
   const spans = Array.from({ length: MAX_VOICES }, (_, voice) =>
     legatoSpans(eventsOf(measures, metas, { ...place, voice }).events),
@@ -455,7 +456,7 @@ function tupletReach(
 export function tupletsReach(
   measures: StaffMeasure[],
   metas: MeasureMeta[],
-  place: Pick<MarkPlace, 'instrument' | 'staff'>,
+  place: Pick<MarkPlace, 'instrument' | 'hand'>,
   signed?: ReadonlySet<Event>,
 ): Record<Side, number> {
   const reach = { above: 0, below: 0 }

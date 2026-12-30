@@ -5,6 +5,7 @@
 // after its last.
 
 import {
+  handOf,
   lineStarts,
   measureNumbers,
   octaveLinesKey,
@@ -57,6 +58,7 @@ function inputsIn(score: Score, index: number): unknown[] {
   for (const part of score.parts) {
     inputs.push(
       part.instrument,
+      handOf(part.staves, 0),
       part.showTab,
       part.tuning,
       part.capo,

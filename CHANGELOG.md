@@ -163,6 +163,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- A piano piece printed on one staff opens on one staff, with its fingerings, where it became a recorder part. A part is a piano’s when its name or its instrument is a keyboard’s, when it has no name and a piano’s MIDI program, or when it has no name but has chords or finger numbers and no words, as an exercise read from a PDF does.
 - A pasted tab keeps its hammer-ons (`5h7`), pull-offs (`7p5`), slides (`5/7`, `/7`, `7\`), and bends (`7b9`, `7b9r7`): the fret a bend goes to was a note of its own before.
 - A chord sheet’s syllable that is longer than a score keeps is told of in what the import changed, as MusicXML’s is, where it was cut without a word.
 - A title or a composer’s name longer than 1,000 characters is refused where it is typed, and cut by an import, which says so: a score with one saved a copy and shared a link that could not be opened.
@@ -196,7 +197,6 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - The original pages go to the selected measure at once, with no sliding.
 - The report of an import lists what was left out and what was changed, and says how often and where only when there is somewhere to look.
 - A pasted chord sheet no longer plays the list of chords under "Chords:" or sings the words inside a ChordPro tab, reads a key such as "A (shapes G)", and keeps a verse without chords that stands before a tab.
-- A piano part with one staff in a MusicXML or MuseScore file, such as a right hand's exercise, opens as a piano part with its fingerings and an empty staff for the other hand, where it became a recorder part. A part is a piano's when its name or its instrument is a keyboard's, or when it has no name and a piano's MIDI program.
 - A score is printed in the same lines from a phone as from a wide screen, as wide as the paper, and the app says when the browser did not print.
 - A script downloaded from "Import PDF" in the installed app is the script: the app's offline copy used to answer the download with its own page.
 - "Export PDF" in a score's menu in the library, through the browser's print window.

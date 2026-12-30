@@ -12,7 +12,6 @@ import {
   exportMidi,
   importMidi,
   importMusicXml,
-  isEmpty,
   midiNumber,
   performScore,
   readMxl,
@@ -96,15 +95,10 @@ function quarters(ticks: number): string {
   return divisor === 1 ? String(ticks / a) : `${ticks / a}/${divisor}`
 }
 
-// Every note of each staff's measures: "START LENGTH PITCH MIDI". The empty
-// staff that a piano part gains when the file has only one is not the file's.
-function notesRead({ score, report }: ReturnType<typeof read>): string[][][] {
-  const hasGained = report.items.some(({ what }) =>
-    /now a piano part with an empty (upper|lower) staff$/.test(what),
-  )
+// Every note of each staff's measures: "START LENGTH PITCH MIDI".
+function notesRead({ score }: ReturnType<typeof read>): string[][][] {
   return score.parts
     .flatMap(({ staves }) => staves)
-    .filter(({ measures }) => !hasGained || !measures.every(isEmpty))
     .map(({ measures }) =>
       measures.map(({ voices }) =>
         voices.flatMap((voice) => {

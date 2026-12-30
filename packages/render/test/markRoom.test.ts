@@ -19,7 +19,7 @@ const COMMON_TIME: MeasureMeta = {
 
 const RIGHT_HAND: MarkPlace = {
   instrument: 'piano',
-  staff: 0,
+  hand: 'right',
   voice: 0,
   voices: 1,
 }
@@ -42,7 +42,7 @@ test("a chord's numbers go from the note outward so they read lowest at the bott
   }
   assert.deepEqual(texts(chord, 'above'), ['1', '3', '5', 'fermata'])
   assert.deepEqual(texts(chord, 'below'), [])
-  const leftHand = { ...RIGHT_HAND, staff: 1 }
+  const leftHand: MarkPlace = { ...RIGHT_HAND, hand: 'left' }
   assert.deepEqual(texts(chord, 'below', leftHand), ['5', '3', '1'])
   assert.deepEqual(texts(chord, 'above', leftHand), ['fermata'])
 })
@@ -60,7 +60,7 @@ test('an ornament is over its note on either staff, outside the fingers, with it
     { kind: 'ornamentSign', alter: -1 },
     { kind: 'fermata' },
   ])
-  const leftHand = { ...RIGHT_HAND, staff: 1 }
+  const leftHand: MarkPlace = { ...RIGHT_HAND, hand: 'left' }
   assert.deepEqual(marksOn(trilled, 'above', leftHand), [
     { kind: 'ornament', ornament: 'trill' },
     { kind: 'ornamentSign', alter: -1 },
@@ -101,7 +101,10 @@ test("a guitar's fretting finger stands beside its head, and only its plucking f
 
 function reach(events: Event[]) {
   const measures: StaffMeasure[] = [{ clef: 'treble', voices: [{ events }] }]
-  return marksReach(measures, [COMMON_TIME], { instrument: 'piano', staff: 0 })
+  return marksReach(measures, [COMMON_TIME], {
+    instrument: 'piano',
+    hand: 'right',
+  })
 }
 
 test('a staff with no marks is given no room for them, and each mark adds its own', () => {
@@ -171,7 +174,7 @@ test("a second voice's tuplet has the room for its bracket under the staff", () 
   assert.deepEqual(
     marksReach([{ clef: 'treble', voices }], [COMMON_TIME], {
       instrument: 'piano',
-      staff: 0,
+      hand: 'right',
     }),
     { above: 0, below: 3.7 },
   )
