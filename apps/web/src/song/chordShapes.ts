@@ -35,13 +35,18 @@ export type ChordShown = { midis: number[] } & (
   | { on: 'piano'; pitches: Pitch[] }
 )
 
+// The most strings that shapes are looked for on. The search takes several
+// times as long for each string more, and a file or a link may have twelve.
+const MOST_STRINGS = 6
+
 function onGuitar(song: Song, name: string): ChordShown | undefined {
   const { capo = 0, tuning = STANDARD_GUITAR_TUNING, shapes } = song
   const guitar: Guitar = { tuning, capo }
   const chord = parseChord(name)
-  const voicings = chord
-    ? guitarVoicings(soundingChord(chord, guitar), guitar)
-    : []
+  const voicings =
+    chord && tuning.length <= MOST_STRINGS
+      ? guitarVoicings(soundingChord(chord, guitar), guitar)
+      : []
   // A shape for as many strings as the song's instrument has not is another
   // instrument's, as a ukulele's is on a guitar.
   const given = shapes?.find(

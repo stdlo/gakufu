@@ -383,6 +383,52 @@ test('a shape for four strings that a sheet gives is not shown as a guitar’s',
   assert.deepEqual(errors, [])
 })
 
+test('a song for twelve strings opens with every chord and no shape looked for', async () => {
+  const { page, errors } = await openApp()
+  const song = {
+    id: '',
+    schemaVersion: 1,
+    title: 'Small Hours',
+    tuning: [28, 33, 38, 43, 47, 52, 40, 45, 50, 55, 59, 64],
+    sections: [
+      {
+        lines: [
+          { kind: 'words', text: 'la la', chords: [{ at: 0, name: 'C' }] },
+        ],
+      },
+    ],
+  }
+  await openFile(
+    page,
+    'Small Hours.gakufu',
+    Buffer.from(JSON.stringify({ format: 'gakufu-song', song })),
+  )
+  await sheet(page).waitFor()
+  assert.deepEqual(await chords(page), ['C'])
+  assert.deepEqual(await shapes(page), [])
+  await button(sheet(page), 'C').click()
+  await page
+    .getByRole('dialog', { name: 'Chord' })
+    .getByText('No shape is known for it.')
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a song of very many chords has the shapes of the first fifty at its top, and every chord over its words', async () => {
+  const { page, errors } = await openApp()
+  const names = ['', 'm', '7', 'm7', 'maj7', 'sus4', 'dim', 'aug'].flatMap(
+    (kind) => ['C', 'D', 'E', 'F', 'G', 'A', 'B'].map((root) => root + kind),
+  )
+  assert.equal(names.length, 56)
+  const lines = names.map((name) => `[${name}]la`)
+  await paste(page, ['Small Hours', '', '[Verse]', ...lines].join('\n'))
+  assert.deepEqual(await chords(page), names)
+  assert.deepEqual(await shapes(page), names.slice(0, 50))
+  await button(sheet(page).locator('section'), 'Baug').click()
+  await page.getByRole('dialog', { name: 'Chord' }).getByRole('img').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('a song moves by half steps and by a capo from the sheet, the typed line, and the command list, and each change is undone and done again', async () => {
   const { page, errors } = await openApp()
   await paste(page)
