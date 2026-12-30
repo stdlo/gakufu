@@ -3,7 +3,6 @@
 
 import {
   HIGHEST_OCTAVE,
-  instrumentRange,
   intervalForSemitones,
   isEmpty,
   linesOfScore,
@@ -11,6 +10,7 @@ import {
   measureMetaAt,
   midiNumber,
   partAt,
+  pitchFromMidi,
   takeLine,
   transposeKey,
   transposeScoreBy,
@@ -19,9 +19,10 @@ import {
   type Instrument,
   type KeySignature,
   type Line,
-  type Range,
+  type Part,
   type Score,
 } from '@gakufu/core'
+import { chordOutOfRange } from './instrument.ts'
 import { nameOfKey } from './musicKeys.ts'
 
 export type Choice = {
@@ -134,58 +135,76 @@ function nameOfOctaves(octaves: number): string {
   return count === 1 ? `Octave ${direction}` : `${count} octaves ${direction}`
 }
 
-// How far a line is moved: by octaves, and to another key by semitones.
-type Move = { octaves: number; semitones: number }
+// How far a line is moved, by octaves and to another key by semitones, how
+// far that is in all, and how many of its notes are out of range there.
+type Move = {
+  octaves: number
+  semitones: number
+  distance: number
+  outOfRange: number
+}
 
-// Where a line that has each of these notes so many times can be moved to,
-// the best first: to the octave that leaves the fewest of them out of range,
-// not at all when that is another, and to the simplest other key that suits
-// it better than the octave.
-function movesFor(
-  notes: Map<number, number>,
-  range: Range,
-  key: KeySignature,
-): Move[] {
-  const outOfRange = (semitones: number) =>
-    [...notes].reduce((sum, [midi, count]) => {
-      const moved = midi + semitones
-      const isPlayed = range.lowest <= moved && moved <= range.highest
-      return isPlayed ? sum : sum + count
-    }, 0)
-  const isWritable = (semitones: number) =>
-    [...notes.keys()].every(
-      (midi) =>
-        LOWEST_WRITTEN <= midi + semitones &&
-        midi + semitones <= HIGHEST_WRITTEN,
+// A chord of a line by the numbers of its notes, and how often it is there.
+type Chord = { midis: number[]; count: number }
+
+function chordsIn(events: Event[]): Chord[] {
+  const chords = new Map<string, Chord>()
+  for (const { notes } of events) {
+    const midis = notes.map(midiNumber)
+    const chord = chords.get(midis.join()) ?? { midis, count: 0 }
+    chord.count += 1
+    chords.set(midis.join(), chord)
+  }
+  return [...chords.values()]
+}
+
+// Where a line of these chords can be moved to for its part, the best first:
+// to the octave that leaves the fewest notes out of range, not at all when
+// that is another, and to the simplest other key that suits it better than
+// the octave.
+function movesFor(chords: Chord[], part: Part, key: KeySignature): Move[] {
+  const moveBy = (octaves: number, semitones: number): Move[] => {
+    const distance = 12 * octaves + semitones
+    const isWritable = chords.every(({ midis }) =>
+      midis.every(
+        (midi) =>
+          LOWEST_WRITTEN <= midi + distance &&
+          midi + distance <= HIGHEST_WRITTEN,
+      ),
     )
-  const [octaves = 0] = OCTAVES.filter((by) => isWritable(12 * by)).toSorted(
-    (a, b) => outOfRange(12 * a) - outOfRange(12 * b),
-  )
+    if (!isWritable) return []
+    const outOfRange = chords.reduce((sum, { midis, count }) => {
+      const moved = midis.map((midi) => pitchFromMidi(midi + distance, key))
+      return sum + count * chordOutOfRange(moved, part)
+    }, 0)
+    return [{ octaves, semitones, distance, outOfRange }]
+  }
+  const inOctaves = OCTAVES.flatMap((octaves) => moveBy(octaves, 0))
+  const [octave] = inOctaves.toSorted((a, b) => a.outOfRange - b.outOfRange)
+  if (!octave) throw new RangeError('The line fits a score in no octave')
   // Another key is worth its new fingerings only where it leaves fewer notes
   // out than the octave does, or as few from nearer by.
-  const isBetter = (semitones: number) => {
-    const more = outOfRange(semitones) - outOfRange(12 * octaves)
-    const isNearer = Math.abs(semitones) < Math.abs(12 * octaves)
-    return more < 0 || (more === 0 && isNearer)
-  }
-  const [other] = OCTAVES.flatMap((by) =>
-    TO_OTHER_KEYS.map((semitones) => ({
-      move: { octaves: by, semitones },
-      total: 12 * by + semitones,
-      signs: Math.abs(keyMoved(key, semitones).fifths),
-    })),
+  const isBetter = ({ distance, outOfRange }: Move) =>
+    outOfRange < octave.outOfRange ||
+    (outOfRange === octave.outOfRange &&
+      Math.abs(distance) < Math.abs(octave.distance))
+  const signs = ({ semitones }: Move) =>
+    Math.abs(keyMoved(key, semitones).fifths)
+  const [other] = OCTAVES.flatMap((octaves) =>
+    TO_OTHER_KEYS.flatMap((semitones) => moveBy(octaves, semitones)),
   )
-    .filter(({ total }) => isWritable(total) && isBetter(total))
+    .filter(isBetter)
     .toSorted(
       (a, b) =>
-        outOfRange(a.total) - outOfRange(b.total) ||
-        a.signs - b.signs ||
-        Math.abs(a.total) - Math.abs(b.total),
+        a.outOfRange - b.outOfRange ||
+        signs(a) - signs(b) ||
+        Math.abs(a.distance) - Math.abs(b.distance),
     )
+  const asWritten = inOctaves.filter(({ octaves }) => octaves === 0)
   return [
-    { octaves, semitones: 0 },
-    ...(octaves !== 0 && isWritable(0) ? [{ octaves: 0, semitones: 0 }] : []),
-    ...(other ? [other.move] : []),
+    octave,
+    ...(octave.octaves === 0 ? [] : asWritten),
+    ...(other ? [other] : []),
   ]
 }
 
@@ -206,15 +225,10 @@ export function pitchesFor(score: Score, choice: Choice): Pitched[] {
   if (partAt(score, line.part).instrument === instrument) {
     return [{ name: nameOfOctaves(0), score: asWritten }]
   }
-  const notes = new Map<number, number>()
-  for (const event of eventsIn(asWritten, { part: 0, staff: 0 })) {
-    for (const midi of event.notes.map(midiNumber)) {
-      notes.set(midi, (notes.get(midi) ?? 0) + 1)
-    }
-  }
+  const chords = chordsIn(eventsIn(asWritten, { part: 0, staff: 0 }))
   const { key } = measureMetaAt(score, 0)
-  const range = instrumentRange(partAt(asWritten, 0))
-  return movesFor(notes, range, key).map(({ octaves, semitones }) =>
+  const moves = movesFor(chords, partAt(asWritten, 0), key)
+  return moves.map(({ octaves, semitones }) =>
     semitones === 0
       ? { name: nameOfOctaves(octaves), score: inOctave(octaves) }
       : {

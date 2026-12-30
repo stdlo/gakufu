@@ -97,6 +97,24 @@ test('a left hand in the bass clef goes to a guitar at the pitch it sounds, wher
   )
 })
 
+test('a guitar is offered first the octave where each chord has its strings, and counts by them', () => {
+  // As written, E2 with G2 and F2 with A2, both notes of the first are on the
+  // sixth string alone.
+  const close = writeEvents(
+    quarters([]),
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [
+      [note('E', 3), note('G', 3)],
+      [note('F', 3), note('A', 3)],
+    ].map((notes) => ({ duration: { base: 'half', dots: 0 }, notes })),
+  ).score
+  assert.deepEqual(ways(close, RIGHT, 'guitar'), [
+    ['Octave up', 0],
+    ['As written', 1],
+    ['In F major', 0],
+  ])
+})
+
 test('a line a little too low is offered in a nearer key than the octave that fits', () => {
   // The right hand of “Ode to Joy” goes down to one G3.
   assert.deepEqual(ways(odeToJoy(), RIGHT, 'recorder'), [
