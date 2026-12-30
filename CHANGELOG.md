@@ -226,6 +226,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
+- While a passage repeats, the shape, the keys, and the fingering marked as next at its last measure are those of its first, where they were those of the measure after it.
 - A piano part has one staff or two: “Piano staves” under “Layout” in “This score”, or `staves 1` and `staves 2`, takes away the staff with nothing on it or adds an empty one, and a recorder’s or a guitar’s part changed to a piano’s keeps its one staff.
 - Notes struck together, in one voice or in two, that say no string of their own are where one hand can hold them, lowest on the neck, in the tablature and in the fingering panel alike, where each was on its lowest free fret however far apart; where no hand can hold them the panel says “Not one shape”.
 - A note hammered on, pulled off, or slid to is in the shape of the hand it is reached from, the two notes of a tremolo between them are in one shape or one position, and the filled mark on the neck or the keys stays through a trill and a glissando.

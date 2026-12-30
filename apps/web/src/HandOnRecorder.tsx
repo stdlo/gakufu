@@ -16,7 +16,7 @@ import {
 } from '@gakufu/theory'
 import { RecorderFingering } from './chords/RecorderFingering.tsx'
 import { eventAtTick } from './editor.ts'
-import type { Looking } from './hands.ts'
+import { isPast, timeOf, type Looking } from './hands.ts'
 import { HandSection } from './HandSection.tsx'
 
 type Shown = { name: string; fingering: Fingering }
@@ -36,19 +36,33 @@ function fingered(
   )
 }
 
-// The first note after an event that is another than its own.
+// The events that are played after one: up to the end of a passage that is
+// played round and round, and then all of the passage once more.
+function* playedAfter(
+  { score, round }: Looking,
+  at: EventRef,
+): Generator<EventRef> {
+  const goesOn = (ref: EventRef | undefined): ref is EventRef =>
+    ref !== undefined && !(round && isPast(round, timeOf(score, ref)))
+  let ref = nextEvent(score, at)
+  for (; goesOn(ref); ref = nextEvent(score, ref)) yield ref
+  if (!round) return
+  const start = { ...at, measure: round.first, tick: round.from }
+  ref = eventAtTick(score, start)
+  for (; goesOn(ref); ref = nextEvent(score, ref)) yield ref
+}
+
+// The first note played after an event that is another than its own.
 function nextOther(
-  score: Score,
+  looking: Looking,
   at: EventRef,
 ): { at: EventRef; note: Note } | undefined {
-  const [now] = eventAt(score, at).notes
-  let ref = nextEvent(score, at)
-  while (ref) {
-    const [note] = eventAt(score, ref).notes
+  const [now] = eventAt(looking.score, at).notes
+  for (const ref of playedAfter(looking, at)) {
+    const [note] = eventAt(looking.score, ref).notes
     if (note && (!now || midiNumber(note) !== midiNumber(now))) {
       return { at: ref, note }
     }
-    ref = nextEvent(score, ref)
   }
   return undefined
 }
@@ -63,7 +77,7 @@ export function HandOnRecorder(props: { looking: Looking; part: number }) {
   const at = eventAtTick(score, { part, staff: 0, voice: 0, ...from })
   if (!at) return null
   const [now] = eventAt(score, at).notes
-  const next = nextOther(score, at)
+  const next = nextOther(looking, at)
   if (!now) return null
   const present = fingered(score, recorder, at, now)
   const following = next && fingered(score, recorder, next.at, next.note)

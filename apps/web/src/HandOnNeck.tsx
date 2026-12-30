@@ -1,10 +1,15 @@
-import { setChordSymbol, type StaffTime, type TabPosition } from '@gakufu/core'
+import {
+  setChordSymbol,
+  type Score,
+  type StaffTime,
+  type TabPosition,
+} from '@gakufu/core'
 import { guitarHands, staffMoments, type Guitar } from '@gakufu/theory'
-import { useMemo } from 'react'
+import { useCallback } from 'react'
 import { ShapeStrip } from './chords/ShapeStrip.tsx'
 import { apply } from './editor.ts'
 import { Fretboard } from './Fretboard.tsx'
-import { handAt, measuresAround, type Looking } from './hands.ts'
+import { handAt, measuresAround, useHands, type Looking } from './hands.ts'
 import { select } from './selection.ts'
 import { update } from './store.ts'
 
@@ -21,19 +26,14 @@ export function HandOnNeck(props: {
   onPick: ((place: TabPosition) => void) | undefined
 }) {
   const { looking, part, staff, guitar, positions, onPick } = props
-  const { score, from, to } = looking
+  const { from, to } = looking
   const around = measuresAround(from.measure)
-  const hands = useMemo(() => {
-    // One measure more, for where the hand goes from the last shape.
-    const moments = staffMoments(
-      score,
-      { part, staff },
-      around.from,
-      around.to + 1,
-    )
-    return guitarHands(moments, guitar)
-  }, [score, part, staff, guitar, around.from, around.to])
-  const present = handAt(hands, from)
+  const shapesIn = useCallback(
+    (score: Score, first: number, end: number) =>
+      guitarHands(staffMoments(score, { part, staff }, first, end), guitar),
+    [part, staff, guitar],
+  )
+  const { hands, present, next } = useHands(looking, shapesIn)
   // Notes of several shapes selected together are shown as they are, and no
   // one shape with them.
   const isOne = present === handAt(hands, to)
@@ -43,6 +43,7 @@ export function HandOnNeck(props: {
       <ShapeStrip
         hands={hands.filter(isShownHere)}
         present={present}
+        next={next}
         strings={guitar.tuning.length}
         onGo={({ at }) => update((editor) => select(editor, at))}
         onWrite={
@@ -58,7 +59,7 @@ export function HandOnNeck(props: {
         capo={guitar.capo}
         positions={positions}
         hand={isOne ? hands[present]?.places : undefined}
-        next={isOne ? hands[present + 1]?.places : undefined}
+        next={isOne ? next?.places : undefined}
         onPick={onPick}
       />
       {onPick && <p>Press a string at a fret to put the note there.</p>}

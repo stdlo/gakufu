@@ -25,7 +25,7 @@ import { HandOnNeck } from './HandOnNeck.tsx'
 import { HandOnRecorder } from './HandOnRecorder.tsx'
 import { HandSection } from './HandSection.tsx'
 import { timeOf, type Looking } from './hands.ts'
-import { audition, type NoteGroup } from './playback.ts'
+import { audition, usePlaying, type NoteGroup } from './playback.ts'
 import { useLastHeard, useSounding } from './sounding.ts'
 import { update, useEditor } from './store.ts'
 
@@ -159,16 +159,18 @@ export function SidePanel() {
   // The shapes of the hand are worked out and drawn a moment after everything
   // else, so that they hold back neither a key nor the notes shown.
   const heard = useLastHeard(sounding)
+  const passage = useEditor((editor) => editor.passage)
+  const round = usePlaying() ? passage : undefined
   const now = useMemo((): Looking => {
     // A measure can be deleted while it sounds.
     if (heard && heard.measure < score.measures.length) {
-      return { score, from: heard, to: heard }
+      return { score, from: heard, to: heard, round }
     }
     const [from = cursor, ...others] = sounding
       ? []
       : groups.map(({ time }) => time)
-    return { score, from, to: others.at(-1) ?? from }
-  }, [score, groups, sounding, heard, cursor])
+    return { score, from, to: others.at(-1) ?? from, round }
+  }, [score, groups, sounding, heard, cursor, round])
   const looking = useDeferredValue(now)
 
   function pick(place: TabPosition) {

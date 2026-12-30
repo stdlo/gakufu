@@ -192,7 +192,7 @@ test('while the score plays the shapes go on with the music', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('while a passage repeats the shapes go round with it', async () => {
+test('while a passage repeats the shapes go round with it, and after its last the first is next', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Study in A minor')
   await page.keyboard.press('m')
@@ -204,7 +204,8 @@ test('while a passage repeats the shapes go round with it', async () => {
   await shape(1)
   await shape(2)
   await page.getByText('Repeating.').waitFor()
-  await playsThrough(page, 2, G)
+  await playsThrough(page, 1, C)
+  await playsThrough(page, 2, AM)
   assert.deepEqual(errors, [])
 })
 
@@ -375,6 +376,22 @@ test('a recorder’s fingering is beside the next one, with the holes that chang
   // From B to D the thumb and the first finger lift, and the second goes down.
   assert.equal(await fingerings.first().locator('.change').count(), 0)
   assert.equal(await fingerings.last().locator('.change').count(), 3)
+  assert.deepEqual(errors, [])
+})
+
+test('while a passage repeats, a recorder’s last note has the passage’s first beside it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Jingle Bells')
+  await page.keyboard.press('p')
+  // Measure 8 is A and D, and the one after it begins with B.
+  for (let measure = 1; measure < 8; measure += 1) {
+    await page.keyboard.press(']')
+  }
+  for (const key of ['m', '%']) await page.keyboard.press(key)
+  await page
+    .locator('.now-and-next:has([aria-current] :text-is("D6")) .next')
+    .getByText('A5', { exact: true })
+    .waitFor()
   assert.deepEqual(errors, [])
 })
 

@@ -7,6 +7,8 @@ type Props = {
   hands: GuitarHand[]
   // Which of them the hand holds now.
   present: number
+  // The one it goes to next, which may be another measures' and not here.
+  next: GuitarHand | undefined
   // How many strings the guitar has.
   strings: number
   onGo: (hand: GuitarHand) => void
@@ -19,15 +21,15 @@ type Props = {
 // or while editing on a button that writes it. Notes that no hand can hold
 // together say so in place of a name.
 export function ShapeStrip(props: Props) {
-  const { hands, present, strings, onGo, onWrite } = props
+  const { hands, present, next, strings, onGo, onWrite } = props
   // The present shape is slid into sight with the next, once it is out of it.
   const strip = useRef<HTMLOListElement>(null)
   useEffect(() => {
     const box = strip.current
     const now = box?.children[present]
     if (!box || !(now instanceof HTMLElement)) return
-    const next = now.nextElementSibling
-    const last = next instanceof HTMLElement ? next : now
+    const after = now.nextElementSibling
+    const last = after instanceof HTMLElement ? after : now
     const isInSight =
       now.offsetLeft >= box.scrollLeft &&
       last.offsetLeft + last.offsetWidth <= box.scrollLeft + box.clientWidth
@@ -40,12 +42,13 @@ export function ShapeStrip(props: Props) {
         const places = chord?.places ?? hand.places
         const name = chord?.name
         const isNoShape = isBeyondHand && !chord
+        const isNext = next?.measure === hand.measure && next.tick === hand.tick
         const unwritten = chord?.isWritten === false ? chord.name : undefined
         return (
           <li
             key={[at.measure, at.voice, at.event].join()}
             aria-current={index === present ? 'true' : undefined}
-            className={index === present + 1 ? 'next' : undefined}
+            className={isNext ? 'next' : undefined}
           >
             <button
               className="play"
