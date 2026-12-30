@@ -999,6 +999,7 @@ test('the licences, opened from Options, name every package in the app with the 
     'Copyright (c) 2013–2025 Denis Pushkarev (zloirock.ru)',
     'PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2',
     'Copyright (c) Microsoft Corporation',
+    'The Foxit fonts, which PDF.js draws letters with',
     'Author: Alexander Holm',
     '"ClassicalGuitar-multisampled" by quartertone',
     'SAMPLES RELEASED UNDER [CC-BY 3.0]',

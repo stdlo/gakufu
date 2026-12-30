@@ -6,9 +6,14 @@ import {
   GlobalWorkerOptions,
   InvalidPDFException,
   PasswordException,
+  type PDFDocumentProxy,
 } from 'pdfjs-dist/legacy/build/pdf.mjs'
+// What else of pdf.js a document is opened and looked through with.
+export { OPS, PDFDataRangeTransport } from 'pdfjs-dist/legacy/build/pdf.mjs'
+export type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api.js'
 import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?worker'
-import { PDFJS } from './files.ts'
+import { PDFJS, PDFJS_FONTS } from './files.ts'
 import type { Word } from './words.ts'
 
 // What homr itself draws a PDF at, in dots an inch. A PDF's own unit is
@@ -82,14 +87,28 @@ export function faultOf(error: unknown): 'locked' | 'damaged' | undefined {
   return error instanceof InvalidPDFException ? 'damaged' : undefined
 }
 
-// Opens a PDF. `base` is the address of the app's `reader/`.
-export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
+// Opens a PDF for whoever draws its pages on canvases of their own. It is
+// given whole, or as what fetches each part of it when it is needed. `base`
+// is the address of the app's `reader/`.
+export function openDocument(
+  source: Pick<
+    DocumentInitParameters,
+    | 'data'
+    | 'range'
+    | 'rangeChunkSize'
+    | 'disableAutoFetch'
+    | 'disableStream'
+    | 'useWorkerFetch'
+  >,
+  base: string,
+): Promise<PDFDocumentProxy> {
   // pdf.js takes the file apart in a worker of its own, which ends when
   // this one does.
   GlobalWorkerOptions.workerPort ??= new PdfWorker()
-  const pdf = await getDocument({
-    data: file,
+  return getDocument({
+    ...source,
     wasmUrl: base + PDFJS,
+    standardFontDataUrl: base + PDFJS_FONTS,
     CanvasFactory: Canvases,
     FilterFactory: NoFilters,
     // Letters are drawn from their outlines: a worker has no document to
@@ -103,6 +122,11 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
     // The names of the fonts, by which the fonts of music are told.
     fontExtraProperties: true,
   }).promise
+}
+
+// Opens a PDF. `base` is the address of the app's `reader/`.
+export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
+  const pdf = await openDocument({ data: file }, base)
   return {
     pages: pdf.numPages,
     async draw(number) {
