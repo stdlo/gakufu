@@ -81,8 +81,26 @@ function soundingKeyOf(
   return keyMoved(key, above)
 }
 
-// Reads what a text says beyond what is already known of its song. The shapes
-// it gives come before those of its page.
+// The song in some pieces of a text, beyond what is already known of it. The
+// shapes they give come before those of its page.
+function songOf(
+  pieces: Piece[],
+  id: string,
+  facts: Facts,
+  page: Pick<Song, 'strums' | 'shapes'>,
+  teller: Teller,
+): Song {
+  const sections = sectionsOf(withoutFacts(pieces, facts, teller), teller)
+  for (const shape of page.shapes ?? []) addShape(facts.shapes, shape)
+  const { strums } = page
+  const song = checkedSong(
+    { title: '', ...facts, strums, key: undefined, sections },
+    id,
+  )
+  const key = soundingKeyOf(facts, song, teller)
+  return { ...song, ...(key && { key }) }
+}
+
 function songIn(
   text: string,
   id: string,
@@ -93,26 +111,16 @@ function songIn(
     throw new SongError('No text here. Paste words with chords over them.')
   }
   const teller = createTeller()
-  const pieces = withoutFacts(piecesOf(linesOfText(text)), facts, teller)
-  const sections = sectionsOf(pieces, teller)
-  for (const shape of page.shapes ?? []) addShape(facts.shapes, shape)
-  const { strums } = page
-  const song = checkedSong(
-    { title: '', ...facts, strums, key: undefined, sections },
-    id,
-  )
+  const song = songOf(piecesOf(linesOfText(text)), id, facts, page, teller)
   const isPlayed =
     chordNames(song).length > 0 ||
-    sections.some(({ lines: those }) =>
-      those.some(({ kind }) => kind === 'riff'),
-    )
+    song.sections.some(({ lines }) => lines.some(({ kind }) => kind === 'riff'))
   if (!isPlayed) {
     throw new SongError(
       'No chord names and no tab lines, so this is no song sheet.',
     )
   }
-  const key = soundingKeyOf(facts, song, teller)
-  return { song: { ...song, ...(key && { key }) }, told: teller.told }
+  return { song, told: teller.told }
 }
 
 // The song in a text, and what of the text it has in another way or not at
@@ -122,6 +130,20 @@ export function readSong(
   id: string,
 ): { song: Song; told: Told[] } {
   return orSongError(() => songIn(text, id, { shapes: [] }))
+}
+
+// A song that has no lines yet with those of its first text, and with what that
+// says of the whole song where the song does not say it, as a sheet's text does.
+export function songBegun(
+  song: Song,
+  text: string,
+): { song: Song; told: Told[] } {
+  const { shapes = [], strums, key } = song
+  const teller = createTeller()
+  const pieces = withListsAside(withRiffs(linesOfText(text)))
+  const facts = { ...song, shapes: [...shapes] }
+  const begun = songOf(pieces, song.id, facts, { strums }, teller)
+  return { song: { ...begun, ...(key && { key }) }, told: teller.told }
 }
 
 // A sheet to make a song of, and what is known of it besides its text. A capo of
