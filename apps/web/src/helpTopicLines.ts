@@ -112,7 +112,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'An Apple Pencil writes on a page as soon as it touches it. A finger still turns the page.',
     'The tools come with the first line and go by themselves. “Eraser” takes away whole lines, for a finger too.',
     '“Write”, or W, lets a finger or the mouse write, until “Done”.',
-    'Marks are saved as they are written, and the page is never changed.',
+    'Marks are saved as they are written. “Marks”, in “This score”, hides them, and the page is never changed.',
     'They are on the page of the book, so each piece cut from it, and a duplicate, has the same ones.',
     'A book opens cut into the pieces found in it. “Keep” makes each one you tick a score, in a list for the book.',
     'A press between two lines cuts. A handle moves a cut, “Join” takes it away, and “End” ends a piece sooner.',

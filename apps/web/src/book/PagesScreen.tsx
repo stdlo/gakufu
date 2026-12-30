@@ -155,6 +155,7 @@ export function PagesScreen(props: {
   const isOther = isHeld || isAsked
   const writing = usePagesWriting({
     piece,
+    onPiece: setPiece,
     element: sheet,
     size,
     screens,
@@ -372,6 +373,10 @@ export function PagesScreen(props: {
           book={book}
           parts={parts}
           inSight={screen}
+          isWrittenOn={parts.some(
+            ({ page }) =>
+              writing.strokes.get(book.pages[page]?.number ?? 0)?.length,
+          )}
           onPiece={setPiece}
           onGo={(part) => goTo(part === 0 ? START : { part, from: 0 })}
           onAsItWas={showAsItWas}

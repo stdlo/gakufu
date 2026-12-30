@@ -92,11 +92,11 @@ export async function changeBook(
   return changed
 }
 
-// Changes what a score that is pages is called, and resolves with it as it is
-// stored then.
-export async function rename(
+// Changes what a score that is pages is called, or whether it shows what is
+// written on them, and resolves with it as it is stored then.
+export async function changePiece(
   id: string,
-  named: Partial<Pick<PagesPiece, 'title' | 'composer'>>,
+  how: Partial<Pick<PagesPiece, 'title' | 'composer' | 'hidesMarks'>>,
 ): Promise<StoredPiece | undefined> {
   let changed: StoredPiece | undefined
   await change([...PIECE], (transaction) => {
@@ -105,7 +105,7 @@ export async function rename(
       .get(id)
     read.onsuccess = () => {
       if (!read.result || read.result.deleted !== undefined) return
-      const piece = { ...read.result.piece, ...named }
+      const piece = { ...read.result.piece, ...how }
       changed = storedPiece(piece, read.result.pages)
       putRecord(transaction, changed)
     }
@@ -219,6 +219,8 @@ export async function keepPieces(id: string, cutting: Cutting): Promise<void> {
         const given = textThatFits('title', titleIn(name, names[index] ?? ''))
         const ofPiece = parts[index] ?? []
         const piece: PagesPiece = {
+          // What else was set for the score stays.
+          ...record?.piece,
           id: score,
           title: titleKept(given, typed, record?.piece),
           composer: record?.piece.composer ?? whole?.composer ?? '',

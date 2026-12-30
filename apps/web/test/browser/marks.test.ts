@@ -383,7 +383,7 @@ test(
 )
 
 test(
-  'each piece cut from a page shows what is written on its part of it, and a cut that is moved, a piece that is dropped and kept again, and a copy lose none',
+  'each piece cut from a page shows what is written on its part of it, and a cut that is moved, a piece that is dropped and kept again, a copy, and hiding the marks lose none',
   PENCIL,
   async () => {
     const { page, errors } = await openApp()
@@ -432,6 +432,13 @@ test(
     await keep(2)
     assert.equal(await seenOn(/^Studies, No. 1/), 2)
 
+    await (await openMenu(page)).getByLabel('Marks').tap()
+    await haveLines(page, 0)
+    await page.keyboard.press('Escape')
+    const isHidden = async () => {
+      await inSight(page).locator('canvas[data-drawn]').first().waitFor()
+      assert.equal(await lines(page).count(), 0)
+    }
     const first = page.getByRole('checkbox', {
       name: 'Keep No. 1',
       exact: true,
@@ -448,12 +455,20 @@ test(
     await cutAgain()
     await first.check()
     await keep(2)
-    assert.equal(await seenOn(/^Studies, No. 1/), 2)
+    await openRow(page, /^Studies, No. 1/)
+    await isHidden()
 
     const menu = await openMenu(page)
     await menu.getByRole('button', { name: 'Duplicate' }).tap()
     await page.waitForFunction(() => document.title.startsWith('Copy of'))
+    await isHidden()
+    await (await openMenu(page)).getByLabel('Marks').tap()
     await haveLines(page, 2)
+    // Hidden on the one alone, until it is written on.
+    await openRow(page, /^Studies, No. 1/)
+    await isHidden()
+    await pencil.write([300, 300], [320, 300])
+    await haveLines(page, 3)
     assert.deepEqual(errors, [])
   },
 )

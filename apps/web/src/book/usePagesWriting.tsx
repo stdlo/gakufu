@@ -1,6 +1,7 @@
 import { strokesOn, type PagesPiece } from '@gakufu/pages'
 import { useMemo, useState, type RefObject } from 'react'
 import type { useScoreDress } from '../settings.ts'
+import { changePiece } from './changeBooks.ts'
 import { MarksOver } from './MarksOver.tsx'
 import { withRoom, type Shown } from './showPages.ts'
 import { useMarks } from './useMarks.ts'
@@ -17,6 +18,7 @@ const NEAR_AN_EDGE = 0.3
 // screens that are drawn, and the tools it is done with.
 export function usePagesWriting(props: {
   piece: PagesPiece
+  onPiece: (piece: PagesPiece) => void
   // The element the pages are on, and its size.
   element: RefObject<HTMLElement | null>
   size: { width: number; height: number }
@@ -63,6 +65,11 @@ export function usePagesWriting(props: {
   const sheets = drawn.find(({ index }) => index === now)?.sheets ?? []
   const inSight = [...new Set(sheets.map(({ page }) => page.number))]
 
+  async function showMarks() {
+    const stored = await changePiece(piece.id, { hidesMarks: false })
+    if (stored) props.onPiece(stored.piece)
+  }
+
   const writing = useWriting({
     element,
     sheets,
@@ -75,6 +82,8 @@ export function usePagesWriting(props: {
     onBegin(isPen, down) {
       setOutside(false)
       tools.hold()
+      // What is written is always seen, with what was written before.
+      if (piece.hidesMarks) showMarks().catch(props.onFailed)
       // The hand that holds the pencil would write too.
       if (isPen && tools.isByHand) tools.writeByHand(false)
       const share = sight
@@ -113,7 +122,9 @@ export function usePagesWriting(props: {
         <MarksOver
           key={sheet.key}
           sheet={sheet}
-          strokes={strokesOn(marks.writing, sheet.page.number)}
+          strokes={
+            piece.hidesMarks ? [] : strokesOn(marks.writing, sheet.page.number)
+          }
           erased={writing.erased}
           shade={sheet.isAsItWas ? 'light' : shade}
           {...(index === now && {
@@ -167,5 +178,6 @@ export function usePagesWriting(props: {
     },
     open: marks.open,
     strokesNow: marks.strokesNow,
+    strokes: marks.writing.strokes,
   }
 }
