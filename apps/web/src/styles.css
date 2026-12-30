@@ -247,7 +247,7 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 .detail,
 .popover-body legend,
 .field > span,
-#changelog h4 {
+#changelog .kind {
   font-family: var(--small-font);
   text-transform: var(--small-case);
   letter-spacing: var(--small-spacing);

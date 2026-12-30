@@ -211,9 +211,14 @@
   display: none;
 }
 
-/* What changed: under each kind of thing, a line a change. The kind's name
-   stays in sight while its lines scroll. */
-#changelog h4 {
+/* What changed: a line over each release, and under each kind of thing, a
+   line a change. The kind's name stays in sight while its lines scroll. */
+#changelog .release {
+  padding-top: var(--space-12);
+  border-top: var(--line) solid var(--edge);
+}
+
+#changelog .kind {
   position: sticky;
   top: 0;
   margin: 0;
@@ -456,7 +461,8 @@ kbd {
 
 /* Help: each thing that is done, and under it in small print its key,
    where its button stands, and its typed word. */
-.popover-body h3 {
+.popover-body h3,
+#changelog .day {
   margin: 0;
   font-size: 1rem;
 }

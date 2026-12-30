@@ -99,7 +99,7 @@ const HISTORY: Changelog = {
 }
 const dayOf = (at: number) => `Day ${Math.floor(at / 100)}`
 const NOT_COMMITTED = {
-  heading: 'Unreleased',
+  heading: undefined,
   kinds: [{ name: 'Playing', changes: [{ text: 'Not committed.' }] }],
 }
 const ALL_BY_DAY = [
@@ -126,7 +126,67 @@ const ALL_BY_DAY = [
 ]
 
 test('the changes are listed by day, the newest first, after those with no date', () => {
-  assert.deepEqual(sortedByDay(HISTORY, dayOf), ALL_BY_DAY)
+  assert.deepEqual(sortedByDay(HISTORY, dayOf), [{ sections: ALL_BY_DAY }])
+})
+
+test('each release has its own days under its name, below what no release has yet, and a day has each kind once', () => {
+  const change = (text: string, broughtBy: number) => ({ text, broughtBy })
+  const releases = [
+    {
+      name: 'Unreleased',
+      kinds: [
+        { name: 'Playing', changes: [change('After it, the same day.', 2)] },
+      ],
+    },
+    {
+      name: '1.0.0',
+      kinds: [
+        { name: 'Playing', changes: [change('Before it.', 1)] },
+        { name: 'On a phone', changes: [change('Larger buttons.', 1)] },
+        { name: 'Playing', changes: [change('Before it too.', 1)] },
+        { name: 'Playing', changes: [change('The day before.', 0)] },
+      ],
+    },
+  ]
+  const bringers = [
+    { name: 'first00', at: 100, after: [] },
+    { name: 'second0', at: 200, after: [0] },
+    { name: 'third00', at: 250, after: [1] },
+  ]
+  assert.deepEqual(sortedByDay({ releases, bringers }, dayOf), [
+    {
+      sections: [
+        {
+          heading: 'Day 2',
+          kinds: [
+            {
+              name: 'Playing',
+              changes: [change('After it, the same day.', 2)],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      release: '1.0.0',
+      sections: [
+        {
+          heading: 'Day 2',
+          kinds: [
+            {
+              name: 'Playing',
+              changes: [change('Before it.', 1), change('Before it too.', 1)],
+            },
+            { name: 'On a phone', changes: [change('Larger buttons.', 1)] },
+          ],
+        },
+        {
+          heading: 'Day 1',
+          kinds: [{ name: 'Playing', changes: [change('The day before.', 0)] }],
+        },
+      ],
+    },
+  ])
 })
 
 test('what came since a build is first, with a change made before it on a branch it did not have', () => {
@@ -134,20 +194,31 @@ test('what came since a build is first, with a change made before it on a branch
     sortedByDay(HISTORY, dayOf, { heading: 'New', lastChange: 'second0' }),
     [
       {
-        heading: 'New',
-        kinds: [
+        sections: [
           {
-            name: 'On a phone',
-            changes: [{ text: 'On the branch.', broughtBy: 1 }],
+            heading: 'New',
+            kinds: [
+              {
+                name: 'On a phone',
+                changes: [{ text: 'On the branch.', broughtBy: 1 }],
+              },
+            ],
           },
         ],
       },
-      NOT_COMMITTED,
-      ALL_BY_DAY[1],
       {
-        heading: 'Day 1',
-        kinds: [
-          { name: 'Playing', changes: [{ text: 'At first.', broughtBy: 0 }] },
+        sections: [
+          NOT_COMMITTED,
+          ALL_BY_DAY[1],
+          {
+            heading: 'Day 1',
+            kinds: [
+              {
+                name: 'Playing',
+                changes: [{ text: 'At first.', broughtBy: 0 }],
+              },
+            ],
+          },
         ],
       },
     ],
@@ -157,17 +228,16 @@ test('what came since a build is first, with a change made before it on a branch
 test('nothing is called new since a build that the history does not have', () => {
   assert.deepEqual(
     sortedByDay(HISTORY, dayOf, { heading: 'New', lastChange: 'unknown' }),
-    ALL_BY_DAY,
+    [{ sections: ALL_BY_DAY }],
   )
 })
 
-test('changes with no history are under the headings of the file', () => {
+test('changes with no history are under their kinds, and under the name of their release', () => {
   const kinds = [{ name: 'Playing', changes: [{ text: 'One.' }] }]
-  assert.deepEqual(
-    sortedByDay(
-      { releases: [{ name: 'Unreleased', kinds }], bringers: [] },
-      dayOf,
-    ),
-    [{ heading: 'Unreleased', kinds }],
-  )
+  const releases = ['Unreleased', '1.0.0'].map((name) => ({ name, kinds }))
+  const sections = [{ heading: undefined, kinds }]
+  assert.deepEqual(sortedByDay({ releases, bringers: [] }, dayOf), [
+    { sections },
+    { release: '1.0.0', sections },
+  ])
 })

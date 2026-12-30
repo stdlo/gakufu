@@ -19,8 +19,17 @@ export type Bringer = { name: string; at: number; after: number[] }
 // The list as the build writes it for the app.
 export type Changelog = { releases: Release[]; bringers: Bringer[] }
 
-// Changes under a heading of the list that is shown.
-export type Section = { heading: string; kinds: Kind[] }
+// The changes of one day, or of another heading of the list that is shown.
+// Those with no date have no heading.
+export type Section = { heading?: string; kinds: Kind[] }
+
+// The sections of one release, or of none: what is new, and what no release
+// has yet.
+export type Part = { release?: string; sections: Section[] }
+
+// What the file calls the changes that no release has yet. A person is not
+// told so: they have the build in front of them.
+const UNRELEASED = 'Unreleased'
 
 // Reads the file: a `## ` line names a release, a `### ` line a kind of
 // change, and a `- ` line is one change. A change before any kind is under
@@ -63,45 +72,67 @@ function commitsHad(
   return had
 }
 
-// The kinds with only those of their changes that are asked for, and none
-// without a change.
-function only(kinds: Kind[], isAskedFor: (change: Change) => boolean): Kind[] {
-  return kinds
-    .map(({ name, changes }) => ({ name, changes: changes.filter(isAskedFor) }))
-    .filter(({ changes }) => changes.length > 0)
+// The changes that are asked for by their kinds, each kind once however often
+// it is given, and none without a change.
+function byKind(
+  kinds: Kind[],
+  isAskedFor: (change: Change) => boolean,
+): Kind[] {
+  const changesOf = new Map<string, Change[]>()
+  for (const { name, changes } of kinds) {
+    const asked = changes.filter(isAskedFor)
+    if (asked.length === 0) continue
+    changesOf.set(name, [...(changesOf.get(name) ?? []), ...asked])
+  }
+  return [...changesOf].map(([name, changes]) => ({ name, changes }))
 }
 
 // Sorts the changes for the page: first what came after an earlier build,
-// when one is given that the history knows, then what has no date, as the
-// file has it, and then the rest by day, the newest first. `dayOf` names the
-// day of a time in seconds.
+// when one is given that the history knows, whatever release it is in, and
+// then the rest by release, as the file has them. In each, what has no date
+// is first, and then every day, the newest first. `dayOf` names the day of a
+// time in seconds.
 export function sortedByDay(
   { releases, bringers }: Changelog,
   dayOf: (at: number) => string,
   since?: { heading: string; lastChange: string },
-): Section[] {
+): Part[] {
   const had = since && commitsHad(bringers, since.lastChange)
   const isNew = ({ broughtBy }: Change) =>
     had !== undefined && broughtBy !== undefined && !had.has(broughtBy)
-  const kinds = releases.flatMap((release) => release.kinds)
+  const news: Section = {
+    heading: since?.heading,
+    kinds: byKind(
+      releases.flatMap(({ kinds }) => kinds),
+      isNew,
+    ),
+  }
+
+  const dayBroughtBy = bringers.map(({ at }) => dayOf(at))
   const days = new Set(
     bringers
       .toSorted((one, other) => other.at - one.at)
       .map(({ at }) => dayOf(at)),
   )
-  const isOf = (day: string, change: Change) => {
-    const bringer = bringers[change.broughtBy ?? -1]
-    return bringer !== undefined && dayOf(bringer.at) === day
-  }
-  return [
-    { heading: since?.heading ?? '', kinds: only(kinds, isNew) },
-    ...releases.map((release) => ({
-      heading: release.name,
-      kinds: only(release.kinds, ({ broughtBy }) => broughtBy === undefined),
-    })),
-    ...[...days].map((day) => ({
+  const daysOf = (kinds: Kind[]): Section[] =>
+    [undefined, ...days].map((day) => ({
       heading: day,
-      kinds: only(kinds, (change) => !isNew(change) && isOf(day, change)),
+      kinds: byKind(
+        kinds,
+        (change) =>
+          !isNew(change) && dayBroughtBy[change.broughtBy ?? -1] === day,
+      ),
+    }))
+  return [
+    { sections: [news] },
+    ...releases.map(({ name, kinds }) => ({
+      ...(name !== UNRELEASED && { release: name }),
+      sections: daysOf(kinds),
     })),
-  ].filter((section) => section.kinds.length > 0)
+  ]
+    .map((part) => ({
+      ...part,
+      sections: part.sections.filter(({ kinds }) => kinds.length > 0),
+    }))
+    .filter(({ sections }) => sections.length > 0)
 }

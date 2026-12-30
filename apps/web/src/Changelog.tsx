@@ -3,7 +3,11 @@ import { Fragment, useEffect, useState } from 'react'
 // opened.
 import address from 'virtual:changelog'
 import { BUILD_NAME, dayAndTimeOf, dayOf } from './buildName.ts'
-import { sortedByDay, type Changelog as List } from './changelog.ts'
+import {
+  sortedByDay,
+  type Changelog as List,
+  type Section,
+} from './changelog.ts'
 import { newSince, seen } from './news.ts'
 import { Popover } from './Popover.tsx'
 import { useUpdate } from './UpdateNotice.tsx'
@@ -39,6 +43,31 @@ function Words(props: { text: string }) {
     )
 }
 
+// Some changes under their heading, by the kind of thing. A day of a release
+// is a step under the release's own heading.
+function Changed(props: Section & { isInRelease: boolean }) {
+  const [Heading, KindHeading] = props.isInRelease
+    ? (['h4', 'h5'] as const)
+    : (['h3', 'h4'] as const)
+  return (
+    <section>
+      {props.heading && <Heading className="day">{props.heading}</Heading>}
+      {props.kinds.map((kind) => (
+        <Fragment key={kind.name}>
+          {kind.name && <KindHeading className="kind">{kind.name}</KindHeading>}
+          <ul>
+            {kind.changes.map(({ text }) => (
+              <li key={text}>
+                <Words text={text} />
+              </li>
+            ))}
+          </ul>
+        </Fragment>
+      ))}
+    </section>
+  )
+}
+
 // What the changes since an earlier build are headed with: its day, and its
 // time too where it is of the same day as this one.
 function headingSince(at: number): string {
@@ -49,7 +78,7 @@ function headingSince(at: number): string {
 
 // Which build is running, the reload that shows a newer one when one is
 // ready, and what changed: first what is new since the build that ran here
-// before, and then the rest by day, each by the kind of thing.
+// before, and then the rest by day, the days of each release under its name.
 function Changes(props: { isOpen: boolean }) {
   const [list, setList] = useState<List>()
   const [problem, setProblem] = useState<string>()
@@ -89,22 +118,17 @@ function Changes(props: { isOpen: boolean }) {
         </p>
       )}
       {list &&
-        sortedByDay(list, dayOf, since).map((section) => (
-          <section key={section.heading}>
-            <h3>{section.heading}</h3>
-            {section.kinds.map((kind, index) => (
-              <Fragment key={index}>
-                {kind.name && <h4>{kind.name}</h4>}
-                <ul>
-                  {kind.changes.map(({ text }) => (
-                    <li key={text}>
-                      <Words text={text} />
-                    </li>
-                  ))}
-                </ul>
-              </Fragment>
+        sortedByDay(list, dayOf, since).map(({ release, sections }, index) => (
+          <Fragment key={index}>
+            {release && <h3 className="release">{release}</h3>}
+            {sections.map((section) => (
+              <Changed
+                key={section.heading ?? ''}
+                {...section}
+                isInRelease={release !== undefined}
+              />
             ))}
-          </section>
+          </Fragment>
         ))}
     </>
   )

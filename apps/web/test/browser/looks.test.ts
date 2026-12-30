@@ -1502,6 +1502,33 @@ test('what is new since the build before is marked until the list is opened, whi
   assert.equal(await page.locator('.news').count(), 0)
 })
 
+test('the days of a release stand a step under its name, below those of what no release has yet', async () => {
+  const { page, errors } = await openApp()
+  const list: Changelog = {
+    releases: ['Unreleased', '1.0.0'].map((name, broughtBy) => ({
+      name,
+      kinds: [{ name: 'Playing', changes: [{ text: 'One.', broughtBy }] }],
+    })),
+    bringers: [
+      { name: 'after00', at: Date.UTC(2020, 5, 20, 12) / 1000, after: [1] },
+      { name: 'before0', at: Date.UTC(2020, 5, 10, 12) / 1000, after: [] },
+    ],
+  }
+  await page.route('**/later/changelog/*', (route) =>
+    route.fulfill({ json: list }),
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('button', { name: 'Pressing dev' }).click()
+  const changes = page.getByRole('dialog', { name: 'What changed' })
+  await changes.getByRole('listitem').first().waitFor()
+  const headings = (level: number) =>
+    changes.getByRole('heading', { level }).allTextContents()
+  assert.deepEqual(await headings(3), ['Jun 20, 2020', '1.0.0'])
+  assert.deepEqual(await headings(4), ['Playing', 'Jun 10, 2020'])
+  assert.deepEqual(await headings(5), ['Playing'])
+  assert.deepEqual(errors, [])
+})
+
 test('nothing is new on a first visit, in a build older than the last, or where the browser keeps nothing', async () => {
   const later = { at: 4_000_000_000, lastChange: 'later00' }
   const first = await (await newContext()).newPage()
