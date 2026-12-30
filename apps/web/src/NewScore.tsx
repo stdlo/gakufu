@@ -56,14 +56,15 @@ export function NewScore(props: {
 
   async function addSample(sample: Score) {
     setProblem(undefined)
+    let id: string
     try {
-      await storeLacking(sample)
+      id = await storeLacking(sample)
     } catch (error) {
       return setProblem(
         NOT_STORED + (error instanceof Error ? error.message : String(error)),
       )
     }
-    props.onMade(sample.id)
+    props.onMade(id)
   }
 
   return (

@@ -100,7 +100,7 @@ function device(
   // it gives, and nothing where it gives none.
   function write(id: string, change: (now: Entry) => Left | undefined) {
     const left = change(entry(id))
-    if (left?.stored) stored.set(id, left.stored)
+    if (left?.stored) stored.set(left.stored.id, left.stored)
     if (left?.noted) noted.set(id, left.noted)
     return left !== undefined
   }
@@ -131,13 +131,15 @@ function device(
       write(id, (now) => waitingNoted(now, rev))
     },
     async add(id, kept) {
-      write(id, (now) => added(now, id, kept))
+      write(id, (now) => added(now, id, kept, `${id} again`))
     },
     forget: async () => noted.clear(),
   }
   return {
     open,
     scoreOf: (id: string) => stored.get(id)?.score,
+    idOf: (title: string) =>
+      [...stored.values()].find((one) => one.title === title)?.id ?? '',
     isToBeTold: (id: string) => isToBeTold(entry(id)),
     isKept: (id: string) => isKeptAtPlace(entry(id)),
     save: (saved: Score) => stored.set(saved.id, storedNew(saved)),
@@ -146,7 +148,9 @@ function device(
     // Clears a deleted score, as the browser's library does.
     deleteForGood(id: string): void {
       const now = stored.get(id)
-      const gone = now && goneOf({ stored: now, noted: noted.get(id) })
+      if (now?.deleted === undefined) return
+      const { deleted } = now
+      const gone = goneOf({ ...now, deleted }, noted.get(id))
       stored.delete(id)
       if (gone) noted.set(id, gone)
       else noted.delete(id)
@@ -585,6 +589,33 @@ test('an edit made on another device outlives a deletion for good, whether the p
     assert.equal(await held(identity, 'a'), `Aria in G @${rev}`)
     assert.deepEqual(phone.scores(), [`Aria in G @${rev}`])
   }
+})
+
+test('a second score that was made of another device’s edit and deleted for good is made again for the same edit, as a score of its own', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  await desk.sync()
+  // The desk's edit, made while the phone made one too.
+  async function editApart(ofPhone: string): Promise<void> {
+    desk.save(score('a', 'Aria in G'))
+    phone.save(score('a', ofPhone))
+    for (const one of [desk, phone]) await one.sync()
+  }
+  const second = 'Aria in G (from another device)'
+  await editApart('Aria in D')
+  assert.deepEqual(phone.scores(), ['Aria in D @3', `${second} @1`])
+  await desk.sync()
+
+  const id = phone.idOf(second)
+  phone.delete(id)
+  phone.deleteForGood(id)
+  await editApart('Aria in F')
+  assert.deepEqual(phone.scores(), ['Aria in F @5', `${second} @1`])
+  // The first one can still be put back where it was not deleted for good.
+  await desk.sync()
+  assert.deepEqual(desk.deleted(), [second])
+  assert.deepEqual(desk.scores(), ['Aria in F @5', `${second} @1`])
 })
 
 test('a score whose write reached the place but whose answer was lost stays one score, edited again or not', async () => {

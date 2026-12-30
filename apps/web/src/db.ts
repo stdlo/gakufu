@@ -24,7 +24,8 @@ import { keepPlace } from './places.ts'
 import {
   deletedNow,
   goneOf,
-  isToBeTold,
+  isNoteOver,
+  isPastUndo,
   listingOf,
   putBack,
   storedNew,
@@ -37,11 +38,6 @@ import {
 } from './stored.ts'
 
 export type { Listed, Stored }
-
-// How long a deleted score can be put back: until the evening after the next,
-// for whoever misses it at the same hour as they deleted it. Its pages, which
-// are large, are not kept for longer.
-const DELETED_FOR = 2 * 24 * 60 * 60 * 1000
 
 // The pages a score was recognized from, under the score's id.
 export type Source = { id: string; pages: Blob[]; layout: Layout }
@@ -349,19 +345,22 @@ export async function loadScore(id: string): Promise<Stored | undefined> {
   return stored?.deleted === undefined ? stored : undefined
 }
 
-// Starts a change to the scores and to the library's list of them. `put` is
-// the last of the change, and commits it for the reason that `run` does.
+// Starts a change to the scores and to the library's list of them, which may
+// go by what syncing has noted. `put` is the last of the change, and commits
+// it for the reason that `run` does.
 function writing(database: IDBDatabase): {
   transaction: IDBTransaction
   scores: IDBObjectStore
   listed: IDBObjectStore
+  noted: IDBObjectStore
   put: (stored: Stored) => void
 } {
-  const transaction = database.transaction(RECORD, 'readwrite')
+  const transaction = database.transaction([...RECORD, 'noted'], 'readwrite')
   return {
     transaction,
     scores: transaction.objectStore('scores'),
     listed: transaction.objectStore('listed'),
+    noted: transaction.objectStore('noted'),
     put: (stored) => {
       putRecord(transaction, stored)
       transaction.commit()
@@ -389,21 +388,28 @@ export function storeScore(score: Score): Promise<void> {
 
 // Stores a score the library lacks, as a sample score that is asked for
 // again, and leaves one that is there as it is. One that was deleted and can
-// still be put back is put back as it is stored. The library is read and
-// written in one transaction, so another tab can't store the score in between.
-export async function storeLacking(score: Score): Promise<void> {
+// still be put back is put back as it is stored. It resolves with the id the
+// score has here: its own, unless one deleted for good still has that. The
+// library is read and written in one transaction, so another tab can't store
+// the score in between.
+export async function storeLacking(score: Score): Promise<string> {
   const database = await library()
-  await new Promise<void>((resolve, reject) => {
-    const { transaction, scores, put } = writing(database)
+  const keptAs = await new Promise<string>((resolve, reject) => {
+    const { transaction, scores, noted, put } = writing(database)
     const read: IDBRequest<Stored | undefined> = scores.get(score.id)
-    read.onsuccess = () => {
-      if (!read.result) put(storedNew(score))
-      else if (read.result.deleted !== undefined) put(putBack(read.result))
+    const note: IDBRequest<Noted | undefined> = noted.get(score.id)
+    let { id } = score
+    note.onsuccess = () => {
+      if (!read.result) {
+        if (note.result?.gone) id = newId()
+        put(storedNew({ ...score, id }))
+      } else if (read.result.deleted !== undefined) put(putBack(read.result))
     }
-    transaction.oncomplete = () => resolve()
+    transaction.oncomplete = () => resolve(id)
     transaction.onabort = () => reject(transaction.error)
   })
   tellOfChange()
+  return keptAs
 }
 
 // Stores the record of a score of the user's own, which makes the library
@@ -478,8 +484,9 @@ export async function findLike(score: Score): Promise<Named | undefined> {
 }
 
 // Stores a score from a link, and resolves with the id it is kept as. That is
-// its own unless a score here has it, a deleted one included, so that nothing
-// of the library is ever replaced. `known` is the score like it that whoever
+// its own unless a score here has it, a deleted one included, or one deleted
+// for good still does, so that nothing is ever replaced, here or on another
+// device. `known` is the score like it that whoever
 // keeps it has been told of. When another is found, it resolves with that and
 // stores nothing. The library is read and written in one transaction, so
 // another tab can't add the same score in between.
@@ -490,17 +497,20 @@ export async function keepScore(
   const database = await library()
   const kept = await new Promise<{ keptAs?: string; found?: Named }>(
     (resolve, reject) => {
-      const { transaction, scores, listed } = writing(database)
+      const { transaction, scores, listed, noted } = writing(database)
       // The list names every score, so none is read to look for one like it.
       const read: IDBRequest<Listed[]> = listed.getAll()
+      const note: IDBRequest<Noted | undefined> = noted.get(score.id)
       let result = {}
-      read.onsuccess = () => {
+      note.onsuccess = () => {
         const found = likeOf(read.result, score)
         if (found && found.id !== known) {
           result = { found }
           return
         }
-        const isTaken = read.result.some(({ id }) => id === score.id)
+        const isTaken =
+          note.result?.gone !== undefined ||
+          read.result.some(({ id }) => id === score.id)
         const id = isTaken ? newId() : score.id
         const stored = storedNew({ ...score, id })
         // Added, and never put in the place of another, whatever the list
@@ -633,13 +643,19 @@ export async function restoreScore(id: string): Promise<boolean> {
   return isThere
 }
 
+// A deleted score as the library's list has it.
+type Deleted = Listed & { deleted: number }
+
+const isDeleted = (listed: Listed): listed is Deleted =>
+  listed.deleted !== undefined
+
 // Clears those deleted scores that `isOver` picks, and all that is kept with
 // them: their pages, their reports, what syncing has noted of them, their
 // places in the lists, and what the browser keeps of how they were shown. Of
-// one whose deletion a place is still to be told of, a note stays until it
-// has been. It resolves with the ids of those it cleared.
+// one that a place has had, a note stays for as long as `isNoteOver` says. It
+// resolves with the ids of those it cleared.
 async function clearThose(
-  isOver: (id: string, deleted: number) => boolean,
+  isOver: (stored: Deleted) => boolean,
 ): Promise<string[]> {
   const database = await library()
   const cleared = await new Promise<string[]>((resolve, reject) => {
@@ -652,23 +668,17 @@ async function clearThose(
     const notes: IDBRequest<Noted[]> = noted.getAll()
     let ids: string[] = []
     notes.onsuccess = () => {
-      // A note of one cleared before goes once the place has been told.
       for (const gone of goneAmong(notes.result, read.result)) {
-        if (!isToBeTold({ stored: undefined, noted: gone })) {
-          noted.delete(gone.id)
-        }
-      }
-      const over = read.result.filter(
-        ({ id, deleted }) => deleted !== undefined && isOver(id, deleted),
-      )
-      if (over.length === 0) return
-      ids = over.map(({ id }) => id)
-      for (const id of ids) {
-        for (const name of STORES) transaction.objectStore(name).delete(id)
+        if (isNoteOver(gone)) noted.delete(gone.id)
       }
       const notedOf = new Map(notes.result.map((one) => [one.id, one]))
+      const over = read.result.filter(isDeleted).filter(isOver)
+      if (over.length === 0) return
+      ids = over.map(({ id }) => id)
       for (const stored of over) {
-        const gone = goneOf({ stored, noted: notedOf.get(stored.id) })
+        const { id } = stored
+        for (const name of STORES) transaction.objectStore(name).delete(id)
+        const gone = goneOf(stored, notedOf.get(id))
         if (gone) noted.put(gone)
       }
       const lists = transaction.objectStore(LISTS)
@@ -693,14 +703,13 @@ async function clearThose(
 
 // Clears the scores that were deleted too long ago to be put back.
 export async function clearDeleted(): Promise<void> {
-  const latest = Date.now() - DELETED_FOR
-  await clearThose((_, deleted) => deleted <= latest)
+  await clearThose(({ deleted }) => isPastUndo(deleted))
 }
 
 // Clears deleted scores before their time, for good. One that another tab
 // has put back or saved since stays.
 export async function deleteForGood(ids: string[]): Promise<void> {
-  const cleared = await clearThose((id) => ids.includes(id))
+  const cleared = await clearThose(({ id }) => ids.includes(id))
   // A copy the browser had no room for would bring its score back, now that
   // there is some.
   for (const id of cleared) dropCopyOf(id)

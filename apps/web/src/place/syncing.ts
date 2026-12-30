@@ -31,6 +31,7 @@ import {
   listEntries,
   listScores,
   loadScore,
+  newId,
   onLibraryChange,
   writeEntry,
 } from '../db.ts'
@@ -256,7 +257,7 @@ function libraryWhile(
       await write(id, (entry) => waitingNoted(entry, rev))
     },
     async add(id, kept) {
-      await write(id, (entry) => added(entry, id, kept))
+      await write(id, (entry) => added(entry, id, kept, newId()))
     },
     async forget() {
       await goOn()

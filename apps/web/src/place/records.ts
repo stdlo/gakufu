@@ -72,7 +72,7 @@ export function localGone(noted: Gone): Local {
     updated: 0,
     rev: noted.rev,
     isChanged: isToBeTold({ stored: undefined, noted }),
-    written: noted.gone,
+    written: noted.gone.written,
     sending: noted.sending,
   }
 }
@@ -110,9 +110,7 @@ export function taken(
   }
   // Deleted at the place, and here no longer.
   const gone = noted?.gone
-  return gone === undefined
-    ? undefined
-    : { noted: { id, rev, holds: gone, gone } }
+  return gone && { noted: { id, rev, holds: gone.written, gone } }
 }
 
 // What is left once a score stands on the place's revision `rev`: in step
@@ -125,13 +123,13 @@ export function stoodOn(
   isSent: boolean,
 ): Left | undefined {
   const gone = stored ? undefined : noted?.gone
-  if (!stored && gone === undefined) return undefined
+  if (!stored && !gone) return undefined
   return {
     noted: {
       id: seen.id,
       rev,
       ...(isSent && { holds: seen.written }),
-      ...(gone !== undefined && { gone }),
+      ...(gone && { gone }),
     },
   }
 }
@@ -156,12 +154,15 @@ export function waitingNoted({ noted }: Entry, rev: number): Left | undefined {
 }
 
 // What is left once a score is added under `id`, to be sent as a new one,
-// where that id is free.
+// where that id is not there yet. Where the score that had it was deleted for
+// good, it is added under `spareId`, so that it is no edit of that one.
 export function added(
-  entry: Entry,
+  { stored, noted }: Entry,
   id: string,
   { score, updated }: KeptScore,
+  spareId: string,
 ): Left | undefined {
-  if (markHere(entry) !== undefined) return undefined
-  return { stored: { ...storedNew({ ...score, id }), updated } }
+  if (stored) return undefined
+  const free = noted?.gone ? spareId : id
+  return { stored: { ...storedNew({ ...score, id: free }), updated } }
 }

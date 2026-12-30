@@ -71,14 +71,14 @@ export type Noted = {
   // The place's newer revision, known of and not taken yet: it waits for
   // the score, which is open.
   waiting?: number
-  // For a score that is here no longer, whose deletion the place was still
-  // to be told of as it was cleared: the mark its record had. Once a score
-  // is stored under the id again, its record's own mark counts.
-  gone?: string
+  // For a score that was deleted for good and is here no longer: the mark
+  // its record had, and when it was deleted. Once its record is stored
+  // again, as by a tab that still has it open, that record's mark counts.
+  gone?: { written: string; deleted: number }
 }
 
 // What is noted of a score that is here no longer.
-export type Gone = Noted & { gone: string }
+export type Gone = Noted & Required<Pick<Noted, 'gone'>>
 
 // A score's record and what syncing has noted of it, read at one moment.
 export type Entry = { stored: Stored | undefined; noted: Noted | undefined }
@@ -103,7 +103,7 @@ export function markHere({
   stored: Marked | undefined
   noted: Noted | undefined
 }): string | undefined {
-  return stored ? markOf(stored) : noted?.gone
+  return stored ? markOf(stored) : noted?.gone?.written
 }
 
 // Whether a place has the score as its record is.
@@ -134,15 +134,37 @@ export function isToBeTold(entry: {
   return sending !== undefined || (rev !== undefined && !isInStep(entry))
 }
 
+// How long a deleted score can be put back: until the evening after the next,
+// for whoever misses it at the same hour as they deleted it. Its pages, which
+// are large, are not kept for longer.
+const DELETED_FOR = 2 * 24 * 60 * 60 * 1000
+
+// Whether a score deleted then can no longer be put back.
+export function isPastUndo(deleted: number): boolean {
+  return deleted <= Date.now() - DELETED_FOR
+}
+
+// Whether what is noted of a score that is here no longer has done its work.
+// Until the place is told of the deletion, the note is what tells it. Until
+// the two days are over, another device may have the score under “Deleted”:
+// one stored here under its id would be sent as an edit of it and replace it
+// there.
+export function isNoteOver(noted: Gone): boolean {
+  return (
+    !isToBeTold({ stored: undefined, noted }) && isPastUndo(noted.gone.deleted)
+  )
+}
+
 // What stays noted of a deleted score as its record is cleared, or nothing
-// where no place is still to be told that it was deleted.
-export function goneOf(entry: {
-  stored: Marked
-  noted: Noted | undefined
-}): Gone | undefined {
-  const { stored, noted } = entry
-  if (!noted || !isToBeTold(entry)) return undefined
-  return { ...noted, gone: markOf(stored) }
+// where no place has had it or its note would be over.
+export function goneOf(
+  stored: Marked & { deleted: number },
+  noted: Noted | undefined,
+): Gone | undefined {
+  if (noted?.rev === undefined && !noted?.sending) return undefined
+  const { deleted } = stored
+  const gone = { ...noted, gone: { written: markOf(stored), deleted } }
+  return isNoteOver(gone) ? undefined : gone
 }
 
 // A mark no other write has. It is random, since a write that reads

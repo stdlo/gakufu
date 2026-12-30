@@ -17,7 +17,7 @@ import {
   type TestPlace,
 } from '../../../../services/place/test/testPlace.ts'
 import { address, newContext } from './app.ts'
-import { openSounds, stopClockIn } from './editorPage.ts'
+import { linkTo, openSample, openSounds, stopClockIn } from './editorPage.ts'
 import { keptOf, savedScore, storedScore } from './savedScore.ts'
 
 let place: TestPlace
@@ -882,7 +882,76 @@ test('a score deleted for good with no network is deleted at the place once ther
   await later.reload()
   await synced(later)
   assert.equal(await row(later, 'Aria').count(), 0)
+
+  // The note goes once no other device can put the score back.
+  assert.deepEqual(await keptOf(later, id), ['noted'])
+  await later.clock.setFixedTime(Date.now() + 49 * 60 * 60 * 1000)
+  await later.reload()
+  await later.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
   assert.deepEqual(await keptOf(later, id), [])
+})
+
+test('a sample or a linked score stored again after it was deleted for good is a score of its own, and the other device can still put the first one back, whether the place was told of the deletion before or not', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await openSample(desk, 'Jingle Bells')
+  for (const key of ['e', 'ArrowUp']) await desk.keyboard.press(key)
+  await toLibrary(desk)
+  const { id } = await storedScore(desk, 'Aria')
+  const phone = await device()
+  for (const title of ['Aria', 'Jingle Bells']) await kept(desk, title)
+  await getBack(phone, words)
+  for (const title of ['Aria', 'Jingle Bells']) await kept(phone, title)
+
+  // Keeps a score from a link that has the first one's id.
+  const keepLinked = async (title: string) => {
+    await desk.goto(linkTo({ ...odeToJoy(), id, title }))
+    await desk.getByRole('button', { name: 'Keep in my library' }).click()
+    await desk
+      .getByRole('region', { name: 'From a link' })
+      .waitFor({ state: 'detached' })
+    await toLibrary(desk)
+  }
+  const isOfPlace = ({ origin }: URL) => origin === place.address
+  await desk.context().route(isOfPlace, (route) => route.abort())
+  for (const title of ['Aria', 'Jingle Bells']) await deleteScore(desk, title)
+  for (const title of ['Aria', 'Jingle Bells']) {
+    const its = desk
+      .getByRole('listitem')
+      .filter({ hasText: `Deleted “${title}”.` })
+    await its.getByRole('button', { name: 'Delete for good' }).click()
+    await its.getByRole('button', { name: 'Yes, delete' }).click()
+    await its.waitFor({ state: 'detached' })
+  }
+  await desk.getByRole('button', { name: 'New score' }).click()
+  await desk.getByRole('button', { name: 'Jingle Bells' }).click()
+  await desk.locator('.systems svg').first().waitFor()
+  await toLibrary(desk)
+  await keepLinked('Aria, a draft')
+  await desk.context().unroute(isOfPlace)
+  await askNow(desk)
+  await kept(desk, 'Jingle Bells')
+  await desk.reload()
+  await keepLinked('Aria, a sketch')
+  await synced(desk)
+
+  await askNow(phone)
+  const deleted = phone.getByRole('region', { name: 'Deleted' })
+  for (const title of ['Aria, a draft', 'Aria, a sketch']) {
+    await phone.getByRole('link', { name: title }).waitFor()
+  }
+  await row(phone, 'Jingle Bells').waitFor()
+  for (const title of ['Aria', 'Jingle Bells']) {
+    await deleted
+      .getByRole('listitem')
+      .filter({ hasText: `Deleted “${title}”.` })
+      .getByRole('button', { name: 'Undo' })
+      .click()
+  }
+  await row(phone, 'Aria').waitFor()
+  await row(phone, 'Jingle Bells').nth(1).waitFor()
 })
 
 // Leaves a copy of a score, renamed, as a page does that is gone before the
