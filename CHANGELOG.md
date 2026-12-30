@@ -296,6 +296,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - With a finger a score has one bar at the foot of the screen while viewing: back, Play, Fingering, and “This score”, which has Options, Help, and the command list at its foot. A tap on the page puts it away, and one in the middle brings it back.
 - With a finger the note that is tapped is what is changed: “From here” plays from it, and “Change” has fourteen tools for it in the place of the bars, with “+” for all the rest and “Done” to end. The modes, the editing bar, and the bar under the score are for a mouse and a keyboard.
+- With a finger a word, a chord name, a piano’s or a plucking finger, and a measure tapped twice are each changed where they stand, with a few tools of their own.
 - The bars follow what was used last, a finger or a mouse, on a laptop with a touch screen and a tablet with a trackpad too, and the music stays where it is.
 - While a score read from a PDF is checked, the score keeps its width: on a tablet the list stands under the original page, and on a phone “Original” beside the list’s heading turns between the page and the score, where the three stood side by side and the score was a strip.
 - On a tablet the status line has key hints only once a key has been pressed, where it had them with no keyboard there.

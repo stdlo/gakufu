@@ -59,6 +59,9 @@ async function selectedPoint(page: Page): Promise<Point | undefined> {
 // a finger does: a tap on it, and Change.
 async function touchAndChange(page: Page): Promise<void> {
   const { x, y } = (await selectedPoint(page)) ?? (await notehead(page, 0))
+  // The buttons are pressed here faster than a finger can, and a tap too soon
+  // after the last one on the same note would be a double tap.
+  await page.waitForTimeout(400)
   await page.touchscreen.tap(x, y)
   await press(page, 'Change')
 }

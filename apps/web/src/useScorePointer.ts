@@ -3,11 +3,17 @@
 // that rests selects on to a note.
 
 import { cursorAt, type EventRef } from '@gakufu/core'
-import type { Hit, ScoreView } from '@gakufu/render'
+import type { Hit, ScoreView, Written } from '@gakufu/render'
 import { useEffect, useRef, type RefObject } from 'react'
 import { pitchSteps } from './changes.ts'
 import { headAt, pickToWriteOver, pressOn } from './chordNotes.ts'
-import { holdsSelecting, isPrinted, sameEvent, type Editor } from './editor.ts'
+import {
+  holdsSelecting,
+  isPrinted,
+  sameEvent,
+  type EditingMode,
+  type Editor,
+} from './editor.ts'
 import { placeNote } from './entry.ts'
 import { isStacking, touch } from './modes.ts'
 import { linesOf } from './overlay.ts'
@@ -67,6 +73,13 @@ const PAGE_REACH = 14
 const REST_MS = 500
 // Two taps on one note within this many milliseconds are a double tap.
 const DOUBLE_TAP_MS = 350
+
+// The mode that changes what is written at a note besides its pitch.
+function modeOf({ kind, verse = 1 }: Written): EditingMode {
+  if (kind === 'word') return { name: 'lyrics', verse }
+  if (kind === 'chordSymbol') return { name: 'chords' }
+  return { name: 'fingers', otherSide: false }
+}
 
 // The event a pointer is on: in Notes mode the nearest one in the voice
 // being written, and otherwise the nearest one in any voice that is
@@ -407,10 +420,51 @@ export function useScorePointer(props: {
     )
   }
 
+  // How far a point is from the box round a note, with its stem.
+  function awayFrom(ref: EventRef, at: { x: number; y: number }): number {
+    const box = view.current?.eventBox(ref, true)
+    if (!box) return Infinity
+    const across = Math.max(box.left - at.x, at.x - box.left - box.width, 0)
+    const along = Math.max(box.top - at.y, at.y - box.top - box.height, 0)
+    return Math.hypot(across, along)
+  }
+
+  // The word, chord symbol, or finger that a tap is on: the nearest within a
+  // finger's reach, where no note is nearer.
+  function writtenAt(event: React.MouseEvent): Written | undefined {
+    const at = pointIn(event)
+    const found = at && view.current?.written(at.x, at.y)
+    if (!found || found.distance > FINGER_REACH) return undefined
+    const hit = hitAt(event)
+    const ref = hit && refAt(hit, undefined)
+    return ref && awayFrom(ref, at) < found.distance ? undefined : found
+  }
+
+  // Changes what a tap is on with a finger, whatever was being changed: what
+  // is written at a note says the mode, and what is typed is kept first.
+  function changeWritten(written: Written): void {
+    const typing = document.activeElement
+    if (typing instanceof HTMLInputElement) typing.blur()
+    update((editor) =>
+      select({ ...editor, mode: modeOf(written) }, written.ref),
+    )
+  }
+
   function onClick(event: React.MouseEvent) {
     // A mouse has already pressed, and a drag has selected.
     if (!contact.current || contact.current.isSelecting) return
-    if (getEditor().mode.name === 'view') {
+    const { mode } = getEditor()
+    const written =
+      mode.name === 'notes' || holdsSelecting(getEditor())
+        ? undefined
+        : writtenAt(event)
+    if (written && mode.name !== 'view') return changeWritten(written)
+    if (written) {
+      event.stopPropagation()
+      update((editor) => touch(select(editor, written.ref), modeOf(written)))
+      return
+    }
+    if (mode.name === 'view') {
       if (!isOnMusic(event)) return
       // What the page round the music does at a tap is not done as well.
       event.stopPropagation()

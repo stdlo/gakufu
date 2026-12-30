@@ -27,6 +27,8 @@ import { engraveStaff, lyricLine, type EngravedStaff } from './engrave.ts'
 import {
   eventGeometry,
   spreadGeometry,
+  textGeometry,
+  type StaffGeometry,
   type SystemGeometry,
 } from './geometry.ts'
 import { setupText } from './guitar.ts'
@@ -293,6 +295,8 @@ export function drawSystem(
   // For each staff, its notes and rests across the system, for their marks,
   // and the tuplets those stand among.
   const marked: Marked[][] = slots.map(() => [])
+  // The place among a staff's events of each note that has marks.
+  const placeOf = new Map<Marked, { staff: StaffGeometry; event: number }>()
   const tuplets: StaffTuplet[][] = slots.map(() => [])
   let x = SYSTEM_INDENT
   plan.widths.forEach((width, offset) => {
@@ -392,6 +396,7 @@ export function drawSystem(
               stave,
             )
           : engraved.notes.map((notes) => notes.map(eventGeometry)),
+        texts: engraved.texts.map(textGeometry),
       })),
     })
     notes.push(drawn.map(({ engraved }) => engraved.notes))
@@ -425,7 +430,7 @@ export function drawSystem(
           if (!shown || !slot) return
           const { instrument } = partOf(score, slot)
           const { staff } = slot
-          marked[k]?.push({
+          const one: Marked = {
             event,
             note: shown,
             stave,
@@ -433,7 +438,10 @@ export function drawSystem(
             staff,
             voice: v,
             voices,
-          })
+          }
+          marked[k]?.push(one)
+          const drawnStaff = geometry.measures.at(-1)?.staves[k]
+          if (drawnStaff) placeOf.set(one, { staff: drawnStaff, event: e })
         })
       })
     })
@@ -489,7 +497,14 @@ export function drawSystem(
   })
   slots.forEach(({ part }, k) => {
     const curves = [...(slurs[k] ?? []), ...(ties[part] ?? [])]
-    drawMarks(ctx, marked[k] ?? [], tuplets[k] ?? [], curves)
+    const fingers = drawMarks(ctx, marked[k] ?? [], tuplets[k] ?? [], curves)
+    for (const { marked: one, x, y, w, h } of fingers) {
+      const place = placeOf.get(one)
+      if (!place) continue
+      const { staff, event } = place
+      const box = { x, y, w, h }
+      staff.texts.push({ kind: 'finger', voice: one.voice, event, box })
+    }
     drawBreaks(ctx, marked[k] ?? [])
   })
   return geometry

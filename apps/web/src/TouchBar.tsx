@@ -1,8 +1,19 @@
+import type { EditingMode } from './editor.ts'
 import { useEditor } from './store.ts'
 import { BackLink, ThisScoreOpener, type Back } from './Bars.tsx'
 import { toCheck } from './toCheck.ts'
 import { ToCheckCount } from './ToCheck.tsx'
 import { Tool, type Run } from './Tool.tsx'
+
+// What Change says, which is how a finger is told what it touched.
+const CHANGE: Record<EditingMode['name'], string> = {
+  normal: 'Change',
+  notes: 'Change',
+  fingers: 'Change the finger',
+  lyrics: 'Change the word',
+  chords: 'Change the chord',
+  measures: 'Change the measure',
+}
 
 // What a finger has under the score while viewing: back, Play, the fingers,
 // and the score's menu, and besides, only while something is left to check,
@@ -17,15 +28,15 @@ export function TouchBar(props: {
 }) {
   const { run } = props
   const left = useEditor((editor) => toCheck(editor.score).length)
-  const isTouched = useEditor(
-    ({ mode }) => mode.name === 'view' && mode.touched !== undefined,
+  const touched = useEditor(({ mode }) =>
+    mode.name === 'view' ? mode.touched?.name : undefined,
   )
   return (
     <>
-      {isTouched && (
+      {touched && (
         <div className="cells" role="toolbar" aria-label="What was touched">
           <Tool id="playFrom" run={run} icon="play" text="From here" />
-          <Tool id="edit" run={run} icon="pencil" text="Change" />
+          <Tool id="edit" run={run} icon="pencil" text={CHANGE[touched]} />
         </div>
       )}
       <div className="cells" role="toolbar" aria-label="Score">

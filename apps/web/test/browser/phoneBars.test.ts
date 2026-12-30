@@ -2,6 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { newScore as emptyScore, scoreToFile, writeEvents } from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
@@ -215,7 +216,7 @@ for (const [width, height] of UPRIGHT) {
     const { x, y } = await notehead(page, 0)
     await page.touchscreen.tap(x, y)
     await page.touchscreen.tap(x, y)
-    await press(page, 'Change')
+    await press(page, 'Change the measure')
     const kit = page.getByRole('toolbar', { name: 'Changing the score' })
     assert.deepEqual(await namesIn(kit), [
       ...['Add', 'Delete', 'Copy', 'Paste', 'Repeat signs'],
@@ -284,6 +285,83 @@ test('on a tablet what is said of copying names the button to tap', async () => 
   await page.getByText('Copied 1 note. Next: “Paste”.').waitFor()
   assert.deepEqual(errors, [])
 })
+
+// Opens a piano score whose first notes have a word, a chord symbol, and a
+// finger, one each.
+async function openWritten(page: Page): Promise<void> {
+  const quarter = (octave: number, finger?: 3) => ({
+    duration: { base: 'quarter' as const, dots: 0 as const },
+    notes: [
+      {
+        step: 'C' as const,
+        alter: 0 as const,
+        octave,
+        ...(finger && { finger }),
+      },
+    ],
+  })
+  const { score } = writeEvents(
+    emptyScore({
+      id: 'written',
+      title: 'Written',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 2,
+    }),
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [
+      { ...quarter(5), lyrics: [{ verse: 1, text: 'Joy' }] },
+      { ...quarter(5), chordSymbol: 'Am7' },
+      quarter(5, 3),
+      quarter(4),
+    ],
+  )
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'Written.gakufu',
+      mimeType: 'application/json',
+      buffer: Buffer.from(scoreToFile(score)),
+    })
+  await page.locator('.systems svg').first().waitFor()
+}
+
+for (const [width, height] of UPRIGHT) {
+  test(`a word, a chord name, and a finger are each touched and changed where they stand, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openWritten(page)
+    const music = page.locator('.systems')
+    const tapOn = (text: string) =>
+      music.getByText(text, { exact: true }).tap({ force: true })
+    for (const [text, what, mode] of [
+      ['Joy', 'Change the word', 'lyrics'],
+      ['Am7', 'Change the chord', 'chords'],
+      ['3', 'Change the finger', 'fingers'],
+    ] as const) {
+      await tapOn(text)
+      await press(page, what)
+      assert.equal(await modeNow(page), mode)
+      await assertUsable(page, what)
+      await press(page, 'Done')
+    }
+    // While one is changed, a tap on another goes on to that one.
+    await tapOn('3')
+    await press(page, 'Change the finger', 'Finger 4')
+    await tapOn('Joy')
+    await page.getByRole('textbox', { name: 'Lyric, verse 1' }).fill('Sing')
+    await tapOn('Am7')
+    await page.getByRole('textbox', { name: 'Chord symbol' }).fill('Dm')
+    await press(page, 'Done')
+    const events = (await savedScore(page, 'Written')).parts[0]?.staves[0]
+      ?.measures[0]?.voices[0]?.events
+    assert.equal(events?.[0]?.lyrics?.[0]?.text, 'Sing')
+    assert.equal(events?.[1]?.chordSymbol, 'Dm')
+    assert.equal(events?.[2]?.notes[0]?.finger, 4)
+    assert.deepEqual(errors, [])
+  })
+}
 
 // Where the music is on the screen, from its top.
 function musicTop(page: Page): Promise<number> {

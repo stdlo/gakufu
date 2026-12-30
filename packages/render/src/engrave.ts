@@ -96,6 +96,14 @@ export function lyricLine(rows: TextRows, verse: number, row = 0): number {
 // VexFlow draws a text note three lines above the line it is given.
 const TEXT_LINE_OFFSET = 3
 
+// A chord symbol, or one row of a verse's words, at an event.
+export type EngravedText = {
+  verse?: number
+  voice: number
+  event: number
+  note: SpacedText
+}
+
 export type EngravedStaff = {
   noteVoices: Voice[]
   // The drawn note of each event of each voice of the measure. A measure
@@ -107,6 +115,8 @@ export type EngravedStaff = {
   textVoices: Voice[]
   // The syllables drawn under each event of each voice.
   syllables: Syllable[][][]
+  // The words and chord symbols of the measure, each with its event.
+  texts: EngravedText[]
   under: UnderNote[]
   beams: Beam[]
   // The tremolos between two notes, drawn once their notes are.
@@ -236,16 +246,17 @@ function addText(
   rows: TextRows,
 ): void {
   const events = measure.voices[voice]?.events ?? []
-  const chordSymbols = textVoice(meta, events, (event) =>
-    event.chordSymbol
-      ? new SpacedText({
-          ...struct(event),
-          text: withAccidentalSigns(event.chordSymbol),
-        })
-          .setLine(rows.chordSymbols + TEXT_LINE_OFFSET)
-          .setJustification(TextNote.Justification.LEFT)
-      : undefined,
-  )
+  const chordSymbols = textVoice(meta, events, (event, index) => {
+    if (!event.chordSymbol) return undefined
+    const note = new SpacedText({
+      ...struct(event),
+      text: withAccidentalSigns(event.chordSymbol),
+    })
+      .setLine(rows.chordSymbols + TEXT_LINE_OFFSET)
+      .setJustification(TextNote.Justification.LEFT)
+    engraved.texts.push({ voice, event: index, note })
+    return note
+  })
   const words = textVoice(meta, events, (event) =>
     event.words === undefined ? undefined : wordsNote(event, event.words, rows),
   )
@@ -276,6 +287,7 @@ function addText(
         const note = new SpacedText({ ...struct(event), text })
           .setLine(line + TEXT_LINE_OFFSET)
           .setJustification(TextNote.Justification.CENTER)
+        engraved.texts.push({ verse, voice, event: index, note })
         const first = firsts.get(index) ?? { note, line }
         firsts.set(index, first)
         if (row === texts.length - 1) {
@@ -318,6 +330,7 @@ export function engraveStaff(
     tabVoices: [],
     textVoices: [],
     syllables: measure.voices.map(({ events }) => events.map(() => [])),
+    texts: [],
     under: underNotes(score, slot, index),
     beams: [],
     tremolos: [],

@@ -235,6 +235,9 @@ function signsOf(note: StaveNote): Box[] {
   )
 }
 
+// A mark where it was drawn.
+type DrawnMark = Box & { kind: MarkKind; marked: Marked }
+
 // The marks on one side of a note, and where the next of them starts.
 type Stack = {
   marked: Marked
@@ -261,7 +264,7 @@ function drawStack(
   kinds: MarkKind[],
   inTheWay: Box[],
   notes: Marked[] = [],
-): Box[] {
+): DrawnMark[] {
   const { marked, side, marks } = stack
   const { note } = marked
   const x = (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2
@@ -282,7 +285,10 @@ function drawStack(
       ctx.closeGroup()
       const to = from + OUTWARD[side] * height
       stack.edge = to + OUTWARD[side] * MARK_GAP * SPACE
-      return { x: left, y: Math.min(from, to), w: width, h: height }
+      return {
+        ...{ kind, marked },
+        ...{ x: left, y: Math.min(from, to), w: width, h: height },
+      }
     })
 }
 
@@ -318,13 +324,14 @@ const NEAR_THE_NOTE: MarkKind[] = [
 // Draws the tuplets of one staff's notes across a system, and the notes'
 // marks. A finger belongs to its note and stands next to it, a tuplet's number
 // and bracket go around the fingers, and a fermata is outside them all.
-// `curves` is where the slurs and ties by the staff run.
+// `curves` is where the slurs and ties by the staff run. Gives back where the
+// fingers of either hand stand.
 export function drawMarks(
   ctx: RenderContext,
   notes: Marked[],
   tuplets: StaffTuplet[],
   curves: Box[],
-): void {
+): DrawnMark[] {
   const stacks = notes.flatMap(stacksOf)
   const inTheWay = [...curves, ...notes.flatMap(({ note }) => signsOf(note))]
   const fingers = stacks.flatMap((stack) =>
@@ -341,4 +348,5 @@ export function drawMarks(
     // Fermatas on short notes in a row are wider than the notes are apart.
     inTheWay.push(...drawStack(ctx, stack, ['fermata'], inTheWay))
   }
+  return fingers.filter(({ kind }) => kind === 'finger' || kind === 'pluck')
 }
