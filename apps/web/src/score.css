@@ -307,7 +307,7 @@
   flex: 0 0 42%;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  border-right: 1px solid var(--edge);
+  border-right: var(--line) solid var(--edge);
   background: var(--chrome);
   padding: var(--space-8);
 }
@@ -388,7 +388,7 @@
   flex: 0 0 var(--side);
   overflow: hidden auto;
   overscroll-behavior: contain;
-  border-left: 1px solid var(--edge);
+  border-left: var(--line) solid var(--edge);
   background: var(--chrome);
 }
 
@@ -413,8 +413,8 @@
 
   .work > .source ~ .side {
     grid-area: side;
-    border-top: 1px solid var(--edge);
-    border-right: 1px solid var(--edge);
+    border-top: var(--line) solid var(--edge);
+    border-right: var(--line) solid var(--edge);
     border-left: none;
   }
 }
@@ -459,7 +459,7 @@
 /* What came of the import, which is only to know. */
 .issues .imported {
   margin-top: var(--space-12);
-  border-top: 1px solid var(--edge);
+  border-top: var(--line) solid var(--edge);
   color: var(--soft);
   font-size: var(--text-small);
 }
@@ -475,7 +475,7 @@
 }
 
 .issues ol > li {
-  border-top: 1px solid var(--edge);
+  border-top: var(--line) solid var(--edge);
 }
 
 .issues li[aria-current] {

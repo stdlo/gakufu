@@ -5,6 +5,8 @@ import { startHomr } from './homr.ts'
 import type { PageRead } from './layout.ts'
 import type { PagePicture } from './pdf.ts'
 
+export { NotFetched } from './fetched.ts'
+
 // Where a page is among the pages to be read: which piece it is of, counted
 // from 0, and its number in the piece, of so many.
 type Place = { piece: number; page: number; of: number }

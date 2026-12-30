@@ -50,6 +50,9 @@
      with. */
   --riso-slip: 3px;
   --riso-askew: 1;
+  /* The two lines of ink that rule the bars off, one over the other. */
+  --riso-rule: 3px;
+  --sticker-most: 164px;
   /* The second ink thinned on the paper, and what a button is printed on. */
   --riso-wash: color-mix(in srgb, var(--riso-second) 26%, var(--paper));
   --riso-slab: var(--paper);
@@ -248,8 +251,8 @@
   /* The bars are bare paper, ruled off with both inks. */
   [data-look='riso'] .bar,
   [data-look='riso'] .report {
-    border-bottom: 3px solid var(--riso-second);
-    box-shadow: 0 3px 0 var(--riso-first);
+    border-bottom: var(--riso-rule) solid var(--riso-second);
+    box-shadow: 0 var(--riso-rule) 0 var(--riso-first);
   }
 
   /* One under another has the first ink of the one above drawn in it, which
@@ -257,8 +260,8 @@
   [data-look='riso'] .bar + :is(.bar.edit, .report),
   [data-look='riso'] .report + .report {
     box-shadow:
-      inset 0 3px 0 var(--riso-first),
-      0 3px 0 var(--riso-first);
+      inset 0 var(--riso-rule) 0 var(--riso-first),
+      0 var(--riso-rule) 0 var(--riso-first);
   }
 
   [data-look='riso']
@@ -270,9 +273,9 @@
       .bar.under,
       .under-score:not(:empty)
     ) {
-    border-top: 3px solid var(--riso-second);
+    border-top: var(--riso-rule) solid var(--riso-second);
     border-bottom: none;
-    box-shadow: 0 -3px 0 var(--riso-first);
+    box-shadow: 0 calc(0px - var(--riso-rule)) 0 var(--riso-first);
   }
 
   [data-look='riso'] .bar.edit .group + .group {
@@ -333,7 +336,7 @@
      as in every look, so half of its edge is drawn round it. */
   [data-look='riso'] :is(.popover, .palette, .menu [role='menu'], .update) {
     border-color: var(--ink);
-    outline: 1px solid var(--ink);
+    outline: var(--line) solid var(--ink);
     --over-shadow: calc(var(--riso-askew) * 8px) 8px 0 var(--riso-second);
   }
 

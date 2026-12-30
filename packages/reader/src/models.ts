@@ -3,7 +3,7 @@
 // once, which every browser's WebAssembly can wait for.
 
 import { Unzip, UnzipPassThrough } from 'fflate'
-import { fetchedInPieces } from './fetched.ts'
+import { fetchedInPieces, NotFetched } from './fetched.ts'
 import type { OnnxRuntime, Session, Tensor } from './onnxRuntime.ts'
 
 export type PageModels = {
@@ -61,10 +61,10 @@ export function openModel(
       unzip.push(piece)
       await packed.ready
     })
-    if (!isWhole) throw new Error(`${address} came in part`)
+    if (!isWhole) throw new NotFetched(`${address} came in part`)
     await filling
     if (filled !== unzipped) {
-      throw new Error(`${address} is not the size it was published at`)
+      throw new NotFetched(`${address} is not the size it was published at`)
     }
   })
 }

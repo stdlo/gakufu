@@ -382,13 +382,6 @@ function pressRead(page: Page): Promise<void> {
   return page.getByRole('button', { name: 'Read', exact: true }).click()
 }
 
-// The reader has begun on the page: it has what finds its staves.
-function findingBegun(page: Page): Promise<void> {
-  return page
-    .getByText('Finding the staves: page 1 of 1…')
-    .waitFor({ timeout: 120_000 })
-}
-
 // The reader has all it needs, and has found the staves of the page.
 function readingBegun(page: Page): Promise<void> {
   return page.getByText('Reading page 1 of 1…').waitFor({ timeout: 300_000 })
@@ -556,7 +549,7 @@ test(
     await workersEnded(page)
     refused = undefined
     await pressRead(page)
-    await findingBegun(page)
+    await readingBegun(page)
     await cancelReading(page)
     await page.context().close()
   },
@@ -579,7 +572,7 @@ test(
     })
     await chooseMinuet(page)
     await pressRead(page)
-    await findingBegun(page)
+    await readingBegun(page)
     await cancelReading(page)
     assert.deepEqual(
       await page.evaluate(async () => {
@@ -638,6 +631,23 @@ test('a reading that was cancelled, or left by loading the page again, is not to
   await page.getByRole('button', { name: 'Bring in' }).waitFor()
   assert.equal(await page.getByText(CUT_SHORT).count(), 0)
   await page.context().close()
+})
+
+test('over plain HTTP, where a browser has no locks and no service worker, a reading begins', async () => {
+  const context = await browser.newContext()
+  await context.addInitScript(() => {
+    Reflect.deleteProperty(Navigator.prototype, 'locks')
+    Reflect.deleteProperty(Navigator.prototype, 'serviceWorker')
+  })
+  const page = await context.newPage()
+  await page.goto(address)
+  await chooseMinuet(page)
+  await pressRead(page)
+  await page.getByText('Fetching the reader…').waitFor()
+  assert.equal(await page.getByRole('alert').count(), 0)
+  await cancelReading(page)
+  await workersEnded(page)
+  await context.close()
 })
 
 test('a browser older than the reader needs is told which would do, and nothing is fetched', async () => {

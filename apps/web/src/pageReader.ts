@@ -6,6 +6,7 @@
 import { isPdf } from '@gakufu/reader'
 import {
   drawPages,
+  NotFetched,
   ReadRefused,
   type DrawnPage,
   type PagePicture,
@@ -25,7 +26,7 @@ const LEAST_MEMORY_GB = 2
 // A phone or a tablet, where a finger presses, can't run the script.
 const TOO_OLD: Told = {
   keys: 'Needs Safari 17.4, Chrome 119, or newer. Or use the script.',
-  touch: 'Needs Safari 17.4, Chrome 119, or newer. Or use a computer.',
+  touch: 'Needs iOS 17.4, or Chrome 119 on Android. Or use a computer.',
 }
 
 const TOO_LITTLE_MEMORY =
@@ -103,8 +104,11 @@ export async function drawChosen(
   try {
     return await drawPages({ files, typed, base }, signal, onPage, enough)
   } catch (error) {
-    if (!(error instanceof ReadRefused)) throw new ReadFailed(NOT_FETCHED)
-    throw new ReadFailed(refused(error.refusal, files))
+    if (error instanceof ReadRefused) {
+      throw new ReadFailed(refused(error.refusal, files))
+    }
+    const isNotFetched = error instanceof NotFetched
+    throw new ReadFailed(isNotFetched ? NOT_FETCHED : inWords(STOPPED))
   } finally {
     signal.removeEventListener('abort', takeOffMark)
     takeOffMark()
@@ -143,10 +147,16 @@ function readUntilItBreaks(
     )
     signal.addEventListener('abort', () => worker.terminate())
     let last: ReadProgress = { kind: 'fetching', share: 0 }
-    const broke = () => {
+    // What reads the staves is fetched after they are found, and a worker
+    // that breaks then has more likely run out of memory.
+    let hasBegun = false
+    const broke = (isNotFetched: boolean) => {
       worker.terminate()
-      if (last.kind === 'fetching') reject(new ReadFailed(NOT_FETCHED))
-      else resolve(last.piece)
+      if (last.kind !== 'fetching') resolve(last.piece)
+      else {
+        const message = isNotFetched ? NOT_FETCHED : inWords(STOPPED)
+        reject(new ReadFailed(message))
+      }
     }
     // A message that was on its way when the reading was cancelled is not
     // heard.
@@ -159,9 +169,10 @@ function readUntilItBreaks(
         } else if (data.kind === 'finished') {
           worker.terminate()
           resolve(undefined)
-        } else if (data.kind === 'failed') broke()
+        } else if (data.kind === 'failed') broke(data.while === 'fetching')
         else {
           last = data
+          hasBegun ||= data.kind !== 'fetching'
           onProgress(data)
         }
       },
@@ -169,7 +180,7 @@ function readUntilItBreaks(
     )
     // The worker's own script could not be fetched, or the worker broke
     // in a way it could not tell of itself, as when it runs out of memory.
-    worker.addEventListener('error', broke, { signal })
+    worker.addEventListener('error', () => broke(!hasBegun), { signal })
     worker.postMessage(message)
   })
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { test, type TestContext } from 'node:test'
 import { zipSync } from 'fflate'
+import { NotFetched } from '../src/fetched.ts'
 import { openModel, pageModels } from '../src/models.ts'
 import { startOnnxRuntime, type Tensor } from '../src/onnxRuntime.ts'
 
@@ -113,7 +114,23 @@ test('a model whose file ends too soon is not opened', async (context) => {
   serve(context, zipSync({ 'small.onnx': MODEL }).slice(0, 80))
   await assert.rejects(
     openModel(runtime, 'small.zip', MODEL.length, () => undefined),
-    { message: 'small.zip came in part' },
+    new NotFetched('small.zip came in part'),
+  )
+})
+
+test('a model that does not come is told from one there is no memory for', async (context) => {
+  const open = (size: number) =>
+    openModel(runtime, 'small.zip', size, () => undefined)
+  context.mock.method(globalThis, 'fetch', () =>
+    Promise.reject(new TypeError('Failed to fetch')),
+  )
+  await assert.rejects(open(MODEL.length), NotFetched)
+  context.mock.restoreAll()
+  serve(context, zipSync({ 'small.onnx': MODEL }))
+  // With what is in it already, more than WebAssembly’s memory can be.
+  await assert.rejects(
+    open(4_290_000_000),
+    (error) => error instanceof Error && !(error instanceof NotFetched),
   )
 })
 

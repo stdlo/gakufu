@@ -8,10 +8,12 @@ import type {
   ToDrawing,
 } from './drawPages.worker.ts'
 import DrawingWorker from './drawPages.worker.ts?worker'
+import { NotFetched } from './fetched.ts'
 import { ReadRefused } from './refused.ts'
 
 export type { Chosen, DrawnPage } from './drawPages.worker.ts'
 export type { PagePicture } from './pdf.ts'
+export { NotFetched } from './fetched.ts'
 export { ReadRefused, type Refusal } from './refused.ts'
 
 // How many pages one worker draws: Safari's engine keeps what each took until
@@ -41,7 +43,14 @@ function work(
     )
     worker.addEventListener(
       'error',
-      () => reject(new Error('What draws the pages could not be started')),
+      // Its script could not be fetched, or, once one like it has drawn, it
+      // broke in a way it could not tell of, as for want of memory.
+      () =>
+        reject(
+          message.from === 0
+            ? new NotFetched('What draws the pages could not be started')
+            : new Error('What draws the pages broke'),
+        ),
       { signal },
     )
     worker.postMessage(message)

@@ -3,6 +3,7 @@
 // with it all it holds, by ending the worker.
 
 import {
+  NotFetched,
   readPieces,
   type ReadPages,
   type ReadProgress,
@@ -14,9 +15,9 @@ export type FromReader =
   // A piece is read, or with nothing read, no music was found in it.
   | { kind: 'read'; piece: number; read?: ReadPages }
   | { kind: 'finished' }
-  // What reads music could not be fetched or started, or it broke while
-  // it read.
-  | { kind: 'failed' }
+  // What reads music could not be fetched, or it broke, as when it runs out
+  // of memory.
+  | { kind: 'failed'; while: 'fetching' | 'reading' }
 
 function tell(message: FromReader): void {
   postMessage(message)
@@ -28,6 +29,10 @@ addEventListener('message', ({ data }: MessageEvent<ToRead>) => {
     onRead: (piece, read) => tell({ kind: 'read', piece, read }),
   }).then(
     () => tell({ kind: 'finished' }),
-    () => tell({ kind: 'failed' }),
+    (error: unknown) =>
+      tell({
+        kind: 'failed',
+        while: error instanceof NotFetched ? 'fetching' : 'reading',
+      }),
   )
 })
