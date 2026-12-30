@@ -24,7 +24,7 @@ import type { Download, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { FOUR_ISSUES } from './fourIssues.ts'
 import { laidOut } from './laidOut.ts'
-import { savedScore } from './savedScore.ts'
+import { keptOf, savedScore } from './savedScore.ts'
 import {
   assertPageShown,
   clickAfter,
@@ -1965,6 +1965,137 @@ test('a deleted score can be put back after a reload for two days, and is then g
     ),
     [],
   )
+  assert.deepEqual(errors, [])
+})
+
+// Fills the browser's storage, so that no score is stored in it any longer,
+// and leaves a copy of a deleted score there, as a tab that still had it
+// open does, with where its page stood.
+function leaveInFullStorage(page: Page, id: string): Promise<void> {
+  return page.evaluate(
+    (wanted) =>
+      new Promise<void>((resolve) => {
+        const { put } = IDBObjectStore.prototype
+        const { commit } = IDBTransaction.prototype
+        const refused = new Set<IDBTransaction>()
+        IDBObjectStore.prototype.put = function (value, key) {
+          if (this.name === 'scores') refused.add(this.transaction)
+          return put.call(this, value, key)
+        }
+        IDBTransaction.prototype.commit = function () {
+          if (refused.has(this)) this.abort()
+          else commit.call(this)
+        }
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const read = request.result
+            .transaction('scores')
+            .objectStore('scores')
+            .get(wanted)
+          read.onsuccess = () => {
+            const { deleted: _, ...copy } = read.result
+            localStorage.setItem(
+              `gakufu.leaving.${wanted}`,
+              JSON.stringify({ ...copy, updated: Date.now() }),
+            )
+            sessionStorage.setItem(
+              'gakufu.places',
+              JSON.stringify({ [wanted]: 3 }),
+            )
+            request.result.close()
+            resolve()
+          }
+        }
+      }),
+    id,
+  )
+}
+
+test('a score is deleted for good once that is confirmed in its row, a double click on it does nothing more than ask, and nothing of the score is left in the browser', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  const title = await page.locator('.score-name h1').innerText()
+  const id = decodeURIComponent(page.url().split('/').at(-1) ?? '')
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('original pages show')
+  await page.keyboard.press('Enter')
+  await page
+    .getByRole('complementary', { name: 'Original pages' })
+    .waitFor({ state: 'detached' })
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: 'New list' }).click()
+  await page.getByLabel('Name of a new list').fill('Evening')
+  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  await page.getByRole('button', { name: `Add ${title}` }).click()
+  await page.getByRole('button', { name: 'Add Ode to Joy' }).click()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: `More for ${title}` }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByText(`Deleted “${title}”.`).waitFor()
+  await page.reload()
+
+  const deleted = page.getByRole('region', { name: 'Deleted' })
+  const forGood = deleted.getByRole('button', { name: 'Delete for good' })
+  const sure = deleted.getByRole('button', { name: 'Yes, delete' })
+  await forGood.dblclick()
+  await sure.waitFor()
+  await forGood.click()
+  await sure.waitFor({ state: 'detached' })
+  await leaveInFullStorage(page, id)
+  assert.deepEqual(await keptOf(page, id), [
+    `gakufu.leaving.${id}`,
+    'gakufu.pagesHidden',
+    'gakufu.places',
+    'listed',
+    'lists',
+    'reports',
+    'scores',
+    'sources',
+  ])
+
+  await forGood.click()
+  await sure.click()
+  await deleted.waitFor({ state: 'detached' })
+  assert.deepEqual(await keptOf(page, id), [])
+  await page.reload()
+  await page
+    .getByRole('link', { name: /^Evening/ })
+    .getByText('1 score')
+    .waitFor()
+  assert.equal(await page.getByText(title).count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('all the deleted scores are deleted for good at once, but for one that another tab has put back', async () => {
+  const { page, errors } = await openApp()
+  const remove = async (title: string) => {
+    await page.getByRole('button', { name: `More for ${title}` }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByText(`Deleted “${title}”.`).waitFor()
+  }
+  const titles = ['Jingle Bells', 'Ode to Joy', 'Study in A minor']
+  for (const title of titles) await remove(title)
+  await page.reload()
+  const all = page.getByRole('listitem').filter({ hasText: 'All 3 deleted' })
+  await all.waitFor()
+
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other
+    .getByRole('listitem')
+    .filter({ hasText: 'Ode to Joy' })
+    .getByRole('button', { name: 'Undo' })
+    .click()
+  await other.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
+
+  await all.getByRole('button', { name: 'Delete for good' }).click()
+  await all.getByRole('button', { name: 'Yes, delete all' }).click()
+  await page.getByText('“Ode to Joy” was put back meanwhile.').waitFor()
+  await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
+  assert.equal(await page.getByRole('region', { name: 'Deleted' }).count(), 0)
   assert.deepEqual(errors, [])
 })
 

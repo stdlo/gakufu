@@ -13,6 +13,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Safari does after seven days of use without Gakufu, unless Gakufu is on the Home Screen.',
     '“Save a copy”, in a score’s menu, makes a file to keep.',
     'A deleted score can be put back for two days.',
+    '“Delete for good”, beside Undo, takes a deleted score and its pages out of this browser at once.',
   ],
   place: [
     'Syncing puts your scores on all your devices, and brings them back to a browser that was cleared.',

@@ -319,13 +319,22 @@
   font-size: var(--text-small);
 }
 
-.library .row-note:only-child {
+.library .row-note:first-child {
   padding-top: var(--space-12);
 }
 
+/* They go to a line of their own together. */
+.library .row-note .choices {
+  display: flex;
+  gap: var(--space-8);
+}
+
 .library .row-note button {
-  color: var(--ink);
   font-size: 1rem;
+}
+
+.library .row-note button:not([aria-expanded='true']) {
+  color: var(--ink);
 }
 
 .library .row-note.problem {
