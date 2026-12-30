@@ -5,6 +5,7 @@
 
 import {
   DEFAULT_VELOCITY,
+  MIDDLE_C,
   type ImportedSound,
   type PerformedNote,
 } from '@gakufu/core'
@@ -57,8 +58,6 @@ export function layersFor(
   const layers = all && struckBy(all, note)
   return layers?.every(({ recording }) => recording.buffer) ? layers : undefined
 }
-
-export const MIDDLE_C = 60
 
 // A hundred decibels down is silence.
 const SILENT = 100

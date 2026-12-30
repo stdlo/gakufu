@@ -4,6 +4,7 @@
 // brought together into layers: every layer whose keys and strengths a note is
 // in sounds for it.
 
+import { MIDDLE_C } from '@gakufu/core'
 import { DAMAGED, IN_A_CHIP, SoundfontError } from './error.ts'
 import type {
   Generators,
@@ -79,7 +80,6 @@ const LOOPS = 54
 const CENTS_A_KEY = 56
 const ROOT_KEY = 58
 
-const MIDDLE_C = 60
 // A coarse offset counts in as many frames.
 const COARSE = 32768
 // The shortest time a file can give, 1 ms, which is also what one that gives

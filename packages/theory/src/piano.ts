@@ -1,6 +1,6 @@
 // How to play a chord on a piano: its shapes and which fingers take them.
 
-import { midiNumber, type Pitch } from '@gakufu/core'
+import { MIDDLE_C, midiNumber, type Pitch } from '@gakufu/core'
 import type { Chord } from './chord.ts'
 import {
   lowToHigh,
@@ -10,8 +10,6 @@ import {
   semitoneOf,
   type PitchClass,
 } from './pitchClass.ts'
-
-const MIDDLE_C = 60
 
 // One hand's share of a shape: each note it takes, lowest first, with its
 // finger, 1 for the thumb to 5 for the little finger.

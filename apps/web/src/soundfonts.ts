@@ -4,7 +4,12 @@
 
 import type { ImportedSound } from '@gakufu/core'
 import { isImported, type Sounded } from '@gakufu/playback'
-import { bringLayers, forgetFont, type Wanted } from '@gakufu/playback/imported'
+import {
+  bringLayers,
+  forgetFont,
+  nameOf,
+  type Wanted,
+} from '@gakufu/playback/imported'
 import {
   openSoundfont,
   SoundfontError,
@@ -75,7 +80,7 @@ function bySound(notes: Sounded[]): Imported[] {
   for (const note of notes) {
     const { sound } = note
     if (sound === undefined || !isImported(sound)) continue
-    const name = `${sound.font}/${sound.bank}/${sound.program}`
+    const name = nameOf(sound)
     const found = sounds.get(name) ?? { sound, notes: [] }
     found.notes.push(note)
     sounds.set(name, found)

@@ -2,7 +2,7 @@
 // recordings those notes need are read from the file, since one piano can have
 // some hundreds of megabytes of them.
 
-import { DEFAULT_VELOCITY, type ImportedSound } from '@gakufu/core'
+import { DEFAULT_VELOCITY, MIDDLE_C, type ImportedSound } from '@gakufu/core'
 import {
   layersOfSound,
   readCompressed,
@@ -15,7 +15,6 @@ import {
 import {
   gainOf,
   loaded,
-  MIDDLE_C,
   nameOf,
   struckBy,
   type PlayedLayer,
@@ -216,6 +215,8 @@ async function layersToPlay(
   const level = await levelOf(font, layers)
   return layers.map((layer) => ({ ...layer, gain: layer.gain * level }))
 }
+
+export { nameOf } from './layers.ts'
 
 // A sound, the soundfont it is of, and the notes that will be played in it.
 export type Wanted = { sound: ImportedSound; font: Soundfont; notes: Struck[] }
