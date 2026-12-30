@@ -12,12 +12,13 @@ import {
   type Part,
   type Score,
   type Staff,
+  type StaffMeasure,
   type TimeSignature,
 } from '../model.ts'
 import { clefsIn, endClef } from '../clefs.ts'
 import { legatoSlurs } from '../legato.ts'
 import { partSound } from '../partSound.ts'
-import { tabPositions } from '../neck.ts'
+import { neckPlaces } from '../neck.ts'
 import { readTempoWords } from '../tempoWords.ts'
 import {
   quartersIn,
@@ -280,18 +281,21 @@ function hasTabStaff(part: Part): boolean {
 // An octave line is for notes on a staff, so the tablature has none.
 function tabStaves(part: Part): Staff[] {
   if (!hasTabStaff(part)) return []
-  const { tuning = STANDARD_GUITAR_TUNING, capo } = part
-  const onNeck = ({ duration, notes }: Event): Event => {
-    const positions = tabPositions(notes, tuning, capo)
-    return {
-      duration,
-      notes: notes.map((note, i) => ({ ...unfingered(note), ...positions[i] })),
-    }
-  }
+  const { tuning = STANDARD_GUITAR_TUNING, capo = 0 } = part
+  const onNeck = (measure: StaffMeasure, voice: number): Event[] =>
+    (measure.voices[voice]?.events ?? []).map(({ duration, notes }, event) => {
+      const places = neckPlaces(measure, { voice, event }, { tuning, capo })
+      return {
+        duration,
+        notes: notes.map((note, i) => ({ ...unfingered(note), ...places[i] })),
+      }
+    })
   return part.staves.map(({ measures }) => ({
-    measures: measures.map(({ clef, voices }) => ({
-      clef,
-      voices: voices.map(({ events }) => ({ events: events.map(onNeck) })),
+    measures: measures.map((measure) => ({
+      clef: measure.clef,
+      voices: measure.voices.map((_, voice) => ({
+        events: onNeck(measure, voice),
+      })),
     })),
   }))
 }

@@ -1,8 +1,9 @@
 // Where notes sit on a guitar's neck, with those struck together placed as
 // one hand holds them.
 
-import type { Note } from './model.ts'
+import type { EventRef, Note, StaffMeasure } from './model.ts'
 import { midiNumber } from './pitch.ts'
+import { eventStarts } from './ticks.ts'
 
 export type TabPosition = { string: number; fret: number }
 
@@ -146,4 +147,79 @@ export function tabPositions(notes: Note[], tuning: number[], capo = 0): Way {
   if (free.length === 0) return own
   const found = bestWay(free, carried, tuning, capo).values()
   return own.map((place) => place ?? found.next().value)
+}
+
+// The open strings of a guitar, lowest first, and its capo.
+export type Neck = { tuning: number[]; capo: number }
+
+// Whether a note of one voice and one of another are the same string struck
+// once: the same pitch, unless each says a place of its own.
+function isOneStroke(a: Note, b: Note): boolean {
+  if (midiNumber(a) !== midiNumber(b)) return false
+  if (a.fret === undefined || b.fret === undefined) return true
+  return a.string === b.string && a.fret === b.fret
+}
+
+// Where the notes of several voices struck together are played on the neck,
+// each voice's in their order: all of them are one hand's.
+export function placesTogether(
+  chords: Note[][],
+  { tuning, capo }: Neck,
+): Way[] {
+  const struck: Note[] = []
+  const strokes = chords.map((notes) => {
+    const others = struck.length
+    const own = new Set<number>()
+    return notes.map((note) => {
+      const shared = struck.findIndex(
+        (other, index) =>
+          index < others && !own.has(index) && isOneStroke(other, note),
+      )
+      const stroke = shared >= 0 ? shared : struck.length
+      if (shared < 0 || note.fret !== undefined) struck[stroke] = note
+      own.add(stroke)
+      return stroke
+    })
+  })
+  const places = tabPositions(struck, tuning, capo)
+  return strokes.map((own) => own.map((stroke) => places[stroke]))
+}
+
+// The notes of a measure of a staff by the tick they are struck at: each
+// voice's in order, and none for a voice that starts nothing there.
+export function chordsByTick({ voices }: StaffMeasure): Map<number, Note[][]> {
+  const chords = new Map<number, Note[][]>()
+  for (const [index, voice] of voices.entries()) {
+    const starts = eventStarts(voice)
+    for (const [event, { notes }] of voice.events.entries()) {
+      const tick = starts[event] ?? 0
+      const together = chords.get(tick) ?? voices.map(() => [])
+      together[index] = notes
+      chords.set(tick, together)
+    }
+  }
+  return chords
+}
+
+type EventInMeasure = Pick<EventRef, 'voice' | 'event'>
+
+// The notes struck with an event of a measure, its own among them, by voice.
+export function struckWith(
+  measure: StaffMeasure,
+  { voice, event }: EventInMeasure,
+): Note[][] {
+  const own = measure.voices[voice]
+  const tick = own && eventStarts(own)[event]
+  if (tick === undefined) return []
+  return chordsByTick(measure).get(tick) ?? []
+}
+
+// Where each note of an event of a measure is on the neck, placed with
+// everything that is struck with it.
+export function neckPlaces(
+  measure: StaffMeasure,
+  at: EventInMeasure,
+  neck: Neck,
+): Way {
+  return placesTogether(struckWith(measure, at), neck)[at.voice] ?? []
 }

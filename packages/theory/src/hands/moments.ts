@@ -2,6 +2,7 @@
 // that plays it stays put.
 
 import {
+  chordsByTick,
   durationTicks,
   FRETS_IN_REACH,
   legatoPairs,
@@ -9,6 +10,7 @@ import {
   measureTicks,
   neckOf,
   partAt,
+  staffMeasureAt,
   tremoloEnds,
   type Event,
   type EventRef,
@@ -23,8 +25,9 @@ import {
 export type Struck = {
   at: EventRef
   notes: Note[]
-  // Every note of the event, which a guitarist places together.
-  among: Note[]
+  // Everything struck when the event is, by voice, which a guitarist places
+  // together.
+  among: Note[][]
   end: number
   // The hand goes on to these from the notes before them without a new
   // shape: along strings that ring, or to and fro in a tremolo.
@@ -92,18 +95,20 @@ function momentsOf(
   ref: MeasureRef,
   before: Map<number, Before>,
 ): Moment[] {
-  const { part, staff, measure } = ref
+  const { part, measure } = ref
   const { time } = measureMetaAt(score, measure)
   const neck = neckOf(partAt(score, part))
   const moments = new Map<number, Moment>()
-  const { voices = [] } =
-    score.parts[part]?.staves[staff]?.measures[measure] ?? {}
+  const inStaff = staffMeasureAt(score, ref)
+  const { voices } = inStaff
+  const together = chordsByTick(inStaff)
   for (const [voice, { events }] of voices.entries()) {
     const pairs = tremoloEnds(events)
     let tick = 0
     for (const [index, event] of events.entries()) {
       const { notes, duration, chordSymbol } = event
       const at = { ...ref, voice, event: index }
+      const among = together.get(tick) ?? []
       const end = tick + durationTicks(duration)
       const last = before.get(voice)
       // The two notes of a tremolo between them are played in turn, so the
@@ -118,7 +123,7 @@ function momentsOf(
         last.moment.events.push({
           at,
           notes: goneOnTo,
-          among: notes,
+          among,
           end,
           isLed: true,
         })
@@ -132,7 +137,7 @@ function momentsOf(
           events: [],
           weakness: weaknessOf(tick, time),
         }
-        moment.events.push({ at, notes: own, among: notes, end })
+        moment.events.push({ at, notes: own, among, end })
         moment.symbol ??= chordSymbol
         moments.set(tick, moment)
       }

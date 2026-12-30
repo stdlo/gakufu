@@ -363,6 +363,17 @@ test('a piano staff is shown on a guitar’s neck as the shapes of its measures,
   assert.deepEqual(errors, [])
 })
 
+// Opens a score from a file with its tablature shown.
+async function openWithTablature(page: Page, score: Score): Promise<void> {
+  const parts = score.parts.map((part) => ({ ...part, showTab: true }))
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'score.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile({ ...score, parts })),
+  })
+  await page.locator('.systems .vf-tabnote').first().waitFor()
+}
+
 test('a piano’s chord is on the neck and in the tablature as one hand holds it, and notes that none holds have no fingers and say so', async () => {
   const { page, errors } = await openApp()
   const half = (...pitches: [Step, number][]): Event => ({
@@ -382,17 +393,7 @@ test('a piano’s chord is on the neck and in the tablature as one hand holds it
     { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
     [half(['C', 4], ['E', 4], ['G', 4]), half(['F', 2], ['A', 4], ['C', 6])],
   )
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'chords.gakufu',
-    mimeType: 'application/json',
-    buffer: Buffer.from(
-      scoreToFile({
-        ...score,
-        parts: score.parts.map((part) => ({ ...part, showTab: true })),
-      }),
-    ),
-  })
-  await page.locator('.systems .vf-tabnote').first().waitFor()
+  await openWithTablature(page, score)
   await page.keyboard.press('p')
   const strip = page.getByRole('list', { name: 'Shapes' })
   await strip.waitFor()
@@ -410,6 +411,39 @@ test('a piano’s chord is on the neck and in the tablature as one hand holds it
   await page.locator('.shapes li:nth-child(2)[aria-current]').waitFor()
   assert.deepEqual(await fingers(), ['', '', ''])
   await strip.getByText('Not one shape').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('two voices struck together are on the neck and in the tablature as one hand holds them', async () => {
+  const { page, errors } = await openApp()
+  const whole = (step: Step, octave: number): Event => ({
+    duration: { base: 'whole', dots: 0 },
+    notes: [{ step, alter: 0, octave }],
+  })
+  const empty = newScore({
+    id: 'voices',
+    title: 'Voices',
+    instrument: 'guitar',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  const upper = writeEvents(empty, start, [whole('C', 4)]).score
+  // Alone the lower note would be on the string of the upper one.
+  const lower = { ...start, voice: 1 }
+  const { score } = writeEvents(upper, lower, [whole('B', 3)])
+  await openWithTablature(page, score)
+  assert.deepEqual(
+    await page.locator('.systems .vf-tabnote').allTextContents(),
+    ['1', '4'],
+  )
+  assert.deepEqual((await shapesOver(page)).names, [
+    'Go to notes, frets x x x 4 1 x',
+  ])
+  assert.equal(await page.getByText('Not one shape').count(), 0)
+  // The upper note, which the cursor is on, is where the tablature has it.
+  await page.getByRole('img', { name: 'Fretboard: string 2 fret 1' }).waitFor()
   assert.deepEqual(errors, [])
 })
 

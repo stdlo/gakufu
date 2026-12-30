@@ -212,7 +212,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
-- The notes of a chord that say no string of their own are where one hand can hold them, lowest on the neck, in the tablature and in the fingering panel alike, where each was on its lowest free fret however far apart; where no hand can hold them the panel says “Not one shape”.
+- Notes struck together, in one voice or in two, that say no string of their own are where one hand can hold them, lowest on the neck, in the tablature and in the fingering panel alike, where each was on its lowest free fret however far apart; where no hand can hold them the panel says “Not one shape”.
 - A note hammered on, pulled off, or slid to is in the shape of the hand it is reached from, the two notes of a tremolo between them are in one shape or one position, and the filled mark on the neck or the keys stays through a trill and a glissando.
 - The fingering panel shows the whole shape the hand holds around a picked note, each finger numbered, and the shape it goes to next in a broken outline, while the score plays too.
 - Over the neck are the shapes of the measures around the cursor with their chords' names; a press on one goes to it, and a name worked out from the notes is written in the score with one press.

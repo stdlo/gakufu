@@ -6,12 +6,13 @@ import {
   BEAMS,
   clefsOfEvents,
   measureMetaAt,
+  neckPlaces,
   staffMeasureAt,
-  tabPositions,
   tremoloEnds,
   voicesIn,
   type Event,
   type MeasureMeta,
+  type Neck,
   type Score,
   type StaffMeasure,
   type Voice as ScoreVoice,
@@ -169,14 +170,15 @@ function isMeasureRest(measure: StaffMeasure): boolean {
 }
 
 function tabNotes(
-  voice: ScoreVoice,
-  tuning: number[],
-  capo: number | undefined,
+  measure: StaffMeasure,
+  voice: number,
+  neck: Neck,
 ): (TabNote | undefined)[] {
-  return voice.events.map((event) => {
-    const placed = tabPositions(event.notes, tuning, capo).flatMap(
-      (position, index) => {
-        const written = event.notes[index]
+  const { events } = measure.voices[voice] ?? { events: [] }
+  return events.map((event, index) => {
+    const placed = neckPlaces(measure, { voice, event: index }, neck).flatMap(
+      (position, place) => {
+        const written = event.notes[place]
         return position && written ? [{ position, written }] : []
       },
     )
@@ -188,7 +190,7 @@ function tabNotes(
     const note = new TabNote({ ...struct(event), positions })
     const top = positions.at(-1)
     if (event.grace && top) {
-      addGraceFrets(note, event.grace, top.str, tuning, capo)
+      addGraceFrets(note, event.grace, top.str, neck)
     }
     addArpeggio(note, event)
     placed.forEach(({ written }, place) => {
@@ -326,7 +328,7 @@ export function engraveStaff(
   const sounding = staffMeasureAt(score, { ...slot, measure: index })
   const measure = measuresOf(score, slot)[index] ?? sounding
   const meta = measureMetaAt(score, index)
-  const { capo, instrument } = partOf(score, slot)
+  const { capo = 0, instrument } = partOf(score, slot)
   const tuning = tabTuning(score, slot)
   const engraved: EngravedStaff = {
     noteVoices: [],
@@ -412,7 +414,7 @@ export function engraveStaff(
     engraved.notes[voiceIndex] = notes
     if (tuning) {
       const heard = sounding.voices[voiceIndex] ?? scoreVoice
-      const frets = tabNotes(heard, tuning, capo)
+      const frets = tabNotes(sounding, voiceIndex, { tuning, capo })
       engraved.tabNotes[voiceIndex] = frets
       engraved.tabVoices.push(tabVoice(meta, heard, runs, frets))
     }

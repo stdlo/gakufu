@@ -8,6 +8,7 @@ import {
   midiNumber,
   performPassage,
   performScore,
+  struckWith,
   soundOf,
   ticksPlayed,
   timeOfEvent,
@@ -344,8 +345,9 @@ export type NoteGroup = {
   time: StaffTime
   clef: Clef
   notes: Note[]
-  // Every note of the event, which a guitar's are placed with.
-  among: Note[]
+  // Everything struck when it is, by voice, which a guitar's notes are placed
+  // with.
+  among: Note[][]
 }
 
 // The notes sounding now while the score plays, as the score writes
@@ -374,7 +376,7 @@ export function soundingEvents(): NoteGroup[] | undefined {
       time: timeOf(score, note.source),
       clef: clefs[event] ?? staffMeasure.clef,
       notes: [],
-      among: written,
+      among: struckWith(staffMeasure, note.source),
     }
     // The upper note of a trill, and what a glissando goes through, are the
     // top note's, and are written nowhere.

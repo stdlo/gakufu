@@ -12,6 +12,8 @@ import {
   importMusicXml,
   layVerses,
   newScore,
+  NO_SHARPS_OR_FLATS,
+  pitchFromMidi,
   setNotes,
   readMxl,
   readVerses,
@@ -155,6 +157,32 @@ test('tablature is exported as a staff with its strings and frets', () => {
         '<technical><string>5</string><fret>0</fret></technical></notations>',
     ),
   )
+})
+
+test('two voices struck together keep where the tablature has them, those with no place of their own and those with one', () => {
+  const quarter = (midi: number, place: Partial<Note> = {}): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ ...pitchFromMidi(midi, NO_SHARPS_OR_FLATS), ...place }],
+  })
+  const guitar = newScore({
+    id: 'id',
+    title: 'Two voices',
+    instrument: 'guitar',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 2, beatType: 4 },
+    measures: 1,
+  })
+  const upper = writeEvents(guitar, START, [
+    quarter(60),
+    quarter(60, { string: 3, fret: 5 }),
+  ])
+  const { score } = writeEvents(upper.score, { ...START, voice: 1 }, [
+    quarter(59),
+    quarter(59),
+  ])
+  const again = importMusicXml(exportMusicXml(score), score.id)
+  assert.deepEqual(again.score, score)
+  assert.deepEqual(again.report.items, [])
 })
 
 test('a recorder keeps its size, and its fingering system is left out', () => {

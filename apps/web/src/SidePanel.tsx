@@ -3,10 +3,13 @@ import {
   eventAt,
   measureMetaAt,
   midiNumber,
+  neckPlaces,
   pitchFromMidi,
   soundOf,
   STANDARD_GUITAR_TUNING,
-  tabPositions,
+  placesTogether,
+  staffMeasureAt,
+  struckWith,
   type Instrument,
   type Note,
   type TabPosition,
@@ -29,13 +32,13 @@ import { update, useEditor } from './store.ts'
 const SOPRANO_BAROQUE: Recorder = { size: 'soprano', system: 'baroque' }
 
 // Where each note of a group is on the neck: where the tablature has it beside
-// the others of its event, sounding or not.
+// the others struck with it, sounding or not.
 function placesOf(
-  { notes, among }: NoteGroup,
-  { tuning, capo }: Guitar,
+  { at, notes, among }: NoteGroup,
+  guitar: Guitar,
 ): (TabPosition | undefined)[] {
-  const places = tabPositions(among, tuning, capo)
-  return notes.map((note) => places[among.indexOf(note)])
+  const places = placesTogether(among, guitar)[at.voice] ?? []
+  return notes.map((note) => places[among[at.voice]?.indexOf(note) ?? -1])
 }
 
 // A passage's events without the notes that only hold a tie on from the
@@ -97,7 +100,7 @@ export function SidePanel() {
           time: timeOf(score, ref),
           clef: clefOf(score, ref),
           notes,
-          among: notes,
+          among: struckWith(staffMeasureAt(score, ref), ref),
         }
       }),
     [score, selection, mode, sounding],
@@ -172,7 +175,9 @@ export function SidePanel() {
     update((editor) => {
       const head = editor.selection?.head
       const notes = head ? eventAt(editor.score, head).notes : []
-      const places = tabPositions(notes, guitar.tuning, guitar.capo)
+      const places = head
+        ? neckPlaces(staffMeasureAt(editor.score, head), head, guitar)
+        : []
       return pickOnNeck(
         editor,
         noteAt(editor, guitar, place),

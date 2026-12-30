@@ -6,7 +6,7 @@ import {
   FRETS_AT_A_STRETCH,
   FRETS_IN_REACH,
   fretsSpanned,
-  tabPositions,
+  placesTogether,
   type EventRef,
   type Note,
   type StaffTime,
@@ -118,10 +118,13 @@ function waysToHold(run: PlacedMoment[]): PlacedNote[][] {
 }
 
 // The notes of an event that the hand plays then, each where the tablature
-// has it beside the others of its event.
-function placeNotes({ notes, among }: Struck, guitar: Guitar): PlacedNote[] {
-  const places = tabPositions(among, guitar.tuning, guitar.capo)
-  return among.flatMap((note, index) => {
+// has it beside the others struck with it.
+function placeNotes(
+  { at, notes, among }: Struck,
+  guitar: Guitar,
+): PlacedNote[] {
+  const places = placesTogether(among, guitar)[at.voice] ?? []
+  return (among[at.voice] ?? []).flatMap((note, index) => {
     const place = places[index]
     return place && notes.includes(note) ? [{ place, note }] : []
   })

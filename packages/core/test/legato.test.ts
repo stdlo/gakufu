@@ -26,6 +26,7 @@ import {
   settleLegatos,
   setTremolo,
   soundedNotes,
+  TICKS_PER_QUARTER,
   toggleSlur,
   transposeEvents,
   transposeScoreBy,
@@ -471,4 +472,15 @@ test('every bend survives a file, and export and import, and a file’s bend by 
   assert.deepEqual(again.score.parts[0]?.staves, score.parts[0]?.staves)
   const other = scoreToFile(score).replace('"by":0.5', '"by":0.7')
   assert.throws(() => scoreFromFile(other, 'test'), ScoreFileError)
+})
+
+test('a note written in place of the one a finger goes on to stays on that string, whatever another voice strikes with it', () => {
+  const typed = writeEvents(
+    setLegato(guitar(...events('quarter', [C4], [D4])), at(0), 0, 'hammerOn'),
+    { ...START, tick: TICKS_PER_QUARTER },
+    events('quarter', [D4]),
+  ).score
+  const { score, lost } = settleLegatos(typed)
+  assert.deepEqual(lost, [])
+  assert.deepEqual(eventAt(score, at(1)).notes, [{ ...D4, string: 2, fret: 3 }])
 })

@@ -7,6 +7,7 @@ import { produce } from 'immer'
 import {
   eventAt,
   partAt,
+  staffMeasureAt,
   STANDARD_GUITAR_TUNING,
   type Bend,
   type Event,
@@ -20,11 +21,14 @@ import {
 import { touchingEvent } from './navigate.ts'
 import { midiNumber } from './pitch.ts'
 import { eventsOf, type Placed } from './repair.ts'
-import { HIGHEST_FRET, tabPositions, type TabPosition } from './neck.ts'
+import {
+  HIGHEST_FRET,
+  neckPlaces,
+  tabPositions,
+  type Neck,
+  type TabPosition,
+} from './neck.ts'
 import { MAX_VOICES } from './write.ts'
-
-// The open strings of a guitar, lowest first, and its capo.
-export type Neck = { tuning: number[]; capo: number }
 
 // The neck a part is played on, for a part that is a guitar's.
 export function neckOf({
@@ -37,6 +41,15 @@ export function neckOf({
 
 function placesOf(event: Event, neck: Neck): (TabPosition | undefined)[] {
   return tabPositions(event.notes, neck.tuning, neck.capo)
+}
+
+// The same as the tablature has them, with what the other voice strikes then.
+function placesAt(
+  score: Score,
+  ref: EventRef,
+  neck: Neck,
+): (TabPosition | undefined)[] {
+  return neckPlaces(staffMeasureAt(score, ref), ref, neck)
 }
 
 // Whether a finger can go from one fret of a string to another in this way.
@@ -127,8 +140,8 @@ export function legatoTarget(
   const from = event.notes[note]
   if (!neck || !next || !from) return undefined
   const after = eventAt(score, next)
-  const here = placesOf(event, neck)[note]?.string
-  const there = placesOf(after, neck)
+  const here = placesAt(score, ref, neck)[note]?.string
+  const there = placesAt(score, next, neck)
   const areAlone = event.notes.length === 1 && after.notes.length === 1
   const index = areAlone
     ? 0
@@ -187,7 +200,7 @@ export function fretAt(
   note: number,
 ): number | undefined {
   const neck = neckOf(partAt(score, ref.part))
-  return neck && placesOf(eventAt(score, ref), neck)[note]?.fret
+  return neck && placesAt(score, ref, neck)[note]?.fret
 }
 
 // Bends the string of a note of an event, in place of a bend it has, or with
@@ -381,37 +394,50 @@ export function keepLegatos(before: Score, after: Score): Score {
   }, after)
 }
 
-// Those of a guitar's part that lead to no note on their string.
-function looseLegatos(
-  score: Score,
-  part: number,
-  neck: Neck,
-): (NoteRef & { legato: Legato })[] {
+// A note that leads on, and the note it leads to with its place on the neck,
+// where there is one on its string.
+type Lead = NoteRef & { legato: Legato; to?: NoteRef & TabPosition }
+
+function leadsOf(score: Score, part: number, neck: Neck): Lead[] {
   return eventsOfPart(score, part).flatMap(({ ref, event }) => {
     if (!event.notes.some(({ legato }) => legato)) return []
     const next = touchingEvent(score, ref)
     const pairs = next ? legatoPairs(event, eventAt(score, next), neck) : []
-    return event.notes.flatMap(({ legato }, note) =>
-      legato && !pairs.some(({ from }) => from === note)
-        ? [{ ref, note, legato }]
-        : [],
-    )
+    return event.notes.flatMap(({ legato }, note): Lead[] => {
+      if (!legato) return []
+      const pair = pairs.find(({ from }) => from === note)
+      if (!pair || !next) return [{ ref, note, legato }]
+      const { string, frets } = pair
+      const to = { ref: next, note: pair.to, string, fret: frets.to }
+      return [{ ref, note, legato, to }]
+    })
   })
 }
 
 // The score without the hammer-ons, pull-offs, and slides that lead to no
 // note, as after an edit that took the next note away or put it on another
-// string, and which went. Any edit can do that, so it is done once, to the
-// score an edit or an import leaves.
+// string, and which went. A note written in place of the one led to says its
+// place as that one did, so that nothing struck with it moves it to another
+// string. Any edit can do that, so it is done once, to the score an edit or
+// an import leaves.
 export function settleLegatos(score: Score): LegatosSettled {
-  const loose = score.parts.flatMap((part, index) => {
+  const leads = score.parts.flatMap((part, index) => {
     const neck = neckOf(part)
-    return neck ? looseLegatos(score, index, neck) : []
+    return neck ? leadsOf(score, index, neck) : []
   })
-  if (loose.length === 0) return { score, lost: [] }
+  const loose = leads.filter(({ to }) => !to)
+  const unplaced = leads
+    .flatMap(({ to }) => to ?? [])
+    .filter(
+      ({ ref, note }) => eventAt(score, ref).notes[note]?.fret === undefined,
+    )
+  if (loose.length === 0 && unplaced.length === 0) return { score, lost: [] }
   const settled = produce(score, (draft) => {
     for (const { ref, note } of loose) {
       delete eventAt(draft, ref).notes[note]?.legato
+    }
+    for (const { ref, note, string, fret } of unplaced) {
+      Object.assign(eventAt(draft, ref).notes[note] ?? {}, { string, fret })
     }
   })
   return {

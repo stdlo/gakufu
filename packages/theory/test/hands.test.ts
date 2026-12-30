@@ -449,6 +449,19 @@ test('a piano’s chords are on a guitar’s neck as one hand holds them, each w
   )
 })
 
+test('two voices struck together are one hand’s, and a note both have is one string', () => {
+  // The first two notes are lowest on one string, each by itself.
+  const score = scoreOf('piano', [
+    [played('C4 E4 C4 F4'), played('B3 E4 A3 D4')],
+  ])
+  assert.deepEqual(shapes(score), [
+    '1: x x x 4 1 0 (Cmaj7/B)',
+    '1: x x x 2 1 x',
+    '1: x x x x 3 1',
+  ])
+  assert.ok(handsIn(score).every((hand) => !hand.isBeyondHand))
+})
+
 test('notes that no hand can hold together have no fingers and no name, and are marked so', () => {
   const [held, beyond] = handsIn(
     scoreOf('piano', [[played('C4+E4+G4 F2+A4+C6')]]),

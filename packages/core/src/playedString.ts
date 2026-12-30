@@ -2,8 +2,9 @@
 // on, pulls off, or slides to is not plucked again, so it is the note
 // before it that goes on sounding at another pitch.
 
-import { legatoPairs, type Neck } from './legato.ts'
+import { legatoPairs } from './legato.ts'
 import type { Bend, EventRef, SlideWay } from './model.ts'
+import type { Neck } from './neck.ts'
 import type { PerformedNote, Played } from './performance.ts'
 import { HELD_BEFORE_GLISSANDO } from './playedFigures.ts'
 

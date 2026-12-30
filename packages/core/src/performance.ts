@@ -35,7 +35,8 @@ import {
   swellsOf,
   type PedalSpan,
 } from './playedSpans.ts'
-import { neckOf, type Neck } from './legato.ts'
+import { neckOf } from './legato.ts'
+import type { Neck } from './neck.ts'
 import { graceOffsets } from './playedGrace.ts'
 import {
   betweenEvents,

@@ -4,9 +4,11 @@ import {
   NO_SHARPS_OR_FLATS,
   pitchAtStaffLine,
   pitchFromMidi,
+  placesTogether,
   staffLine,
   STANDARD_GUITAR_TUNING,
   tabPositions,
+  type Note,
 } from '../src/index.ts'
 
 const C_MAJOR = { fifths: 0, mode: 'major' } as const
@@ -122,4 +124,46 @@ test('a note past the last fret has no place, wherever the capo is', () => {
   ])
   assert.deepEqual(tabPositions([f6], STANDARD_GUITAR_TUNING), [undefined])
   assert.deepEqual(tabPositions([f6], STANDARD_GUITAR_TUNING, 2), [undefined])
+})
+
+// Notes by their numbers, some of them with a place of their own.
+function notesOf(...midis: (number | [number, Partial<Note>])[]): Note[] {
+  return midis.map((one) => {
+    const [midi, place] = Array.isArray(one) ? one : [one, {}]
+    return { ...pitchFromMidi(midi, NO_SHARPS_OR_FLATS), ...place }
+  })
+}
+
+test('notes that two voices strike together are placed as one hand holds them, and each voice alone where it lies lowest', () => {
+  const neck = { tuning: STANDARD_GUITAR_TUNING, capo: 0 }
+  // B3 and C4, which are lowest on one string, and there each in its own voice.
+  assert.deepEqual(placesTogether([notesOf(60), []], neck), [
+    [{ string: 2, fret: 1 }],
+    [],
+  ])
+  assert.deepEqual(placesTogether([notesOf(60), notesOf(59)], neck), [
+    [{ string: 2, fret: 1 }],
+    [{ string: 3, fret: 4 }],
+  ])
+  // One voice's own place is kept, and the other's note is near it.
+  const own = { string: 3, fret: 5 }
+  assert.deepEqual(placesTogether([notesOf([60, own]), notesOf(64)], neck), [
+    [own],
+    [{ string: 2, fret: 5 }],
+  ])
+})
+
+test('a note that two voices have is one string struck once, where either says it is', () => {
+  const neck = { tuning: STANDARD_GUITAR_TUNING, capo: 0 }
+  const own = { string: 2, fret: 5 }
+  assert.deepEqual(placesTogether([notesOf(64), notesOf([64, own])], neck), [
+    [own],
+    [own],
+  ])
+  // Each with a place of its own, they are two.
+  const other = { string: 3, fret: 9 }
+  assert.deepEqual(
+    placesTogether([notesOf([64, own]), notesOf([64, other])], neck),
+    [[own], [other]],
+  )
 })

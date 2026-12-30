@@ -189,6 +189,16 @@ test('the parts of a score with several are told apart', () => {
   ])
 })
 
+test('two voices that need one string of a guitar at once leave a note out of its range', () => {
+  const upper = quarters([note('F', 3)])
+  const both = quarters([note('E', 3)], { staff: 0, voice: 1 }, upper)
+  assert.deepEqual(ways(both, { part: 0, staff: 0 }, 'guitar'), [
+    ['Octave up', 0],
+    ['As written', 1],
+    ['In F major', 0],
+  ])
+})
+
 test('what is left behind is named, and only what is there', () => {
   const start = { part: 0, staff: 1, measure: 0, voice: 0, event: 0 }
   const pedalled = togglePedal(odeToJoy(), start, start)
