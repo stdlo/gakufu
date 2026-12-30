@@ -3,7 +3,16 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { odeToJoy, type Score } from '@gakufu/core'
+import {
+  guitarStudy,
+  odeToJoy,
+  scoreToFile,
+  setBend,
+  setSlideIn,
+  setSlideOut,
+  setSound,
+  type Score,
+} from '@gakufu/core'
 import type { Page } from 'playwright'
 import {
   assertPageShown,
@@ -86,6 +95,37 @@ test('a score duplicated in the library stands beside it, equal and apart, until
   await row.getByRole('button', { name: 'Undo' }).click()
   await scoreDeleted(page, 'Copy of Jingle Bells')
   await savedScore(page, 'Jingle Bells')
+  assert.deepEqual(errors, [])
+})
+
+test('a duplicate keeps an imported sound by its name, and a guitar’s slides and bends', async () => {
+  const { page, errors } = await openApp()
+  const at = (event: number) => ({
+    part: 0,
+    staff: 0,
+    measure: 0,
+    voice: 0,
+    event,
+  })
+  const bent = setBend(guitarStudy(), at(1), 0, { by: 2, released: true })
+  const marked = setSlideOut(setSlideIn(bent, at(2), 0, 'up'), at(2), 0, 'down')
+  const score = setSound(marked, 0, {
+    font: 'abc-1',
+    fontName: 'Tones',
+    bank: 0,
+    program: 24,
+    name: 'Pluck',
+  })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'study.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  await openFrom(page, 'This score')
+  await page.getByRole('button', { name: 'Duplicate' }).click()
+  await titled(page, 'Copy of Study in A minor')
+  const copy = await savedScore(page, 'Copy of Study in A minor')
+  assert.deepEqual(unnamed(copy), unnamed(score))
   assert.deepEqual(errors, [])
 })
 

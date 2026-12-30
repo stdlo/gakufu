@@ -235,7 +235,7 @@ test('a string at a fret is pressed on the neck with a finger, and what is selec
   })
   await press(page, 'Previous note')
   await moved.waitFor()
-  const held = page.locator('.fretboard .held circle')
+  const held = page.locator('.fretboard .mark.now circle:not(.ring)')
   const dot = await held.boundingBox()
   assert.ok(dot && dot.x >= 0 && dot.x + dot.width <= 390)
   assert.deepEqual(errors, [])
@@ -356,22 +356,20 @@ test('while words are typed, the keys under the score move the box and change no
   assert.deepEqual(errors, [])
 })
 
-for (const density of ['roomy', 'compact'] as const) {
-  test(`on the narrowest phones nothing slides sideways, and the keys are as wide as a finger, ${density}`, async () => {
-    const { page, errors } = await openApp(320, 844, density)
-    assert.deepEqual(await sliding(page), [])
-    await openSample(page, 'Study in A minor')
-    assert.deepEqual(await sliding(page), [])
-    await press(page, 'Edit')
-    for (const mode of ['Notes', 'Fingers', 'Measures', 'Normal']) {
-      await press(page, mode)
-      await assertUsable(page, mode)
-    }
-    await press(page, 'Notes')
-    assert.equal(await page.getByRole('button', { name: 'Rest' }).count(), 1)
-    assert.deepEqual(errors, [])
-  })
-}
+test('on the narrowest phones nothing slides sideways, and the keys are as wide as a finger', async () => {
+  const { page, errors } = await openApp(320)
+  assert.deepEqual(await sliding(page), [])
+  await openSample(page, 'Study in A minor')
+  assert.deepEqual(await sliding(page), [])
+  await press(page, 'Edit')
+  for (const mode of ['Notes', 'Fingers', 'Measures', 'Normal']) {
+    await press(page, mode)
+    await assertUsable(page, mode)
+  }
+  await press(page, 'Notes')
+  assert.equal(await page.getByRole('button', { name: 'Rest' }).count(), 1)
+  assert.deepEqual(errors, [])
+})
 
 test('on a phone the words on the keys under the score are each on one line', async () => {
   for (const width of [390, 360, 340]) {

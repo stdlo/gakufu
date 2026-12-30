@@ -333,6 +333,7 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
     await openWithKeys(page, 'Options')
     const groups = await page
       .locator('#options fieldset[data-setting] legend')
+      .filter({ visible: true })
       .allTextContents()
     assert.ok(groups.includes('Colour') && groups.includes('Music size'))
     for (const group of groups) {
@@ -358,6 +359,126 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
     await page.close()
   }
 })
+
+// Presses a choice of Options in its middle, and says what was more than a
+// pixel from its place in any frame until the page wears what is chosen.
+async function movedByPress(
+  page: Page,
+  choice: Locator,
+  isTouched: boolean,
+): Promise<string[]> {
+  const watch = await choice.evaluateHandle((control) => {
+    const panel = control.closest('.popover')
+    const body = control.closest('.popover-body')
+    if (!panel || !body) throw new Error('The choice is not in a popover')
+    const places = () => {
+      const box = panel.getBoundingClientRect()
+      const pressed = control.getBoundingClientRect()
+      return new Map([
+        ['panel’s left', box.left],
+        ['panel’s right', box.right],
+        ['panel’s top', box.top],
+        ['panel’s bottom', box.bottom],
+        ['scroll place', body.scrollTop],
+        ['control’s left', pressed.left],
+        ['control’s right', pressed.right],
+        ['control’s top', pressed.top],
+        ['control’s bottom', pressed.bottom],
+      ])
+    }
+    control.scrollIntoView({ block: 'nearest' })
+    const start = places()
+    const moved = new Set<string>()
+    let isOver = false
+    const look = () => {
+      for (const [what, place] of places()) {
+        if (Math.abs(place - (start.get(what) ?? NaN)) > 1) moved.add(what)
+      }
+      if (!isOver) requestAnimationFrame(look)
+    }
+    look()
+    const end = () => {
+      look()
+      isOver = true
+      return [...moved]
+    }
+    const { left, right, top, bottom } = control.getBoundingClientRect()
+    return { x: (left + right) / 2, y: (top + bottom) / 2, end }
+  })
+  const { x, y } = await watch.evaluate((at) => ({ x: at.x, y: at.y }))
+  await (isTouched ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+  return watch.evaluate(async ({ end }) => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    const chosen = document.querySelector<HTMLElement>(
+      '#options input:checked ~ .miniature',
+    )
+    const root = document.documentElement
+    while (root.dataset.look !== chosen?.dataset.look) await frame()
+    await frame()
+    return end()
+  })
+}
+
+for (const [screen, options] of Object.entries({
+  'a phone': {
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  },
+  'a tablet': {
+    viewport: { width: 820, height: 1180 },
+    hasTouch: true,
+    isMobile: true,
+  },
+  // Options is longer than this one is high, and scrolls.
+  'a low window': { viewport: { width: 1440, height: 600 } },
+})) {
+  test(`on ${screen}, no choice in Options moves the panel, its scroll place, or what is pressed, in any look`, async () => {
+    const { page, errors } = await openWith({ theme: 'light' }, options)
+    await page.getByRole('button', { name: 'Options' }).click()
+    const panel = page.locator('#options')
+    await panel.locator('.miniature[data-look=riso] .mini-bar').waitFor()
+    const moves: string[] = []
+    let worn = ''
+    const press = async (choice: Locator) => {
+      const moved = await movedByPress(page, choice, 'hasTouch' in options)
+      const name = await choice.textContent()
+      moves.push(...moved.map((what) => `${worn}, ${name}: ${what}`))
+    }
+    const named = (name: string) =>
+      panel.locator('label').filter({ hasText: new RegExp(`^${name}$`) })
+    // Dark has every setting there is, and pressing Light takes one away.
+    // Riso, which is not dark, is pressed whole and then simple.
+    for (const [look, ...prints] of [
+      ['Label', 'Dark'],
+      ['Plain', 'Dark'],
+      ['Treatise', 'Dark'],
+      ['Riso', 'Riso', 'Simpler print'],
+    ] as const) {
+      await press(named(look))
+      for (const print of prints) {
+        worn = `${look}, ${print}`
+        await press(named(print))
+        for (const setting of await panel
+          .locator('fieldset')
+          .filter({ visible: true })
+          .all()) {
+          const choices = setting.locator('label').filter({ visible: true })
+          const [chosen] = await choices
+            .filter({ has: page.locator('input[type=radio]:checked') })
+            .allTextContents()
+          const names = await choices.allTextContents()
+          for (const name of names.filter((other) => other !== chosen)) {
+            await press(named(name))
+          }
+          if (chosen) await press(named(chosen))
+        }
+      }
+    }
+    assert.deepEqual(moves, [])
+    assert.deepEqual(errors, [])
+  })
+}
 
 test('with forced colours, what is pressed, chosen, and focused differs from what is not', async () => {
   for (const look of LOOKS) {
@@ -392,7 +513,7 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
           const { outlineStyle, outlineWidth } = getComputedStyle(one)
           return outlineStyle === 'solid' ? outlineWidth : '0px'
         })
-    for (const setting of ['look', 'accent', 'scoreSize', 'density']) {
+    for (const setting of ['look', 'accent', 'scoreSize']) {
       const choice = `[data-setting=${setting}] input`
       assert.equal(await outlineOf(`${choice}:checked + .name + *`), '3px')
       assert.notEqual(
@@ -558,7 +679,6 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
       dark: '',
       accent: 'vermilion',
       paper: 'white',
-      density: 'roomy',
     },
   )
 })
@@ -741,22 +861,20 @@ function tooSmall(page: Page): Promise<string[]> {
 
 test('no words are set under 11 pixels in any look, on a laptop, a tablet, or a phone', async () => {
   for (const look of LOOKS) {
-    for (const density of ['roomy', 'compact']) {
-      const { page, errors } = await openWith({ look, density })
-      await page.locator(`:root[data-look=${look}]`).waitFor()
-      const isLargeEnough = async (where: string) => {
-        for (const width of [1440, 1280, 1180, 768, 390]) {
-          await page.setViewportSize({ width, height: 900 })
-          assert.deepEqual(await tooSmall(page), [], `${look}, ${where}`)
-        }
+    const { page, errors } = await openWith({ look })
+    await page.locator(`:root[data-look=${look}]`).waitFor()
+    const isLargeEnough = async (where: string) => {
+      for (const width of [1440, 1280, 1180, 768, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        assert.deepEqual(await tooSmall(page), [], `${look}, ${where}`)
       }
-      await isLargeEnough('the library')
-      await openSample(page, 'Ode to Joy')
-      await page.keyboard.press('e')
-      await isLargeEnough('the editor')
-      assert.deepEqual(errors, [])
-      await page.close()
     }
+    await isLargeEnough('the library')
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('e')
+    await isLargeEnough('the editor')
+    assert.deepEqual(errors, [])
+    await page.close()
   }
 })
 
@@ -945,7 +1063,6 @@ test('settings kept before Riso had a simpler print load with the whole of it', 
       riso: 'full',
       accent: 'teal',
       paper: 'white',
-      density: 'roomy',
     },
   )
   assert.deepEqual(errors, [])
@@ -1210,7 +1327,6 @@ test('the menu of an open score offers what its menu in the library does, but De
     'Colour',
     'Paper',
     'Music size',
-    'Buttons',
     'Shown',
     'Keys being tried',
   ])

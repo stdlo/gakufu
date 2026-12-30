@@ -3,6 +3,7 @@ import {
   setInstrument,
   type ImportReport,
   type Instrument,
+  type Score,
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
@@ -31,6 +32,7 @@ import { goToCheck } from './checking.ts'
 import { KEEP_FIRST, partAtSelection, refuse, type Editor } from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
+import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
 import { jumpNotice } from './jumps.ts'
 import { keepOffKeyboard } from './keyboardRoom.ts'
 import { keyInWords } from './keyNames.ts'
@@ -129,14 +131,19 @@ function openStored(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
 }
 
-// Opens a second score that is all the open one is.
-async function openDuplicate(): Promise<void> {
+// Does what may fail with the open score, and says why when it does.
+async function orSayWhy(work: (score: Score) => Promise<void>): Promise<void> {
   try {
-    openStored(await duplicate(getEditor().score))
+    await work(getEditor().score)
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error)
     update((editor) => refuse(editor, why))
   }
+}
+
+// Opens a second score that is all the open one is.
+async function openDuplicate(score: Score): Promise<void> {
+  openStored(await duplicate(score))
 }
 
 // Makes another score of the open one, unless that is from a link and not
@@ -281,6 +288,12 @@ export function EditorScreen(props: {
     },
     toggleRepeating,
     fetchSound: (sound) => void fetchSound(sound),
+    importSound: () => {
+      // Its sounds are listed there.
+      const menu = document.getElementById('this-score')
+      if (!menu?.matches(':popover-open')) menu?.showPopover()
+      document.getElementById(SOUNDFONT_FILE)?.click()
+    },
     openPalette: () => {
       prepareToShare()
       setPalette('commands')
@@ -299,7 +312,7 @@ export function EditorScreen(props: {
     toggleSource: toggleSourceShown,
     showSource,
     detachSource: () => void detachSource(),
-    exportMusicXml: () => saveMusicXml(getEditor().score),
+    exportMusicXml: () => void orSayWhy(saveMusicXml),
     exportMidi: () => saveMidi(getEditor().score),
     shareLink: () => {
       // What came of it is said over the score, where the menu would cover it.
@@ -314,7 +327,7 @@ export function EditorScreen(props: {
       } else askForPart(instrument)
     },
     takePart: () => ifKept(askForPart),
-    duplicate: () => ifKept(() => void openDuplicate()),
+    duplicate: () => ifKept(() => void orSayWhy(openDuplicate)),
     closeScore: () => {
       location.hash = props.list ? listAddress(props.list.id) : '#/'
     },

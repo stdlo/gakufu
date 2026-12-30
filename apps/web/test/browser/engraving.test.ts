@@ -19,7 +19,11 @@ import {
   setOrnament,
   setArpeggio,
   setBreak,
+  setBend,
   setGlissando,
+  setLegato,
+  setSlideIn,
+  setSlideOut,
   setTremolo,
   setTremoloToNext,
   setKey,
@@ -38,6 +42,7 @@ import {
   type Alter,
   type DurationBase,
   type Event,
+  type Legato,
   type EventRef,
   type Finger,
   type Instrument,
@@ -2992,6 +2997,122 @@ test('an arpeggio, a tremolo, and a glissando typed on a drawn score are drawn a
   const over = await drawnAfterTyping(score, 3, 'wavy glissando')
   assert.equal(stacked(over[0] ?? [], 'glissando').length, 1)
   assert.deepEqual(over, await draw(setGlissando(score, first(3), 'wavy')))
+})
+
+// Four notes on one string, from C to D and back to an open B.
+const ON_ONE_STRING = [['C4/q D4/q C4/q B3/q', 'C4/w']]
+
+function joined(...ways: Legato[]): Score {
+  return ways.reduce(
+    (score, legato, event) => setLegato(score, at(0, 0, event), 0, legato),
+    showing(written(ON_ONE_STRING, { instrument: 'guitar' }), {
+      showTab: true,
+    }),
+  )
+}
+
+// The frets of a system's tablature, from the left.
+function fretsOf(system: Mark[]): Mark[] {
+  return marksIn(system, 'tabnote').filter(({ text }) => /^\d+$/.test(text))
+}
+
+test('a guitar’s hammer-on and pull-off have one slur over the staff and their letters over the tablature, each between its two frets', async () => {
+  const [system = []] = await draw(joined('hammerOn', 'pullOff'))
+  assert.equal(slurPaths(system).length, 1)
+  const [first, second, third] = fretsOf(system)
+  const letters = marksIn(system, 'legato').filter(({ text }) => text !== '')
+  assert.ok(first && second && third)
+  assert.deepEqual(
+    letters.map(({ text }) => text),
+    ['H', 'P'],
+  )
+  const [h, p] = letters
+  assert.ok(h && p)
+  assert.ok(h.box.left > first.box.right && h.box.right < second.box.left)
+  assert.ok(p.box.left > second.box.right && p.box.right < third.box.left)
+  assert.ok(h.y < first.box.top - 10)
+})
+
+test('a guitar’s slide is a line from head to head and from fret to fret, slanted the way the pitch goes, under a slur, and a glissando is the same line with none', async () => {
+  const [slid = []] = await draw(joined('slide', 'slide'))
+  const lines = stacked(slid, 'glissando').map(({ path }) => path)
+  assert.equal(lines.length, 4)
+  const rises = lines.map(([, from = 0, , to = 0]) => from > to)
+  assert.deepEqual(rises, [true, false, true, false])
+  assert.equal(slurPaths(slid).length, 1)
+  const [first, second] = fretsOf(slid)
+  const [, , onTab = []] = lines
+  assert.ok(first && second)
+  assert.ok((onTab[0] ?? 0) > first.box.right)
+  assert.ok((onTab[2] ?? Infinity) < second.box.left)
+
+  const [glided = []] = await draw(
+    setGlissando(joined(), at(0, 0, 0), 'straight'),
+  )
+  assert.equal(stacked(glided, 'glissando').length, 2)
+  assert.equal(slurPaths(glided).length, 0)
+})
+
+test('a guitar’s slide into a note from none ends at its head and at its fret, outside its accidental, and one off it starts there', async () => {
+  const score = showing(written([['C#4/h D4/h']], { instrument: 'guitar' }), {
+    showTab: true,
+  })
+  const marked = setSlideOut(
+    setSlideIn(score, at(0, 0, 0), 0, 'up'),
+    at(0, 0, 1),
+    0,
+    'down',
+  )
+  const [system = []] = await draw(marked)
+  const lines = stacked(system, 'glissando').map(({ path }) => path)
+  assert.equal(lines.length, 4)
+  const sharp = system.find(({ text }) => text === SHARP)
+  const [first, second] = fretsOf(system)
+  const [, half] = headsOn(system, 'e0a3', staffLines(system)[0] ?? [])
+  assert.ok(sharp && first && second && half)
+  // They are drawn with their notes: the staff's two and then the
+  // tablature's.
+  const [into, off, intoFret, offFret] = lines
+  assert.ok(into && off && intoFret && offFret)
+  const isNear = (x = 0, edge = 0) => Math.abs(x - edge) < 6
+  const [, , intoX = Infinity] = into
+  assert.ok(isNear(intoX, sharp.box.left) && intoX <= sharp.box.left)
+  assert.ok(isNear(intoFret[2], first.box.left))
+  assert.ok(isNear(off[0], half.box.right))
+  assert.ok(isNear(offFret[0], second.box.right))
+  const isRising = ([, from = 0, , to = 0]: number[]) => from > to
+  assert.deepEqual([into, intoFret, off, offFret].map(isRising), [
+    true,
+    true,
+    false,
+    false,
+  ])
+})
+
+test('a guitar’s bend is an arrow with how far it goes over the staff and over the tablature, clear of what else is over its note', async () => {
+  const score = showing(written([['D4/h D4/h']], { instrument: 'guitar' }), {
+    showTab: true,
+  })
+  const bent = setBend(
+    setBend(setPluck(score, at(0, 0, 0), 0, 'i'), at(0, 0, 0), 0, { by: 2 }),
+    at(0, 0, 1),
+    0,
+    { by: 1, before: true },
+  )
+  const [system = []] = await draw(bent)
+  const [top = 0] = staffLines(system)[0] ?? []
+  const amounts = system.filter(({ text }) => ['full', '½'].includes(text))
+  assert.deepEqual(
+    amounts.map(({ text }) => text),
+    ['full', '½', 'full', '½'],
+  )
+  const [onStaff, , onTab] = amounts
+  const [fret] = fretsOf(system)
+  const [letter] = stacked(system, 'pluck')
+  assert.ok(onStaff && onTab && fret && letter)
+  assert.ok(onStaff.box.bottom < top && onStaff.box.top > letter.box.bottom - 4)
+  assert.ok(onTab.box.bottom < fret.box.top)
+  assert.ok(onTab.box.top > (staffLines(system)[0]?.at(-1) ?? 0))
 })
 
 const BROKEN = [['C5/q E5/q G5/q A4/q', 'C5/w']]

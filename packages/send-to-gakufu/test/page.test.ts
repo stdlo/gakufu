@@ -5,22 +5,20 @@ import { NoSheetError, sheetIn } from '../src/page.ts'
 
 const PATH = '/tab/the-tea-towels/kettle-cups-chords-1000001'
 
-// What a browser gives as the `data-content` of the made-up page.
-async function dataOfPage(): Promise<string> {
+// What the made-up page has in `UGAPP`.
+async function appOfPage(): Promise<unknown> {
   const html = await readFile(new URL('tab-page.html', import.meta.url), 'utf8')
   const [, written = ''] = /data-content='([^']*)'/.exec(html) ?? []
-  return written.replaceAll('&amp;', '&')
+  return JSON.parse(written.replaceAll('&amp;', '&'))
 }
 
-function pageWith(tab: object, view: object): string {
-  return JSON.stringify({
-    store: { page: { data: { tab, tab_view: view } } },
-  })
+function pageWith(tab: object, view: object): object {
+  return { store: { page: { data: { tab, tab_view: view } } } }
 }
 
-function refusalOf(data: string | undefined, path = PATH): string {
+function refusalOf(app: unknown, path = PATH): string {
   try {
-    sheetIn(data, path)
+    sheetIn(app, path)
   } catch (error) {
     if (error instanceof NoSheetError) return error.message
     throw error
@@ -29,7 +27,7 @@ function refusalOf(data: string | undefined, path = PATH): string {
 }
 
 test('a tab’s page gives its text, its facts, and the first shape of each chord with the lowest string first', async () => {
-  assert.deepEqual(sheetIn(await dataOfPage(), PATH), {
+  assert.deepEqual(sheetIn(await appOfPage(), PATH), {
     text: [
       '[Intro]',
       'e|-0-----------3---|',
@@ -98,10 +96,14 @@ test('facts of another kind than expected are passed over', () => {
 
 test('a page with no sheet says so', () => {
   const none = 'No tab in text here. Open a tab’s page, then try again.'
-  assert.equal(refusalOf(undefined), none)
-  assert.equal(refusalOf('not JSON'), none)
-  assert.equal(refusalOf('{"store":null}'), none)
+  assert.equal(refusalOf(pageWith({}, {})), none)
   assert.equal(refusalOf(pageWith({}, { wiki_tab: { content: ' ' } })), none)
+})
+
+test('a page whose data is not where the site keeps it is not taken for one with no tab', () => {
+  const unread = 'This page couldn’t be read. Paste the tab’s text in Gakufu.'
+  assert.equal(refusalOf(undefined), unread)
+  assert.equal(refusalOf({ store: null }), unread)
 })
 
 test('a tab the site keeps for those who pay or sign in is left alone, even with a text beside it', () => {
@@ -118,16 +120,14 @@ test('a page that does not say its tab is free is left alone, though it has the 
   assert.equal(refusalOf(pageWith({}, view)), unsaid)
   assert.equal(refusalOf(pageWith({ tab_access_type: 1 }, view)), unsaid)
   assert.equal(
-    refusalOf(
-      JSON.stringify({ store: { page: { data: { tab_view: view } } } }),
-    ),
+    refusalOf({ store: { page: { data: { tab_view: view } } } }),
     unsaid,
   )
 })
 
 test('a page that went on to another tab without loading it asks to be reloaded', async () => {
   assert.equal(
-    refusalOf(await dataOfPage(), '/tab/the-tea-towels/another-tabs-1000002'),
+    refusalOf(await appOfPage(), '/tab/the-tea-towels/another-tabs-1000002'),
     'The page has changed. Reload it, then try again.',
   )
 })

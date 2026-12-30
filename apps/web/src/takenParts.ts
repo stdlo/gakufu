@@ -2,6 +2,7 @@
 // written at there, and what stays behind.
 
 import {
+  chordsByTick,
   HIGHEST_OCTAVE,
   intervalForSemitones,
   isEmpty,
@@ -21,8 +22,9 @@ import {
   type Line,
   type Part,
   type Score,
+  type StaffMeasure,
 } from '@gakufu/core'
-import { chordOutOfRange } from './instrument.ts'
+import { struckOutOfRange } from './instrument.ts'
 import { nameOfKey } from './musicKeys.ts'
 
 export type Choice = {
@@ -82,6 +84,9 @@ export function hasChords(score: Score, line: Line): boolean {
   return eventsIn(score, line).some(({ notes }) => notes.length > 1)
 }
 
+// How a guitarist plays a note along its string.
+const GUITAR_MARKS = ['legato', 'bend', 'slideIn', 'slideOut'] as const
+
 // What of the score a new one is made without, in a few words each.
 export function leftOut(score: Score, choice: Choice): string[] {
   const { line, instrument } = choice
@@ -104,6 +109,9 @@ export function leftOut(score: Score, choice: Choice): string[] {
     isOthers && taken.some((event) => event.pedalStart) && 'pedal',
     isOthers && notes.some(({ finger, pluck }) => finger ?? pluck) && 'fingers',
     isOthers && notes.some(({ fret }) => fret !== undefined) && 'frets',
+    isOthers &&
+      notes.some((note) => GUITAR_MARKS.some((mark) => note[mark])) &&
+      'slides and bends',
   ].filter((name) => typeof name === 'string')
 }
 
@@ -144,16 +152,20 @@ type Move = {
   outOfRange: number
 }
 
-// A chord of a line by the numbers of its notes, and how often it is there.
-type Chord = { midis: number[]; count: number }
+// What a line strikes together, by voice, as the numbers of the notes, and how
+// often it is there.
+type Chord = { midis: number[][]; count: number }
 
-function chordsIn(events: Event[]): Chord[] {
+function chordsIn(measures: StaffMeasure[]): Chord[] {
   const chords = new Map<string, Chord>()
-  for (const { notes } of events) {
-    const midis = notes.map(midiNumber)
-    const chord = chords.get(midis.join()) ?? { midis, count: 0 }
-    chord.count += 1
-    chords.set(midis.join(), chord)
+  for (const measure of measures) {
+    for (const struck of chordsByTick(measure).values()) {
+      const midis = struck.map((notes) => notes.map(midiNumber))
+      const name = JSON.stringify(midis)
+      const chord = chords.get(name) ?? { midis, count: 0 }
+      chord.count += 1
+      chords.set(name, chord)
+    }
   }
   return [...chords.values()]
 }
@@ -166,16 +178,20 @@ function movesFor(chords: Chord[], part: Part, key: KeySignature): Move[] {
   const moveBy = (octaves: number, semitones: number): Move[] => {
     const distance = 12 * octaves + semitones
     const isWritable = chords.every(({ midis }) =>
-      midis.every(
-        (midi) =>
-          LOWEST_WRITTEN <= midi + distance &&
-          midi + distance <= HIGHEST_WRITTEN,
-      ),
+      midis
+        .flat()
+        .every(
+          (midi) =>
+            LOWEST_WRITTEN <= midi + distance &&
+            midi + distance <= HIGHEST_WRITTEN,
+        ),
     )
     if (!isWritable) return []
     const outOfRange = chords.reduce((sum, { midis, count }) => {
-      const moved = midis.map((midi) => pitchFromMidi(midi + distance, key))
-      return sum + count * chordOutOfRange(moved, part)
+      const moved = midis.map((notes) =>
+        notes.map((midi) => pitchFromMidi(midi + distance, key)),
+      )
+      return sum + count * struckOutOfRange(moved, part)
     }, 0)
     return [{ octaves, semitones, distance, outOfRange }]
   }
@@ -225,7 +241,7 @@ export function pitchesFor(score: Score, choice: Choice): Pitched[] {
   if (partAt(score, line.part).instrument === instrument) {
     return [{ name: nameOfOctaves(0), score: asWritten }]
   }
-  const chords = chordsIn(eventsIn(asWritten, { part: 0, staff: 0 }))
+  const chords = chordsIn(partAt(asWritten, 0).staves[0]?.measures ?? [])
   const { key } = measureMetaAt(score, 0)
   const moves = movesFor(chords, partAt(asWritten, 0), key)
   return moves.map(({ octaves, semitones }) =>

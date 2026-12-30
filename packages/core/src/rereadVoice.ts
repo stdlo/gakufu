@@ -50,10 +50,10 @@ export type Reread = {
 
 // The events of a voice once the groups last a beat each, or undefined when
 // they do not fit. Its own groups are played as sixes and threes. A note
-// beside a group in another voice keeps its length where there is room for it,
-// and is of a group of its own where there is not. An import fills the time a
-// voice leaves empty with rests, so those over a group are written anew. The
-// end of a first voice has to come out even as it is.
+// beside a group in another voice keeps its length, and where there is no room
+// for it nothing says how it is played. An import fills the time a voice leaves
+// empty with rests, so those over a group are written anew. The end of a first
+// voice has to come out even as it is.
 export function rereadVoice(
   voice: Voice,
   { groups, own, isFirstVoice, length, time }: Reread,
@@ -77,12 +77,15 @@ export function rereadVoice(
     const inGroup = kept.filter(
       ({ start }) => group <= start && start < group + plain,
     )
-    const fits = inGroup.every(({ start, end }) => {
-      const next = kept.find((other) => other.start >= end)
-      const room = next ? moved(next.start) : length
-      return moved(start) + end - start <= room
-    })
-    if (inGroup.length === 0 || (fits && !own(group))) continue
+    if (!own(group)) {
+      const fits = inGroup.every(({ start, end }) => {
+        const next = kept.find((other) => other.start >= end)
+        const room = next ? moved(next.start) : length
+        return moved(start) + end - start <= room
+      })
+      if (!fits) return undefined
+      continue
+    }
     // One note as long as the group says that the group is plain: a beat has a
     // note of its own.
     const isWritable = inGroup.every(

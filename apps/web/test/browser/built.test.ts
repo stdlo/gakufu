@@ -705,9 +705,70 @@ test(
     await page.context().setOffline(false)
     await flute.click()
     await refusal.waitFor({ state: 'hidden' })
+    // Every recording, so that none is still asked for in the next test.
+    const recordings = await readdir(join(dist, 'later/sounds/flute'))
+    await keptFiles(page, '/sounds/flute/', recordings.length)
     await page.context().close()
   },
 )
+
+const TONES = fileURLToPath(
+  new URL(
+    '../../../../packages/soundfont/test/fixtures/tones.sf3',
+    import.meta.url,
+  ),
+)
+
+// Notes that the page has played from recordings.
+function recordingsPlayed(page: Page): Promise<number> {
+  return page.evaluate(() => Number(document.body.dataset.recordings ?? 0))
+}
+
+test('a sound of a soundfont is heard, chosen, and played, with only its reader fetched and nothing sent, and after a reload it plays with no network', async () => {
+  asked.length = 0
+  const sent: string[] = []
+  const page = await openControlled()
+  page.on('request', (request) => {
+    if (request.method() !== 'GET') sent.push(request.url())
+  })
+  const count = () => {
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function startCounted(...when) {
+      const { dataset } = document.body
+      dataset.recordings = `${Number(dataset.recordings ?? 0) + 1}`
+      start.apply(this, when)
+    }
+  }
+  await page.addInitScript(count)
+  await page.evaluate(count)
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'This score' }).click()
+  assert.deepEqual(askedLater(), [])
+
+  await page.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
+  await page.getByRole('button', { name: 'Hear Reed', exact: true }).click()
+  // The broken chord and the chord.
+  await page.waitForFunction(() => document.body.dataset.recordings === '8')
+  await page.getByRole('button', { name: 'Reed', exact: true }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForFunction(() => Number(document.body.dataset.recordings) > 8)
+  assert.deepEqual(askedLater(), ['later/soundfonts/soundfonts.js'])
+  assert.deepEqual(sent, [])
+  await keptFiles(page, '/soundfonts/', 1)
+
+  // The page reloads into the score it was showing.
+  await page.context().setOffline(true)
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await recordingsPlayed(page), 0)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForFunction(() => Number(document.body.dataset.recordings) > 0)
+  assert.equal(await page.locator('.status .notice').count(), 0)
+  await page.context().close()
+})
 
 test('a sound one of whose recordings never came is fetched afresh after a reload', async () => {
   const page = await openControlled()
@@ -1152,7 +1213,7 @@ test('a font fetched before the service worker took over is there with no networ
 })
 
 // The library is all a visit may need, so it is not kept waiting for the
-// editor, the notation, or the music fonts. Its scripts are 182,000 bytes
+// editor, the notation, or the music fonts. Its scripts are 179,300 bytes
 // now: more than the limit is to be looked at, and the limit moved only with
 // a reason.
 test('the scripts the page starts with are under 190,000 bytes gzipped', async () => {

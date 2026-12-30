@@ -86,7 +86,7 @@
       .speed-opener,
       .check-line,
       [role='menuitem'],
-      :is(.bar.under, .entry-piano, .sticker, .names, .actions) *,
+      :is(.bar.under, .entry-piano, .sticker, .names, .shapes, .actions) *,
       .popover-body .choices *
     ),
   [data-look='label'] .bar.under .tool:is([popovertarget], :has(> span)),
@@ -171,7 +171,7 @@
   }
 
   [data-look='label'] .popover-heading {
-    border-bottom: var(--label-rule);
+    border-bottom-color: var(--ink);
   }
 
   [data-look='label'] .popover-heading h2 {
@@ -179,10 +179,6 @@
     font-size: 0.85rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-  }
-
-  [data-look='label'] .popover-body {
-    padding-top: var(--space-12);
   }
 
   /* In the library the name is a sleeve's title, and each score a sleeve

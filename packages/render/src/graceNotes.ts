@@ -7,6 +7,7 @@ import {
   tabPositions,
   type Clef,
   type GraceNotes,
+  type Neck,
   type Pitch,
 } from '@gakufu/core'
 import {
@@ -56,8 +57,7 @@ export function addGraceNotes(
 function fretOf(
   pitch: Pitch,
   string: number,
-  tuning: number[],
-  capo: number | undefined,
+  { tuning, capo }: Neck,
 ): { str: number; fret: number } | undefined {
   const open = tuning[tuning.length - string]
   const [onString] =
@@ -74,11 +74,10 @@ export function addGraceFrets(
   note: TabNote,
   grace: GraceNotes,
   string: number,
-  tuning: number[],
-  capo: number | undefined,
+  neck: Neck,
 ): void {
   const small = grace.pitches.flatMap((pitch) => {
-    const position = fretOf(pitch, string, tuning, capo)
+    const position = fretOf(pitch, string, neck)
     return position
       ? [new GraceTabNote({ positions: [position], duration: '8' })]
       : []

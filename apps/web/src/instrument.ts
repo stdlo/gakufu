@@ -2,7 +2,8 @@
 // library alike.
 
 import {
-  tabPositions,
+  chordsByTick,
+  placesTogether,
   type Instrument,
   type Note,
   type Part,
@@ -19,29 +20,30 @@ export const INSTRUMENT_NAMES: Record<Instrument, string> = {
   guitar: 'Guitar',
 }
 
-// How many notes of one chord a part's recorder or guitar cannot play: those
-// past its ends, and those a guitar has no string left for.
-export function chordOutOfRange(
-  chord: Note[],
-  { recorder, tuning, capo }: Part,
+// How many notes struck together, by voice, a part's recorder or guitar cannot
+// play: those past its ends, and those a guitar has no string left for.
+export function struckOutOfRange(
+  chords: Note[][],
+  { recorder, tuning, capo = 0 }: Part,
 ): number {
   if (recorder) {
-    return chord.filter(
-      (note) => recorderNote(note, recorder).problem !== undefined,
-    ).length
+    return chords
+      .flat()
+      .filter((note) => recorderNote(note, recorder).problem !== undefined)
+      .length
   }
   if (!tuning) return 0
-  return tabPositions(chord, tuning, capo).filter(
-    (place) => place === undefined,
-  ).length
+  return placesTogether(chords, { tuning, capo })
+    .flat()
+    .filter((place) => place === undefined).length
 }
 
 // How many notes of a recorder or guitar part its instrument cannot play.
 export function countOutOfRange(part: Part): number {
   return part.staves
-    .flatMap(({ measures }) => measures.flatMap(({ voices }) => voices))
-    .flatMap(({ events }) => events)
-    .reduce((sum, { notes }) => sum + chordOutOfRange(notes, part), 0)
+    .flatMap(({ measures }) => measures)
+    .flatMap((measure) => [...chordsByTick(measure).values()])
+    .reduce((sum, chords) => sum + struckOutOfRange(chords, part), 0)
 }
 
 // What to say after a part has changed instrument: nothing, or how many

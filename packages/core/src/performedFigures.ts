@@ -31,15 +31,18 @@ export type Figuring = {
   pairs: Map<Played, Pair>
   // The event each glissando leads to.
   glides: Map<Played, Played>
+  // The event that starts where each one ends, in its voice.
+  next: Map<Played, Played>
 }
 
-// The tremolos between two notes and the glissandos of a part's events,
-// each with the event after it in its voice.
+// The event after each of a part's events in its voice, and the tremolos
+// between two notes and the glissandos that lead to it.
 export function betweenEvents(
   events: Played[],
-): Pick<Figuring, 'pairs' | 'glides'> {
+): Pick<Figuring, 'pairs' | 'glides' | 'next'> {
   const pairs = new Map<Played, Pair>()
   const glides = new Map<Played, Played>()
+  const next = new Map<Played, Played>()
   const last = new Map<string, Played>()
   for (const played of events) {
     const voice = `${played.source.staff}:${played.source.voice}`
@@ -47,6 +50,7 @@ export function betweenEvents(
     last.set(voice, played)
     if (!before || played.event.notes.length === 0) continue
     const follows = Math.abs(before.end - played.start) < SAME_TIME
+    if (follows) next.set(before, played)
     if (before.event.glissando && follows) glides.set(before, played)
     if (
       before.event.tremoloToNext !== undefined &&
@@ -60,7 +64,7 @@ export function betweenEvents(
       pairs.set(played, pair)
     }
   }
-  return { pairs, glides }
+  return { pairs, glides, next }
 }
 
 // Whether the notes an event's playing makes differ from its written ones.
@@ -72,6 +76,18 @@ export function isFigured(played: Played, figuring: Figuring): boolean {
     tremolo !== undefined ||
     figuring.pairs.has(played) ||
     figuring.glides.has(played)
+  )
+}
+
+// Whether an event is struck once and rings, spread or not, so that a
+// guitarist's finger can go on along its strings.
+export function ringsPlainly(played: Played, figuring: Figuring): boolean {
+  const { ornament, tremolo } = played.event
+  return (
+    ornament === undefined &&
+    tremolo === undefined &&
+    !figuring.pairs.has(played) &&
+    !figuring.glides.has(played)
   )
 }
 

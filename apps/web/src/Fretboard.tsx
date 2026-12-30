@@ -1,10 +1,14 @@
 import type { TabPosition } from '@gakufu/core'
+import type { HandPlace } from '@gakufu/theory'
 import { useEffect, useRef } from 'react'
+import { markClass, type HandMark } from './handMarks.ts'
 import { pressedBy } from './pointer.ts'
 
 // The neck is drawn to the twelfth fret, or as far as the highest note.
 const FRETS = 12
 const INLAYS = [3, 5, 7, 9, 12]
+// The frets with a number under them, counted from the capo as tablature is.
+const NUMBERED = [1, 3, 5, 7, 9, 12]
 
 type Size = {
   // How far the nut is from the left edge.
@@ -17,6 +21,8 @@ type Size = {
   top: number
   // The radius of a note's dot.
   dot: number
+  // How high the row of fret numbers under the strings is.
+  numbers: number
 }
 
 // Drawn as wide as the panel, to see it all at once.
@@ -27,6 +33,7 @@ const WHOLE: Size = {
   stringGap: 19,
   top: 14,
   dot: 7.5,
+  numbers: 10,
 }
 // Drawn at this size in pixels, whatever the panel's width: every place on a
 // string is as large as a fingertip, and the rest of the neck is slid to.
@@ -37,6 +44,7 @@ const FOR_FINGERS: Size = {
   stringGap: 44,
   top: 22,
   dot: 13,
+  numbers: 16,
 }
 
 const NOTE_NAMES = [
@@ -54,31 +62,61 @@ const NOTE_NAMES = [
   'B',
 ]
 
+function isIn(places: TabPosition[], { string, fret }: TabPosition): boolean {
+  return places.some((one) => one.string === string && one.fret === fret)
+}
+
 // A guitar's neck seen as tablature is written: the highest string on
-// top, the nut on the left. It shows where the selected notes are
-// fingered, and a click on a string at a fret asks for that note. On a touch
+// top, the nut on the left. It shows where the selected notes are fingered,
+// the rest of the shape the hand holds with them, and the shape it goes to
+// next. A mark has the number of its finger, and the frets are numbered under
+// the strings. A click on a string at a fret asks for that note. On a touch
 // screen it is larger while notes can be asked for.
 export function Fretboard(props: {
   // The open strings as MIDI notes, lowest first.
   tuning: number[]
   capo: number
   positions: TabPosition[]
+  // Every place the hand holds, those of the selected notes too.
+  hand: HandPlace[] | undefined
+  next: HandPlace[] | undefined
   onPick: ((position: TabPosition) => void) | undefined
 }) {
-  const { tuning, capo, positions, onPick } = props
+  const { tuning, capo, positions, hand = [], next = [], onPick } = props
   const isForFingers = onPick !== undefined && pressedBy() === 'touch'
-  const { nut, openWidth, fretWidth, stringGap, top, dot } = isForFingers
-    ? FOR_FINGERS
-    : WHOLE
+  const { nut, openWidth, fretWidth, stringGap, top, dot, numbers } =
+    isForFingers ? FOR_FINGERS : WHOLE
   const fretX = (fret: number) => nut + fret * fretWidth
   const strings = tuning.length
-  const height = top * 2 + (strings - 1) * stringGap
+  const height = top * 2 + (strings - 1) * stringGap + numbers
   const stringY = (string: number) => top + (string - 1) * stringGap
   // A fret is counted from the capo, and drawn where it is on the neck.
-  const frets = Math.max(FRETS, ...positions.map((p) => p.fret + capo))
-  const heldAt = (string: number, place: number) =>
-    positions.find((p) => p.string === string && p.fret + capo === place)
+  const frets = Math.max(
+    FRETS,
+    ...[...positions, ...hand, ...next].map((p) => p.fret + capo),
+  )
   const width = fretX(frets) + 8
+
+  const fingerAt = ({ string, fret }: TabPosition) =>
+    hand.find((one) => one.string === string && one.fret === fret)?.finger
+  const drawMark = (mark: HandMark) => (place: HandPlace) => {
+    const { string, fret, finger } = place
+    const x =
+      fret + capo === 0
+        ? nut - openWidth / 2
+        : fretX(fret + capo) - fretWidth / 2
+    const y = stringY(string)
+    const stays = mark !== 'next' && isIn(next, place)
+    return (
+      <g key={`${mark} ${string} ${fret}`} className={markClass(mark, stays)}>
+        {stays && <circle className="ring" cx={x} cy={y} r={dot + 2} />}
+        <circle cx={x} cy={y} r={mark === 'now' ? dot : dot - 1.5} />
+        <text x={x} y={y + dot * 0.45}>
+          {fret === 0 ? 0 : finger}
+        </text>
+      </g>
+    )
+  }
 
   // The selected notes are slid into sight when they are out of it.
   const sliding = useRef<HTMLDivElement>(null)
@@ -157,39 +195,40 @@ export function Fretboard(props: {
                 {NOTE_NAMES[open % 12]}
               </text>
               {Array.from({ length: frets + 1 }, (_, place) => {
-                const held = heldAt(string, place)
-                const x =
-                  place === 0
-                    ? nut - openWidth / 2
-                    : fretX(place) - fretWidth / 2
+                if (!onPick || place < capo) return null
                 return (
-                  <g key={place}>
-                    {onPick && place >= capo && (
-                      <rect
-                        className="pick"
-                        x={place === 0 ? nut - openWidth : fretX(place - 1)}
-                        y={stringY(string) - stringGap / 2}
-                        width={place === 0 ? openWidth : fretWidth}
-                        height={stringGap}
-                        onClick={() => onPick({ string, fret: place - capo })}
-                      >
-                        <title>{`String ${string}, fret ${place - capo}`}</title>
-                      </rect>
-                    )}
-                    {held && (
-                      <g className="held">
-                        <circle cx={x} cy={stringY(string)} r={dot} />
-                        <text x={x} y={stringY(string) + dot * 0.45}>
-                          {held.fret}
-                        </text>
-                      </g>
-                    )}
-                  </g>
+                  <rect
+                    key={place}
+                    className="pick"
+                    x={place === 0 ? nut - openWidth : fretX(place - 1)}
+                    y={stringY(string) - stringGap / 2}
+                    width={place === 0 ? openWidth : fretWidth}
+                    height={stringGap}
+                    onClick={() => onPick({ string, fret: place - capo })}
+                  >
+                    <title>{`String ${string}, fret ${place - capo}`}</title>
+                  </rect>
                 )
               })}
             </g>
           )
         })}
+        {NUMBERED.filter((fret) => fret + capo <= frets).map((fret) => (
+          <text
+            key={fret}
+            className="fret-number"
+            x={fretX(fret + capo) - fretWidth / 2}
+            y={height - 1}
+          >
+            {fret}
+          </text>
+        ))}
+        {next.filter((place) => !isIn(hand, place)).map(drawMark('next'))}
+        {hand.filter((place) => !isIn(positions, place)).map(drawMark('hand'))}
+        {positions
+          .filter((place, index) => !isIn(positions.slice(0, index), place))
+          .map((place) => ({ ...place, finger: fingerAt(place) }))
+          .map(drawMark('now'))}
       </svg>
     </div>
   )

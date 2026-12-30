@@ -3,14 +3,16 @@
 // jumps from it to nowhere.
 
 import {
+  chordsByTick,
   dropStalePasses,
   jumpProblem,
   measureFullness,
   measureMetaAt,
   measureTicks,
+  pickupAfter,
   staffMeasureAt,
-  tabPositions,
   voiceTicks,
+  type MeasureMeta,
   type MeasureRef,
   type Part,
   type Score,
@@ -18,6 +20,7 @@ import {
   type UnsaidGroups,
 } from '@gakufu/core'
 import { recorderNote } from '@gakufu/theory'
+import { struckOutOfRange } from './instrument.ts'
 
 // What kind of thing is found, each with a word of its own on the page.
 export type FindingKind =
@@ -53,10 +56,28 @@ export type WrongLength = {
   ticks: number
 }
 
+// What was last found of a staff's measure, and what besides the measure itself
+// decided it. An edit leaves nearly every measure as it was.
+const lastLength = new WeakMap<
+  StaffMeasure,
+  { meta: MeasureMeta; after: number; wrong: WrongLength | undefined }
+>()
+
 export function wrongLength(
   score: Score,
   at: MeasureRef,
 ): WrongLength | undefined {
+  const measure = staffMeasureAt(score, at)
+  const meta = measureMetaAt(score, at.measure)
+  const after = pickupAfter(score, at.measure)
+  const last = lastLength.get(measure)
+  if (last?.meta === meta && last.after === after) return last.wrong
+  const wrong = lengthWrongIn(score, at)
+  lastLength.set(measure, { meta, after, wrong })
+  return wrong
+}
+
+function lengthWrongIn(score: Score, at: MeasureRef): WrongLength | undefined {
   const fullness = measureFullness(score, at)
   if (!fullness) return undefined
   // Too long is said of the longest voice, and too short of the first,
@@ -88,24 +109,23 @@ function rangeFinding(
   measure: StaffMeasure,
   at: number,
 ): Finding[] {
-  const events = measure.voices.flatMap((voice) =>
-    voice.events.map(({ notes }) => notes),
-  )
+  const struck = [...chordsByTick(measure).values()]
   const { recorder, tuning } = part
   let low = 0
   let high = 0
   let other = 0
   if (recorder) {
-    for (const note of events.flat()) {
+    for (const note of struck.flat(2)) {
       const { problem } = recorderNote(note, recorder)
       if (problem === 'too low') low += 1
       else if (problem === 'too high') high += 1
       else if (problem) other += 1
     }
   } else if (tuning) {
-    other = events
-      .flatMap((notes) => tabPositions(notes, tuning, part.capo))
-      .filter((place) => place === undefined).length
+    other = struck.reduce(
+      (sum, chords) => sum + struckOutOfRange(chords, part),
+      0,
+    )
   }
   const count = low + high + other
   if (count === 0) return []

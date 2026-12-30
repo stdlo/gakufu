@@ -18,9 +18,13 @@ import {
   toggleSlur,
   wholeMeasures,
   writeEvents,
+  setBend,
+  setLegato,
+  setSlideOut,
   type DurationBase,
   type Event,
   type EventRef,
+  type Instrument,
   type Performance,
   type Score,
   type Step,
@@ -38,11 +42,16 @@ function at(measure: number, event: number): EventRef {
 }
 
 // With no tempo written, a quarter note lasts half a second.
-function melody(measures: number, events: Event[], beats = 4): Score {
+function melody(
+  measures: number,
+  events: Event[],
+  beats = 4,
+  instrument: Instrument = 'recorder',
+): Score {
   const score = newScore({
     id: 'test',
     title: 'Test',
-    instrument: 'recorder',
+    instrument,
     key: { fifths: 0, mode: 'major' },
     time: { beats, beatType: 4 },
     measures,
@@ -304,5 +313,71 @@ test('a passage is counted in by the beats of its time and at its tempo, off the
     [-2.5, false],
     [-1.5, false],
     [-0.5, true],
+  ])
+})
+
+// Each note as [MIDI note, start, length, how its pitch moves], where a move
+// is [MIDI note, from, to].
+function strung(performance: Performance) {
+  const round = (seconds: number) => Number(seconds.toFixed(3))
+  return performance.notes.map(({ midi, start, length, moves = [] }) => [
+    midi,
+    round(start),
+    round(length),
+    moves.map((move) => [move.midi, round(move.from), round(move.to)]),
+  ])
+}
+
+test('a passage from the note a finger goes on to strikes that note there, and goes on from it as it was', () => {
+  const plain = melody(1, quarters('C', 'D', 'E', 'D'), 4, 'guitar')
+  const hammered = setLegato(plain, at(0, 0), 0, 'hammerOn')
+  const slid = setLegato(hammered, at(0, 1), 0, 'slide')
+  const bent = setBend(slid, at(0, 2), 0, { by: 2 })
+  const from = (event: number) =>
+    performPassage(bent, passageBetween(bent, at(0, event), at(0, 3)))
+  assert.deepEqual(strung(from(0)), [
+    [
+      60,
+      0,
+      1.5,
+      [
+        [62, 0.5, 0.5],
+        [64, 0.833, 1],
+        [66, 1, 1.125],
+      ],
+    ],
+    [62, 1.5, 0.5, []],
+  ])
+  assert.deepEqual(strung(from(1)), [
+    [
+      62,
+      0,
+      1,
+      [
+        [64, 0.333, 0.5],
+        [66, 0.5, 0.625],
+      ],
+    ],
+    [62, 1, 0.5, []],
+  ])
+  assert.deepEqual(strung(from(2)), [
+    [64, 0, 0.5, [[66, 0, 0.125]]],
+    [62, 0.5, 0.5, []],
+  ])
+  assert.deepEqual(from(2).notes[0]?.source, at(0, 2))
+})
+
+test('a finger that would go on past the end of a passage hammers on to nothing, and slides as far as the end', () => {
+  const plain = melody(1, quarters('C', 'D', 'E', 'D'), 4, 'guitar')
+  const first = passageBetween(plain, at(0, 0), at(0, 0))
+  const hammered = setLegato(plain, at(0, 0), 0, 'hammerOn')
+  assert.deepEqual(strung(performPassage(hammered, first)), [[60, 0, 0.5, []]])
+  const slid = setLegato(plain, at(0, 0), 0, 'slide')
+  assert.deepEqual(strung(performPassage(slid, first)), [
+    [60, 0, 0.5, [[62, 0.333, 0.5]]],
+  ])
+  const off = setSlideOut(plain, at(0, 0), 0, 'up')
+  assert.deepEqual(strung(performPassage(off, first)), [
+    [60, 0, 0.5, [[63, 0.35, 0.5]]],
   ])
 })

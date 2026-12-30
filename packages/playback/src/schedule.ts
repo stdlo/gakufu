@@ -50,6 +50,34 @@ export function timeAt(anchor: Anchor, position: number): number {
   return anchor.time + (position - anchor.position) / anchor.tempoScale
 }
 
+// A sound's pitch going from where it was to another, so many half steps from
+// the one it started at, from one time to another on the audio clock.
+export type Bent = { from: number; to: number; by: number }
+
+// How the pitch of a note moves on the audio clock, in the round that starts
+// at a position.
+export function bentBy(
+  { midi, moves }: PerformedNote,
+  anchor: Anchor,
+  roundStart: number,
+): Bent[] {
+  return (moves ?? []).map((move) => ({
+    from: timeAt(anchor, roundStart + move.from),
+    to: timeAt(anchor, roundStart + move.to),
+    by: move.midi - midi,
+  }))
+}
+
+// How many half steps a pitch has moved by at a time. It goes in a straight
+// line from one end of a move to the other.
+export function bentAt(bends: Bent[], time: number): number {
+  return bends.reduce((before, { from, to, by }) => {
+    if (time >= to) return by
+    if (time <= from) return before
+    return before + ((by - before) * (time - from)) / (to - from)
+  }, 0)
+}
+
 // Where a performance's first sound is: at its start, or before that where
 // small notes lead to it.
 export function firstSound({ notes }: Performance): number {

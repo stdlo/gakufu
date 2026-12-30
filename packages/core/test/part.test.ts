@@ -16,6 +16,7 @@ import {
   STANDARD_GUITAR_TUNING,
   toggleFermata,
   writeEvents,
+  type ImportedSound,
   type Instrument,
   type Score,
 } from '../src/index.ts'
@@ -386,6 +387,28 @@ test("a part that goes back to its instrument's own sound is as one that never c
   const piano = tune('piano', 4)
   const back = setSound(setSound(piano, 0, 'flute'), 0, 'piano')
   assert.deepEqual(back, piano)
+})
+
+// A sound of a soundfont that the user imported.
+const IMPORTED: ImportedSound = {
+  font: '4b2-9zk1f',
+  fontName: 'Test tones',
+  bank: 0,
+  program: 24,
+  name: 'Pluck',
+}
+
+test("a part has an imported sound or one of the app's, never both", () => {
+  const piano = tune('piano', 4)
+  const imported = setSound(setSound(piano, 0, 'flute'), 0, IMPORTED)
+  const [part] = imported.parts
+  assert.ok(part)
+  assert.equal(part.sound, undefined)
+  assert.deepEqual(soundOf(part), IMPORTED)
+  assert.deepEqual(performScore(imported).notes[0]?.sound, IMPORTED)
+  assert.deepEqual(setSound(imported, 0, 'flute'), setSound(piano, 0, 'flute'))
+  assert.deepEqual(setSound(imported, 0, 'piano'), piano)
+  assert.equal(changed(imported, 'guitar').parts[0]?.importedSound, undefined)
 })
 
 test("a part given another instrument is played in that instrument's own sound", () => {

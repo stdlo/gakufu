@@ -4,6 +4,7 @@
 import {
   heldSyllables,
   MAX_VOICES,
+  neckOf,
   voicesIn,
   type HeldSyllable,
   type Score,
@@ -20,9 +21,10 @@ import {
   type Voice,
 } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
+import { bendsRoom } from './bends.ts'
 import { drawBreaks } from './breaks.ts'
-import { drawSlurs, drawTies } from './curves.ts'
-import { drawGlissandos, drawTremolo } from './figures.ts'
+import { drawLegatoSlurs, drawSlurs, drawTies } from './curves.ts'
+import { drawGlissandos, drawSlides, drawTremolo } from './figures.ts'
 import { engraveStaff, lyricLine, type EngravedStaff } from './engrave.ts'
 import {
   eventGeometry,
@@ -31,7 +33,7 @@ import {
 } from './geometry.ts'
 import { setupText } from './guitar.ts'
 import { drawLearnerRows, type PlacedUnder } from './learnerRows.ts'
-import { marksReach, tupletsReach } from './markRoom.ts'
+import { legatosReach, marksReach, tupletsReach } from './markRoom.ts'
 import { drawMarks, type Marked } from './marks.ts'
 import { drawOctaveLines, octaveLineRows } from './octaveLines.ts'
 import { drawSigns, signsRoom } from './signs.ts'
@@ -47,6 +49,7 @@ import { SPACE, staffRows, type StaffRows } from './rows.ts'
 import {
   measuresOf,
   partOf,
+  soundingOf,
   staffSlots,
   tabTuning,
   type StaffSlot,
@@ -60,6 +63,7 @@ import {
   warningStave,
   type PartStaves,
 } from './stave.ts'
+import { drawAlongStrings, type OnTab } from './tabMarks.ts'
 import type { StaffTuplet } from './tuplets.ts'
 
 const STAFF_HEIGHT = 4 * SPACE
@@ -140,6 +144,8 @@ export function planSystem(
     const part = partOf(score, slot)
     const measures = measuresOf(score, slot).slice(first, first + widths.length)
     const at = { instrument: part.instrument, staff: slot.staff }
+    const marks = marksReach(measures, metas, at)
+    const legatos = legatosReach(measures, metas, at)
     return staffRows(
       measures,
       metas,
@@ -152,7 +158,10 @@ export function planSystem(
         hasHairpin: hasHairpin(score, slot, first, widths.length),
         hasPedal: hasPedalUnder(score, slot, first, widths.length),
       },
-      marksReach(measures, metas, at),
+      {
+        above: Math.max(marks.above, legatos.above),
+        below: Math.max(marks.below, legatos.below),
+      },
       tupletsReach(measures, metas, at),
       octaveLineRows(score, slot, first, widths.length),
     )
@@ -169,6 +178,8 @@ export function planSystem(
     y += STAFF_HEIGHT + row.below
     const tuning = tabTuning(score, slot)
     if (tuning) {
+      const measures = soundingOf(score, slot)
+      y += bendsRoom(measures.slice(first, first + widths.length))
       tabs.push({ top: y + TAB_GAP, strings: tuning.length })
       y += TAB_GAP + (tuning.length - 1) * TAB_LINE_GAP + 2 * SPACE
     } else {
@@ -284,6 +295,8 @@ export function drawSystem(
   const geometry: SystemGeometry = { height: plan.height, measures: [] }
   // For each staff and voice, the events drawn so far with their notes.
   const played: SungOver[][][] = slots.map(() => [[], []])
+  // The same on each staff's tablature, where it has one.
+  const onTab: OnTab[][][] = slots.map(() => [[], []])
   // For each measure and staff, the drawn notes of each voice.
   const notes: StaveNote[][][][] = []
   // For each staff, its syllables across the system.
@@ -419,6 +432,11 @@ export function drawSystem(
             measure: index,
             index: e,
           })
+          const heard = slot && soundingOf(score, slot)[index]
+          onTab[k]?.[v]?.push({
+            event: heard?.voices[v]?.events[e] ?? event,
+            note: engraved.tabNotes[v]?.[e],
+          })
           // A measure drawn as one rest shows the fermata of its rests there,
           // once.
           const shown = note ?? (e === held ? engraved.measureRest : undefined)
@@ -460,8 +478,33 @@ export function drawSystem(
   if (plan.first === 0) drawSetups(ctx, score, plan)
   drawSpans(ctx, score, plan.rows, geometry)
   drawOctaveLines(ctx, score, plan.rows, geometry)
-  const slurs = played.map((voices) =>
-    voices.flatMap((events) => drawSlurs(ctx, events)),
+  // The events of a voice beside the system, for what comes in from the one
+  // before it and goes out to the one after it.
+  const besideOf = (k: number, v: number) => {
+    const measures = slots[k] ? soundingOf(score, slots[k]) : []
+    const events = played[k]?.[v] ?? []
+    const eventsIn = (measure: number) =>
+      measures[measure]?.voices[v]?.events ?? []
+    const after = plan.first + plan.widths.length
+    return {
+      // Only a voice that starts and ends with the system goes on past it.
+      before:
+        events[0]?.measure === plan.first
+          ? eventsIn(plan.first - 1).at(-1)
+          : undefined,
+      after:
+        events.at(-1)?.measure === after - 1 ? eventsIn(after)[0] : undefined,
+    }
+  }
+  const slurs = played.map((voices, k) =>
+    voices.flatMap((events, v) => {
+      const { before } = besideOf(k, v)
+      const leadsIn = before?.notes.some(({ legato }) => legato) ?? false
+      return [
+        ...drawSlurs(ctx, events),
+        ...drawLegatoSlurs(ctx, events, leadsIn),
+      ]
+    }),
   )
   const [firstMeasure, lastMeasure] = [
     geometry.measures[0],
@@ -470,14 +513,18 @@ export function drawSystem(
   if (firstMeasure && lastMeasure) {
     const edges = { left: firstMeasure.noteStart, right: lastMeasure.noteEnd }
     played.forEach((voices, k) => {
-      const before = slots[k] && measuresOf(score, slots[k])[plan.first - 1]
+      const slot = slots[k]
+      const part = slot && partOf(score, slot)
+      const neck = part && neckOf(part)
+      const tuning = slot && tabTuning(score, slot)
       voices.forEach((events, v) => {
-        // Only a voice that starts with the system has one coming in.
-        const entering =
-          events[0]?.measure === plan.first
-            ? before?.voices[v]?.events.at(-1)?.glissando
-            : undefined
-        drawGlissandos(ctx, events, edges, entering)
+        const beside = besideOf(k, v)
+        drawGlissandos(ctx, events, edges, beside.before?.glissando)
+        if (neck) drawSlides(ctx, events, beside, neck, edges)
+        if (!tuning) return
+        const frets = onTab[k]?.[v] ?? []
+        const shown = { tuning, capo: part?.capo ?? 0 }
+        drawAlongStrings(ctx, frets, beside, shown, edges)
       })
     })
   }

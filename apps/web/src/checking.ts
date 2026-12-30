@@ -101,11 +101,11 @@ export function passCheck(editor: Editor): Editor {
 }
 
 // Takes in a change that puts right the thing being checked, and says how
-// many are left.
-function fixed(editor: Editor, changed: Score): Editor {
+// many are left, after what else there is to say of it.
+function fixed(editor: Editor, changed: Score, says = ''): Editor {
   const done = commit(editor, changed, {})
   if (done.score === editor.score || done.notice) return done
-  return { ...done, notice: leftWords(done.score) }
+  return { ...done, notice: says + leftWords(done.score) }
 }
 
 function eventsOf(score: Score, check: Check): EventRef[] {
@@ -134,22 +134,28 @@ function timeFrom(score: Score, first: number): number {
 const TO_A_BEAT: Record<UnsaidGroups, string> = {
   six: 'Six to a beat',
   three: 'Three to a beat',
-  both: '3 and 6 to a beat',
+  both: '3 and 6 a beat',
 }
 
 // Plays the groups of a thing to check as groups, in its measures and in every
 // other of the score that the same makes right.
-function groupsFix(score: Score, check: Check, groups: UnsaidGroups): Fix {
-  const alike = toCheck(score).filter((other) => other.groups === groups)
-  const measuresOf = (checks: Check[]) => [
-    ...new Set(checks.flatMap(({ at }) => at.map(({ measure }) => measure))),
+function groupsFix(score: Score, groups: UnsaidGroups): Fix {
+  const alike = toCheck(score).filter((check) => check.groups === groups)
+  const measures = [
+    ...new Set(alike.flatMap(({ at }) => at.map(({ measure }) => measure))),
   ]
-  const measures = measuresOf(alike)
-  const more = measures.length - measuresOf([check]).length
   const name = TO_A_BEAT[groups]
+  // Most of the measures may be out of sight, so how many there are is said
+  // before the press and after it.
+  const count = measures.length > 1 ? `${measures.length} measures` : undefined
   return {
-    label: more > 0 ? `${name} and ${more} more` : name,
-    does: (editor) => fixed(editor, playUnsaidGroups(editor.score, measures)),
+    label: count ? `${name}, ${count}` : name,
+    does: (editor) =>
+      fixed(
+        editor,
+        playUnsaidGroups(editor.score, measures),
+        count && `${count} changed. `,
+      ),
   }
 }
 
@@ -172,7 +178,7 @@ export function fixesFor(check: Check, score: Score): Fix[] {
       does: (editor) => fixed(editor, correctTime(editor.score, misread)),
     })
   }
-  if (groups) fixes.push(groupsFix(score, check, groups))
+  if (groups) fixes.push(groupsFix(score, groups))
   if (time) {
     fixes.push({
       label: `Set ${time.beats}/${time.beatType} from here`,

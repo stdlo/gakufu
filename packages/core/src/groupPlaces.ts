@@ -1,8 +1,8 @@
 // Where in a measure there may be groups with no figure over them. The beams
 // of the file show them. One beam can go over two groups or more, but six
-// eighths under a beam are also three plain beats. A voice whose beams the
-// file doesn't say may have groups wherever sixteenths follow one another by
-// sixes, or eighths by threes, with no other of their length beside them.
+// eighths under a beam are also three plain beats. In a voice whose beams the
+// file doesn't say, three eighths may as well be one too many, so only a row of
+// notes alike that is longer than the whole measure can be groups.
 
 import { isEmpty } from './measures.ts'
 import {
@@ -25,13 +25,14 @@ import {
 
 export type Kind = 'six' | 'three'
 
-// Where there may be groups, this many one after another, and whether the file
-// has them under one beam.
+// Where there may be groups, this many one after another, and whether that is
+// sure of its notes, as it is where the group has a beam to itself. Others may
+// be plain beats in a time signature that was read wrong.
 export type Place = {
   from: number
   count: number
   kind: Kind
-  isOneBeam: boolean
+  isSure: boolean
 }
 
 // A voice, the staff it is on, and the places where it may have groups.
@@ -58,7 +59,11 @@ function kindOf(notes: Event[], length: number): Kind | undefined {
   return lasts(3) && length / 3 < TICKS_PER_QUARTER ? 'three' : undefined
 }
 
-export function linesOf(part: Part, measure: number, plain: number): Line[] {
+export function linesOf(
+  part: Part,
+  measure: number,
+  { whole, plain }: { whole: number; plain: number },
+): Line[] {
   const lines = part.staves.flatMap((staff, staffIndex) => {
     const held = staff.measures[measure]
     if (!held || isEmpty(held)) return []
@@ -78,7 +83,7 @@ export function linesOf(part: Part, measure: number, plain: number): Line[] {
   })
   for (const line of lines) {
     if (line.voice.beams) addBeamed(line, lines, plain)
-    else addRows(line, plain)
+    else addRows(line, whole, plain)
   }
   return lines
 }
@@ -115,7 +120,7 @@ function addBeamed(line: Line, lines: Line[], plain: number) {
     if (!fills(notes) || !Number.isInteger(count)) continue
     const events = notes.map(({ event }) => event)
     const kind = kindOf(events, plain)
-    if (kind) line.places.push({ from, count, kind, isOneBeam: true })
+    if (kind) line.places.push({ from, count, kind, isSure: count === 1 })
   }
 }
 
@@ -135,13 +140,14 @@ function rowsOf(voice: Voice, plain: number): (Under & { kind: Kind })[] {
   return rows
 }
 
-// The groups there may be in a line whose beams are not known: rows of notes
-// that come out even by sixes or by threes.
-function addRows({ voice, places }: Line, plain: number) {
+// The groups there may be in a line whose beams are not known: a row of notes
+// that a whole measure has no room for, and that comes out even by sixes or by
+// threes.
+function addRows({ voice, places }: Line, whole: number, plain: number) {
   for (const { start: from, end, kind } of rowsOf(voice, plain)) {
     const count = (end - from) / plain
-    if (!Number.isInteger(count)) continue
-    places.push({ from, count, kind, isOneBeam: false })
+    if (end - from <= whole || !Number.isInteger(count)) continue
+    places.push({ from, count, kind, isSure: false })
   }
 }
 
@@ -210,15 +216,53 @@ export function placesOf(lines: Line[], plain: number): Place[] {
   return [...short.values(), ...long.values()]
 }
 
+// How many groups a voice has room for, one after another: six sixteenths,
+// some of which may be rests, or three eighths, which with a rest are as often
+// a beat of 6/8. A beam that goes on over the end of one says it is none, unless
+// that beam is groups from end to end.
+function mostGroups({ events, beams = [] }: Voice, plain: number): number {
+  const isCut = (tick: number) =>
+    beams.some(
+      ({ from, to }) =>
+        from < tick &&
+        tick < to &&
+        ((tick - from) % plain !== 0 || (to - from) % plain !== 0),
+    )
+  const notesAt = (index: number): number => {
+    const isKind = (kind: Kind, count: number) => {
+      const group = events.slice(index, index + count)
+      return group.length === count && kindOf(group, plain) === kind
+    }
+    const hasNote = ({ notes }: Event) => notes.length > 0
+    if (isKind('six', 6) && events.slice(index, index + 6).some(hasNote)) {
+      return 6
+    }
+    const isThree = events.slice(index, index + 3).every(hasNote)
+    return isThree && isKind('three', 3) ? 3 : 0
+  }
+  const starts = eventStarts({ events })
+  let count = 0
+  let index = 0
+  while (index < events.length) {
+    const start = starts[index] ?? 0
+    const isUncut = !isCut(start) && !isCut(start + plain)
+    const notes = isUncut ? notesAt(index) : 0
+    if (notes > 0) count += 1
+    index += Math.max(notes, 1)
+  }
+  return count
+}
+
 // Whether a measure may be too long for groups with no figure, though nothing
-// says which notes they are: each voice that is too long has as many notes
-// alike in a row as it would take, or empty time that such a voice left.
+// says which notes they are: each voice that is too long has room for as many
+// as it would take, or empty time that such a voice left. A dotted note is of
+// neither, and says that the beats divide in three.
 export function mayHaveUnsaidGroups(score: Score, measure: number): boolean {
   const { time } = measureMetaAt(score, measure)
   const beat = beatOf(time)
   if (beat.dots > 0) return false
   const whole = measureTicks(time)
-  const plain = plainLength(durationTicks(beat))
+  const beatTicks = durationTicks(beat)
   const tooLong = score.parts.flatMap(({ staves }) =>
     staves.flatMap((staff) =>
       (staff.measures[measure]?.voices ?? []).filter(
@@ -227,19 +271,17 @@ export function mayHaveUnsaidGroups(score: Score, measure: number): boolean {
     ),
   )
   const hasGroups = (voice: Voice) => {
-    const count = rowsOf(voice, plain).reduce(
-      (sum, { start, end }) => sum + Math.floor((end - start) / plain),
-      0,
+    const wanted = groupsToFit(voiceTicks(voice), whole, beatTicks)
+    return (
+      wanted !== undefined &&
+      mostGroups(voice, plainLength(beatTicks)) >= wanted
     )
-    const wanted = groupsToFit(voiceTicks(voice), whole, durationTicks(beat))
-    return wanted !== undefined && count >= wanted
   }
+  const hasEmptyTime = ({ events }: Voice) =>
+    events.some(({ notes }) => notes.length === 0) &&
+    events.every(({ notes, duration }) => notes.length === 0 || !duration.dots)
   return (
     tooLong.some(hasGroups) &&
-    tooLong.every(
-      (voice) =>
-        hasGroups(voice) ||
-        voice.events.some(({ notes }) => notes.length === 0),
-    )
+    tooLong.every((voice) => hasGroups(voice) || hasEmptyTime(voice))
   )
 }

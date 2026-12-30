@@ -153,6 +153,28 @@ test('measures that are long for groups with no figure say nothing against the s
   assert.deepEqual(found(pageAsRead(in4(mixed), mixed, mixed)), [])
 })
 
+test('sixes of which one starts with a rest say nothing against the signature, and a dotted quarter beside them does', () => {
+  const sixes = { right: '(ssssss)(ssssss)(ssssss)(ssssss)' }
+  const withRest = { right: 'rs (sssss)(ssssss)(ssssss)(ssssss)' }
+  const dotted = { right: '(ssssss)(ssssss)(ssssss) q.' }
+  assert.deepEqual(
+    misreadTimes(pageAsRead(in4(sixes), withRest, sixes), notPassed),
+    [],
+  )
+  const [doubted] = misreadTimes(
+    pageAsRead(in4(sixes), dotted, sixes),
+    notPassed,
+  )
+  assert.equal(doubted?.isDoubtful, true)
+})
+
+test('eighths beamed in twos are plain beats, and the signature that has no room for them is wrong', () => {
+  const twos = { right: '(ee)(ee)(ee)' }
+  assert.deepEqual(found(pageAsRead({ ...twos, time: '2/4' }, twos, twos)), [
+    '0 to 2 all in 3/4',
+  ])
+})
+
 test('three beats of eighths over quarters are 3/4 where 2/4 was read, and not groups', () => {
   const waltz = { right: '(eeeeee)', left: 'qqq' }
   assert.deepEqual(found(pageAsRead({ ...waltz, time: '2/4' }, waltz, waltz)), [

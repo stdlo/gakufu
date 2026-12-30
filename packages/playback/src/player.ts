@@ -7,6 +7,7 @@ import {
 import { startTick, tickOf } from './click.ts'
 import { audioOutput, turnOn, whenStill, type Output } from './output.ts'
 import {
+  bentBy,
   firstSound,
   notesStarting,
   notesUnderWay,
@@ -18,7 +19,10 @@ import {
   type Anchor,
   type Round,
 } from './schedule.ts'
-import { startVoice, type Voice } from './voices.ts'
+import { layersFor, startLayers } from './layers.ts'
+import { isImported } from './sounds.ts'
+import type { Voice } from './voice.ts'
+import { breathOf, startVoice } from './voices.ts'
 
 // Notes go to the audio clock this many seconds ahead, so a busy main
 // thread doesn't hold them up. A background tab's timers fire only once a
@@ -36,7 +40,7 @@ const NOTHING: Performance = { notes: [], measures: [], pedals: [], length: 0 }
 
 // A note or a click given to the audio clock, with the positions it starts at
 // and is let go at.
-type Given = { start: number; end: number; voice: Voice }
+type Given = { start: number; end: number; voice: Voice; note?: PerformedNote }
 
 // One run of playback, from play to pause, stop, or the end.
 type Run = {
@@ -239,8 +243,11 @@ export class Player {
     const time = Math.max(run.output.context.currentTime, run.anchor.time)
     run.anchor = { position, time, tempoScale }
     takeBack(run, position)
-    for (const { end, voice } of run.given) {
+    for (const { start, end, voice, note } of run.given) {
       voice.releaseAt(timeAt(run.anchor, end))
+      if (note?.moves) {
+        voice.bend(bentBy(note, run.anchor, start - note.start))
+      }
     }
     this.#tick(run)
   }
@@ -344,16 +351,39 @@ function sound(run: Run, note: PerformedNote, roundStart: number): void {
   const start = Math.max(timeAt(run.anchor, position), earliest)
   const end = timeAt(run.anchor, letGoAt)
   if (end <= start) return
-  const { instrument, midi, slur } = note
-  const voice = startVoice(context, run.mix, {
-    sound: note.sound ?? instrument,
+  const voice = started(run, note, roundStart, start, end)
+  run.given.push({ start: position, end: letGoAt, voice, note })
+}
+
+// Starts a note in the sound of its part.
+function started(
+  { output, mix, anchor }: Run,
+  note: PerformedNote,
+  roundStart: number,
+  start: number,
+  end: number,
+): Voice {
+  const { instrument, sound: chosen = instrument, midi, slur, moves } = note
+  const played = {
     midi,
     start,
     end,
     level: levelOf(note),
     ...(slur ? { slur } : {}),
-  })
-  run.given.push({ start: position, end: letGoAt, voice })
+    ...(moves ? { bends: bentBy(note, anchor, roundStart) } : {}),
+  }
+  if (!isImported(chosen)) {
+    return startVoice(output.context, mix, { ...played, sound: chosen })
+  }
+  const layers = layersFor(chosen, note)
+  if (layers) {
+    return startLayers(output.context, mix, layers, {
+      ...played,
+      breathSeconds: breathOf(instrument),
+    })
+  }
+  // Without its soundfont it is heard in its instrument's own sound.
+  return startVoice(output.context, mix, { ...played, sound: instrument })
 }
 
 // Gives a beat that counts in to the audio clock. A click is over as soon as
@@ -364,6 +394,7 @@ function click(run: Run, { time, isDownbeat }: ClickBeat): void {
   const source = startTick(run.mix, tick, isDownbeat, at)
   const voice: Voice = {
     releaseAt: () => undefined,
+    bend: () => undefined,
     cancel: () => source.stop(),
   }
   run.given.push({ start: time, end: time, voice })

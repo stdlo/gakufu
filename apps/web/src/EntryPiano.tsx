@@ -57,7 +57,10 @@ function sound(midi: number): void {
   const { score } = editor
   const { key } = measureMetaAt(score, measureOf(editor))
   const part = partAt(score, partAtSelection(editor))
-  soundKey(pitchFromMidi(midi, key), soundOf(part))
+  soundKey(pitchFromMidi(midi, key), {
+    instrument: part.instrument,
+    sound: soundOf(part),
+  })
 }
 
 // The measure the selection is in, or else the cursor.
@@ -220,7 +223,7 @@ export function EntryPiano() {
     () =>
       (
         sounding
-          ?.filter((group) => group.part === partIndex)
+          ?.filter(({ at }) => at.part === partIndex)
           .flatMap(({ notes }) => notes) ??
         selected({ score, selection, mode: editing })
           .filter((ref) => ref.part === partIndex)

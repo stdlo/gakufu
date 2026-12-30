@@ -9,6 +9,7 @@ import {
   durationTicks,
   fermataSide,
   fingerSide,
+  legatoSlurs,
   MAX_VOICES,
   midiNumber,
   pluckSide,
@@ -24,6 +25,7 @@ import {
   type Side,
   type StaffMeasure,
 } from '@gakufu/core'
+import { BEND_HEIGHT } from './bends.ts'
 import { beamGoesUp, beamOver, beamRuns } from './beams.ts'
 import { bracketSide, tupletRuns } from './tuplets.ts'
 
@@ -77,10 +79,18 @@ export type MarkPlace = {
 
 export type WrittenMark =
   | { kind: 'finger' | 'pluck'; text: string }
+  | { kind: 'bend' }
   | { kind: 'ornament'; ornament: OrnamentKind }
   | { kind: 'ornamentSign'; alter: Alter }
   | { kind: 'fermata' }
 export type MarkKind = WrittenMark['kind']
+
+// A guitar's bend goes up beside its note, over the stem and the staff.
+function bendOn({ notes }: Event, side: Side): WrittenMark[] {
+  return side === 'above' && notes.some(({ bend }) => bend)
+    ? [{ kind: 'bend' }]
+    : []
+}
 
 // An ornament is over its note whichever way the stem points, with its
 // accidental over it.
@@ -96,7 +106,7 @@ function ornamentOn({ ornament }: Event, side: Side): WrittenMark[] {
 
 // The marks on one side of a note or rest, from the nearest to it outward.
 // The numbers of a chord read as its notes do, the lowest note's at the
-// bottom, an ornament is outside the fingers, and a fermata is outside
+// bottom, a bend is nearest its note, an ornament is outside the fingers, and a fermata is outside
 // everything.
 export function marksOn(
   event: Event,
@@ -112,6 +122,7 @@ export function marksOn(
   const plucks = outward.filter((note) => pluckSide(note, place.voice) === side)
   const isHeld = event.fermata && fermataSide(event, place.voice) === side
   return [
+    ...bendOn(event, side),
     ...fingers.flatMap(({ finger }) =>
       finger === undefined
         ? []
@@ -131,6 +142,8 @@ function heightOf(mark: WrittenMark): number {
       return FINGER_HEIGHT
     case 'pluck':
       return PLUCK_HEIGHT
+    case 'bend':
+      return BEND_HEIGHT
     case 'ornament':
       return ORNAMENT_HEIGHT[mark.ornament]
     case 'ornamentSign':
@@ -199,8 +212,8 @@ function reachOf(placed: Placed, side: Side): number {
   )
 }
 
-// The slurs of a voice across a system, each as the notes it runs over.
-// One that comes from the system before starts with the system.
+// The slurs of a voice across a system, each as the notes it runs over, those
+// over a guitar's hammer-ons, pull-offs, and slides among them. One that comes from the system before starts with the system.
 function slurSpans(events: Placed[]): Placed[][] {
   const spans: Placed[][] = []
   let from: number | undefined = 0
@@ -212,7 +225,15 @@ function slurSpans(events: Placed[]): Placed[][] {
     if (event.slurStart) from = index
   })
   if (from !== undefined && from > 0) spans.push(events.slice(from))
-  return spans
+  return [...spans, ...legatoSpans(events)]
+}
+
+// The same of the slurs over a guitar's hammer-ons, pull-offs, and slides
+// alone.
+function legatoSpans(events: Placed[]): Placed[][] {
+  return legatoSlurs(events.map(({ event }) => event)).map(({ from, to }) =>
+    events.slice(Math.max(0, from), to + 1),
+  )
 }
 
 // How far a slur may reach on a side over each of its notes, or 0 when it
@@ -377,6 +398,26 @@ export function curvesReach(
           .map((placed) => reachOf(placed, side)),
       ]),
     )
+  return { above: reach('above'), below: reach('below') }
+}
+
+// The room every staff has over and under its notes, whatever stands there.
+const ROOM_BY_NOTES = 2
+
+// How much more room than every staff has the slurs over a guitar's
+// hammer-ons, pull-offs, and slides need over it and under it on one system,
+// in spaces. Those are drawn over every stem that points up, and there is
+// nothing else by their notes that would make the room.
+export function legatosReach(
+  measures: StaffMeasure[],
+  metas: MeasureMeta[],
+  place: Pick<MarkPlace, 'instrument' | 'staff'>,
+): Record<Side, number> {
+  const spans = Array.from({ length: MAX_VOICES }, (_, voice) =>
+    legatoSpans(eventsOf(measures, metas, { ...place, voice }).events),
+  ).flat()
+  const reach = (side: Side) =>
+    Math.max(0, ...spans.map((span) => slurReach(span, side) - ROOM_BY_NOTES))
   return { above: reach('above'), below: reach('below') }
 }
 

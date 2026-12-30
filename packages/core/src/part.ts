@@ -13,6 +13,7 @@ import { HOME_CLEFS, isEmpty } from './measures.ts'
 import {
   type Clef,
   HIGHEST_OCTAVE,
+  type ImportedSound,
   type Instrument,
   LOWEST_OCTAVE,
   type Part,
@@ -169,17 +170,23 @@ export function setRecorderSize(
 
 // The sound a part is played in: the one chosen for it, or else its
 // instrument's own.
-export function soundOf(part: Part): Sound {
-  return part.sound ?? part.instrument
+export function soundOf(part: Part): Sound | ImportedSound {
+  return part.importedSound ?? part.sound ?? part.instrument
 }
 
 // Chooses the sound a part is played in. Its instrument's own is kept as
 // no choice, so a part that goes back to it is as one that never chose.
-export function setSound(score: Score, partIndex: number, sound: Sound): Score {
+export function setSound(
+  score: Score,
+  partIndex: number,
+  sound: Sound | ImportedSound,
+): Score {
   return produce(score, (draft) => {
     const part = draft.parts[partIndex]
     if (!part) throw new RangeError(`No part ${partIndex}`)
-    if (sound === part.instrument) delete part.sound
-    else part.sound = sound
+    delete part.sound
+    delete part.importedSound
+    if (typeof sound === 'object') part.importedSound = sound
+    else if (sound !== part.instrument) part.sound = sound
   })
 }

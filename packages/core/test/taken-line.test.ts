@@ -9,6 +9,8 @@ import {
   setClef,
   setMeasureMeta,
   setPickup,
+  setSound,
+  soundOf,
   takeLine,
   togglePedal,
   unsureOfTakes,
@@ -371,4 +373,43 @@ test('a measure left unsure still is in the score made of it, and one passed as 
   })
   assert.deepEqual(unsureOfTakes(made), [at])
   assert.equal(made.parts[0]?.staves[0]?.measures[1]?.passed, undefined)
+})
+
+test('a guitar’s line for another instrument has no guitar’s marks, no places on a neck, and no imported sound, and for a guitar has them all', () => {
+  const blank = newScore({
+    id: 'strings',
+    title: 'Strings',
+    instrument: 'guitar',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const onString = (name: string, fret: number, marks: Partial<Note>) => ({
+    ...play(name, 'quarter'),
+    notes: [{ ...note(name), string: 2, fret, ...marks }],
+  })
+  const written = write(blank, { staff: 0, measure: 0, voice: 0 }, [
+    onString('C4', 1, { legato: 'hammerOn', slideIn: 'up' }),
+    onString('D4', 3, { bend: { by: 2 } }),
+    onString('E4', 5, { slideOut: 'down', pluck: 'i' }),
+    play('F4', 'quarter', { articulations: ['staccato'] }),
+  ])
+  const guitar = setSound(written, 0, {
+    font: 'abc-1',
+    fontName: 'Tones',
+    bank: 0,
+    program: 24,
+    name: 'Pluck',
+  })
+  const line = { part: 0, staff: 0 }
+  assert.deepEqual(takeLine(guitar, line, { instrument: 'guitar' }), guitar)
+  const [part] = takeLine(guitar, line, { instrument: 'piano' }).parts
+  assert.ok(part)
+  assert.equal(soundOf(part), 'piano')
+  assert.deepEqual(part.staves[0]?.measures[0]?.voices[0]?.events, [
+    play('C5', 'quarter'),
+    play('D5', 'quarter'),
+    play('E5', 'quarter'),
+    play('F5', 'quarter', { articulations: ['staccato'] }),
+  ])
 })
