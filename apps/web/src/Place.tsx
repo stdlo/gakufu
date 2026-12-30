@@ -23,16 +23,18 @@ export function SyncLine() {
   )
 }
 
-function Panel() {
+// What a popover here holds, once `load` has fetched it.
+function Panel(props: { load: () => Promise<ComponentType> }) {
+  const { load } = props
   const [Fetched, setFetched] = useState<ComponentType>()
   const [problem, setProblem] = useState<string>()
   useEffect(() => {
-    loadPlacePanel().then(
-      (PlacePanel) => setFetched(() => PlacePanel),
+    load().then(
+      (Loaded) => setFetched(() => Loaded),
       (error: unknown) =>
         setProblem(error instanceof Error ? error.message : String(error)),
     )
-  }, [])
+  }, [load])
   if (Fetched) return <Fetched />
   return (
     problem && (
@@ -43,19 +45,18 @@ function Panel() {
   )
 }
 
+// It is made anew each time it opens: a step taken by mistake, or the 24 words
+// once shown, are not there the next time.
 export function Place(props: { standsUnder?: string }) {
-  // The panel is made anew each time it opens: a step taken by mistake, or
-  // the 24 words once shown, are not there the next time.
-  const [timesClosed, setTimesClosed] = useState(0)
   return (
     <Popover
       id="place"
       title="Syncing"
       standsUnder={props.standsUnder}
       about="place"
-      onClose={() => setTimesClosed((times) => times + 1)}
+      isFresh
     >
-      <Panel key={timesClosed} />
+      <Panel load={loadPlacePanel} />
     </Popover>
   )
 }
