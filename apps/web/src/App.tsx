@@ -18,6 +18,7 @@ import { loadEditing, loadPages } from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
+import { noteOpened } from './opened.ts'
 import { askFirst, holdOpen } from './place.ts'
 import { openLink } from './sharing.ts'
 import type { StoredPiece } from './stored.ts'
@@ -187,6 +188,8 @@ export function App() {
         return
       }
       const [stored, report, piece] = read
+      const isOpened = stored ?? piece
+      if (isOpened && !closing.signal.aborted) noteOpened(isOpened)
       if (!stored) {
         if (closing.signal.aborted) return
         if (piece) await showPages(from, piece, list)

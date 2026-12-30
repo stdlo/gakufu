@@ -23,6 +23,7 @@ import {
   type CopyLeft,
 } from './leavingCopy.ts'
 import { withoutScore, type ScoreList } from './lists.ts'
+import { forgetOpened } from './opened.ts'
 import { withUnsureOfPages } from './pages.ts'
 import { keepPlace } from './places.ts'
 import {
@@ -771,10 +772,10 @@ const isDeleted = (listed: Listed): listed is Deleted =>
 
 // Clears those deleted scores that `isOver` picks, and all that is kept with
 // them: their pages, their reports, what syncing has noted of them, their
-// places in the lists, and what the browser keeps of how they were shown. Of
-// one that a place has had, a note stays for as long as `isNoteOver` says. The
-// books that no score is pages of go too, and those that were begun and never
-// kept. It resolves with the ids of the scores it cleared.
+// places in the lists, and what the browser keeps of how and when they were
+// shown. Of one that a place has had, a note stays for as long as `isNoteOver`
+// says. The books that no score is pages of go too, and those that were begun
+// and never kept. It resolves with the ids of the scores it cleared.
 async function clearThose(
   isOver: (stored: Deleted, noted: Noted | undefined) => boolean,
 ): Promise<string[]> {
@@ -823,6 +824,7 @@ async function clearThose(
   for (const id of cleared) {
     keepHidden(id, false)
     keepPlace(id, undefined)
+    forgetOpened(id)
   }
   return cleared
 }
