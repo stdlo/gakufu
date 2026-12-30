@@ -33,6 +33,7 @@ import {
 } from './showPages.ts'
 import { framedByMarks } from './useMarks.ts'
 import { usePagesWriting } from './usePagesWriting.tsx'
+import { useHand } from './useHand.ts'
 import { useSight } from './useSight.ts'
 import { useTouch } from './useTouch.ts'
 
@@ -89,6 +90,7 @@ export function PagesScreen(props: {
   const sheet = useRef<HTMLDivElement>(null)
   const sight = useSight(sheet)
   const dress = useScoreDress()
+  const hand = useHand()
 
   const parts = useMemo(() => book && partsOf(piece, book), [piece, book])
   const screens = useMemo(
@@ -163,9 +165,11 @@ export function PagesScreen(props: {
     screens,
     now,
     near,
-    isOther,
+    isAsked,
+    isHeld,
     sight,
     dress,
+    hand,
     onFailed: () => setProblem(NOT_WRITTEN),
   })
 
@@ -295,7 +299,8 @@ export function PagesScreen(props: {
     },
     onPointerMove(event: React.PointerEvent) {
       onPointerMove(event)
-      handlers.onPointerMove(event)
+      if (hand.isHand(event.nativeEvent)) ignore()
+      else handlers.onPointerMove(event)
     },
     onPointerUp(event: React.PointerEvent) {
       onPointerUp(event)

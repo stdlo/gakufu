@@ -1,9 +1,16 @@
-import { strokesIn, strokesOn, type PagesPiece, type Part } from '@gakufu/pages'
+import {
+  strokesIn,
+  strokesOn,
+  type BookPage,
+  type PagesPiece,
+  type Part,
+} from '@gakufu/pages'
 import { useMemo, useState, type RefObject } from 'react'
 import type { useScoreDress } from '../settings.ts'
 import { changePiece } from './changeBooks.ts'
 import { MarksOver } from './MarksOver.tsx'
 import { withRoom, type Shown } from './showPages.ts'
+import type { Hand } from './useHand.ts'
 import { useMarks } from './useMarks.ts'
 import type { Sight } from './useSight.ts'
 import { useTools } from './useTools.ts'
@@ -13,6 +20,12 @@ import { WritingTools } from './WritingTools.tsx'
 // Writing that starts this far down the screen, or up it, as a share of its
 // height, has the tools at the other edge.
 const NEAR_AN_EDGE = 0.3
+
+// Whether a page is shown as it was before it was cleaned, where `isOther` says
+// that it is shown the other way than it is kept.
+function isShownAsItWas(page: BookPage, isOther: boolean): boolean {
+  return page.cleaned !== undefined && (page.asItWas === true) !== isOther
+}
 
 // Writing on the pages of an open score: what is written there, over the
 // screens that are drawn, and the tools it is done with.
@@ -29,15 +42,18 @@ export function usePagesWriting(props: {
   now: number
   near: number[]
   // The screen that is read shows its pages the other way, as they were or
-  // cleaned.
-  isOther: boolean
+  // cleaned: while a key asks for it, and while a finger holds it.
+  isAsked: boolean
+  isHeld: boolean
   // What of it is in sight while it is made larger.
   sight: Sight | undefined
   // How the pages are dressed, light or dark among it.
   dress: ReturnType<typeof useScoreDress>
+  hand: Hand
   onFailed: () => void
 }) {
-  const { piece, element, size, screens, now, near, isOther, sight } = props
+  const { piece, element, size, screens, now, near, sight } = props
+  const { isAsked, isHeld } = props
   const shade = props.dress['data-dark'] ? 'dark' : 'light'
   const marks = useMarks(piece.book, props.onFailed)
   const tools = useTools()
@@ -55,14 +71,12 @@ export function usePagesWriting(props: {
           index,
           sheets: withRoom(screens[index] ?? [], size).map((shown): Sheet => {
             const { page, part, from } = shown
-            const isTurnedOver = isOther && index === now
-            const isAsItWas =
-              page.cleaned !== undefined &&
-              (page.asItWas === true) !== isTurnedOver
+            const isOther = index === now && (isAsked || isHeld)
+            const isAsItWas = isShownAsItWas(page, isOther)
             return { ...shown, key: `${part} ${from}`, isAsItWas }
           }),
         })),
-    [screens, near, size, now, isOther],
+    [screens, near, size, now, isAsked, isHeld],
   )
   const sheets = drawn.find(({ index }) => index === now)?.sheets ?? []
   const inSight = [...new Set(sheets.map(({ page }) => page.number))]
@@ -74,12 +88,17 @@ export function usePagesWriting(props: {
 
   const writing = useWriting({
     element,
-    sheets,
+    // A finger's hold ends as the pencil comes down, and the line is written on
+    // the page as it is shown from then on.
+    sheets: sheets.map((sheet) => ({
+      ...sheet,
+      isAsItWas: isShownAsItWas(sheet.page, isAsked),
+    })),
+    hand: props.hand,
     strokesOn: (page) => strokesOn(marks.writing, page),
     ink: tools.ink,
     isErasing: tools.isErasing,
     isByHand: tools.isByHand,
-    isInUse: tools.isOut && !tools.isByHand,
     scale: sight?.scale ?? 1,
     onBegin(isPen, down) {
       setOutside(false)

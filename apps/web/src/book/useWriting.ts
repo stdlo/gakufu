@@ -10,6 +10,7 @@ import {
 } from '@gakufu/pages'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Shown } from './showPages.ts'
+import type { Hand } from './useHand.ts'
 
 // Some of a page that can be written on.
 export type Sheet = Shown & {
@@ -25,13 +26,6 @@ const LINE = 1 / 420
 const NEAREST = 1 / 5000
 // How near the eraser comes to a line to take it away, in CSS pixels.
 const ERASER = 10
-
-// How long after the pencil was lifted a hand may still come down beside it,
-// in milliseconds.
-const HAND_FOLLOWS = 500
-// While the pencil is in use, what touches the screen wider than this, in CSS
-// pixels, is the side of a hand. A finger's tip is some 40 to 50.
-const HAND_WIDTH = 70
 
 type Held = {
   pointerId: number
@@ -53,12 +47,12 @@ export function useWriting(props: {
   // The element the pages are on, and the parts of them on its screen.
   element: RefObject<HTMLElement | null>
   sheets: Sheet[]
+  // The hand that holds the pencil.
+  hand: Hand
   strokesOn: (page: number) => readonly Stroke[]
   ink: Ink
   isErasing: boolean
   isByHand: boolean
-  // Whether the pencil was used a moment ago.
-  isInUse: boolean
   // How many times larger than its own size the page is seen.
   scale: number
   // The pencil or the hand came down to write, how far down the screen.
@@ -68,9 +62,8 @@ export function useWriting(props: {
   // It came down where there is no page.
   onOutside: () => void
 }) {
-  const { element, sheets, scale } = props
+  const { element, sheets, hand, scale } = props
   const held = useRef<Held>(undefined)
-  const penLifted = useRef(-Infinity)
   const lines = useRef(new Map<string, SVGPathElement>())
   // The lines the eraser has touched, which go for good once it is lifted.
   const [erased, setErased] = useState<ReadonlySet<number>>(new Set())
@@ -184,19 +177,10 @@ export function useWriting(props: {
     draw(sheet, points)
   }
 
-  function isHandBeside(event: PointerEvent): boolean {
-    if (event.pointerType !== 'touch') return false
-    return (
-      held.current?.isPen === true ||
-      event.timeStamp - penLifted.current < HAND_FOLLOWS ||
-      (props.isInUse && Math.max(event.width, event.height) > HAND_WIDTH)
-    )
-  }
-
   // Whether what came down was the pencil's, a writing hand's, or that of the
   // hand beside it, and so nothing that turns the page.
   function onPointerDown({ nativeEvent: event }: React.PointerEvent): boolean {
-    if (isHandBeside(event)) return true
+    if (hand.isHand(event)) return true
     const isPen = event.pointerType === 'pen'
     // The pencil came down after the hand that holds it, or a second finger to
     // pinch the page.
@@ -235,33 +219,31 @@ export function useWriting(props: {
   }
 
   function onPointerUp({ nativeEvent: event }: React.PointerEvent) {
-    if (event.pointerType === 'pen') penLifted.current = event.timeStamp
     if (held.current?.pointerId === event.pointerId) finish()
   }
 
   // The browser took a finger's touch for a pinch, or stopped the pencil's,
   // whose line stays as far as it came.
   function onPointerCancel({ nativeEvent: event }: React.PointerEvent) {
-    if (event.pointerType === 'pen') penLifted.current = event.timeStamp
     if (held.current?.pointerId !== event.pointerId) return
     if (held.current.isPen) finish()
     else drop()
   }
 
-  // The listeners below outlive the drawing they were made in.
-  const latest = useRef({ finish, isHandBeside })
+  // The listener below outlives the drawing it was made in.
+  const latest = useRef(finish)
   useEffect(() => {
-    latest.current = { finish, isHandBeside }
+    latest.current = finish
   })
   // An app that is put away or closed keeps the line that is being written.
   useEffect(() => {
     const keep = () => {
-      if (document.visibilityState === 'hidden') latest.current.finish()
+      if (document.visibilityState === 'hidden') latest.current()
     }
     document.addEventListener('visibilitychange', keep)
     return () => {
       document.removeEventListener('visibilitychange', keep)
-      latest.current.finish()
+      latest.current()
     }
   }, [])
   // A page that was made larger would be moved by the pencil as by a finger,
@@ -271,8 +253,7 @@ export function useWriting(props: {
   useEffect(() => {
     const target = element.current
     const refuse = (event: TouchEvent) => {
-      const isAfter = event.timeStamp - penLifted.current < HAND_FOLLOWS
-      if (held.current?.isPen || isAfter) event.preventDefault()
+      if (hand.isPencilAtWork(event.timeStamp)) event.preventDefault()
     }
     for (const kind of ['touchstart', 'touchmove'] as const) {
       target?.addEventListener(kind, refuse, { passive: false })
@@ -281,7 +262,7 @@ export function useWriting(props: {
       target?.removeEventListener('touchstart', refuse)
       target?.removeEventListener('touchmove', refuse)
     }
-  }, [element])
+  }, [element, hand])
 
   return {
     erased,

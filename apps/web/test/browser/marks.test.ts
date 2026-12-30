@@ -26,6 +26,10 @@ import { madePage, photoOf, printedPdf, scannedPdf } from './madeBook.ts'
 
 type Place = [x: number, y: number]
 
+// How wide the side of a hand and the tip of a finger are, in CSS pixels.
+const HAND = 90
+const FINGER = 40
+
 const PENCIL = chromiumOnly('Only Chromium lets a test hold a pencil.')
 
 const ONE_SCAN = await scannedPdf([madePage({ space: 10 })])
@@ -33,6 +37,11 @@ const ONE_SCAN = await scannedPdf([madePage({ space: 10 })])
 // The lines that are in sight, but for one that is still being written.
 function lines(page: Page): Locator {
   return page.locator('.written:not([data-near]) .marks path:not(:last-child)')
+}
+
+// The line that is being written.
+function lineInHand(page: Page): Locator {
+  return page.locator('.written:not([data-near]) .marks path:last-child')
 }
 
 // Resolves once so many lines are in sight. A dot, and a line that is level,
@@ -61,8 +70,24 @@ async function pencilOn(page: Page) {
       clickCount: 1,
       pointerType: 'pen',
     })
+  const fingers = (
+    type: 'touchStart' | 'touchMove',
+    size: number,
+    ...places: Place[]
+  ) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: places.map(([x, y], id) => ({
+        x,
+        y,
+        id,
+        radiusX: size / 2,
+        radiusY: size / 2,
+      })),
+    })
   const pencil = {
     session,
+    fingers,
     down: (place: Place) => send('mousePressed', place),
     move: (place: Place) => send('mouseMoved', place),
     lift: (place: Place) => send('mouseReleased', place),
@@ -71,12 +96,14 @@ async function pencilOn(page: Page) {
       for (const place of places.slice(1)) await pencil.move(place)
       await pencil.lift(places.at(-1) ?? places[0])
     },
+    async press(name: string) {
+      await pencil.write(await centreOf(button(page, name)))
+    },
+    // Resolves once a finger is no longer taken for the hand that wrote.
+    rest: () => page.waitForTimeout(600),
     // The side of a hand, or with a smaller size a finger.
-    touch: ([x, y]: Place, size = 90) =>
-      session.send('Input.dispatchTouchEvent', {
-        type: 'touchStart',
-        touchPoints: [{ x, y, radiusX: size / 2, radiusY: size / 2 }],
-      }),
+    touch: (place: Place, size = HAND) => fingers('touchStart', size, place),
+    moveHand: (place: Place, size = HAND) => fingers('touchMove', size, place),
     liftHand: () =>
       session.send('Input.dispatchTouchEvent', {
         type: 'touchEnd',
@@ -86,9 +113,9 @@ async function pencilOn(page: Page) {
   return pencil
 }
 
-function middleOf(line: Locator): Promise<Place> {
-  return line.evaluate((path) => {
-    const { left, right, top, bottom } = path.getBoundingClientRect()
+function centreOf(shown: Locator): Promise<Place> {
+  return shown.evaluate((element) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect()
     return [(left + right) / 2, (top + bottom) / 2]
   })
 }
@@ -109,10 +136,7 @@ test(
     await pencil.down([300, 400])
     await pencil.move([310, 420])
     // It is seen before the pencil is lifted.
-    const written = page.locator(
-      '.written:not([data-near]) .marks path:last-child',
-    )
-    assert.match((await written.getAttribute('d')) ?? '', /^M\d/)
+    assert.match((await lineInHand(page).getAttribute('d')) ?? '', /^M\d/)
     await pencil.lift([310, 420])
     await haveLines(page, 1)
     // Where a finger's tap turns the page, and where it brings the bars back.
@@ -120,7 +144,7 @@ test(
     await pencil.write([410, 600])
     assert.equal(await lines(page).count(), 3)
     assert.equal(await page.locator('.editor[data-reading]').count(), 1)
-    const [x, y] = await middleOf(lines(page).nth(1))
+    const [x, y] = await centreOf(lines(page).nth(1))
     assert.ok(Math.hypot(x - 780, y - 600) < 1, `${x}, ${y}`)
     await shows(page, 'Page 1')
     await tools(page).waitFor()
@@ -138,11 +162,11 @@ test(
 )
 
 test(
-  'a hand that rests on the page before, while, and after the pencil writes draws nothing and turns nothing',
+  'a hand that rests on the page before, while, and after the pencil writes draws nothing, turns nothing, and presses nothing',
   PENCIL,
   async () => {
     const { page } = await openApp()
-    await keepPages(page, printedPdf(2))
+    await keepPages(page, printedPdf(3))
     const pencil = await pencilOn(page)
     await pencil.touch([780, 800])
     await pencil.down([500, 600])
@@ -151,16 +175,62 @@ test(
     await pencil.liftHand()
     await pencil.touch([780, 800])
     await pencil.liftHand()
-    // Later too, while the pencil is in use, by how wide it is.
-    await page.waitForTimeout(600)
+    // Later too, by how wide it is, on the tools as on the page.
+    await pencil.rest()
     await pencil.touch([780, 800])
+    await pencil.liftHand()
+    await pencil.touch(await centreOf(button(page, 'Clear page 1')))
     await pencil.liftHand()
     await page.waitForTimeout(100)
     await shows(page, 'Page 1')
     assert.equal(await lines(page).count(), 1)
-    await pencil.touch([780, 800], 40)
+    await pencil.touch([780, 800], FINGER)
     await pencil.liftHand()
     await shows(page, 'Page 2')
+    // And once the tools are gone, though it comes down bit by bit.
+    assert.equal(await tools(page).count(), 0)
+    await pencil.touch([780, 800])
+    await pencil.liftHand()
+    await pencil.touch([780, 800], FINGER)
+    await pencil.moveHand([740, 800])
+    await pencil.moveHand([680, 800])
+    await pencil.liftHand()
+    await page.waitForTimeout(100)
+    await shows(page, 'Page 2')
+  },
+)
+
+test(
+  'on a curled page a line written beside a resting hand stays where it was written, and the hand does not show the page as it was',
+  PENCIL,
+  async () => {
+    const { page } = await openApp()
+    await keepPages(page, photoOf(madePage({ space: 9 }), 'one.png'))
+    const pencil = await pencilOn(page)
+    const asItWas = page.locator('.screen.over')
+    // Nothing tells the first touch from a finger's, which holds the page.
+    await pencil.touch([300, 900])
+    await asItWas.waitFor()
+    await pencil.down([600, 1000])
+    await pencil.move([660, 1000])
+    await pencil.move([740, 1000])
+    const sides = (line: Locator) =>
+      line.evaluate((path) => {
+        const { left, right, top, bottom } = path.getBoundingClientRect()
+        return [left, right, top, bottom]
+      })
+    const written = await sides(lineInHand(page))
+    await pencil.lift([740, 1000])
+    await haveLines(page, 1)
+    const kept = await sides(lines(page))
+    for (const [at, side] of kept.entries()) {
+      assert.ok(Math.abs(side - (written[at] ?? 0)) < 1, `${written} ${kept}`)
+    }
+    await pencil.liftHand()
+    await pencil.rest()
+    await pencil.touch([300, 900])
+    await page.waitForTimeout(700)
+    assert.equal(await asItWas.count(), 0)
   },
 )
 
@@ -173,8 +243,8 @@ test(
     const pencil = await pencilOn(page)
     await page.clock.install()
     await pencil.write([300, 400], [400, 400])
-    await button(page, 'Red').tap()
-    await button(page, 'Eraser').tap()
+    await pencil.press('Red')
+    await pencil.press('Eraser')
     await page.clock.runFor(5000)
     assert.equal(await tools(page).count(), 1)
     await page.clock.runFor(2000)
@@ -199,12 +269,12 @@ test(
     for (const x of [200, 300, 400]) await pencil.write([x, 400], [x, 440])
     const count = (wanted: number) => haveLines(page, wanted)
     await count(3)
-    await button(page, 'Eraser').tap()
+    await pencil.press('Eraser')
     await pencil.write([180, 420], [320, 420])
     await count(1)
-    await button(page, 'Undo').tap()
+    await pencil.press('Undo')
     await count(3)
-    await button(page, 'Redo').tap()
+    await pencil.press('Redo')
     await count(1)
     // A finger on a line, while the eraser is out, and beside it, which turns.
     await page.waitForTimeout(600)
@@ -239,7 +309,7 @@ test(
     await pencil.move([440, 440])
     await page.reload()
     await haveLines(page, 3)
-    const [x, y] = await middleOf(lines(page).nth(2))
+    const [x, y] = await centreOf(lines(page).nth(2))
     assert.ok(Math.hypot(x - 420, y - 420) < 2, `${x}, ${y}`)
   },
 )
@@ -377,7 +447,7 @@ test(
     await page.setViewportSize(ON_ITS_SIDE)
     await page.reload()
     await haveLines(page, 1)
-    const [x, y] = await middleOf(lines(page).first())
+    const [x, y] = await centreOf(lines(page).first())
     assert.ok(y > 0 && x > 0, `${x}, ${y}`)
   },
 )
@@ -398,6 +468,7 @@ test(
     await pencil.write([300, 200], [500, 200])
     await pencil.write([300, 600], [500, 600])
     await areStored(page, 2)
+    await pencil.rest()
 
     // How many of the marks are where the piece shows its part of the page.
     async function seenOn(title: RegExp): Promise<number> {
@@ -428,11 +499,12 @@ test(
     // “Clear” leaves what is written in the other piece of the page.
     await pencil.write([300, 400], [320, 400])
     await haveLines(page, 3)
-    await button(page, 'Clear page 1').tap()
+    await pencil.press('Clear page 1')
     await haveLines(page, 1)
-    await button(page, 'Undo').tap()
-    await button(page, 'Undo').tap()
+    await pencil.press('Undo')
+    await pencil.press('Undo')
     await haveLines(page, 2)
+    await pencil.rest()
 
     // The first piece to where the second ended.
     await cutAgain()
@@ -538,9 +610,10 @@ test(
     await keepPages(page, printed)
     const pencil = await pencilOn(page)
     await pencil.write([200, 400], [240, 440])
-    await button(page, 'Red').tap()
+    await pencil.press('Red')
     await pencil.write([300, 400])
     await areStored(page, 2)
+    await pencil.rest()
     const menu = await openMenu(page)
     async function exported(answer: string): Promise<Buffer> {
       await menu.getByRole('button', { name: 'Export PDF' }).tap()

@@ -102,7 +102,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Writing on a page
 
 - A pencil writes on a score that is pages as soon as it touches one, with nothing opened or pressed before. It never turns the page: a tap of it is a dot. A finger never writes unless it is told to, and turns the page and makes it larger as ever.
-- A hand that rests on the screen writes nothing and turns nothing: a touch while the pencil is down or within half a second after, or one as wide as the side of a hand while the tools are out.
+- A hand is no finger: it writes nothing, turns nothing, holds nothing, and presses no button. A touch is a hand's while the pencil is down and for half a second after, and, once a pencil was used in the open score, whenever it is as wide as the side of a hand.
 - The tools are three inks, Eraser, Undo, Redo, and Clear, in one row over the pages, and nothing about them is set. They come with the first line, at the top or the bottom, whichever the pencil is not near, move nothing on the page, and go six seconds after the last line or when the page is turned.
 - What is not in sight is not to be remembered. When the tools go, Eraser is off and the pencil writes. Only the ink stays, since the next line shows it.
 - Eraser takes away whole lines, for a line is a stroke of the pencil and half of one is of no use. While it is on, a finger on a line erases too, and anywhere else turns the page as ever.

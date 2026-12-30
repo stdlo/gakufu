@@ -248,7 +248,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
-- An Apple Pencil writes on the pages of a book as soon as it touches them, with nothing to open first, while a finger turns the page as before and a resting hand does nothing. What is written is saved at once and stays beside its notes, whether the page is cleaned or as it was, and in each piece cut from it.
+- An Apple Pencil writes on the pages of a book as soon as it touches them, with nothing to open first, while a finger turns the page as before. Once it was used in a score, a hand that rests on the screen does nothing. What is written is saved at once and stays beside its notes, whether the page is cleaned or as it was, and in each piece cut from it.
 - While you write on a page there are black, red, and blue, “Eraser”, Undo, Redo, and “Clear”, which go by themselves.
 - “Write”, on the top bar of a book, or `W`, lets a finger or the mouse write on its pages.
 - “Marks”, in a book’s “This score”, hides what is written on its pages, and “Export PDF” asks whether to put it in the file.
