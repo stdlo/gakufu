@@ -24,11 +24,13 @@ import {
   type WaitingGrace,
 } from './readGrace.ts'
 import {
+  readBend,
   readFermata,
   readFingers,
   readNeckPosition,
   READ_WITH_THE_NOTE,
 } from './readPlaying.ts'
+import { readLegato, readSlideOfItsOwn } from './readLegato.ts'
 import { readOrnaments } from './readOrnaments.ts'
 import { readArpeggio, readGlissando } from './readSpread.ts'
 import {
@@ -75,13 +77,16 @@ export function readNote(reader: MeasureReader, note: XmlElement): void {
     reader.lastStart = reader.position
     moveTo(reader, reader.position + ticks)
   }
-  const raw = placeNote(reader, note, ticks, durations)
+  const placed = placeNote(reader, note, ticks, durations)
+  const raw = placed?.raw
+  // A tablature staff's slurs are those of the staff above it said again.
+  if (isOnTablature(reader, note)) return
   // The small notes before a chord are read ahead of its first note.
   const grace = isInChord ? undefined : takeGrace(reader, voiceOf(note))
   const isSlurred = trackSlurs(reader, note, raw, grace?.slurStarts)
   if (grace) placeGrace(reader, grace, raw, isSlurred)
   if (!raw) return
-  readNotations(reader, note, raw)
+  readNotations(reader, note, raw, placed.note)
   readLyrics(reader, note, raw)
 }
 
@@ -246,44 +251,44 @@ function readTuplet(note: XmlElement): Tuplet | undefined {
   return { actual, normal }
 }
 
+function isOnTablature({ part }: MeasureReader, note: XmlElement): boolean {
+  return part.tabStaffNumbers.includes(childNumber(note, 'staff') ?? 1)
+}
+
 // Adds a note or rest to its staff: a new event, or one more note of the
-// chord it belongs to. Returns the event it is in, or undefined when it
-// was dropped.
+// chord it belongs to. Returns the event it is in and, but for a rest, the
+// note as it is there, or undefined when it was dropped.
 function placeNote(
   reader: MeasureReader,
   element: XmlElement,
   ticks: number,
   durations: Duration[],
-): RawEvent | undefined {
+): { raw: RawEvent; note: Note | undefined } | undefined {
   const { reporter } = reader.part
   const staffNumber = childNumber(element, 'staff')
   const staff = staffIndex(reader.part, staffNumber)
   const events = staff === undefined ? undefined : reader.raw.staves[staff]
   if (!events) {
-    if (reader.part.tabStaffNumbers.includes(staffNumber ?? 1)) {
-      readFrettedNote(reader, element)
-    }
+    if (isOnTablature(reader, element)) readFrettedNote(reader, element)
     return undefined
   }
   if (hasChild(element, 'cue')) {
     reporter.dropped('Cue notes', reader.index)
     return undefined
   }
-  const notes: Note[] = []
-  if (!hasChild(element, 'rest')) {
-    const note = readPitchedNote(reader, element)
-    if (!note) {
-      reporter.dropped('Notes with no pitch, such as drums', reader.index)
-      return undefined
-    }
-    notes.push(note)
+  const note = hasChild(element, 'rest')
+    ? undefined
+    : readPitchedNote(reader, element)
+  if (!note && !hasChild(element, 'rest')) {
+    reporter.dropped('Notes with no pitch, such as drums', reader.index)
+    return undefined
   }
   const voice = voiceOf(element)
   const start = reader.lastStart
   const previous = events.findLast((raw) => raw.voice === voice)
   if (previous && hasChild(element, 'chord') && previous.start === start) {
-    addToChord(reader, previous.event, notes)
-    return previous
+    const added = note && addToChord(reader, previous.event, note)
+    return { raw: previous, note: added }
   }
   // A tick is far shorter than any note, so this only forgives rounding.
   if (previous && start < previous.end - 1) {
@@ -296,14 +301,14 @@ function placeNote(
     voice,
     start,
     end: start + ticks,
-    event: { duration, notes },
+    event: { duration, notes: note ? [note] : [] },
     durations,
-    isHidden: notes.length === 0 && element.attributes['print-object'] === 'no',
+    isHidden: !note && element.attributes['print-object'] === 'no',
     stem: readStem(element),
     beam: readBeam(element),
   }
   events.push(raw)
-  return raw
+  return { raw, note }
 }
 
 function readStem(note: XmlElement): RawEvent['stem'] {
@@ -333,18 +338,19 @@ function readFrettedNote(reader: MeasureReader, element: XmlElement): void {
   })
 }
 
-function addToChord(reader: MeasureReader, event: Event, notes: Note[]): void {
-  for (const note of notes) {
-    if (event.notes.some((other) => isSameNote(other, note))) {
-      reader.part.reporter.dropped(
-        'Notes that double another in their chord',
-        reader.index,
-      )
-    } else {
-      event.notes.push(note)
-    }
+// Gives back the note that the chord has: one that doubles another is that one.
+function addToChord(reader: MeasureReader, event: Event, note: Note): Note {
+  const same = event.notes.find((other) => isSameNote(other, note))
+  if (same) {
+    reader.part.reporter.dropped(
+      'Notes that double another in their chord',
+      reader.index,
+    )
+    return same
   }
+  event.notes.push(note)
   sortLowToHigh(event.notes)
+  return note
 }
 
 function readPitchedNote(
@@ -378,6 +384,7 @@ function readPitchedNote(
     reporter.dropped('String and fret numbers', reader.index)
   }
   readFingers(reader, element, note)
+  readBend(reader, element, note)
   return note
 }
 
@@ -463,6 +470,7 @@ function readNotations(
   reader: MeasureReader,
   note: XmlElement,
   raw: RawEvent,
+  played: Note | undefined,
 ): void {
   const { reporter } = reader.part
   const drop = (element: XmlElement) => {
@@ -473,6 +481,9 @@ function readNotations(
     (notations) => notations.children,
   )) {
     if (READ_ELSEWHERE.includes(notation.name)) continue
+    // MuseScore has a hammer-on or a pull-off here, on the whole chord.
+    const onNote = notation.name === 'slide' ? played : undefined
+    if (played && readLegato(reader, notation, raw, onNote)) continue
     if (notation.name === 'articulations') {
       for (const mark of notation.children) {
         const articulations = ARTICULATIONS[mark.name]
@@ -481,7 +492,9 @@ function readNotations(
         // Only a note has a breath mark or a caesura after it.
         else if (breakAfter && !child(note, 'rest')) {
           raw.event.breakAfter = breakAfter
-        } else drop(mark)
+        } else if (!played || !readSlideOfItsOwn(reader, mark, played)) {
+          drop(mark)
+        }
       }
     } else if (notation.name === 'dynamics') {
       const staff = reader.raw.staves.findIndex((events) =>
@@ -495,6 +508,7 @@ function readNotations(
     } else if (notation.name === 'technical') {
       notation.children
         .filter((mark) => !READ_WITH_THE_NOTE.includes(mark.name))
+        .filter((mark) => !readLegato(reader, mark, raw, played))
         .forEach(drop)
     } else if (notation.name === 'fermata') {
       readFermata(reader, notation, raw.event)

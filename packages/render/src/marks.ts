@@ -16,6 +16,7 @@ import {
   type Stave,
   type StaveNote,
 } from 'vexflow/bravura'
+import { BEND_HEIGHT } from './bends.ts'
 import { clearOf, type Box } from './clearance.ts'
 import {
   FERMATA_HEIGHT,
@@ -176,7 +177,10 @@ function drawTrillLine(
   wave.renderText(ctx, start, baseline - LINE_RISE)
 }
 
-function markOf(written: WrittenMark, side: Side): Mark {
+// A bend is drawn with its note, and here only keeps the others clear of it.
+type DrawnMark = Exclude<WrittenMark, { kind: 'bend' }>
+
+function markOf(written: DrawnMark, side: Side): Mark {
   switch (written.kind) {
     case 'finger':
       return fingerMark(written.text)
@@ -239,17 +243,22 @@ function signsOf(note: StaveNote): Box[] {
 type Stack = {
   marked: Marked
   side: Side
-  marks: ReturnType<typeof marksOn>
+  marks: DrawnMark[]
   edge: number
 }
 
 function stacksOf(marked: Marked): Stack[] {
-  return SIDES.map((side) => ({
-    marked,
-    side,
-    marks: marksOn(marked.event, side, marked),
-    edge: edgeOf(marked, side) + OUTWARD[side] * MARK_GAP * SPACE,
-  })).filter(({ marks }) => marks.length > 0)
+  return SIDES.map((side) => {
+    const all = marksOn(marked.event, side, marked)
+    const marks = all.filter((mark) => mark.kind !== 'bend')
+    const past = marks.length < all.length ? BEND_HEIGHT : 0
+    return {
+      marked,
+      side,
+      marks,
+      edge: edgeOf(marked, side) + OUTWARD[side] * (past + MARK_GAP) * SPACE,
+    }
+  }).filter(({ marks }) => marks.length > 0)
 }
 
 // Draws the marks of these kinds in a stack, from the nearest to its note

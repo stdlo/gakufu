@@ -125,9 +125,21 @@ export function passageAfter(
 // Far shorter than any note: it only forgives rounding.
 const SAME_TIME = 1e-6
 
+// A note as it is from a moment on, where a finger has gone on along its
+// string: the last note it has reached by then, with what is still to come.
+function reachedBy(note: PerformedNote, moment: number): PerformedNote {
+  const { moves = [] } = note
+  const index = moves.findLastIndex(
+    ({ to, source }) => source && to < moment + SAME_TIME,
+  )
+  const { midi, source } = moves[index] ?? {}
+  if (midi === undefined || !source) return note
+  return { ...note, midi, source, moves: moves.slice(index + 1) }
+}
+
 // The passage as it sounds, from its own start. Every part is heard in it. A
-// note that is under way where it starts is struck there, and one that goes
-// on past its end, by its length, a tie, or the pedal, ends with it. Small
+// note that is under way where it starts is struck there, as is one that a
+// finger goes on to from before it, and one that goes on past its end, by its length, a tie, or the pedal, ends with it. Small
 // notes go with the note they stand before: those of its first note may start
 // before zero, and those of the note after it are left out.
 export function performPassage(score: Score, passage: Passage): Performance {
@@ -153,7 +165,14 @@ export function performPassage(score: Score, passage: Passage): Performance {
     const begins = Math.max(earliest, note.start - start)
     const ends = Math.min(length, note.start + note.length - start)
     if (ends - begins < SAME_TIME) return []
-    const { sounds, slur, ...rest } = note
+    const { sounds, slur, moves = [], ...rest } = reachedBy(note, start)
+    const movesHere = moves
+      .filter(({ from }) => from < end - SAME_TIME)
+      .map((move) => ({
+        ...move,
+        from: move.from - start,
+        to: move.to - start,
+      }))
     const rings =
       sounds === undefined
         ? undefined
@@ -164,6 +183,7 @@ export function performPassage(score: Score, passage: Passage): Performance {
         start: begins,
         length: ends - begins,
         ...(rings !== undefined && { sounds: rings }),
+        ...(movesHere.length > 0 && { moves: movesHere }),
         // A slur over either end of the passage joins nothing there: the
         // next round starts afresh.
         ...(slur && {

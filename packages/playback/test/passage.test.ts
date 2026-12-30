@@ -7,6 +7,7 @@ import {
   performPassage,
   setGlissando,
   setGraceNotes,
+  setLegato,
   setMeasureMeta,
   setPickup,
   setTime,
@@ -16,6 +17,7 @@ import {
   writeEvents,
   type DurationBase,
   type Event,
+  type Instrument,
   type Passage,
   type Score,
   type Step,
@@ -38,14 +40,19 @@ function note(step: Step, base: DurationBase, tieToNext = false): Event {
   }
 }
 
-// Two measures for a piano, the first in four-four, with these events in the
-// first and these in the second. With no tempo written, a quarter note lasts
+// Two measures, for a piano if no other is said, the first in four-four, with
+// these events in the first and these in the second. With no tempo written, a quarter note lasts
 // half a second.
-function twoMeasures(first: Event[], second: Event[], beats = 4): Score {
+function twoMeasures(
+  first: Event[],
+  second: Event[],
+  beats = 4,
+  instrument: Instrument = 'piano',
+): Score {
   const inFour = newScore({
     id: 'test',
     title: 'Test',
-    instrument: 'piano',
+    instrument,
     key: { fifths: 0, mode: 'major' },
     time: { beats: 4, beatType: 4 },
     measures: 2,
@@ -441,4 +448,88 @@ test('a passage changed while it is counted in starts as it was changed', async 
 test('a passage that lasts no time is refused', () => {
   const nothing = { notes: [], measures: [], pedals: [], length: 0 }
   assert.throws(() => player.loadPassage(nothing), RangeError)
+})
+
+// A half note hammered on to another, and that slid to a third: one stroke.
+const JOINED = (() => {
+  const plain = twoMeasures(
+    [note('C', 'half'), note('D', 'half')],
+    [note('E', 'half'), note('F', 'half')],
+    4,
+    'guitar',
+  )
+  const hammered = setLegato(plain, FIRST, 0, 'hammerOn')
+  return setLegato(hammered, { ...FIRST, event: 1 }, 0, 'slide')
+})()
+
+// The notes struck since Play was pressed, each with when, and with the
+// pitches it goes on to, in seconds from the start of the first.
+function struckAndMoved() {
+  const notes = notesFrom(pressed)
+  const first = notes[0]?.start ?? 0
+  const from = (time: number) => Number((time - first).toFixed(6))
+  return notes.map(({ midi, start, pitches }) => [
+    midi,
+    from(start),
+    pitches
+      .filter((pitch) => pitch.midi !== midi)
+      .map((pitch) => [pitch.midi, from(pitch.time)]),
+  ])
+}
+
+test('a passage of joined notes strikes the first of them once a round, and the others come in time in every round', async () => {
+  player.loadPassage(performPassage(JOINED, BOTH))
+  void player.play()
+  await clockGoesOn(8.5)
+  player.stop()
+  const round = (start: number) => [
+    [
+      60,
+      start,
+      [
+        [62, start + 1],
+        [62, Number((start + 5 / 3).toFixed(6))],
+        [64, start + 2],
+      ],
+    ],
+    [65, start + 3, []],
+  ]
+  assert.deepEqual(struckAndMoved().slice(0, 4), [...round(0), ...round(4)])
+})
+
+test('a passage from the second of two joined notes strikes it at the start of each round', async () => {
+  const passage = {
+    first: 0,
+    from: 2 * TICKS_PER_QUARTER,
+    last: 0,
+    to: 'end' as const,
+  }
+  player.loadPassage(performPassage(JOINED, passage))
+  void player.play()
+  await clockGoesOn(3.5)
+  player.stop()
+  assert.deepEqual(
+    struckAndMoved().map(([midi, start]) => [midi, start]),
+    [
+      [62, 0],
+      [62, 1],
+      [62, 2],
+      [62, 3],
+    ],
+  )
+})
+
+test('a new speed in a later round of joined notes moves the rest of its pitches with it', async () => {
+  player.loadPassage(performPassage(JOINED, wholeMeasures(0, 0)))
+  void player.play()
+  // A half of the way to the hammered note of the second round.
+  await clockGoesOn(2.55)
+  player.setTempoScale(0.5)
+  await clockGoesOn(1.5)
+  player.stop()
+  const second = struckAndMoved()[1]
+  assert.deepEqual(second?.slice(0, 2), [60, 2])
+  const [, , moves] = second ?? []
+  // Half a second was left to it, which now takes one.
+  assert.deepEqual(Array.isArray(moves) && moves[0], [62, 3.5])
 })

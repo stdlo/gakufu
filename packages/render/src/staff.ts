@@ -17,6 +17,11 @@ export function staffSlots(score: Score): StaffSlot[] {
   )
 }
 
+// A staff's measures as they sound.
+export function soundingOf(score: Score, slot: StaffSlot): StaffMeasure[] {
+  return score.parts[slot.part]?.staves[slot.staff]?.measures ?? []
+}
+
 // A staff's measures as they are written, which is what is drawn: under an
 // octave line the notes stand an octave or two from where they sound.
 export function measuresOf(score: Score, slot: StaffSlot): StaffMeasure[] {

@@ -1,50 +1,67 @@
-import { soundOf } from '@gakufu/core'
+import { partAt, soundOf } from '@gakufu/core'
+import { isImported } from '@gakufu/playback'
+import { useEffect, useState } from 'react'
+import { listSoundfonts, type KeptSoundfont } from './db.ts'
 import { partAtSelection } from './editor.ts'
 import { HelpAt } from './HelpAt.tsx'
+import { ImportedSounds } from './ImportedSounds.tsx'
 import { commandById } from './lookup.ts'
 import { hearSound } from './playback.ts'
+import { SoundRow } from './SoundRow.tsx'
 import { detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 import { useEditor } from './store.ts'
 import type { Run } from './Tool.tsx'
 
-// The sound of the part the selection is in: each sound with a button that
-// chooses it and one that plays a few notes in it first. It is one of the
-// score's own settings.
+// The sound of the part the selection is in: each of the app's, with a button
+// that chooses it and one that plays a few notes in it first, and those of the
+// soundfonts the user has imported. It is one of the score's own settings.
 export function Sounds(props: { run: Run }) {
-  const chosen = useEditor((editor) => {
-    const part = editor.score.parts[partAtSelection(editor)]
-    return part && soundOf(part)
-  })
+  const part = useEditor((editor) =>
+    partAt(editor.score, partAtSelection(editor)),
+  )
+  // Not known until the browser has said.
+  const [kept, setKept] = useState<KeptSoundfont[]>()
+  const { instrument } = part
+  const sound = soundOf(part)
+  const imported = isImported(sound) ? sound : undefined
+  const isMissing = kept && !kept.some(({ id }) => id === imported?.font)
+  useEffect(() => {
+    void listSoundfonts().then(setKept)
+  }, [])
   return (
     <fieldset className="sounds" data-setting="sound">
       <legend>Sound of this part</legend>
-      {SOUND_CHOICES.map((sound) => {
-        const name = SOUND_NAMES[sound]
-        const detail = detailOf(sound)
-        const command = commandById(`sound-${sound}`)
+      {imported && (
+        <SoundRow
+          name={imported.name}
+          detail={isMissing ? 'Not in this browser' : imported.fontName}
+          isChosen
+          onChoose={() => undefined}
+          onHear={() => void hearSound({ sound: imported, instrument })}
+        />
+      )}
+      {SOUND_CHOICES.map((choice) => {
+        const command = commandById(`sound-${choice}`)
         return (
-          <div key={sound}>
-            <button
-              type="button"
-              aria-label={`${name}, ${detail}`}
-              aria-pressed={sound === chosen}
-              title={command.title}
-              onClick={() => props.run(command)}
-            >
-              <span>{name}</span>
-              <span className="detail">{detail}</span>
-            </button>
-            <button
-              type="button"
-              aria-label={`Hear ${name}`}
-              onClick={() => void hearSound(sound)}
-            >
-              Hear
-            </button>
-          </div>
+          <SoundRow
+            key={choice}
+            name={SOUND_NAMES[choice]}
+            detail={detailOf(choice)}
+            title={command.title}
+            isChosen={choice === sound}
+            onChoose={() => props.run(command)}
+            onHear={() => void hearSound({ sound: choice, instrument })}
+          />
         )
       })}
       <HelpAt topic="sounds" />
+      <ImportedSounds
+        run={props.run}
+        chosen={imported}
+        instrument={instrument}
+        kept={kept ?? []}
+        list={() => listSoundfonts().then(setKept)}
+      />
     </fieldset>
   )
 }

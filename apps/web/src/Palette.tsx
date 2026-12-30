@@ -86,7 +86,12 @@ export function Palette(props: {
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    if (event.key === 'Enter') run(asking ?? chosen?.command)
+    if (event.key === 'Enter') {
+      // The rest of the key press would go to the first button of what the
+      // command opens, and press that.
+      event.preventDefault()
+      run(asking ?? chosen?.command)
+    }
     // The list has one place for the keyboard, its text box.
     else if (event.key === 'Tab') event.preventDefault()
     else if (event.key === 'ArrowDown') {

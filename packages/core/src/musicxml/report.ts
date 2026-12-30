@@ -1,6 +1,7 @@
 // What an import could not take over as it was, for the app to show.
 
 import { LONGEST_TEXT } from '../fileValues.ts'
+import type { Legato } from '../model.ts'
 
 export type ImportReportItem = {
   what: string
@@ -19,6 +20,14 @@ export type ImportReport = { items: ImportReportItem[] }
 
 // What is left out of a syllable that has more letters than a score keeps.
 export const LETTERS_PAST_LONGEST = `Letters of a syllable past ${LONGEST_TEXT.lyric}`
+
+// What is said of a guitar's hammer-ons, pull-offs, and slides that lead to
+// nothing.
+export const LEGATO_LOST: Record<Legato, string> = {
+  hammerOn: 'Hammer-ons with no note after them on their string',
+  pullOff: 'Pull-offs with no note after them on their string',
+  slide: 'Slides with no note after them on their string',
+}
 
 export type Reporter = {
   report: ImportReport
@@ -86,6 +95,8 @@ export function createReporter(): Reporter {
   }
 }
 
+const SLIDES_OF_NO_NOTE = 'Falls, scoops, and other slides off a note'
+
 const ELEMENT_NAMES: Record<string, string> = {
   'accordion-registration': 'Accordion registrations',
   bracket: 'Brackets',
@@ -94,11 +105,17 @@ const ELEMENT_NAMES: Record<string, string> = {
   capo: 'Capos (the notes keep their pitch)',
   coda: 'Coda signs',
   dashes: 'Dashed lines',
-  falloff: 'Falls, scoops, and other slides off a note',
+  bend: 'Bends',
+  doit: SLIDES_OF_NO_NOTE,
+  falloff: SLIDES_OF_NO_NOTE,
   'figured-bass': 'Figured bass',
+  'hammer-on': 'Hammer-ons',
   'let-ring': 'Ties that let a note ring on',
   'non-arpeggiate': 'Non-arpeggio brackets',
   'other-dynamics': 'Text written as a dynamic',
+  plop: SLIDES_OF_NO_NOTE,
+  'pull-off': 'Pull-offs',
+  scoop: SLIDES_OF_NO_NOTE,
   segno: 'Segno signs',
   spiccato: 'Spiccato marks',
   symbol: 'Symbols of other kinds',

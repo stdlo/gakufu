@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { StaffTime } from '@gakufu/core'
 import { soundingEvents, type NoteGroup } from './playback.ts'
 
 const FOLLOW_MS = 150
@@ -22,4 +23,20 @@ export function useSounding(): NoteGroup[] | undefined {
     return () => window.clearInterval(timer)
   }, [])
   return sounding
+}
+
+// When the last of the events that sound started while the score plays, and
+// through a rest when the one before it did. Nothing while it doesn't play.
+export function useLastHeard(
+  sounding: NoteGroup[] | undefined,
+): StaffTime | undefined {
+  const [last, setLast] = useState<StaffTime>()
+  const heard = sounding
+    ?.map(({ time }) => time)
+    .toSorted((a, b) => a.measure - b.measure || a.tick - b.tick)
+    .at(-1)
+  const now = sounding && (heard ?? last)
+  if (now?.measure === last?.measure && now?.tick === last?.tick) return last
+  setLast(now)
+  return now
 }

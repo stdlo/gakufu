@@ -23,7 +23,6 @@ export const CHOICES = {
   accent: ['vermilion', 'amber', 'teal', 'blue', 'violet', 'rose'],
   paper: ['white', 'cream', 'grey'],
   scoreSize: ['small', 'medium', 'large'],
-  density: ['roomy', 'compact'],
   measureNumbers: ['shown', 'hidden'],
   octaveMarks: ['shown', 'hidden'],
   hints: ['shown', 'hidden'],
@@ -47,12 +46,6 @@ export type Settings = {
   [Key in keyof typeof CHOICES]: (typeof CHOICES)[Key][number]
 }
 
-// A phone, upright or on its side.
-const phone = window.matchMedia(
-  '(pointer: coarse) and (max-width: 520px), ' +
-    '(pointer: coarse) and (max-height: 500px)',
-)
-
 const DEFAULTS: Settings = {
   look: FALLBACK,
   riso: 'full',
@@ -61,8 +54,6 @@ const DEFAULTS: Settings = {
   accent: 'vermilion',
   paper: 'white',
   scoreSize: 'medium',
-  // A phone has little room, and a wide screen has plenty.
-  density: phone.matches ? 'compact' : 'roomy',
   measureNumbers: 'shown',
   octaveMarks: 'shown',
   hints: 'shown',
@@ -104,7 +95,6 @@ function validated(stored: Record<string, unknown>): Settings {
     accent: pick(CHOICES.accent, stored.accent, DEFAULTS.accent),
     paper: pick(CHOICES.paper, stored.paper, DEFAULTS.paper),
     scoreSize: pick(CHOICES.scoreSize, stored.scoreSize, DEFAULTS.scoreSize),
-    density: pick(CHOICES.density, stored.density, DEFAULTS.density),
     measureNumbers: pick(
       CHOICES.measureNumbers,
       stored.measureNumbers,
@@ -186,7 +176,6 @@ async function apply(): Promise<void> {
   const root = document.documentElement
   root.dataset.accent = current.accent
   root.dataset.paper = current.paper
-  root.dataset.density = current.density
   const { look } = current
   // The browser's own ground is the right one from the start.
   if (!root.dataset.look) {

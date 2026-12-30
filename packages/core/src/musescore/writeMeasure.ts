@@ -165,6 +165,7 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
               isAmongVoices,
               arpeggioFromAbove: reaching?.sign,
               breath: breathAfter(voice, at),
+              next: chordAfter(writer, index, at),
             },
             placed,
             isHeld ? fermata : undefined,
@@ -202,6 +203,22 @@ function breathAfter(voice: Placed[], at: number): XmlElement | undefined {
   const next = voice[at + 1]?.element
   const isAfterChord = voice[at]?.element.name === 'Chord'
   return isAfterChord && next?.name === 'Breath' ? next : undefined
+}
+
+// The chord or rest that comes after an element of a voice, in the measure
+// after it where need be.
+function chordAfter(
+  { staff, measure }: Writer,
+  voice: number,
+  at: number,
+): XmlElement | undefined {
+  const voices = [measure, measure + 1].map(
+    (index) => staff.measures[index]?.voices[voice] ?? [],
+  )
+  const [here = [], after = []] = voices
+  return [...here.slice(at + 1), ...after].find(({ element: placed }) =>
+    childText(placed, 'durationType'),
+  )?.element
 }
 
 // Whether an element is the start of a line that is a trill with its wavy

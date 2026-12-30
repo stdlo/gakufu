@@ -16,10 +16,12 @@ import {
   type Event,
   type Hairpin,
   type Instrument,
+  type Legato,
   type Note,
   type Ornament,
   type OrnamentKind,
   type Pitch,
+  type SlideWay,
   type TremoloStrokes,
   type Tuplet,
   type Voice,
@@ -49,6 +51,9 @@ export type VoiceLine = {
   pedalLifts: boolean
   // The last event written has a glissando, which ends on the next.
   glides: boolean
+  // How the notes of the last event written lead to the next, by the string
+  // of a guitar that each is on.
+  legatos: Map<number, Legato>
 }
 
 export function newVoiceLine(): VoiceLine {
@@ -59,6 +64,7 @@ export function newVoiceLine(): VoiceLine {
     before: undefined,
     pedalLifts: false,
     glides: false,
+    legatos: new Map(),
   }
 }
 
@@ -73,6 +79,9 @@ export type VoicePlace = {
   voices: number
   // The voice goes on in the next measure with the pedal going down.
   isPedalledNext: boolean
+  // Which events of the voice in this measure start and end a slur over
+  // hammer-ons, pull-offs, and slides.
+  legatoSlurs: { starts: Set<number>; stops: Set<number> }
 }
 
 const ORNAMENT_ELEMENTS: Record<OrnamentKind, string> = {
@@ -133,6 +142,8 @@ export function writeVoice(
       {
         tuplets: marks[index] ?? [],
         tremolo: tremoloBetween(voice.events, ends, index),
+        startsLegato: place.legatoSlurs.starts.has(index),
+        stopsLegato: place.legatoSlurs.stops.has(index),
       },
       line,
       place,
@@ -214,8 +225,14 @@ function dynamicMark(event: Event, place: VoicePlace): XmlElement[] {
 }
 
 // What an event's place among the others of its measure gives it: the ends
-// of the tuplets it is in, and the tremolo between it and a note beside it.
-type Among = { tuplets: TupletMark[]; tremolo: TremoloBetween | undefined }
+// of the tuplets it is in, the tremolo between it and a note beside it, and
+// the ends of a slur over notes that lead from one to the next on a string.
+type Among = {
+  tuplets: TupletMark[]
+  tremolo: TremoloBetween | undefined
+  startsLegato: boolean
+  stopsLegato: boolean
+}
 
 function writeEvent(
   event: Event,
@@ -227,6 +244,8 @@ function writeEvent(
   line.tied = event.notes.filter((note) => note.tieToNext).map(midiNumber)
   const glidesIn = line.glides
   line.glides = event.glissando !== undefined
+  const ledTo = line.legatos
+  line.legatos = legatosOf(event)
   // A rest that is not printed is time the voice moves on by.
   if (event.hidden) {
     return [
@@ -252,7 +271,9 @@ function writeEvent(
       ...(isFirst ? eventNotations(event, among, place) : []),
       ...(note && event.arpeggio ? [arpeggiate(event.arpeggio)] : []),
       ...(note && isTop ? glissandos(event, glidesIn, place) : []),
-      ...(note ? technical(note, place) : []),
+      ...(note ? slides(note, ledTo) : []),
+      ...(note ? slidesOfItsOwn(note) : []),
+      ...(note ? technical(note, ledTo, place) : []),
     ]
     return element('note', {}, [
       ...(isFirst ? [] : [element('chord')]),
@@ -278,6 +299,12 @@ function writeEvent(
 // before a note to that note has another.
 function graceSlurNumber(place: VoicePlace): string {
   return String(place.number + 8)
+}
+
+// The slur over a guitar's hammer-ons, pull-offs, and slides may stand under
+// a written one of the voice, and so has another number than that too.
+function legatoSlurNumber(place: VoicePlace): string {
+  return String(place.number + 4)
 }
 
 // The small notes before an event, each a note of no length ahead of it:
@@ -370,6 +397,94 @@ function glissandos(
   ]
 }
 
+function legatosOf(event: Event): Map<number, Legato> {
+  return new Map(
+    event.notes.flatMap(({ string, legato }): [number, Legato][] =>
+      string !== undefined && legato ? [[string, legato]] : [],
+    ),
+  )
+}
+
+// How the note before on its string leads to a note.
+function leadsTo(note: Note, ledTo: Map<number, Legato>): Legato | undefined {
+  return note.string === undefined ? undefined : ledTo.get(note.string)
+}
+
+// The end of a slide into a note and the start of one from it. The number of
+// the string they are on tells the slides of a chord apart.
+function slides(note: Note, ledTo: Map<number, Legato>): XmlElement[] {
+  const number = String(note.string)
+  const slide = (type: string) =>
+    element('slide', { 'line-type': 'solid', number, type })
+  return [
+    ...(leadsTo(note, ledTo) === 'slide' ? [slide('stop')] : []),
+    ...(note.legato === 'slide' ? [slide('start')] : []),
+  ]
+}
+
+// A bend, and its release after it. MusicXML has the half steps of a release
+// and of a bend before the note as less than none.
+function bends({ bend }: Note): XmlElement[] {
+  if (!bend) return []
+  const { by, before, released } = bend
+  return [
+    element('bend', {}, [
+      element('bend-alter', {}, before ? -by : by),
+      ...(before ? [element('pre-bend')] : []),
+    ]),
+    ...(released
+      ? [
+          element('bend', {}, [
+            element('bend-alter', {}, -by),
+            element('release'),
+          ]),
+        ]
+      : []),
+  ]
+}
+
+const SLIDE_IN: Record<SlideWay, string> = { up: 'scoop', down: 'plop' }
+const SLIDE_OUT: Record<SlideWay, string> = { up: 'doit', down: 'falloff' }
+
+// A slide from no note into this one, and one off it to none, which MusicXML
+// has among the articulations.
+function slidesOfItsOwn({ slideIn, slideOut }: Note): XmlElement[] {
+  const names = [
+    ...(slideIn ? [SLIDE_IN[slideIn]] : []),
+    ...(slideOut ? [SLIDE_OUT[slideOut]] : []),
+  ]
+  if (names.length === 0) return []
+  const straight = { 'line-shape': 'straight' }
+  return [
+    element(
+      'articulations',
+      {},
+      names.map((name) => element(name, straight)),
+    ),
+  ]
+}
+
+const LEGATO_ELEMENTS: Partial<
+  Record<Legato, { name: string; letter: string }>
+> = {
+  hammerOn: { name: 'hammer-on', letter: 'H' },
+  pullOff: { name: 'pull-off', letter: 'P' },
+}
+
+// The end of a hammer-on or a pull-off to a note and the start of one from it.
+function hammersAndPulls(note: Note, ledTo: Map<number, Legato>): XmlElement[] {
+  const number = String(note.string)
+  const before = leadsTo(note, ledTo)
+  const into = before && LEGATO_ELEMENTS[before]
+  const outOf = note.legato && LEGATO_ELEMENTS[note.legato]
+  return [
+    ...(into ? [element(into.name, { number, type: 'stop' })] : []),
+    ...(outOf
+      ? [element(outOf.name, { number, type: 'start' }, outOf.letter)]
+      : []),
+  ]
+}
+
 // A tremolo's strokes, written among the ornaments: through the stem, or
 // between two notes from the one that says `start` to the one that says
 // `stop`.
@@ -387,12 +502,13 @@ function tremolos(event: Event, between: Among['tremolo']): XmlElement[] {
 
 function eventNotations(
   event: Event,
-  { tuplets: tupletTypes, tremolo }: Among,
+  { tuplets: tupletTypes, tremolo, startsLegato, stopsLegato }: Among,
   place: VoicePlace,
 ): XmlElement[] {
   // A voice has one slur at a time, so its own number tells its slurs
   // from those of the other voices.
   const number = String(place.number)
+  const legato = legatoSlurNumber(place)
   // A breath mark and a caesura are written among the articulations of
   // the note they come after.
   const articulations = [
@@ -408,7 +524,11 @@ function eventNotations(
       ? [element('slur', { number: graceSlurNumber(place), type: 'stop' })]
       : []),
     ...(event.slurEnd ? [element('slur', { number, type: 'stop' })] : []),
+    ...(stopsLegato ? [element('slur', { number: legato, type: 'stop' })] : []),
     ...(event.slurStart ? [element('slur', { number, type: 'start' })] : []),
+    ...(startsLegato
+      ? [element('slur', { number: legato, type: 'start' })]
+      : []),
     ...tupletTypes.map((type) => element('tuplet', { type })),
     ...(articulations.length > 0
       ? [element('articulations', {}, articulations)]
@@ -446,7 +566,11 @@ function fermata(event: Event, place: VoicePlace): XmlElement {
 // How a note is played: where on a guitar's neck, and with which fingers.
 // A piano's finger says the side it is printed on. A guitar's fretting
 // finger stands beside its note, so only its plucking finger has a side.
-function technical(note: Note, place: VoicePlace): XmlElement[] {
+function technical(
+  note: Note,
+  ledTo: Map<number, Legato>,
+  place: VoicePlace,
+): XmlElement[] {
   const marks: XmlElement[] = []
   if (note.string !== undefined) marks.push(element('string', {}, note.string))
   if (note.fret !== undefined) marks.push(element('fret', {}, note.fret))
@@ -461,6 +585,7 @@ function technical(note: Note, place: VoicePlace): XmlElement[] {
     const placement = pluckSide(note, place.voice)
     marks.push(element('pluck', { placement }, note.pluck))
   }
+  marks.push(...hammersAndPulls(note, ledTo), ...bends(note))
   return marks.length > 0 ? [element('technical', {}, marks)] : []
 }
 

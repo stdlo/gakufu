@@ -1,9 +1,5 @@
-import {
-  exportMidi,
-  exportMusicXml,
-  scoreToFile,
-  type Score,
-} from '@gakufu/core'
+import { exportMidi, scoreToFile, type Score } from '@gakufu/core'
+import { loadMusicXmlWriter, readyMusicXmlWriter } from './lazy.ts'
 
 // The name a score's file gets, from its title.
 export function fileName(title: string): string {
@@ -45,7 +41,8 @@ export function saveCopy(score: Score): void {
 }
 
 // Saves a score as MusicXML, for another program.
-export function saveMusicXml(score: Score): void {
+export async function saveMusicXml(score: Score): Promise<void> {
+  const exportMusicXml = readyMusicXmlWriter() ?? (await loadMusicXmlWriter())
   download(
     `${fileName(score.title)}.musicxml`,
     exportMusicXml(score),

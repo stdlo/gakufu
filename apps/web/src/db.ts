@@ -48,13 +48,20 @@ type StoredPage = { type: string; bytes: ArrayBuffer }
 // A library from before pages were stored as bytes has them as Blobs.
 type StoredSource = Omit<Source, 'pages'> & { pages: (StoredPage | Blob)[] }
 
+// A soundfont that the user imported: its own name, and its file. It is kept as
+// it is, which a browser leaves on the disk until some of it is read. Safari
+// keeps no file in a private window, and refuses.
+export type KeptSoundfont = { id: string; name: string; file: File }
+
 // What is kept under a score's id: the score, what the library shows of it,
 // its pages, its import's report, and what syncing with a place has noted
 // of it.
 const STORES = ['scores', 'listed', 'sources', 'reports', 'noted'] as const
 // The lists the user makes, each under an id of its own.
 const LISTS = 'lists'
-type StoreName = (typeof STORES)[number] | typeof LISTS
+// The soundfonts the user imports, each under its own id.
+const SOUNDFONTS = 'soundfonts'
+type StoreName = (typeof STORES)[number] | typeof LISTS | typeof SOUNDFONTS
 
 // Where, before the measures to check were marked in the score itself, the
 // recognized measures were kept that the user had passed as right.
@@ -127,16 +134,16 @@ function bringScoresUp(upgrade: IDBTransaction): void {
 // had a version 3 and a version 4 of their own with the list of scores.
 // Version 5 kept all of that, version 6 the lists that scores are put in,
 // version 7 the scores with grace notes and the other marks that came with
-// them, and version 8 what syncing with a place has noted of each. A new
-// version of the score needs one of the library too, since its scores are
-// brought up to it only here.
-const VERSION = 8
+// them, version 8 what syncing with a place has noted of each, and version 9
+// the soundfonts. A new version of the score needs one of the library too,
+// since its scores are brought up to it only here.
+const VERSION = 9
 
 // Brings a library of any earlier version to this one and loses nothing of
 // it: the pages and the reports stay as they are stored.
 function upgrade(database: IDBDatabase, transaction: IDBTransaction): void {
   const names = database.objectStoreNames
-  for (const name of [...STORES, LISTS]) {
+  for (const name of [...STORES, LISTS, SOUNDFONTS]) {
     if (!names.contains(name)) {
       database.createObjectStore(name, { keyPath: 'id' })
     }
@@ -733,6 +740,26 @@ export async function changeList(
 // Deletes a list. Its scores stay in the library.
 export async function deleteList(id: string): Promise<void> {
   await run(LISTS, 'readwrite', (store) => store.delete(id))
+}
+
+export function listSoundfonts(): Promise<KeptSoundfont[]> {
+  return run<KeptSoundfont[]>(SOUNDFONTS, 'readonly', (store) => store.getAll())
+}
+
+export function loadSoundfont(id: string): Promise<KeptSoundfont | undefined> {
+  return run<KeptSoundfont | undefined>(SOUNDFONTS, 'readonly', (store) =>
+    store.get(id),
+  )
+}
+
+export async function saveSoundfont(soundfont: KeptSoundfont): Promise<void> {
+  await run(SOUNDFONTS, 'readwrite', (store) => store.put(soundfont))
+  // It is stored whatever the browser answers.
+  void askToKeep().catch(() => undefined)
+}
+
+export async function deleteSoundfont(id: string): Promise<void> {
+  await run(SOUNDFONTS, 'readwrite', (store) => store.delete(id))
 }
 
 // An id for a new score or a new list. `crypto.randomUUID` needs HTTPS, and

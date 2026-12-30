@@ -12,6 +12,7 @@ import {
 import { namesThatFit } from '../names.ts'
 import { placePedals } from '../pedalPlaces.ts'
 import { reportPickup, startsShort } from '../pickup.ts'
+import { placeLegatos } from '../legato.ts'
 import { looseBetweenNotes } from '../repair.ts'
 import { passesThrough } from '../unfold.ts'
 import { gapRests } from '../fill.ts'
@@ -28,7 +29,12 @@ import { checkMeasureCount, ScoreLength } from './limits.ts'
 import { setUpPart } from './partSetup.ts'
 import type { PartReader, RawMeasure } from './rawPart.ts'
 import { emptyRawMeasure, readMeasure } from './readMeasure.ts'
-import { createReporter, type ImportReport, type Reporter } from './report.ts'
+import {
+  createReporter,
+  LEGATO_LOST,
+  type ImportReport,
+  type Reporter,
+} from './report.ts'
 import { applyTablature } from './tablature.ts'
 import {
   child,
@@ -123,7 +129,7 @@ export function importScoreElement(
   dropSpareBeams(score)
   return {
     score: withPedals(
-      score,
+      withLegatos(score, reporter),
       read.map(({ pedals }) => pedals),
       reporter,
     ),
@@ -183,12 +189,14 @@ function importPart(
     transposition: setup.transposition,
     ticksPerDivision: TICKS_PER_QUARTER,
     openSlurs: new Map(),
+    openLegatos: new Map(),
     openHolds: new Map(),
     ending: undefined,
     measures: Array.from({ length: measureCount }, () =>
       emptyRawMeasure(staffCount),
     ),
     slurs: [],
+    legatos: [],
     holds: [],
     octaveLinesStopEarly,
   }
@@ -361,6 +369,16 @@ function dropLooseBetweenNotes(score: Score, reporter: Reporter): void {
       ref.measure,
     )
   }
+}
+
+// A guitar's notes that lead from one to the next, both on one string. Where
+// no string has both, or no note follows, there is nothing to lead to.
+function withLegatos(score: Score, reporter: Reporter): Score {
+  const placed = placeLegatos(score)
+  for (const { ref, legato } of placed.lost) {
+    reporter.dropped(LEGATO_LOST[legato], ref.measure)
+  }
+  return placed.score
 }
 
 // A first voice that stops early is filled up with rests as far as the file

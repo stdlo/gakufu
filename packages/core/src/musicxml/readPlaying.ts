@@ -1,7 +1,8 @@
 // Reads how a `note` element says it is played: where on a guitar's neck,
-// with which fingers, and whether it is held.
+// with which fingers, how its string is bent, and whether it is held.
 
 import {
+  BENT_BY,
   fingersOf,
   PLUCKING_FINGERS,
   SIDES,
@@ -10,10 +11,23 @@ import {
   type Side,
 } from '../model.ts'
 import type { MeasureReader } from './rawPart.ts'
-import { childrenNamed, toNumber, type XmlElement } from './xml.ts'
+import { elementName } from './report.ts'
+import {
+  child,
+  childNumber,
+  childrenNamed,
+  toNumber,
+  type XmlElement,
+} from './xml.ts'
 
 // The technical marks read here.
-export const READ_WITH_THE_NOTE = ['string', 'fret', 'fingering', 'pluck']
+export const READ_WITH_THE_NOTE = [
+  'string',
+  'fret',
+  'fingering',
+  'pluck',
+  'bend',
+]
 
 function technicalMarks(element: XmlElement): XmlElement[] {
   return childrenNamed(element, 'notations')
@@ -87,6 +101,47 @@ export function readFingers(
       const side = placementOf(mark)
       if (side) note.pluckSide = side
     }
+  }
+}
+
+// How a guitar's string is bent under a note: up, before the note is plucked,
+// and back. A file has a bend for each, and one with more of them, or by other
+// amounts, is read as near as the model has it.
+export function readBend(
+  { part, index }: MeasureReader,
+  element: XmlElement,
+  note: Note,
+): void {
+  const { reporter } = part
+  const all = technicalMarks(element).filter(({ name }) => name === 'bend')
+  const read = all.filter((bend) => !child(bend, 'with-bar'))
+  // One with less than no half steps is a release too, but for a bend before
+  // its note.
+  const isRelease = (bend: XmlElement) =>
+    child(bend, 'release') !== undefined ||
+    (!child(bend, 'pre-bend') && (childNumber(bend, 'bend-alter') ?? 0) < 0)
+  const up = read.find((bend) => !isRelease(bend))
+  const alter = Math.abs(childNumber(up, 'bend-alter') ?? 0)
+  if (!up || alter === 0 || part.instrument !== 'guitar') {
+    if (all.length > 0) reporter.dropped(elementName('bend'), index, all.length)
+    return
+  }
+  const [by] = BENT_BY.toSorted(
+    (a, b) => Math.abs(a - alter) - Math.abs(b - alter),
+  )
+  if (by === undefined) return
+  const released = read.some(isRelease)
+  note.bend = {
+    by,
+    ...(child(up, 'pre-bend') && { before: true }),
+    ...(released && { released: true }),
+  }
+  if (by !== alter) {
+    reporter.changed('Bends by other amounts, now the nearest', index)
+  }
+  const others = all.length - (released ? 2 : 1)
+  if (others > 0) {
+    reporter.dropped('Bends after a note’s first, and those of a bar', index)
   }
 }
 

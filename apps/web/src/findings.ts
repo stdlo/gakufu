@@ -3,6 +3,7 @@
 // jumps from it to nowhere.
 
 import {
+  chordsByTick,
   dropStalePasses,
   jumpProblem,
   measureFullness,
@@ -10,7 +11,6 @@ import {
   measureTicks,
   pickupAfter,
   staffMeasureAt,
-  tabPositions,
   voiceTicks,
   type MeasureMeta,
   type MeasureRef,
@@ -20,6 +20,7 @@ import {
   type UnsaidGroups,
 } from '@gakufu/core'
 import { recorderNote } from '@gakufu/theory'
+import { struckOutOfRange } from './instrument.ts'
 
 // What kind of thing is found, each with a word of its own on the page.
 export type FindingKind =
@@ -108,24 +109,23 @@ function rangeFinding(
   measure: StaffMeasure,
   at: number,
 ): Finding[] {
-  const events = measure.voices.flatMap((voice) =>
-    voice.events.map(({ notes }) => notes),
-  )
+  const struck = [...chordsByTick(measure).values()]
   const { recorder, tuning } = part
   let low = 0
   let high = 0
   let other = 0
   if (recorder) {
-    for (const note of events.flat()) {
+    for (const note of struck.flat(2)) {
       const { problem } = recorderNote(note, recorder)
       if (problem === 'too low') low += 1
       else if (problem === 'too high') high += 1
       else if (problem) other += 1
     }
   } else if (tuning) {
-    other = events
-      .flatMap((notes) => tabPositions(notes, tuning, part.capo))
-      .filter((place) => place === undefined).length
+    other = struck.reduce(
+      (sum, chords) => sum + struckOutOfRange(chords, part),
+      0,
+    )
   }
   const count = low + high + other
   if (count === 0) return []

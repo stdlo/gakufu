@@ -4,7 +4,7 @@
 
 import type { Event, Part } from '../model.ts'
 import { midiNumber } from '../pitch.ts'
-import { tabPositions, type TabPosition } from '../staff.ts'
+import { placesTogether, type Neck, type TabPosition } from '../neck.ts'
 import type { FrettedNote, RawEvent, RawMeasure } from './rawPart.ts'
 import type { Reporter } from './report.ts'
 
@@ -15,19 +15,19 @@ export function applyTablature(
   measures: RawMeasure[],
   reporter: Reporter,
 ): void {
+  const { tuning = [], capo = 0 } = part
   for (const [index, { staves, fretted }] of measures.entries()) {
-    const events = staves[0] ?? []
     const placed = new Set<FrettedNote>()
-    for (const raw of events) {
-      const positions = positionsOf(raw, fretted, placed)
-      const usual = tabPositions(raw.event.notes, part.tuning ?? [], part.capo)
-      const isUsual = positions.every(
-        (position, i) =>
-          !position ||
-          (position.string === usual[i]?.string &&
-            position.fret === usual[i].fret),
-      )
-      if (!isUsual) setPositions(raw.event, positions)
+    // A tick is far shorter than any note, so this only forgives rounding.
+    const together = Map.groupBy(staves[0] ?? [], ({ start }) =>
+      Math.round(start),
+    )
+    for (const struck of together.values()) {
+      const written = struck.map((raw) => ({
+        event: raw.event,
+        positions: positionsOf(raw, fretted, placed),
+      }))
+      placeAsWritten(written, { tuning, capo })
     }
     const lost = fretted.filter((note) => !placed.has(note)).length
     if (lost > 0) {
@@ -37,6 +37,30 @@ export function applyTablature(
         lost,
       )
     }
+  }
+}
+
+type Written = { event: Event; positions: (TabPosition | undefined)[] }
+
+// Puts the places of the tablature on the notes of events struck together,
+// one event after another, until those left without are worked out where the
+// tablature has them.
+function placeAsWritten(written: Written[], neck: Neck): void {
+  for (const _ of written) {
+    const usual = placesTogether(
+      written.map(({ event }) => event.notes),
+      neck,
+    )
+    const other = written.find(({ positions }, index) =>
+      positions.some(
+        (position, note) =>
+          position &&
+          (position.string !== usual[index]?.[note]?.string ||
+            position.fret !== usual[index]?.[note]?.fret),
+      ),
+    )
+    if (!other) return
+    setPositions(other.event, other.positions)
   }
 }
 

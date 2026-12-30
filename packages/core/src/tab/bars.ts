@@ -1,7 +1,13 @@
-// The measures of a system, and the frets and marks on its strings.
+// The measures of a system, and the frets on its strings with how each is
+// played.
 
 import type { Reporter } from '../musicxml/report.ts'
 import type { StringLine } from './systems.ts'
+import {
+  readTechniques,
+  type StringFret,
+  type Techniques,
+} from './techniques.ts'
 
 // The frets struck together, at the column of the leftmost digit.
 export type Onset = {
@@ -9,7 +15,7 @@ export type Onset = {
   // How many columns the widest of its frets takes.
   width: number
   // String 1 is the highest.
-  frets: { string: number; fret: number }[]
+  frets: ({ string: number; fret: number } & Techniques)[]
 }
 
 export type TabBar = {
@@ -79,7 +85,7 @@ function withoutRepeats({ start, rows }: Rows, onRepeat: () => void): Rows {
   return { start: start + from, rows: rows.map((row) => row.slice(from, to)) }
 }
 
-type Fret = { column: number; width: number; string: number; fret: number }
+type Fret = StringFret & { string: number }
 
 // The frets of a measure. Two digits together are one fret from 10 to 24,
 // unless another string has two frets in just those columns. Any other digits
@@ -131,7 +137,9 @@ function groupFrets(frets: Fret[]): Onset[] {
       last !== undefined && column < last.column + last.width && width === 1
     const onset = isUnderLast ? last : { column, width, frets: [] }
     if (!isUnderLast) onsets.push(onset)
-    onset.frets.push(...together.map(({ string, fret }) => ({ string, fret })))
+    onset.frets.push(
+      ...together.map(({ column: _, width: __, ...fret }) => fret),
+    )
   }
   return onsets
 }
@@ -183,18 +191,28 @@ export function readBars(
     const { start, rows } = withoutRepeats(measure, () =>
       reporter.dropped('Repeat signs', bar),
     )
-    reportMarks(rows, bar, reporter)
-    const frets = readFrets(rows, () =>
+    const written = readFrets(rows, () =>
       reporter.changed(
         'Digits with no dash between them, read as one fret each',
         bar,
       ),
     )
+    const strings = rows.map((row, index) => {
+      const string = index + 1
+      const own = written.filter((fret) => fret.string === string)
+      const { frets, left } = readTechniques(row, own)
+      return { frets: frets.map((fret) => ({ ...fret, string })), left }
+    })
+    reportMarks(
+      strings.map(({ left }) => left),
+      bar,
+      reporter,
+    )
     return {
       system,
       start,
       width: rows[0]?.length ?? 0,
-      onsets: groupFrets(frets),
+      onsets: groupFrets(strings.flatMap(({ frets }) => frets)),
     }
   })
 }

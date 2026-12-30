@@ -10,6 +10,7 @@ import {
   odeToJoy,
   scoreFromFile,
   scoreToFile,
+  setSound,
 } from '@gakufu/core'
 import { clipboardPermissions } from '@gakufu/test-browser'
 import type { Download, Page } from 'playwright'
@@ -354,6 +355,38 @@ test('a score from a link is not edited until it is kept, and what is shown unde
   assert.deepEqual(errors, [])
 })
 
+test('a score in an imported sound that comes by a link says the soundfont is not there, and has the sound’s name once it is kept, and in a copy that is saved', async () => {
+  const imported = setSound({ ...odeToJoy(), id: 'linked' }, 0, {
+    font: '4b2-9zk1f',
+    fontName: 'Test tones',
+    bank: 0,
+    program: 24,
+    name: 'Pluck',
+  })
+  const { page, errors } = await openLink(linkTo(imported))
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page
+    .getByText('An imported sound isn’t here. The app’s own plays.')
+    .waitFor()
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.getByRole('button', { name: 'Keep in my library' }).click()
+  await page
+    .getByRole('region', { name: 'From a link' })
+    .waitFor({ state: 'detached' })
+  await openFrom(page, 'This score')
+  await page
+    .getByRole('button', { name: 'Pluck, Not in this browser' })
+    .waitFor()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save a copy' }).click(),
+  ])
+  const copy = scoreFromFile(await readFile(await download.path(), 'utf8'), 'a')
+  assert.deepEqual(copy.parts, imported.parts)
+  assert.deepEqual(errors, [])
+})
+
 test('“This score” offers for a score from a link only what works without keeping it, and shares it', async () => {
   const link = linkTo({ ...odeToJoy(), id: 'linked', title: 'Linked' })
   const { page, errors } = await openLink(link)
@@ -590,6 +623,25 @@ test('Help that cannot be fetched says why under its heading, and is there once 
   await opener.click()
   await help.getByRole('heading', { name: 'First things' }).waitFor()
   assert.equal(await help.getByRole('alert').count(), 0)
+})
+
+test('MusicXML whose writer cannot be fetched is not exported, the score’s row says why, and it is once the writer can be', async () => {
+  const page = await openWithout('export')
+  const choose = async () => {
+    await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+    await page.getByRole('menuitem', { name: 'Export MusicXML' }).click()
+  }
+  await choose()
+  await page
+    .getByRole('alert')
+    .getByText('Exporting didn’t load. Check the network, then try again.')
+    .waitFor()
+  await page.context().unroute('**/assets/export-*')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    choose(),
+  ])
+  assert.equal(download.suggestedFilename(), 'Ode to Joy.musicxml')
 })
 
 test('while the editor is fetched the score’s title and that it is opening are shown, and the way back works', async () => {

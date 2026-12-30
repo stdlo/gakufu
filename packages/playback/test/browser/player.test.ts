@@ -289,6 +289,20 @@ for (const [sound, midi] of BETWEEN_RECORDINGS) {
   })
 }
 
+for (const sound of ['guitar', 'nylon-guitar', 'steel-guitar'] as const) {
+  test(`a ${sound} note a finger goes on from sounds at the pitch it goes to, and is not struck again`, async (t) => {
+    const { page } = await openPage()
+    const [before, after] = await page.evaluate(
+      (name) => window.playback.renderBent(name, 60, 2),
+      sound,
+    )
+    t.diagnostic(JSON.stringify([before, after]))
+    assert.ok(before && after)
+    assert.deepEqual([before.pitch, after.pitch], [60, 62])
+    assert.ok(after.loudness < before.loudness)
+  })
+}
+
 test('a sampled sound whose recordings have not been fetched plays as the sound made here', async () => {
   const { page } = await openPage()
   const [made, unfetched, fetched] = await page.evaluate(async () => [
@@ -298,4 +312,197 @@ test('a sampled sound whose recordings have not been fetched plays as the sound 
   ])
   assert.deepEqual(unfetched, made)
   assert.notDeepEqual(fetched, made)
+})
+
+for (const file of ['tones.sf2', 'tones.sf3'] as const) {
+  test(`a note of an ${file.slice(-4)} sounds at its own pitch for as long as it is held, as loud as the app's own, with no click where it comes round`, async (t) => {
+    const { page, errors } = await openPage()
+    // The recording is of the A three keys below, and lasts a fifteenth of a
+    // second.
+    const heard = await page.evaluate(
+      (name) => window.playback.renderImported(name, 0, { midi: 60 }, 6),
+      file,
+    )
+    const own = await page.evaluate(() =>
+      window.playback.renderHeld('recorder', 60, 6),
+    )
+    t.diagnostic(JSON.stringify({ heard, own }))
+    assert.equal(heard.pitch, 60)
+    assert.ok(heard.last > heard.soon * 0.97)
+    assert.ok(heard.last < heard.soon * 1.03)
+    assert.ok(heard.laterJump < heard.firstJump * 1.05)
+    assert.ok(heard.soon > own.soon * 0.7)
+    assert.ok(heard.soon < own.soon * 1.4)
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('a recording of a soundfont that goes round nothing is played once', async (t) => {
+  const { page } = await openPage()
+  const { levels } = await page.evaluate(() =>
+    window.playback.renderImported('tones.sf2', 24, { midi: 57 }, 1),
+  )
+  t.diagnostic(JSON.stringify(levels))
+  assert.ok((levels[0] ?? 0) > 0.05)
+  assert.ok(levels.slice(2).every((level) => level === 0))
+})
+
+test('a key struck harder plays the recording that is for it', async () => {
+  const { page } = await openPage()
+  const [soft, hard] = await page.evaluate(async () => [
+    await window.playback.renderImported(
+      'tones.sf2',
+      0,
+      { midi: 69, velocity: 100 },
+      2,
+    ),
+    await window.playback.renderImported(
+      'tones.sf2',
+      0,
+      { midi: 69, velocity: 101 },
+      2,
+    ),
+  ])
+  assert.ok(soft && hard)
+  // It was made twice as loud.
+  assert.ok(Math.abs(hard.soon / soft.soon - 2) < 0.02)
+})
+
+test("a note outside a soundfont's keys is played at its own pitch by the recording of the nearest", async (t) => {
+  const { page } = await openPage()
+  const { inside, above, below } = await page.evaluate(async () => {
+    const zone: [number, number][] = [
+      // Keys 60 to 72, of a recording of the A above middle C.
+      [43, 60 | (72 << 8)],
+      [54, 1],
+      [58, 69],
+    ]
+    const data = Int16Array.from({ length: 1000 }, (_, frame) =>
+      Math.round(8000 * Math.sin((2 * Math.PI * frame) / 50)),
+    )
+    const sample = { data, rate: 22000, loop: { from: 100, to: 900 } }
+    const heard = (midi: number) =>
+      window.playback.renderImported({ zone, sample }, 0, { midi }, 1)
+    return {
+      inside: await heard(72),
+      above: await heard(79),
+      below: await heard(48),
+    }
+  })
+  t.diagnostic(JSON.stringify({ inside, above, below }))
+  assert.deepEqual([above.pitch, below.pitch], [79, 48])
+  assert.ok(above.soon > inside.soon * 0.7)
+  assert.ok(below.soon > inside.soon * 0.7)
+})
+
+test('a soundfont whose numbers are far out of range is played, and nothing fails', async () => {
+  const { page, errors } = await openPage()
+  const levels = await page.evaluate(async () => {
+    const data = new Int16Array(1000).fill(8000)
+    const sample = { data, loop: { from: 0, to: 1000 } }
+    const heard = (...zone: [number, number][]) =>
+      window.playback.renderImported(
+        { zone: [...zone, [54, 1]], sample },
+        0,
+        { midi: 127 },
+        1,
+      )
+    return [
+      // As soft as can be, and falling.
+      await heard([48, 32767], [37, 500]),
+      // Raised by more octaves than there are.
+      await heard([51, 32767], [56, 32767], [58, 0]),
+    ].map(({ soon }) => soon)
+  })
+  assert.ok((levels[0] ?? 0) > 0)
+  assert.deepEqual(errors, [])
+})
+
+test("a soundfont's note rises, falls, and dies away in the time its file says", async (t) => {
+  const { page } = await openPage()
+  const { levels } = await page.evaluate(() =>
+    window.playback.renderImported(
+      {
+        // Half a second to rise, a fall by 20 decibels that takes a fifth of
+        // five seconds, and once it is let go one by 100 in a second.
+        zone: [
+          [34, -1200],
+          [36, 2786],
+          [37, 200],
+          [38, 0],
+          [54, 1],
+        ],
+        sample: {
+          data: Int16Array.from({ length: 1000 }, (_, frame) =>
+            Math.round(8000 * Math.sin((2 * Math.PI * frame) / 100)),
+          ),
+          loop: { from: 100, to: 900 },
+        },
+      },
+      0,
+      { midi: 60 },
+      3,
+    ),
+  )
+  t.diagnostic(JSON.stringify(levels))
+  const at = (seconds: number) => levels[Math.round(seconds * 10)] ?? 0
+  // Where it is held it has fallen by 20 decibels, to a tenth.
+  const full = at(2) * 10
+  assert.ok(at(0.2) > full * 0.45 && at(0.2) < full * 0.55)
+  // Halfway through its fall it has fallen by 10.
+  assert.ok(at(1) > full * 0.25 && at(1) < full * 0.32)
+  assert.ok(at(2.8) > full * 0.095 && at(2.8) < full * 0.105)
+  // A quarter of a second after it is let go it is 25 below that.
+  assert.ok(at(3.2) > at(2) * 0.04 && at(3.2) < at(2) * 0.08)
+})
+
+test('only what the notes to be played need is read of a soundfont, and let go of with it', async () => {
+  const { page } = await openPage()
+  assert.deepEqual(
+    await page.evaluate(() => window.playback.readyAfter(50, 69)),
+    { brought: [true, false], forgotten: [false, false] },
+  )
+})
+
+test('a sound too large for a phone, one the browser cannot decode, and one of too many recordings at once are refused in words', async () => {
+  const { page } = await openPage()
+  const refusals = await page.evaluate(async () => {
+    // What a compressed recording starts with, in one page of one packet, and
+    // nothing after it.
+    const data = new Uint8Array(100)
+    data.set(new TextEncoder().encode('OggS'))
+    data[5] = 2
+    data.set([1, 72], 26)
+    data.set(new TextEncoder().encode('vorbis'), 29)
+    new DataView(data.buffer).setUint32(40, 44100, true)
+    const loop = { from: 0, to: 50_000_001 }
+    return [
+      await window.playback.refusalOf({
+        zone: [[54, 1]],
+        sample: { data, loop },
+      }),
+      await window.playback.refusalOf({ zone: [], sample: { data } }),
+      await window.playback.refusalOf({
+        zone: [],
+        sample: { data: new Int16Array(100) },
+        times: 33,
+      }),
+    ]
+  })
+  assert.deepEqual(refusals, [
+    'This sound needs over 200 MB here. Choose a smaller one.',
+    'This browser can’t decode that .sf3. Try its .sf2.',
+    'This sound plays too much at once. Choose another.',
+  ])
+})
+
+test("a score whose soundfont is missing plays in its instrument's own sound", async () => {
+  const { page, errors } = await openPage()
+  await page.evaluate(() => window.playback.loadUnbrought())
+  await play(page)
+  await page.waitForFunction(() => window.playback.observe().position >= 1)
+  const seen = await observe(page)
+  assert.ok(seen.oscillatorsStarted > 0)
+  assert.ok(seen.peak > 0.01)
+  assert.deepEqual(errors, [])
 })
