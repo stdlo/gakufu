@@ -12,6 +12,7 @@ import {
   openApp,
   openFrom,
   openSample,
+  openSounds,
   settled,
 } from './editorPage.ts'
 
@@ -117,7 +118,7 @@ test('a sound is heard and then chosen in “This score”, its recordings fetch
   assert.deepEqual(asked, [])
   assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
 
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   assert.equal(await chosenSound(page), 'Piano, Made here')
   const grand = page.getByRole('button', { name: 'Grand piano, Loads 2.0 MB' })
   assert.equal(await grand.getAttribute('aria-pressed'), 'false')
@@ -136,7 +137,7 @@ test('a sound is heard and then chosen in “This score”, its recordings fetch
   )
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   assert.equal(await chosenSound(page), 'Grand piano, Loads 2.0 MB')
   await page.getByRole('button', { name: 'Close' }).click()
   await play.click()
@@ -158,7 +159,7 @@ test("a part's sound is chosen from the command list while viewing, and its inst
     return (await savedScore(page, 'Ode to Joy')).parts[0]
   }
   assert.equal((await choose('flute'))?.sound, 'flute')
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   assert.equal(await chosenSound(page), 'Flute, Loads 1.8 MB')
   await page.getByRole('button', { name: 'Close' }).click()
   const own = await choose('piano')
@@ -171,7 +172,7 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   const { page, errors } = await openApp(notesCounted)
   await page.route('**/later/sounds/**', (route) => route.abort())
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const menu = page.getByRole('dialog', { name: 'This score' })
   await page.getByRole('button', { name: 'Hear Flute' }).click()
   await menu
@@ -245,7 +246,7 @@ test('a sound that fails to come after another was chosen says nothing over that
     await route.abort()
   })
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const asked = page.waitForRequest('**/later/sounds/**')
   await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
   await asked
@@ -272,7 +273,7 @@ async function importFile(
   page: Page,
   file: string | { name: string; mimeType: string; buffer: Buffer },
 ): Promise<void> {
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
     page.getByRole('button', { name: 'Import a sound', exact: true }).click(),

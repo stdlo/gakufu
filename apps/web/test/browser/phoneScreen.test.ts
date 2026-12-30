@@ -91,6 +91,7 @@ test("a part's sounds, an imported soundfont's among them, fit a phone: each on 
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'This score')
+  await page.locator('.sounds > summary').tap()
   await page.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
   const imported = page.getByRole('region', { name: 'Test tones' })
   await imported.waitFor()
@@ -260,9 +261,12 @@ for (const [width, height] of [
           })
           .map((box) => box.className),
       )
-    for (const name of ['New score', 'Import PDF', 'Paste a tab', 'Options']) {
-      await press(page, name)
-      assert.deepEqual(await wrong(), [], name)
+    for (const names of [
+      ...[['New score'], ['Bring in', 'Import PDF']],
+      ...[['Bring in', 'Paste a tab'], ['Options']],
+    ]) {
+      await press(page, ...names)
+      assert.deepEqual(await wrong(), [], names.join(', '))
       await press(page, 'Close')
     }
     await openSample(page, 'Study in A minor')
@@ -435,6 +439,7 @@ test('the piano keys go to the octave of a clef that changes inside a measure', 
   await page
     .getByRole('heading', { name: 'Turned', level: 1 })
     .waitFor({ state: 'attached' })
+  await page.locator('.systems svg').first().waitFor()
   await change(page, 'Piano keys')
   const opened = await keysInSight(page)
   assert.equal(opened.includes('C4') && opened.includes('B4'), true)
@@ -1019,7 +1024,7 @@ test('Help, the menus, and the button a notice offers are named and large enough
   await assertUsable(page, 'Help, searched')
   await press(page, 'Close')
   await change(page)
-  for (const menu of ['Measure', 'Marks', 'Octave lines', 'Rests']) {
+  for (const menu of ['Measure', 'Marks', 'Octave lines']) {
     await change(page, menu)
     await assertUsable(page, menu)
     await press(page, 'Close')
@@ -1199,3 +1204,59 @@ test('on a phone “Original” puts the page in the score’s place and the sco
   )
   assert.deepEqual(errors, [])
 })
+
+for (const [width, height] of UPRIGHT) {
+  test(`the fingering panel opens on its diagram, with looking a chord up folded, ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Jingle Bells')
+    await press(page, 'Fingering')
+    const panel = page.getByRole('complementary', { name: 'Fingering' })
+    const lookUp = panel.getByLabel('Look up a chord')
+    assert.equal(await lookUp.isVisible(), false)
+    const isInSight = (selector: string) =>
+      page.evaluate((at) => {
+        const [thing, side] = [at, '.side'].map((found) =>
+          document.querySelector(found)?.getBoundingClientRect(),
+        )
+        return (
+          thing !== undefined &&
+          side !== undefined &&
+          thing.top >= side.top &&
+          thing.bottom <= side.bottom + 1
+        )
+      }, selector)
+    assert.equal(await isInSight('.side svg'), true)
+    await panel.getByText('Look up or transpose').tap()
+    await lookUp.fill('Am7')
+    await panel.getByRole('heading', { name: 'Am7', exact: true }).waitFor()
+    assert.equal(await isInSight('.chord-panel input'), true)
+    assert.deepEqual(errors, [])
+  })
+
+  test(`a finger is offered no typed line, no option about keys, and no MIDI its browser can’t hear, until a key is pressed, ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await page.evaluate(() =>
+      Reflect.deleteProperty(Navigator.prototype, 'requestMIDIAccess'),
+    )
+    await openSample(page, 'Ode to Joy')
+    const aboutKeys = async () => {
+      await press(page, 'This score', 'Options')
+      const shown = await page.getByText('Keys being tried').isVisible()
+      await press(page, 'Close')
+      await press(page, 'This score', 'Commands')
+      const line = await page.getByText('Type a line').isVisible()
+      await page.keyboard.press('Escape')
+      return { shown, line }
+    }
+    assert.deepEqual(await aboutKeys(), { shown: false, line: false })
+    await change(page, 'Play in')
+    assert.deepEqual(
+      await page.getByLabel('From').locator('option').allTextContents(),
+      ['Microphone, one line', 'Microphone, chords (slower)'],
+    )
+    await press(page, 'Close', 'Done')
+    await page.keyboard.press('ArrowRight')
+    assert.deepEqual(await aboutKeys(), { shown: true, line: true })
+    assert.deepEqual(errors, [])
+  })
+}

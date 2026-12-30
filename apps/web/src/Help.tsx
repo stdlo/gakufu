@@ -119,7 +119,7 @@ function Row(props: { line: Line }) {
           <kbd key={told}>{told}</kbd>
         ))}
         {button && <span className="where">{button}</span>}
-        {typed && <code>{typed}</code>}
+        {typed && <code className="typed">{typed}</code>}
       </small>
     </li>
   )
@@ -200,8 +200,10 @@ export function HelpEntries(props: HelpEntriesProps) {
   }, [about])
   const found = linesFound(text)
   const topics = topicsFound(text)
-  // A finger that is drawn up or down a note scrolls the page.
-  const canDrag = pressedBy() === 'keys'
+  // A finger that is drawn up or down a note scrolls the page, and it is not
+  // offered the typed line.
+  const isByTouch = pressedBy() === 'touch'
+  const first = FIRST.filter(([, ids]) => !isByTouch || !ids.includes('line'))
   return (
     <>
       {found ? (
@@ -222,11 +224,13 @@ export function HelpEntries(props: HelpEntriesProps) {
         <>
           <h3>First things</h3>
           <ol className="help-rows">
-            {FIRST.map(([what, ids]) => (
+            {first.map(([what, ids]) => (
               <li key={what}>
                 <span>
                   {what}
-                  {canDrag && ids.includes('up') && ', or drag it up or down'}
+                  {!isByTouch &&
+                    ids.includes('up') &&
+                    ', or drag it up or down'}
                 </span>
                 {what === SELECT_SEVERAL ? (
                   <WaysToSelect />
@@ -239,7 +243,9 @@ export function HelpEntries(props: HelpEntriesProps) {
               <li key={what}>
                 <span>{what}</span>
                 <small>
-                  <span className="where">“{opener}”, library</span>
+                  <span className="where">
+                    “{opener}”, in “Bring in” in the library
+                  </span>
                 </small>
               </li>
             ))}
@@ -314,10 +320,7 @@ export function HelpEntries(props: HelpEntriesProps) {
                 </>
               )}
               {kind === 'files' && (
-                <p>
-                  Files are opened from the library: “Open a file”, “Import
-                  PDF”, and “Paste a tab”.
-                </p>
+                <p>Files are opened from “Bring in” in the library.</p>
               )}
               <ul className="help-rows">
                 {LINES.filter((line) => line.kind === kind).map((line) => (

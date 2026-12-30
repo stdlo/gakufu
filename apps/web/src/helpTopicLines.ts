@@ -6,7 +6,7 @@ import type { Topic } from './helpTopics.ts'
 export const TOPIC_LINES: Record<Topic, string[]> = {
   library: [
     'Every score you have, the last one changed first. A press on one opens it.',
-    '“New score” starts one. “Open a file”, “Import PDF”, and “Paste a tab” make one of what you have.',
+    '“New score” starts one. “Bring in” makes one of a file, a PDF, or a tab you have.',
     'The button at the end of a score’s row has what is done with it: share, save a copy, export, delete.',
   ],
   keeping: [
@@ -29,7 +29,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   files: [
     'A Gakufu file, MusicXML from another program, a MuseScore file, or a MIDI file.',
     'The .mxl and .omr files the script makes from a PDF, both at once.',
-    'A score from musescore.com: download it there, then “Open a file”.',
+    'A score from musescore.com: download it there, then “Bring in”, “Open a file”.',
   ],
   sounds: [
     'A sound with a size is recordings of the instrument.',

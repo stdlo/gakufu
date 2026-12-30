@@ -235,6 +235,7 @@ export function EditorScreen(props: {
       // Its sounds are listed there.
       const menu = document.getElementById('this-score')
       if (!menu?.matches(':popover-open')) menu?.showPopover()
+      menu?.querySelector('.sounds')?.setAttribute('open', '')
       document.getElementById(SOUNDFONT_FILE)?.click()
     },
     openPalette: () => {

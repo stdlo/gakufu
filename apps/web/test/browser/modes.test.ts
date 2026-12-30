@@ -293,6 +293,7 @@ test('a piano staff is shown on a guitar’s neck as the shapes of its measures,
   await page.keyboard.press('e')
   await page.getByRole('list', { name: 'Shapes' }).waitFor()
   assert.equal(await page.locator('.fretboard .pick').count(), 0)
+  await page.getByText('Look up or transpose').click()
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   await page.getByRole('list', { name: 'Shapes' }).waitFor({
     state: 'detached',
@@ -1091,6 +1092,7 @@ test('a chord put in from the panel while the words are typed as text keeps them
   await page.keyboard.press('p')
   await openVersesAsText(page)
   await page.keyboard.type('Ho-ly, ho-ly are you, dear Lord')
+  await page.getByText('Look up or transpose').click()
   await page.getByLabel('Look up a chord').fill('G')
   await page
     .getByRole('button', { name: /^Insert/ })
@@ -1107,6 +1109,7 @@ test('Escape does one thing: it leaves the look-up box, or closes an open menu, 
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'p', 'n']) await page.keyboard.press(key)
   const mode = page.locator('.status .mode')
+  await page.getByText('Look up or transpose').click()
   const lookUp = page.getByLabel('Look up a chord')
   await lookUp.fill('Am7')
   await lookUp.press('Escape')
@@ -1544,6 +1547,7 @@ test('stored settings that are not choices fall back to the defaults, and one th
       paper: 'white',
       density: 'compact',
       pointer: 'mouse',
+      keys: '',
     },
   )
   assert.deepEqual(errors, [])
@@ -1966,6 +1970,7 @@ test('a whole measure selected with M is fingered note by note for guitar and re
     'G5',
   ])
   assert.equal(await recorder.getByText('too low').count(), 0)
+  await page.getByText('Look up or transpose').click()
   // The panel's own transposing control stays in the panel, whatever
   // else on the page is named for transposing.
   assert.equal(

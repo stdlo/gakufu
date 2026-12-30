@@ -331,11 +331,11 @@
   overflow-wrap: anywhere;
 }
 
-/* What is done with the open score: buttons two abreast, each as wide as
-   the other. */
+/* What is done with the open score: buttons side by side while their words
+   fit, each as wide as the others. */
 .actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
   gap: var(--space-8);
 }
 

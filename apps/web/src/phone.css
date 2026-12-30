@@ -204,15 +204,7 @@
   }
 }
 
-/* A phone, upright or on its side, has no keys to press. A tablet may have
-   a keyboard, so it keeps their names. */
-@media screen and (max-width: 520px), screen and (max-height: 500px) {
-  :where(:root[data-pointer='touch']) {
-    kbd,
-    .status .hints,
-    .check[data-setting='hints'],
-    .for-keys {
-      display: none;
-    }
-  }
+/* What names keys, and the options about them, wait for a keyboard. */
+:root:not([data-keys]) :is(kbd, code.typed, .for-keys) {
+  display: none;
 }

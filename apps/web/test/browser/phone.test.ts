@@ -469,10 +469,16 @@ for (const { width, density } of PHONES) {
   test(`on the library every control is named, large enough, and on a screen ${width} wide, ${density}`, async () => {
     const { page, errors } = await openApp(width, 844, density)
     await assertUsable(page, 'The library')
-    for (const panel of ['New score', 'Import PDF', 'Paste a tab', 'Options']) {
-      await press(page, panel)
-      await assertUsable(page, panel)
-      await press(page, panel === 'Options' ? 'Close' : panel)
+    for (const panels of [
+      ...[['New score'], ['Bring in'], ['Options']],
+      ...[
+        ['Bring in', 'Import PDF'],
+        ['Bring in', 'Paste a tab'],
+      ],
+    ]) {
+      await press(page, ...panels)
+      await assertUsable(page, panels.join(', '))
+      await press(page, 'Close')
     }
     await press(page, 'More for Ode to Joy')
     await assertUsable(page, 'The menu')

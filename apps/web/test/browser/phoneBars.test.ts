@@ -638,7 +638,7 @@ for (const [width, height] of [
   })
 }
 
-test('keys are named in the command list on a tablet, and not on a phone', async () => {
+test('keys are named in the command list once a key has been pressed, and not before', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'This score', 'Commands')
@@ -646,7 +646,9 @@ test('keys are named in the command list on a tablet, and not on a phone', async
     .getByRole('option', { name: 'Undo' })
     .getByText('Ctrl+Z', { exact: false })
   assert.equal(await key.isVisible(), false)
-  await page.setViewportSize({ width: 820, height: 1180 })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ArrowRight')
+  await press(page, 'This score', 'Commands')
   assert.equal(await key.isVisible(), true)
   assert.deepEqual(errors, [])
 })
@@ -674,7 +676,7 @@ test('the colours stand in one row on the narrowest phone, each large enough for
   assert.deepEqual(errors, [])
 })
 
-test('Options is whole on a phone’s screen, with nothing to slide, and “This score”, which has the sounds too, slides up and down alone', async () => {
+test('Options and “This score” are whole on a phone’s screen, with nothing to slide, and with the sounds unfolded “This score” slides up and down alone', async () => {
   const { page, errors } = await openApp()
   await press(page, 'Options')
   assert.deepEqual(await slides(page, 'options'), {
@@ -684,6 +686,11 @@ test('Options is whole on a phone’s screen, with nothing to slide, and “This
   await press(page, 'Close')
   await openSample(page, 'Ode to Joy')
   await press(page, 'This score')
+  assert.deepEqual(await slides(page, 'this-score'), {
+    sideways: false,
+    upAndDown: false,
+  })
+  await page.locator('.sounds summary').tap()
   assert.deepEqual(await slides(page, 'this-score'), {
     sideways: false,
     upAndDown: true,
@@ -709,6 +716,7 @@ test('an open score is saved and exported from its own menu, each file within th
     }
   })
   await press(page, 'This score')
+  await page.getByText('Export', { exact: true }).tap()
   for (const [item, name] of [
     ['Save a copy', 'Ode to Joy.gakufu'],
     ['Export MusicXML', 'Ode to Joy.musicxml'],

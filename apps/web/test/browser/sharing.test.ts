@@ -27,6 +27,7 @@ import {
   newRecorderScore,
   openApp,
   openFrom,
+  openSounds,
   openLink,
   openSample,
   openVersesAsText,
@@ -374,7 +375,7 @@ test('a score in an imported sound that comes by a link says the soundfont is no
   await page
     .getByRole('region', { name: 'From a link' })
     .waitFor({ state: 'detached' })
-  await openFrom(page, 'This score')
+  await openSounds(page)
   await page
     .getByRole('button', { name: 'Pluck, Not in this browser' })
     .waitFor()
@@ -397,9 +398,9 @@ test('“This score” offers for a score from a link only what works without ke
   assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
     'Share a link',
     'Save a copy',
-    'Export MusicXML',
-    'Export MIDI',
-    'Export PDF',
+    'MusicXML',
+    'MIDI',
+    'PDF',
   ])
   assert.equal(await menu.getByRole('textbox').count(), 0)
   await menu.getByRole('button', { name: 'Share a link' }).click()
@@ -697,6 +698,7 @@ test('a PDF is not sent to an import service when what reads its result cannot b
     asked.push(route.request().method())
     return route.fulfill({ json: { jobId: 'one' } })
   })
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByText(ANOTHER_WAY).click()
   await page.getByText('Or an import service').click()
@@ -728,6 +730,7 @@ const TAB = [
 
 test('a pasted tab opens as a score with its tablature and its report', async () => {
   const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   const box = page.getByRole('textbox', { name: 'Tab or chord sheet' })
   const make = page.getByRole('button', { name: 'Make a score' })

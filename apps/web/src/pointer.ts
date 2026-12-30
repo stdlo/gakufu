@@ -54,14 +54,8 @@ export function usePointer(): Pointer {
   return useSyncExternalStore(subscribe, currentPointer)
 }
 
-// Whether there is a keyboard to give key hints for. A computer with a mouse
-// has one. A phone or a tablet may, and nothing says so before a key of it is
-// pressed.
 export function useHasKeyboard(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => isKeyPressed || currentPointer() === 'mouse',
-  )
+  return useSyncExternalStore(subscribe, hasKeyboard)
 }
 
 // Calls `hold` as the bars are about to change from one pointer's to the
@@ -71,8 +65,17 @@ export function onPointerChange(hold: () => void): () => void {
   return () => holders.delete(hold)
 }
 
+// Whether there is a keyboard to give key hints for. A computer with a mouse
+// has one. A phone or a tablet may, and nothing says so before a key of it is
+// pressed.
+function hasKeyboard(): boolean {
+  return isKeyPressed || currentPointer() === 'mouse'
+}
+
 function show(): void {
-  document.documentElement.dataset.pointer = currentPointer()
+  const { documentElement: root } = document
+  root.dataset.pointer = currentPointer()
+  root.toggleAttribute('data-keys', hasKeyboard())
 }
 
 function change(to: Pointer): void {
@@ -90,11 +93,12 @@ function onKeyDown({ target }: KeyboardEvent): void {
   last = 'keys'
   if (isKeyPressed) return
   isKeyPressed = true
+  show()
   tellAll()
 }
 
-// Listens from the start of the visit, in the library too, and puts the
-// pointer on the page for the stylesheets.
+// Listens from the start of the visit, in the library too, and puts on the
+// page, for the stylesheets, the pointer and whether there are keys to name.
 export function followPointer(): void {
   let pressing = currentPointer()
   show()

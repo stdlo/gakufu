@@ -290,7 +290,11 @@ function Choices() {
         <legend>Shown</legend>
         <div className="checks">
           {SHOWN.map(({ key, label }) => (
-            <label key={key} className="check" data-setting={key}>
+            <label
+              key={key}
+              className={key === 'hints' ? 'check for-keys' : 'check'}
+              data-setting={key}
+            >
               <input
                 type="checkbox"
                 checked={settings[key] === 'shown'}

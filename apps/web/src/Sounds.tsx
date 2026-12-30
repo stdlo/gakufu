@@ -11,7 +11,7 @@ import { detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 import { useEditor } from './store.ts'
 import type { Run } from './Tool.tsx'
 
-// The sound of the part the selection is in: each of the app's, with a button
+// The sound of the part the selection is in, folded: each of the app's, with a button
 // that chooses it and one that plays a few notes in it first, and those of the
 // soundfonts the user has imported. It is one of the score's own settings.
 export function Sounds(props: { run: Run }) {
@@ -28,8 +28,13 @@ export function Sounds(props: { run: Run }) {
     void listSoundfonts().then(setKept)
   }, [])
   return (
-    <fieldset className="sounds" data-setting="sound">
-      <legend>Sound of this part</legend>
+    <details className="sounds" data-setting="sound">
+      <summary>
+        Sound
+        <span className="detail">
+          {isImported(sound) ? sound.name : SOUND_NAMES[sound]}
+        </span>
+      </summary>
       {imported && (
         <SoundRow
           name={imported.name}
@@ -60,6 +65,6 @@ export function Sounds(props: { run: Run }) {
         kept={kept ?? []}
         list={() => listSoundfonts().then(setKept)}
       />
-    </fieldset>
+    </details>
   )
 }

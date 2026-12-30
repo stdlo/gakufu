@@ -295,24 +295,18 @@ export function Library(props: {
         <Opener popover="new-score" className="primary">
           New score
         </Opener>
-        <div className="bring-in">
-          <button onClick={() => filePicker.current?.click()}>
-            Open a file
-          </button>
-          <input
-            ref={filePicker}
-            type="file"
-            accept=".gakufu,.musicxml,.xml,.mxl,.mscz,.mscx,.mid,.midi,.omr"
-            multiple
-            hidden
-            onChange={(event) => {
-              void openFiles([...(event.target.files ?? [])])
-              event.target.value = ''
-            }}
-          />
-          <Opener popover="import-pdf">Import PDF</Opener>
-          <Opener popover="paste-tab">Paste a tab</Opener>
-        </div>
+        <Opener popover="bring-in">Bring in</Opener>
+        <input
+          ref={filePicker}
+          type="file"
+          accept=".gakufu,.musicxml,.xml,.mxl,.mscz,.mscx,.mid,.midi,.omr"
+          multiple
+          hidden
+          onChange={(event) => {
+            void openFiles([...(event.target.files ?? [])])
+            event.target.value = ''
+          }}
+        />
         <Opener popover="options">Options</Opener>
         <Opener popover="help">Help</Opener>
       </header>
@@ -320,10 +314,16 @@ export function Library(props: {
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={open} />
       </Popover>
+      <Popover id="bring-in" title="Bring in" {...refusing('bring-in')}>
+        <button onClick={() => filePicker.current?.click()}>Open a file</button>
+        <Opener popover="import-pdf">Import PDF</Opener>
+        <Opener popover="paste-tab">Paste a tab</Opener>
+      </Popover>
       <Popover
         id="import-pdf"
         title="Import PDF"
         isWide
+        standsUnder="bring-in"
         about="pdf"
         {...refusing('import-pdf')}
       >
@@ -336,6 +336,7 @@ export function Library(props: {
         id="paste-tab"
         title="Paste a tab"
         isWide
+        standsUnder="bring-in"
         about="tab"
         {...refusing('paste-tab')}
       >

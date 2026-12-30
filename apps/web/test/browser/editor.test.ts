@@ -757,13 +757,17 @@ test('what a button of the library opens is alone, under it, and takes and gives
     ['New score', 'Title'],
     ['Import PDF', 'PDF or photos'],
     ['Paste a tab', 'Tab or chord sheet'],
+    ['Bring in', 'Open a file'],
     ['Options', 'Label'],
     // What Help holds is fetched when it is opened, and its search is
     // there before that.
     ['Help', 'Search Help'],
   ] as const
   for (const [name, first] of opened) {
-    await openFrom(page, name)
+    // One that is opened from inside another stands where that one stood.
+    const isInside = name === 'Import PDF' || name === 'Paste a tab'
+    if (isInside) await openFrom(page, 'Bring in')
+    await page.getByRole('button', { name, exact: true }).click()
     assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
     assert.equal(await focusedName(page), first)
   }
@@ -847,7 +851,7 @@ test('why a file was not opened is said under the header until something else is
   const goOn = [
     () => page.getByRole('button', { name: 'Close' }).click(),
     () => page.getByRole('searchbox').fill('ode'),
-    () => page.getByRole('button', { name: 'Paste a tab' }).click(),
+    () => page.getByRole('button', { name: 'Bring in' }).click(),
   ]
   for (const act of goOn) {
     await page.locator('input[type=file]').setInputFiles({
@@ -877,7 +881,8 @@ test('why a file was not opened is said in the popover that is open', async () =
     mimeType: 'text/plain',
     buffer: Buffer.from('Not music'),
   }
-  await openFrom(page, 'Import PDF')
+  await openFrom(page, 'Bring in')
+  await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByText(ANOTHER_WAY).click()
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),

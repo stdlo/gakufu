@@ -28,6 +28,7 @@ import {
 import type { Browser, CDPSession, Page } from 'playwright'
 import { build } from 'vite'
 import { builtApp, builtPackages } from './builtApp.ts'
+import { openSounds } from './editorPage.ts'
 import { laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 
@@ -325,6 +326,7 @@ function askedOfReader(): string[] {
 
 // Opens Import PDF with the minuet chosen, ready for “Read”.
 async function chooseMinuet(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByLabel('PDF or photos').setInputFiles(MINUET)
 }
@@ -463,6 +465,7 @@ test('a PDF that is damaged or locked with a password says so, and not that the 
     `/O <${'11'.repeat(32)}> /U <${'22'.repeat(32)}> >>\nendobj\n` +
     'trailer\n<< /Root 1 0 R /Encrypt 3 0 R ' +
     `/ID [<${'33'.repeat(16)}> <${'33'.repeat(16)}>] /Size 4 >>\n%%EOF\n`
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   for (const [name, content, said] of [
     ['cut.pdf', 'not a PDF', 'cut.pdf couldn’t be opened as a PDF.'],
@@ -553,7 +556,7 @@ test('a sound is fetched when it is first chosen, its recordings alone, and from
   const page = await openControlled()
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   assert.deepEqual(askedLater(), [])
 
   await page
@@ -643,7 +646,7 @@ test('a sound of a soundfont is heard, chosen, and played, with only its reader 
   await page.evaluate(count)
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await openSounds(page)
   assert.deepEqual(askedLater(), [])
 
   await page.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
@@ -987,6 +990,7 @@ test('the built page and its music are light or dark as chosen, or as the system
 
 test('a script downloaded from Import PDF is the script, not the page', async () => {
   const page = await openControlled()
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByText('A script, for lyrics too').click()
   for (const [link, name, start] of [
@@ -1070,6 +1074,7 @@ async function useEachLaterPart(page: Page): Promise<void> {
   await page.getByRole('heading', { name: 'First things' }).waitFor()
   await page.keyboard.press('Escape')
 
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   await page.getByLabel('Tab or chord sheet').fill(CHORD_SHEET)
   await page.getByRole('button', { name: 'Make a score' }).click()

@@ -522,7 +522,7 @@ test('in Riso a press moves the buttons printed out of register, and no tool of 
   }
   const named = (name: string) =>
     page.getByRole('button', { name, exact: true })
-  assert.equal(await moved(named('Open a file')), true)
+  assert.equal(await moved(named('Options')), true)
   await named('More for Ode to Joy').click()
   assert.equal(await moved(page.getByRole('menuitem').first()), false)
   await page.keyboard.press('Escape')
@@ -530,7 +530,7 @@ test('in Riso a press moves the buttons printed out of register, and no tool of 
   assert.equal(await moved(named('View')), false)
   assert.equal(await moved(named('Commands')), false)
   await openFrom(page, 'This score')
-  assert.equal(await moved(named('Export MIDI')), true)
+  assert.equal(await moved(named('Share a link')), true)
   // Dimmed while viewing.
   assert.equal(await moved(named('Change to guitar')), false)
   assert.deepEqual(errors, [])
@@ -556,6 +556,7 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
     {
       look: 'label',
       pointer: 'mouse',
+      keys: '',
       dark: '',
       accent: 'vermilion',
       paper: 'white',
@@ -647,8 +648,7 @@ function headerRows(page: Page) {
   return page.evaluate(() => {
     const rows = new Map<number, { name: string; box: DOMRect }[]>()
     for (const child of document.querySelectorAll<HTMLElement>(
-      '.library > header > :not([hidden], .bring-in), ' +
-        '.library .bring-in > :not([hidden])',
+      '.library > header > :not([hidden])',
     )) {
       const box = child.getBoundingClientRect()
       const row = Math.round(box.top + box.height / 2)
@@ -677,36 +677,23 @@ function headerRows(page: Page) {
   })
 }
 
-test('the top of the library is one row on a wide window, two on a tablet, and three on a phone, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
+test('the top of the library is one row from a tablet up and two on a phone, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
   const wide = [
-    [
-      ...['Gakufu', 'Search', 'New score', 'Open a file'],
-      ...['Import PDF', 'Paste a tab', 'Options', 'Help'],
-    ],
-  ]
-  const broughtIn = ['Open a file', 'Import PDF', 'Paste a tab']
-  const tablet = [
-    ['Gakufu', 'Search', 'New score', 'Options', 'Help'],
-    broughtIn,
+    ['Gakufu', 'Search', 'New score', 'Bring in', 'Options', 'Help'],
   ]
   const phone = [
     ['Gakufu', 'New score', 'Options'],
-    ['Search', 'Help'],
+    ['Search', 'Bring in', 'Help'],
   ]
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     await page.locator(`:root[data-look=${look}]`).waitFor()
     await page.evaluate(() => document.fonts.ready)
-    for (const width of [320, 390, 521, 768, 820, 821, 1440]) {
+    for (const width of [320, 390, 560, 561, 768, 821, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       const worn = `${look} at ${width}`
       const latin = await headerRows(page)
-      if (width > 820) assert.deepEqual(latin.rows, wide, worn)
-      else if (width > 520) assert.deepEqual(latin.rows, tablet, worn)
-      else {
-        assert.deepEqual(latin.rows.slice(0, 2), phone, worn)
-        assert.deepEqual(latin.rows.slice(2).flat(), broughtIn, worn)
-      }
+      assert.deepEqual(latin.rows, width > 560 ? wide : phone, worn)
       assert.deepEqual(
         { touching: latin.touching, slides: latin.slides },
         { touching: false, slides: false },
@@ -787,11 +774,13 @@ test('Help opens at what is on the screen: the library, a form open over it, a m
     await help.waitFor({ state: 'hidden' })
   }
   await openAt('#help-library')
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   const tab = page.getByLabel('Tab or chord sheet')
   await tab.fill('Am  C  G')
   await openAt('#help-tab')
   // What was typed is there when the form is opened again.
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   assert.equal(await tab.inputValue(), 'Am  C  G')
   await page.keyboard.press('Escape')
@@ -834,7 +823,7 @@ test('no screen shows a “?”, nor two buttons for Help', async () => {
           .map((button) => button.textContent),
       )
   assert.deepEqual(await seen(), ['Help'])
-  for (const name of ['Paste a tab', 'Import PDF', 'Options']) {
+  for (const name of ['New score', 'Bring in', 'Options']) {
     await page.getByRole('button', { name }).click()
     assert.deepEqual(await seen(), ['Help'])
     await page.keyboard.press('Escape')
@@ -847,12 +836,18 @@ test('no screen shows a “?”, nor two buttons for Help', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('“This score” names the choice of a recorder once', async () => {
+test('“This score” has a recorder’s choices for a recorder part alone, each named once', async () => {
   const { page, errors } = await openApp()
+  const panel = page.getByRole('dialog', { name: 'This score' })
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'This score' }).click()
+  await panel.getByRole('textbox', { name: 'Title' }).waitFor()
+  assert.equal(await panel.locator('select').count(), 0)
+  await page.keyboard.press('Escape')
+  await page.goBack()
   await openSample(page, 'Jingle Bells')
   await page.keyboard.press('e')
   await page.getByRole('button', { name: 'This score' }).click()
-  const panel = page.getByRole('dialog', { name: 'This score' })
   await panel
     .getByRole('button', { name: 'Set Recorder', exact: true })
     .waitFor()
@@ -928,6 +923,7 @@ test('settings kept before Riso had a simpler print load with the whole of it', 
       paper: 'white',
       density: 'roomy',
       pointer: 'mouse',
+      keys: '',
     },
   )
   assert.deepEqual(errors, [])
@@ -1142,13 +1138,14 @@ test('the menu of an open score offers what its menu in the library does, but De
   await openSample(page, 'Ode to Joy')
   await openFrom(page, 'This score')
   const menu = page.getByRole('dialog', { name: 'This score' })
-  // Sharing, saving, and exporting come first here, and the instrument after.
+  // Sharing, saving, and exporting come first here, the kinds of file folded,
+  // and the instrument after.
   assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
     'Share a link',
     'Save a copy',
-    'Export MusicXML',
-    'Export MIDI',
-    'Export PDF',
+    'MusicXML',
+    'MIDI',
+    'PDF',
     'Change to recorder',
     'Change to guitar',
   ])

@@ -235,7 +235,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A build of the app fetches the sounds’ recordings from this project’s own release, and no longer from three other projects’ repositories.
 - The Label look is drawn anew: the words on its buttons are small capitals, what is pressed or chosen is solid in the colour, a heavy rule closes the desk off from the bars, each score in the library is a sleeve with its spine showing and its title in the serif, and the round label has the hole for a spindle.
 - Riso has a simpler print, a switch under the looks in Options: both inks in register, with no screen of dots, no discs at the foot of the library, and one disc for a round label.
-- The top of the library is one row on a window wider than 820 pixels, two on a tablet held upright, and three on a phone, in every look, and nothing in it moves when the name is turned to kanji.
+- “Bring in” in the library has the three ways to bring a score in, a file, a PDF, and a tab, and the top of the library is one row, or two on a phone, where nothing moves when the name is turned to kanji.
+- “This score” is a third as long: the kinds of file to export and the sounds are each folded in a line, a recorder’s choices and the original pages are there only for a score that has them, and what is done with the list of things to check is in that list.
+- The fingering panel starts with how to play what is selected, and has the chord look-up, its transposing, and the instruments shown folded at its foot.
 - The app says less: a label is a word or two, the status line a state and its keys, a refusal its reason in a few words, and a panel one fact; the explanations are in Help, whose search finds them too.
 - With a finger, what is said names the button to press and not a key: “Paste” after a copy, “Pause” while playing, “Next problem” after an import.
 - No words are smaller than 11 pixels in any look, and the piano’s button on the top bar has its word.
@@ -296,6 +298,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - With a finger a score has one bar at the foot of the screen while viewing: back, Play, Fingering, and “This score”, which has Options, Help, and the command list at its foot. A tap on the page puts it away, and one in the middle brings it back.
 - With a finger the note that is tapped is what is changed: “From here” plays from it, and “Change” has fourteen tools for it in the place of the bars, with “+” for all the rest and “Done” to end. The modes, the editing bar, and the bar under the score are for a mouse and a keyboard.
+- With a finger the endings, a longer or shorter chord, the rest commands, moving a verse’s words, the other side for a finger number, and “no finger” are found by “Everything else”, with no button of their own.
 - With a finger a new score opens at the piano’s keys, ready for its first note.
 - With a finger a word, a chord name, a piano’s or a plucking finger, and a measure tapped twice are each changed where they stand, with a few tools of their own.
 - The bars follow what was used last, a finger or a mouse, on a laptop with a touch screen and a tablet with a trackpad too, and the music stays where it is.
@@ -315,7 +318,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - On a touch screen the guitar's neck is drawn at a finger's size while editing, and on the narrowest phones the letters stand in two rows, so each is as wide as a finger.
 - Lyrics go on to the next note at a space or a hyphen with a phone's keyboard too.
 - On a phone, a score's menu and the command list stay open until something is chosen, Escape closes them wherever the focus is, and exported files can be saved.
-- A tablet, which may have a keyboard, shows the keys of the commands. A phone does not.
+- With a finger no key is named, the typed line and the options about keys are not offered, and Play in has no MIDI where the browser has none, until a key is pressed.
 - On a phone, every button is on the screen, large enough for a finger, and named for a screen reader.
 - On a phone, a finger or a pen scrolls the score without writing notes on it, two fingers zoom it, a double tap selects a measure and does not zoom, and typing in a text box does not zoom either.
 - On a phone, a bar under the score with the letters, a rest, the arrows, octaves, and delete, for writing and changing notes with no keyboard.

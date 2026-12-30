@@ -313,7 +313,7 @@ export const SCORE_COMMANDS: Command[] = [
     id: 'toCheck',
     in: 'any',
     kind: 'files',
-    button: 'score',
+    button: 'top',
     title: 'To check',
     words: 'show hide list problems errors mistakes that may be wrong',
     key: '!',
@@ -322,7 +322,7 @@ export const SCORE_COMMANDS: Command[] = [
   {
     in: 'any',
     kind: 'files',
-    button: 'score',
+    via: 'toCheck',
     title: 'Next to check',
     words: 'problem error',
     key: 'F8',
@@ -332,7 +332,7 @@ export const SCORE_COMMANDS: Command[] = [
   {
     in: 'any',
     kind: 'files',
-    button: 'score',
+    via: 'toCheck',
     title: 'Previous to check',
     words: 'problem error',
     key: 'Shift+F8',
@@ -341,7 +341,7 @@ export const SCORE_COMMANDS: Command[] = [
   },
   {
     kind: 'files',
-    button: 'score',
+    via: 'toCheck',
     title: 'This one is right',
     words: 'pass it and go to the next to check',
     key: 'Enter',

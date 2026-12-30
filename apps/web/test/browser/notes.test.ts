@@ -799,6 +799,7 @@ test('“This score” is there while viewing, and what changes the score there 
   await openSample(page, 'Ode to Joy')
   const menu = page.getByRole('dialog', { name: 'This score' })
   await openFrom(page, 'This score')
+  await menu.getByText('Export', { exact: true }).click()
   const download = page.waitForEvent('download')
   await menu.getByRole('button', { name: 'Export MusicXML' }).click()
   assert.equal((await download).suggestedFilename(), 'Ode to Joy.musicxml')
@@ -977,8 +978,10 @@ test('every command the table gives a button has it on the screen: on the top an
     ['chords', ['Escape', 'q']],
     ['measures', ['Escape', 'm']],
   ]
+  const ONLY_SOME = /^(Recorder|To check|Original pages|Remove original pages)/
   const missing: string[] = []
   for (const instrument of ['piano', 'guitar', 'recorder'] as const) {
+    const ofInstrument = `${instrument[0]?.toUpperCase()}${instrument.slice(1)}`
     if (instrument === 'piano') await openSample(page, 'Ode to Joy')
     if (instrument === 'guitar') await openSample(page, 'Study in A minor')
     if (instrument === 'recorder') {
@@ -1009,6 +1012,8 @@ test('every command the table gives a button has it on the screen: on the top an
         if (isTakenOver(command, where)) continue
         // A part is changed to the instruments that it is not for.
         if (command.id === `instrument-${instrument}`) continue
+        // What only some scores have is on the screen for those alone.
+        if (ONLY_SOME.test(title) && !title.startsWith(ofInstrument)) continue
         const onBar = hints.some((hint) => hint.startsWith(title))
         if (button === 'under' && onBar) underTheScore.add(title)
         if (button === 'top' || button === 'edit') {

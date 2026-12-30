@@ -50,7 +50,7 @@ const PLACE_BY_TOUCH: Record<Place, string> = {
   score: '“This score” under the page',
   marks: '“Marks” in “+”',
   octaves: '“Octave lines” in “+”',
-  rests: '“Rests” in “+”',
+  rests: '“Everything else” in “+”',
   transpose: '“Transpose” in “+”',
   help: 'Help',
 }

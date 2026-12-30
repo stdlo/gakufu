@@ -28,6 +28,7 @@ import {
 
 test('importing a PDF offers the scripts as another way, and asks for a service only when unfolded', async () => {
   const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   const windows = page.getByRole('link', { name: 'for Windows' })
   assert.equal(await windows.isVisible(), false)
@@ -429,6 +430,7 @@ test('during a take nothing else changes the score, and the reason stays in sigh
   await newRecorderScore(page, 'Held')
   await openPlayIn(page)
   await page.getByRole('button', { name: 'Fingering' }).click()
+  await page.getByText('Look up or transpose').click()
   await page.getByLabel('Look up a chord').fill('C')
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
@@ -785,6 +787,7 @@ function readerThatFinishes(): void {
 
 test('a reading cancelled while its score is being saved leaves none in the library', async () => {
   const { page, errors } = await openApp(readerThatFinishes)
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByLabel('PDF or photos').setInputFiles({
     name: 'Unwanted.pdf',

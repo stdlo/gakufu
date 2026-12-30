@@ -63,7 +63,8 @@ export async function openSample(page: Page, title: string): Promise<void> {
 export function popoversOpen(page: Page) {
   return page.evaluate(() =>
     [...document.querySelectorAll('.popover:popover-open')].map((popover) => {
-      const opener = document.querySelector(`[popovertarget="${popover.id}"]`)
+      const under = popover.getAttribute('data-under') ?? popover.id
+      const opener = document.querySelector(`[popovertarget="${under}"]`)
       if (!opener) throw new Error(`Nothing opens ${popover.id}`)
       const box = popover.getBoundingClientRect()
       const button = opener.getBoundingClientRect()
@@ -87,6 +88,14 @@ export async function openFrom(page: Page, name: string): Promise<void> {
   await page
     .getByRole('button', { name, exact: true, expanded: true })
     .waitFor()
+}
+
+// Opens “This score” with its sounds unfolded, as it keeps them once they
+// have been.
+export async function openSounds(page: Page): Promise<void> {
+  await openFrom(page, 'This score')
+  const folded = page.locator('.sounds:not([open]) > summary')
+  if (await folded.isVisible()) await folded.click()
 }
 
 // Sets how fast the open score is played, in “This score”.

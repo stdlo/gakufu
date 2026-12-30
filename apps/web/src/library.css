@@ -66,53 +66,34 @@
   min-width: 8ch;
 }
 
-/* The ways to bring a score in stand among the others there. */
-.library .bring-in {
-  display: contents;
-}
-
 @media (min-width: 821px) {
   .library > header {
     gap: var(--space-6);
   }
 }
 
-/* A narrower one has the ways to bring a score in on a row of their own,
-   under the rest. */
-@media (max-width: 820px) {
-  .library .bring-in {
-    display: flex;
-    flex: 1 0 100%;
-    flex-wrap: wrap;
-    gap: var(--space-8);
-    order: 2;
+/* On a phone, and a little wider for the looks with wide letters, the search
+   has a row under the rest, with Help at its end. What parts the two rows is
+   a row of no height, with half of the gap on each side of it. */
+@media (max-width: 560px) {
+  .library > header {
+    row-gap: var(--space-4);
   }
 
-  .library .bring-in > button {
-    flex: 1 0 auto;
+  .library > header::after {
+    content: '';
+    flex: 0 0 100%;
+    order: 1;
   }
-}
 
-/* On a phone the search has a row between them, with Help at its end. */
-@media (max-width: 520px) {
   .library h1 {
     margin-right: auto;
   }
 
-  .library > header > :is(input, [popovertarget='help']) {
-    order: 1;
-  }
-
-  .library > header > input[type='search'] {
-    flex-basis: 60%;
-  }
-
-  .library .bring-in {
-    gap: var(--space-4);
-  }
-
-  .library > header .bring-in > button {
-    padding: 0 var(--space-4);
+  .library
+    > header
+    > :is(input, [popovertarget='bring-in'], [popovertarget='help']) {
+    order: 2;
   }
 }
 

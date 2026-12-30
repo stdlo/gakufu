@@ -198,6 +198,23 @@
   font-size: 1rem;
 }
 
+/* What is folded: a line as tall as a button, with what is chosen in it at
+   the other end. */
+.popover-body > details {
+  display: grid;
+}
+
+.popover-body > details > summary,
+.chord-panel > details > summary {
+  min-height: var(--control);
+  align-content: center;
+  cursor: pointer;
+}
+
+.popover-body > details > summary > .detail {
+  float: inline-end;
+}
+
 /* A part's sounds: each on a row of its own, the button that chooses it
    with its name at one end and its size at the other, and beside it the
    button that plays it. */

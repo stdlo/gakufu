@@ -41,7 +41,6 @@ const AROUND: Item[] = [
   'octaveDown',
   'voice1',
   'voice2',
-  { place: 'rests', says: 'Rests' },
   'measures',
   'addMeasure',
   { place: 'measure', says: 'Measure' },

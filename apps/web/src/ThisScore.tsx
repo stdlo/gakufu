@@ -21,6 +21,7 @@ import {
 import { setSpeed, useSpeed } from './playback.ts'
 import { usePointer } from './pointer.ts'
 import { prepareToShare } from './sharing.ts'
+import { useSource } from './source.ts'
 import { Sounds } from './Sounds.tsx'
 import { update, useEditor } from './store.ts'
 import { hint, Tool, type Run } from './Tool.tsx'
@@ -47,8 +48,7 @@ const ROWS = [
 // The commands of the menu that it draws in a way of their own.
 function hasOwnControl({ id, oneOf }: Command): boolean {
   return (
-    oneOf === 'Instrument' ||
-    oneOf === 'Sound of this part' ||
+    oneOf !== undefined ||
     id === 'importSound' ||
     id === 'startingTempo' ||
     ROWS.some((row) => row.id === id) ||
@@ -56,14 +56,18 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
   )
 }
 
-// The rest of them, each group of a kind with its name, but for the
-// recorder's, whose fields say it.
-const OTHERS = commandsAt('score').filter((command) => !hasOwnControl(command))
-const GROUPS: [string | undefined, Command[]][] = [
-  ['Title and composer', OTHERS.filter(({ ask }) => ask)],
-  [undefined, OTHERS.filter(({ oneOf }) => oneOf)],
-  ['To check', OTHERS.filter(({ ask, oneOf }) => !ask && !oneOf)],
-]
+// The rest: what names the score, what is done with the pages it was read
+// from, and the choices a recorder has.
+const COMMANDS_HERE = commandsAt('score')
+const NAMING = COMMANDS_HERE.filter(
+  (command) => command.ask && !hasOwnControl(command),
+)
+const PAGES = COMMANDS_HERE.filter(
+  (command) => !command.ask && !hasOwnControl(command),
+)
+const RECORDER = COMMANDS_HERE.filter(({ oneOf }) =>
+  oneOf?.startsWith('Recorder'),
+)
 
 // How fast the score is played, against its own tempo.
 function Speed() {
@@ -89,9 +93,11 @@ function Speed() {
 }
 
 // Everything about the open score and nothing about the app: which score
-// it is, sharing, saving, and exporting it, its title and composer, what is
-// left to check in it, and for the part the selection is in its instrument,
-// what is shown under its staves, and the sound it is played in. A field or a
+// it is, sharing, saving, and exporting it, how fast it is played, its title
+// and composer, and for the part the selection is in its instrument, what is
+// shown under its staves, and the sound it is played in. The kinds of file
+// and the sounds are folded, and what only some scores have, a recorder's
+// choices and the original pages, is there for those alone. A field or a
 // list that sets something closes the menu, as in every menu of commands.
 // What another choice did, or why it did nothing, is said under the heading,
 // since the status line may be under the popover, with the button the status
@@ -113,20 +119,28 @@ export function ThisScore(props: {
   const isByTouch = usePointer() === 'touch'
   const closing = closingFirst('this-score', run)
   const measures = score.measures.length
+  const hasPages = useSource() !== undefined
+  const isRecorder = part.instrument === 'recorder'
   const tools = (actions: ScoreAction[]) => (
     <div className="actions">
-      {actions.map(({ label, command }) => (
-        <Tool key={label} id={command} run={run} text={label} />
+      {actions.map(({ label, command, format }) => (
+        <Tool
+          key={label}
+          id={command}
+          run={run}
+          label={label}
+          text={format ?? label}
+        />
       ))}
     </div>
   )
   // Of a score that is not kept, only what works while viewing.
-  const groups = GROUPS.map(([legend, commands]) => ({
-    legend,
-    commands: commands.filter(
+  const group = (commands: Command[]) => {
+    const here = commands.filter(
       (command) => !props.isLinked || command.in === 'any',
-    ),
-  })).filter(({ commands }) => commands.length > 0)
+    )
+    return here.length > 0 && <CommandGroup commands={here} onRun={closing} />
+  }
   return (
     <Popover
       id="this-score"
@@ -157,29 +171,20 @@ export function ThisScore(props: {
         {` · ${measures} ${measures === 1 ? 'measure' : 'measures'}`}
         <OpenKeptMark id={score.id} />
       </p>
-      <fieldset>
-        <legend>Share, save, or export</legend>
-        {tools(UNCHANGING_ACTIONS)}
-      </fieldset>
+      {tools(UNCHANGING_ACTIONS.filter(({ format }) => !format))}
+      <details>
+        <summary>Export</summary>
+        {tools(UNCHANGING_ACTIONS.filter(({ format }) => format))}
+      </details>
       <div className="fields">
         <Speed />
         {!props.isLinked && (
           <Asked command={commandById('startingTempo')} onRun={run} />
         )}
       </div>
-      {!props.isLinked && (
-        <fieldset>
-          <legend>Instrument</legend>
-          {tools(instrumentActions(part.instrument))}
-        </fieldset>
-      )}
-      {groups.map((group) => (
-        <CommandGroup
-          key={group.commands[0]?.title}
-          {...group}
-          onRun={closing}
-        />
-      ))}
+      {group(NAMING)}
+      {!props.isLinked && tools(instrumentActions(part.instrument))}
+      {isRecorder && group(RECORDER)}
       <fieldset>
         <legend>Under the staves</legend>
         {ROWS.map(({ id, label, key }) => (
@@ -194,6 +199,7 @@ export function ThisScore(props: {
         ))}
       </fieldset>
       <Sounds run={run} />
+      {hasPages && group(PAGES)}
       {isByTouch && (
         <div className="actions">
           <Opener
