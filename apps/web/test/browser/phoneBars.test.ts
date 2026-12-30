@@ -43,13 +43,13 @@ const LENGTHS = [
 ]
 
 for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
-  test(`a note tapped offers “From here” and “Change”, which puts the fourteen that change it in the bar’s place, on a screen ${width} wide`, async () => {
+  test(`a note tapped offers “From here”, “Repeat”, and “Change”, which puts the fourteen that change it in the bar’s place, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
     const { x, y } = await notehead(page, 2)
     await page.touchscreen.tap(x, y)
     const touched = page.getByRole('toolbar', { name: 'What was touched' })
-    assert.deepEqual(await namesIn(touched), ['From here', 'Change'])
+    assert.deepEqual(await namesIn(touched), ['From here', 'Repeat', 'Change'])
     await assertUsable(page, 'A note tapped')
     await press(page, 'From here')
     await page.getByRole('button', { name: 'Pause' }).tap()
@@ -494,7 +494,7 @@ for (const [instrument, title] of [
       )
       const rest = offered.filter(
         (command) =>
-          (command.touch === 'putOn' || command.touch === 'around') &&
+          ['first', 'putOn', 'around'].includes(command.touch ?? '') &&
           !command.kits?.includes(mode) &&
           command.id !== mode,
       )

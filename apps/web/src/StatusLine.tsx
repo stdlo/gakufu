@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react'
 import { currentCheck } from './checking.ts'
 import { holdsSelecting } from './editor.ts'
 import { hintsIn } from './keys.ts'
-import { whereOf, type Where } from './lookup.ts'
+import { commandById, whereOf, type Where } from './lookup.ts'
 import { Offer } from './Offer.tsx'
 import { Opener } from './Popover.tsx'
 import {
@@ -29,6 +29,9 @@ const REPEATING: Told = {
   keys: 'Repeating. Space or Esc stops.',
   touch: 'Repeating. “Pause” stops it.',
 }
+
+// The same where the button beside it stops it.
+const REPEATS = 'Repeating.'
 
 const NOT_KEPT = 'Not kept. Keep it to edit.'
 
@@ -56,17 +59,34 @@ function Notice({ text }: { text: string }) {
   )
 }
 
+// Whether a passage repeats while a finger has a kit with no Pause, so that
+// what ends it stands under the score.
+function useNeedsStop(): boolean {
+  const isByTouch = usePointer() === 'touch'
+  const isWithoutPause = useEditor(
+    ({ passage, mode }) =>
+      passage !== undefined &&
+      mode.name !== 'view' &&
+      !commandById('playFrom').kits?.includes(mode.name),
+  )
+  return isByTouch && isWithoutPause
+}
+
 // What a finger is told where the status line is, and only while there is
-// something to say: a notice, or what a tap does once selecting is held on.
+// something to say: a notice, what a tap does once selecting is held on, or
+// that a passage repeats where nothing else ends it.
 function Saying(props: { run: Run }) {
   const notice = useEditor((editor) => editor.notice)
   const held = useEditor(holdsSelecting)
   const does = useStatus('ends', 'touch')
-  if (!notice && !held) return null
+  const needsStop = useNeedsStop()
+  if (!notice && !held && !needsStop) return null
   return (
     <div className="saying">
-      {notice ? <Notice text={notice} /> : <span>{does}</span>}
-      {held && <Tool id="select" run={props.run} text="Stop" />}
+      {notice ? <Notice text={notice} /> : <span>{held ? does : REPEATS}</span>}
+      {(held || needsStop) && (
+        <Tool id={held ? 'select' : 'repeat'} run={props.run} text="Stop" />
+      )}
       {notice && isOfSound(notice) && (
         <Opener popover="help" className="tool">
           Help
@@ -141,7 +161,9 @@ function WholeLine(props: LineProps) {
   ) : undefined
   const ofScore = props.linked ? NOT_KEPT : undefined
   const isRepeating = useEditor((editor) => editor.passage !== undefined)
-  const ofSound = isRepeating ? REPEATING[by] : PLAYING[by]
+  const needsStop = useNeedsStop()
+  const ofPassage = needsStop ? REPEATS : REPEATING[by]
+  const ofSound = isRepeating ? ofPassage : PLAYING[by]
   const unlessTold = props.playing ? ofSound : (ofState ?? ofScore)
   const said = notice ? undefined : unlessTold
   // Measures says its measures beside its word.
@@ -177,6 +199,11 @@ function WholeLine(props: LineProps) {
       {notice && <Notice text={notice} />}
       {/* A drag changes it at every note, so it is no announcement. */}
       {said && <span className={held ? 'said held' : 'said'}>{said}</span>}
+      {needsStop && (
+        <span className="offer">
+          <Tool id="repeat" run={props.run} text="Stop" />
+        </span>
+      )}
       <Offer run={props.run} />
       {toCheck && <span className="checking problem">{toCheck}</span>}
       {measure !== undefined && (

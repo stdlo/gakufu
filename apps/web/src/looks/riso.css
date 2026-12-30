@@ -279,7 +279,7 @@
     border-left-color: var(--riso-second);
   }
 
-  [data-look='riso'] .cells .tool {
+  [data-look='riso'] :is(.cells, .plus-sheet) .tool {
     border: 2px solid var(--ink);
     border-radius: 0;
   }

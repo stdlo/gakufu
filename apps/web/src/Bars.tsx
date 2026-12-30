@@ -85,6 +85,7 @@ export function TopBar(props: {
   const composer = useEditor((editor) => editor.score.composer)
   const viewing = useEditor((editor) => editor.mode.name === 'view')
   const left = useEditor((editor) => toCheck(editor.score).length)
+  const isRepeating = useEditor((editor) => editor.passage !== undefined)
   const bar = useRef<HTMLElement>(null)
   useWholeRow(bar, leastNeededWords)
   return (
@@ -124,6 +125,12 @@ export function TopBar(props: {
         run={run}
         icon={props.playing ? 'pause' : 'play'}
         label={props.playing ? 'Pause' : 'Play'}
+      />
+      <Tool
+        id="repeat"
+        run={run}
+        icon="repeat"
+        pressed={props.playing && isRepeating}
       />
       <div className="fingering">
         <Tool

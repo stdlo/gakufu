@@ -86,8 +86,15 @@ export type Place =
 
 // Where a finger has a button besides in a kit: on the bar it has while
 // viewing, over that once something is touched, in “This score”, or in a
-// kit's “+”, among what is put on the music or what is done around it.
-export type TouchPlace = 'bar' | 'touched' | 'score' | 'putOn' | 'around'
+// kit's “+”: first there, among what is put on the music, or among what is
+// done around it.
+export type TouchPlace =
+  | 'bar'
+  | 'touched'
+  | 'score'
+  | 'first'
+  | 'putOn'
+  | 'around'
 
 export type Command = {
   // A name for the toolbar to find the command by.

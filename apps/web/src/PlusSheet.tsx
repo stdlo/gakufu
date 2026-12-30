@@ -8,9 +8,9 @@ import { isOffered, whereOf } from './lookup.ts'
 import { getEditor } from './store.ts'
 import { Tool, type Run } from './Tool.tsx'
 
-// What the kit has no room for, in a sheet over it: what can be put on what
-// is selected, what can be done around it, and the search of every command
-// for the rest. The table of commands says what is in it. It has only what
+// What the kit has no room for, in a sheet over it: playing what is selected
+// round and round, what can be put on it, what can be done around it, and the
+// search of every command for the rest. The table of commands says what is in it. It has only what
 // the mode offers and the kit has no button for, the ways to other kits
 // first, and closes at a choice.
 export function PlusSheet(props: { run: Run; onClose: () => void }) {
@@ -41,6 +41,7 @@ export function PlusSheet(props: { run: Run; onClose: () => void }) {
   const putOn = commandsIn('putOn')
   return (
     <div className="plus-sheet" role="dialog" aria-label="More" ref={box}>
+      <Tool id="repeat" run={run} icon="repeat" text="Repeat" />
       <section>
         <h2>Put on it</h2>
         <div>

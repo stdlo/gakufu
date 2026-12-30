@@ -36,6 +36,7 @@ export function TouchBar(props: {
       {touched && (
         <div className="cells" role="toolbar" aria-label="What was touched">
           <Tool id="playFrom" run={run} icon="play" text="From here" />
+          <Tool id="repeat" run={run} icon="repeat" text="Repeat" />
           <Tool id="edit" run={run} icon="pencil" text={CHANGE[touched]} />
         </div>
       )}

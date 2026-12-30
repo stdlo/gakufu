@@ -57,12 +57,12 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'If it goes on, copy this and send it to whoever looks after Gakufu. It names no score and no person.',
   ],
   repeating: [
-    'Select notes or measures, then “Repeat” in “This score”. With one note selected, its measure repeats.',
+    'Select notes or measures, then “Repeat”. With one note selected, its measure repeats.',
     'Slow it down with Speed as it plays: it keeps its place.',
     'Drag the knob at either end along the music to repeat more or less. It is heard from the next round.',
     'The keys that select more or fewer notes move its end too.',
     'Each round plays every measure once, as printed: repeats, endings, and jumps in it are not followed.',
-    '“Count-in” counts one measure before the first round.',
+    '“Count-in”, in “This score”, counts one measure before the first round.',
     'Pause, Space, or Esc ends it. Nothing of it is kept in the score.',
   ],
   keys: [

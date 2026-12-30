@@ -90,8 +90,9 @@ export const SCORE_COMMANDS: Command[] = [
   },
   {
     kind: 'playing',
-    button: 'score',
+    button: 'top',
     id: 'repeat',
+    touch: 'first',
     in: 'any',
     title: 'Repeat',
     words: 'loop practise practice passage round again over selected',

@@ -38,6 +38,11 @@ async function measureSelected(page: Page): Promise<[number, number]> {
   return [Math.round(box.x + 2), Math.round(box.x + box.width - 2)]
 }
 
+async function tapFirstNote(page: Page): Promise<void> {
+  const { x, y } = await phone.notehead(page, 0)
+  await page.touchscreen.tap(x, y)
+}
+
 function repeats(page: Page) {
   return page.locator('.status .said').getByText('Repeating.')
 }
@@ -88,12 +93,12 @@ test('% repeats nothing in the library, in a lyric box, which takes it as text, 
   assert.deepEqual(errors, [])
 })
 
-test('a finger repeats a measure from “This score”, and Pause ends it, so that Play plays on past it', async () => {
+test('a finger repeats the measure of the note it taps, and Pause ends it, so that Play plays on past it', async () => {
   const { page, errors } = await phone.openApp()
   await phone.openSample(page, 'Ode to Joy')
-  await phone.press(page, 'This score', 'Repeat')
+  await tapFirstNote(page)
+  await phone.press(page, 'Repeat')
   assert.equal((await marked(page)).length, 1)
-  assert.equal(await page.locator('#this-score').isVisible(), false)
   assert.equal(await phone.selectedCount(page), 4)
   await phone.press(page, 'Pause')
   await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
@@ -103,7 +108,7 @@ test('a finger repeats a measure from “This score”, and Pause ends it, so th
   await page.getByRole('button', { name: 'Pause' }).waitFor()
   assert.deepEqual(await marked(page), [])
   // Repeating takes the place of what plays.
-  await phone.press(page, 'This score', 'Repeat')
+  await phone.press(page, 'Repeat')
   assert.equal((await marked(page)).length, 1)
   assert.deepEqual(errors, [])
 })
@@ -111,7 +116,8 @@ test('a finger repeats a measure from “This score”, and Pause ends it, so th
 test('a finger draws the end of the passage along the music, while the page stays where it is', async () => {
   const { page, errors } = await phone.openApp()
   await phone.openSample(page, 'Ode to Joy')
-  await phone.press(page, 'This score', 'Repeat')
+  await tapFirstNote(page)
+  await phone.press(page, 'Repeat')
   const [measure] = await marked(page)
   assert.ok(measure)
   const places = await phone.places(page)
@@ -136,7 +142,8 @@ test('a finger draws the end of the passage along the music, while the page stay
 test('the start of the passage is drawn on to the line under it, and not past its end', async () => {
   const { page, errors } = await phone.openApp()
   await phone.openSample(page, 'Ode to Joy')
-  await phone.press(page, 'This score', 'Repeat')
+  await tapFirstNote(page)
+  await phone.press(page, 'Repeat')
   const end = page.locator('.passage-end.end > span')
   const start = page.locator('.passage-end.start > span')
   const at = async (knob: typeof end) => {
@@ -217,12 +224,35 @@ test('“Count-in” counts one measure before the first round and none before t
   const countIn = page.getByRole('checkbox', { name: 'Count-in' })
   assert.equal(await countIn.isChecked(), false)
   await countIn.check()
-  await page.getByRole('button', { name: 'Repeat', exact: true }).click()
+  await page.keyboard.press('Escape')
+  const repeat = page.getByRole('button', { name: 'Repeat', exact: true })
+  await repeat.click()
   await repeats(page).waitFor()
   await page.waitForFunction(() => window.started?.recorded === 4)
   // Each of the seven notes of a round is made of two waves.
   await page.waitForFunction(() => (window.started?.made ?? 0) > 2 * 7 * 2)
   assert.equal(await page.evaluate(() => window.started?.recorded), 4)
+  // The button beside Play ends it too.
+  assert.equal(await repeat.getAttribute('aria-pressed'), 'true')
+  await repeat.click()
+  await repeats(page).waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})
+
+test('a finger repeats what it changes from “+” in any kit, and ends it from there', async () => {
+  const { page, errors } = await phone.openApp()
+  await phone.openSample(page, 'Ode to Joy')
+  await phone.change(page, 'Repeat')
+  assert.equal((await marked(page)).length, 1)
+  await phone.press(page, 'Pause')
+  assert.deepEqual(await marked(page), [])
+  // This kit has no button that plays, so what ends it is over it.
+  await phone.change(page, 'Whole measure')
+  await phone.change(page, 'Repeat')
+  assert.equal((await marked(page)).length, 1)
+  await phone.assertUsable(page, 'A measure repeating while it is changed')
+  await phone.press(page, 'Stop')
+  assert.deepEqual(await marked(page), [])
   assert.deepEqual(errors, [])
 })
 
@@ -251,7 +281,7 @@ for (const width of [390, 320]) {
     }
     // The last measure of the line.
     await page.touchscreen.tap(last.x, last.y)
-    await phone.press(page, 'This score', 'Repeat')
+    await phone.press(page, 'Repeat')
     const [atEdge] = await marked(page)
     assert.ok(atEdge && atEdge[1] > last.x)
     await isWithinScreen()
@@ -261,7 +291,7 @@ for (const width of [390, 320]) {
     const [first] = heads.toSorted((a, b) => a.x - b.x)
     assert.ok(first)
     await page.touchscreen.tap(first.x, first.y)
-    await phone.press(page, 'This score', 'Repeat')
+    await phone.press(page, 'Repeat')
     const knob = await page.locator('.passage-end.end > span').boundingBox()
     assert.ok(knob)
     const from = { x: knob.x + knob.width / 2, y: knob.y + knob.height / 2 }

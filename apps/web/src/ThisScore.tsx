@@ -52,7 +52,6 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
     oneOf !== undefined ||
     id === 'importSound' ||
     id === 'startingTempo' ||
-    id === 'repeat' ||
     id === 'piano' ||
     id === 'options' ||
     ROWS.some((row) => row.id === id) ||
@@ -105,8 +104,7 @@ function Speed() {
 // file and the sounds are folded, and what only some scores have, a
 // recorder's choices and the original pages, is there for those alone. A
 // field or a list that sets something closes the menu, as in every menu of
-// commands, and so does Repeat, whose passage is on the page. One that is
-// refused leaves it open.
+// commands, and one that is refused leaves it open.
 // What another choice did, or why it did nothing, is said under the heading,
 // since the status line may be under the popover, with the button the status
 // line offers beside it. The way to the app's options is at its foot, and for
@@ -201,20 +199,17 @@ export function ThisScore(props: {
           <Asked command={commandById('startingTempo')} onRun={run} />
         )}
       </div>
-      <div className="fields">
-        <Tool id="repeat" run={closing} text="Repeat" />
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={countsIn}
-            onChange={(event) => {
-              setCountsIn(event.target.checked)
-              setCountIn(event.target.checked)
-            }}
-          />
-          <span>Count-in</span>
-        </label>
-      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={countsIn}
+          onChange={(event) => {
+            setCountsIn(event.target.checked)
+            setCountIn(event.target.checked)
+          }}
+        />
+        <span>Count-in</span>
+      </label>
       {group(NAMING)}
       {!props.isLinked &&
         tools([...instrumentActions(part.instrument), PART_AS_SCORE])}
