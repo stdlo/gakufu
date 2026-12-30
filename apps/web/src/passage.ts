@@ -3,8 +3,8 @@
 
 import {
   eventStarts,
+  passageAfter,
   passageBetween,
-  passageWithin,
   staffMeasureAt,
   wholeMeasures,
   type Passage,
@@ -15,18 +15,12 @@ import {
   sameEvent,
   selectedSpan,
   type Editor,
-  type ModeName,
 } from './editor.ts'
 import { isReading } from './modes.ts'
 import { select } from './selection.ts'
 import { selectedRange } from './verseText.ts'
 
 export type PassageEnd = 'start' | 'end'
-
-// The modes in which the passage is selected too, so that the keys that grow
-// a selection go on from its ends. The others keep their one note, which the
-// next letter, finger, or word is for.
-const SELECTED_IN: ModeName[] = ['view', 'normal', 'measures']
 
 // Whether more than one note is selected, or whole measures are.
 function isRunSelected(editor: Editor): boolean {
@@ -49,13 +43,16 @@ function passageOfSelection(editor: Editor): Passage | undefined {
 
 // The editor with the notes of its passage selected, in the voice the
 // selection is in, or in the first voice where that has no notes at both
-// ends. `moving` is the end that moves when the selection grows. While reading
-// nothing is selected, since no selection is shown.
+// ends, so that the keys that grow a selection go on from the passage's ends.
+// `moving` is the end that moves then. It is so while viewing alone: while
+// editing, what is selected is what the next key changes, and while reading no
+// selection is shown.
 function withPassageSelected(editor: Editor, moving: PassageEnd): Editor {
   const { score, mode, passage } = editor
   const at = here(editor)
-  if (!passage || !at || isReading(editor)) return editor
-  if (!SELECTED_IN.includes(mode.name)) return editor
+  if (!passage || !at || mode.name !== 'view' || isReading(editor)) {
+    return editor
+  }
   const { first, from, last, to } = passage
   for (const voice of [at.voice, 0]) {
     const opening = eventAtTick(score, {
@@ -87,14 +84,33 @@ export function startRepeating(editor: Editor): Editor {
   const passage = isRunSelected(editor) ? passageOfSelection(editor) : undefined
   if (passage) return { ...editor, passage }
   const { first } = selectedSpan(editor)
-  return withPassageSelected(
+  const started = withPassageSelected(
     { ...editor, passage: wholeMeasures(first, first) },
     'end',
   )
+  return started.selection === editor.selection
+    ? started
+    : { ...started, repeatedFrom: editor.selection }
+}
+
+// The editor with the one note selected again that repeating began from, where
+// that selected the rest of its measure.
+function withNoteSelected(editor: Editor): Editor {
+  const { repeatedFrom, selection } = editor
+  return {
+    ...editor,
+    selection: repeatedFrom ?? selection,
+    repeatedFrom: undefined,
+  }
 }
 
 export function endRepeating(editor: Editor): Editor {
-  return editor.passage ? { ...editor, passage: undefined } : editor
+  if (!editor.passage) return editor
+  return {
+    ...withNoteSelected(editor),
+    passage: undefined,
+    cutPassages: undefined,
+  }
 }
 
 // Whether a change took the selection on, or back, from where it was begun. A
@@ -109,21 +125,60 @@ function isGrown(before: Editor, now: Editor): boolean {
   )
 }
 
-// The editor after a change, with the passage it repeats kept to the measures
-// its score has, and moved to what is selected when the selection grows or is
-// drawn afresh over several notes. One note selected alone leaves the passage
-// as it is, so that the score can be read and changed while it repeats.
+function isSamePassage(a: Passage, b: Passage): boolean {
+  return (
+    a.first === b.first &&
+    a.from === b.from &&
+    a.last === b.last &&
+    a.to === b.to
+  )
+}
+
+// The editor after an edit of its score, or an edit undone, with the passage
+// on the music it was on. Undoing an edit that took measures out brings back
+// what repeated before it, unless the passage was changed since.
+function withPassageFollowed(
+  before: Editor,
+  now: Editor,
+  passage: Passage,
+): Editor {
+  const { score, cutPassages = [] } = now
+  const cut = cutPassages.findLast((one) => one.score === score)
+  if (cut && isSamePassage(cut.left, passage)) {
+    return { ...now, passage: cut.passage }
+  }
+  const left = passageAfter(score, before.score, passage)
+  if (score.measures.length >= before.score.measures.length) {
+    return { ...now, passage: left }
+  }
+  return {
+    ...now,
+    passage: left,
+    cutPassages: [...cutPassages, { score: before.score, passage, left }],
+  }
+}
+
+// The editor after a change, with the passage it repeats kept to its music,
+// and moved to what is selected when the selection grows or is drawn afresh
+// over several notes. One note selected alone leaves the passage as it is, so
+// that the score can be read and changed while it repeats, and so does a
+// change of mode.
 export function withPassageKept(before: Editor, now: Editor): Editor {
   const { passage, score, selection, mode } = now
   if (!passage || passage !== before.passage) return now
-  if (score !== before.score) {
-    return { ...now, passage: passageWithin(score, passage) }
+  if (score !== before.score) return withPassageFollowed(before, now, passage)
+  if (selection === before.selection) {
+    const startsEditing = before.mode.name === 'view' && mode.name !== 'view'
+    return startsEditing ? withNoteSelected(now) : now
   }
-  if (selection === before.selection && mode === before.mode) return now
   const isSeveral =
     selection !== undefined && !sameEvent(selection.anchor, selection.head)
-  if (!isSeveral && !isGrown(before, now)) return now
-  return { ...now, passage: passageOfSelection(now) }
+  const grew = isGrown(before, now)
+  // What is selected anew is chosen for itself.
+  const kept = grew ? now : { ...now, repeatedFrom: undefined }
+  return isSeveral || grew
+    ? { ...kept, passage: passageOfSelection(now) }
+    : kept
 }
 
 function isForward({ first, from, last, to }: Passage): boolean {
@@ -163,13 +218,6 @@ export function changePassage(
   passage: Passage,
   moved: PassageEnd,
 ): Editor {
-  const { first, from, last, to } = passage
-  const now = editor.passage
-  const isSame =
-    now?.first === first &&
-    now.from === from &&
-    now.last === last &&
-    now.to === to
-  if (isSame) return editor
+  if (editor.passage && isSamePassage(editor.passage, passage)) return editor
   return withPassageSelected({ ...editor, passage }, moved)
 }

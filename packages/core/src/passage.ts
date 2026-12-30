@@ -10,6 +10,7 @@ import {
   type PerformedNote,
   type Performance,
 } from './performance.ts'
+import { midiNumber } from './pitch.ts'
 import { ticksPerSecond, type ClickBeat } from './take/bars.ts'
 import { beatOf, durationTicks, eventStarts, measureTicks } from './ticks.ts'
 
@@ -58,6 +59,67 @@ export function passageWithin(score: Score, passage: Passage): Passage {
     last,
     to: hasEnd ? to : 'end',
   }
+}
+
+function isSamePlaying(a: Score, at: number, b: Score, to: number): boolean {
+  const pitches = (score: Score, measure: number) =>
+    score.parts.map(({ staves }) =>
+      staves.map(({ measures }) =>
+        measures[measure]?.voices.map(({ events }) =>
+          events.map(({ notes }) => notes.map(midiNumber)),
+        ),
+      ),
+    )
+  return JSON.stringify(pitches(a, at)) === JSON.stringify(pitches(b, to))
+}
+
+// Where a measure of a score is in one made from it by adding measures in one
+// place or taking some out, or nothing when it is gone. An edit leaves the
+// measures it does not touch as they are, and may only take a tie or a slur
+// off those beside the place.
+function placeIn(now: Score, before: Score, at: number): number | undefined {
+  const moved = at + now.measures.length - before.measures.length
+  const isUntouched = (to: number) =>
+    before.parts.some(({ staves }, part) =>
+      staves.some(({ measures }, staff) => {
+        const measure = measures[at]
+        const there = now.parts[part]?.staves[staff]?.measures[to]
+        return measure !== undefined && measure === there
+      }),
+    )
+  return (
+    [at, moved].find(isUntouched) ??
+    [at, moved].find((to) => isSamePlaying(before, at, now, to))
+  )
+}
+
+// The passage of a score in one made from it by an edit: on the same music,
+// wherever measures added or taken out before it moved that. Of a passage
+// that lost some of its measures it is what is left, and of one that lost
+// them all the nearest there is.
+export function passageAfter(
+  now: Score,
+  before: Score,
+  passage: Passage,
+): Passage {
+  if (now.measures.length === before.measures.length) {
+    return passageWithin(now, passage)
+  }
+  const { first, from, last, to } = passage
+  const left = Array.from({ length: last - first + 1 }, (_, index) =>
+    placeIn(now, before, first + index),
+  )
+  const start = left.find((place) => place !== undefined)
+  const end = left.findLast((place) => place !== undefined)
+  if (start === undefined || end === undefined) {
+    return passageWithin(now, passage)
+  }
+  return passageWithin(now, {
+    first: start,
+    from: left[0] === undefined ? 0 : from,
+    last: end,
+    to: left.at(-1) === undefined ? 'end' : to,
+  })
 }
 
 // Far shorter than any note: it only forgives rounding.
