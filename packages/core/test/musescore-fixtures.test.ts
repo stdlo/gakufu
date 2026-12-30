@@ -160,6 +160,27 @@ const KNOWN: Record<string, Difference[]> = {
       musicXml: '1 er Couplet Verse 1',
     }),
   ],
+  // Two measures are longer than their time signature says. The
+  // MusicXML says which of their notes are under a beam, and the MuseScore
+  // file leaves that to the program that draws them.
+  signs: [
+    change('parts.0.staves.0.measures.3.voices.0.beams', {
+      file: undefined,
+      musicXml: [],
+    }),
+    change('parts.0.staves.0.measures.4.voices.0.beams', {
+      file: undefined,
+      musicXml: [{ from: 0, to: 6720 }],
+    }),
+    change('parts.0.staves.1.measures.3.voices.0.beams', {
+      file: undefined,
+      musicXml: [],
+    }),
+    change('parts.0.staves.1.measures.4.voices.0.beams', {
+      file: undefined,
+      musicXml: [],
+    }),
+  ],
   // This dynamic stands between two notes at the end of a measure, where the
   // model has no place for it, and the report says so. MuseScore rounds its
   // place in the MusicXML to the start of the measure.

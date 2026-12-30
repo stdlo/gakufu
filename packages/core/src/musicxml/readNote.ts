@@ -300,6 +300,7 @@ function placeNote(
     durations,
     isHidden: notes.length === 0 && element.attributes['print-object'] === 'no',
     stem: readStem(element),
+    beam: readBeam(element),
   }
   events.push(raw)
   return raw
@@ -308,6 +309,16 @@ function placeNote(
 function readStem(note: XmlElement): RawEvent['stem'] {
   const stem = childText(note, 'stem')
   return stem === 'up' || stem === 'down' || stem === 'none' ? stem : undefined
+}
+
+// The first beam is the one that every note of a group is under.
+function readBeam(note: XmlElement): RawEvent['beam'] {
+  const beam = childrenNamed(note, 'beam')
+    .find(({ attributes }) => (attributes['number'] ?? '1') === '1')
+    ?.text.trim()
+  return beam === 'begin' || beam === 'continue' || beam === 'end'
+    ? beam
+    : undefined
 }
 
 function readFrettedNote(reader: MeasureReader, element: XmlElement): void {

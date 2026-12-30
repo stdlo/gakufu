@@ -509,6 +509,33 @@ test('a file whose clef changes are out of order or change nothing is damaged', 
   }
 })
 
+test('a file whose beams end before they start, or start outside a measure, is damaged', () => {
+  const withBeams = (beams: unknown) =>
+    JSON.stringify({
+      format: 'gakufu',
+      score: produce(odeToJoy(), (draft) => {
+        const [voice] = draft.parts[0]?.staves[0]?.measures[0]?.voices ?? []
+        Object.assign(voice ?? {}, { beams })
+      }),
+    })
+  const opened = scoreFromFile(withBeams([{ from: 0, to: 6720 }]), 'id')
+  assert.deepEqual(opened.parts[0]?.staves[0]?.measures[0]?.voices[0]?.beams, [
+    { from: 0, to: 6720 },
+  ])
+  const refused = [
+    'all',
+    [{ from: 6720, to: 6720 }],
+    [{ from: -1, to: 6720 }],
+    [{ from: 0, to: 1e9 }],
+    [{ from: 0 }],
+  ]
+  for (const beams of refused) {
+    assert.throws(() => scoreFromFile(withBeams(beams), 'id'), {
+      message: 'This Gakufu file is damaged.',
+    })
+  }
+})
+
 test('a file saved before octave lines opens with none on either staff', () => {
   assert.deepEqual(
     scoreFromFile(savedIn(1), 'old').parts[0]?.staves.map(

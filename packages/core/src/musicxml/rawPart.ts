@@ -33,6 +33,9 @@ export type RawEvent = {
   isHidden: boolean
   // Which way its stem is printed, or that it has none, where the file says.
   stem: 'up' | 'down' | 'none' | undefined
+  // Whether the longest of its beams starts, goes on, or ends at it, where
+  // the file has it under one.
+  beam: 'begin' | 'continue' | 'end' | undefined
 }
 
 // A dynamic or a chord symbol, which the file places at a time and the

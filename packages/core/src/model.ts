@@ -235,7 +235,18 @@ export const SPANS = [
 ] as const
 export type SpanFields = (typeof SPANS)[number]
 
-export type Voice = { events: Event[] }
+// A beam as an imported file has it, over the notes from one tick of the
+// measure up to another.
+export type Beam = { from: number; to: number }
+
+export type Voice = {
+  events: Event[]
+  // The file's beams, kept only in an imported measure that is too long for
+  // its time, where they show which notes are a group. They are none where
+  // the file has beams but not here, and unsaid where it says nothing of
+  // beams. How notes are beamed on the page is worked out from their lengths.
+  beams?: Beam[]
+}
 
 // `treble8vb` is the guitar's clef, which sounds an octave below the
 // treble clef. `treble8va` is the soprano recorder's, which sounds an
