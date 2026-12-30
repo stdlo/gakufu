@@ -1,0 +1,319 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  newScore,
+  scoreFromFile,
+  scoreToFile,
+  staffMeasureAt,
+  type Event,
+  type Score,
+} from '@gakufu/core'
+import { readSong, SongError, type Song } from '../src/index.ts'
+import {
+  leadSheetFromSong,
+  scoreFromRiff,
+  songFromScore,
+} from '../src/score/index.ts'
+
+function songOf(text: string): Song {
+  return readSong(text, 'song').song
+}
+
+function eventsAt(score: Score, measure: number, voice = 0): Event[] {
+  const at = { part: 0, staff: 0, measure }
+  return staffMeasureAt(score, at).voices[voice]?.events ?? []
+}
+
+// Each event of a measure as its length, its chord name, and its words.
+function writtenAt(score: Score, measure: number): string[] {
+  return eventsAt(score, measure).map(
+    ({ duration, notes, chordSymbol = '-', lyrics = [] }) =>
+      [
+        notes.length > 0 ? 'note' : 'rest',
+        duration.base,
+        chordSymbol,
+        ...lyrics.map(({ text }) => text),
+      ].join(' '),
+  )
+}
+
+function whatIn(items: { what: string }[]): string[] {
+  return items.map(({ what }) => what)
+}
+
+const KITES = [
+  'Paper Kites',
+  'Capo 2',
+  'Key: A',
+  '',
+  '[Verse]',
+  'G           D',
+  'Paper kites above',
+  '[Chorus]',
+  '# loud',
+  '| C  G | D |  x2',
+  '[Verse]',
+].join('\n')
+
+test('a song is a lead sheet with its words and chord names over rests, and a rehearsal mark at each section', () => {
+  const { score, report } = leadSheetFromSong(songOf(KITES), 'lead')
+  assert.equal(score.title, 'Paper Kites')
+  assert.equal(score.parts[0]?.capo, 2)
+  assert.deepEqual(
+    score.measures.map(({ rehearsal = '-' }) => rehearsal),
+    ['Verse', '-', 'Chorus', '-', '-', '-', 'Verse', '-'],
+  )
+  assert.deepEqual(score.measures[0]?.key, { fifths: 3, mode: 'major' })
+  assert.deepEqual(writtenAt(score, 0), [
+    'rest half G Paper',
+    'rest half - kites',
+  ])
+  assert.deepEqual(writtenAt(score, 1), ['rest whole D above'])
+  assert.deepEqual(writtenAt(score, 2), ['rest half C', 'rest half G'])
+  assert.deepEqual(writtenAt(score, 4), ['rest half C', 'rest half G'])
+  // The verse that is only named is played as it was before.
+  assert.deepEqual(writtenAt(score, 7), ['rest whole D above'])
+  assert.deepEqual(whatIn(report.items), ['Remarks'])
+  assert.deepEqual(scoreFromFile(scoreToFile(score), 'lead'), score)
+})
+
+test('words in letters with no spaces between them are sung to the chords they stand under', () => {
+  const { score } = leadSheetFromSong(songOf('[G]そら[C]のうた'), 'lead')
+  assert.deepEqual(writtenAt(score, 0), ['rest whole G そら'])
+  assert.deepEqual(writtenAt(score, 1), ['rest whole C のうた'])
+})
+
+test('the chords are strummed in the rhythm of the song’s pattern, under the empty melody', () => {
+  const song: Song = {
+    ...songOf('G  D\nla la'),
+    strums: [
+      {
+        part: '',
+        tempo: 90,
+        division: 8,
+        strokes: [
+          'down',
+          'ring',
+          'downAccented',
+          'up',
+          'ring',
+          'up',
+          'downMuted',
+          'up',
+        ],
+      },
+    ],
+  }
+  const { score, report } = leadSheetFromSong(song, 'lead')
+  assert.equal(score.measures[0]?.tempo, 90)
+  assert.deepEqual(writtenAt(score, 0), ['rest whole G la'])
+  assert.deepEqual(
+    eventsAt(score, 0, 1).map(({ duration, notes, hidden, articulations }) => {
+      if (hidden) return `${duration.base} left empty`
+      const isTied = notes.every(({ tieToNext }) => tieToNext)
+      return [
+        duration.base,
+        notes.length,
+        ...(isTied ? ['tied'] : []),
+        ...(articulations ?? []),
+      ].join(' ')
+    }),
+    [
+      'quarter 6',
+      'eighth 6 accent',
+      'eighth 6 tied',
+      'eighth 6',
+      'eighth 6',
+      'eighth left empty',
+      'eighth 6',
+    ],
+  )
+  assert.deepEqual(whatIn(report.items), [
+    'Chord shapes: none given for G, D, so the usual ones',
+    'Strums on damped strings, left silent',
+    'Which way each strum goes, down or up',
+  ])
+  assert.deepEqual(scoreFromFile(scoreToFile(score), 'lead'), score)
+})
+
+test('a song of riffs alone makes no lead sheet, and one of its riffs a score of its own', () => {
+  const song: Song = {
+    ...songOf(
+      [
+        'Paper Kites',
+        'Capo 2',
+        'Tuning: D A D G B E',
+        '',
+        '[Intro]',
+        'e|-0-------3---|',
+        'B|-----1-------|',
+        'G|-------------|',
+        'D|-------------|',
+        'A|-------------|',
+        'E|-0-----------|',
+      ].join('\n'),
+    ),
+  }
+  assert.throws(
+    () => leadSheetFromSong(song, 'lead'),
+    new SongError('No words and no chords to write.'),
+  )
+  const { score } = scoreFromRiff(song, { section: 0, line: 0 }, 'riff')
+  assert.equal(score.title, 'Paper Kites: Intro')
+  assert.equal(score.parts[0]?.capo, 2)
+  assert.deepEqual(score.parts[0]?.tuning, [38, 45, 50, 55, 59, 64])
+  // The open strings over the capo: a low E and, on top, an F sharp.
+  assert.deepEqual(
+    eventsAt(score, 0)[0]?.notes.map(
+      ({ step, alter, octave }) => `${step}${alter} ${octave}`,
+    ),
+    ['E0 2', 'F1 4'],
+  )
+  assert.throws(
+    () => scoreFromRiff(song, { section: 0, line: 1 }, 'riff'),
+    new SongError('No riff of tab at this place of the song.'),
+  )
+})
+
+const QUARTER = { base: 'quarter', dots: 0 } as const
+const HALF = { base: 'half', dots: 0 } as const
+
+// Two measures with a rehearsal mark, of two verses, and one of chords alone.
+function verses(): Score {
+  const score = newScore({
+    id: 'score',
+    title: 'Two Verses',
+    instrument: 'piano',
+    key: { fifths: 1, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 3,
+  })
+  const note = { step: 'G', alter: 0, octave: 4 } as const
+  const sung: Event[] = [
+    {
+      duration: QUARTER,
+      notes: [note],
+      chordSymbol: 'G',
+      lyrics: [
+        { verse: 1, text: 'Pa', hyphenAfter: true },
+        { verse: 2, text: 'High' },
+      ],
+    },
+    {
+      duration: QUARTER,
+      notes: [note],
+      lyrics: [
+        { verse: 1, text: 'per' },
+        { verse: 2, text: 'up' },
+      ],
+    },
+    {
+      duration: HALF,
+      notes: [note],
+      chordSymbol: 'D/F#',
+      lyrics: [{ verse: 1, text: 'kites' }],
+    },
+  ]
+  const alone: Event[] = [
+    { duration: HALF, notes: [], chordSymbol: 'Em' },
+    { duration: HALF, notes: [], chordSymbol: 'loud' },
+  ]
+  const [, , last] = score.measures
+  if (last) Object.assign(last, { rehearsal: 'End', repeatEnd: true })
+  const measures = score.parts[0]?.staves[0]?.measures ?? []
+  measures.forEach((measure, index) => {
+    if (index !== 1) measure.voices = [{ events: index === 0 ? sung : alone }]
+  })
+  return score
+}
+
+test('a score’s chord names and words are a song, with a section for each verse', () => {
+  assert.deepEqual(songFromScore(verses(), 'song'), {
+    song: {
+      id: 'song',
+      schemaVersion: 1,
+      title: 'Two Verses',
+      key: { fifths: 1, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      sections: [
+        {
+          name: 'Verse 1',
+          lines: [
+            {
+              kind: 'words',
+              text: 'Paper kites',
+              chords: [
+                { at: 0, name: 'G' },
+                { at: 6, name: 'D/F#' },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'Verse 2',
+          lines: [
+            {
+              kind: 'words',
+              text: 'High up',
+              chords: [
+                { at: 0, name: 'G' },
+                { at: 7, name: 'D/F#' },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'End',
+          lines: [
+            {
+              kind: 'chords',
+              text: '|  loud |',
+              chords: [{ at: 2, name: 'Em' }],
+            },
+          ],
+        },
+      ],
+    },
+    told: [
+      { what: 'The notes', count: 1 },
+      {
+        what: 'Repeats, endings, and jumps: each measure is written once',
+        count: 1,
+      },
+    ],
+  })
+})
+
+test('a score’s lines are the song’s, as they were printed', () => {
+  const score = verses()
+  const [first, second, last] = score.measures
+  assert.ok(first && second && last)
+  delete last.rehearsal
+  last.starts = 'line'
+  const { song } = songFromScore(score, 'song')
+  assert.deepEqual(
+    song.sections.map(({ name, lines }) => [
+      name,
+      ...lines.map(({ kind }) => kind),
+    ]),
+    [
+      ['Verse 1', 'words', 'chords'],
+      ['Verse 2', 'words', 'chords'],
+    ],
+  )
+})
+
+test('a score with no words and no chord names is refused in words', () => {
+  const silent = newScore({
+    id: 'score',
+    title: '',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  assert.throws(
+    () => songFromScore(silent, 'song'),
+    new SongError('This score has no words and no chord names.'),
+  )
+})
