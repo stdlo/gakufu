@@ -31,7 +31,7 @@ import {
   type MarkPlace,
   type WrittenMark,
 } from './markRoom.ts'
-import { SPACE } from './rows.ts'
+import { SPACE } from './space.ts'
 import type { StaffTuplet } from './tuplets.ts'
 
 // The fermata's two characters in the music font.

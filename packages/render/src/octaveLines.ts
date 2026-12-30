@@ -25,10 +25,10 @@ import {
   OCTAVE_LINE_HOOK,
   OCTAVE_NUMBER,
   octaveLineReach,
-  SPACE,
   type OctaveLineRow,
   type StaffRows,
 } from './rows.ts'
+import { SPACE } from './space.ts'
 import { measuresOf, partOf, staffSlots, type StaffSlot } from './staff.ts'
 
 // The music font's 8 and 15 for an octave line, at the size at which they

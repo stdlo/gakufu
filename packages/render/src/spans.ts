@@ -18,7 +18,8 @@ import type {
   MeasureGeometry,
   SystemGeometry,
 } from './geometry.ts'
-import { SPACE, type StaffRows } from './rows.ts'
+import type { StaffRows } from './rows.ts'
+import { SPACE } from './space.ts'
 import { measuresOf, partOf, staffSlots, type StaffSlot } from './staff.ts'
 
 const LINE_WIDTH = 0.12 * SPACE

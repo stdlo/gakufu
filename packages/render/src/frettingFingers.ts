@@ -8,8 +8,8 @@ import {
   type StaveNote,
 } from 'vexflow/bravura'
 import { FINGER_HEIGHT, FINGER_SIZE } from './markRoom.ts'
-import { SPACE } from './rows.ts'
 import { boxOnHead } from './signBox.ts'
+import { SPACE } from './space.ts'
 import { headIndexes } from './staveNote.ts'
 
 // The room a fretting finger's number takes beside its head, and how far

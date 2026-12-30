@@ -24,7 +24,7 @@ import {
   type StaveConnectorType,
   type StaveTempoOptions,
 } from 'vexflow/bravura'
-import { SPACE } from './rows.ts'
+import { SPACE } from './space.ts'
 import { changeWords } from './signWords.ts'
 import { measuresOf, staffSlots, type StaffSlot } from './staff.ts'
 import { lastShownClef, octaveMark, vexClef } from './clefs.ts'

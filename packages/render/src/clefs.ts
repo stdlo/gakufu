@@ -7,7 +7,7 @@ import {
   NoteSubGroup,
   type StaveNote,
 } from 'vexflow/bravura'
-import { SPACE } from './rows.ts'
+import { SPACE } from './space.ts'
 
 // An octave clef is drawn as a treble clef, with or without its 8.
 export function vexClef(clef: Clef): 'treble' | 'bass' {

@@ -2,7 +2,7 @@
 
 import type { Side } from '@gakufu/core'
 import { MARK_GAP } from './markRoom.ts'
-import { SPACE } from './rows.ts'
+import { SPACE } from './space.ts'
 
 export type Box = { x: number; y: number; w: number; h: number }
 

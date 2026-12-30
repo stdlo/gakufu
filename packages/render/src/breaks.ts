@@ -5,7 +5,7 @@
 import type { Break } from '@gakufu/core'
 import { Element, type RenderContext } from 'vexflow/bravura'
 import { endOf, type Marked } from './marks.ts'
-import { SPACE } from './rows.ts'
+import { SPACE } from './space.ts'
 
 const SIGNS: Record<Break, string> = { breath: '\uE4CE', caesura: '\uE4D1' }
 

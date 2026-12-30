@@ -11,8 +11,8 @@ import {
   type StaveNote,
   type TabNote,
 } from 'vexflow/bravura'
-import { SPACE } from './rows.ts'
 import { boxOnHead } from './signBox.ts'
+import { SPACE } from './space.ts'
 
 const AMOUNTS: Record<BentBy, string> = {
   0.5: '¼',

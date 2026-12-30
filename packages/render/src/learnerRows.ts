@@ -3,7 +3,8 @@
 
 import type { Fingering, Hole } from '@gakufu/theory'
 import { Element, type RenderContext } from 'vexflow/bravura'
-import { NAME_STEP, SPACE, type StaffRows } from './rows.ts'
+import { NAME_STEP, type StaffRows } from './rows.ts'
+import { SPACE } from './space.ts'
 import type { UnderNote } from './underNotes.ts'
 
 const HOLE = 3

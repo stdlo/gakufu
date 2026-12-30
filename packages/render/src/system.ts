@@ -47,7 +47,8 @@ import {
   type Sung,
   type SungOver,
 } from './lyrics.ts'
-import { SPACE, staffRows, type StaffRows } from './rows.ts'
+import { staffRows, type StaffRows } from './rows.ts'
+import { SPACE } from './space.ts'
 import {
   measuresOf,
   partOf,

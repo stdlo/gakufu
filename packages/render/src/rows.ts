@@ -20,10 +20,8 @@ import { beamGoesUp, beamRuns } from './beams.ts'
 import type { TextRows } from './engrave.ts'
 import { lyricRows } from './lyrics.ts'
 import { changeWords, hasSigns } from './signWords.ts'
+import { SPACE } from './space.ts'
 import { mostNames } from './underNotes.ts'
-
-// One staff space in drawing units; VexFlow's staff lines are 10 apart.
-export const SPACE = 10
 
 // From one row of words to the next, of one verse or of two.
 export const VERSE_STEP = 1.8
