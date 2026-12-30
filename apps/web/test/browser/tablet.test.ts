@@ -221,6 +221,45 @@ for (const screen of [UPRIGHT, ON_ITS_SIDE]) {
   })
 }
 
+test('turned back to its start, a score shows its title again at any size of screen', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  await addPiece(page, 'Long')
+  const link = page.getByRole('link', { name: /Long/ })
+  await link.tap()
+  await page.locator('.systems svg').first().waitFor()
+  const scrolled = () =>
+    page.evaluate(() => document.querySelector('.sheet')?.scrollTop ?? NaN)
+  for (const [width, height] of [
+    [1024, 1366],
+    [1024, 600],
+    [667, 375],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.keyboard.press('r')
+    await page.locator('.editor[data-reading]').waitFor()
+    for (let turn = 0; turn < 3; turn += 1) {
+      await page.keyboard.press('PageDown')
+    }
+    assert.ok((await scrolled()) > height, `${width} by ${height}`)
+    // Back until a turn moves nothing.
+    let before = NaN
+    let at = await scrolled()
+    while (at !== before) {
+      await page.keyboard.press('PageUp')
+      before = at
+      at = await scrolled()
+    }
+    assert.equal(at, 0, `${width} by ${height}`)
+    const title = page.locator('.heading h2')
+    const box = await title.boundingBox()
+    assert.ok(box && box.y >= 0 && box.y + box.height <= height)
+    await page.keyboard.press('Escape')
+    await page.locator('.bar.top').waitFor()
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('a list of three scores is read through forward and back, each where it was left', async () => {
   const { page, errors } = await openApp(UPRIGHT)
   await readLesson(page)

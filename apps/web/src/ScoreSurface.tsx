@@ -200,15 +200,16 @@ export function ScoreSurface(props: {
       const root = systems.current
       if (!scroller || !root || !view.current) return false
       view.current.layOutAroundScreen()
+      // The lines are counted from the page's top, where the title is.
       const above = viewTop(scroller, root)
+      const lines = view.current.lines().map(({ top, bottom }) => ({
+        top: above + top,
+        bottom: above + bottom,
+      }))
       const turned = direction === 1 ? turnedOn : turnedBack
-      const to = turned(
-        view.current.lines(),
-        scroller.scrollTop - above,
-        scroller.clientHeight,
-      )
+      const to = turned(lines, scroller.scrollTop, scroller.clientHeight)
       if (to === undefined) return false
-      showFrom(to)
+      showFrom(to - above)
       return true
     })
     return () => setTurner(undefined)
