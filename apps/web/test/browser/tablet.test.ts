@@ -511,6 +511,37 @@ test('a score deleted from the library is left out of its list, and a deleted li
   assert.deepEqual(errors, [])
 })
 
+test('a list opened at a score that was deleted, or with no score left, shows its own page', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  await makeList(page, 'Evening', ['Ode to Joy'])
+  await tap(page, 'Read')
+  await numbered(page, '1 of 1')
+  const inList = page.url()
+  await tapPage(page, 'middle')
+  await page.getByRole('link', { name: 'Back to the list' }).tap()
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await tap(page, 'More for Ode to Joy')
+  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByText('Deleted “Ode to Joy”.').waitFor()
+
+  const isEmpty = async () => {
+    await page.getByText('No scores yet.').waitFor()
+    assert.equal(
+      await page.getByLabel('Name', { exact: true }).inputValue(),
+      'Evening',
+    )
+    assert.equal(await page.getByRole('button', { name: 'Read' }).count(), 0)
+  }
+  // The score's address in the list, as a bookmark keeps it.
+  await page.goto(inList)
+  await page.reload()
+  await isEmpty()
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  await page.getByRole('link', { name: /Evening/ }).tap()
+  await isEmpty()
+  assert.deepEqual(errors, [])
+})
+
 type Point = { x: number; y: number }
 
 // Draws a finger from one place to another, as a touch screen reports it.
