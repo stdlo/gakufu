@@ -64,6 +64,8 @@ async function saveRead(
 // and saves it as a score.
 export function ReadInPage(props: {
   onImported: (id: string, report: ImportReport) => void
+  // The pages are to be kept as they are, and nothing on them read.
+  onKeepPages: (files: File[], pages: string) => void
 }) {
   const [progress, setProgress] = useState<ReadProgress>()
   const [problem, setProblem] = useState<string>()
@@ -123,7 +125,10 @@ export function ReadInPage(props: {
         const files = form
           .getAll('files')
           .filter((file): file is File => file instanceof File && file.size > 0)
-        void read(files, String(form.get('pages') ?? ''))
+        const pages = String(form.get('pages') ?? '')
+        const { submitter } = event.nativeEvent
+        if (submitter?.matches('[value=keep]')) props.onKeepPages(files, pages)
+        else void read(files, pages)
       }}
     >
       <p>Read in this browser. Nothing is sent.</p>
@@ -142,7 +147,7 @@ export function ReadInPage(props: {
         <span>Pages (all if empty)</span>
         <input name="pages" placeholder="2 4-6" disabled={running} />
       </label>
-      <p>Downloads 200 MB, once. About a minute a page.</p>
+      <p>“Read” downloads 200 MB, once. About a minute a page.</p>
       {problem && (
         <p className="problem" role="alert">
           {problem}
@@ -160,9 +165,14 @@ export function ReadInPage(props: {
           Cancel
         </button>
       ) : (
-        <button key="read" type="submit" className="primary">
-          Read
-        </button>
+        <div key="read" className="choices">
+          <button type="submit" className="primary">
+            Read
+          </button>
+          <button type="submit" value="keep">
+            Keep as pages
+          </button>
+        </div>
       )}
     </form>
   )

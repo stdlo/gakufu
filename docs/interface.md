@@ -86,8 +86,10 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A turn shows the last whole line that was in sight again, at the top, and is made at once, with no slide: a player's eye is on the page. A turn back to the first line goes to the page's top, where the title is, or to that line first where the screen has no room for both.
 - A turn lays nothing out and draws only the lines it brings into sight, before it shows them.
 - The music is as large as the width allows: a line holds what a line of the full sheet holds, drawn to the width of the screen, and never smaller than the size chosen in Options.
+- A score that is pages opens to be read. A turn shows the next page, or the next two side by side where both can be read, and shows no line twice, but on a page higher than the screen, which is turned in steps. The next page and the one before are drawn before they are turned to, and no other is held.
+- What needs notes is absent from a score that is pages, not dimmed, and it stands on no bar of its own: what is done with its pages is in “This score”.
 - The bar of a list is one row at the foot of the screen: the score before in the left corner, the score after in the right, each a finger wide, and between them the title and its number in the list.
-- A finger drawn sideways across the page goes to the next or the last score of a list only while reading, where a finger selects nothing, and only when it goes much further sideways than up or down, which scrolls.
+- A finger drawn sideways across the page goes to the next or the last score of a list only while reading, where a finger selects nothing, and only when it goes much further sideways than up or down, which scrolls. On a score that is pages it turns the page, as a tap does.
 
 ## What opens over the page
 
@@ -141,6 +143,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 ## Words
 
 - Score, part, staff, measure, and mode. Never piece for a score, nor bar for a measure.
+- A book is what is kept as its pages, and a score that is pages has no notes. Keep as pages for making one, and As it was for a page that is shown before it was cleaned. Never clean, crop, or import on a control.
 - View and Edit are the switch. Normal, Notes, Fingers, Lyrics, Chords, and Measures are the modes of editing. Select is what the status line says while selecting, and is no mode.
 - Fingering is the panel, Fingers the mode, and fingerings what is drawn under the notes.
 - To check is the one list of what may be wrong in a score, and the name of its panel, its button, and its commands. Nothing is called a problem, a warning, or an error there, and a thing on it is passed as right, not resolved.

@@ -190,6 +190,9 @@ importers:
       '@gakufu/omr-file':
         specifier: workspace:*
         version: link:../../packages/omr-file
+      '@gakufu/pages':
+        specifier: workspace:*
+        version: link:../../packages/pages
       '@gakufu/place':
         specifier: workspace:*
         version: link:../../packages/place

@@ -17,7 +17,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A ✓ marks a score the place has as it is here.',
     'A score changed on two devices while apart is kept as two. Delete the one you don’t want.',
     'A change from another device shows in the open score once you pause. Undo starts again from there.',
-    'Scanned pages and lists stay on the device they were made on.',
+    'Scanned pages, books kept as pages, and lists stay on the device they were made on.',
     '“Leave the place” stops syncing. The scores stay here, and at the place.',
   ],
   files: [
@@ -70,6 +70,16 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'The script reads a scan’s words too. It runs Audiveris on your own computer, and sends the PDF nowhere.',
     'The first time, the script downloads Audiveris: 100 to 165 MB.',
     'An import service is for whoever runs their own.',
+  ],
+  pages: [
+    '“Keep as pages”, in “Import PDF”, keeps a book or a printout just as it is printed. No notes are read.',
+    'A scan or a photo is straightened, with white paper and dark ink. Print from a program is left alone.',
+    'Hold a page, or O, to see it as it was. “As it was”, in “This score”, keeps it so, for a page or the book.',
+    'A page on its side or upside down is put right with “Turn” in “This score”.',
+    'A tap on the right turns on, one on the left turns back, and so does a finger drawn sideways.',
+    'Two fingers make the page larger. While it is, one finger moves it.',
+    'The pages go two days after the last score of the book is deleted.',
+    'They stay on this device, and a place does not keep them. “Export PDF” makes a file to keep.',
   ],
   playIn: [
     'A MIDI instrument needs Web MIDI: Chrome, Edge, or Firefox on a computer. Safari has none.',

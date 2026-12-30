@@ -5,6 +5,7 @@ import {
   type ImportReport,
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
+import { loadPiece } from './book/books.ts'
 import {
   listScores,
   loadList,
@@ -15,15 +16,17 @@ import {
   type Named,
 } from './db.ts'
 import { Library } from './Library.tsx'
-import { loadEditing } from './lazy.ts'
+import { loadEditing, loadPages } from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
 import { ListPage } from './ListPage.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
 import { askFirst, holdOpen } from './place.ts'
 import { openLink } from './sharing.ts'
+import type { StoredPiece } from './stored.ts'
 
 type Editing = Awaited<ReturnType<typeof loadEditing>>
+type Pages = Awaited<ReturnType<typeof loadPages>>
 
 const IN_LIBRARY = '#/score/'
 
@@ -53,6 +56,14 @@ type Open = {
   list?: ReadIn
 }
 
+// A score that is pages, open in the screen that shows it.
+type OpenPages = {
+  address: string
+  stored: StoredPiece
+  list?: ReadIn
+  Screen: Pages['PagesScreen']
+}
+
 // The list a score is read in and the score's place there, or nothing when
 // the list is gone or no longer has the score.
 async function readIn(
@@ -79,6 +90,7 @@ export function App() {
   const [opened, setOpened] = useState<
     Open & { Screen: Editing['EditorScreen'] }
   >()
+  const [openPages, setOpenPages] = useState<OpenPages>()
   // The title of the score that is being opened, once it is read.
   const [opening, setOpening] = useState<{ address: string; title: string }>()
   // Why the last score was not opened, which the library says.
@@ -151,6 +163,19 @@ export function App() {
     const refuseUnread = () =>
       refuse('The score couldn’t be read from storage. Reload the page.')
 
+    async function showPages(from: string, stored: StoredPiece, list?: ReadIn) {
+      setOpening({ address: from, title: stored.title })
+      try {
+        const { PagesScreen } = await loadPages()
+        if (closing.signal.aborted) return
+        setRefusal(undefined)
+        const open = { address: from, stored, ...(list && { list }) }
+        setOpenPages({ ...open, Screen: PagesScreen })
+      } catch (error) {
+        refuse(error instanceof Error ? error.message : String(error))
+      }
+    }
+
     // A score read in a list opens for reading, and one alone for viewing.
     async function openFromLibrary(from: string, id: string, list?: ReadIn) {
       // Held before the score is read, so that a place's change to it is
@@ -161,16 +186,20 @@ export function App() {
         letGo()
         return
       }
-      const read = await Promise.all([loadScore(id), loadReport(id)]).catch(
-        () => 'unread' as const,
-      )
+      const read = await Promise.all([
+        loadScore(id),
+        loadReport(id),
+        loadPiece(id),
+      ]).catch(() => 'unread' as const)
       if (read === 'unread') {
         refuseUnread()
         return
       }
-      const [stored, report] = read
+      const [stored, report, piece] = read
       if (!stored) {
-        if (!closing.signal.aborted) location.hash = '#/'
+        if (closing.signal.aborted) return
+        if (piece) await showPages(from, piece, list)
+        else location.hash = '#/'
         return
       }
       await show(
@@ -238,6 +267,7 @@ export function App() {
       // place's change comes between the two.
       if (letGo) void lastSave.then(letGo)
       setOpened(undefined)
+      setOpenPages(undefined)
       setOpening(undefined)
     }
   }, [address])
@@ -257,6 +287,10 @@ export function App() {
         onImported={(id, report) => void openImported(id, report)}
       />
     )
+  }
+  if (openPages?.address === address) {
+    const { Screen, stored, list } = openPages
+    return <Screen key={address} stored={stored} list={list} />
   }
   if (opened?.address !== address) {
     return (

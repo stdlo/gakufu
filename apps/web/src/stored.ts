@@ -1,8 +1,9 @@
-// A score as the library stores it, what syncing with a place notes of it,
-// and what each thing its owner does to it makes of the record. Nothing
-// here touches the browser's storage.
+// A score as the library stores it, of notes or of a book's pages, what
+// syncing with a place notes of it, and what each thing its owner does to it
+// makes of the record. Nothing here touches the browser's storage.
 
 import type { Instrument, Score } from '@gakufu/core'
+import type { PagesPiece } from '@gakufu/pages'
 
 export type Stored = {
   id: string
@@ -19,6 +20,14 @@ export type Stored = {
   written?: string
 }
 
+// A score that is pages of a book, as the library stores it: which pages, and
+// no notes. It stays on this device.
+export type StoredPiece = Omit<Stored, 'score'> & {
+  piece: PagesPiece
+  // How many pages it is on.
+  pages: number
+}
+
 // What the library shows of a stored score. It is kept beside the score
 // and written with it, so the library lists every score without reading
 // any: a long score is megabytes.
@@ -29,26 +38,28 @@ export type Listed = {
   // Each part's instrument, in order.
   instruments: Instrument[]
   measures: number
+  // How many pages it is on, for a score that is pages and has no notes.
+  pages?: number
   // When it was deleted, for one that can still be put back.
   deleted?: number
   // The mark of the record it is of, for a record that has one.
   written?: string
 }
 
-export function listingOf({
-  id,
-  title,
-  updated,
-  score,
-  deleted,
-  written,
-}: Stored): Listed {
+export function listingOf(stored: Kept): Listed {
+  const { id, title, updated, deleted, written } = stored
+  const held =
+    'piece' in stored
+      ? { instruments: [], measures: 0, pages: stored.pages }
+      : {
+          instruments: stored.score.parts.map((part) => part.instrument),
+          measures: stored.score.measures.length,
+        }
   return {
     id,
     title,
     updated,
-    instruments: score.parts.map((part) => part.instrument),
-    measures: score.measures.length,
+    ...held,
     ...(deleted === undefined ? {} : { deleted }),
     ...(written === undefined ? {} : { written }),
   }
@@ -135,11 +146,28 @@ export function storedNew(score: Score): Stored {
   }
 }
 
-export function deletedNow(stored: Stored): Stored {
-  return { ...stored, deleted: Date.now(), written: newMark() }
+// A score that is pages, as it is stored now.
+export function storedPiece(piece: PagesPiece, pages: number): StoredPiece {
+  return {
+    id: piece.id,
+    title: piece.title,
+    updated: Date.now(),
+    piece,
+    pages,
+    written: newMark(),
+  }
+}
+
+// What the library has under a score's id.
+export type Kept = Stored | StoredPiece
+
+export function deletedNow<Record extends Kept>(record: Record): Record {
+  return { ...record, deleted: Date.now(), written: newMark() }
 }
 
 // A deleted score put back as it is stored.
-export function putBack({ deleted: _, ...stored }: Stored): Stored {
-  return { ...stored, written: newMark() }
+export function putBack<Record extends Kept>(record: Record): Record {
+  const back = { ...record, written: newMark() }
+  delete back.deleted
+  return back
 }

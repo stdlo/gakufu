@@ -1,0 +1,299 @@
+import { addedTurns, framed, partsOf, type Book } from '@gakufu/pages'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { keepAwake } from '../awake.ts'
+import { HelpEntries } from '../Help.tsx'
+import { Help } from '../HelpPopover.tsx'
+import { isCovered } from '../leaving.ts'
+import { ListBar, type ReadIn } from '../ListBar.tsx'
+import { listAddress } from '../lists.ts'
+import { Options } from '../Options.tsx'
+import { keepPlace, leftAt } from '../places.ts'
+import { useScoreDress } from '../settings.ts'
+import type { StoredPiece } from '../stored.ts'
+import { loadBook } from './books.ts'
+import { changeBook } from './changeBooks.ts'
+import { PagesFailed, PagesWorker } from './drawing.ts'
+import { PageCanvas } from './PageCanvas.tsx'
+import { PagesBar } from './PagesBar.tsx'
+import { PagesScore } from './PagesScore.tsx'
+import {
+  screenOf,
+  shownIn,
+  shownScreens,
+  type PlaceIn,
+  type Shown,
+} from './showPages.ts'
+import { useSight } from './useSight.ts'
+import { useTouch } from './useTouch.ts'
+
+const START: PlaceIn = { part: 0, from: 0 }
+
+const NOT_DRAWN = 'The page didn’t draw. Close other tabs, then reload.'
+
+// The keys that turn the page. A pedal sends the arrows or the page keys.
+const TURNS: Record<string, 1 | -1> = {
+  PageDown: 1,
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ' ': 1,
+  PageUp: -1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLSelectElement ||
+    target instanceof HTMLTextAreaElement
+  )
+}
+
+// A score that is pages of a book, open to be read: page after page, or two
+// side by side, with the bars away until they are asked for.
+export function PagesScreen(props: {
+  stored: StoredPiece
+  // Given for a score read in a list: the list, and where the score is in it.
+  list: ReadIn | undefined
+}) {
+  const { list } = props
+  const { id } = props.stored
+  const [piece, setPiece] = useState(props.stored.piece)
+  const [book, setBook] = useState<Book>()
+  const [worker] = useState(() => new PagesWorker())
+  const [isReading, setReading] = useState(true)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const [place, setPlace] = useState<PlaceIn>(() => ({
+    part: leftAt(id) ?? 0,
+    from: 0,
+  }))
+  const [problem, setProblem] = useState<string>()
+  // Whether the key that shows the page as it was is down.
+  const [isAsked, setAsked] = useState(false)
+  const sheet = useRef<HTMLDivElement>(null)
+  const sight = useSight(sheet)
+  const dress = useScoreDress()
+
+  const parts = useMemo(() => book && partsOf(piece, book), [piece, book])
+  const screens = useMemo(
+    () =>
+      book && parts && size.width > 0 ? shownScreens(book, parts, size) : [],
+    [book, parts, size],
+  )
+  const now = screenOf(screens, place)
+  const screen = screens[now] ?? []
+
+  useEffect(() => {
+    loadBook(piece.book).then(
+      (stored) => {
+        if (stored) setBook(stored)
+        else location.replace('#/')
+      },
+      () => setProblem('The pages couldn’t be read. Reload the page.'),
+    )
+  }, [piece.book])
+  useEffect(() => () => worker.end(), [worker])
+  useEffect(() => {
+    document.title = `${piece.title} · Gakufu`
+  }, [piece.title])
+  useEffect(() => keepAwake(), [])
+  useEffect(() => keepPlace(id, place.part || undefined), [id, place.part])
+
+  useLayoutEffect(() => {
+    const element = sheet.current
+    if (!element) return
+    const measure = () =>
+      setSize({ width: element.clientWidth, height: element.clientHeight })
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  // Opens the score before or after this one in its list, in this one's place,
+  // so that going back leaves the list.
+  function openNeighbour(direction: 1 | -1) {
+    const neighbour = direction === 1 ? list?.place.next : list?.place.previous
+    if (list && neighbour) {
+      location.replace(listAddress(list.id, neighbour.id))
+    }
+  }
+
+  // After the last page comes the first of the list's next score.
+  function turn(direction: 1 | -1) {
+    const first = screens[now + direction]?.[0]
+    if (first) setPlace({ part: first.part, from: first.from })
+    else if (screens.length > 0) openNeighbour(direction)
+  }
+
+  const { isHeld, handlers } = useTouch({
+    isLarger: sight !== undefined,
+    onTurn: turn,
+    onMiddle: () => setReading((reading) => !reading),
+  })
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const { key, target } = event
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (isTyping(target) || isCovered()) return
+      const isOnButton =
+        target instanceof Element && target.closest('button, a') !== null
+      const direction = key === ' ' && isOnButton ? undefined : TURNS[key]
+      if (direction) {
+        event.preventDefault()
+        if (event.shiftKey && key.startsWith('Page')) openNeighbour(direction)
+        else turn(direction)
+      } else if (key === 'r' || key === 'R') {
+        setReading((reading) => !reading)
+      } else if (key === 'Escape') setReading(false)
+      else if (key === 'o' || key === 'O') setAsked(true)
+      else if (key === 'F1') {
+        event.preventDefault()
+        document.getElementById('help')?.showPopover()
+      }
+    }
+    const onKeyUp = () => setAsked(false)
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onKeyUp)
+    }
+  })
+
+  // Shows pages as they were or cleaned, and keeps it so.
+  async function showAsItWas(pages: number[], asItWas: boolean) {
+    const changed = await changeBook(piece.book, (stored) => ({
+      ...stored,
+      pages: stored.pages.map((page, index) =>
+        pages.includes(index) ? { ...page, asItWas } : page,
+      ),
+    }))
+    if (changed) setBook(changed)
+  }
+
+  // Cleans a page anew, turned a quarter further to the right.
+  async function turnPage(index: number) {
+    const page = book?.pages[index]
+    if (!book || !page?.cleaned) return
+    const turn = addedTurns(page.cleaned.turn, 1)
+    const taken = await worker.take(book, page.number, { turn })
+    const changed = await changeBook(book.id, (stored) => ({
+      ...stored,
+      pages: framed(
+        stored.pages.map((one, at) =>
+          at === index ? { ...taken, asItWas: one.asItWas === true } : one,
+        ),
+      ),
+    }))
+    if (changed) setBook(changed)
+  }
+
+  function draw(
+    shown: Shown,
+    key: string,
+    more: { isOther?: boolean; sharpness?: number } = {},
+  ) {
+    if (!book) return undefined
+    const { page, box, at } = shown
+    const asItWas = page.asItWas === true
+    return (
+      <PageCanvas
+        key={key}
+        worker={worker}
+        book={book}
+        page={page}
+        box={box}
+        at={at}
+        sharpness={(more.sharpness ?? 1) * window.devicePixelRatio}
+        asItWas={more.isOther ? !asItWas : asItWas}
+        onFailed={(why) =>
+          setProblem(why instanceof PagesFailed ? why.message : NOT_DRAWN)
+        }
+      />
+    )
+  }
+
+  // The screen that is read, and drawn before they are turned to, the next one
+  // and the one before. No other is held.
+  const near = [now, now + 1, now - 1].filter((index) => screens[index])
+  const isOther = isHeld || isAsked
+  return (
+    <div className="editor" data-reading={isReading || undefined}>
+      <PagesBar
+        piece={piece}
+        back={list && { to: listAddress(list.id), name: list.name }}
+        onRead={() => setReading(true)}
+      />
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <div
+        className="pages"
+        ref={sheet}
+        data-larger={sight ? '' : undefined}
+        {...dress}
+        {...handlers}
+      >
+        {near.map((index) => (
+          <div
+            key={index}
+            className="screen"
+            role="img"
+            aria-label={pagesNamed(screens[index] ?? [])}
+            aria-hidden={index !== now}
+          >
+            {screens[index]?.map((shown) =>
+              draw(shown, `${shown.part} ${shown.from}`),
+            )}
+          </div>
+        ))}
+        {sight && (
+          <div className="screen over" aria-hidden>
+            {shownIn(screen, sight).map((shown) =>
+              draw(shown, `${now} ${shown.part}`, { sharpness: sight.scale }),
+            )}
+          </div>
+        )}
+        {isOther && (
+          <div className="screen over" aria-hidden>
+            {screen
+              .filter(({ page }) => page.cleaned)
+              .map((shown) =>
+                draw(shown, `${now} ${shown.part}`, { isOther: true }),
+              )}
+          </div>
+        )}
+      </div>
+      {list && (
+        <ListBar title={piece.title} list={list} onOpen={openNeighbour} />
+      )}
+      <Help Entries={HelpEntries} />
+      {book && parts && (
+        <PagesScore
+          piece={piece}
+          book={book}
+          parts={parts}
+          inSight={screen}
+          onPiece={setPiece}
+          onGo={(part) => setPlace(part === 0 ? START : { part, from: 0 })}
+          onAsItWas={showAsItWas}
+          onTurn={turnPage}
+        />
+      )}
+      <Options standsUnder="this-score" />
+    </div>
+  )
+}
+
+function pagesNamed(screen: Shown[]): string {
+  const numbers = [...new Set(screen.map(({ index }) => index + 1))]
+  return numbers.length === 1
+    ? `Page ${numbers.join('')}`
+    : `Pages ${numbers.join(', ')}`
+}

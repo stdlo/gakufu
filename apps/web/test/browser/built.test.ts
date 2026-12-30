@@ -30,6 +30,7 @@ import type { Browser, CDPSession, Locator, Page } from 'playwright'
 import { build } from 'vite'
 import { builtApp, builtPackages } from './builtApp.ts'
 import { laidOut } from './laidOut.ts'
+import { printedPdf } from './madeBook.ts'
 import { savedScore } from './savedScore.ts'
 
 const TYPES: Record<string, string> = {
@@ -195,6 +196,32 @@ test('the built app opens again with no network, and opens a score', async () =>
   // The editor is in files of its own, which are kept too.
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems .vf-notehead').first().waitFor()
+  await page.context().close()
+})
+
+test('a book is kept as its pages with nothing fetched for it before and none of it sent, and is read with no network', async () => {
+  asked.length = 0
+  const page = await openControlled()
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET') sent.push(request.url())
+  })
+  await page.getByRole('button', { name: 'Import PDF' }).click()
+  await page.getByLabel('PDF or photos').setInputFiles(printedPdf(3))
+  assert.deepEqual([...askedLater(), ...askedOfReader()], [])
+  await page.getByRole('button', { name: 'Keep as pages' }).click()
+  await page.getByRole('button', { name: 'Keep', exact: true }).click()
+  const drawn = (name: string) =>
+    page.getByRole('img', { name, exact: true }).locator('canvas[data-drawn]')
+  await drawn('Pages 1, 2').first().waitFor()
+  assert.deepEqual(sent, [])
+
+  await page.context().setOffline(true)
+  await page.goto(address)
+  await page.getByRole('link', { name: /^Printed/ }).click()
+  await drawn('Pages 1, 2').first().waitFor()
+  await page.keyboard.press('PageDown')
+  await drawn('Page 3').waitFor()
   await page.context().close()
 })
 

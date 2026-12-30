@@ -75,6 +75,14 @@ export function loadEditingWhenIdle(): void {
   else setTimeout(load, SETTLE_MS)
 }
 
+// What keeps a book as its pages and shows it. Most visits have none.
+export function loadPages(): Promise<typeof import('./book/showing.ts')> {
+  return fetched(
+    () => import('./book/showing.ts'),
+    'The pages didn’t load. Check the network, then try again.',
+  )
+}
+
 // The readers of other programs' files. Most visits open none.
 export function loadReaders(): Promise<typeof import('./readers.ts')> {
   return fetched(
