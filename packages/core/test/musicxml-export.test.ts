@@ -495,7 +495,10 @@ describe('fingerings and fermatas survive export and import', () => {
     assert.ok(!xml.includes('enclosure'))
     const again = importMusicXml(xml, score.id)
     assert.deepEqual(again.score, score)
-    assert.deepEqual(again.report.items, [])
+    assert.deepEqual(
+      again.report.items.map(({ what }) => what),
+      ['Notes in parentheses, now silent'],
+    )
   })
 
   test('two voices on a staff keep theirs, each on its own side', () => {

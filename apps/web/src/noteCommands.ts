@@ -293,7 +293,7 @@ export const NOTE_COMMANDS: Command[] = [
   {
     kind: 'marks',
     button: 'marks',
-    title: 'Parentheses: not struck',
+    title: 'Parentheses',
     words: 'silent silently held down brackets ghost note head',
     said: 'parentheses',
     edit: parentheses,

@@ -3160,5 +3160,33 @@ test('a note in parentheses, one whose head is larger or bolder than another of 
     [['E', { finger: 3 }]],
     [['F', {}]],
   ])
-  assert.deepEqual(report.items, [])
+  assert.deepEqual(report.items, [
+    {
+      what: 'Notes in parentheses, now silent',
+      outcome: 'changed',
+      count: 1,
+      firstMeasure: 0,
+    },
+  ])
+})
+
+test('an import says how many of a piano’s notes in parentheses are silent and where the first is, each once with what it is tied to, and nothing of a guitar’s', () => {
+  const silent = (step: string, ties = '') =>
+    quarter(step, ties).replace(
+      '</note>',
+      '<notehead parentheses="yes">normal</notehead></note>',
+    )
+  const measures = [
+    PLAIN_ATTRIBUTES + FOUR_NOTES,
+    silent('C') +
+      silent('D', '<notations><tied type="start"/></notations>') +
+      silent('D', '<notations><tied type="stop"/></notations>'),
+    silent('E'),
+  ]
+  const said = (name: string) =>
+    reported(importMusicXml(document(name, ...measures), 'id'))
+  assert.deepEqual(said('Piano'), [
+    'changed 3 from measure 1: Notes in parentheses, now silent',
+  ])
+  assert.deepEqual(said('Guitar'), [])
 })

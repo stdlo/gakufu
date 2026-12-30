@@ -1,5 +1,5 @@
-// What is drawn on a note's heads: parentheses round one that is held down and
-// not struck, and a larger head for one that is brought out of its chord.
+// What is drawn on a note's heads: parentheses, and a larger head for one that
+// is brought out of its chord.
 
 import type { Event } from '@gakufu/core'
 import {

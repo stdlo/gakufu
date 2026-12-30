@@ -385,7 +385,7 @@ test('no link is made that would not open: of a score too long, or too large whe
   }
   assert.throws(() => scoreToLink(long, PAGE), {
     message:
-      'Too long for a link: 81,851 characters, and 32,000 is the most. Save a copy and send the file.',
+      'Too long for a link: 81,852 characters, and 32,000 is the most. Save a copy and send the file.',
   })
   // Measures that are all alike, whose link would be short.
   const alike = newScore({

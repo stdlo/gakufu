@@ -652,5 +652,8 @@ test('a piano’s note in parentheses, the full-sized note of a chord of small o
       ],
     ],
   )
-  assert.deepEqual(lines(report), [])
+  assert.deepEqual(
+    report.items.map(({ what }) => what),
+    ['Notes in parentheses, now silent'],
+  )
 })

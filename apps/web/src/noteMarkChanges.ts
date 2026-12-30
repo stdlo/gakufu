@@ -1,6 +1,6 @@
-// The marks on single notes, of a chord as well: the parentheses round one that
-// is held down and not struck, the larger head of one that is brought out, and
-// the circle round a finger's number.
+// The marks on single notes, of a chord as well: the parentheses round one, the
+// larger head of one that is brought out, and the circle round a finger's
+// number.
 
 import {
   eventAt,
@@ -41,7 +41,7 @@ function toggle(editor: Editor, notes: NoteRef[], flag: NoteFlag): Editor {
   return apply(editor, (score) => setNoteFlag(score, notes, flag, !allHave))
 }
 
-// A note that is not struck is so through all the pieces it is tied from.
+// A note in parentheses has them on all the pieces it is tied from.
 export function parentheses(editor: Editor): Editor {
   const notes = selectedNotes(editor)
   if (notes.length === 0) return refuse(editor, 'Parentheses go round a note.')

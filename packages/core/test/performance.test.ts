@@ -18,6 +18,7 @@ import {
   type DurationBase,
   type Event,
   type EventRef,
+  type Instrument,
   type MeasureMeta,
   type Performance,
   type Score,
@@ -34,11 +35,15 @@ function note(step: Step, base: DurationBase, tieToNext = false): Event {
 
 const FIRST: EventRef = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
 
-function melody(measures: number, events: Event[]): Score {
+function melody(
+  measures: number,
+  events: Event[],
+  instrument: Instrument = 'recorder',
+): Score {
   const score = newScore({
     id: 'test',
     title: 'Test',
-    instrument: 'recorder',
+    instrument,
     key: { fifths: 0, mode: 'major' },
     time: { beats: 4, beatType: 4 },
     measures,
@@ -1521,25 +1526,37 @@ test('sf, sfz, fz, and rfz strike their note as hard as fortissimo, or a step ha
   ])
 })
 
-test('a note in parentheses is not struck, nor what it is tied to, and one that a struck note is tied to sounds on', () => {
+test('a piano’s note in parentheses is not struck, nor what it is tied to, and one that a struck note is tied to sounds on, while a guitar’s and a recorder’s sound as any other', () => {
   const quiet = (event: Event): Event => ({
     ...event,
     notes: event.notes.map((one) => ({ ...one, inParentheses: true })),
   })
   const [c, d] = [note('C', 'quarter'), note('D', 'quarter')]
-  const score = melody(2, [
-    { ...c, notes: [...c.notes, ...quiet(note('G', 'quarter')).notes] },
-    quiet(note('E', 'half', true)),
-    note('E', 'quarter'),
-    note('F', 'half', true),
-    quiet(note('F', 'quarter')),
-    d,
-  ])
-  assert.deepEqual(heard(performScore(score)), [
+  const heardOn = (instrument: Instrument) => {
+    const events = [
+      { ...c, notes: [...c.notes, ...quiet(note('G', 'quarter')).notes] },
+      quiet(note('E', 'half', true)),
+      note('E', 'quarter'),
+      note('F', 'half', true),
+      quiet(note('F', 'quarter')),
+      d,
+    ]
+    return heard(performScore(melody(2, events, instrument)))
+  }
+  assert.deepEqual(heardOn('piano'), [
     [60, 0, 0.5],
     [65, 2, 1.5],
     [62, 3.5, 0.5],
   ])
+  for (const instrument of ['guitar', 'recorder'] as const) {
+    assert.deepEqual(heardOn(instrument), [
+      [60, 0, 0.5],
+      [67, 0, 0.5],
+      [64, 0.5, 1.5],
+      [65, 2, 1.5],
+      [62, 3.5, 0.5],
+    ])
+  }
 })
 
 test('a note brought out of its chord is struck a step of dynamic harder than the others, whatever says how loud they are', () => {

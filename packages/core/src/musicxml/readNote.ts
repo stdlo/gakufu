@@ -375,7 +375,13 @@ function readPitchedNote(
   if (ties.some((tie) => tie.attributes['type'] === 'start')) {
     note.tieToNext = true
   }
-  if (isInParentheses(element)) note.inParentheses = true
+  if (isInParentheses(element)) {
+    note.inParentheses = true
+    const isTiedFrom = ties.some((tie) => tie.attributes['type'] === 'stop')
+    if (instrument === 'piano' && !isTiedFrom) {
+      reporter.changed('Notes in parentheses, now silent', reader.index)
+    }
+  }
   const { string, fret } = readNeckPosition(element)
   if (instrument === 'guitar') {
     if (string !== undefined) note.string = string

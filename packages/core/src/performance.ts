@@ -391,8 +391,8 @@ function graceNotes(
 // joined into it, the small notes before a note ahead of it, and in place
 // of a note with an ornament, a tremolo, or a glissando, or of a spread
 // chord, the notes that makes of it. With a guitar's neck, the notes a finger
-// goes on to along a string are joined too. A note in parentheses is held down
-// and not struck, so it is left out, with those it is tied to.
+// goes on to along a string are joined too. A piano's note in parentheses is
+// held down and not struck, so it is left out, with those it is tied to.
 function joinTied(
   events: Played[],
   instrument: Instrument,
@@ -449,7 +449,7 @@ function joinTied(
         note = { start, length: end - start, midi, instrument, source }
         if (slur) note.slur = slur
         if (written.broughtOut) note.isBroughtOut = true
-        if (written.inParentheses) silent.add(note)
+        if (written.inParentheses && instrument === 'piano') silent.add(note)
         const at = { first: played, firstPlace: place }
         strung.set(note, { note, ...at, last: played, lastPlace: place })
         if (hasFigure) figures.set(note, { played, place })
