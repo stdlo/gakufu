@@ -31,10 +31,13 @@
   --small-case: uppercase;
   --small-spacing: 0.08em;
   /* The heavy rule. */
-  --label-rule: 2px solid var(--ink);
+  --label-rule: 2px;
   /* The round label: any of the colours, darkened on a pale ground until the
      small print on it reads. */
   --label-ground: color-mix(in srgb, var(--accent) 78%, black);
+  --sticker-most: 172px;
+  /* How large its print is, as a share of its width. */
+  --label-print: 0.0525;
   /* The mark a printer lines the colours up by: a cross through a circle. */
   --label-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'%3E%3Cpath fill='none' stroke='%23000' stroke-width='.8' d='M10.5 0v21M0 10.5h21M16 10.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E");
 }
@@ -95,7 +98,7 @@
     font-size: var(--text-label);
     font-weight: 500;
     letter-spacing: var(--small-spacing);
-    text-transform: uppercase;
+    text-transform: var(--small-case);
   }
 
   /* A word on a key under the score grows with the browser's letters only
@@ -123,13 +126,13 @@
   /* The rule over the desk and under it is the edge of what stands next to
      it there. */
   [data-look='label'] .editor > :has(+ .work) {
-    border-bottom: var(--label-rule);
+    border-bottom: var(--label-rule) solid var(--ink);
   }
 
   [data-look='label'] .foot > .bar.under,
   [data-look='label'] .foot > :first-child:not(:empty),
   [data-look='label'] .foot > :first-child:empty + * {
-    border-top: var(--label-rule);
+    border-top: var(--label-rule) solid var(--ink);
   }
 
   /* The title in the top bar is set as on the page. */
@@ -223,7 +226,7 @@
      under it, and a groove of the record round it. */
   [data-look='label'] .sticker {
     color: var(--paper);
-    outline: 1px solid var(--edge);
+    outline: var(--line) solid var(--edge);
     outline-offset: 5px;
     /* The disc stands behind the print and in front of the page. */
     isolation: isolate;
@@ -261,12 +264,8 @@
   /* Where all of its print shows, the print is as large as the disc has
      room for. */
   @media (min-width: 1180px) {
-    [data-look='label'] .library > .sticker {
-      --sticker-most: 172px;
-    }
-
     [data-look='label'] .library > .sticker button {
-      font-size: max(0.6rem, var(--sticker) * 0.0525);
+      font-size: max(0.6rem, var(--sticker) * var(--label-print));
     }
 
     [data-look='label'] .library > .sticker svg {
@@ -276,10 +275,10 @@
 
   /* Its picture in Options. */
   .miniature[data-look='label'] .mini-bar {
-    border-bottom: var(--label-rule);
+    border-bottom: var(--label-rule) solid var(--ink);
   }
 
   .miniature[data-look='label'] .mini-foot {
-    border-top: var(--label-rule);
+    border-top: var(--label-rule) solid var(--ink);
   }
 }
