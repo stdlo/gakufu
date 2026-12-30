@@ -5,13 +5,10 @@ services:
       context: ../..
       dockerfile: services/place/Dockerfile
     image: gakufu-place
-    environment:
-      PLACE_NAME: My Gakufu place
-      # How many people it keeps scores for: 1 is you, on all your devices.
-      PLACE_MOST_KEYS: '1'
-      # The address people reach the place at, needed behind the proxy
-      # that takes HTTPS: every request is signed for it.
-      # PLACE_ADDRESS: https://place.example.org
+    # The address people reach the place at, needed behind the proxy that
+    # takes HTTPS: every request is signed for it.
+    # environment:
+    #   PLACE_ADDRESS: https://place.example.org
     ports:
       - '8718:8718'
     volumes:

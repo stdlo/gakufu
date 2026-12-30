@@ -6,13 +6,12 @@
 // each differ in the next.
 export const PROTOCOL = 1
 
-// `GET /v1/place`: what the app shows before a person takes a place as theirs.
+// `GET /v1/place`: what the app checks before it uses a place.
 export type Description = {
   protocol: number
   // The address the place takes itself to be at. Every signed request is
   // signed for it, so the app uses a place only at the address it states.
   address: string
-  name: string
 }
 
 // One line of `GET /v1/library?since=<n>`: a score that was written or
@@ -36,10 +35,21 @@ export type Changes = {
 // The most changes one answer lists. An answer of this many has more after it.
 export const MOST_CHANGES = 500
 
-// Why a place refused, of the reasons the app says in words of its own:
-// the request was signed at a time too far from the place's clock, the
-// place takes no key it does not know, or it has blocked this one.
-export type Reason = 'clock' | 'noNewKeys' | 'blocked'
+// Why a place refused, of the reasons the app says in words of its own.
+export const REASONS = [
+  // The request was signed at a time too far from the place's clock.
+  'clock',
+  // The place does not know the key, and no invite code came with it.
+  'noNewKeys',
+  // The place has blocked the key.
+  'blocked',
+  // No such invite code was made, or it has let someone in already.
+  'wrongInvite',
+  'usedInvite',
+  // Too many codes were tried in the last minute, by anyone.
+  'tooManyTries',
+] as const
+export type Reason = (typeof REASONS)[number]
 
 // What a refusal's body is: why, for a log, the version the place speaks,
 // and the revision the score is at when the write named another.

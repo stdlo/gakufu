@@ -1,5 +1,6 @@
 // What a place itself needs of the protocol: its words, and how a request
-// is signed and checked. Nothing here reads a score.
+// is signed and checked, and what an invite code is. Nothing here reads a
+// score.
 
 export {
   MOST_CHANGES,
@@ -10,6 +11,7 @@ export {
   type Reason,
   type Refused,
 } from './contract.ts'
+export { inviteHash, inviteOf, newInvite } from './invite.ts'
 export {
   authorization,
   conditionOf,

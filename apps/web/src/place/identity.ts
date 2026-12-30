@@ -4,8 +4,6 @@
 
 export type Kept = {
   address: string
-  // The place's own name for itself.
-  name: string
   // The public half of the signing key.
   key: string
   signing: CryptoKey
@@ -14,8 +12,9 @@ export type Kept = {
   // id of the store that number is of, once the place has been asked.
   since: number
   store: string | undefined
-  // Whether a passkey made on this device holds the secret.
-  hasPasskey: boolean
+  // Kept by an earlier Gakufu, where a passkey could stand for the words:
+  // the person may not have those yet.
+  hasPasskey?: boolean
 }
 
 const STORE = 'identity'

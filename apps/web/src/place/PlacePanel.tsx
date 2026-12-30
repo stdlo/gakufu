@@ -1,7 +1,10 @@
 import {
   AddressError,
-  describePlace,
+  checkInvite,
+  checkPlace,
   identityOf,
+  InviteError,
+  inviteOf,
   newSecret,
   OtherProtocol,
   PhraseError,
@@ -10,59 +13,33 @@ import {
   PlaceError,
   PlaceLies,
   secretOf,
-  WrapError,
 } from '@gakufu/place'
 import { useEffect, useState, type FormEvent } from 'react'
 import { onSynced, usePlace } from '../place.ts'
-import {
-  addPasskey,
-  holdsSecret,
-  PasskeyError,
-  secretByPasskey,
-} from './passkey.ts'
 import { loadKept, type Kept } from './identity.ts'
 import { wordsOf } from './standingWords.ts'
-import { isKnownAt, joinPlace, leavePlace, notePasskey } from './syncing.ts'
+import { isKnownAt, joinPlace, leavePlace, noteWords } from './syncing.ts'
 
-type Found = { address: string; name: string }
+// The place that is asked unless a person names another.
+const OWN_PLACE = 'https://place.gakufu.workers.dev'
 
-// Where choosing a place has come to. No place is used before a way back
-// to the secret exists and has worked once: a passkey that was read back,
-// or the words typed back in.
+// Where turning syncing on has come to. No place is used before the words
+// that bring the secret back were shown and some of them typed back, or all
+// of them typed in.
 type Step =
-  | { at: 'address' }
-  | { at: 'found'; place: Found }
+  | { at: 'code' }
+  | { at: 'words' }
   | {
       at: 'saving'
-      place: Found
+      address: string
       secret: Uint8Array<ArrayBuffer>
       words: string[]
+      // Which of the words are asked for.
+      asked: number[]
     }
-  | { at: 'back'; place: Found }
-
-// The secret, while the page that made it or was given it is open, so that
-// a passkey can be added without asking for it again.
-let inHand: Uint8Array<ArrayBuffer> | undefined
-
-// Whether a secret is this person's.
-async function isOf(
-  { key }: Kept,
-  secret: Uint8Array<ArrayBuffer>,
-): Promise<boolean> {
-  return (await identityOf(secret)).key === key
-}
-
-// The secret in hand, while it is this person's. Another tab may have left
-// the place since, and begun there as someone else.
-async function secretInHand(
-  person: Kept,
-): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  if (inHand && !(await isOf(person, inHand))) inHand = undefined
-  return inHand
-}
 
 // Whether this browser can sign for a place and stop asking one. One that
-// can't gets no further than its address, and says why.
+// can't gets no further, and says why.
 async function isAble(): Promise<boolean> {
   if (!('any' in AbortSignal)) return false
   return identityOf(newSecret()).then(
@@ -74,79 +51,58 @@ async function isAble(): Promise<boolean> {
 function whyNot(error: unknown): string {
   if (
     error instanceof AddressError ||
-    error instanceof PhraseError ||
-    error instanceof PasskeyError
+    error instanceof InviteError ||
+    error instanceof PhraseError
   ) {
     return error.message
   }
-  if (error instanceof WrapError) return 'That passkey is for other scores.'
   if (error instanceof OtherProtocol) {
     return wordsOf(error.isLater ? 'newer' : 'older')
   }
   if (error instanceof PlaceLies) return wordsOf('wrong')
   if (error instanceof PlaceError) {
-    if (error.status === undefined) return 'The place was not reached.'
-    // No room, for another passkey as for another score, is the place's
-    // answer and not a fault of its own: trying again later changes nothing.
-    if (error.status === 507) return wordsOf('full')
-    if (error.status >= 500) return 'The place is down. Try again later.'
-    return wordsOf(error.reason ?? 'refused')
+    const { status, reason } = error
+    if (status === undefined) {
+      return 'The server wasn’t reached. Check the network.'
+    }
+    if (status >= 500) return 'The server is down. Try again later.'
+    // A place from before there were invite codes knows of none.
+    if (status === 404) return wordsOf('older')
+    return wordsOf(reason ?? 'refused')
   }
   // Nothing foreseen: what it was is in the browser's log, and its name here.
   console.error(error)
   return `It failed: ${error instanceof Error ? error.name : 'no reason given'}.`
 }
 
-function typedIn(event: FormEvent<HTMLFormElement>, name: string): string {
+// What was typed in each field of that name, in order.
+function typedIn(event: FormEvent<HTMLFormElement>, name: string): string[] {
   event.preventDefault()
-  return String(new FormData(event.currentTarget).get(name) ?? '')
+  return new FormData(event.currentTarget).getAll(name).map(String)
 }
 
-function Words(props: { words: string[] }) {
-  return (
-    <ol className="words-to-save">
-      {props.words.map((word, index) => (
-        <li key={index}>{word}</li>
-      ))}
-    </ol>
-  )
+// Three of the words' numbers, one from each third, picked anew each time.
+function threeOf(words: string[]): number[] {
+  const third = words.length / 3
+  return [0, 1, 2].map((nth) => Math.floor((nth + Math.random()) * third))
+}
+
+// How a field for a code or a word is typed in: as it is, with nothing
+// corrected or remembered.
+const PLAIN = {
+  autoCapitalize: 'off',
+  autoComplete: 'off',
+  spellCheck: false,
+  required: true,
 }
 
 function WordsField(props: { label: string }) {
   return (
-    <label>
-      {props.label}
-      <textarea
-        name="words"
-        rows={3}
-        autoCapitalize="off"
-        autoComplete="off"
-        spellCheck={false}
-        required
-      />
+    <label className="field">
+      <span>{props.label}</span>
+      <textarea name="words" rows={3} {...PLAIN} />
     </label>
   )
-}
-
-// A place by its own name, once that is known, and its host.
-function Naming(props: { place: Found }) {
-  const { name, address } = props.place
-  return (
-    <p className="detail">
-      {name !== '' && <span className="typed">{name}</span>}
-      {name !== '' && ' · '}
-      {new URL(address).host}
-    </p>
-  )
-}
-
-// Whether a passkey is offered: where the browser's can hold the secret.
-function usePasskeys(): boolean {
-  const [hasPasskeys, setHasPasskeys] = useState(false)
-  useEffect(() => {
-    void holdsSecret().then(setHasPasskeys, () => undefined)
-  }, [])
-  return hasPasskeys
 }
 
 // The work of a press, one at a time, with why it was not done said under
@@ -170,16 +126,23 @@ function useWork() {
       {problem}
     </p>
   )
-  return { run, isBusy, refusal }
+  return { run, isBusy, refusal, forget: () => setProblem(undefined) }
 }
 
-async function join(
-  place: Found,
-  secret: Uint8Array<ArrayBuffer>,
-  hasPasskey: boolean,
-): Promise<void> {
-  await joinPlace(place, secret, hasPasskey)
-  inHand = secret
+// The address that was typed, once a place answers there.
+async function placeAt(typed: string): Promise<string> {
+  const address = placeAddress(typed)
+  try {
+    await checkPlace(address)
+  } catch (error) {
+    const isNoPlace =
+      error instanceof PlaceError &&
+      error.status !== undefined &&
+      error.status < 500
+    if (isNoPlace) throw new AddressError('No sync server answers there.')
+    throw error
+  }
+  return address
 }
 
 function Choosing() {
@@ -187,162 +150,144 @@ function Choosing() {
   useEffect(() => {
     void isAble().then((able) => setTooOld(!able))
   }, [])
-  const [step, setStep] = useState<Step>({ at: 'address' })
-  const { run, isBusy, refusal } = useWork()
-  const hasPasskeys = usePasskeys()
+  const [step, setStep] = useState<Step>({ at: 'code' })
+  const [server, setServer] = useState(OWN_PLACE)
+  const [code, setCode] = useState('')
+  const { run, isBusy, refusal, forget } = useWork()
+
+  function goTo(next: Step) {
+    forget()
+    setStep(next)
+  }
 
   if (isTooOld) {
-    return <p className="problem">This browser is too old for a place.</p>
+    return <p className="problem">This browser is too old. Update it.</p>
   }
 
-  if (step.at === 'address') {
-    return (
-      <form
-        onSubmit={(event) => {
-          const typed = typedIn(event, 'address')
-          void run(async () => {
-            const address = placeAddress(typed)
-            const { name } = await describePlace(address).catch(
-              (error: unknown) => {
-                if (error instanceof PlaceError && error.status !== undefined) {
-                  throw new AddressError('No place answers there.')
-                }
-                throw error
-              },
-            )
-            setStep({ at: 'found', place: { address, name } })
-          })
-        }}
-      >
-        <label>
-          Address
-          <input
-            name="address"
-            inputMode="url"
-            autoCapitalize="off"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="place.example.org"
-            required
-          />
-        </label>
-        <button className="primary" disabled={isBusy}>
-          Find it
-        </button>
-        {refusal}
-      </form>
-    )
-  }
-
-  const { place } = step
-  const toFound = () => setStep({ at: 'found', place })
-  if (step.at === 'found') {
+  if (step.at === 'saving') {
+    const { address, secret, words, asked } = step
     return (
       <>
-        <Naming place={place} />
-        <div className="actions">
-          <button
-            className="primary"
-            onClick={() =>
-              run(async () => {
-                const secret = newSecret()
-                const words = await phraseOf(secret)
-                setStep({ at: 'saving', place, secret, words })
-              })
-            }
-          >
-            Keep my scores here
+        <p>Write these down. Nothing else brings your scores back.</p>
+        <ol className="words-to-save">
+          {words.map((word, index) => (
+            <li key={index}>{word}</li>
+          ))}
+        </ol>
+        <form
+          className="form"
+          onSubmit={(event) => {
+            const typed = typedIn(event, 'word')
+            void run(async () => {
+              const isShown = asked.every(
+                (index, nth) =>
+                  typed[nth]?.trim().toLowerCase() === words[index],
+              )
+              if (!isShown) throw new PhraseError('Not the words shown.')
+              await joinPlace(address, secret, inviteOf(code))
+            })
+          }}
+        >
+          <div className="fields words-asked">
+            {asked.map((index) => (
+              <label key={index} className="field">
+                <span>Word {index + 1}</span>
+                <input name="word" {...PLAIN} />
+              </label>
+            ))}
+          </div>
+          <button className="primary" disabled={isBusy}>
+            Start syncing
           </button>
-          <button onClick={() => setStep({ at: 'back', place })}>
-            Get my scores back
-          </button>
-          <button onClick={() => setStep({ at: 'address' })}>Back</button>
-        </div>
+        </form>
+        <button onClick={() => goTo({ at: 'code' })}>Back</button>
         {refusal}
       </>
     )
   }
 
-  if (step.at === 'saving') {
-    const { secret, words } = step
+  // Where another place than the owner's is named, out of the way.
+  const otherServer = (
+    <details>
+      <summary>Another server</summary>
+      <label className="field">
+        <span>Address</span>
+        <input
+          inputMode="url"
+          autoCapitalize="off"
+          autoComplete="off"
+          spellCheck={false}
+          value={server}
+          onChange={(event) => setServer(event.target.value)}
+        />
+      </label>
+    </details>
+  )
+
+  if (step.at === 'words') {
     return (
       <>
-        <p>Write these down. Without them your scores can’t be opened.</p>
-        <Words words={words} />
-        {hasPasskeys && (
-          <button
-            disabled={isBusy}
-            onClick={() =>
-              run(async () => {
-                const identity = await identityOf(secret)
-                await addPasskey(place.address, identity, secret)
-                await join(place, secret, true)
-              })
-            }
-          >
-            Add a passkey
-          </button>
-        )}
         <form
+          className="form"
           onSubmit={(event) => {
-            const typed = typedIn(event, 'words')
+            const [typed = ''] = typedIn(event, 'words')
             void run(async () => {
-              const back = await secretOf(typed)
-              if (back.join() !== secret.join()) {
-                throw new PhraseError('Not the words shown.')
+              const secret = await secretOf(typed)
+              const address = await placeAt(server)
+              // Words that are not this person's, or another place's, would
+              // start an empty library here, which reads as the scores gone.
+              if (!(await isKnownAt(address, secret))) {
+                throw new PhraseError('Nothing is synced with those words.')
               }
-              await join(place, secret, false)
+              await joinPlace(address, secret)
             })
           }}
         >
-          <WordsField label="The words, typed back" />
+          <WordsField label="The 24 words" />
           <button className="primary" disabled={isBusy}>
-            Start keeping
+            Start syncing
           </button>
+          {refusal}
         </form>
-        <button onClick={toFound}>Back</button>
-        {refusal}
+        <button onClick={() => goTo({ at: 'code' })}>Back</button>
+        {otherServer}
       </>
     )
   }
 
   return (
     <>
-      <Naming place={place} />
-      {hasPasskeys && (
-        <button
-          disabled={isBusy}
-          onClick={() =>
-            run(async () => {
-              const secret = await secretByPasskey(place.address)
-              await join(place, secret, true)
-            })
-          }
-        >
-          Use a passkey
-        </button>
-      )}
       <form
+        className="form"
         onSubmit={(event) => {
-          const typed = typedIn(event, 'words')
+          event.preventDefault()
           void run(async () => {
-            const secret = await secretOf(typed)
-            // Words that are not this person's, or another place's, would
-            // start an empty library here, which reads as the scores gone.
-            if (!(await isKnownAt(place.address, secret))) {
-              throw new PhraseError('This place has nothing for those words.')
-            }
-            await join(place, secret, false)
+            const invite = inviteOf(code)
+            const address = await placeAt(server)
+            await checkInvite(address, invite)
+            const secret = newSecret()
+            const words = await phraseOf(secret)
+            const asked = threeOf(words)
+            setStep({ at: 'saving', address, secret, words, asked })
           })
         }}
       >
-        <WordsField label="The 24 words" />
+        <label className="field">
+          <span>Invite code</span>
+          <input
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            {...PLAIN}
+          />
+        </label>
         <button className="primary" disabled={isBusy}>
-          Get my scores back
+          Next
         </button>
+        {refusal}
       </form>
-      <button onClick={toFound}>Back</button>
-      {refusal}
+      <p>Synced on another device already?</p>
+      <button onClick={() => goTo({ at: 'words' })}>Type the words</button>
+      {otherServer}
     </>
   )
 }
@@ -359,129 +304,61 @@ function useKept(): Kept | undefined {
   return kept
 }
 
-function Chosen(props: { address: string; standing: string | undefined }) {
+// Asks a person whose way back was a passkey for their words, while
+// syncing goes on.
+function WordsCheck(props: { kept: Kept }) {
+  const { kept } = props
+  const { run, isBusy, refusal } = useWork()
+  return (
+    <form
+      className="form"
+      onSubmit={(event) => {
+        const [typed = ''] = typedIn(event, 'words')
+        void run(async () => {
+          const { key } = await identityOf(await secretOf(typed))
+          if (key !== kept.key) {
+            throw new PhraseError('Those words are for other scores.')
+          }
+          await noteWords(kept.address)
+        })
+      }}
+    >
+      <p>Passkeys are gone. Only your words bring your scores back.</p>
+      <WordsField label="Your 24 words" />
+      <button className="primary" disabled={isBusy}>
+        Check them
+      </button>
+      {refusal}
+      <p>Lost them? Stop syncing, then start again with a new code.</p>
+    </form>
+  )
+}
+
+function Chosen(props: { address: string }) {
+  const { standing, says } = usePlace()
   const kept = useKept()
   const { run, isBusy, refusal } = useWork()
-  const hasPasskeys = usePasskeys()
-  // Whether the words are asked for, to add a passkey with.
-  const [isAsking, setAsking] = useState(false)
-  // The words that were asked for, and the key of whose they are.
-  const [shown, setShown] = useState<{ key: string; words: string[] }>()
-  const [note, setNote] = useState<string>()
-  // The place is named, and can be left, before its keys are read.
-  const place = kept ?? { address: props.address, name: '' }
-
-  // The secret, checked to be this person's: a passkey or the words of
-  // another person's scores would wrap or show the wrong one.
-  async function own(
-    person: Kept,
-    secret: Uint8Array<ArrayBuffer>,
-  ): Promise<Uint8Array<ArrayBuffer>> {
-    if (!(await isOf(person, secret))) throw new WrapError()
-    return secret
-  }
-
-  async function add(
-    person: Kept,
-    secret: Uint8Array<ArrayBuffer>,
-  ): Promise<void> {
-    await addPasskey(person.address, person, await own(person, secret))
-    await notePasskey(person.address)
-    setAsking(false)
-    setNote('Passkey added.')
-  }
-
-  // The secret from the passkey made on this device. When that passkey
-  // gives nothing, as one deleted from the keychain, the words are asked
-  // for instead.
-  async function addByPasskey(person: Kept): Promise<void> {
-    try {
-      await add(person, await secretByPasskey(person.address))
-    } catch (error) {
-      if (error instanceof PasskeyError) setAsking(true)
-      throw error
-    }
-  }
-
   return (
     <>
-      <Naming place={place} />
-      {props.standing && <p role="status">{props.standing}</p>}
-      <div className="actions">
-        {kept && hasPasskeys && (
-          <button
-            disabled={isBusy}
-            onClick={() =>
-              run(async () => {
-                setNote(undefined)
-                const secret = await secretInHand(kept)
-                if (secret) return add(kept, secret)
-                if (kept.hasPasskey) return addByPasskey(kept)
-                setAsking(true)
-              })
-            }
-          >
-            Add a passkey
-          </button>
-        )}
-        {kept?.hasPasskey && (
-          <button
-            disabled={isBusy}
-            onClick={() =>
-              run(async () => {
-                const secret =
-                  (await secretInHand(kept)) ??
-                  (await own(kept, await secretByPasskey(kept.address)))
-                setShown({ key: kept.key, words: await phraseOf(secret) })
-              })
-            }
-          >
-            Show the words
-          </button>
-        )}
-        <button
-          disabled={isBusy}
-          onClick={() =>
-            run(async () => {
-              inHand = undefined
-              await leavePlace()
-            })
-          }
-        >
-          Leave the place
-        </button>
-      </div>
-      {kept && isAsking && (
-        <form
-          onSubmit={(event) => {
-            const typed = typedIn(event, 'words')
-            void run(async () => add(kept, await secretOf(typed)))
-          }}
-        >
-          <WordsField label="The 24 words" />
-          <button className="primary" disabled={isBusy}>
-            Add the passkey
-          </button>
-        </form>
+      {props.address !== OWN_PLACE && (
+        <p className="detail typed">{new URL(props.address).host}</p>
       )}
-      {shown && shown.key === kept?.key && <Words words={shown.words} />}
-      {note && <p role="status">{note}</p>}
+      <p role="status">{standing === 'noWords' ? wordsOf('kept') : says}</p>
+      {kept?.hasPasskey && <WordsCheck kept={kept} />}
+      <button disabled={isBusy} onClick={() => run(leavePlace)}>
+        Stop syncing
+      </button>
       {refusal}
     </>
   )
 }
 
-// Choosing a place and making the secret, or for a place in use where it
-// stands and the ways back to the secret.
+// Turning syncing on, or once it is on, how it stands and stopping it.
 export function PlacePanel() {
-  const place = usePlace()
+  const { address } = usePlace()
   // Web Crypto is there only on HTTPS, or on this computer itself.
   if (!window.isSecureContext) {
-    return <p className="problem">A place needs Gakufu over HTTPS.</p>
+    return <p className="problem">Syncing needs Gakufu over HTTPS.</p>
   }
-  return place.address ? (
-    <Chosen address={place.address} standing={place.says} />
-  ) : (
-    <Choosing />
-  )
+  return address === undefined ? <Choosing /> : <Chosen address={address} />
 }

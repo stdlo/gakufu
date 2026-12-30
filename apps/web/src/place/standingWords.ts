@@ -1,24 +1,28 @@
-// Where syncing with a place stands, in words.
+// Where syncing stands, in words: what is wrong, and what to do.
 
 import { WAITING, type Standing } from '../place.ts'
 
 const STANDING_WORDS: Record<Standing, string> = {
-  asking: 'Asking the place.',
-  kept: 'Kept at the place.',
-  behind: 'A change waits for the open score.',
+  asking: 'Syncing.',
+  kept: 'Synced.',
+  behind: 'Not synced yet. A change waits for the open score.',
   waiting: WAITING,
-  down: 'The place is down. Trying again.',
-  copied: 'A second copy made.',
-  full: 'The place is full.',
-  tooLarge: 'A score is too large for the place.',
-  clock: 'Check this device’s clock.',
-  noNewKeys: 'The place takes no one new.',
-  blocked: 'The place has blocked you.',
-  refused: 'The place refused.',
-  wrong: 'The place gave a wrong answer.',
-  newer: 'Reload for a newer Gakufu.',
-  older: 'The place is too old for this Gakufu.',
-  failed: 'Asking the place failed. Reload the page.',
+  down: 'Not synced yet. The server is down. Trying again.',
+  copied: 'Changed on two devices. Both are kept: delete one.',
+  full: 'Not synced. Your room is full: delete some scores.',
+  tooLarge: 'Not synced. A score is too large: split it in two.',
+  clock: 'Not synced. Set this device’s clock.',
+  noNewKeys: 'The server doesn’t know you. Start again with a new code.',
+  blocked: 'The server has blocked you. Ask who runs it.',
+  wrongInvite: 'No such code. Check each letter.',
+  usedInvite: 'This code was used. Ask for a new one.',
+  tooManyTries: 'Too many codes were tried. Wait a minute.',
+  refused: 'The server refused. Ask who runs it.',
+  wrong: 'The server gave a wrong answer. Ask who runs it.',
+  newer: 'Not synced. Reload for a newer Gakufu.',
+  older: 'The server is too old for this Gakufu. Ask who runs it.',
+  noWords: 'Passkeys are gone. Options, “Syncing”: check your words.',
+  failed: 'Syncing failed. Reload the page.',
 }
 
 export function wordsOf(standing: Standing): string {
@@ -30,5 +34,5 @@ export function wordsOf(standing: Standing): string {
 export function wrongFor(title: string | undefined): string {
   return title === undefined
     ? wordsOf('wrong')
-    : `The place gave a wrong answer for “${title}”.`
+    : `Not synced: “${title}”. The server gave a wrong answer.`
 }
