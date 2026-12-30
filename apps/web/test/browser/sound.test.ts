@@ -320,6 +320,15 @@ test("a soundfont that is removed leaves its name on the part, which plays in th
     .waitFor()
   const listed = page.getByRole('button', { name: 'Test tones, 0.0 MB' })
   assert.equal(await listed.count(), 0)
+  await page.getByRole('button', { name: 'Hear Pluck' }).click()
+  await page
+    .getByRole('dialog', { name: 'This score' })
+    .getByRole('status')
+    .getByText('An imported sound isn’t here. The app’s own plays.')
+    .waitFor()
+  // The app's own piano is made and not recorded.
+  await page.waitForFunction(() => (window.started?.made ?? 0) > 0)
+  assert.equal(await page.evaluate(() => window.started?.recorded), 0)
   await page.getByRole('button', { name: 'Close' }).click()
   const play = page.getByRole('button', { name: 'Play', exact: true })
   await play.click()

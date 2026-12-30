@@ -11,8 +11,10 @@ import {
   type Wanted,
 } from '@gakufu/playback/imported'
 import {
+  layersOfSound,
   openSoundfont,
   SoundfontError,
+  type Range,
   type Soundfont,
 } from '@gakufu/soundfont'
 import { deleteSoundfont, loadSoundfont, saveSoundfont } from './db.ts'
@@ -88,20 +90,35 @@ function bySound(notes: Sounded[]): Imported[] {
   return [...sounds.values()]
 }
 
+// The lowest key of a sound and the highest, or nothing when it is not here.
+export async function keysOf(sound: ImportedSound): Promise<Range | undefined> {
+  const font = await openKept(sound.font)
+  const keys = font && layersOfSound(font, sound)?.map((layer) => layer.keys)
+  if (!keys || keys.length === 0) return undefined
+  return {
+    from: Math.min(...keys.map(({ from }) => from)),
+    to: Math.max(...keys.map(({ to }) => to)),
+  }
+}
+
+// Why notes can't be played in their sounds. The app's own plays in place of
+// one that is not here.
+export type Refusal = { why: string; isMissing?: true }
+
 // Reads what these notes are played from, and says why where some can't be.
-export async function bring(notes: Sounded[]): Promise<string | undefined> {
+export async function bring(notes: Sounded[]): Promise<Refusal | undefined> {
   const wanted: Wanted[] = []
-  let refusal: string | undefined
+  let refusal: Refusal | undefined
   for (const { sound, notes: played } of bySound(notes)) {
     const font = await openKept(sound.font)
     if (font) wanted.push({ sound, font, notes: played })
-    else refusal = MISSING
+    else refusal = { why: MISSING, isMissing: true }
   }
   try {
     await bringLayers(wanted)
   } catch (error) {
     if (!(error instanceof SoundfontError)) throw error
-    refusal = error.message
+    refusal = { why: error.message }
   }
   return refusal
 }

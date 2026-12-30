@@ -30,6 +30,7 @@ import {
   SoundOff,
   type Sounded,
 } from '@gakufu/playback'
+import type { Range } from '@gakufu/soundfont'
 import { SoundfontError } from '@gakufu/soundfont/error'
 import { useSyncExternalStore } from 'react'
 import { refuse, selected, type Selection } from './editor.ts'
@@ -37,7 +38,9 @@ import { timeOf } from './hands.ts'
 import { loadSoundfonts, NotFetched } from './lazy.ts'
 import { instrumentOf, notLoadedNotice } from './sounds.ts'
 import { getEditor, isHeld, update } from './store.ts'
+import { phraseOf } from './phrases.ts'
 import type { Told } from './pointer.ts'
+import type { Refusal } from './soundfonts.ts'
 
 const player = new Player()
 // Chords heard from the panel, which don't stop the score.
@@ -73,23 +76,28 @@ async function sounding(make: () => Promise<void>): Promise<void> {
   }
 }
 
+// Why a soundfont can't be read. Any other error is a fault of ours.
+function refusalOf(error: unknown): Refusal {
+  if (error instanceof SoundfontError || error instanceof NotFetched) {
+    return { why: error.message }
+  }
+  throw error
+}
+
 // Reads what notes in imported sounds are played from, and says why where some
 // can't be.
-async function bringImported(notes: Sounded[]): Promise<string | undefined> {
+async function bringImported(notes: Sounded[]): Promise<Refusal | undefined> {
   try {
     const { bring } = await loadSoundfonts()
     return await bring(notes)
   } catch (error) {
-    if (error instanceof SoundfontError || error instanceof NotFetched) {
-      return error.message
-    }
-    throw error
+    return refusalOf(error)
   }
 }
 
 // Brings what these notes are played from, and says why where some can't be:
 // those then play in the app's own sound.
-async function bringSounds(notes: Sounded[]): Promise<string | undefined> {
+async function bringSounds(notes: Sounded[]): Promise<Refusal | undefined> {
   const sounds = notes.map(({ instrument, sound = instrument }) => sound)
   const unfetched = await fetchSounds(
     sounds.filter((sound): sound is Sound => !isImported(sound)),
@@ -97,7 +105,7 @@ async function bringSounds(notes: Sounded[]): Promise<string | undefined> {
   const refusal = sounds.some(isImported)
     ? await bringImported(notes)
     : undefined
-  return unfetched.length > 0 ? notLoadedNotice(unfetched) : refusal
+  return unfetched.length > 0 ? { why: notLoadedNotice(unfetched) } : refusal
 }
 
 // The playing of the score that is waiting for its sounds' recordings.
@@ -118,7 +126,7 @@ function playScore(notes: Sounded[], from?: number): Promise<void> {
     if (waiting !== mine) return
     waiting = undefined
     await player.play(from)
-    if (refusal) update((editor) => refuse(editor, refusal))
+    if (refusal) update((editor) => refuse(editor, refusal.why))
   }).finally(() => {
     if (waiting === mine) waiting = undefined
   })
@@ -324,64 +332,51 @@ export function soundKey(note: Pitch, timbre: Timbre): void {
   playOnce(key, [note], timbre)
 }
 
-type PhraseNote = Pick<PerformedNote, 'start' | 'length' | 'midi' | 'slur'>
-
-// A few notes that show each instrument's sounds off: for a piano a broken
-// chord and then the chord, for a guitar its open strings one after
-// another and left to ring, and for a recorder a run of notes, two of
-// them slurred, and one held.
-const PHRASES: Record<Instrument, PhraseNote[]> = {
-  piano: [
-    { start: 0, length: 0.25, midi: 60 },
-    { start: 0.25, length: 0.25, midi: 64 },
-    { start: 0.5, length: 0.25, midi: 67 },
-    { start: 0.75, length: 0.25, midi: 72 },
-    ...[48, 60, 64, 67].map((midi) => ({ start: 1, length: 1.5, midi })),
-  ],
-  guitar: [40, 45, 50, 55, 59, 64].map((midi, string) => ({
-    start: string * 0.2,
-    length: 2.6 - string * 0.2,
-    midi,
-  })),
-  recorder: [
-    { start: 0, length: 0.25, midi: 72 },
-    { start: 0.25, length: 0.25, midi: 74 },
-    {
-      start: 0.5,
-      length: 0.25,
-      midi: 76,
-      slur: { fromBefore: false, toNext: true },
-    },
-    {
-      start: 0.75,
-      length: 0.25,
-      midi: 77,
-      slur: { fromBefore: true, toNext: false },
-    },
-    { start: 1, length: 1.5, midi: 79 },
-  ],
-}
-
 // The last choosing or hearing of a sound in the open score. What came of
 // one before it is no longer of interest once its recordings come or fail.
 let asked: object | undefined
 
-// Brings what notes are played from, and says whether it is here and still
-// wanted. Where it can't be brought, the status line says why.
-async function broughtFor(notes: Sounded[]): Promise<boolean> {
+// Brings what the notes of a phrase are played from, and gives the notes once
+// they can be heard, while they are still wanted. Where they can't be, the
+// status line says why, and so it does where the app's own sound stands in.
+async function broughtFor<T extends Sounded>(
+  phrase: Promise<T[]>,
+): Promise<T[] | undefined> {
   const mine = {}
   asked = mine
+  const notes = await phrase
   const refusal = await bringSounds(notes)
-  if (asked !== mine) return false
-  if (refusal) update((editor) => refuse(editor, refusal))
-  return !refusal
+  if (asked !== mine) return undefined
+  if (refusal) update((editor) => refuse(editor, refusal.why))
+  return refusal && !refusal.isMissing ? undefined : notes
+}
+
+// The keys of an imported sound, or nothing where they can't be told. Bringing
+// the sound says why.
+async function keysOfImported(
+  sound: ImportedSound,
+): Promise<Range | undefined> {
+  try {
+    const { keysOf } = await loadSoundfonts()
+    return await keysOf(sound)
+  } catch (error) {
+    refusalOf(error)
+    return undefined
+  }
 }
 
 // The phrase that shows a sound off: that of the instrument its recordings
-// are of, or for an imported one, which can be of anything, of its part's.
-function phraseIn({ sound, instrument }: Timbre) {
-  const own = isImported(sound) ? instrument : instrumentOf(sound)
-  return PHRASES[own].map((note) => ({ ...note, instrument: own, sound }))
+// are of, or for an imported one, which can be of anything, of its part's, on
+// the keys the sound has.
+async function phraseIn({ sound, instrument }: Timbre) {
+  const isOwn = !isImported(sound)
+  const own = isOwn ? instrumentOf(sound) : instrument
+  const keys = isOwn ? undefined : await keysOfImported(sound)
+  return phraseOf(own, keys).map((note) => ({
+    ...note,
+    instrument: own,
+    sound,
+  }))
 }
 
 // Fetches what the sound that was just chosen for a part is played from.
@@ -398,7 +393,7 @@ export function hearSound(timbre: Timbre): Promise<void> {
   update((editor) => editor)
   return sounding(async () => {
     expectSound()
-    const phrase = phraseIn(timbre)
-    if (await broughtFor(phrase)) await playAlone(auditions, phrase)
+    const phrase = await broughtFor(phraseIn(timbre))
+    if (phrase) await playAlone(auditions, phrase)
   })
 }
