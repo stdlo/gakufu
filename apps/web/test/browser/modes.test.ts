@@ -1331,12 +1331,6 @@ test("a score's menu in the library changes its instrument, and takes the change
   const undone = await savedScore(page, 'Study in A minor')
   assert.deepEqual(undone.parts[0], guitarStudy().parts[0])
 
-  const ode = page.getByRole('listitem').filter({ hasText: 'Ode to Joy' })
-  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
-  await ode.getByRole('alert').getByText('The lower staff is in use').waitFor()
-
   // Escape closes the menu and gives the keyboard back to its button.
   const more = page.getByRole('button', { name: 'More for Ode to Joy' })
   await more.click()

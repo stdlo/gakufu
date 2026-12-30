@@ -58,8 +58,8 @@ function firstRead(score: Score | undefined) {
 // A score an instrument change gave, which a test expects not refused.
 function changed(score: Score, instrument: Instrument): Score {
   const result = setInstrument(score, 0, instrument)
-  assert.equal(typeof result, 'object')
-  return typeof result === 'object' ? result : score
+  assert.ok(result)
+  return result
 }
 
 test('a piano tune becomes a recorder part that reads the same and sounds an octave up', () => {
@@ -120,16 +120,13 @@ test('a part an import left under a plain treble clef becomes a piano part unmov
 })
 
 test('a piano part with anything written on its lower staff keeps both staves', () => {
-  assert.equal(
-    setInstrument(odeToJoy(), 0, 'recorder'),
-    'lower staff is in use',
-  )
+  assert.equal(setInstrument(odeToJoy(), 0, 'recorder'), undefined)
   const marked = setDynamic(
     tune('piano', 4),
     { part: 0, staff: 1, measure: 0, voice: 0, event: 0 },
     'p',
   )
-  assert.equal(setInstrument(marked, 0, 'guitar'), 'lower staff is in use')
+  assert.equal(setInstrument(marked, 0, 'guitar'), undefined)
 })
 
 test('a piano part with music on its lower staff alone is changed by that staff', () => {
@@ -151,7 +148,7 @@ test('a piano part with music on its lower staff alone is changed by that staff'
       },
     ],
   ).score
-  assert.equal(setInstrument(low, 0, 'guitar'), 'bass clef')
+  assert.equal(setInstrument(low, 0, 'guitar'), undefined)
   const treble = setClef(low, leftHand, 'treble')
   const guitar = changed(treble, 'guitar')
   assert.deepEqual(firstRead(guitar), ['treble8vb', 'G2'])
@@ -161,9 +158,9 @@ test('a piano part with music on its lower staff alone is changed by that staff'
 test('a part that changes clef inside a measure keeps to the rules of one that changes at a barline', () => {
   const first = { part: 0, staff: 0, measure: 0 }
   const toBass = setClef(tune('piano', 4), first, 'bass', 6720)
-  assert.equal(setInstrument(toBass, 0, 'guitar'), 'bass clef')
+  assert.equal(setInstrument(toBass, 0, 'guitar'), undefined)
   const toOctave = setClef(tune('piano', 4), first, 'treble8vb', 6720)
-  assert.equal(setInstrument(toOctave, 0, 'guitar'), 'clef changes')
+  assert.equal(setInstrument(toOctave, 0, 'guitar'), undefined)
   assert.equal(
     setRecorderSize(setClef(recorderTune(), first, 'treble', 6720), 0, 'alto'),
     undefined,
@@ -176,12 +173,12 @@ test('a part in the bass clef does not become a recorder or guitar part', () => 
     { part: 0, staff: 0, measure: 0 },
     'bass',
   )
-  assert.equal(setInstrument(low, 0, 'recorder'), 'bass clef')
-  assert.equal(setInstrument(low, 0, 'guitar'), 'bass clef')
+  assert.equal(setInstrument(low, 0, 'recorder'), undefined)
+  assert.equal(setInstrument(low, 0, 'guitar'), undefined)
 })
 
 test('a note that would fall below the lowest octave stops the change', () => {
-  assert.equal(setInstrument(tune('piano', 0), 0, 'guitar'), 'out of range')
+  assert.equal(setInstrument(tune('piano', 0), 0, 'guitar'), undefined)
 })
 
 test('a tied chord keeps its tie, and another part is left as it was', () => {
@@ -220,7 +217,7 @@ test('a part that changes clef along the way is not given another instrument', (
     { part: 0, staff: 0, measure: 1 },
     'treble',
   )
-  assert.equal(setInstrument(mixed, 0, 'guitar'), 'clef changes')
+  assert.equal(setInstrument(mixed, 0, 'guitar'), undefined)
 })
 
 test('the lower staff a piano part gains is as short as a pickup measure', () => {
@@ -300,8 +297,8 @@ test('a new fingering system moves no note, whatever the clef', () => {
 test("a piano's fingers go when the part becomes a recorder's or a guitar's, and a guitar's when it becomes a piano's", () => {
   const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
   const quarter = { base: 'quarter', dots: 0 } as const
-  const firstNote = (score: Score | string) => {
-    assert.ok(typeof score !== 'string')
+  const firstNote = (score: Score | undefined) => {
+    assert.ok(score)
     return score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]
       ?.notes[0]
   }
@@ -349,13 +346,13 @@ test('a fermata stays where it is when the instrument changes, and one on the lo
   const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
   const held = toggleFermata(tune('recorder', 5), [first])
   const piano = setInstrument(held, 0, 'piano')
-  assert.ok(typeof piano !== 'string')
+  assert.ok(piano)
   assert.equal(
     piano.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]?.fermata,
     true,
   )
   const lower = toggleFermata(piano, [{ ...first, staff: 1 }])
-  assert.equal(setInstrument(lower, 0, 'recorder'), 'lower staff is in use')
+  assert.equal(setInstrument(lower, 0, 'recorder'), undefined)
 })
 
 test("a part is played in its instrument's own sound until another is chosen", () => {

@@ -26,6 +26,7 @@ import {
 import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
+import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
@@ -59,6 +60,7 @@ export function Library(props: {
   // What Help holds, once it is fetched.
   const [HelpEntries, setHelpEntries] =
     useState<ComponentType<HelpEntriesProps>>()
+  const partAsScore = usePartAsScore()
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
   // A score that was to be printed and never opened is not printed the
@@ -331,6 +333,7 @@ export function Library(props: {
       >
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
       </Popover>
+      <PartAsScore asked={partAsScore.asked} onMade={open} />
       <Options {...refusing('options')} />
       <Help
         Entries={HelpEntries}
@@ -351,6 +354,13 @@ export function Library(props: {
               listed={listed}
               onChanged={() => listScores().then(setScores)}
               onRead={(stored) => listAgain(listed.id, stored)}
+              onTakePart={(score, instrument) =>
+                partAsScore.ask({
+                  score,
+                  part: 0,
+                  ...(instrument && { instrument }),
+                })
+              }
               onDeleted={async () => {
                 forgetProblem()
                 setJustDeleted((all) => [...all, listed.id])

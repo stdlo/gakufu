@@ -1,4 +1,9 @@
-import { measureNumbers, type ImportReport } from '@gakufu/core'
+import {
+  measureNumbers,
+  setInstrument,
+  type ImportReport,
+  type Instrument,
+} from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { CommandMenu } from './CommandMenu.tsx'
@@ -21,7 +26,7 @@ import {
   whereOf,
 } from './lookup.ts'
 import { goToCheck } from './checking.ts'
-import { KEEP_FIRST, refuse, type Editor } from './editor.ts'
+import { KEEP_FIRST, partAtSelection, refuse, type Editor } from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
@@ -32,6 +37,8 @@ import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { duplicate } from './newScores.ts'
 import { Palette, type Listed } from './Palette.tsx'
+import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
+import { changeInstrument } from './partChanges.ts'
 import {
   fetchSound,
   isPlaying,
@@ -219,6 +226,16 @@ export function EditorScreen(props: {
   const print = usePrint()
   // What came of the last “Share a link”, until something else is done.
   const [sharedAs, setSharedAs] = useState<SharedAs>()
+  const partAsScore = usePartAsScore()
+  const askForPart = (instrument?: Instrument) => {
+    const editor = getEditor()
+    const part = partAtSelection(editor)
+    partAsScore.ask({
+      score: editor.score,
+      part,
+      ...(instrument && { instrument }),
+    })
+  }
 
   useEffect(() => {
     document.title = `${title} · Gakufu`
@@ -261,6 +278,13 @@ export function EditorScreen(props: {
       void shareLink(getEditor().score).then(setSharedAs)
     },
     saveCopy: () => saveCopy(getEditor().score),
+    changeInstrument: (instrument) => {
+      const editor = getEditor()
+      if (setInstrument(editor.score, partAtSelection(editor), instrument)) {
+        keepingTyped((now) => changeInstrument(now, instrument))
+      } else askForPart(instrument)
+    },
+    takePart: () => ifKept(askForPart),
     duplicate: () => ifKept(() => void openDuplicate()),
     closeScore: () => {
       location.hash = '#/'
@@ -452,6 +476,11 @@ export function EditorScreen(props: {
       <Help run={run} Entries={HelpEntries} />
       <PlayIn />
       <ThisScore run={run} isLinked={props.linked !== undefined} />
+      <PartAsScore
+        asked={partAsScore.asked}
+        standsUnder="this-score"
+        onMade={openStored}
+      />
       <Options standsUnder="this-score" />
       {palette && (
         <Palette

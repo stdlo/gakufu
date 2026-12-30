@@ -29,6 +29,10 @@ export type Shell = {
   exportMidi: () => void
   shareLink: () => void
   saveCopy: () => void
+  // Changes the instrument of the part at the selection, or asks what of the
+  // part to take for it into a new score.
+  changeInstrument: (instrument: Instrument) => void
+  takePart: () => void
   duplicate: () => void
   closeScore: () => void
   openHelp: () => void

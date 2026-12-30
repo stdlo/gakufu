@@ -16,6 +16,7 @@ export type ScoreAction = {
   | { does: 'save'; save: (score: Score) => void }
   | { does: 'print' }
   | { does: 'changeTo'; instrument: Instrument }
+  | { does: 'takePart' }
   | { does: 'duplicate' }
 )
 
@@ -53,6 +54,11 @@ export function instrumentActions(now: Instrument): ScoreAction[] {
 }
 
 // What makes another score of one, which stays as it is.
+export const PART_AS_SCORE: ScoreAction = {
+  label: 'Part as a new score',
+  command: 'partAsScore',
+  does: 'takePart',
+}
 export const DUPLICATE: ScoreAction = {
   label: 'Duplicate',
   command: 'duplicate',
@@ -70,6 +76,7 @@ export function libraryActions(
   const [only, ...others] = instruments
   return [
     ...(only && others.length === 0 ? instrumentActions(only) : []),
+    PART_AS_SCORE,
     DUPLICATE,
     ...UNCHANGING_ACTIONS,
     { label: 'Delete', does: 'delete' },

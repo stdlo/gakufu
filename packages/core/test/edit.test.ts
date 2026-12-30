@@ -806,7 +806,7 @@ test('a piano part that becomes a recorder keeps its hairpins and loses its peda
     FIFTH,
   )
   const recorder = setInstrument(marked, 0, 'recorder')
-  assert.ok(typeof recorder !== 'string')
+  assert.ok(recorder)
   assert.equal(runs(recorder), '<. . .) . . . .')
 })
 

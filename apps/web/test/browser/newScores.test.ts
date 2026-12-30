@@ -1,4 +1,5 @@
-// A second score made of one.
+// The two ways to make another score of one: the whole of it again, and a
+// part of it for an instrument.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -14,11 +15,35 @@ import {
   openFrom,
   openLink,
 } from './editorPage.ts'
+import { openApp as openPhone, press } from './phonePage.ts'
 import { savedScore, scoreDeleted } from './savedScore.ts'
 
 // All of a score but what tells it from its copy.
 function unnamed({ id: _, title: __, ...music }: Score) {
   return music
+}
+
+function form(page: Page) {
+  return page.getByRole('dialog', { name: 'Part as a new score' })
+}
+
+// What a list to choose from offers.
+function choices(page: Page, field: string): Promise<string[]> {
+  return form(page).getByLabel(field).getByRole('option').allTextContents()
+}
+
+// The pitches of a measure of a score's staff, as the library has it.
+async function pitches(
+  page: Page,
+  title: string,
+  measure: number,
+): Promise<string[]> {
+  const score = await savedScore(page, title)
+  const events =
+    score.parts[0]?.staves[0]?.measures[measure]?.voices[0]?.events ?? []
+  return events.map(({ notes }) =>
+    notes.map(({ step, octave }) => `${step}${octave}`).join(' '),
+  )
 }
 
 // Resolves once the score of that title is open.
@@ -82,13 +107,94 @@ test('a copy made from the open score opens, with the pages the score was read f
   assert.deepEqual(errors, [])
 })
 
-test('a score from a link is to be kept before it is duplicated from the command list', async () => {
+test('both are in the command list, and a score from a link is to be kept before either', async () => {
   const { page, errors } = await openLink(linkTo(odeToJoy()))
   await page.locator('.systems svg').first().waitFor()
-  await page.keyboard.press('Control+k')
-  await page.getByRole('combobox').fill('Duplicate')
-  assert.equal((await listed(page))[0]?.startsWith('Duplicate'), true)
+  for (const command of ['Duplicate', 'Part as a new score']) {
+    await page.keyboard.press('Control+k')
+    await page.getByRole('combobox').fill(command)
+    assert.equal((await listed(page))[0]?.startsWith(command), true)
+    await page.keyboard.press('Enter')
+    await page.getByText('Viewing. Keep the score to edit.').waitFor()
+    await page.keyboard.press('Escape')
+  }
+  assert.equal(await form(page).isVisible(), false)
+  assert.deepEqual(errors, [])
+})
+
+test('a piano score that can’t be changed whole is asked what a recorder takes of it, and is left as it was', async () => {
+  const { page, errors } = await openApp()
+  await chooseFor(page, 'Ode to Joy', 'Change to recorder')
+  const before = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(await choices(page, 'Take'), ['Right hand', 'Left hand'])
+  assert.deepEqual(await choices(page, 'Pitch'), [
+    'Octave up',
+    'As written, 1 out of range',
+    'In F major',
+  ])
+  await form(page).getByText('Left out: left hand.').waitFor()
+  await form(page).getByLabel('Pitch').selectOption('As written')
+  await form(page).getByRole('button', { name: 'Make a score' }).click()
+  await titled(page, 'Ode to Joy (recorder)')
+  assert.deepEqual(await pitches(page, 'Ode to Joy (recorder)', 0), [
+    'E5',
+    'E5',
+    'F5',
+    'G5',
+  ])
+  // The note that still doesn't fit is there to check.
+  await page.getByRole('button', { name: '1 to check' }).click()
+  await page.getByText('1 note is too low for the recorder.').waitFor()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  assert.deepEqual(await savedScore(page, 'Ode to Joy'), before)
+  assert.deepEqual(errors, [])
+})
+
+test('the form opened from a row by the keyboard stands at the row, and Escape goes back to its button', async () => {
+  const { page, errors } = await openApp()
+  const more = page.getByRole('button', { name: 'More for Ode to Joy' })
+  await more.focus()
   await page.keyboard.press('Enter')
-  await page.getByText('Viewing. Keep the score to edit.').waitFor()
+  await page.getByRole('menuitem', { name: 'Part as a new score' }).focus()
+  await page.keyboard.press('Enter')
+  await form(page).waitFor()
+  const [button, box] = await Promise.all([
+    more.boundingBox(),
+    form(page).boundingBox(),
+  ])
+  assert.ok(button && box)
+  const gap = Math.min(
+    Math.abs(box.y - button.y - button.height),
+    Math.abs(button.y - box.y - box.height),
+  )
+  assert.ok(gap < 10, `The form is ${gap} pixels from its row`)
+  await page.keyboard.press('Escape')
+  assert.equal(
+    await more.evaluate((element) => element === document.activeElement),
+    true,
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('by touch, on a phone, the left hand of an open piano score becomes a recorder’s, with the lowest note of each chord', async () => {
+  const { page, errors } = await openPhone()
+  await page.getByRole('link', { name: /Ode to Joy/ }).tap()
+  await page.locator('.systems svg').first().waitFor()
+  await press(page, 'This score', 'Part as a new score')
+  await form(page).getByLabel('Take').selectOption('Left hand')
+  await form(page).getByLabel('Of a chord').selectOption('Lowest note')
+  await form(page).getByText('Left out: right hand, chord notes.').waitFor()
+  assert.deepEqual((await choices(page, 'Pitch'))[0], '2 octaves up')
+  // All of the form is on the screen, and each control as high as a finger.
+  const box = await form(page).boundingBox()
+  assert.ok(box && box.x >= 0 && box.x + box.width <= 390)
+  assert.ok(box.y >= 0 && box.y + box.height <= 844)
+  for (const control of await form(page).locator('select, button').all()) {
+    const size = await control.boundingBox()
+    assert.ok(size && size.height >= 44)
+  }
+  await press(page, 'Make a score')
+  await titled(page, 'Ode to Joy (recorder)')
+  assert.deepEqual(await pitches(page, 'Ode to Joy (recorder)', 0), ['C6'])
   assert.deepEqual(errors, [])
 })

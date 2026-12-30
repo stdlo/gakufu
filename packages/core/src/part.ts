@@ -23,27 +23,22 @@ import {
 import { CLEF_SOUNDS } from './staff.ts'
 import { moveUnchecked } from './take/unsure.ts'
 
-// Why a part can't become another instrument's.
-export type InstrumentRefusal =
-  | 'lower staff is in use'
-  | 'clef changes'
-  | 'bass clef'
-  | 'out of range'
-
 // Changes the instrument a part is written for. The page reads the same
 // and the notes move to where the new instrument sounds them: a guitar an
 // octave below a plain treble clef, a soprano recorder an octave above.
 // A piano part gains an empty lower staff, and gives up the staff that has
-// nothing written on it, when one has not. A recorder or guitar part is not
-// written in the bass clef, and a part whose staff changes clef along
-// the way has no one octave to move by, so both are refused. A staff keeps
-// its octave lines, which move what is written under them as before, and a
-// staff that is given up takes its own with it.
+// nothing written on it, when one has not. A staff keeps its octave lines,
+// which move what is written under them as before, and a staff that is given
+// up takes its own with it. Undefined for a part that can't be changed whole:
+// one with both staves in use, one in the bass clef, which a recorder or
+// guitar part is not written in, one whose staff changes clef along the way
+// and has no one octave to move by, and one with a note that would leave the
+// octaves one can be written in. `takeLine` makes a new score of such a part.
 export function setInstrument(
   score: Score,
   partIndex: number,
   instrument: Instrument,
-): Score | InstrumentRefusal {
+): Score | undefined {
   const part = score.parts[partIndex]
   if (!part) throw new RangeError(`No part ${partIndex}`)
   if (part.instrument === instrument) return score
@@ -52,8 +47,7 @@ export function setInstrument(
   const [home] = HOME_CLEFS[instrument]
   if (!music || !home) throw new RangeError(`Part ${partIndex} has no staff`)
   if (instrument !== 'piano') {
-    if (inUse.length > 1) return 'lower staff is in use'
-    if (clefsOf(music).includes('bass')) return 'bass clef'
+    if (inUse.length > 1 || clefsOf(music).includes('bass')) return undefined
   }
   const moves = new Set(
     clefsOf(music).map((clef) =>
@@ -61,8 +55,7 @@ export function setInstrument(
     ),
   )
   const [octaves = 0] = moves
-  if (moves.size > 1) return 'clef changes'
-  if (!staysInRange(music, octaves)) return 'out of range'
+  if (moves.size > 1 || !staysInRange(music, octaves)) return undefined
   return produce(score, (draft) => {
     const changed = draft.parts[partIndex]
     const staff = changed?.staves[part.staves.indexOf(music)]
