@@ -10,7 +10,7 @@ import { PrintedScore } from './PrintedScore.tsx'
 import { setTurner } from './reading.ts'
 import { goToMeasure } from './selection.ts'
 import { SCORE_SCALE, useScoreDress, useSettings } from './settings.ts'
-import { getEditor, update, useEditor } from './store.ts'
+import { getEditor, isBrought, update, useEditor } from './store.ts'
 import { TextEntry } from './TextEntry.tsx'
 import type { Check } from './toCheck.ts'
 import { turnedBack, turnedOn } from './turning.ts'
@@ -137,13 +137,18 @@ export function ScoreSurface(props: {
     view.current?.update(score, wide, { ...look, scale: look.scale * larger })
   }, [score, width, look, reading])
 
+  // A score that another device's change was put in leaves the page where the
+  // reader has it, which may be far from what is selected.
+  const drawn = useRef(score)
   useLayoutEffect(() => {
+    const isBroughtNow = drawn.current !== score && isBrought(score)
+    drawn.current = score
     if (width > 0 && view.current && overlay.current) {
       drawOverlay(
         view.current,
         overlay.current,
         getEditor(),
-        !reading,
+        !reading && !isBroughtNow,
         pressCheck,
       )
     }

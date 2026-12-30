@@ -58,6 +58,7 @@ import {
   pickedNote,
   redo,
   refuse,
+  replaced,
   selected,
   selectedMeasures,
   single,
@@ -1018,6 +1019,34 @@ test('undo and redo step through every change, selection included', () => {
   const redone = redo(undone)
   assert.deepEqual(written(redone.score, 0), written(typed.score, 0))
   assert.deepEqual(written(undo(undo(typed)).score, 0), ['r:whole'])
+})
+
+test('a score as another device left it is edited where the one before it was, or at the nearest place it has, and nothing before it is undone', () => {
+  const editor = type(toggleNotes(blank(3)), 'G', 'A', 'B', 'C', 'D')
+  const longer = type(editor, 'E', 'F').score
+  const there = replaced(editor, longer)
+  assert.equal(there.mode.name, 'notes')
+  assert.deepEqual(there.cursor, editor.cursor)
+  assert.deepEqual(there.selection?.head, eventOf(1, 0))
+  assert.equal(undo(there).notice, 'Nothing to undo.')
+  assert.equal(undo(there).score, longer)
+
+  // Its only measure has a note and rests where the cursor was not.
+  const shorter = type(toggleNotes(blank(1)), 'C').score
+  const nearest = replaced(editor, shorter)
+  assert.deepEqual(nearest.selection?.head, eventOf(0, 0))
+  assert.deepEqual(nearest.cursor, {
+    part: 0,
+    staff: 0,
+    measure: 0,
+    voice: 0,
+    tick: 6720,
+  })
+  assert.deepEqual(written(type(nearest, 'D').score, 0), [
+    'C5:quarter',
+    'D5:quarter',
+    'r:half',
+  ])
 })
 
 test('a copied run of notes is pasted over what is at the selection', () => {

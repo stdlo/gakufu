@@ -6,23 +6,20 @@ import { useEffect, useState, type ComponentType } from 'react'
 import { listEntries, loadEntry, onLibraryChange } from './db.ts'
 import { HelpAt } from './HelpAt.tsx'
 import { loadPlacePanel } from './lazy.ts'
-import { onSynced, standingWords, usePlace } from './place.ts'
+import { onSynced, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
-import { isInStep } from './stored.ts'
+import { isKeptAtPlace } from './stored.ts'
 
 // Where the library is kept: this browser alone, or a place as well. It
 // is a line of Options and not one of its settings, which are each a choice.
 export function KeptAt() {
-  const place = usePlace()
-  const { address } = place
+  const { address, says } = usePlace()
   return (
     <div className="detail" data-setting="place">
       <span>Kept at</span>
       <span>
         {address
-          ? [new URL(address).host, standingWords(place)]
-              .filter(Boolean)
-              .join(' · ')
+          ? [new URL(address).host, says].filter(Boolean).join(' · ')
           : 'This browser'}
       </span>
       <Opener popover="place">Place</Opener>
@@ -76,7 +73,7 @@ const NOTHING: AtPlace = { kept: new Set(), isUsed: false }
 async function readAtPlace(): Promise<AtPlace> {
   const entries = await listEntries()
   const inStep = entries.filter(({ listed, noted }) =>
-    isInStep({ stored: listed, noted }),
+    isKeptAtPlace({ stored: listed, noted }),
   )
   return {
     kept: new Set(inStep.map(({ listed }) => listed.id)),
@@ -129,7 +126,8 @@ export function OpenKeptMark(props: { id: string }) {
     return readAsKept(
       () =>
         void loadEntry(id).then(
-          ({ listed, noted }) => setIsKept(isInStep({ stored: listed, noted })),
+          ({ listed, noted }) =>
+            setIsKept(isKeptAtPlace({ stored: listed, noted })),
           () => undefined,
         ),
     )

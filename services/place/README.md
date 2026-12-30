@@ -65,6 +65,8 @@ It needs a Cloudflare account, which is free, and this repo with `pnpm install` 
 
 That address is the place: type it in the app, under Options, right away, since the place is the first person's who takes it. A later version is steps 3 and 4 again.
 
+A page in view asks the place once a minute, and when its window gets the focus or a score is opened. Asking is one request while nothing has changed, and now and then one more, by which the browser checks that it may ask. So a device in view for eight hours costs about 500 requests, and one in view day and night about 1,500. A change costs each device a few more. A hidden page asks nothing.
+
 On the free plan nothing is billed. Past a day's limits (100,000 requests, 100,000 rows written) requests fail until midnight UTC, and the app waits and tries again.
 
 ## Run it on a home machine

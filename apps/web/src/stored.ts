@@ -68,6 +68,9 @@ export type Noted = {
   // The write to the place whose answer has not come: the revision it
   // makes, the hash of what was sent, and the mark of the record sent.
   sending?: { rev: number; hash: string; written: string }
+  // The place's newer revision, known of and not taken yet: it waits for
+  // the score, which is open.
+  waiting?: number
 }
 
 // A score's record and what syncing has noted of it, read at one moment.
@@ -94,6 +97,15 @@ export function isInStep({
   noted: Noted | undefined
 }): boolean {
   return noted?.rev !== undefined && noted.holds === markOf(stored)
+}
+
+// Whether a place has the score as it is here, and nothing newer that is
+// known of.
+export function isKeptAtPlace(entry: {
+  stored: Marked | undefined
+  noted: Noted | undefined
+}): boolean {
+  return isInStep(entry) && entry.noted?.waiting === undefined
 }
 
 // Whether a place may still have a deleted score as it was before: it has

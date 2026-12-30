@@ -17,7 +17,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'With neither, what the place keeps can never be opened again. Write the words down.',
     'A ✓ marks a score the place has as it is here.',
     'A score changed on two devices while apart is kept as two. Delete the one you don’t want.',
-    'A score that is open takes another device’s change once it is closed.',
+    'A change from another device shows in the open score once you pause. Undo starts again from there.',
     'Scanned pages and lists stay on the device they were made on.',
     '“Leave the place” stops syncing. The scores stay here, and at the place.',
   ],

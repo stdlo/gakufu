@@ -94,6 +94,11 @@ export function isPlaying(): boolean {
   return player.isPlaying
 }
 
+// Whether the score is playing, or will be once its sounds are here.
+export function isToPlay(): boolean {
+  return waiting !== undefined || player.isPlaying
+}
+
 // Whether the score is playing, for whatever shows that. It also changes
 // by itself, when the score reaches its end.
 export function usePlaying(): boolean {

@@ -117,6 +117,13 @@ export function sendingNoted(
   return { noted: sending ? { ...rest, sending } : rest }
 }
 
+// What is left once it is noted that the place has a newer revision, `rev`,
+// that waits for the score.
+export function waitingNoted({ noted }: Entry, rev: number): Left | undefined {
+  if (!noted || noted.waiting === rev) return undefined
+  return { noted: { ...noted, waiting: rev } }
+}
+
 // What is left once a score is added under `id`, to be sent as a new one,
 // where that id is free.
 export function added(

@@ -13,7 +13,7 @@ import {
   WrapError,
 } from '@gakufu/place'
 import { useEffect, useState, type FormEvent } from 'react'
-import { onSynced, standingWords, usePlace, wordsOf } from '../place.ts'
+import { onSynced, usePlace } from '../place.ts'
 import {
   addPasskey,
   holdsSecret,
@@ -21,6 +21,7 @@ import {
   secretByPasskey,
 } from './passkey.ts'
 import { loadKept, type Kept } from './identity.ts'
+import { wordsOf } from './standingWords.ts'
 import { isKnownAt, joinPlace, leavePlace, notePasskey } from './syncing.ts'
 
 type Found = { address: string; name: string }
@@ -441,7 +442,7 @@ export function PlacePanel() {
     return <p className="problem">A place needs Gakufu over HTTPS.</p>
   }
   return place.address ? (
-    <Chosen address={place.address} standing={standingWords(place)} />
+    <Chosen address={place.address} standing={place.says} />
   ) : (
     <Choosing />
   )

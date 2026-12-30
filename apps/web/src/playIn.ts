@@ -49,7 +49,7 @@ import {
   showTake,
 } from './playInTake.ts'
 import { takeFromRecording } from './recordedTake.ts'
-import { getEditor, holdEditor, update } from './store.ts'
+import { getEditor, holdEditor, isHeld, update } from './store.ts'
 import { keepVerseText } from './verseText.ts'
 import { takeStart, type TakeOf } from './take.ts'
 import { inWords } from './pointer.ts'
@@ -130,6 +130,11 @@ export function dropPlayIn(): void {
 // for the instrument or the microphone.
 export async function startPlayIn(choices: PlayInChoices): Promise<void> {
   if (running) return
+  // The open score is about to be another device's.
+  if (isHeld()) {
+    update((editor) => editor)
+    return
+  }
   if (getEditor().mode.name === 'view') {
     update(refuseWhileViewing)
     return

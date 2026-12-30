@@ -19,7 +19,7 @@ import type { ScoreList } from './lists.ts'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
 import { useAtPlace } from './Place.tsx'
-import { onSynced, standingWords, usePlace } from './place.ts'
+import { onSynced, usePlace } from './place.ts'
 import { Options } from './Options.tsx'
 import {
   PasteTab,
@@ -68,7 +68,7 @@ export function Library(props: {
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
   const place = usePlace()
-  const standing = place.address !== undefined && standingWords(place)
+  const standing = place.address !== undefined && place.says
   // Until a place has kept a score, the library is this browser's alone.
   const atPlace = useAtPlace()
   // What syncing with a place brought is listed as it comes.

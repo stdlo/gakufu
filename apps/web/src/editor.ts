@@ -478,6 +478,39 @@ export function redo(editor: Editor): Editor {
   })
 }
 
+// The cursor in another score, where it was or as near to it as an event
+// starts.
+function cursorIn(score: Score, cursor: Cursor): Cursor {
+  const { part, staff, measure, voice, tick } = cursor
+  const last = score.measures.length - 1
+  const inScore = score.parts[part]?.staves[staff]
+    ? { ...cursor, measure: Math.min(measure, last) }
+    : { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  const events = staffMeasureAt(score, inScore).voices[voice]
+  const isAtStart = events && eventStarts(events).includes(tick)
+  const at = isAtStart ? undefined : eventAtTick(score, inScore)
+  return at ? cursorAt(score, at) : inScore
+}
+
+// The editor with its score as another device left it, in the same mode and
+// at the same place, or the nearest there is. There is nothing to undo:
+// what was undone here would take the other device's change back with it,
+// on every device.
+export function replaced(editor: Editor, score: Score): Editor {
+  const { selection, cursor } = editor
+  const head = selection && nearest(score, selection.head)
+  const anchor = selection && nearest(score, selection.anchor)
+  return restored({
+    ...editor,
+    score,
+    selection: head && anchor && { anchor, head },
+    cursor: cursorIn(score, cursor),
+    chord: undefined,
+    past: [],
+    future: [],
+  })
+}
+
 // The part the selection is in, or the cursor's when nothing is selected.
 export function partAtSelection(editor: Editor): number {
   return editor.selection?.head.part ?? editor.cursor.part
