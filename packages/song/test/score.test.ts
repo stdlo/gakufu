@@ -8,7 +8,7 @@ import {
   type Event,
   type Score,
 } from '@gakufu/core'
-import { readSong, SongError, type Song } from '../src/index.ts'
+import { readSong, SongError, type Line, type Song } from '../src/index.ts'
 import {
   leadSheetFromSong,
   scoreFromRiff,
@@ -94,6 +94,24 @@ test('a section named again in another way is written out again, and a verse of 
   assert.deepEqual(ways.map(measuresOf), [5, 5, 5, 5, 5])
   assert.equal(measuresOf('[VERSE 1]'), 6)
   assert.equal(measuresOf('[Verse 2]'), 4)
+})
+
+test('a song whose repeats make it far longer than any score is refused before they are written out', () => {
+  const line: Line = { kind: 'words', text: 'la la', chords: [], times: 99 }
+  const verse = { name: 'Verse', times: 99 }
+  const song: Song = {
+    ...songOf('G\nla'),
+    sections: [
+      { ...verse, lines: Array.from({ length: 1000 }, () => line) },
+      ...Array.from({ length: 999 }, () => ({ ...verse, lines: [] })),
+    ],
+  }
+  assert.throws(
+    () => leadSheetFromSong(song, 'lead'),
+    new SongError(
+      'With its repeats written out, this is too long for a score.',
+    ),
+  )
 })
 
 test('words in letters with no spaces between them are sung to the chords they stand under', () => {

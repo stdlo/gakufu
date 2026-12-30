@@ -18,7 +18,14 @@ import { chordShapes, chordTones } from '@gakufu/theory'
 import { chordRows } from '../read/riffs.ts'
 import { orSongError } from '../refusals.ts'
 import { sectionPlayed } from '../sections.ts'
-import type { ChordsLine, Line, Song, WordsLine } from '../song.ts'
+import {
+  SongError,
+  type ChordsLine,
+  type Line,
+  type Section,
+  type Song,
+  type WordsLine,
+} from '../song.ts'
 import {
   stepsInQuarter,
   strumFor,
@@ -164,12 +171,45 @@ function sheetLines(line: Line, { tell }: Teller): SheetLine[] {
   }
 }
 
+// Lines, words, and chords, each as often as it is played. A score that holds
+// 10,000 measures has room for less.
+const MOST_WRITTEN = 100_000
+
+function sizeOf(line: Line): number {
+  if (line.kind === 'blank') return 1
+  const words = line.text.match(/\S+/g)?.length ?? 0
+  const isPlayed = line.kind === 'words' || line.kind === 'chords'
+  return isPlayed
+    ? (1 + words + line.chords.length) * (line.times ?? 1)
+    : 1 + words
+}
+
+// Refuses a song whose repeats would take too long to write out, before any is.
+function checkSize(song: Song): void {
+  const sizes = new Map<Section, number>()
+  let written = 0
+  for (const [index, { times = 1 }] of song.sections.entries()) {
+    const played = sectionPlayed(song, index)
+    const size =
+      sizes.get(played) ??
+      played.lines.reduce((sum, line) => sum + sizeOf(line), 0)
+    sizes.set(played, size)
+    written += size * times
+  }
+  if (written > MOST_WRITTEN) {
+    throw new SongError(
+      'With its repeats written out, this is too long for a score.',
+    )
+  }
+}
+
 export function leadSheetFromSong(
   song: Song,
   id: string,
 ): { score: Score; report: ImportReport } {
   const { title, artist, key, capo = 0, sections, strums = [] } = song
   const { tuning = STANDARD_GUITAR_TUNING, shapes = [] } = song
+  checkSize(song)
   const teller = createTeller()
   const rhythms = new Map(
     strums.map((pattern) => [pattern, rhythmOf(pattern, teller)]),
