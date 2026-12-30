@@ -2,13 +2,14 @@
 
 import { staffLine, type Clef, type Event } from '@gakufu/core'
 import {
-  BoundingBox,
   Modifier,
   StringNumber,
+  type BoundingBox,
   type StaveNote,
 } from 'vexflow/bravura'
 import { FINGER_HEIGHT, FINGER_SIZE } from './markRoom.ts'
 import { SPACE } from './rows.ts'
+import { boxOnHead } from './signBox.ts'
 import { headIndexes } from './staveNote.ts'
 
 // The room a fretting finger's number takes beside its head, and how far
@@ -41,13 +42,8 @@ class FrettingFinger extends StringNumber {
     ctx.closeGroup()
   }
 
-  // VexFlow leaves a string's number at the corner of the page as far as
-  // boxes go, and a note's box is stretched to its modifiers'. This one is
-  // on its head, so that a note is as wide with a finger as without.
   override getBoundingBox(): BoundingBox {
-    const note = this.checkAttachedNote()
-    const y = note.getYs()[this.checkIndex()]
-    return new BoundingBox(note.getAbsoluteX(), y ?? 0, 0, 0)
+    return boxOnHead(this)
   }
 }
 

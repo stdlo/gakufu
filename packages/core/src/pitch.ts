@@ -13,7 +13,9 @@ const STEP_SEMITONES: Record<Step, number> = {
 export const SHARP_ORDER: Step[] = ['F', 'C', 'G', 'D', 'A', 'E', 'B']
 const FLAT_ORDER: Step[] = ['B', 'E', 'A', 'D', 'G', 'C', 'F']
 
-// Middle C, C4, is MIDI note 60.
+export const MIDDLE_C = 60
+
+// The MIDI note of a pitch.
 export function midiNumber(pitch: Pitch): number {
   return (pitch.octave + 1) * 12 + STEP_SEMITONES[pitch.step] + pitch.alter
 }

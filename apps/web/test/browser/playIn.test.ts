@@ -783,27 +783,34 @@ test('a microphone refused after another start asked for it leaves the page reco
   assert.deepEqual(errors, [])
 })
 
-// Stands in for what reads music, which has read one measure once the page
-// is told that it is finished.
+// Stands in for what draws the pages, which is done at once, and for what
+// reads them, which has read one measure once the page is told that it is
+// finished.
 function readerThatFinishes(): void {
   window.Worker = class extends Worker {
     constructor() {
       super(URL.createObjectURL(new Blob([''])))
     }
 
-    override postMessage() {
+    override postMessage(message: { kind?: 'draw' }) {
       const tell = (data: unknown) =>
         this.dispatchEvent(new MessageEvent('message', { data }))
-      tell({ kind: 'reading', page: 1, of: 1, staves: 0 })
+      if (message.kind === 'draw') {
+        tell({ kind: 'page', page: { lines: [] }, of: 1 })
+        tell({ kind: 'finished' })
+        return
+      }
+      tell({ kind: 'reading', piece: 0, page: 1, of: 1, staves: 0 })
       const musicXml =
         '<score-partwise><part-list><score-part id="P1">' +
         '<part-name>Piano</part-name></score-part></part-list><part id="P1">' +
         '<measure><attributes><divisions>1</divisions></attributes><note>' +
         '<rest/><duration>4</duration></note></measure></part>' +
         '</score-partwise>'
-      window.addEventListener('finished', () =>
-        tell({ kind: 'read', read: { musicXml, pages: [] } }),
-      )
+      window.addEventListener('finished', () => {
+        tell({ kind: 'read', piece: 0, read: { musicXml, pages: [] } })
+        tell({ kind: 'finished' })
+      })
     }
   }
 }
@@ -817,6 +824,7 @@ test('a reading cancelled while its score is being saved leaves none in the libr
     buffer: Buffer.from('%PDF'),
   })
   await page.getByRole('button', { name: 'Read', exact: true }).click()
+  await page.getByText('Reading page 1 of 1…').waitFor()
   const cancel = page.getByRole('button', { name: 'Cancel' })
   // The page is told, and Cancel pressed, before the browser has stored
   // anything.

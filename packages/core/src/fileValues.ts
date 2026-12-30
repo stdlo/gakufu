@@ -77,6 +77,8 @@ export const LONGEST_TEXT = {
   words: 200,
   rehearsal: 20,
   finding: 200,
+  // A soundfont's own name, and one of its sounds'.
+  soundName: 256,
 }
 
 export function isText(value: unknown, longest: number): value is string {

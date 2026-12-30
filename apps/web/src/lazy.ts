@@ -70,7 +70,10 @@ const SETTLE_MS = 200
 // score opens without waiting for it. A fetch that fails is tried again
 // when a score is opened, which says so if it fails then too.
 export function loadEditingWhenIdle(): void {
-  const load = () => void loadEditing().catch(() => undefined)
+  const load = () => {
+    void loadEditing().catch(() => undefined)
+    void loadMusicXmlWriter().catch(() => undefined)
+  }
   if ('requestIdleCallback' in window) requestIdleCallback(load)
   else setTimeout(load, SETTLE_MS)
 }
@@ -90,6 +93,29 @@ export function loadReaders(): Promise<typeof import('./readers.ts')> {
     () => import('./readers.ts'),
     'What reads files didn’t load. Check the network, then open it.',
   )
+}
+
+// What reads the pages of a PDF or of photos, but for the reader itself, which
+// it fetches in its turn. Most visits read none.
+export async function loadImportPages(): Promise<
+  typeof import('./importPages.ts').importPages
+> {
+  const { importPages } = await fetched(
+    () => import('./importPages.ts'),
+    'The reader didn’t load. Check the network, then “Read”.',
+  )
+  return importPages
+}
+
+// Where a book of music is cut into its pieces. Most visits open none.
+export async function loadBookPage(): Promise<
+  typeof import('./BookPage.tsx').BookPage
+> {
+  const { BookPage } = await fetched(
+    () => import('./BookPage.tsx'),
+    'The pieces didn’t load. Check the network, then try again.',
+  )
+  return BookPage
 }
 
 // What makes a score of a pasted tab or chord sheet. Most visits paste
@@ -115,6 +141,36 @@ export async function loadChordShapes(): Promise<
     'The chord shapes didn’t load. Check the network, then try again.',
   )
   return chordShapes
+}
+
+// What reads soundfonts, for a sound the user imports. Most visits import
+// none, and play none that was.
+export function loadSoundfonts(): Promise<typeof import('./soundfonts.ts')> {
+  return fetched(
+    () => import('./soundfonts.ts'),
+    'Importing didn’t load. Check the network, then try again.',
+  )
+}
+
+type MusicXmlWriter =
+  typeof import('@gakufu/core/musicxmlExport').exportMusicXml
+
+let musicXmlWriter: MusicXmlWriter | undefined
+
+// What writes a score as MusicXML, once it is here. Safari may refuse a file
+// that is saved after the tap that asked for it, so it is fetched ahead of
+// the tap, with the editor.
+export function readyMusicXmlWriter(): MusicXmlWriter | undefined {
+  return musicXmlWriter
+}
+
+export async function loadMusicXmlWriter(): Promise<MusicXmlWriter> {
+  const { exportMusicXml } = await fetched(
+    () => import('@gakufu/core/musicxmlExport'),
+    'Exporting didn’t load. Check the network, then try again.',
+  )
+  musicXmlWriter = exportMusicXml
+  return exportMusicXml
 }
 
 // What makes a link that holds a score, and reads one. Most visits do

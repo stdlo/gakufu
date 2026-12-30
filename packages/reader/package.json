@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./files": "./src/files.ts",
     "./fetch": "./src/fetchFiles.ts",
+    "./draw": "./src/draw.ts",
     "./pdf": "./src/pdf.ts",
+    "./pieces": "./src/proposeCuts.ts",
     "./page": "./src/page.ts",
     "./layout": "./src/layout.ts",
     "./words": "./src/words.ts"

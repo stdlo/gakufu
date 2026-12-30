@@ -12,6 +12,8 @@ import {
   importMusicXml,
   layVerses,
   newScore,
+  NO_SHARPS_OR_FLATS,
+  pitchFromMidi,
   setNotes,
   readMxl,
   readVerses,
@@ -32,6 +34,7 @@ import {
   type Event,
   type Jump,
   type MeasureMeta,
+  type Note,
   type Part,
   type Score,
   type Step,
@@ -154,6 +157,32 @@ test('tablature is exported as a staff with its strings and frets', () => {
         '<technical><string>5</string><fret>0</fret></technical></notations>',
     ),
   )
+})
+
+test('two voices struck together keep where the tablature has them, those with no place of their own and those with one', () => {
+  const quarter = (midi: number, place: Partial<Note> = {}): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ ...pitchFromMidi(midi, NO_SHARPS_OR_FLATS), ...place }],
+  })
+  const guitar = newScore({
+    id: 'id',
+    title: 'Two voices',
+    instrument: 'guitar',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 2, beatType: 4 },
+    measures: 1,
+  })
+  const upper = writeEvents(guitar, START, [
+    quarter(60),
+    quarter(60, { string: 3, fret: 5 }),
+  ])
+  const { score } = writeEvents(upper.score, { ...START, voice: 1 }, [
+    quarter(59),
+    quarter(59),
+  ])
+  const again = importMusicXml(exportMusicXml(score), score.id)
+  assert.deepEqual(again.score, score)
+  assert.deepEqual(again.report.items, [])
 })
 
 test('a recorder keeps its size, and its fingering system is left out', () => {
@@ -814,6 +843,52 @@ test('a guitar chord with one pitch on two strings keeps both, with its tablatur
     const [event] =
       back.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
     assert.deepEqual(event?.notes, notes)
+    assert.deepEqual(report.items, [])
+  }
+})
+
+test('of one pitch on two strings of a guitar chord, the one that leads on or is slid into is still that one', () => {
+  // D3 on the fifth string and the fourth, and E4 on the second and the first.
+  const low = { step: 'D', alter: 0, octave: 3 } as const
+  const high = { step: 'E', alter: 0, octave: 4 } as const
+  const chords: Note[][] = [
+    [
+      { ...low, string: 5, fret: 5 },
+      { ...low, string: 4, fret: 0, legato: 'hammerOn' },
+    ],
+    [{ step: 'E', alter: 0, octave: 3, string: 4, fret: 2 }],
+    [
+      { ...high, string: 2, fret: 5 },
+      { ...high, string: 1, fret: 0, slideIn: 'up' },
+    ],
+    [],
+  ]
+  const empty = newScore({
+    id: 'unison',
+    title: 'Unison',
+    instrument: 'guitar',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const { score } = writeEvents(
+    empty,
+    START,
+    chords.map((notes) => ({ duration: { base: 'quarter', dots: 0 }, notes })),
+  )
+  for (const showTab of [true, false]) {
+    const { score: back, report } = importMusicXml(
+      exportMusicXml({
+        ...score,
+        parts: score.parts.map((part) => ({ ...part, showTab })),
+      }),
+      'back',
+    )
+    const events = back.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+    assert.deepEqual(
+      events?.map(({ notes }) => notes),
+      chords,
+    )
     assert.deepEqual(report.items, [])
   }
 })

@@ -72,6 +72,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Marks and fingers
 
+- A guitar’s bends: `bend full`, `bend 1/2`, or `bend 1/4`, with `release` for one let back and `pre` for one made before the note is plucked, drawn as an arrow with how far it goes on the staff and the tablature, played, and kept by MusicXML and MuseScore files.
+- A guitar’s hammer-ons, pull-offs, and slides from one note to the next: `hammer`, `pull`, and `slide` put them on the selected notes, both notes on one string, with a slur on the staff and an arc, a letter, or a line on the tablature, they are played with no new stroke, and MusicXML and MuseScore files keep theirs.
+- A guitar’s slides into a note from no other and off it to none: `slide in up`, `slide in down`, `slide out up`, and `slide out down`, by the way the pitch goes, drawn as a short line by the head and the fret, played, and kept by MusicXML and MuseScore files.
 - The dynamics `ppp`, `fff`, `fp`, `sf`, `sfz`, `fz`, and `rfz`, each played as it is meant, and `staccatissimo`, `breath`, and `caesura`, typed on the `:` line or chosen in Marks: drawn and kept through MusicXML and MuseScore files, where an import left them out.
 - An arpeggio sign before a chord (`arpeggio`, `arpeggio down`), a tremolo's strokes through a stem (`tremolo 3`) or between two notes (`between 3`), and a glissando's line to the next note (`glissando`, `wavy glissando`), typed on the `:` line or chosen in Marks: drawn, played, and kept through MusicXML and MuseScore files, where an import left them out.
 - Trills, mordents, inverted mordents, turns, and inverted turns, typed by name on the `:` line or chosen in Marks, with `wavy` for a trill's line and `ornament b` for the accidental over the sign: drawn, played from the tempo, and kept through MusicXML and MuseScore files, where an import left them out.
@@ -95,6 +98,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### How the page is drawn
 
+- A glissando is drawn on a guitar’s tablature too.
 - A long score opens at once, and transposing one, changing its key, showing or hiding tablature, fingerings, or note names under its staves, changing every measure at once, undoing that, or changing the music's size no longer holds the page: the lines on the screen are laid out and drawn first, and the rest while nothing else is going on. Until then the score ends where it is laid out, and it grows to its full length within seconds.
 - The words under a note, and a chord's name, stand at least a space clear of the next note's, where on a phone the words of two chords in one measure of rests were drawn over each other.
 - The words of a measure before a change of key or time are set in rows that end before the warning of it at the end of their line.
@@ -127,6 +131,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing
 
+- “Import a sound” in “This score” brings a sound for a part from a soundfont on the device, an `.sf2` or an `.sf3`: each sound in it is heard before it is chosen, and the file is kept in the browser for use with no network. The score has the sound’s name, and plays in the app’s own sound where the soundfont is missing.
 - “Repeat” in “This score”, or `%`, plays the selected notes or measures round and round in time, at the speed you choose, with a measure counted in first if you like; the passage is marked on the page, and its ends are dragged along the music as it plays.
 - Play waits two seconds for a sound that is slow to start, such as in headphones without a wire, where it was opened again after less than one and could be said not to have started; a take from the microphone waits as long.
 - Play no longer needs the app to be started again: where the device has left the page's sound dead, as an iPhone may once Gakufu has been in the background or another app has played, the press opens the sound afresh and plays on from where the score was paused.
@@ -158,11 +163,13 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- A PDF or photos of a book are cut into its pieces before they are read: a cut is proposed before each line that begins a piece and can be added, moved, or taken away, and the pieces you tick are read one by one, each a named and numbered score of its own with its part of the page, in a list for the book.
 - A time signature that was read wrong is one line in "To check", where most measures up to the next one agree on another, and one press corrects it: "Make it 3/4".
 - Groups of six sixteenths or three eighths printed with no figure are played six or three to a beat with one press in "To check", in every measure that comes right by it.
 - A PDF or a photo is read in Safari from 17.4, on an iPhone and an iPad too, in Chrome from 119, and in Firefox from 124, where it needed Safari 27, Chrome 137, or Firefox 153.
 - Reading a page of a PDF takes about 1 GB of memory, where it took 1.7 GB in Chrome and 2.7 GB in Safari’s engine.
 - A reading that the browser stops, as an iPhone does to a page that takes too much memory, is told of the next time the library is opened, and what a browser can’t read is refused with what would read it.
+- A pasted tab keeps its hammer-ons (`5h7`), pull-offs (`7p5`), slides (`5/7`, `/7`, `7\`), and bends (`7b9`, `7b9r7`): the fret a bend goes to was a note of its own before.
 - A chord sheet’s syllable that is longer than a score keeps is told of in what the import changed, as MusicXML’s is, where it was cut without a word.
 - A title or a composer’s name longer than 1,000 characters is refused where it is typed, and cut by an import, which says so: a score with one saved a copy and shared a link that could not be opened.
 - In Firefox, “Cancel” ends the fetch of the file that was arriving for reading a PDF, which went on to its end, up to 53 MB.
@@ -179,6 +186,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - "Import PDF" reads the music of a PDF, or of photos of its pages, in the page itself, with nothing sent anywhere, shows the original page beside the score with the measures it was unsure of and a short first one tinted, and takes the title, chord names, and lyrics from a PDF that holds them as words: what reads it, about 200 MB, is fetched the first time Read is pressed and kept for use with no network.
 - A PDF that is damaged or locked with a password says so, and Cancel ends the fetching of what reads it.
 - "Paste a tab" has boxes for the composer, tuning, capo, and key, for what the text does not say or has wrong.
+- “Send to Gakufu” takes the tab from its page on Ultimate Guitar, where it said that the page had none. A script manager brings the new script by itself; a bookmark or a shortcut made before is to be made again.
 - Bringing a tab or a chord sheet straight from its page on Ultimate Guitar, with a userscript or a bookmark that opens it in "Paste a tab" with its title, artist, tuning, capo, key, and chord shapes.
 - A Gakufu file opens with only what Gakufu knows of it, and one with texts, lists, or numbers of notes past any real score is refused.
 - Sharing a score as a link that holds the whole of it, with nothing uploaded: whoever opens it sees the score at once and can keep it in their library.
@@ -211,6 +219,13 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
+- Notes struck together, in one voice or in two, that say no string of their own are where one hand can hold them, lowest on the neck, in the tablature and in the fingering panel alike, where each was on its lowest free fret however far apart; where no hand can hold them the panel says “Not one shape”.
+- A note hammered on, pulled off, or slid to is in the shape of the hand it is reached from, the two notes of a tremolo between them are in one shape or one position, and the filled mark on the neck or the keys stays through a trill and a glissando.
+- The fingering panel shows the whole shape the hand holds around a picked note, each finger numbered, and the shape it goes to next in a broken outline, while the score plays too.
+- Over the neck are the shapes of the measures around the cursor with their chords' names; a press on one goes to it, and a name worked out from the notes is written in the score with one press.
+- A piano staff is shown on a guitar's neck too, as the shapes of eight measures, under Guitar in the fingering panel.
+- On a piano staff the panel shows the keys under the hand with their fingers, and those it goes to next.
+- On a recorder's staff the panel shows the fingering beside the next one, with the holes that change marked.
 - “Part as a new score” takes one hand or voice of a score into a new one for the piano, the recorder, or the guitar, with a recorder given the highest or the lowest note of each chord, and offers the octave or the key that fits. Changing the instrument of a part that can't be changed whole, as a piano's with notes on both staves, opens it in place of a refusal.
 - The piano keys under the score are shown and hidden from the top bar in every mode, and while viewing: they light the selected notes or those that sound, slide to them where the screen is narrower, and write a note only in Notes; elsewhere a key just sounds, with those pressed with it, and not while a take is played in.
 - The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret, and before it the one the score has. Over a capo it shows a chord symbol as the shape it names, and says what it sounds as.
@@ -230,12 +245,16 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - A book is cut into its pieces with “Cut into pieces”: press where each starts, and each is a score under the book’s name and a number, or the name you type, in a list in their order.
 - “Keep as pages”, in “Import PDF”, keeps a book, a printout, or photos of one as its own pages beside the scores: no notes are read, scans and photos are straightened on white paper with the page as it was one press away, and they open to be read, in lists too, with no network.
+- The round label keeps its colour under the pointer, where its print could not be read.
+- Buttons have one size, the smaller of the two there were, and Options has one choice less. Under a finger they are as large as before.
 - Scores kept on all your devices: “Place”, in Options, takes the address of a place, a small server of your own or someone else’s. There is no account. A passkey or 24 words bring the scores back to another device or a cleared browser, and the place cannot read them. A change made on one device shows on the others within a minute, in a score that is open too. Lists stay on the device they were made on.
 - A score’s original pages open with it only while it has something to check, and stay hidden once you have hidden them.
 - Lists take no room in the library until there is one: “New list” is a button under the scores, and beside Lists once there is one.
 - The app’s icon is the round label turned round, cream on deep red, with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and with 楽 alone in a browser’s tab.
 - On an iPhone or iPad, “Open a file” lets every file be chosen, a .gakufu among them, and a saved copy keeps its .gakufu ending.
 - “Duplicate”, in a score's menu in the library, in “This score”, and in `Ctrl+K`, makes a second score with all that the first has, its original pages too.
+- Options stays still while it is chosen from: the panel and every control in it keep their places in every look, light or dark.
+- A second press right after choosing Treatise in Options no longer closes it.
 - A tab left open while a newer build is published goes on opening files, importing, and showing Help until it is reloaded, where these could fail and blame the network. What can’t be fetched says to reload for the new build, or to check the network, whichever it is.
 - Lists, in the library: a named list of scores for a lesson or a session, ordered by dragging or with the arrow keys, which opens on its first score for reading, says where you are, as “3 of 8”, and goes to the score before and after from an arrow in each corner, a finger drawn sideways, or `Shift+PgDn` and `Shift+PgUp`. Each score comes back at the line it was left at.
 - Read, on the top bar while viewing, or `R`: the bars go, the music takes the width of the screen, and the screen stays awake where the browser can keep it so. A tap at the right or the left of the page, `PgDn` and `PgUp`, or the arrow keys turn a screen on or back, with the last line that was in sight at the top; a tap in the middle or `Esc` brings the bars back.

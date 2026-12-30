@@ -1,9 +1,9 @@
 """Reads pages of printed music with homr, for the web page that runs it.
 
 The page writes a picture of each page of music into this file system, asks
-for the staves of all of them to be found and then for each to be read, and in
-the end takes the score of all of them as MusicXML. homr's own steps are used
-for one picture, and for joining pages.
+for the staves of all of them to be found and then for each to be read, and
+takes the score of the pages of each piece as MusicXML once they are read.
+homr's own steps are used for one picture, and for joining pages.
 """
 
 import os
@@ -80,7 +80,7 @@ CONFIG = ProcessingConfig(
 # each with what homr found.
 found = deque()
 
-# The score of each page read so far, as the file homr wrote.
+# The score of each page of the piece that is being read, as the file homr wrote.
 scores: list[str] = []
 
 
@@ -129,10 +129,18 @@ def read_page() -> str:
     return reading
 
 
-def score() -> str:
-    """The pages read, joined into one score."""
-    if len(scores) == 1:
-        with open(scores[0], encoding="utf-8") as file:
-            return file.read()
-    joined, _, _ = process_concat(scores)
+def take_score(one_staff_part: str | None) -> str:
+    """
+    The pages read since the last one taken, joined into one score. homr calls every
+    part of one staff a voice, whatever plays it: it is named one_staff_part instead,
+    where whoever asked for the reading has said what does.
+    """
+    joined = ET.parse(scores[0]).getroot() if len(scores) == 1 else process_concat(scores)[0]
+    for path in scores:
+        os.remove(path)
+    scores.clear()
+    if one_staff_part:
+        for named in joined.iter():
+            if named.tag in ("part-name", "instrument-name") and named.text == "Voice":
+                named.text = one_staff_part
     return ET.tostring(joined, encoding="unicode", xml_declaration=True)

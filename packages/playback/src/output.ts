@@ -9,10 +9,11 @@
 // that the sound is on is the clock, seen to move, and never the context's
 // word, and a press that finds a dead output opens another.
 
-import type { Sound } from '@gakufu/core'
-import { fetchSamples, recordingsHeld } from './samples.ts'
+import type { PerformedNote, Sound } from '@gakufu/core'
+import { layersFor, loaded } from './layers.ts'
+import { areFetched, fetchSamples, recordingsHeld } from './samples.ts'
 import { noteSound, soundLog } from './soundLog.ts'
-import { isSampled } from './sounds.ts'
+import { isImported, isSampled } from './sounds.ts'
 import { createMaster } from './voices.ts'
 
 export type Output = { context: AudioContext; master: AudioNode }
@@ -88,6 +89,23 @@ function replaceOutput(old: Output, why: string): Output {
     old.context.close().catch(() => undefined)
   }
   return openOutput()
+}
+
+// What a note says of the sound it is played in.
+export type Sounded = Pick<
+  PerformedNote,
+  'instrument' | 'sound' | 'midi' | 'velocity'
+>
+
+// Whether these notes can be played in their sounds as they are, with
+// nothing to fetch or to read first.
+export function areReady(notes: Sounded[]): boolean {
+  return notes.every((note) => {
+    const { instrument, sound = instrument } = note
+    return isImported(sound)
+      ? layersFor(sound, note) !== undefined
+      : areFetched([sound])
+  })
 }
 
 let turningOn: Promise<Output> | undefined
@@ -285,6 +303,7 @@ export async function soundState(): Promise<string[]> {
     ...(await outputInWords()),
     `session: ${session ? `${session.type}, ${session.state}` : 'none here'}`,
     `recordings: ${recordingsHeld().join(', ') || 'none'}`,
+    `imported sounds: ${loaded.size}`,
     ...soundLog(),
   ]
 }

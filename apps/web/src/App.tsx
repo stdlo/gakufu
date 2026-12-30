@@ -1,10 +1,6 @@
-import {
-  isScoreLink,
-  LinkError,
-  measureNumbers,
-  type ImportReport,
-} from '@gakufu/core'
+import { isScoreLink, LinkError, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
+import { BookOpener } from './BookOpener.tsx'
 import { bookAt } from './book/address.ts'
 import { loadPiece } from './book/books.ts'
 import { CutOpener } from './book/CutOpener.tsx'
@@ -13,16 +9,17 @@ import {
   loadList,
   loadReport,
   loadScore,
-  saveReport,
   type KeptReport,
   type Named,
 } from './db.ts'
+import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
 import { loadEditing, loadPages } from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
 import { ListPage } from './ListPage.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
+import { BOOK_ADDRESS } from './openBook.ts'
 import { askFirst, holdOpen } from './place.ts'
 import { openLink } from './sharing.ts'
 import type { StoredPiece } from './stored.ts'
@@ -77,18 +74,11 @@ async function readIn(
   return place && { id: list, name: stored.name, place }
 }
 
-// Keeps what an import left out or changed with the score it made.
-async function keepReport(id: string, report: ImportReport): Promise<void> {
-  const stored = await loadScore(id)
-  if (!stored || report.items.length === 0) return
-  const numbers = measureNumbers(stored.score.measures)
-  await saveReport({ ...report, id, numbers })
-}
-
 export function App() {
   const [address, setAddress] = useState(scoreAddress)
   const [list, setList] = useState(listPage)
   const [book, setBook] = useState(() => bookAt(location.hash))
+  const [isCutting, setCutting] = useState(location.hash === BOOK_ADDRESS)
   // The score that is open, and the screen that shows it.
   const [opened, setOpened] = useState<
     Open & { Screen: Editing['EditorScreen'] }
@@ -110,6 +100,7 @@ export function App() {
       setAddress(scoreAddress())
       setList(listPage())
       setBook(bookAt(location.hash))
+      setCutting(location.hash === BOOK_ADDRESS)
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -285,6 +276,11 @@ export function App() {
 
   if (list) return <ListPage key={list} id={list} />
   if (book) return <CutOpener key={book} book={book} />
+  if (isCutting) {
+    return (
+      <BookOpener onImported={(id, report) => void openImported(id, report)} />
+    )
+  }
   if (!address) {
     return (
       <Library

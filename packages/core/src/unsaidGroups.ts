@@ -19,6 +19,7 @@ import {
   type Line,
   type Place,
 } from './groupPlaces.ts'
+import { lengthsIn } from './measures.ts'
 import {
   measureMetaAt,
   staffMeasureAt,
@@ -47,12 +48,13 @@ export type UnsaidGroups = 'six' | 'three' | 'both'
 type Read = { line: Line; events: Event[]; moved: (tick: number) => number }
 
 // The voices of a part's measure read again, and what was found in them:
-// which groups, whether any share a beam, and whether a voice that has none
-// is filled by its notes.
+// which groups, whether all are sure, and whether a voice that has none is
+// filled by its notes, without being as long as the ones that are too long: it
+// then says how long the measure is.
 type Reading = {
   lines: Read[]
   kinds: Set<Kind>
-  hasLongBeam: boolean
+  isSure: boolean
   isFilled: boolean
 }
 
@@ -67,17 +69,23 @@ type Mended = {
 
 type Found = { groups: UnsaidGroups; staves: Mended[] }
 
-type Wanted = { length: number; time: TimeSignature; beat: number }
+type Wanted = {
+  length: number
+  // How long the longest voice of the measure is as it was read.
+  longest: number
+  time: TimeSignature
+  beat: number
+}
 
 // The lines with the groups of these places played in each.
 function readWith(
   lines: Line[],
   placesFor: (line: Line) => Place[] | undefined,
-  { length, time, beat }: Wanted,
+  { length, longest, time, beat }: Wanted,
 ): Reading | undefined {
   const plain = plainLength(beat)
   const kinds = new Set<Kind>()
-  let hasLongBeam = false
+  let isSure = true
   let isFilled = false
   const read = lines.flatMap((line): Read[] => {
     const places = placesFor(line)
@@ -98,17 +106,16 @@ function readWith(
     if (!events) return []
     const own = groups.flatMap((group) => kindAt(group) ?? [])
     own.forEach((kind) => kinds.add(kind))
-    hasLongBeam ||= places.some(
-      ({ count, isOneBeam }) => isOneBeam && count > 1,
-    )
+    isSure &&= places.every((place) => place.isSure)
     isFilled ||=
       own.length === 0 &&
+      line.length < longest &&
       voiceTicks({ events }) === length &&
       events.every(({ notes }) => notes.length > 0)
     return [{ line, events, moved: movedBy(groups, beat) }]
   })
   return read.length === lines.length
-    ? { lines: read, kinds, hasLongBeam, isFilled }
+    ? { lines: read, kinds, isSure, isFilled }
     : undefined
 }
 
@@ -192,27 +199,22 @@ function findIn(score: Score, measure: number): Found | undefined {
   // is to be, its measure does not say.
   if (beat.dots > 0 || pickup) return undefined
   const whole = measureTicks(time)
-  const isTooLong = score.parts.some(({ staves }) =>
-    staves.some((staff) =>
-      staff.measures[measure]?.voices.some(
-        (voice) => voiceTicks(voice) > whole,
-      ),
-    ),
-  )
-  if (!isTooLong) return undefined
   const beatTicks = durationTicks(beat)
   const plain = plainLength(beatTicks)
-  const lines = score.parts.map((part) => linesOf(part, measure, plain))
+  const lines = score.parts.map((part) =>
+    linesOf(part, measure, { whole, plain }),
+  )
+  const longest = Math.max(...lines.flat().map((line) => line.length))
   // The measure is whole, or makes a whole one with the pickup after it.
   const lengths = new Set([whole, whole - pickupAfter(score, measure)])
   const found = [...lengths].flatMap((length): Found[] => {
-    const wanted = { length, time, beat: beatTicks }
+    const wanted = { length, longest, time, beat: beatTicks }
     const readings = lines.flatMap((held) => readingOf(held, wanted) ?? [])
     const kinds = new Set(readings.flatMap((reading) => [...reading.kinds]))
     const [kind] = kinds
     if (readings.length < score.parts.length || !kind) return []
     const isDoubtful =
-      readings.some(({ hasLongBeam }) => hasLongBeam) &&
+      readings.some(({ isSure }) => !isSure) &&
       !readings.some(({ isFilled }) => isFilled)
     if (isDoubtful) return []
     return [
@@ -241,12 +243,15 @@ const lastFound = new WeakMap<
 
 function foundIn(score: Score, measure: number): Found | undefined {
   const meta = measureMetaAt(score, measure)
-  const from = [
-    pickupAfter(score, measure),
-    ...score.parts.flatMap(({ staves }) =>
-      staves.map((staff) => staff.measures[measure]),
-    ),
-  ]
+  const staves = score.parts.flatMap((part) =>
+    part.staves.flatMap((staff) => staff.measures[measure] ?? []),
+  )
+  const whole = measureTicks(meta.time)
+  const isTooLong = staves.some((staff) =>
+    lengthsIn(staff).some((length) => length > whole),
+  )
+  if (!isTooLong) return undefined
+  const from = [pickupAfter(score, measure), ...staves]
   const last = lastFound.get(meta)
   const isSame =
     last?.from.length === from.length &&

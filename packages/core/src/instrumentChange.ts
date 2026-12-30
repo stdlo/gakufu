@@ -58,6 +58,7 @@ export function giveInstrument(
   delete part.recorder
   // The sound chosen was one for the old instrument's part.
   delete part.sound
+  delete part.importedSound
   Object.assign(part, newPartSettings(instrument))
 }
 

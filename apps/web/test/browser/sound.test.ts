@@ -1,7 +1,9 @@
 // Playing a score: the sounds, their recordings, and the speed.
 
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import type { Locator, Page } from 'playwright'
 import { breakableSound, type Breakage } from './breakableSound.ts'
 import { savedScore } from './savedScore.ts'
@@ -109,8 +111,10 @@ function recordingsAsked(page: Page): string[] {
 }
 
 function chosenSound(page: Page): Promise<string | null> {
+  // An imported sound is chosen among its soundfont's too, further down.
   return page
     .locator('.sounds button[aria-pressed="true"]')
+    .first()
     .getAttribute('aria-label')
 }
 
@@ -255,6 +259,150 @@ test('a sound that fails to come after another was chosen says nothing over that
   await settled(page)
   assert.equal(await chosenSound(page), 'Piano, Made here')
   assert.equal(await page.locator('.status .notice').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+const TONES = fileURLToPath(
+  new URL(
+    '../../../../packages/soundfont/test/fixtures/tones.sf2',
+    import.meta.url,
+  ),
+)
+
+// Opens “This score” and chooses a soundfont's file there, as a press on
+// “Import a sound” does.
+async function importFile(
+  page: Page,
+  file: string | { name: string; mimeType: string; buffer: Buffer },
+): Promise<void> {
+  await page.getByRole('button', { name: 'This score' }).click()
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Import a sound', exact: true }).click(),
+  ])
+  await chooser.setFiles(file)
+}
+
+test('a sound of a soundfont is found, heard, and then chosen, and the score has its name alone', async () => {
+  const { page, errors } = await openApp(notesCounted)
+  await openSample(page, 'Ode to Joy')
+  await importFile(page, TONES)
+  const font = page.getByRole('region', { name: 'Test tones' })
+  await font.getByText('Choosing a sound keeps 0.0 MB here.').waitFor()
+  assert.equal(await font.getByRole('button', { name: /^Hear / }).count(), 14)
+  await font.getByRole('searchbox', { name: 'Find a sound' }).fill('PLUCK')
+  await font.getByRole('button', { name: 'Hear Pluck' }).click()
+  // The broken chord and the chord.
+  await page.waitForFunction(() => window.started?.recorded === 8)
+  assert.equal(await page.evaluate(() => window.started?.made), 0)
+  assert.equal(await chosenSound(page), 'Piano, Made here')
+
+  await font.getByRole('button', { name: 'Pluck', exact: true }).click()
+  await font.getByRole('button', { name: 'Remove' }).waitFor()
+  assert.equal(await chosenSound(page), 'Pluck, Test tones')
+  const [part] = (await savedScore(page, 'Ode to Joy')).parts
+  const { font: id, ...named } = part?.importedSound ?? {}
+  assert.match(id ?? '', /^[0-9a-z]+-[0-9a-z]+$/)
+  assert.deepEqual(named, {
+    fontName: 'Test tones',
+    bank: 0,
+    program: 24,
+    name: 'Pluck',
+  })
+  assert.deepEqual(errors, [])
+})
+
+test("a soundfont that is removed leaves its name on the part, which plays in the app's own sound and says so, until the file is imported again", async () => {
+  const { page, errors } = await openApp(notesCounted)
+  await openSample(page, 'Ode to Joy')
+  await importFile(page, TONES)
+  const font = page.getByRole('region', { name: 'Test tones' })
+  await font.getByRole('button', { name: 'Pluck', exact: true }).click()
+  await font.getByRole('button', { name: 'Remove', exact: true }).click()
+  await page
+    .getByRole('button', { name: 'Pluck, Not in this browser' })
+    .waitFor()
+  const listed = page.getByRole('button', { name: 'Test tones, 0.0 MB' })
+  assert.equal(await listed.count(), 0)
+  await page.getByRole('button', { name: 'Hear Pluck' }).click()
+  await page
+    .getByRole('dialog', { name: 'This score' })
+    .getByRole('status')
+    .getByText('An imported sound isn’t here. The app’s own plays.')
+    .waitFor()
+  // The app's own piano is made and not recorded.
+  await page.waitForFunction(() => (window.started?.made ?? 0) > 0)
+  assert.equal(await page.evaluate(() => window.started?.recorded), 0)
+  await page.getByRole('button', { name: 'Close' }).click()
+  const play = page.getByRole('button', { name: 'Play', exact: true })
+  await play.click()
+  const notice = page.locator('.status .notice')
+  await notice
+    .getByText('An imported sound isn’t here. The app’s own plays.')
+    .waitFor()
+  assert.equal(await page.evaluate(() => window.started?.recorded), 0)
+  assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
+  await page.getByRole('button', { name: 'Pause' }).click()
+
+  await importFile(page, TONES)
+  await font.getByRole('button', { name: 'Pluck', exact: true }).click()
+  await page.getByRole('button', { name: 'Pluck, Test tones' }).waitFor()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await play.click()
+  await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
+  assert.equal(await notice.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a file that is no soundfont, a damaged one, and one there is no room for are refused in words, and nothing is kept', async () => {
+  const { page, errors } = await openApp(() => {
+    navigator.storage.estimate = () =>
+      Promise.resolve({ quota: 5_010_000, usage: 5_000_000 })
+  })
+  await openSample(page, 'Ode to Joy')
+  const said = page.getByRole('dialog', { name: 'This score' })
+  const whole = await readFile(TONES)
+  for (const [name, buffer, words] of [
+    [
+      'song.sf2',
+      Buffer.from('Words and no sound'),
+      'This is no soundfont. Choose an .sf2 or .sf3 file.',
+    ],
+    [
+      'half.sf2',
+      whole.subarray(0, 9000),
+      'The soundfont is damaged. Download it again.',
+    ],
+  ] as const) {
+    await importFile(page, { name, mimeType: '', buffer })
+    await said.getByRole('status').getByText(words).waitFor()
+    await page.getByRole('button', { name: 'Close' }).click()
+  }
+  await importFile(page, TONES)
+  await page.getByRole('button', { name: 'Reed', exact: true }).click()
+  await said
+    .getByRole('status')
+    .getByText('No room for 0.0 MB: this browser has 0.0 MB left.')
+    .waitFor()
+  assert.equal(await chosenSound(page), 'Piano, Made here')
+  const remove = page.getByRole('button', { name: 'Remove', exact: true })
+  assert.equal(await remove.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('“Import a sound” in the command list opens “This score” and asks for the file', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  // The browser hands choosers to the test only from a moment after it is
+  // asked to.
+  const chooser = page.waitForEvent('filechooser')
+  await page.keyboard.press('Control+k')
+  await page
+    .getByRole('combobox', { name: 'Search commands' })
+    .fill('soundfont')
+  await page.keyboard.press('Enter')
+  await (await chooser).setFiles(TONES)
+  await page.getByRole('region', { name: 'Test tones' }).waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -490,16 +638,20 @@ for (const [how, holdUp] of HELD_UP) {
 }
 
 // Opens Help at the state of the sound until the recordings it holds are
-// those of this sound alone.
-async function recordingsReady(page: Page, sound: string): Promise<void> {
+// those of this sound alone, or until it says something else.
+function recordingsReady(page: Page, sound: string): Promise<void> {
+  return soundStateSays(page, `recordings: ${sound}`)
+}
+
+async function soundStateSays(page: Page, said: string): Promise<void> {
   await page.getByRole('button', { name: 'This score' }).click()
   await page.getByRole('button', { name: 'Help: Sounds' }).click()
   const entry = page.locator('#help-silence')
-  const line = entry.getByText(`recordings: ${sound}\n`)
-  for (;;) {
+  const line = entry.getByText(`${said}\n`)
+  for (let isSaid = false; !isSaid;) {
     await entry.locator('summary').click()
     await entry.locator('.sound-state').waitFor()
-    if ((await line.count()) > 0) break
+    isSaid = (await line.count()) > 0
     await entry.locator('summary').click()
   }
   await page.keyboard.press('Escape')
@@ -524,6 +676,39 @@ test('a score changes over to its recordings as it plays, once they are here', a
   letThrough()
   await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
   await page.getByRole('button', { name: 'Pause' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('an imported sound plays on through another output when the first is dead, and is let go of once no part has it', async () => {
+  const { page, errors } = await openApp(breakableSound)
+  await page.evaluate(notesCounted)
+  await openSample(page, 'Ode to Joy')
+  await importFile(page, TONES)
+  const font = page.getByRole('region', { name: 'Test tones' })
+  await font.getByRole('button', { name: 'Pluck', exact: true }).click()
+  await font.getByRole('button', { name: 'Remove' }).waitFor()
+  await page.getByRole('button', { name: 'Close' }).click()
+  const play = page.getByRole('button', { name: 'Play', exact: true })
+  await play.click()
+  await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  const before = await page.evaluate(() => ({ ...window.started }))
+  await page.evaluate(() => window.sound.breakAs('closed'))
+  await play.click()
+  await lineMoves(page)
+  const after = await page.evaluate(() => ({ ...window.started }))
+  assert.equal(await page.evaluate(() => window.sound.opened), 2)
+  assert.ok((after.recorded ?? 0) > (before.recorded ?? 0))
+  assert.equal(after.made, before.made)
+  await soundStateSays(page, 'imported sounds: 1')
+
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Piano, Made here' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await play.click()
+  await lineMoves(page)
+  await soundStateSays(page, 'imported sounds: 0')
   assert.deepEqual(errors, [])
 })
 

@@ -28,7 +28,9 @@ import {
   type RawEvent,
   type RawMeasure,
   type RawPart,
+  type RawSlur,
 } from './rawPart.ts'
+import { attachLegatos } from './readLegato.ts'
 import type { Reporter } from './report.ts'
 import { keptVoices } from './staffVoices.ts'
 
@@ -178,6 +180,20 @@ function mark(event: Event, marking: Marking): void {
   }
 }
 
+// Puts a guitar's hammer-ons, pull-offs, and slides on their notes, and gives
+// back the slurs that are not only theirs.
+function ownSlurs(part: RawPart, staffVoices: RawEvent[][][][]): RawSlur[] {
+  return staffVoices.reduce((left, measures) => {
+    const lines = Array.from({ length: MAX_VOICES }, (_, voice) =>
+      measures.flatMap((voices) => voices[voice] ?? []),
+    )
+    return lines.reduce(
+      (slurs, line) => attachLegatos(part.legatos, line, slurs),
+      left,
+    )
+  }, part.slurs)
+}
+
 // The model says only where slurs start and end in a voice, so it holds
 // slurs that follow one another in one voice, and no others.
 function attachSlurs(
@@ -197,7 +213,7 @@ function attachSlurs(
   })
   const lastEnd = new Map<string, number>()
   const placeOf = (raw: RawEvent | undefined) => raw && places.get(raw)
-  const slurs = part.slurs.toSorted(
+  const slurs = ownSlurs(part, staffVoices).toSorted(
     (a, b) =>
       (placeOf(a.from)?.index ?? 0) - (placeOf(b.from)?.index ?? 0) ||
       (placeOf(a.to)?.index ?? 0) - (placeOf(b.to)?.index ?? 0),

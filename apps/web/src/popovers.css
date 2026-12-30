@@ -7,7 +7,8 @@
   color: var(--ink);
   border: 1px solid var(--edge);
   border-radius: var(--round-large);
-  box-shadow: 0 12px 40px var(--shadow-over);
+  --over-shadow: 0 12px 40px var(--shadow-over);
+  box-shadow: var(--over-shadow);
 }
 
 /* A popover stands under the button that opens it, or over one at the foot of
@@ -41,6 +42,23 @@
   flex-direction: column;
 }
 
+/* A look may have it open with a movement, by saying what it starts from.
+   The movement is one for all the looks, so that another look put on while
+   Options is open doesn't start its own. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .popover:popover-open {
+    animation: open-over 120ms ease-out;
+  }
+}
+
+@keyframes open-over {
+  from {
+    clip-path: var(--opens-from-clip, none);
+    translate: var(--opens-from-place, none);
+    box-shadow: var(--opens-from-shadow, var(--over-shadow));
+  }
+}
+
 /* For text that is written or read in long lines. */
 .popover.wide {
   --popover-width: min(640px, 100% - 16px);
@@ -52,6 +70,8 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--space-8) var(--space-16);
+  /* Room for the rule that some looks draw here. */
+  border-bottom: 2px solid transparent;
 }
 
 /* The “?” stands by the heading, and Close at the far end. */
@@ -63,7 +83,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-12);
-  padding: var(--space-4) var(--space-16) var(--space-16);
+  padding: var(--space-12) var(--space-16) var(--space-16);
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
@@ -198,13 +218,13 @@
   gap: var(--space-4);
 }
 
-.sounds > div {
+.sound {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-8);
 }
 
-.sounds > div > button:first-child {
+.sound > button:first-child {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -212,9 +232,44 @@
   text-align: start;
 }
 
-/* The size is too faint in its own grey on the sound that is chosen. */
-.sounds button[aria-pressed='true'] .detail {
+/* The size is too faint in its own grey on the sound that is chosen, and on
+   the soundfont that is open. */
+.sounds button:is([aria-pressed='true'], [aria-expanded='true']) .detail {
   color: inherit;
+}
+
+/* An imported soundfont, folded: its name and its size, as a sound's are. */
+.soundfont {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  text-align: start;
+}
+
+.soundfont-sounds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  justify-items: start;
+}
+
+.soundfont-sounds > input,
+.soundfont-sounds > .sounds {
+  width: 100%;
+}
+
+/* A soundfont can have some three hundred sounds, which scroll by
+   themselves so that what is under them stays in reach. */
+.soundfont-sounds > .sounds {
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.import-sound {
+  display: flex;
+  gap: var(--space-8);
 }
 
 /* A pair of opposites takes the width between them. */

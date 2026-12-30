@@ -172,6 +172,7 @@
         .wordmark,
         .check-line,
         .check-mark,
+        .cut,
         .menu > *,
         [role='menuitem'],
         .sticker *,
@@ -334,14 +335,22 @@
   }
 
   /* What opens over the page is a card on a flood of the second ink, with
-     a band of the first, screened, behind its heading. */
+     a band of the first, screened, behind its heading. Its box is as large
+     as in every look, so half of its edge is drawn round it. */
   [data-look='riso'] :is(.popover, .palette, .menu [role='menu'], .update) {
-    border: 2px solid var(--ink);
-    box-shadow: calc(var(--riso-askew) * 8px) 8px 0 var(--riso-second);
+    border-color: var(--ink);
+    outline: 1px solid var(--ink);
+    --over-shadow: calc(var(--riso-askew) * 8px) 8px 0 var(--riso-second);
+  }
+
+  /* It drops into register as it opens. */
+  [data-look='riso']:not([data-riso='simple']) .popover {
+    --opens-from-place: -5px -5px;
+    --opens-from-shadow: 16px 16px 0 var(--riso-second);
   }
 
   [data-look='riso'] .popover-heading {
-    border-bottom: 2px solid var(--ink);
+    border-bottom-color: var(--ink);
   }
 
   [data-look='riso']:not([data-riso='simple']) .popover-heading {
@@ -354,10 +363,6 @@
     background: var(--paper);
     font-weight: 800;
     font-size: 1.2rem;
-  }
-
-  [data-look='riso'] .popover-body {
-    padding-top: var(--space-12);
   }
 
   [data-look='riso'] .popover-body legend,
@@ -416,19 +421,5 @@
       var(--riso-first) 50%,
       var(--riso-second) 50%
     );
-  }
-}
-
-/* What opens over the page drops into register. */
-@media screen and (prefers-reduced-motion: no-preference) {
-  [data-look='riso']:not([data-riso='simple']) .popover:popover-open {
-    animation: riso-register 110ms ease-out;
-  }
-}
-
-@keyframes riso-register {
-  from {
-    box-shadow: 16px 16px 0 var(--riso-second);
-    translate: -5px -5px;
   }
 }

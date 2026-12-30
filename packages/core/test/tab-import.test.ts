@@ -463,7 +463,7 @@ describe('the report', () => {
     ])
   })
 
-  test('counts each technique, and keeps the notes it joins', () => {
+  test('counts each technique it leaves out', () => {
     const text = [
       String.raw`e|-5h7p5-7b9r7----|-x-<12>-(7)~~~--|`,
       String.raw`B|----------------|-5/7\5s7--------|`,
@@ -476,18 +476,13 @@ describe('the report', () => {
     const places = playedIn(read(text).score).flatMap((note) => note.places)
     assert.deepEqual(
       places.filter((place) => place.startsWith('1/')),
-      ['1/5', '1/7', '1/5', '1/7', '1/9', '1/7', '1/12', '1/7'],
+      ['1/5', '1/7', '1/5', '1/7', '1/12', '1/7'],
     )
     assert.deepEqual(reported(text).slice(3), [
-      'Hammer-ons: dropped 1 in 1',
-      'Pull-offs: dropped 1 in 1',
-      'Bends: dropped 1 in 1',
-      'Released bends: dropped 1 in 1',
       'Muted strings: dropped 1 in 2',
       'Harmonics, now the plain notes at their frets: dropped 1 in 2',
       'Parentheses around notes, which are now plain notes: dropped 1 in 2',
       'Vibrato: dropped 1 in 2',
-      'Slides: dropped 3 in 2',
       'Words after a string, such as “x2”: dropped 1 in 1',
       'Lines of words, such as lyrics and comments: dropped 1 in 2',
     ])
@@ -512,6 +507,117 @@ describe('the report', () => {
     ].join('\n')
     assert.deepEqual(written(text), ODE_NOTES.slice(0, 4))
     assert.ok(reported(text).includes('Repeat signs: dropped 2 in 1'))
+  })
+})
+
+// The notes of a tab's one string, each as its fret and how it is played, with
+// tied pieces as one note.
+function techniquesOn(row: string): string[] {
+  const { score } = read(rows(row))
+  const pieces = eventsOf(score).flatMap(({ notes }) => notes)
+  const played: string[] = []
+  let isHeld = false
+  for (const { fret, legato, slideIn, slideOut, bend, tieToNext } of pieces) {
+    const marks = [
+      ...(slideIn ? [`in ${slideIn}`] : []),
+      ...(bend?.before ? ['pre'] : []),
+      ...(bend ? [`bend ${bend.by}`] : []),
+      ...(bend?.released ? ['release'] : []),
+      ...(legato ? [legato] : []),
+      ...(slideOut ? [`out ${slideOut}`] : []),
+    ]
+    if (!isHeld) played.push(String(fret))
+    played.push([played.pop() ?? '', ...marks].join(' '))
+    isHeld = tieToNext === true
+  }
+  return played
+}
+
+describe('how a tab says its frets are played', () => {
+  test('h, p, and a slide between two frets lead from the one to the other', () => {
+    assert.deepEqual(techniquesOn('-5h7p5---5/7\\5s7-'), [
+      '5 hammerOn',
+      '7 pullOff',
+      '5',
+      '5 slide',
+      '7 slide',
+      '5 slide',
+      '7',
+    ])
+    assert.deepEqual(techniquesOn('-5-h-7---5~~/7--'), [
+      '5 hammerOn',
+      '7',
+      '5 slide',
+      '7',
+    ])
+    // A finger that goes down is pulled off, whatever the tab calls it.
+    assert.deepEqual(techniquesOn('-7h5------------'), ['7 pullOff', '5'])
+  })
+
+  test('a slide that touches one fret alone is into it or off it', () => {
+    assert.deepEqual(techniquesOn('-/7---5\\----7--/9-'), [
+      '7 in up',
+      '5 out down',
+      '7',
+      '9 in up',
+    ])
+    assert.deepEqual(techniquesOn('\\7--5/-----------'), [
+      '7 in down',
+      '5 out up',
+    ])
+  })
+
+  test('b bends to the fret after it, by the part of a tone after it, or by a whole tone, and r lets it back, with no notes of their own', () => {
+    assert.deepEqual(techniquesOn('-7b9---7b8r7-7b-'), [
+      '7 bend 2',
+      '7 bend 1 release',
+      '7 bend 2',
+    ])
+    assert.deepEqual(techniquesOn('-7b1/2--7b1/4---7b(9)r7p5--'), [
+      '7 bend 1',
+      '7 bend 0.5',
+      '7 bend 2 release pullOff',
+      '5',
+    ])
+    // A number too far off is a note, and so is one after a dash.
+    assert.deepEqual(techniquesOn('-7b5---7b--9----'), [
+      '7 bend 2',
+      '5',
+      '7 bend 2',
+      '9',
+    ])
+  })
+
+  test('frets that go together do so on each of their strings', () => {
+    const { score } = read(rows('-5h7---', '-5/7---'))
+    assert.deepEqual(
+      eventsOf(score)
+        .flatMap(({ notes }) => notes)
+        .flatMap(({ string, legato }) => (legato ? [[string, legato]] : [])),
+      [
+        [2, 'slide'],
+        [1, 'hammerOn'],
+      ],
+    )
+  })
+
+  test('what an open string, or a note between on another string, leaves no room for is told of', () => {
+    assert.deepEqual(
+      reported(rows('-0/3-0\\--0b2--h-', '')).filter((line) =>
+        line.includes('dropped'),
+      ),
+      [
+        'Slides: dropped 1 in 1',
+        'Bends: dropped 1 in 1',
+        'Hammer-ons: dropped 1 in 1',
+        'Slides with no note after them on their string: dropped 1 in 1',
+      ],
+    )
+    assert.ok(
+      reported(rows('-5-h-7---', '---3-----')).includes(
+        'Hammer-ons with no note after them on their string: dropped 1 in 1',
+      ),
+    )
   })
 })
 

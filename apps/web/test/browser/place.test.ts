@@ -2,7 +2,9 @@
 // a place started for the test.
 
 import assert from 'node:assert/strict'
+import { stat } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { odeToJoy, type Score } from '@gakufu/core'
 import { identityOf, placeOf, secretOf } from '@gakufu/place'
 import { chromiumOnly } from '@gakufu/test-browser'
@@ -466,6 +468,46 @@ test(
     assert.equal(await firstNote(page, 'Aria'), 'C6')
   },
 )
+
+const TONES = fileURLToPath(
+  new URL(
+    '../../../../packages/soundfont/test/fixtures/tones.sf2',
+    import.meta.url,
+  ),
+)
+
+test('a score played in an imported sound has the sound’s name on another device, which says the soundfont is not there, and the file is sent to no place', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  for (const key of ['n', 'c']) await desk.keyboard.press(key)
+  const sent = requestsOf(desk.context())
+  await desk.getByRole('button', { name: 'This score' }).click()
+  await desk.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
+  await desk.getByRole('button', { name: 'Pluck', exact: true }).click()
+  await desk.getByRole('button', { name: 'Pluck, Test tones' }).waitFor()
+  await desk.getByRole('button', { name: 'Close' }).click()
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  const { size } = await stat(TONES)
+  const sizes = sent.map(({ body }) => body.length)
+  assert.ok(Math.max(...sizes) > 0)
+  assert.ok(sizes.reduce((sum, length) => sum + length, 0) < size)
+
+  const phone = await device()
+  await getBack(phone, words)
+  await kept(phone, 'Aria')
+  await openScore(phone, 'Aria')
+  await phone.getByRole('button', { name: 'This score' }).click()
+  await phone
+    .getByRole('button', { name: 'Pluck, Not in this browser' })
+    .waitFor()
+  await phone.getByRole('button', { name: 'Close' }).click()
+  await phone.getByRole('button', { name: 'Play', exact: true }).click()
+  await phone
+    .getByText('An imported sound isn’t here. The app’s own plays.')
+    .waitFor()
+})
 
 test('with a place chosen, a note typed is kept by a reload right after it, and the place is then told of it', async () => {
   const desk = await device()

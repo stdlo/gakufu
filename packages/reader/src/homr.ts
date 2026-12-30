@@ -46,8 +46,8 @@ const MODULES = '/reader'
 const PAGES = '/pages'
 
 export type Homr = {
-  // Finds the staves of the next page of a score from its picture, a PNG or
-  // JPEG file, and says whether it has any.
+  // Finds the staves of the next page from its picture, a PNG or JPEG file,
+  // and says whether it has any.
   findStaves: (picture: Uint8Array, kind: 'png' | 'jpg') => boolean
   // Changes the model that finds staves for those that read them, once the
   // staves of every page are found: a phone has no room for all of them.
@@ -55,8 +55,9 @@ export type Homr = {
   // Reads the next page that has staves, and gives what homr says of it beside
   // its score.
   readPage: () => PageReading
-  // The pages read, as one score in MusicXML.
-  score: () => string
+  // The pages read since this was last asked for, as one score in MusicXML,
+  // whose parts of one staff are for what is named, if anything is.
+  takeScore: (oneStaffPart?: string) => string
 }
 
 export type HomrProgress = {
@@ -147,6 +148,6 @@ export async function startHomr(
     readPage() {
       return JSON.parse(python.read_page())
     },
-    score: () => python.score(),
+    takeScore: (oneStaffPart) => python.take_score(oneStaffPart),
   }
 }

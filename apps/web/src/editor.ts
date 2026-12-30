@@ -15,6 +15,7 @@ import {
   partAt,
   pastWritableOctaves,
   previousEvent,
+  settleLegatos,
   settleOctaveLines,
   staffMeasureAt,
   type CopiedOctaveLine,
@@ -30,6 +31,7 @@ import {
   type Score,
 } from '@gakufu/core'
 import { withoutStalePasses } from './findings.ts'
+import { legatosGone } from './legatoWords.ts'
 import { brokenJump } from './jumps.ts'
 import { inWords, type Told } from './pointer.ts'
 
@@ -374,15 +376,24 @@ function hasSameChord(editor: Editor, score: Score, head: EventRef): boolean {
   )
 }
 
+// A changed score without what the change left stale or joined to nothing,
+// and what went that has to be told.
+function settle(changed: Score) {
+  const { score, lost } = settleLegatos(changed)
+  const lined = settleOctaveLines(withoutStalePasses(dropStaleMarks(score)))
+  return { ...lined, lost }
+}
+
 // Takes a new score into the editor and remembers the old one for undo.
 // A change that left the score as it was is not remembered. An edit can
 // change how many events a measure has, so the selection is moved onto
 // events the new score has. A measure that was unsure is no longer marked
 // once its notes are changed, and what was passed as right is passed only
 // while it stays as it was. An octave line is held to the notes
-// that are left under it, and goes when none is. An edit that leaves a jump
-// that cannot be followed, such as by deleting its coda, says so, and
-// otherwise one that took an octave line off does. One that would write a
+// that are left under it, and goes when none is, and a guitar's hammer-on,
+// pull-off, or slide goes when it has no note to lead to. An edit that leaves
+// a jump that cannot be followed, such as by deleting its coda, says so, and
+// otherwise one that took any of these off does. One that would write a
 // note that cannot be kept is not made.
 export function commit(
   editor: Editor,
@@ -391,8 +402,8 @@ export function commit(
 ): Editor {
   const settled =
     changed === editor.score
-      ? { score: changed, removed: 0 }
-      : settleOctaveLines(withoutStalePasses(dropStaleMarks(changed)))
+      ? { score: changed, removed: 0, lost: [] }
+      : settle(changed)
   const { score } = settled
   const next = {
     ...editor,
@@ -415,7 +426,10 @@ export function commit(
     ...next,
     selection: head &&
       anchor && { anchor, head, ...(isStillPicked && { picked }) },
-    notice: brokenJump(old, score) ?? linesGone(settled.removed),
+    notice:
+      brokenJump(old, score) ??
+      linesGone(settled.removed) ??
+      legatosGone(settled.lost),
     past: [...editor.past, { score: old, selection, cursor }],
     future: [],
   }

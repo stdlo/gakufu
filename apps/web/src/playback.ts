@@ -4,15 +4,19 @@ import {
   beatsBefore,
   clefsOfEvents,
   measureTicks,
+  soundedNotes,
   midiNumber,
   performPassage,
   performScore,
+  struckWith,
   soundOf,
   ticksPlayed,
   timeOfEvent,
   type ClickBeat,
   type Clef,
   type Cursor,
+  type EventRef,
+  type ImportedSound,
   type Instrument,
   type Note,
   type Passage,
@@ -20,19 +24,29 @@ import {
   type Pitch,
   type Score,
   type Sound,
+  type StaffTime,
 } from '@gakufu/core'
 import {
   areFetched,
+  areReady,
   expectSound,
   fetchSounds,
+  isImported,
+  keepLayers,
   keepSamples,
   noteSound,
   Player,
   SoundOff,
+  type Sounded,
 } from '@gakufu/playback'
+import type { Range } from '@gakufu/soundfont'
+import { SoundfontError } from '@gakufu/soundfont/error'
 import { useSyncExternalStore } from 'react'
 import { refuse, selected, type Editor } from './editor.ts'
+import { timeOf } from './hands.ts'
+import { loadSoundfonts, NotFetched } from './lazy.ts'
 import { endRepeating, startRepeating } from './passage.ts'
+import { phraseOf } from './phrases.ts'
 import {
   NOT_STARTED,
   NOT_TOUCHED,
@@ -43,6 +57,7 @@ import {
 import { instrumentOf, loadingNotice, notLoadedNotice } from './sounds.ts'
 import { getEditor, isHeld, onChange, update } from './store.ts'
 import type { Told } from './pointer.ts'
+import type { Refusal } from './soundfonts.ts'
 
 const player = new Player(() => {
   paused = whereItIs()
@@ -54,7 +69,7 @@ const auditions = new Player()
 // together sound together and one struck again starts anew.
 const keyPlayers = new Map<number, Player>()
 // The sounds of the parts as they were when what plays was made.
-let performed: Sound[] = []
+let performed: (Sound | ImportedSound)[] = []
 // The passage that repeats, and the score, as the next round has them.
 let repeated: { score: Score; passage: Passage } | undefined
 // Whether a measure is counted in before a passage, which is chosen for the
@@ -105,25 +120,73 @@ async function playOn(
   }
 }
 
+// Why a soundfont can't be read. Any other error is a fault of ours.
+function refusalOf(error: unknown): Refusal {
+  if (error instanceof SoundfontError || error instanceof NotFetched) {
+    return { why: error.message }
+  }
+  throw error
+}
+
+// The sounds whose recordings are kept in memory. Those of any other are let
+// go of.
+let kept: (Sound | ImportedSound)[] = []
+
+function theAppsOwn(sounds: (Sound | ImportedSound)[]): Sound[] {
+  return sounds.filter((sound): sound is Sound => !isImported(sound))
+}
+
+function keepOnly(sounds: (Sound | ImportedSound)[]): void {
+  kept = sounds
+  keepSamples(new Set(theAppsOwn(kept)))
+  keepLayers(kept.filter(isImported))
+}
+
+// Reads what notes in imported sounds are played from, and says why where some
+// can't be.
+async function bringImported(
+  notes: Sounded[] | Promise<Sounded[]>,
+): Promise<Refusal | undefined> {
+  try {
+    const { bring: read } = await loadSoundfonts()
+    const refusal = await read(await notes)
+    // A sound that nothing wants any more may have been read meanwhile.
+    keepOnly(kept)
+    return refusal
+  } catch (error) {
+    return refusalOf(error)
+  }
+}
+
 // The last bringing of recordings for the open score. What came of one
 // before it is no longer of interest once they come or fail.
 let asked: object | undefined
 
-// Fetches the recordings of those of these sounds that are played from
-// recordings, and says whether they are here and still wanted. Where some
-// can't be fetched, a notice says so. The recordings of sounds that are
-// neither these, nor a part's, nor playing now are let go of.
-async function bring(sounds: Sound[]): Promise<boolean> {
+// Brings the recordings of these sounds, of an imported one those that the
+// notes need, and says whether the notes can be heard and are still wanted.
+// Where some recordings can't be brought, a notice says why; the app's own
+// sound stands in for a soundfont that is not here. The recordings of sounds
+// that are neither these, nor a part's, nor playing now are let go of.
+async function bring(
+  sounds: (Sound | ImportedSound)[],
+  notes: Sounded[] | Promise<Sounded[]>,
+): Promise<boolean> {
   const mine = {}
   asked = mine
   const parts = getEditor().score.parts.map(soundOf)
   const heard = player.isPlaying ? performed : []
-  keepSamples(new Set([...sounds, ...parts, ...heard]))
-  const unfetched = await fetchSounds(sounds)
+  keepOnly([...sounds, ...parts, ...heard])
+  const [unfetched, refusal] = await Promise.all([
+    fetchSounds(theAppsOwn(sounds)),
+    sounds.some(isImported) ? bringImported(notes) : undefined,
+  ])
   if (asked !== mine) return false
-  if (unfetched.length === 0) return true
-  update((editor) => refuse(editor, notLoadedNotice(unfetched)))
-  return false
+  if (unfetched.length > 0) {
+    update((editor) => refuse(editor, notLoadedNotice(unfetched)))
+    return false
+  }
+  if (refusal) update((editor) => refuse(editor, refusal.why))
+  return !refusal || refusal.isMissing === true
 }
 
 export function isPlaying(): boolean {
@@ -172,7 +235,7 @@ export function togglePlayback(): void {
     const from = first && timeOfEvent(score, whole, first)
     void playOn(player, from ?? 0)
   }
-  void bring(performed)
+  void bring(performed, player.heard.performance.notes)
 }
 
 // Plays the selected notes or measures round and round, or with one note
@@ -194,9 +257,21 @@ export function toggleRepeating(): void {
   // Where no sound comes, Play tries the passage again.
   paused = whereItIs()
   performed = score.parts.map(soundOf)
-  player.loadPassage(performPassage(score, passage))
+  const round = performPassage(score, passage)
+  player.loadPassage(round)
   void playOn(player, 0, countsIn ? beatsBefore(score, passage) : [])
-  void bring(performed)
+  void bring(performed, round.notes)
+}
+
+// Reads what an edit has made a passage need of the imported sounds. Play has
+// said already where one is not here.
+async function bringForRound(notes: PerformedNote[]): Promise<void> {
+  const imported = notes.filter(({ sound }) => sound && isImported(sound))
+  if (areReady(imported)) return
+  kept = [...kept, ...getEditor().score.parts.map(soundOf)]
+  const refusal = await bringImported(imported)
+  if (!refusal || refusal.isMissing) return
+  update((editor) => refuse(editor, refusal.why))
 }
 
 // What is changed in the passage that repeats, or where its ends are, is
@@ -207,7 +282,9 @@ onChange(() => {
   if (!passage) return
   if (score === repeated.score && passage === repeated.passage) return
   repeated = { score, passage }
-  player.changePassage(performPassage(score, passage))
+  const round = performPassage(score, passage)
+  player.changePassage(round)
+  void bringForRound(round.notes)
 })
 
 // Stops, and keeps the speed chosen for the score.
@@ -228,7 +305,7 @@ export function closePlayback(): void {
   for (const key of keyPlayers.values()) key.stop()
   player.setTempoScale(1)
   countsIn = false
-  keepSamples(new Set())
+  keepOnly([])
 }
 
 export function setSpeed(scale: number): void {
@@ -261,13 +338,16 @@ export function playhead(): Cursor | undefined {
   }
 }
 
-// The notes of one event, with the part and the measure it is in and the
-// clef of its staff there.
+// The notes of one event, with where it is, when it starts, and the clef of
+// its staff there.
 export type NoteGroup = {
-  part: number
+  at: EventRef
+  time: StaffTime
   clef: Clef
-  measure: number
   notes: Note[]
+  // Everything struck when it is, by voice, which a guitar's notes are placed
+  // with.
+  among: Note[][]
 }
 
 // The notes sounding now while the score plays, as the score writes
@@ -277,22 +357,32 @@ export function soundingEvents(): NoteGroup[] | undefined {
   const { performance, position } = player.heard
   const { score } = getEditor()
   const events = new Map<string, NoteGroup>()
-  for (const note of performance.notes) {
-    if (note.start > position || position >= note.start + note.length) continue
+  const heard = performance.notes
+    .filter(
+      ({ start, length }) => start <= position && position < start + length,
+    )
+    .flatMap(soundedNotes)
+    .filter(({ start, end }) => start <= position && position < end)
+  for (const note of heard) {
     const { part, staff, measure, voice, event } = note.source
     const staffMeasure = score.parts[part]?.staves[staff]?.measures[measure]
-    if (!staffMeasure) continue
-    const inVoice = staffMeasure.voices[voice]
-    const written = inVoice?.events[event]?.notes ?? []
+    const inVoice = staffMeasure?.voices[voice]
+    const written = inVoice?.events[event]?.notes
+    if (!staffMeasure || !inVoice || !written) continue
     const key = `${part}:${staff}:${measure}:${voice}:${event}`
-    const clefs = inVoice ? clefsOfEvents(staffMeasure, inVoice) : []
+    const clefs = clefsOfEvents(staffMeasure, inVoice)
     const entry = events.get(key) ?? {
-      part,
+      at: note.source,
+      time: timeOf(score, note.source),
       clef: clefs[event] ?? staffMeasure.clef,
-      measure,
       notes: [],
+      among: struckWith(staffMeasure, note.source),
     }
-    entry.notes.push(...written.filter((n) => midiNumber(n) === note.midi))
+    // The upper note of a trill, and what a glissando goes through, are the
+    // top note's, and are written nowhere.
+    const top = written.slice(-1)
+    const own = written.filter((n) => midiNumber(n) === note.midi)
+    entry.notes.push(...(own.length > 0 ? own : top))
     events.set(key, entry)
   }
   return [...events.values()]
@@ -325,91 +415,93 @@ const AUDITION_SECONDS = 1.5
 
 // Plays a few notes together once. The recordings of a sampled sound are not
 // fetched for it: until they are here for another reason, the notes are in the
-// app's own sound.
-function playOnce(alone: Player, notes: Pitch[], sound: Sound): void {
-  void playAlone(
-    alone,
-    notes.map((note) => ({
-      start: 0,
-      length: AUDITION_SECONDS,
-      midi: midiNumber(note),
-      instrument: instrumentOf(sound),
-      sound,
-    })),
-  )
+// app's own sound. What an imported one needs is in the browser, and is read.
+async function playOnce(
+  alone: Player,
+  pitches: Pitch[],
+  timbre: Timbre,
+): Promise<void> {
+  const notes = pitches.map((pitch) => ({
+    start: 0,
+    length: AUDITION_SECONDS,
+    midi: midiNumber(pitch),
+    ...timbre,
+  }))
+  if (isImported(timbre.sound) && !areReady(notes)) {
+    expectSound()
+    kept = [...kept, timbre.sound]
+    await bringImported(notes)
+  }
+  await playAlone(alone, notes)
+}
+
+// What notes that are no score's are played in.
+export type Timbre = {
+  sound: Sound | ImportedSound
+  // The one its part is for, whose own sound stands in for one that is not
+  // here.
+  instrument: Instrument
 }
 
 // Plays a chord from the chord panel in the sound of its part, in place of
 // the one before.
-export function audition(notes: Pitch[], sound: Sound): void {
-  playOnce(auditions, notes, sound)
+export function audition(notes: Pitch[], timbre: Timbre): void {
+  void playOnce(auditions, notes, timbre)
 }
 
 // Plays a key of the piano keyboard, over the others that still sound.
-export function soundKey(note: Pitch, sound: Sound): void {
+export function soundKey(note: Pitch, timbre: Timbre): void {
   const midi = midiNumber(note)
   const key = keyPlayers.get(midi) ?? new Player()
   keyPlayers.set(midi, key)
-  playOnce(key, [note], sound)
+  void playOnce(key, [note], timbre)
 }
 
-type PhraseNote = Pick<PerformedNote, 'start' | 'length' | 'midi' | 'slur'>
+// The keys of an imported sound, or nothing where they can't be told. Bringing
+// the sound says why.
+async function keysOfImported(
+  sound: ImportedSound,
+): Promise<Range | undefined> {
+  try {
+    const { keysOf } = await loadSoundfonts()
+    return await keysOf(sound)
+  } catch (error) {
+    refusalOf(error)
+    return undefined
+  }
+}
 
-// A few notes that show each instrument's sounds off: for a piano a broken
-// chord and then the chord, for a guitar its open strings one after
-// another and left to ring, and for a recorder a run of notes, two of
-// them slurred, and one held.
-const PHRASES: Record<Instrument, PhraseNote[]> = {
-  piano: [
-    { start: 0, length: 0.25, midi: 60 },
-    { start: 0.25, length: 0.25, midi: 64 },
-    { start: 0.5, length: 0.25, midi: 67 },
-    { start: 0.75, length: 0.25, midi: 72 },
-    ...[48, 60, 64, 67].map((midi) => ({ start: 1, length: 1.5, midi })),
-  ],
-  guitar: [40, 45, 50, 55, 59, 64].map((midi, string) => ({
-    start: string * 0.2,
-    length: 2.6 - string * 0.2,
-    midi,
-  })),
-  recorder: [
-    { start: 0, length: 0.25, midi: 72 },
-    { start: 0.25, length: 0.25, midi: 74 },
-    {
-      start: 0.5,
-      length: 0.25,
-      midi: 76,
-      slur: { fromBefore: false, toNext: true },
-    },
-    {
-      start: 0.75,
-      length: 0.25,
-      midi: 77,
-      slur: { fromBefore: true, toNext: false },
-    },
-    { start: 1, length: 1.5, midi: 79 },
-  ],
+// The phrase that shows a sound off: that of the instrument its recordings
+// are of, or for an imported one, which can be of anything, of its part's, on
+// the keys the sound has.
+async function phraseIn({ sound, instrument }: Timbre) {
+  const isOwn = !isImported(sound)
+  const own = isOwn ? instrumentOf(sound) : instrument
+  const keys = isOwn ? undefined : await keysOfImported(sound)
+  return phraseOf(own, keys).map((note) => ({
+    ...note,
+    instrument: own,
+    sound,
+  }))
 }
 
 // Fetches what the sound that was just chosen for a part is played from.
 export async function fetchSound(sound: Sound): Promise<void> {
-  await bring([sound])
+  await bring([sound], [])
 }
 
 // Plays a short phrase in a sound, to hear it before it is chosen, once its
 // recordings are here.
-export async function hearSound(sound: Sound): Promise<void> {
+export async function hearSound(timbre: Timbre): Promise<void> {
   // Why it was not heard the last time may no longer be so.
   update((editor) => editor)
   expectSound()
-  const loading = loadingNotice(sound)
-  if (!areFetched([sound])) update((editor) => refuse(editor, loading))
-  if (!(await bring([sound]))) return
-  if (getEditor().notice === loading) update((editor) => editor)
-  const instrument = instrumentOf(sound)
-  const phrase = PHRASES[instrument]
-  await playAlone(
-    auditions,
-    phrase.map((note) => ({ ...note, instrument, sound })),
-  )
+  const { sound } = timbre
+  const loading =
+    isImported(sound) || areFetched([sound]) ? undefined : loadingNotice(sound)
+  if (loading) update((editor) => refuse(editor, loading))
+  const phrase = phraseIn(timbre)
+  if (!(await bring([sound], phrase))) return
+  if (loading && getEditor().notice === loading) update((editor) => editor)
+  await playAlone(auditions, await phrase)
 }

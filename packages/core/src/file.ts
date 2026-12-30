@@ -11,6 +11,7 @@ import {
   SOUNDS,
   type Duration,
   type Event,
+  type ImportedSound,
   type Instrument,
   type Lyric,
   type MeasureMeta,
@@ -220,6 +221,18 @@ function areStaffOctaveLines(
   )
 }
 
+function isImportedSound(value: unknown): value is ImportedSound {
+  return (
+    isObject(value) &&
+    typeof value.font === 'string' &&
+    /^[0-9a-z-]{1,40}$/.test(value.font) &&
+    isText(value.fontName, LONGEST_TEXT.soundName) &&
+    isWithin(value.bank, 0, 0xffff) &&
+    isWithin(value.program, 0, 0xffff) &&
+    isText(value.name, LONGEST_TEXT.soundName)
+  )
+}
+
 // A part whose every staff has one measure for each of the score's.
 function isPart(value: unknown, measures: number): value is Part {
   if (!isObject(value)) return false
@@ -247,6 +260,8 @@ function isPart(value: unknown, measures: number): value is Part {
     isOptional(value.showFingerings, 'boolean') &&
     isOptional(value.showNoteNames, 'boolean') &&
     (value.sound === undefined || isOneOf(value.sound, SOUNDS)) &&
+    (value.importedSound === undefined ||
+      isImportedSound(value.importedSound)) &&
     (recorder === undefined ||
       (isObject(recorder) &&
         isOneOf(recorder.size, ['soprano', 'alto']) &&
@@ -330,6 +345,16 @@ function plain(text: string): string {
     .replaceAll(/[\u202a-\u202e\u2066-\u2069]/g, '')
 }
 
+function withPlainSoundName(part: Part): Part {
+  const { importedSound: sound } = part
+  if (!sound) return part
+  const { fontName, name } = sound
+  return {
+    ...part,
+    importedSound: { ...sound, fontName: plain(fontName), name: plain(name) },
+  }
+}
+
 // The score in a Gakufu file, with only what the model has of it. It is under
 // a new id, so that opening a copy never replaces the score it was copied
 // from.
@@ -355,11 +380,12 @@ export function scoreFromFile(text: string, id: string): Score {
   }
   dropUnknownFields(score)
   const current = fromOlderVersion(score)
-  const { title, composer } = current
+  const { title, composer, parts } = current
   return {
     ...current,
     id,
     title: plain(title),
+    parts: parts.map(withPlainSoundName),
     ...(composer !== undefined && { composer: plain(composer) }),
   }
 }

@@ -4,13 +4,13 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Spacing
 
-- Every gap, padding, and margin is one of `--space-2` to `--space-24`; a test reads the stylesheets for it. Compact, in Options, draws the four widest a quarter narrower, and every letter a little smaller, from the same rules. A phone starts compact and every other screen roomy. The score's paper and the desk under it are the exception: their sides grow with the window, up to 32 pixels, and the paper ends with room to scroll its last line up the screen.
+- Every gap, padding, and margin is one of `--space-2` to `--space-24`; a test reads the stylesheets for it. The four widest are drawn a quarter narrower than their names, but in Options. The score's paper and the desk under it are the exception: their sides grow with the window, up to 32 pixels, and the paper ends with room to scroll its last line up the screen.
 - 8 between controls in a row, 4 between a field's name and the field, 12 between the rows of a form, 16 inside what opens over the page, and 24 around a page.
 - Nothing is lined up with a negative margin: the box that is off is put right.
 
 ## Type
 
-- Sizes follow the browser's own text size: the page is 15 pixels where that is 16, or 14 where compact is chosen, and a size in pixels is only a least one.
+- Sizes follow the browser's own text size: the page is 14 pixels where that is 16, and a size in pixels is only a least one.
 - What is read or typed is 1rem, the headings of popovers and panels too, which are bold unless the look sets them otherwise.
 - What explains is `--text-small`.
 - A name of a few words, such as a setting's, a field's, or the mode's, is a label: `--text-label`, in the look's small print. In Label the words on a button are small print too, but for a menu's commands, which are read as a list, and a line of To check, which is a sentence. A sentence never is, wherever it stands: a message on the status line is 1rem in the page's own letters, and the key hints there are `--text-small`. In small print or not, what the user typed keeps its capitals.
@@ -20,35 +20,37 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Controls
 
-- Every button, field, and tool is `--control` high, which is 44 under a finger, roomy or compact, and one with only an icon is square. With a mouse the button beside a notice is only as high as the status line, so that a notice takes no room from the score.
+- Every button, field, and tool is `--control` high, which is 44 under a finger, and one with only an icon is square. With a mouse the button beside a notice is only as high as the status line, so that a notice takes no room from the score.
 - A new kind of field joins the rule for `button`, `select`, `input`, and `textarea` before it is used. A field has the stronger edge, `--field-edge`, since its edge is all that shows it.
 - The primary button finishes a form or begins a score. A form has one. It is filled as the look fills it: with the colour in Label and Plain.
 - What is pressed or chosen, and a button while what it opens is open, is marked as the look marks it: in Plain with the tint, its words in ink, and in Label printed solid in the colour. Words and a focus ring that stand on it have `--on-pressed`.
 - With forced colours, as high contrast on Windows gives, a ground, a tint, and a shadow are not drawn. `forced.css` says there what is pressed, chosen, or focused with the system's colours and an outline, in every look.
 - A setting of the app is shown in Options as a picture of each of its choices, side by side in one row that never wraps, each a radio button with its name. One that is on or off is a switch.
+- Nothing in Options moves when something is chosen there: the panel, its scroll place, and every control stay where they are, in every look, light or dark. A setting that is not offered keeps its room, and one that only a look has stands in the room of one that the look does not offer. A line there is as high in every look's letters, and a name that would take a second line in some of them has the room for it. A test presses every choice in every look.
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
 - The top of the library is one row where its column is as wide as it grows, from 821 pixels, and two on a narrower one, whose second has the ways to bring a score in. On a phone the search, with Help, has a row between them. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
 
 ## Colour
 
+- The marks of a hand on a neck or on keys are told apart by their outline: filled for the notes at the cursor, whole for the rest of the hand, and broken for where it goes next, with a second ring round what stays. The frame of the next shape in a row of them is broken too.
 - The one colour is for what is chosen, the primary button, the focus ring, a notice, what is playing, and how far work is. `--warn` is for what is wrong, and for nothing else.
 - Notes, Fingers, Lyrics, Chords, and Measures each have a colour besides, the one colour turned round the colour wheel, so that a glance at the cursor on the page says the mode. It is for the mode's word, its button while it is on, which has no other colour, and its cursor, on the page and on the piano keys, and for nothing else. `--unsure` tints a measure that an import or a take was unsure of. A mark on the page for something to check is a tag with a word for its kind, so that no two kinds, nor a mark and the line that follows the sound, are told apart by colour alone. The passage that repeats is tinted in the one colour, faintly, over every staff, with a line at each end and a knob on it to draw it by.
 - A colour is a variable, never a value in a rule, and a test reads the stylesheets for it. The grain of the ground is a picture and has its own.
 
 ## Looks
 
-- A look is one stylesheet in `looks`, named in `looks.ts` with whether it has a dark page, put on the page as `data-look`, and fetched when it is first worn. A look with a ground of its own has no dark page, and Options then offers no choice of light or dark.
+- A look is one stylesheet in `looks`, named in `looks.ts` with whether it has a dark page, put on the page as `data-look`, and fetched when it is first worn. A look with a ground of its own has no dark page, and Options then offers no choice of light or dark, whose room it keeps.
 - Every look gives a value to each variable the shared stylesheets leave to a look: the grounds and inks, the corners, and the small print. A variable that one look alone reads begins with that look's name. A test reads the stylesheets for both.
-- A look may set the grounds and the ink; the face, weight, case, and spacing of the app's own words; the size of the app's name, of a popover's heading, and of a score's title on the screen; the shape and the edge of a control; how the primary button, the pressed, and the chosen show; the rules between things; what frames the paper; the shape of the mode's block; what stands in place of the round label; a texture or an ornament that no word stands on; and how what opens over the page opens.
+- A look may set the grounds and the ink; the face, weight, case, and spacing of the app's own words; the size of the app's name, of a popover's heading, and of a score's title on the screen; the shape and the edge of a control; how the primary button, the pressed, and the chosen show; the rules between things; what frames the paper; the shape of the mode's block; what stands in place of the round label; a texture or an ornament that no word stands on; and what a popover's opening starts from, which is one movement for every look, so that putting on another while Options is open starts none.
 - The round label is small in the library from a tablet up, under the scores or beside them, and large where a window has room for all of its print. On a phone it stands at the foot of Options in place of the build's name. Each look draws its own, and Plain has one in Options alone.
-- A look never changes the music, which is engraved as it is, in black on a light sheet and turned over on a dark one; nor what a control does, where it stands, or how large it is, nor how high a bar is, but for Treatise's status line, which on a large window is two staves high; nor the steps of spacing; nor what `--warn` and the modes' colours are for; nor the letters of a score's title and composer, which stay as they were typed.
+- A look never changes the music, which is engraved as it is, in black on a light sheet and turned over on a dark one; nor what a control does, where it stands, or how large it is, nor how high a bar is, but for Treatise's status line, which on a large window is two staves high; nor the box of a popover, round which a heavier frame is drawn, and in from its edge no further than the words; nor the steps of spacing; nor what `--warn` and the modes' colours are for; nor the letters of a score's title and composer, which stay as they were typed.
 - The score's sheet is dressed for itself, with the attributes the page has, so a dark theme can leave it light: `useScoreDress` gives them. What is drawn on the sheet takes its colours from the sheet's variables, and a variable made from them outside it, as a mode's colour is, is made again on it.
 - In every look, on each of its grounds, with each paper and each colour, words are 4.5 to 1 against what they stand on, and a field's edge, the focus ring, and the cursor on the page 3 to 1. The modes' colours are told apart, and in Treatise and Riso a problem's from a notice's. A test computes every pair from the stylesheets' own values.
 - All of a look but its variables is for the screen, inside `@media screen`: on paper a score is ink on white, whatever look is worn.
 - A look that can't be fetched leaves the page in the one it wears, or in Label where it wears none yet, and the app says so. A font is waited for no longer than a second and a half.
 - A look's font is a file the app serves, with its licence beside it and in `licences.txt`. It is fetched when the look is first worn, kept for use with no network, and never fetched for a look that is not worn.
 - The picture of a look in Options is drawn by the look's own stylesheet.
-- Riso has a simpler print, a switch under the looks in Options that is there only while Riso is worn: both inks in register, with no screen of dots, no discs, and one disc for a round label. Its inks, its type, and its paper are the same, and the picture of Riso shows which is on.
+- Riso has a simpler print, a switch under the looks in Options, in the place of light or dark, that is there only while Riso is worn: both inks in register, with no screen of dots, no discs, and one disc for a round label. Its inks, its type, and its paper are the same, and the picture of Riso shows which is on.
 
 ## Tools in the bars
 
@@ -114,7 +116,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - A panel or a popover has no standing paragraph. It has at most one line under its heading, 64 characters at most, and only where a person would otherwise do the wrong thing.
 - A fact that changes what a person does stays, as a fact: a size before a download, how long a wait is, a warning that protects work, as “Only in this browser. Save a copy.” is. Reasons, mechanisms, and what the app does inside are Help's, or nobody's.
 - Nothing is said twice on one screen, and nothing says what the control beside it shows.
-- Help has the explanations: what a thing is for, how to do it, and its keys, each plain and short, 120 characters a line at most, as is a numbered step of how to do something outside the app. What a panel leaves to Help is reached by the “?” beside the panel's heading, or beside the control or the line it is about, which opens Help at that entry, over the panel; every entry has one but how a passage is repeated, which is done on the page. The README has the full account.
+- Help has the explanations: what a thing is for, how to do it, and its keys, each plain and short, 120 characters a line at most, as is a numbered step of how to do something outside the app. What a panel leaves to Help is reached by the “?” beside the panel's heading, or beside the control or the line it is about, which opens Help at that entry, over the panel. An entry with no “?” of its own is found in Help: “Reading”, “The hand”, which the fingering panel leaves to it, “Importing a sound”, which stands after “Sounds” there, and “Repeating a passage”, which is done on the page. The README has the full account.
 - The voice is a maker's, as on a record sleeve or a piece of hardware: nouns and verbs, no “which”, “whatever”, or “where it is”, and no sentence built to cover every case.
 - What names a thing to press names the key where the main pointer is a mouse, and the button where it is a finger; `pointer.ts` decides which, for every sentence that has both.
 - A test reads every command's title, every label and name, both of a choice between two included, every sentence, every numbered step, and every line of an import's report in the source for these lengths, a value in one counting as one letter.

@@ -1,6 +1,5 @@
-// The entries of Help on how things work, by their titles: those that a
-// panel's “?” opens it at, which the title names too, and how a passage is
-// repeated, which is done on the page itself. What each says is in
+// The entries of Help on how things work, by their titles, which name the “?”
+// that opens Help at one too, where there is one. What each says is in
 // `helpTopicLines.ts`, which is fetched with Help and not with the library.
 
 export const TOPIC_NAMES = [
@@ -8,6 +7,7 @@ export const TOPIC_NAMES = [
   'place',
   'files',
   'sounds',
+  'importedSounds',
   'silence',
   'repeating',
   'keys',
@@ -21,6 +21,7 @@ export const TOPIC_NAMES = [
   'checking',
   'lists',
   'reading',
+  'hands',
 ] as const
 
 export type Topic = (typeof TOPIC_NAMES)[number]
@@ -30,6 +31,7 @@ export const TOPICS: Record<Topic, { title: string }> = {
   place: { title: 'A place for scores' },
   files: { title: 'Files that open' },
   sounds: { title: 'Sounds' },
+  importedSounds: { title: 'Importing a sound' },
   silence: { title: 'When Play does nothing' },
   repeating: { title: 'Repeating a passage' },
   keys: { title: 'Keys being tried' },
@@ -43,4 +45,5 @@ export const TOPICS: Record<Topic, { title: string }> = {
   checking: { title: 'Checking a score' },
   lists: { title: 'Lists' },
   reading: { title: 'Reading' },
+  hands: { title: 'The hand' },
 }

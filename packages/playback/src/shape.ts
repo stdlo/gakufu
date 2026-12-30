@@ -10,7 +10,7 @@ const START_LEVEL = 0.02
 const LEAD_SECONDS = 0.002
 // Past this long a struck or plucked note has all but died, and the rest
 // of its recording would only take memory.
-const LONGEST_SECONDS = 8
+export const LONGEST_SECONDS = 8
 // A recording that was cut short, by this or by whoever made it, fades
 // out over this long, so it ends without a click.
 const END_FADE_SECONDS = 0.25
@@ -33,18 +33,23 @@ function fromStart(samples: Float32Array, rate: number): Float32Array {
 // played once, from where its sound starts.
 export function struck(recorded: Float32Array, rate: number): Float32Array {
   const samples = fromStart(recorded, rate).subarray(0, LONGEST_SECONDS * rate)
+  fadeEnd(samples, rate)
+  return samples
+}
+
+// Fades the last moments of a recording out, in place.
+export function fadeEnd(samples: Float32Array, rate: number): void {
   const fade = Math.min(samples.length, Math.round(END_FADE_SECONDS * rate))
   for (let index = 0; index < fade; index += 1) {
     const at = samples.length - fade + index
     samples[at] = (samples[at] ?? 0) * (1 - (index + 1) / fade)
   }
-  return samples
 }
 
 // A held note is as loud as this once it has settled, whatever its
 // recording was, so that the notes of an instrument recorded one by one
 // are even.
-const HELD_LEVEL = 0.12
+export const HELD_LEVEL = 0.12
 // The loudness of a recording is taken over windows this long.
 const WINDOW_SECONDS = 0.02
 // By this long after its start a blown note has settled.
@@ -60,7 +65,11 @@ const JOIN_SECONDS = 0.08
 // period is always in reach.
 const SEARCH_SECONDS = 0.008
 
-function loudness(samples: Float32Array, from: number, to: number): number {
+export function loudness(
+  samples: Float32Array,
+  from: number,
+  to: number,
+): number {
   let squares = 0
   for (let index = from; index < to; index += 1) {
     squares += (samples[index] ?? 0) ** 2

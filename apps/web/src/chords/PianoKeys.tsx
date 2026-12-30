@@ -2,9 +2,9 @@ import { midiNumber, type Pitch } from '@gakufu/core'
 import { keyboardStart, pitchClassName } from '@gakufu/theory'
 
 const KEYS = 24
-const WHITE_WIDTH = 18
+export const WHITE_WIDTH = 18
 const WHITE_HEIGHT = 74
-const BLACK_WIDTH = 12
+export const BLACK_WIDTH = 12
 const BLACK_HEIGHT = 46
 
 // The names of the white keys by semitones above C. The rest are black.
@@ -20,11 +20,11 @@ const WHITE_NAMES = new Map([
 
 type Key = { midi: number; x: number; whiteName: string | undefined }
 
-// The keys from left to right. A black key sits over the line between the
-// white keys around it.
-function keysFrom(start: number): Key[] {
+// So many keys from left to right, from a white one. A black key sits over
+// the line between the white keys around it.
+export function keysFrom(start: number, count: number): Key[] {
   let x = 0
-  return Array.from({ length: KEYS }, (_, i) => {
+  return Array.from({ length: count }, (_, i) => {
     const midi = start + i
     const whiteName = WHITE_NAMES.get(midi % 12)
     const key = { midi, whiteName, x: whiteName ? x : x - BLACK_WIDTH / 2 }
@@ -49,7 +49,7 @@ export function PianoKeys({ pitches, showNames }: Props) {
   const pressed = new Map(
     pitches.map((pitch) => [midiNumber(pitch), pitchClassName(pitch)]),
   )
-  const keys = keysFrom(keyboardStart(pitches))
+  const keys = keysFrom(keyboardStart(pitches), KEYS)
   const white = keys.filter(({ whiteName }) => whiteName)
   const black = keys.filter(({ whiteName }) => !whiteName)
   const drawKey = ({ midi, x, whiteName }: Key) => {
