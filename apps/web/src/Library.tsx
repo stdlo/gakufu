@@ -1,31 +1,15 @@
 import { sampleScores, type ImportReport } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
-import { flushSync } from 'react-dom'
-import { PagesRow } from './book/PagesRow.tsx'
 import { CUT_SHORT, wasCutShort } from './cutShort.ts'
-import {
-  clearDeleted,
-  deleteForGood,
-  listLists,
-  listScores,
-  restoreScore,
-  storeScore,
-  type Listed,
-  type Stored,
-} from './db.ts'
-import {
-  AllDeletedRow,
-  DeletedRow,
-  forGoodId,
-  useQuestions,
-} from './DeletedRow.tsx'
+import { clearDeleted, storeScore } from './db.ts'
+import { openHeld, readHeld, type Held } from './held.ts'
 import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { loadEditingWhenIdle, loadHelpEntries } from './lazy.ts'
-import { Lists, NewList, NewListOpener } from './Lists.tsx'
-import type { ScoreList } from './lists.ts'
+import { LibraryHeader } from './LibraryHeader.tsx'
+import { NewList, NewListOpener } from './Lists.tsx'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
 import { useAtPlace } from './Place.tsx'
@@ -41,13 +25,10 @@ import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
-import { ScoreRow } from './ScoreRow.tsx'
-import { SongRow } from './song/SongRow.tsx'
-import { chooseSetting, getSettings, useSettings } from './settings.ts'
-import { isOfNotes, listingOf, markOf } from './stored.ts'
-import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
+import { chooseSetting, getSettings } from './settings.ts'
+import { Shelf } from './Shelf.tsx'
 
-function open(id: string): void {
+function openScore(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
 }
 
@@ -58,10 +39,7 @@ export function Library(props: {
   // A song was read from a sheet, and what that left out of it.
   onSongRead: (id: string, told: Told[]) => void
 }) {
-  const [scores, setScores] = useState<Listed[]>()
-  const [lists, setLists] = useState<ScoreList[]>([])
-  // The scores deleted since the library was opened.
-  const [justDeleted, setJustDeleted] = useState<string[]>([])
+  const [held, setHeld] = useState<Held>()
   const [search, setSearch] = useState('')
   // The tab last pasted on the page or sent to it, which its form opens with.
   // Each has a number, so that the form is made anew for it.
@@ -81,13 +59,12 @@ export function Library(props: {
     useState<ComponentType<HelpEntriesProps>>()
   const partAsScore = usePartAsScore()
   const filePicker = useRef<HTMLInputElement>(null)
-  const rows = useRef<HTMLUListElement>(null)
-  const { wordmark } = useSettings()
   const syncProblem = useSyncProblem()
+  const listAll = () => readHeld().then(setHeld)
   // Until a place has kept a score, the library is this browser's alone.
   const atPlace = useAtPlace()
   // What syncing with a place brought is listed as it comes.
-  useEffect(() => onSynced(() => void listScores().then(setScores)), [])
+  useEffect(() => onSynced(() => void listAll()), [])
   // A score that was to be printed and never opened is not printed the
   // next time it is opened.
   useEffect(dropPrintRequest, [])
@@ -149,19 +126,17 @@ export function Library(props: {
 
   useEffect(() => {
     clearDeleted()
-      .then(listScores)
+      .then(openHeld)
       .then(async (stored) => {
-        if (getSettings().samples === 'given') return setScores(stored)
+        if (getSettings().samples === 'given') return setHeld(stored)
         // A library opened for the first time has a sample score for each
         // instrument.
-        if (stored.length === 0) {
+        if (stored.scores.length === 0) {
           for (const sample of sampleScores()) await storeScore(sample)
         }
         chooseSetting('samples', 'given')
-        setScores(await listScores())
+        await listAll()
       })
-      .then(listLists)
-      .then(setLists)
       .catch((error: unknown) =>
         refuse(
           'The library could not be opened. ' +
@@ -170,7 +145,7 @@ export function Library(props: {
       )
   }, [])
 
-  const isListed = scores !== undefined
+  const isListed = held !== undefined
   useEffect(() => {
     if (isListed) loadEditingWhenIdle()
   }, [isListed])
@@ -191,7 +166,7 @@ export function Library(props: {
       const opened = await saveOpened(file, projects[0])
       if ('told' in opened) props.onSongRead(opened.id, opened.told)
       else if (opened.report) props.onImported(opened.id, opened.report)
-      else open(opened.id)
+      else openScore(opened.id)
     } catch (error) {
       refuse(
         `${file.name} could not be opened. ` +
@@ -220,216 +195,42 @@ export function Library(props: {
     }
   })
 
-  async function restore({ id, title }: Listed) {
-    try {
-      const isThere = await restoreScore(id)
-      setScores(await listScores())
-      if (!isThere) refuse(`“${title}” is no longer kept.`)
-    } catch (error) {
-      refuse(
-        `“${title}” could not be put back. ` +
-          (error instanceof Error ? error.message : String(error)),
-      )
-    }
-  }
-
-  // The keyboard goes from the button that is gone with its row to the next
-  // deleted score's, or to the one's before, or to the list where none is left.
-  function focusAfter(asked: Listed[], left: Listed[]) {
-    if (document.activeElement !== document.body) return
-    const at = deletedShown.findIndex(({ id }) => id === asked.at(-1)?.id)
-    const others = [
-      ...deletedShown.slice(at + 1),
-      ...deletedShown.slice(0, at).toReversed(),
-    ]
-    const next = others.find(({ id }) =>
-      left.some((one) => one.id === id && one.deleted !== undefined),
-    )
-    const button = next && document.getElementById(forGoodId(next.id))
-    ;(button ?? rows.current)?.focus()
-  }
-
-  async function forGood(asked: Listed[]) {
-    try {
-      await deleteForGood(asked)
-      const left = await listScores()
-      flushSync(() => setScores(left))
-      focusAfter(asked, left)
-      const kept = left.find(({ id }) => asked.some((one) => one.id === id))
-      if (kept) {
-        const did = kept.deleted === undefined ? 'put back' : 'changed'
-        refuse(`“${kept.title}” was ${did} meanwhile.`)
-      }
-    } catch (error) {
-      refuse(
-        'Not deleted for good. ' +
-          (error instanceof Error ? error.message : String(error)),
-      )
-    }
-  }
-
-  // One deleted just now says so where it was, whether or not it was found
-  // by searching. The others are listed after the scores.
-  const isDeletedBefore = ({ id, deleted }: Listed) =>
-    deleted !== undefined && !justDeleted.includes(id)
-  const sorted = (scores ?? []).toSorted((a, b) => b.updated - a.updated)
-  const deletedBefore = sorted.filter(isDeletedBefore)
-  const wanted = search.trim().toLowerCase()
-  // A song is found by its artist too, whom its row names.
-  const isWanted = ({ title, song }: Listed) =>
-    `${title}\n${song?.artist ?? ''}`.toLowerCase().includes(wanted)
-  const shown = sorted.filter(
-    (listed) => !isDeletedBefore(listed) && isWanted(listed),
-  )
-  // Every deleted score that has a row, in the order of the rows.
-  const deletedShown = [
-    ...shown.filter(({ deleted }) => deleted !== undefined),
-    ...deletedBefore,
-  ]
-  const questionOf = useQuestions(
-    deletedShown.map((listed) => `${listed.id} ${markOf(listed)}`).join(),
-  )
-
   // The sample scores that are not in the library, as in one that was begun
   // before a sample was added to the app: “New score” has them.
-  const lacking = scores
+  const lacking = held
     ? sampleScores().filter(
         ({ id }) =>
-          !sorted.some((listed) => listed.id === id && !listed.deleted),
+          !held.scores.some((listed) => listed.id === id && !listed.deleted),
       )
     : []
 
-  const listAll = () => listScores().then(setScores)
-
-  function deletedRow(listed: Listed, isJustNow: boolean) {
-    return (
-      <DeletedRow
-        key={listed.id}
-        title={listed.title}
-        isJustNow={isJustNow}
-        onUndo={() => void restore(listed)}
-        forGood={{
-          ...questionOf(listed.id),
-          id: forGoodId(listed.id),
-          onYes: () => void forGood([listed]),
-        }}
-      />
-    )
-  }
-
-  // Lists one score as it was just read. The others are left as they are,
-  // which takes no longer the more scores there are. One that is no longer
-  // there was deleted in another tab, or cleared since: the whole list is
-  // read again, which says which.
-  async function listAgain(id: string, stored: Stored | undefined) {
-    if (!stored) return setScores(await listScores())
-    setScores((list) =>
-      list?.map((listed) => (listed.id === id ? listingOf(stored) : listed)),
-    )
-  }
-
-  async function listDeleted(id: string) {
-    forgetProblem()
-    setJustDeleted((all) => [...all, id])
-    await listAll()
-  }
-
-  function row(listed: Listed) {
-    if (listed.deleted !== undefined) return deletedRow(listed, true)
-    if (!isOfNotes(listed)) {
-      const Row = listed.song ? SongRow : PagesRow
-      return (
-        <Row
-          key={listed.id}
-          listed={listed}
-          hasPlace={atPlace.isUsed}
-          isKept={atPlace.kept.get(listed.id) === markOf(listed)}
-          onChanged={listAll}
-          onDeleted={() => listDeleted(listed.id)}
-        />
-      )
-    }
-    return (
-      <ScoreRow
-        key={listed.id}
-        listed={listed}
-        isKept={atPlace.kept.get(listed.id) === markOf(listed)}
-        onChanged={listAll}
-        onRead={(stored) => listAgain(listed.id, stored)}
-        onTakePart={(score, instrument) =>
-          partAsScore.ask({
-            score,
-            part: 0,
-            ...(instrument && { instrument }),
-          })
-        }
-        onDeleted={() => listDeleted(listed.id)}
-      />
-    )
-  }
+  const hasLists = held?.lists.some((list) => !list.book)
 
   return (
     <main className="library" data-help="library">
-      <header>
-        <h1>
-          <button
-            className="wordmark"
-            lang={wordmark === '楽譜' ? 'ja' : undefined}
-            title={
-              wordmark === '楽譜'
-                ? 'Gakufu, in Latin letters'
-                : 'Gakufu, in Japanese'
-            }
-            onClick={() =>
-              chooseSetting('wordmark', wordmark === '楽譜' ? 'Gakufu' : '楽譜')
-            }
-          >
-            {/* Both forms take their room, so that the name is as wide in
-                one as in the other and nothing beside it moves. */}
-            <span aria-hidden={wordmark === '楽譜'}>Gakufu</span>
-            <svg
-              viewBox={KANJI_BOX}
-              role="img"
-              aria-label="楽譜"
-              aria-hidden={wordmark !== '楽譜'}
-            >
-              <path d={KANJI_PATH} />
-            </svg>
-          </button>
-        </h1>
-        <input
-          type="search"
-          aria-label="Search scores"
-          placeholder="Search"
-          value={search}
-          onChange={(event) => {
-            forgetProblem()
-            setSearch(event.target.value)
-          }}
-        />
-        <Opener popover="new-score" className="primary">
-          New score
-        </Opener>
-        <Opener popover="import">Import</Opener>
-        {/* No `accept`: Safari on a phone lets only the endings it knows be
-            chosen, and .gakufu is not one. What a file is, is read from
-            what is in it. */}
-        <input
-          ref={filePicker}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => {
-            void openFiles([...(event.target.files ?? [])])
-            event.target.value = ''
-          }}
-        />
-        <Opener popover="options">Options</Opener>
-        <Opener popover="help">Help</Opener>
-      </header>
+      <LibraryHeader
+        search={search}
+        onSearch={(text) => {
+          forgetProblem()
+          setSearch(text)
+        }}
+      />
+      {/* No `accept`: Safari on a phone lets only the endings it knows be
+          chosen, and .gakufu is not one. What a file is, is read from what is
+          in it. */}
+      <input
+        ref={filePicker}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => {
+          void openFiles([...(event.target.files ?? [])])
+          event.target.value = ''
+        }}
+      />
       <RoundLabel />
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
-        <NewScore samples={lacking} onMade={open} />
+        <NewScore samples={lacking} onMade={openScore} />
       </Popover>
       <Popover id="import" title="Import" {...refusing('import')}>
         <button onClick={() => filePicker.current?.click()}>Open a file</button>
@@ -472,7 +273,7 @@ export function Library(props: {
           onSongRead={props.onSongRead}
         />
       </Popover>
-      <PartAsScore asked={partAsScore.asked} onMade={open} />
+      <PartAsScore open={partAsScore.open} onMade={openScore} />
       <Options {...refusing('options')} />
       <Help
         Entries={HelpEntries}
@@ -483,39 +284,24 @@ export function Library(props: {
         }}
       />
       {refusalIn(undefined)}
-      {scores && (
-        <Lists
-          lists={lists}
-          library={scores}
-          onChanged={() => listLists().then(setLists)}
+      {held && (
+        <Shelf
+          held={held}
+          search={search}
+          atPlace={atPlace}
+          onHeld={setHeld}
+          onTakePart={(score, instrument) =>
+            partAsScore.ask({
+              score,
+              part: 0,
+              ...(instrument && { instrument }),
+            })
+          }
+          onImported={props.onImported}
+          onSongRead={props.onSongRead}
+          onDeleted={forgetProblem}
           onRefused={refuse}
         />
-      )}
-      <ul className="rows" ref={rows} tabIndex={-1}>
-        {shown.map(row)}
-      </ul>
-      {scores && shown.length === 0 && (
-        <p className="empty">
-          {wanted ? 'Nothing matches.' : 'No scores yet.'}
-        </p>
-      )}
-      {(deletedBefore.length > 0 || deletedShown.length > 1) && (
-        <section className="deleted" aria-labelledby="deleted">
-          <h2 id="deleted">Deleted</h2>
-          <p>Each can be put back for two days.</p>
-          <ul className="rows">
-            {deletedBefore.map((listed) => deletedRow(listed, false))}
-            {deletedShown.length > 1 && (
-              <AllDeletedRow
-                count={deletedShown.length}
-                forGood={{
-                  ...questionOf('all'),
-                  onYes: () => void forGood(deletedShown),
-                }}
-              />
-            )}
-          </ul>
-        </section>
       )}
       <footer>
         {isAtRisk && !atPlace.isUsed && (
@@ -526,7 +312,7 @@ export function Library(props: {
             {syncProblem}
           </p>
         )}
-        {lists.length === 0 && shown.length > 0 && <NewListOpener />}
+        {held && held.scores.length > 0 && !hasLists && <NewListOpener />}
       </footer>
     </main>
   )

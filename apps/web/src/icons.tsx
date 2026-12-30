@@ -33,6 +33,13 @@ const PATHS = {
   note: 'M10 18.5a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zM10 18.5V5l8-2v4l-8 2',
   stand: 'M5 4h14v10H5zM12 14v6M8 20h8',
   grip: 'M5 9h14M5 15h14',
+  import: 'M12 3v12M7 10l5 5 5-5M4 16v4h16v-4',
+  // An open book, seen from the front.
+  book: 'M12 6.5C10 5 7 4.5 3 4.5v13c4 0 7 .5 9 2 2-1.5 5-2 9-2v-13c-4 0-7 .5-9 2zM12 6.5v13',
+  list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
+  fold: 'M6 9l6 6 6-6',
+  // The names of chords over the words that are sung to them.
+  song: 'M5 5h4M14 5h4M4 10h16M5 15h4M4 20h12',
 } as const
 
 export type IconName = keyof typeof PATHS

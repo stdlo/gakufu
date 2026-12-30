@@ -16,6 +16,7 @@ import { Opener, Popover } from './Popover.tsx'
 import {
   DUPLICATE,
   instrumentActions,
+  MAKE_SONG,
   PART_AS_SCORE,
   UNCHANGING_ACTIONS,
   type ScoreAction,
@@ -25,6 +26,7 @@ import { usePointer } from './pointer.ts'
 import { prepareToShare } from './sharing.ts'
 import { useSource } from './source.ts'
 import { Sounds } from './Sounds.tsx'
+import { Speed } from './Speed.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 import { hint, Tool, type Run } from './Tool.tsx'
 
@@ -58,7 +60,7 @@ function hasOwnControl({ id, isLong, oneOf }: Command): boolean {
     id === 'piano' ||
     id === 'options' ||
     ROWS.some((row) => row.id === id) ||
-    [DUPLICATE, PART_AS_SCORE, ...UNCHANGING_ACTIONS].some(
+    [DUPLICATE, MAKE_SONG, PART_AS_SCORE, ...UNCHANGING_ACTIONS].some(
       ({ command }) => command === id,
     )
   )
@@ -79,29 +81,6 @@ const PAGES = COMMANDS_HERE.filter(
 const RECORDER = COMMANDS_HERE.filter(({ oneOf }) =>
   oneOf?.startsWith('Recorder'),
 )
-
-// How fast the score is played, against its own tempo.
-function Speed() {
-  const speed = useSpeed()
-  const percent = `${Math.round(speed * 100)}%`
-  return (
-    <label className="field speed">
-      <span>
-        Speed <span className="value">{percent}</span>
-      </span>
-      <input
-        type="range"
-        aria-label="Speed"
-        min="0.4"
-        max="1.5"
-        step="0.05"
-        value={speed}
-        aria-valuetext={percent}
-        onChange={(event) => setSpeed(Number(event.target.value))}
-      />
-    </label>
-  )
-}
 
 // Everything about the open score and nothing about the app: which score
 // it is, its issues, sharing, saving, exporting, and duplicating it, how it is
@@ -134,6 +113,7 @@ export function ThisScore(props: {
   const notice = useEditor((editor) => editor.notice)
   const [isOpen, setOpen] = useState(false)
   const isByTouch = usePointer() === 'touch'
+  const speed = useSpeed()
   // Each score opens with no count-in, as it does at its own tempo.
   const [countsIn, setCountsIn] = useState(false)
   const closing: Run = (command, answer) => {
@@ -205,7 +185,7 @@ export function ThisScore(props: {
         {tools(UNCHANGING_ACTIONS.filter(({ format }) => format))}
       </details>
       <div className="playing">
-        <Speed />
+        <Speed speed={speed} onChange={setSpeed} />
         {!props.isLinked && (
           <Asked command={commandById('startingTempo')} onRun={run} />
         )}
@@ -223,7 +203,11 @@ export function ThisScore(props: {
       </div>
       {group(NAMING)}
       {!props.isLinked &&
-        tools([...instrumentActions(part.instrument), PART_AS_SCORE])}
+        tools([
+          ...instrumentActions(part.instrument),
+          PART_AS_SCORE,
+          MAKE_SONG,
+        ])}
       {isRecorder && group(RECORDER)}
       <fieldset>
         <legend>Shown under it</legend>

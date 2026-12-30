@@ -3,6 +3,8 @@
 
 import type { Song } from '@gakufu/song'
 import { CHOICES, chooseSetting } from '../settings.ts'
+import type { RiffPlace } from './conversions.ts'
+import type { Going } from './going.ts'
 import { SONG_ACTIONS, type SongAction } from './songActions.ts'
 import { ASKED, inSemitones, TRANSPOSE, type Changed } from './songLine.ts'
 import { SHAPE_NAMES } from './SongTools.tsx'
@@ -25,10 +27,15 @@ export function songCommands(on: {
   undo: () => void
   redo: () => void
   toggleText: () => void
+  does: Going['does']
+  togglePlaying: () => void
+  toggleScrolling: () => void
   // Says why nothing was done.
   refuse: (why: string) => void
   read: () => void
   give: (action: SongAction) => void
+  riffs: RiffPlace[]
+  takeRiff: (riff: RiffPlace) => void
   duplicate: () => void
   openNeighbour: (direction: 1 | -1) => void
   openLine: () => void
@@ -56,6 +63,18 @@ export function songCommands(on: {
     { title: 'Duplicate', words: 'copy', keys: [], run: on.duplicate },
   ]
   return [
+    {
+      title: on.does === 'playing' ? 'Pause' : 'Play',
+      words: 'strum sound listen hear stop',
+      keys: [' '],
+      run: on.togglePlaying,
+    },
+    {
+      title: on.does === 'scrolling' ? 'Stop scrolling' : 'Scroll by itself',
+      words: 'autoscroll teleprompter move page',
+      keys: ['s'],
+      run: on.toggleScrolling,
+    },
     { title: 'Undo', keys: ['u', 'Ctrl+z'], run: on.undo },
     { title: 'Redo', keys: ['Shift+U', 'Ctrl+Shift+z'], run: on.redo },
     move(1),
@@ -113,6 +132,12 @@ export function songCommands(on: {
       words: action.words,
       keys: action.keys,
       run: () => on.give(action),
+    })),
+    ...on.riffs.map((riff) => ({
+      title: `Make a score of the riff: ${riff.name}`,
+      words: 'tab guitar convert',
+      keys: [],
+      run: () => on.takeRiff(riff),
     })),
     ...CHOICES.songColumns.map((columns) => ({
       title: columns === '1' ? 'One column on paper' : 'Two columns on paper',

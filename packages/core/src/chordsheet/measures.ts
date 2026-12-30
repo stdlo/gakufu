@@ -129,7 +129,7 @@ export function measuresOfBar(
 
 // A measure once more, with its chords and not its words.
 function playedAgain(measure: SheetMeasure): SheetMeasure {
-  return measure.map(({ chord }) => (chord ? { chord } : {}))
+  return measure.map(({ chord }) => (chord ? { chord, isAgain: true } : {}))
 }
 
 // The measures of a line of chords alone, with no bar lines: one for each
@@ -250,7 +250,13 @@ export function measuresInBars(
       )
     }
     if (alone.length === 0) alone = [{}]
-    const slots = under.length > 0 ? slotsUnder(chords, under) : alone
+    const isAgain = alone.some((slot) => slot.isAgain)
+    const slots =
+      under.length > 0
+        ? slotsUnder(chords, under).map((slot) =>
+            slot.chord && isAgain ? { ...slot, isAgain } : slot,
+          )
+        : alone
     for (const measure of measuresOfBar(slots, time)) measures.push(measure)
   })
   return measures
@@ -275,6 +281,18 @@ function withWordsLeadingIn(
   return [...onsets, { slot: { syllable: leadIn }, start: lastBeat }]
 }
 
+// The tick each slot of a measure starts at.
+export function slotStarts(
+  measure: SheetMeasure,
+  time: TimeSignature,
+): number[] {
+  const steps =
+    stepCounts(time, SIXTY_FOURTH).find((count) => count >= measure.length) ??
+    measure.length
+  const whole = measureTicks(time)
+  return measure.map((_, index) => (index * whole) / steps)
+}
+
 // The events of a measure, which are rests, for a melody to be written over,
 // the first of each slot carrying its chord and its syllable. `onCut` is called
 // for a syllable with more letters than a score keeps, which is cut to those.
@@ -284,14 +302,10 @@ export function eventsOf(
   onCut: () => void,
 ): Event[] {
   const whole = measureTicks(time)
-  const steps =
-    stepCounts(time, SIXTY_FOURTH).find((count) => count >= measure.length) ??
-    measure.length
+  const starts = slotStarts(measure, time)
   const onsets = withWordsLeadingIn(
     measure.flatMap((slot, index) =>
-      slot.chord || slot.syllable
-        ? [{ slot, start: (index * whole) / steps }]
-        : [],
+      slot.chord || slot.syllable ? [{ slot, start: starts[index] ?? 0 }] : [],
     ),
     measure.at(-1)?.leadIn,
     time,

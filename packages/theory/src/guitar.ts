@@ -17,7 +17,7 @@ import {
 } from './voicing.ts'
 
 // The last fret of an acoustic guitar, counted from the nut.
-export const HIGHEST_FRET = 19
+const HIGHEST_FRET = 19
 const FEWEST_STRINGS = 3
 
 // Chords with the same notes share their shapes, whatever their names:

@@ -66,6 +66,23 @@ export function changed(
   })
 }
 
+// The song with how it is played changed, and none of its words or chords. Undo
+// does not step through that, and does not take it back.
+export function playedOtherwise(
+  editing: SongEditing,
+  change: (song: Song) => Song,
+): SongEditing {
+  const { past, future, text } = editing
+  const song = change(editing.song)
+  const before = text?.before === editing.song ? song : undefined
+  return {
+    song,
+    past: past.map(change),
+    future: future.map(change),
+    ...(text && { text: { ...text, before: before ?? change(text.before) } }),
+  }
+}
+
 export function undone(editing: SongEditing): SongEditing {
   const { song, past, future } = withTextKept(editing)
   const before = past.at(-1)

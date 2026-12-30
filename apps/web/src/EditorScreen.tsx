@@ -5,6 +5,7 @@ import {
   type Instrument,
   type Score,
 } from '@gakufu/core'
+import type { Told } from '@gakufu/song'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
@@ -45,8 +46,9 @@ import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { LookUp, LOOK_UP } from './LookUp.tsx'
+import { loadSongs } from './lazy.ts'
 import { LinkedBar } from './LinkedBar.tsx'
-import { ListBar, type ReadIn } from './ListBar.tsx'
+import { ListBar, wayBack, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
 import { isReading, setEditing, touch } from './modes.ts'
 import { duplicate } from './newScores.ts'
@@ -204,6 +206,8 @@ export function EditorScreen(props: {
   // What was kept of the import with the score.
   keptReport: KeptReport | undefined
   onReportClosed: () => void
+  // A song was made of the score, which says what it has not.
+  onSongRead: (id: string, told: Told[]) => void
 }) {
   const id = useEditor((editor) => editor.score.id)
   const title = useEditor((editor) => editor.score.title)
@@ -249,13 +253,10 @@ export function EditorScreen(props: {
   const [sharedAs, setSharedAs] = useState<SharedAs>()
   const partAsScore = usePartAsScore()
   const askForPart = (instrument?: Instrument) => {
-    const editor = getEditor()
-    const part = partAtSelection(editor)
-    partAsScore.ask({
-      score: editor.score,
-      part,
-      ...(instrument && { instrument }),
-    })
+    const part = partAtSelection(getEditor())
+    void orSayWhy((score) =>
+      partAsScore.ask({ score, part, ...(instrument && { instrument }) }),
+    )
   }
 
   useEffect(() => {
@@ -341,8 +342,17 @@ export function EditorScreen(props: {
     },
     takePart: () => ifKept(askForPart),
     duplicate: () => ifKept(() => void orSayWhy(openDuplicate)),
+    makeSong: () =>
+      ifKept(
+        () =>
+          void orSayWhy(async (score) => {
+            const songs = await loadSongs()
+            const { id, told } = await songs.makeSong(score)
+            props.onSongRead(id, told)
+          }),
+      ),
     closeScore: () => {
-      location.hash = props.list ? listAddress(props.list.id) : '#/'
+      location.hash = wayBack(props.list)?.to ?? '#/'
     },
     turnPage: (direction) => {
       // While a list is read, the page after a score's last is the next
@@ -458,10 +468,7 @@ export function EditorScreen(props: {
   const pianoKeys = showsPiano && <EntryPiano />
   const onBar = {
     run,
-    back: props.list && {
-      to: listAddress(props.list.id),
-      name: props.list.name,
-    },
+    back: wayBack(props.list),
     playing,
     sidePanel: sidePanel === 'fingering',
     issues: sidePanel === 'issues',
@@ -583,7 +590,7 @@ export function EditorScreen(props: {
         issues={sidePanel === 'issues'}
       />
       <PartAsScore
-        asked={partAsScore.asked}
+        open={partAsScore.open}
         standsUnder="this-score"
         onMade={openStored}
       />

@@ -1,0 +1,249 @@
+// What the library shows, worked out from what it holds: one list in which each
+// score, book, and list is a row, in the order that was chosen. Nothing here
+// touches the browser's storage.
+
+import { nameIn, scoresOf, type ScoreList } from './lists.ts'
+import type { OpenedTimes } from './opened.ts'
+import type { Settings } from './settings.ts'
+import type { Listed } from './stored.ts'
+
+export type ScoreShown = {
+  kind: 'score'
+  listed: Listed
+  // What its row calls it: its title, or in a book what it is called there.
+  name: string
+  // The book it is in.
+  book?: ScoreList
+}
+
+// Scores that were deleted, which are put back or deleted for good together: a
+// book's that went at one time, or one alone.
+export type Deleted = {
+  kind: 'deleted'
+  // The id of one of them.
+  id: string
+  title: string
+  scores: Listed[]
+  // How many pieces of a book they are, where they are several.
+  pieces?: number
+}
+
+export type BookShown = {
+  kind: 'book'
+  list: ScoreList
+  isOpen: boolean
+  // What stands under it, in its order.
+  rows: (ScoreShown | Deleted)[]
+  // How many pieces it has.
+  count: number
+  // Its own scores, which are deleted with it.
+  own: Listed[]
+  // The one that was opened last, if any was.
+  last?: ScoreShown
+}
+
+export type ListShown = {
+  kind: 'list'
+  list: ScoreList
+  // What is in it, in its order. It opens at the first.
+  scores: Listed[]
+}
+
+export type Row = (ScoreShown | Deleted | BookShown | ListShown) & {
+  // When it was last opened, or added, as the order goes by one of these.
+  time?: number
+}
+
+type Held = {
+  scores: Listed[]
+  lists: ScoreList[]
+  opened: OpenedTimes
+  // The ids of the books that are open.
+  openBooks: string[]
+  // The scores deleted since the library was opened, which have a row where
+  // they were.
+  justDeleted: string[]
+}
+
+// Case and accents apart, as a name is looked for.
+function plain(text: string): string {
+  return text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase()
+}
+
+// Whether a text has every word that is looked for.
+function finder(search: string): (text: string) => boolean {
+  const words = plain(search).split(/\s+/).filter(Boolean)
+  return (text) => {
+    const within = plain(text)
+    return words.every((word) => within.includes(word))
+  }
+}
+
+// What a row is found by: its name, and for a song its artist too, whom its row
+// names.
+function soughtOf(name: string, scores: Listed[]): string {
+  return [name, ...scores.map(({ song }) => song?.artist ?? '')].join(' ')
+}
+
+// Puts names in order as a person does, in the browser's own language: No. 2
+// before No. 10, and case and accents apart.
+const inOrder = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: 'base',
+}).compare
+
+const isThere = ({ deleted }: Listed) => deleted === undefined
+
+function scoreIn(list: ScoreList, listed: Listed): ScoreShown {
+  const isWhole = listed.id === list.book?.whole
+  const name = isWhole ? 'All pages' : nameIn(list.name, listed.title)
+  return { kind: 'score', listed, name, book: list }
+}
+
+function deletedAlone(listed: Listed): Deleted {
+  const { id, title } = listed
+  return { kind: 'deleted', id, title, scores: [listed] }
+}
+
+// A book as one row, or nothing for one with a single piece left: that stands
+// in the library as any score does.
+function bookShown(list: ScoreList, held: Held): BookShown | undefined {
+  const { scores, opened, openBooks, justDeleted } = held
+  const { pieces = [], whole = '' } = list.book ?? {}
+  const shown = [whole, ...list.scores]
+    .map((id) => scores.find((listed) => listed.id === id))
+    .filter((listed) => listed !== undefined)
+    .filter((listed) => isThere(listed) || justDeleted.includes(listed.id))
+  const ofBook = shown.filter(({ id }) => pieces.includes(id))
+  if (ofBook.length < 2 || !ofBook.some(isThere)) return undefined
+  const there = shown.filter(isThere)
+  const openedAt = ({ id }: Listed) => opened[id]?.opened ?? 0
+  const last = there.reduce((one, other) =>
+    openedAt(other) > openedAt(one) ? other : one,
+  )
+  return {
+    kind: 'book',
+    list,
+    isOpen: openBooks.includes(list.id),
+    rows: shown.map((listed) =>
+      isThere(listed) ? scoreIn(list, listed) : deletedAlone(listed),
+    ),
+    count: there.filter(({ id }) => id !== whole).length,
+    own: there.filter(({ id }) => id === whole || pieces.includes(id)),
+    ...(openedAt(last) > 0 && { last: scoreIn(list, last) }),
+  }
+}
+
+// The deleted scores, those of one book that went at one time together, and
+// what went last first.
+function deletedOf({ scores, lists }: Held): Deleted[] {
+  const together = new Map<string, Listed[]>()
+  const bookOf = (id: string) =>
+    lists.find(({ book }) => book?.whole === id || book?.pieces.includes(id))
+  for (const listed of scores) {
+    if (isThere(listed)) continue
+    const key = `${bookOf(listed.id)?.id ?? listed.id} ${listed.deleted}`
+    together.set(key, [...(together.get(key) ?? []), listed])
+  }
+  return [...together.values()]
+    .toSorted(([one], [other]) => (other?.deleted ?? 0) - (one?.deleted ?? 0))
+    .flatMap((some) => {
+      const [first] = some
+      const list = first && bookOf(first.id)
+      if (!list || some.length === 1) return some.map(deletedAlone)
+      const pieces = some.filter(({ id }) => id !== list.book?.whole).length
+      return [
+        { ...deletedAlone(first), title: list.name, scores: some, pieces },
+      ]
+    })
+}
+
+// The pieces of a book that are looked for: by the book's name and their own
+// together, or where the book's name alone has every word, which finds the book,
+// by their own. One in a book that is found and open stands there already.
+function foundIn(
+  { list, isOpen, rows, own }: BookShown,
+  has: (text: string) => boolean,
+): ScoreShown[] {
+  const isBookFound = has(list.name)
+  if (isBookFound && isOpen) return []
+  return rows
+    .filter((row) => row.kind === 'score')
+    .filter(({ listed, name }) => {
+      if (!own.includes(listed)) return false
+      return isBookFound
+        ? listed.id !== list.book?.whole && has(name)
+        : has(`${list.name} ${listed.title}`)
+    })
+}
+
+export function shelfOf(
+  held: Held,
+  order: Settings['libraryOrder'],
+  search: string,
+): { rows: Row[]; deletedBefore: Deleted[] } {
+  const { scores, lists, opened, justDeleted } = held
+  const has = finder(search)
+
+  // Until a score is opened on this device, when it was last changed stands for
+  // when it was opened and when it was added.
+  function timeOf({ id, updated }: Listed): number {
+    const times = opened[id]
+    if (!times) return updated
+    return order === 'added' ? times.added : times.opened
+  }
+
+  const rows: { row: Row; name: string; time: number }[] = []
+  // A book and a list are as recent as the latest of what is in them. A list
+  // with nothing in it was just made.
+  function add(row: Row, name: string, of: Listed[]) {
+    const time = of.length > 0 ? Math.max(...of.map(timeOf)) : Infinity
+    const isDated = order !== 'name' && of.length > 0
+    rows.push({ row: isDated ? { ...row, time } : row, name, time })
+  }
+
+  const inBooks = new Set<string>()
+  for (const list of lists) {
+    const { name } = list
+    const book = bookShown(list, held)
+    if (!book) {
+      const inList = scoresOf(list, scores)
+      const isOwn = ({ id }: Listed) => list.book?.pieces.includes(id)
+      // What a person put in a book stays a list where the book is gone.
+      const isList = !list.book || !inList.every(isOwn)
+      if (isList && has(name)) {
+        add({ kind: 'list', list, scores: inList }, name, inList)
+      }
+      continue
+    }
+    for (const { id } of book.own) inBooks.add(id)
+    for (const row of book.rows) if (row.kind === 'deleted') inBooks.add(row.id)
+    if (has(name)) add(book, name, book.own)
+    if (!search.trim()) continue
+    for (const found of foundIn(book, has)) {
+      add(found, found.listed.title, [found.listed])
+    }
+  }
+  for (const listed of scores) {
+    const { id, title } = listed
+    if (!isThere(listed) || inBooks.has(id)) continue
+    if (!has(soughtOf(title, [listed]))) continue
+    add({ kind: 'score', listed, name: title }, title, [listed])
+  }
+  const deleted = deletedOf(held)
+  for (const row of deleted) {
+    const { id, title, scores } = row
+    if (!justDeleted.includes(id) || inBooks.has(id)) continue
+    if (!has(soughtOf(title, scores))) continue
+    add(row, title, scores)
+  }
+
+  rows.sort((one, other) => {
+    const byTime = order === 'name' ? 0 : other.time - one.time
+    return byTime || inOrder(one.name, other.name)
+  })
+  return {
+    rows: rows.map(({ row }) => row),
+    deletedBefore: deleted.filter(({ id }) => !justDeleted.includes(id)),
+  }
+}

@@ -29,7 +29,14 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Options shows how the app looks first, then syncing in one line, and folds what is set once and left under “More”, which is closed until it is opened. A setting that is added goes there unless most people would change it. What belongs to one score is in “This score”.
 - Nothing in Options moves when something is chosen there: the panel, its scroll place, and every control stay where they are, in every look, light or dark. A setting that is not offered keeps its room, and one that only a look has stands in the room of one that the look does not offer. A line there is as high in every look's letters, and a name that would take a second line in some of them has the room for it. A test presses every choice in every look.
 - What is dimmed says why: in its tooltip, and on the status line when it is pressed.
-- The top of the library is one row, and up to 560 pixels wide two: the name, New score, and Options, and under them the search, “Import”, which has the ways to bring a score in, and Help. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
+- The top of the library is one row at any width: the name, the search, New score, “Import”, which has the ways to bring a score in, Options, and Help. Each button has an icon and its word, and where the row has no room for all the words, they give way from Help to New score. Up to 560 pixels wide the search is a button between Import and Options, which opens its box under the row with the keyboard in it. The box stays until that button, its ×, or Escape closes it, which clears it too. The name takes the same room in Latin letters and in kanji, so a click on it moves nothing, in every look.
+
+## The library
+
+- It is one list, and nothing in it is a kind to be chosen first: there is no section, tab, or folder. A row is a sign, a name of two lines at most, and one line that says what it is and, where the order goes by a day, that day. A phone shows eight rows or more.
+- The sign says what a row is with no legend: a note for a score of notes, a sheet for one that is pages, words with chords over them for a song, an open book for a book, and lines with dots for a list.
+- A book is one row with the edge of another sheet under it, which each look draws its own way. It opens where it stands, and each of its pieces is then a quieter line, by what it is called in the book. What is done from its row is done with all of it, and the word that deletes it says how many pieces go.
+- Treatise numbers the scores on a list's own page, where the order is a person's own, and not the library, where a number would say nothing.
 
 ## Colour
 
@@ -114,7 +121,10 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 - A song is a full member of the library: whatever is done with any score, in a list, on paper, in a link, a file, or syncing, is done with a song, under the same names.
 - A song is a sheet to play from, read and changed on one screen: it has no modes. A plain letter does not change it, but for `U`.
-- What is used most while it is played stands in sight in one row, over the sheet with a mouse and at the foot under a finger: the size of the words, the key, and whose shapes are shown. Everything else is in “This song”, the command list, or the typed line.
+- What is used most while it is played stands in sight in one row, over the sheet with a mouse and at the foot under a finger: the size of the words, the key, Play and Scroll, and whose shapes are shown. Everything else is in “This song”, the command list, or the typed line.
+- A song that plays or scrolls has its speed in a row at the foot of the screen, which stays while the bars are away and then has what stops it too. A person who moves the sheet has it, and it goes on by itself from there.
+- The speed a song scrolls at is the time all of it takes, as 3:20, and never a number of its own, so that it is the same on every screen.
+- The chord that sounds is in the colours of the page the other way round, and takes no more room than before.
 - The words are at least 1.3rem, and grow with the window and with the size chosen. The size is of the words, the chords, and the riffs, and not of the bars.
 - A chord and the letters under it are one block, so that a line breaks before both. Its line's height is a whole number of pixels, which keeps the words level.
 - While a song is read, and on a phone or a tablet always, it has the screen's whole width, and its words grow with that to 2.6rem. A tap there turns the page or brings the bars back, on a chord too.
@@ -200,11 +210,13 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Tempo is the score's, in beats a minute, a beat being the measure's: a dotted quarter in 6/8. The tempo in “This score” is the first measure's, and a later change is set on its measure. Speed is the playback's.
 - Repeat is playing a passage round and round. What is written in the music for playing a part of it again is a repeat sign.
 - Commands on the button, and the command list in a sentence.
-- Make a score, for every form that ends in one, Make a song for one that ends in a song, and Make it where the text says which.
+- Make a score, for every form that ends in one, Make a song for what ends in a song, Make sheet music for the lead sheet of one, and Make it where the text says which.
+- Play and Pause for what sounds, and Scroll and Stop for a sheet that moves by itself. Never autoscroll or teleprompter.
 - Export for MusicXML, MIDI, and PDF, Print for paper, Save a copy for a Gakufu file, and Share a link for an address that holds the score.
 - Keep for storing a score that came from a link.
 - Syncing is what keeps scores on all of a person's devices: they turn it on, an invite code lets them in, the words bring their scores back, and “Stop syncing” ends it. A score is synced, or not synced yet. The other end is the server, named only where a sentence needs it. Never place, which is the code's own name for it, nor cloud, account, login, or upload.
-- The ✓ after a score's date, in the library and in “This score”, is the one mark that it is synced as it is here. Without syncing there is none.
+- The ✓ at the end of a score's line, in the library and in “This score”, is the one mark that it is synced as it is here. Without syncing there is none.
+- Last opened, Last added, and A to Z are the orders of the library, and Continue at goes on in a book. All pages is a book whole. Never sort, recent, or folder.
 - Duplicate for a second score in the library, which “Save a copy” does not make.
 - Close for what has opened, Cancel for stopping work under way, and Later for a notice that will be back.
 - Delete for a score or a measure, and remove for a mark. Delete for good for a deleted score that is then not to be put back.

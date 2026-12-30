@@ -14,11 +14,12 @@ import {
 } from './db.ts'
 import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
+import { ListOpener } from './ListOpener.tsx'
 import { loadEditing, loadPages, loadSongs } from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
-import { ListPage } from './ListPage.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
+import { noteOpened } from './opened.ts'
 import { askFirst, holdOpen, type Held } from './place.ts'
 import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
@@ -82,7 +83,8 @@ async function readIn(
 ): Promise<ReadIn | undefined> {
   const [stored, library] = await Promise.all([loadList(list), listScores()])
   const place = stored && placeOf(scoresOf(stored, library), score)
-  return place && { id: list, name: stored.name, place }
+  if (!place) return undefined
+  return { id: list, name: stored.name, isBook: Boolean(stored.book), place }
 }
 
 export function App() {
@@ -214,7 +216,8 @@ export function App() {
         })
       })
 
-    // A score read in a list opens for reading, and one alone for viewing.
+    // A score read in a list opens for reading, and one alone or in a book for
+    // viewing.
     async function openFromLibrary(from: string, id: string, list?: ReadIn) {
       // Held before the score is read, so that a place's change to it is
       // either read here or left to the editor.
@@ -235,6 +238,8 @@ export function App() {
         return
       }
       const [stored, report, piece, song] = read
+      const isOpened = stored ?? piece ?? song
+      if (isOpened && !closing.signal.aborted) noteOpened(isOpened)
       if (!stored) {
         if (closing.signal.aborted) return
         if (piece) await showPages(from, piece, list)
@@ -247,7 +252,7 @@ export function App() {
         (editing) =>
           editing.edit(
             stored,
-            list !== undefined,
+            list !== undefined && !list.isBook,
             held,
             closing.signal,
             (saved) => {
@@ -344,7 +349,7 @@ export function App() {
     showImported(id, report)
   }
 
-  if (list) return <ListPage key={list} id={list} />
+  if (list) return <ListOpener key={list} id={list} />
   if (book) {
     return <CutOpener key={book} book={book} onImported={showImported} />
   }
@@ -378,6 +383,7 @@ export function App() {
         list={list}
         told={readAs?.id === id ? readAs.told : []}
         onToldClosed={() => setReadAs(undefined)}
+        onImported={(id, report) => void openImported(id, report)}
       />
     )
   }
@@ -395,6 +401,7 @@ export function App() {
       report={imported?.id === opened.id ? imported.report : undefined}
       keptReport={opened.report}
       onReportClosed={() => setImported(undefined)}
+      onSongRead={showRead}
     />
   )
 }

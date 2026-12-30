@@ -1,4 +1,4 @@
-import { textThatFits } from '@gakufu/core'
+import { textThatFits, type Sound } from '@gakufu/core'
 import {
   HIGHEST_CAPO,
   timeOf,
@@ -13,11 +13,18 @@ import { Opener, Popover } from '../Popover.tsx'
 import { usePointer } from '../pointer.ts'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
 import { commonStrums } from './commonStrums.ts'
-import { SONG_ACTIONS, type SongAction } from './songActions.ts'
-import { TEMPO, type Changed } from './songLine.ts'
+import type { RiffPlace } from './conversions.ts'
+import type { Goer, Going } from './going.ts'
+import { HowPlayed, Sounds } from './HowPlayed.tsx'
+import { MAKE_SCORE, SONG_ACTIONS, type SongAction } from './songActions.ts'
+import type { Changed } from './songLine.ts'
 import { StrumArrows } from './StrumArrows.tsx'
 
 export const THIS_SONG = 'this-song'
+
+const GIVING = SONG_ACTIONS.filter(
+  (action) => !action.format && action !== MAKE_SCORE,
+)
 
 type Change = (change: (song: Song) => Changed) => void
 
@@ -90,40 +97,6 @@ function Capo({ song, onChange }: { song: Song; onChange: Change }) {
         onClick={() => onChange((song) => withCapo(song, fret, 'shapes'))}
       >
         Same chords
-      </button>
-    </form>
-  )
-}
-
-function Tempo(props: {
-  song: Song
-  onChange: Change
-  onRefused: (why: string) => void
-}) {
-  const { song } = props
-  const [typed, setTyped] = useState(String(song.tempo ?? ''))
-  return (
-    <form
-      className="asked"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const { change, says } = TEMPO.read(typed || 'none', song)
-        if (change) props.onChange(change)
-        else props.onRefused(says)
-      }}
-    >
-      <label className="field">
-        <span>Tempo</span>
-        <input
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="None"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-        />
-      </label>
-      <button type="submit" aria-label="Set tempo">
-        Set
       </button>
     </form>
   )
@@ -237,11 +210,17 @@ function Export(props: { onDo: (action: SongAction) => void }) {
 export function ThisSong(props: {
   song: Song
   isLinked: boolean
+  goer: Goer
+  going: Going
   // What was last said, which its foot would say behind this.
   notice: string | undefined
   onChange: Change
   onDo: (action: SongAction) => void
   onDuplicate: () => void
+  riffs: RiffPlace[]
+  onRiff: (riff: RiffPlace) => void
+  onDuration: (duration: number | undefined) => void
+  onHear: (sound: Sound) => void
   // Says why nothing was done, or with nothing that this is over.
   onNotice: (notice: string | undefined) => void
   onCommands: () => void
@@ -282,7 +261,7 @@ export function ThisSong(props: {
         <OpenKeptMark id={song.id} />
       </p>
       <div className="actions">
-        {SONG_ACTIONS.filter(({ format }) => !format).map((action) => (
+        {GIVING.map((action) => (
           <button
             key={action.does}
             className="tool"
@@ -298,14 +277,38 @@ export function ThisSong(props: {
         )}
       </div>
       <Export onDo={onDo} />
-      {!isLinked && <Names song={song} onChange={onChange} />}
-      <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
-      <Tempo
-        key={`tempo ${song.tempo}`}
+      <div className="actions">
+        <button className="tool" onClick={() => onDo(MAKE_SCORE)}>
+          {MAKE_SCORE.label}
+        </button>
+      </div>
+      {props.riffs.length > 0 && (
+        <details>
+          <summary>Make a score of a riff</summary>
+          <div className="actions">
+            {props.riffs.map((riff) => (
+              <button
+                key={`${riff.section} ${riff.line}`}
+                className="tool"
+                onClick={() => props.onRiff(riff)}
+              >
+                {riff.name}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+      <HowPlayed
         song={song}
+        goer={props.goer}
+        going={props.going}
         onChange={onChange}
+        onDuration={props.onDuration}
         onRefused={onNotice}
       />
+      {!isLinked && <Names song={song} onChange={onChange} />}
+      <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
+      <Sounds onHear={props.onHear} />
       {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
       <div className="actions">
         <Opener popover="options" className="tool">

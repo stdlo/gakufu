@@ -14,7 +14,7 @@ async function duplicate(id: string): Promise<string> {
 
 // One score of the library that is pages.
 export function PagesRow(props: RowProps) {
-  const { listed, hasPlace } = props
+  const { listed, face, hasPlace } = props
   const { run, duplicating, deleting, said } = useRowActions(props, duplicate)
   const pdf = usePdfExport(run, read)
 
@@ -27,9 +27,9 @@ export function PagesRow(props: RowProps) {
 
   return (
     <PlainRow
-      listed={listed}
-      standing={hasPlace && ` · ${ON_THIS_DEVICE}`}
-      kind={pagesInWords(listed.pages ?? 0)}
+      face={face}
+      sign="sheet"
+      facts={[pagesInWords(listed.pages ?? 0), hasPlace && ON_THIS_DEVICE]}
       items={[
         {
           label: 'Cut into pieces',

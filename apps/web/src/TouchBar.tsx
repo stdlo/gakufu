@@ -1,6 +1,7 @@
 import type { EditingMode } from './editor.ts'
 import { useEditor } from './store.ts'
-import { BackLink, ThisScoreOpener, type Back } from './Bars.tsx'
+import { BackLink, ThisScoreOpener } from './Bars.tsx'
+import type { Back } from './ListBar.tsx'
 import { issuesOf } from './issues.ts'
 import { IssueCount } from './Issues.tsx'
 import { Tool, type Run } from './Tool.tsx'

@@ -37,12 +37,12 @@ import {
 // How large the letters are, and how high the search box.
 function sizes(page: Page) {
   return page.evaluate(() => {
-    const search = document.querySelector('input[type=search]')
+    const button = document.querySelector('.library > header > .primary')
     return {
       letters: Number.parseFloat(
         getComputedStyle(document.documentElement).fontSize,
       ),
-      control: search?.getBoundingClientRect().height,
+      control: button?.getBoundingClientRect().height,
     }
   })
 }
@@ -207,7 +207,7 @@ test(
   'what is open over the page scrolls up and down alone, and the page behind it stays put',
   chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
   async () => {
-    const { page, errors } = await openApp(320, 400)
+    const { page, errors } = await openApp(320, 320)
     await press(page, 'Options')
     const start = await places(page)
     const body = '#options .popover-body'

@@ -213,7 +213,7 @@
   /* On a narrow phone the name leaves room for the buttons beside it. */
   @media (max-width: 400px) {
     [data-look='label'] .wordmark {
-      font-size: 1.8rem;
+      font-size: min(1.8rem, 6.4vw);
     }
   }
 
@@ -233,6 +233,10 @@
     font-family: var(--title-font);
     font-size: 1.25rem;
     font-weight: 400;
+  }
+
+  [data-look='label'] .library .in-book > li .title {
+    font-size: 1.1rem;
   }
 
   /* The round label, as a record has: a disc of the colour with the hole

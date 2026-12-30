@@ -13,7 +13,7 @@ import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
 import { enlargeWithFingers } from '../larger.ts'
 import { isCovered } from '../leaving.ts'
-import { ListBar, type ReadIn } from '../ListBar.tsx'
+import { ListBar, wayBack, type ReadIn } from '../ListBar.tsx'
 import { listAddress } from '../lists.ts'
 import { Options } from '../Options.tsx'
 import { keepPlace, leftAt } from '../places.ts'
@@ -333,7 +333,7 @@ export function PagesScreen(props: {
     >
       <PagesBar
         piece={piece}
-        back={list && { to: listAddress(list.id), name: list.name }}
+        back={wayBack(list)}
         onRead={() => setReading(true)}
         onWrite={write}
       />

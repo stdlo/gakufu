@@ -4,6 +4,7 @@ import { HelpOpener } from '../Help.tsx'
 import { Icon } from '../icons.tsx'
 import { Opener } from '../Popover.tsx'
 import { keepFocus } from '../Tool.tsx'
+import type { Back } from '../ListBar.tsx'
 import { useWholeRow } from '../wholeRow.ts'
 
 // What the bar has words on, the least needed first.
@@ -25,9 +26,7 @@ function leastNeededWords(bar: HTMLElement): Element[] {
 // without notes.
 export function PagesBar(props: {
   piece: PagesPiece
-  // Where the way back goes for a score read in a list: to the list, by its
-  // name.
-  back: { to: string; name: string } | undefined
+  back: Back
   onRead: () => void
   // Writing with a finger or the mouse, as the pencil always does.
   onWrite: () => void

@@ -264,8 +264,12 @@ export function storedContent(content: Content, id: string): StoredContent {
 // What the library has under a score's id.
 export type Kept = StoredContent | StoredPiece
 
-export function deletedNow<Record extends Kept>(record: Record): Record {
-  return { ...record, deleted: Date.now(), written: newMark() }
+// Scores that are deleted together are given one time.
+export function deletedNow<Record extends Kept>(
+  record: Record,
+  now = Date.now(),
+): Record {
+  return { ...record, deleted: now, written: newMark() }
 }
 
 // A deleted score put back as it is stored.

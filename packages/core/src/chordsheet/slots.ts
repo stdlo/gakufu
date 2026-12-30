@@ -10,6 +10,8 @@ export type Syllable = LyricText
 // or a chord on its syllable.
 export type Slot = {
   chord?: string
+  // Whether a "%" plays the chord here again, as it was in the measure before.
+  isAgain?: true
   syllable?: Syllable
   // Words at the end of its measure that lead into the next, and take no place
   // from what the measure has.

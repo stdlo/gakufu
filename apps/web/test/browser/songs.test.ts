@@ -5,108 +5,25 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { chromiumOnly, clipboardPermissions } from '@gakufu/test-browser'
-import type { Locator, Page } from 'playwright'
-import { address, newContext } from './app.ts'
+import type { Page } from 'playwright'
+import { address } from './app.ts'
 import { moved, places, swipe, swipeToRest } from './phonePage.ts'
-
-const PHONE = { width: 390, height: 844 }
-const COMPUTER = { width: 1280, height: 820 }
-
-const PAPER_KITES = [
-  'Paper Kites',
-  'Capo 2',
-  'Tempo: 96',
-  '',
-  'F xx3211',
-  '',
-  '[Intro]',
-  'G               Em',
-  'e|---0---2---3---|---0---2---3---|---0---2---3---|---0---2---3---|',
-  'B|---1---3---5---|---1---3---5---|---1---3---5---|---1---3---5---|',
-  '',
-  '[Verse 1]',
-  'G           Em              F',
-  'Paper kites above the lane, tied to a garden chair',
-  'F                   G/B      N.C.',
-  'Hold the string and count to ten, nobody is there',
-  '',
-  '[Chorus]',
-  'F        G',
-  'Higher, higher  x2',
-  '',
-  '[Verse 2]',
-  'G              Em',
-  'Autumn has a mended tail',
-  '',
-  '[Chorus]',
-].join('\n')
-
-async function openApp(
-  viewport = COMPUTER,
-): Promise<{ page: Page; errors: string[] }> {
-  const isPhone = viewport === PHONE
-  const context = await newContext({
-    viewport,
-    hasTouch: isPhone,
-    isMobile: isPhone,
-  })
-  const page = await context.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(address)
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
-  return { page, errors }
-}
-
-const button = (page: Page | Locator, name: string) =>
-  page.getByRole('button', { name, exact: true })
-
-// Presses with a finger on a phone, whose tools are at the foot, and else with
-// the mouse.
-function press(target: Locator): Promise<void> {
-  const isPhone = target.page().viewportSize()?.width === PHONE.width
-  return isPhone ? target.tap() : target.click()
-}
-
-// Makes a song of a text in “Paste a tab”, which opens it.
-async function paste(page: Page, text = PAPER_KITES): Promise<void> {
-  await press(button(page, 'Import'))
-  await press(button(page, 'Paste a tab'))
-  await page.getByLabel('Tab or chord sheet').fill(text)
-  await page.getByLabel('Artist or composer').fill('The Attic')
-  await press(button(page, 'Make it'))
-  await sheet(page).waitFor()
-}
-
-const sheet = (page: Page) => page.locator('.song > .page')
-
-// The chords over the words and the riffs of the sheet, in their order.
-function chords(page: Page): Promise<string[]> {
-  return sheet(page).locator('section .chord').allTextContents()
-}
-
-// The chords whose shapes stand at the top of the sheet.
-function shapes(page: Page): Promise<string[]> {
-  return page
-    .getByRole('list', { name: 'Chord shapes' })
-    .locator('strong')
-    .allTextContents()
-}
-
-const facts = (page: Page) => sheet(page).locator('.facts').textContent()
-
-async function toLibrary(page: Page): Promise<void> {
-  await page.getByRole('link', { name: 'Back to the library' }).click()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
-}
-
-const row = (page: Page, title: string) =>
-  page.getByRole('link', { name: new RegExp(`^${title}`) })
-
-async function openRow(page: Page, title: string): Promise<void> {
-  await row(page, title).click()
-  await sheet(page).waitFor()
-}
+import {
+  button,
+  chords,
+  COMPUTER,
+  facts,
+  openApp,
+  openRow,
+  PAPER_KITES,
+  paste,
+  PHONE,
+  press,
+  row,
+  shapes,
+  sheet,
+  toLibrary,
+} from './songPage.ts'
 
 test('a pasted song is in the library as a song and by whom, is found by either, and is copied, deleted, and put back as a score is', async () => {
   const { page, errors } = await openApp()

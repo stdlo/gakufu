@@ -5,6 +5,7 @@ import { addMeasure, removeMeasures, transpose } from './changes.ts'
 import {
   changeRecorderSize,
   changeStaffCount,
+  chooseSound,
   showRecorderSystem,
 } from './partChanges.ts'
 import { passIssue, stepIssue } from './issueActions.ts'
@@ -21,7 +22,7 @@ import { LINE_COMMANDS } from './lineCommands.ts'
 import { tooLongFor } from './names.ts'
 import { PAGE_TEXT_COMMANDS } from './pageTextCommands.ts'
 import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
-import { chooseSound, detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
+import { detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
 // The distances a score is transposed by, in semitones, and their names.
 export const DISTANCES = new Map([
@@ -272,6 +273,15 @@ export const SCORE_COMMANDS: Command[] = [
     title: 'Part as a new score',
     words: 'extract take arrange one hand voice staff instrument recorder',
     act: (shell) => shell.takePart(),
+  },
+  {
+    kind: 'score',
+    button: 'score',
+    id: 'makeSong',
+    in: 'any',
+    title: 'Make a song',
+    words: 'sheet of its words lyrics and chord names convert',
+    act: (shell) => shell.makeSong(),
   },
   ...SOUND_CHOICES.map((sound): Command => ({
     kind: 'playing',

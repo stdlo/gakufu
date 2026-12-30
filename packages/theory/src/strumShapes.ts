@@ -1,21 +1,15 @@
-// The notes strummed for the chords of a chord sheet.
+// The shapes a chord's name stands for on a guitar.
 
-import {
-  NO_SHARPS_OR_FLATS,
-  pitchFromMidi,
-  semitonesAboveNames,
-  type ChordShapes,
-  type Note,
-} from '@gakufu/core'
+import { semitonesAboveNames, type Note } from '@gakufu/core'
 import {
   chordSemitones,
   parseChord,
   transposeChord,
   type Chord,
 } from './chord.ts'
-import { guitarVoicings, HIGHEST_FRET, voicingAt } from './guitar.ts'
-import { pitchClassOf, semitoneOf } from './pitchClass.ts'
-import { toVoicing, type Guitar } from './voicing.ts'
+import { guitarVoicings } from './guitar.ts'
+import { semitoneOf } from './pitchClass.ts'
+import type { Guitar, Voicing } from './voicing.ts'
 
 // The chord that sounds when a player holds the one with this name.
 export function soundingChord(chord: Chord, guitar: Guitar): Chord {
@@ -39,27 +33,10 @@ export function namesShape(
   )
 }
 
-// A name for every note, for a chord that nothing is known of but its frets.
-const EVERY_NOTE = Array.from({ length: 12 }, (_, semitone) =>
-  pitchClassOf(pitchFromMidi(semitone, NO_SHARPS_OR_FLATS)),
-)
-
-export const chordShapes: ChordShapes = {
-  usual(name, guitar) {
-    const chord = parseChord(name)
-    if (!chord) return undefined
-    const [usual] = guitarVoicings(soundingChord(chord, guitar), guitar)
-    return usual?.notes
-  },
-  given(name, frets, guitar) {
-    const isOnNeck =
-      frets.length === guitar.tuning.length &&
-      frets.every((fret = 0) => fret + guitar.capo <= HIGHEST_FRET)
-    if (!isOnNeck) return undefined
-    const chord = parseChord(name)
-    if (chord)
-      return voicingAt(frets, soundingChord(chord, guitar), guitar)?.notes
-    const shape = { frets, fingers: frets.map(() => undefined) }
-    return toVoicing(shape, guitar, EVERY_NOTE).notes
-  },
+// The shape a chord is held in by the name of the shape, the one the fingering
+// panel shows first, or undefined for a name that no shape is known for.
+export function usualShape(name: string, guitar: Guitar): Voicing | undefined {
+  const chord = parseChord(name)
+  if (!chord) return undefined
+  return guitarVoicings(soundingChord(chord, guitar), guitar)[0]
 }
