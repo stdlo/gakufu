@@ -120,7 +120,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A new clef is small and stands before the barline, in the measure before it. A line ends with a warning when the next one starts in another key or time.
 - Eighth notes after a quarter in 2/2 are beamed.
 - Ties into another voice, and ties that pass over other notes, are drawn.
-- A note tied over a barline does not show its accidental again, and the next note of its kind does. A note back in the key after a measure that altered it is recalled by an accidental in parentheses.
+- A note tied over a barline does not show its accidental again, and the next note of its kind does. A note back in the key after a measure that altered it shows its accidental once, as a reminder.
 - The rests the editor writes show the beats of the measure: a quarter rest in 6/8 only ever starts a beat, and 3/4 has no half rest.
 - A tempo is shown and set in the beat of its time signature, such as a dotted quarter in 6/8, or in the note an imported file gives it in.
 - Measure numbers leave a pickup out, as print does, and a last measure shortened by the pickup is not marked as short.
@@ -223,7 +223,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### The library and the app
 
 - Lists take no room in the library until there is one: “New list” is a button under the scores, and beside Lists once there is one.
-- The app’s icon is the round label with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and the label with its lines in a browser’s tab.
+- The app’s icon is the round label turned round, cream on deep red, with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and with 楽 alone in a browser’s tab.
 - On an iPhone or iPad, “Open a file” lets every file be chosen, a .gakufu among them, and a saved copy keeps its .gakufu ending.
 - “Duplicate”, in a score's menu in the library, in “This score”, and in `Ctrl+K`, makes a second score with all that the first has, its original pages too.
 - A tab left open while a newer build is published goes on opening files, importing, and showing Help until it is reloaded, where these could fail and blame the network. What can’t be fetched says to reload for the new build, or to check the network, whichever it is.

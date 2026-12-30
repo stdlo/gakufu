@@ -143,6 +143,41 @@ function withoutRests(voices: string[][]): string[][] {
     .filter((names) => names.length > 0)
 }
 
+// A note's name as drawn, without the signs that only recall that an
+// accidental of the measure before no longer holds. They are Gakufu's own
+// help, which the answers have none of: such a sign is on a line that had an
+// accidental in that measure, and is the one the key gives the line.
+function withoutReminders(
+  drawn: string,
+  written: string | undefined,
+  before: ExpectedMeasure | undefined,
+  { clef, key }: ExpectedMeasure,
+): string {
+  const altered = new Set(
+    before?.voices.flat().flatMap((note) => {
+      const lines = note.split(' ').slice(1)
+      return lines.filter((line) => /^-?\d+[#bn]/.test(line)).map(parseFloat)
+    }),
+  )
+  const keySign = (line: number) => {
+    const signs: string[] = expected('key-signatures')[clef][key] ?? []
+    const same = signs.find((sign) => (parseFloat(sign) - line) % 7 === 0)
+    return same?.slice(-1) ?? 'n'
+  }
+  const wanted = written?.split(' ') ?? []
+  return drawn
+    .split(' ')
+    .map((part, index) => {
+      const line = parseFloat(part)
+      const isReminder =
+        part === `${line}${keySign(line)}` &&
+        wanted[index] === String(line) &&
+        altered.has(line)
+      return isReminder ? String(line) : part
+    })
+    .join(' ')
+}
+
 function assertNotes(
   drawing: DrawnSystem[],
   staves: ExpectedMeasure[][],
@@ -163,7 +198,18 @@ function assertNotes(
     const written = voices.map(({ notes }) =>
       notes.map((note) => note.replaceAll('~', '')),
     )
-    assert.deepEqual(shown(drawn), shown(written), `measure ${index}`)
+    const wanted = shown(written)
+    // The staff of each voice that is still there to be compared.
+    const compared = voices.filter(({ notes }) => shown([notes]).length > 0)
+    const seen = shown(drawn).map((notes, voice) => {
+      const staff = staves[compared[voice]?.staff ?? 0]
+      const now = staff?.[index]
+      if (!now) return notes
+      return notes.map((note, at) =>
+        withoutReminders(note, wanted[voice]?.[at], staff[index - 1], now),
+      )
+    })
+    assert.deepEqual(seen, wanted, `measure ${index}`)
   })
 }
 
