@@ -167,6 +167,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- “Send to Gakufu” brings a tab’s strum patterns and their tempo along with it, which nothing in the app shows yet; a tab sent by an older script still opens. A script manager brings the new script by itself; a bookmark or a shortcut made before is to be made again.
 - A piano piece printed on one staff opens on one staff, with its fingerings, where it became a recorder part. A part is a piano’s when its name or its instrument is a keyboard’s, when it has no name and a piano’s MIDI program, or when it has no name but has a chord, which no recorder plays.
 - A time signature that was read wrong is one line in “Issues”, where most measures up to the next one agree on another, and one press corrects it: "Make it 3/4".
 - Groups of six sixteenths or three eighths printed with no figure are played six or three to a beat with one press in “Issues”, in every measure that comes right by it.

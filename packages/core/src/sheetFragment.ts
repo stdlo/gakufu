@@ -17,6 +17,28 @@ export type SheetOnPage = {
   // The fret of each string, the lowest string first, and null for one that
   // is not played.
   shapes: { name: string; frets: (number | null)[] }[]
+  strums: StrumOnPage[]
+}
+
+// A strum pattern as the page's data has it.
+export type StrumOnPage = {
+  // What of the song it is for, as "Whole song" or "Intro, Verse", or empty.
+  part: string
+  // Quarter notes a minute, or 0 where the page says nothing of it.
+  tempo: number
+  // The note each step is, as part of a whole note: 8 for eighths and 16 for
+  // sixteenths. Three steps of triplets last as long as two others.
+  division: number
+  triplets: boolean
+  // What is struck at each step, by the site's own number for it. They are
+  // kept as they are, for Gakufu to tell what each is.
+  codes: number[]
+}
+
+// A tab's text without the marks that the site has round its chords and its
+// rows of strings.
+export function withoutSiteMarks(text: string): string {
+  return text.replaceAll(/\[\/?(?:ch|tab)\]/g, '')
 }
 
 export const SHEET_START = '#/sheet/'

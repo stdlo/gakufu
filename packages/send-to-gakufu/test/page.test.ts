@@ -26,7 +26,7 @@ function refusalOf(app: unknown, path = PATH): string {
   return 'none'
 }
 
-test('a tab’s page gives its text, its facts, and the first shape of each chord with the lowest string first', async () => {
+test('a tab’s page gives its text, its facts, its strum patterns, and the first shape of each chord with the lowest string first', async () => {
   assert.deepEqual(sheetIn(await appOfPage(), PATH), {
     text: [
       '[Intro]',
@@ -55,6 +55,22 @@ test('a tab’s page gives its text, its facts, and the first shape of each chor
       { name: 'C', frets: [null, 3, 2, 0, 1, 0] },
       { name: 'D', frets: [null, null, 0, 2, 3, 2] },
     ],
+    strums: [
+      {
+        part: 'Verse',
+        tempo: 92,
+        division: 8,
+        triplets: false,
+        codes: [1, 202, 1, 101, 202, 101, 1, 101],
+      },
+      {
+        part: '',
+        tempo: 0,
+        division: 16,
+        triplets: true,
+        codes: [3, 201, 103],
+      },
+    ],
   })
 })
 
@@ -71,6 +87,7 @@ test('a page that has only the text of a free tab gives it, with everything else
     tuning: '',
     key: '',
     shapes: [],
+    strums: [],
   })
 })
 
@@ -81,6 +98,7 @@ test('facts of another kind than expected are passed over', () => {
       wiki_tab: { content: 'G' },
       meta: { capo: 'none', tonality: '', tuning: 'Standard' },
       applicature: { G: null, C: [{ frets: 'x32010' }] },
+      strummings: [null, { part: 'Verse', measures: [{ measure: 'down' }] }],
     },
   )
   assert.deepEqual(sheetIn(odd, PATH), {
@@ -91,6 +109,7 @@ test('facts of another kind than expected are passed over', () => {
     tuning: '',
     key: 'Em',
     shapes: [],
+    strums: [],
   })
 })
 

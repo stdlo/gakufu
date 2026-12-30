@@ -74,7 +74,35 @@ test('a sheet’s fragment gives back its text, its facts, and its shapes', () =
         frets: [10, 12, 12, 11, 10, 10],
       },
     ],
+    // This one is from a script that knew of no strum patterns.
+    strums: [],
   })
+})
+
+test('a sheet’s strum patterns arrive with it, but for one that no page has', () => {
+  const strum = {
+    part: 'Verse',
+    tempo: 92,
+    division: 8,
+    triplets: false,
+    codes: [1, 202, 1, 101],
+  }
+  const { strums } = sheetFromLink(
+    linkTo(
+      JSON.stringify({
+        ...SHEET,
+        strums: [
+          strum,
+          { ...strum, division: 7 },
+          { ...strum, codes: [] },
+          { ...strum, codes: ['1'] },
+          { ...strum, tempo: -1 },
+          'down',
+        ],
+      }),
+    ),
+  )
+  assert.deepEqual(strums, [strum])
 })
 
 test('a fragment that is no sheet’s is told from one that is', () => {

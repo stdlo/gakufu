@@ -3,7 +3,11 @@
 // too, which those scripts take out as they start. The site may change it at
 // any time, so nothing in it is taken for granted.
 
-import type { SheetOnPage } from '@gakufu/core/sheetFragment'
+import {
+  withoutSiteMarks,
+  type SheetOnPage,
+  type StrumOnPage,
+} from '@gakufu/core/sheetFragment'
 
 // Thrown when a page has no sheet to take. Its message is for the person
 // looking at the page.
@@ -41,6 +45,30 @@ function shapesIn(applicature: unknown): SheetOnPage['shapes'] {
   return Object.entries(applicature ?? {}).flatMap(([name, shapes]) => {
     const frets = fretsOf(at(shapes, '0'))
     return frets.length > 0 ? [{ name, frets }] : []
+  })
+}
+
+// The strum patterns the page draws. A pattern whose steps can't be read is
+// left out, and the sheet is still whole.
+function strumsIn(strummings: unknown): StrumOnPage[] {
+  if (!Array.isArray(strummings)) return []
+  return strummings.flatMap((strumming: unknown) => {
+    const tempo = Math.round(Number(at(strumming, 'bpm')))
+    const division = Number(at(strumming, 'denuminator'))
+    const steps = at(strumming, 'measures')
+    const codes = Array.isArray(steps)
+      ? steps.map((step: unknown) => Number(at(step, 'measure')))
+      : []
+    if (codes.length === 0 || !codes.every(Number.isInteger)) return []
+    return [
+      {
+        part: textAt(strumming, 'part'),
+        tempo: tempo > 0 ? tempo : 0,
+        division,
+        triplets: Boolean(at(strumming, 'is_triplet')),
+        codes,
+      },
+    ]
   })
 }
 
@@ -91,7 +119,7 @@ export function sheetIn(app: unknown, path: string): SheetOnPage {
   const content = at(view, 'wiki_tab', 'content')
   const text =
     typeof content === 'string'
-      ? content.replaceAll(/\[\/?(?:ch|tab)\]/g, '').replaceAll('\r\n', '\n')
+      ? withoutSiteMarks(content).replaceAll('\r\n', '\n')
       : ''
   if (!text.trim()) {
     throw new NoSheetError(
@@ -113,5 +141,6 @@ export function sheetIn(app: unknown, path: string): SheetOnPage {
     tuning: textAt(meta, 'tuning', 'value'),
     key: textAt(meta, 'tonality') || textAt(tab, 'tonality_name'),
     shapes: shapesIn(at(view, 'applicature')),
+    strums: strumsIn(at(view, 'strummings')),
   }
 }

@@ -10,11 +10,13 @@ import {
   fromBase64Url,
 } from './fragment.ts'
 import { LinkError } from './linkText.ts'
+import { FASTEST_TEMPO } from './model.ts'
 import { textThatFits } from './names.ts'
 import {
   SHEET_START,
   SHEET_VERSION,
   type SheetOnPage,
+  type StrumOnPage,
 } from './sheetFragment.ts'
 
 export type SentSheet = Omit<SheetOnPage, 'shapes'> & { shapes: GivenShape[] }
@@ -23,7 +25,15 @@ export type SentSheet = Omit<SheetOnPage, 'shapes'> & { shapes: GivenShape[] }
 const LARGEST_SHEET = 1024 * 1024
 // In characters: a sheet of that size that nothing makes smaller.
 const LONGEST_DATA = Math.ceil((LARGEST_SHEET * 4) / 3)
-const MOST = { capo: 12, shapes: 500, strings: 8, fret: 36 }
+const MOST = {
+  capo: 12,
+  shapes: 500,
+  strings: 8,
+  fret: 36,
+  strums: 50,
+  steps: 200,
+  code: 999,
+}
 
 const NOT_WHOLE =
   'The tab did not arrive whole. Send it again, or paste its text.'
@@ -56,11 +66,30 @@ function isShape(value: unknown): value is SheetOnPage['shapes'][number] {
   )
 }
 
-// Whether it is a sheet but for its shapes, each of which is looked at by
-// itself.
-function isSheet(
-  value: unknown,
-): value is Omit<SheetOnPage, 'shapes'> & { shapes: unknown[] } {
+function isStrum(value: unknown): value is StrumOnPage {
+  if (!isObject(value)) return false
+  const { part, tempo, division, triplets, codes } = value
+  return (
+    typeof part === 'string' &&
+    isWithin(tempo, 0, FASTEST_TEMPO) &&
+    [4, 8, 16].some((known) => known === division) &&
+    typeof triplets === 'boolean' &&
+    Array.isArray(codes) &&
+    isWithin(codes.length, 1, MOST.steps) &&
+    codes.every((code) => isWithin(code, 0, MOST.code))
+  )
+}
+
+// Whether it is a sheet but for its shapes and its strum patterns, each of
+// which is looked at by itself. A script from before there were patterns
+// sends none.
+function isSheet(value: unknown): value is Omit<
+  SheetOnPage,
+  'shapes' | 'strums'
+> & {
+  shapes: unknown[]
+  strums?: unknown[]
+} {
   return (
     isObject(value) &&
     ['text', 'title', 'artist', 'tuning', 'key'].every(
@@ -68,7 +97,9 @@ function isSheet(
     ) &&
     isWithin(value.capo, 0, MOST.capo) &&
     Array.isArray(value.shapes) &&
-    value.shapes.length <= MOST.shapes
+    value.shapes.length <= MOST.shapes &&
+    (value.strums === undefined ||
+      (Array.isArray(value.strums) && value.strums.length <= MOST.strums))
   )
 }
 
@@ -112,5 +143,6 @@ export function sheetFromLink(fragment: string): SentSheet {
       const frets = given.map((fret) => fret ?? undefined)
       return { name, written: writtenShape(frets), frets }
     }),
+    strums: (sheet.strums ?? []).filter(isStrum),
   }
 }
