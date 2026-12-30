@@ -157,18 +157,19 @@ function struckAgain(
 }
 
 // A note of a spread chord, as much later as its place in the chord makes
-// it. The chord's notes all end together.
+// it. The chord has the time that the small notes before it leave, and its
+// notes all end together.
 function spread(
   note: PerformedNote,
   place: number,
   played: Played,
   { tempoScale }: Figuring,
 ): PerformedNote {
-  const { event, start, end } = played
+  const { event, end } = played
   const count = event.notes.length
   const turn = event.arpeggio === 'down' ? count - 1 - place : place
   const delay =
-    arpeggioDelay(turn, count, (end - start) * tempoScale) / tempoScale
+    arpeggioDelay(turn, count, (end - note.start) * tempoScale) / tempoScale
   return { ...note, start: note.start + delay, length: note.length - delay }
 }
 

@@ -1283,6 +1283,29 @@ test('the notes of a spread chord too short for that take half of its length bet
   ])
 })
 
+test('a spread chord after an appoggiatura is spread over the time that is left to it, and ends together', () => {
+  const small = { pitches: [{ step: 'D', alter: 0, octave: 5 } as const] }
+  const score = melody(1, [
+    {
+      ...chordOf(['C', 'E', 'G'], 'eighth'),
+      duration: { base: 'eighth', dots: 1 },
+      grace: small,
+      arpeggio: 'up',
+    },
+    { ...chordOf(['C', 'E', 'G'], '16th'), grace: small, arpeggio: 'down' },
+  ])
+  assert.deepEqual(heardRounded(performScore(score)), [
+    [74, 0, 0.25],
+    [60, 0.25, 0.125],
+    [64, 0.281, 0.094],
+    [67, 0.313, 0.063],
+    [74, 0.375, 0.063],
+    [67, 0.438, 0.063],
+    [64, 0.453, 0.047],
+    [60, 0.469, 0.031],
+  ])
+})
+
 test('a tremolo strikes its note again and again, in notes a beam shorter for each stroke', () => {
   const score = melody(1, [
     { ...note('E', 'quarter'), tremolo: 1 },
