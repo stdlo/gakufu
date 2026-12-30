@@ -45,6 +45,12 @@ test('a change after an undo leaves nothing to do again', () => {
   assert.equal(redone(other), other)
 })
 
+test('typing after an undo leaves nothing to do again', () => {
+  const back = undone(typed(withTextOpen(up(kites())), 'A\nPaper boats'))
+  assert.equal(songText(redone(back).song), 'A\nPaper boats')
+  assert.deepEqual(typed(back, 'A\nPaper planes').future, [])
+})
+
 test('a change that changes nothing is no step', () => {
   const editing = kites()
   assert.equal(
