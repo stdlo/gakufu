@@ -62,6 +62,7 @@ test('nothing offered for a score from a link works on the library', () => {
     [
       'Change to recorder',
       'Change to guitar',
+      'Duplicate',
       'Share a link',
       'Save a copy',
       'Export MusicXML',

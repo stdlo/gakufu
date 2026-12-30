@@ -363,6 +363,15 @@ export const SCORE_COMMANDS: Command[] = [
     act: (shell) => shell.saveCopy(),
   },
   {
+    id: 'duplicate',
+    in: 'any',
+    kind: 'files',
+    button: 'score',
+    title: 'Duplicate',
+    words: 'copy second score save as',
+    act: (shell) => shell.duplicate(),
+  },
+  {
     id: 'exportMusicXml',
     in: 'any',
     kind: 'files',

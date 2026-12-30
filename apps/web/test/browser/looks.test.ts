@@ -1149,6 +1149,7 @@ test('the menu of an open score offers what its menu in the library does, but De
   assert.deepEqual(inLibrary, [
     'Change to recorder',
     'Change to guitar',
+    'Duplicate',
     'Share a link',
     'Save a copy',
     'Export MusicXML',
@@ -1167,6 +1168,7 @@ test('the menu of an open score offers what its menu in the library does, but De
     'Export MusicXML',
     'Export MIDI',
     'Export PDF',
+    'Duplicate',
     'Change to recorder',
     'Change to guitar',
   ])

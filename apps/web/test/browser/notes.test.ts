@@ -846,6 +846,7 @@ test('Help opens from the library and from a score, starts with the first things
   assert.deepEqual(await told(), [
     ['Copy', 'Ctrl+C', 'bar under the score'],
     ['Save a copy', 'Ctrl+S', '“This score” on the top bar'],
+    ['Duplicate', '“This score” on the top bar'],
   ])
   // Any name a newcomer has for a thing finds it, whole words first.
   await search.fill('bar')

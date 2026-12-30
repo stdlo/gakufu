@@ -296,6 +296,32 @@ export async function saveScore(score: Score): Promise<void> {
   void askToKeep().catch(() => undefined)
 }
 
+// Stores a copy of a score of the user's own, with the pages and the import's
+// report that are kept beside the one it is of. All of it is written in one
+// transaction, so a copy that doesn't fit in the browser's storage leaves
+// nothing behind.
+export async function saveCopyOf(id: string, copy: Score): Promise<void> {
+  const database = await open()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(STORES, 'readwrite')
+    const stored = storedNow(copy)
+    transaction.objectStore('scores').put(stored)
+    transaction.objectStore('listed').put(listingOf(stored))
+    for (const name of ['sources', 'reports'] as const) {
+      const store = transaction.objectStore(name)
+      const read: IDBRequest<StoredSource | KeptReport | undefined> =
+        store.get(id)
+      read.onsuccess = () => {
+        if (read.result) store.put({ ...read.result, id: copy.id })
+      }
+    }
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(transaction.error)
+  })
+  // The score is stored whatever the browser answers.
+  void askToKeep().catch(() => undefined)
+}
+
 // What tells one score of the library from another.
 export type Named = Pick<Stored, 'id' | 'title' | 'deleted'>
 

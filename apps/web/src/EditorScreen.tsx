@@ -21,7 +21,7 @@ import {
   whereOf,
 } from './lookup.ts'
 import { goToCheck } from './checking.ts'
-import { refuse, type Editor } from './editor.ts'
+import { KEEP_FIRST, refuse, type Editor } from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
@@ -30,6 +30,7 @@ import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
+import { duplicate } from './newScores.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import {
   fetchSound,
@@ -66,7 +67,7 @@ import {
   shownScore,
 } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
-import { getEditor, update, useEditor } from './store.ts'
+import { getEditor, isUnkept, update, useEditor } from './store.ts'
 import { pressedBy } from './pointer.ts'
 
 // The score and what was last said of its jumps, so the same is said once and
@@ -108,6 +109,27 @@ function keepingTyped(change: (editor: Editor) => Editor): void {
 function goTo(check: Check): void {
   keepingTyped((editor) => goToCheck(editor, check))
   showSource()
+}
+
+function openStored(id: string): void {
+  location.hash = `#/score/${encodeURIComponent(id)}`
+}
+
+// Opens a second score that is all the open one is.
+async function openDuplicate(): Promise<void> {
+  try {
+    openStored(await duplicate(getEditor().score))
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error)
+    update((editor) => refuse(editor, why))
+  }
+}
+
+// Makes another score of the open one, unless that is from a link and not
+// kept: it is kept first, as before any change.
+function ifKept(make: () => void): void {
+  if (isUnkept()) update((editor) => refuse(editor, KEEP_FIRST))
+  else make()
 }
 
 const ALWAYS_PIANO = 'In Notes a touch screen keeps the piano keys.'
@@ -239,6 +261,7 @@ export function EditorScreen(props: {
       void shareLink(getEditor().score).then(setSharedAs)
     },
     saveCopy: () => saveCopy(getEditor().score),
+    duplicate: () => ifKept(() => void openDuplicate()),
     closeScore: () => {
       location.hash = '#/'
     },

@@ -14,6 +14,7 @@ import {
   rangeNotice,
 } from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
+import { duplicate } from './newScores.ts'
 import { printWhenOpen } from './print.ts'
 import { libraryActions } from './scoreActions.ts'
 import { SharedNote } from './SharedNote.tsx'
@@ -53,11 +54,14 @@ export function ScoreRow(props: {
   const [shared, setShared] = useState<{ as: SharedAs; score: Score }>()
   // The last instrument change, while it can still be taken back.
   const [change, setChange] = useState<Change>()
+  // The copy last made of the score, while it can still be taken back.
+  const [copy, setCopy] = useState<string>()
 
   // The work starts at once, within the press that asked for it.
   async function run(work: () => void | Promise<void>) {
     setNote(undefined)
     setShared(undefined)
+    setCopy(undefined)
     try {
       await work()
     } catch (error) {
@@ -97,6 +101,20 @@ export function ScoreRow(props: {
     await onChanged()
   }
 
+  // The copy is listed first, as the score changed last.
+  async function makeCopy(score: Score) {
+    const id = await duplicate(score)
+    setChange(undefined)
+    setCopy(id)
+    setNote({ text: 'Duplicated.' })
+    await onChanged()
+  }
+
+  async function removeCopy(id: string) {
+    await deleteScore(id)
+    await onChanged()
+  }
+
   async function readAgain() {
     reading.current = loadScore(id)
     await onRead(await reading.current)
@@ -132,6 +150,8 @@ export function ScoreRow(props: {
         return { label, run: () => printWhenOpen(id) }
       case 'changeTo':
         return { label, run: () => run(() => changeTo(action.instrument)) }
+      case 'duplicate':
+        return { label, run: () => withScore(makeCopy) }
       case 'delete':
         return {
           label,
@@ -181,6 +201,9 @@ export function ScoreRow(props: {
           {note.text}{' '}
           {change && !note.isProblem && (
             <button onClick={() => run(() => undoChange(change))}>Undo</button>
+          )}
+          {copy && (
+            <button onClick={() => run(() => removeCopy(copy))}>Undo</button>
           )}
         </p>
       )}

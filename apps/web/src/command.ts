@@ -29,6 +29,7 @@ export type Shell = {
   exportMidi: () => void
   shareLink: () => void
   saveCopy: () => void
+  duplicate: () => void
   closeScore: () => void
   openHelp: () => void
 }

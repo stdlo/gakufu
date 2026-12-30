@@ -16,6 +16,7 @@ export type ScoreAction = {
   | { does: 'save'; save: (score: Score) => void }
   | { does: 'print' }
   | { does: 'changeTo'; instrument: Instrument }
+  | { does: 'duplicate' }
 )
 
 // What is done with a score as it is, wherever it is from. A score opened from
@@ -51,6 +52,13 @@ export function instrumentActions(now: Instrument): ScoreAction[] {
   )
 }
 
+// What makes another score of one, which stays as it is.
+export const DUPLICATE: ScoreAction = {
+  label: 'Duplicate',
+  command: 'duplicate',
+  does: 'duplicate',
+}
+
 // Everything the library offers for one of its scores, in its order, from the
 // instrument of each of its parts: the library lists a score without reading
 // it. A score of several parts is changed part by part, in its own menu.
@@ -62,6 +70,7 @@ export function libraryActions(
   const [only, ...others] = instruments
   return [
     ...(only && others.length === 0 ? instrumentActions(only) : []),
+    DUPLICATE,
     ...UNCHANGING_ACTIONS,
     { label: 'Delete', does: 'delete' },
   ]

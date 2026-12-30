@@ -9,6 +9,7 @@ import { commandById } from './lookup.ts'
 import { Offer } from './Offer.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import {
+  DUPLICATE,
   instrumentActions,
   UNCHANGING_ACTIONS,
   type ScoreAction,
@@ -44,7 +45,7 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
     oneOf === 'Instrument' ||
     oneOf === 'Sound of this part' ||
     ROWS.some((row) => row.id === id) ||
-    UNCHANGING_ACTIONS.some(({ command }) => command === id)
+    [DUPLICATE, ...UNCHANGING_ACTIONS].some(({ command }) => command === id)
   )
 }
 
@@ -126,7 +127,7 @@ export function ThisScore(props: {
       </p>
       <fieldset>
         <legend>Share, save, or export</legend>
-        {tools(UNCHANGING_ACTIONS)}
+        {tools([...UNCHANGING_ACTIONS, ...(props.isLinked ? [] : [DUPLICATE])])}
       </fieldset>
       {!props.isLinked && (
         <fieldset>
