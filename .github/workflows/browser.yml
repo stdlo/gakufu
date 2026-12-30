@@ -37,7 +37,7 @@ jobs:
           path: node_modules/.cache/gakufu-reader
           key: reader-${{ hashFiles('packages/reader/src/files.ts') }}
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @gakufu/test-browser exec playwright install --with-deps chromium
+      - run: pnpm --filter @gakufu/test-browser exec playwright install --with-deps --no-shell chromium
       # `pnpm test:browser`, but one part of its files.
       - run: >-
           node --test

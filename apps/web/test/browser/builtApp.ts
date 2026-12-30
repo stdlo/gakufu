@@ -32,6 +32,8 @@ function notePackages(packages: Set<string>): Plugin {
 export async function globalSetup(): Promise<void> {
   const folder = await mkdtemp(join(tmpdir(), 'gakufu-built-'))
   const packages = new Set<string>()
+  // On GitHub a build is named for its commit. Here it is "dev" everywhere.
+  delete process.env.GITHUB_SHA
   await build({
     root: fileURLToPath(new URL('../..', import.meta.url)),
     logLevel: 'silent',

@@ -49,8 +49,11 @@ export function launch(
 ): Promise<Browser> {
   const { hasMicrophone = false } = options
   if (engine === 'chromium') {
+    const executablePath = process.env.CHROMIUM_PATH
     return chromium.launch({
-      executablePath: process.env.CHROMIUM_PATH,
+      // Playwright's own is else a smaller one with no window, which can't
+      // keep the screen on.
+      ...(executablePath ? { executablePath } : { channel: 'chromium' }),
       args: hasMicrophone
         ? [
             '--use-fake-device-for-media-stream',
