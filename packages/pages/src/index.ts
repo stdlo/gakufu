@@ -29,6 +29,30 @@ export {
   type Place,
 } from './cuts.ts'
 export { linesThatBegin } from './linesThatBegin.ts'
+export {
+  curveThrough,
+  framedAround,
+  INK_COLOURS,
+  INKS,
+  isTouched,
+  pathThrough,
+  placesOn,
+  pointsOf,
+  type Ink,
+  type Places,
+  type Point,
+  type Stroke,
+} from './marks.ts'
 export { screensFor, type Placed, type Screen, type Size } from './screens.ts'
 export { framed } from './margins.ts'
 export { addedTurns, type Turn } from './picture.ts'
+export {
+  doneAgain,
+  NOTHING_WRITTEN,
+  stepped,
+  strokesOn,
+  takenBack,
+  type Changed,
+  type Step,
+  type Writing,
+} from './writing.ts'

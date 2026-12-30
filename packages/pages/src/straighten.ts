@@ -64,6 +64,36 @@ export function placesBefore(
   }
 }
 
+// How often a place is looked for again, each time from where the bend is at
+// the place last found. A bend is slight, so a few times are plenty.
+const LOOKS = 8
+
+// Tells where a place on the page as it was turned is on the straight page:
+// what `placesBefore` takes back.
+export function placesAfter(
+  page: Straightening,
+): (x: number, y: number) => { x: number; y: number } {
+  const size = straightSize(page)
+  const angle = Math.atan(page.slant)
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+  return (x, y) => {
+    const [fromX, fromY] = [x - page.width / 2, y - page.height / 2]
+    const across = fromX * cos + fromY * sin
+    const down = fromY * cos - fromX * sin
+    let straight = down
+    for (let look = 0; look < LOOKS; look += 1) {
+      straight =
+        down -
+        droop(
+          page.bend,
+          across / (page.width / 2),
+          straight / (page.height / 2),
+        )
+    }
+    return { x: across + size.width / 2, y: straight + size.height / 2 }
+  }
+}
+
 // The page made straight, with `ground` where the page as it was has nothing.
 // It is always a picture of its own.
 export function straightened(

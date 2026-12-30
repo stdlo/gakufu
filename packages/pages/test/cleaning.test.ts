@@ -1,13 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  cleanedPage,
-  placeAsItCame,
-  unturned,
-  type Turn,
-} from '../src/clean.ts'
+import { cleanedPage, placeAsItCame, type Turn } from '../src/clean.ts'
 import type { Colours, Gray } from '../src/picture.ts'
-import { turned } from '../src/picture.ts'
+import { addedTurns, turned, turnedTo, unturned } from '../src/picture.ts'
+import { placesOn, pointsOf, type Stroke } from '../src/marks.ts'
 import { placesBefore } from '../src/straighten.ts'
 import { madePage, placeSeen, seen, type Page, type Seen } from './madePage.ts'
 
@@ -245,4 +241,91 @@ test('a picture in colour, as a cover is, is left as it is', () => {
     data.set([90 + (x % 97), 60 + (at % 83), 130 + (x % 41), 255], at * 4)
   }
   assert.equal(cleanedPage({ width, height, data }), undefined)
+})
+
+// The page's small marks as lines written on it as it came, each a dot.
+function writtenOver(page: Page, how: Seen, turn: Turn): Stroke[] {
+  const { width, height } = held(seen(page, how), turn)
+  return page.marks.map(({ x, y }, id) => {
+    const [seenX, seenY] = placeSeen(page, how, x, y)
+    const [heldX, heldY] = turnedTo(seenX, seenY, turn, page.width, page.height)
+    assert.ok(heldX < width && heldY < height)
+    return { id, ink: 'red', width: 0, points: [heldX / width, heldY / width] }
+  })
+}
+
+function pageOf({ picture, cleaning }: ReturnType<typeof cleanedFrom>) {
+  const { width, height } = picture
+  return {
+    number: 1,
+    width,
+    height,
+    frame: cleaning.content ?? {
+      left: 0,
+      top: 0,
+      right: width,
+      bottom: height,
+    },
+    cleaned: { ...cleaning, bytes: 0 },
+    lines: [],
+    cuts: [],
+  }
+}
+
+for (const [name, how, turn] of [
+  ['a slanting scan', SCAN, 0],
+  ['a photo of a curled page', PHOTO, 0],
+  ['a photo of a curled page on its side', PHOTO, 1],
+  ['a scan that is upside down', SCAN, 2],
+] as const) {
+  test(`what is written on a dot of ${name} is on it once it is cleaned, turned again, and as it was`, () => {
+    const page = madePage({ space: SPACE })
+    const strokes = writtenOver(page, how, turn)
+    const cleaned = cleanedFrom(page, how, turn)
+    const shownOn = ({ picture, cleaning }: typeof cleaned) => {
+      const places = placesOn(pageOf({ ...cleaned, picture, cleaning }), false)
+      return strokes.flatMap((stroke) => pointsOf(stroke, places))
+    }
+    const offIts = (result: typeof cleaned) =>
+      shownOn(result).filter(
+        ({ x, y }) => darkestAt(result.picture, [x, y]) > 90,
+      )
+    assert.equal(strokes.length, 116)
+    assert.deepEqual(offIts(cleaned), [])
+
+    const again = cleanedPage(
+      held(seen(page, how), turn),
+      addedTurns(cleaned.cleaning.turn, 1),
+    )
+    assert.ok(again)
+    assert.deepEqual(offIts({ ...cleaned, ...again }), [])
+
+    // The page as it was is drawn by `placeAsItCame`, and so is held straight
+    // and is still bent.
+    const [a, b, c, d, e, f] = placeAsItCame(cleaned.cleaning)
+    const asItWas = placesOn(pageOf(cleaned), true)
+    for (const stroke of strokes) {
+      const [{ x, y } = { x: 0, y: 0 }] = pointsOf(stroke, asItWas)
+      const [cameX = 0, cameY = 0] = stroke.points
+      const { width } = asItWas
+      assert.ok(Math.abs(a * x + c * y + e - cameX * width) < 0.01)
+      assert.ok(Math.abs(b * x + d * y + f - cameY * width) < 0.01)
+    }
+  })
+}
+
+test('what is written on a page that was cleaned is shown where it was written', () => {
+  const page = pageOf(cleanedFrom(madePage({ space: SPACE }), PHOTO, 3))
+  for (const asItWas of [false, true]) {
+    const { taken, shown } = placesOn(page, asItWas)
+    for (const [x, y] of [
+      [0, 0],
+      [317, 640],
+      [page.width, page.height],
+    ] as const) {
+      const { x: atX, y: atY } = taken(x, y)
+      const back = shown(atX, atY)
+      assert.ok(Math.hypot(back.x - x, back.y - y) < 0.01)
+    }
+  }
 })

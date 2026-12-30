@@ -9,6 +9,7 @@ import { evened, PAPER } from './paper.ts'
 import {
   addedTurns,
   turned,
+  unturned,
   type Colours,
   type Gray,
   type Turn,
@@ -148,20 +149,6 @@ function stavesUpsideDown(staves: Staff[], page: Gray): Staff[] {
     left: page.width - right,
     right: page.width - left,
   }))
-}
-
-// Where a place on a page that was turned is on the page as it came, whose
-// size is given.
-export function unturned(
-  { x, y }: { x: number; y: number },
-  turn: Turn,
-  width: number,
-  height: number,
-): [number, number] {
-  if (turn === 1) return [y, height - x]
-  if (turn === 2) return [width - x, height - y]
-  if (turn === 3) return [width - y, x]
-  return [x, y]
 }
 
 // Where a place on the cleaned page is on the page as it came, as the six
