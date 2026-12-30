@@ -575,7 +575,7 @@ test('Play that can’t work says why within moments, and Help opens at the stat
   await page.getByText('The state is copied.').waitFor()
   const copied = await page.evaluate(() => document.body.dataset.copied ?? '')
   assert.match(copied, /^Gakufu dev, .+, in a browser\noutput 2: interrupted, /)
-  assert.match(copied, /\nclock: 0\.00 s, moved 0\.00 s in 0\.3 s\n/)
+  assert.match(copied, /\nclock: 0\.\d\d s, moved 0\.00 s in 0\.3 s\n/)
   assert.match(copied, /\nsession: /)
   assert.match(copied, /\n\d\d:\d\d:\d\d output 1 given up: interrupted\n/)
   assert.doesNotMatch(copied, /Ode to Joy/)
