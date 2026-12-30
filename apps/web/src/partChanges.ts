@@ -1,13 +1,17 @@
-// Changing what a part is written for: its instrument, and which recorder.
+// Changing what a part is written for, its instrument and which recorder, and
+// the sound it is played in.
 
 import {
   partAt,
   setInstrument,
   setRecorderSize,
   setRecorderSystem,
+  setSound,
   setStaffCount,
+  type ImportedSound,
   type Instrument,
   type Part,
+  type Sound,
 } from '@gakufu/core'
 import {
   commit,
@@ -130,4 +134,15 @@ export function showRecorderSystem(
     return refuse(editor, NOT_A_RECORDER)
   }
   return display(editor, (score) => setRecorderSystem(score, part, system))
+}
+
+// Chooses the sound of the part the selection is in. It is how the score
+// is played and no edit of the music, so it works while viewing and undo
+// doesn't step through it.
+export function chooseSound(
+  editor: Editor,
+  sound: Sound | ImportedSound,
+): Editor {
+  const part = partAtSelection(editor)
+  return display(editor, (score) => setSound(score, part, sound))
 }

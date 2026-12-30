@@ -5,6 +5,7 @@ import { addMeasure, removeMeasures, transpose } from './changes.ts'
 import {
   changeRecorderSize,
   changeStaffCount,
+  chooseSound,
   showRecorderSystem,
 } from './partChanges.ts'
 import { passIssue, stepIssue } from './issueActions.ts'
@@ -21,7 +22,7 @@ import { LINE_COMMANDS } from './lineCommands.ts'
 import { tooLongFor } from './names.ts'
 import { PAGE_TEXT_COMMANDS } from './pageTextCommands.ts'
 import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
-import { chooseSound, detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
+import { detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
 // The distances a score is transposed by, in semitones, and their names.
 export const DISTANCES = new Map([
