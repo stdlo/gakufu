@@ -116,17 +116,6 @@ export function PagesScreen(props: {
   useEffect(() => keepAwake(), [])
   useEffect(() => keepPlace(id, place.part || undefined), [id, place.part])
 
-  useLayoutEffect(() => {
-    const element = sheet.current
-    if (!element) return
-    const measure = () =>
-      setSize({ width: element.clientWidth, height: element.clientHeight })
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-
   // Opens the score before or after this one in its list, in this one's place,
   // so that going back leaves the list.
   function openNeighbour(direction: 1 | -1) {
@@ -173,10 +162,22 @@ export function PagesScreen(props: {
     onFailed: () => setProblem(NOT_WRITTEN),
   })
 
-  const { open } = writing
-  const opened = useRef(open)
+  const { open, strokesNow } = writing
+  const marks = useRef({ open, strokesNow })
+  useLayoutEffect(() => {
+    const element = sheet.current
+    if (!element) return
+    const measure = () => {
+      setSize({ width: element.clientWidth, height: element.clientHeight })
+      setLaidFor(marks.current.strokesNow())
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   useEffect(() => {
-    Promise.all([loadBook(piece.book), opened.current()]).then(
+    Promise.all([loadBook(piece.book), marks.current.open()]).then(
       ([stored, strokes]) => {
         if (!stored) return location.replace('#/')
         setLaidFor(strokes)

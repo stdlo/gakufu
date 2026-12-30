@@ -492,7 +492,7 @@ test(
 )
 
 test(
-  'a note in a margin that was cut is in sight on a screen with less room',
+  'a note in a margin that was cut is in sight on a screen with less room, once it is turned and when it is opened',
   PENCIL,
   async () => {
     const { page } = await openApp({ width: 820, height: 1500 })
@@ -500,11 +500,22 @@ test(
     const pencil = await pencilOn(page)
     await pencil.write([300, 10], [340, 14])
     await areStored(page, 1)
+    // Once the page is laid out for the turned screen, all of whose width can
+    // be written on.
+    const isInSight = async () => {
+      const shown = await lines(page).evaluateAll((all) =>
+        all.map((line) => ({
+          top: line.getBoundingClientRect().top,
+          width: line.closest('svg')?.getBoundingClientRect().width,
+        })),
+      )
+      const [line] = shown
+      return line?.width === ON_ITS_SIDE.width && line.top > 0
+    }
     await page.setViewportSize(ON_ITS_SIDE)
+    await until(isInSight)
     await page.reload()
-    await haveLines(page, 1)
-    const [x, y] = await centreOf(lines(page).first())
-    assert.ok(y > 0 && x > 0, `${x}, ${y}`)
+    await until(isInSight)
   },
 )
 
