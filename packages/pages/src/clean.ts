@@ -36,15 +36,6 @@ const LEAST_SLANT = 0.0009
 // this share of it is neither paper nor ink.
 const PICTURE = 0.25
 
-function isPicture({ data }: Gray): boolean {
-  const between = data.reduce(
-    (count, light) =>
-      count + (light > PAPER * 0.3 && light < PAPER * 0.85 ? 1 : 0),
-    0,
-  )
-  return between > data.length * PICTURE
-}
-
 // How to put the page straight, but for which way up it is. Lines that bend
 // say little of how they slant on the whole until the bend is known, so the
 // slant is put right by it and the bend looked for again.
@@ -93,7 +84,7 @@ export function cleanedPage(
   page: Colours,
   asked?: Turn,
 ): { picture: Gray; cleaning: Cleaning } | undefined {
-  const { even, music, isPaper } = evened(page)
+  const { even, music, between, isPaper } = evened(page)
   const lie = lieOf(music)
   const turn = asked ?? (lie.isOnItsSide ? 1 : 0)
   // A page that is turned another way than its lines go has no slant to tell.
@@ -103,9 +94,9 @@ export function cleanedPage(
   const clear =
     music === even ? picture : straightened(turned(music, turn), how, PAPER)
   const staves = stavesOf(clear)
-  if (staves.length === 0 && isPicture(even)) return undefined
+  if (staves.length === 0 && between > PICTURE) return undefined
   const isOnHead = asked === undefined && isUpsideDown(clear, staves)
-  picture = toned(picture, tonesOf(even))
+  picture = toned(picture, tonesOf(even, music))
   if (isOnHead) {
     picture = turned(picture, 2)
     how = {

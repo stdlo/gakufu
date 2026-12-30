@@ -181,25 +181,162 @@ test('a pencil’s faint line is still seen, on paper that is white', async () =
   assert.ok(white > picture.data.length * 0.85)
 })
 
-test('red, blue, and yellow marks are darker than the paper', () => {
+// Lays a colour over a box of a page, as a marker's ink or print does: what
+// was dark there is darker still.
+function laid(
+  { width, data }: Colours,
+  colour: readonly [number, number, number],
+  box: { left: number; top: number; right: number; bottom: number },
+): void {
+  for (let y = box.top; y < box.bottom; y += 1) {
+    for (let x = box.left; x < box.right; x += 1) {
+      const at = (y * width + x) * 4
+      for (const [index, share] of colour.entries()) {
+        data[at + index] = ((data[at + index] ?? 0) * share) / 255
+      }
+    }
+  }
+}
+
+function storedFrom(page: Colours) {
+  const cleaned = cleanedPage(page)
+  assert.ok(cleaned)
+  return stored(cleaned)
+}
+
+function middle(numbers: number[]): number {
+  return numbers.toSorted((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0
+}
+
+function lightIn(
+  { width, data }: Gray,
+  box: { left: number; top: number; right: number; bottom: number },
+): number {
+  const light: number[] = []
+  for (let y = box.top; y < box.bottom; y += 1) {
+    light.push(...data.subarray(y * width + box.left, y * width + box.right))
+  }
+  return middle(light)
+}
+
+test('lines of a red pen, a blue pencil, and a yellow one are darker than the paper', async () => {
   const page = seen(madePage({ space: SPACE }), {})
   const colours = [
     [230, 40, 40],
     [70, 90, 230],
     [255, 240, 90],
-  ]
+  ] as const
   for (const [index, colour] of colours.entries()) {
-    for (let y = 60; y < 70; y += 1) {
-      for (let x = 100 + index * 100; x < 130 + index * 100; x += 1) {
-        page.data.set(colour, (y * page.width + x) * 4)
+    const left = 100 + index * 100
+    laid(page, colour, { left, top: 60, right: left + 30, bottom: 63 })
+  }
+  const { picture } = await storedFrom(page)
+  const [red = 255, blue = 255, yellow = 255] = [115, 215, 315].map(
+    (x) => picture.data[61 * picture.width + x],
+  )
+  assert.ok(red < 120 && blue < 120, `${red} and ${blue}`)
+  assert.ok(yellow < 200, `${yellow}`)
+})
+
+test('notes under a marker of any colour are read through it, in a scan and in a photo', async () => {
+  const markers = {
+    yellow: [255, 240, 90],
+    pink: [255, 150, 200],
+    'bright pink': [255, 110, 160],
+    green: [150, 240, 140],
+    orange: [255, 180, 80],
+    blue: [120, 200, 255],
+    purple: [200, 160, 255],
+    'a pure yellow': [255, 255, 0],
+  } as const
+  const made = madePage({ space: SPACE })
+  const boxes = Object.values(markers).map((_, staff) => {
+    const top = SPACE * (16 + staff * 18) - 6
+    return { left: 200, top, right: 600, bottom: top + 44 }
+  })
+  for (const how of [SCAN, PHOTO]) {
+    // Held straight and flat, so that each place stays where it is.
+    const page = seen(made, { ...how, slant: 0, curl: 0 })
+    for (const [staff, colour] of Object.values(markers).entries()) {
+      const box = boxes[staff]
+      assert.ok(box)
+      laid(page, colour, box)
+    }
+    const { picture } = await storedFrom(page)
+    const lightWhere = (staff: number, isWanted: (dark: number) => boolean) => {
+      const { left = 0, top = 0, right = 0, bottom = 0 } = boxes[staff] ?? {}
+      const light: number[] = []
+      for (let y = top; y < bottom; y += 1) {
+        for (let x = left; x < right; x += 1) {
+          const at = y * made.width + x
+          if (isWanted(made.dark[at] ?? 0)) light.push(picture.data[at] ?? 0)
+        }
       }
+      return middle(light)
+    }
+    for (const [staff, name] of Object.keys(markers).entries()) {
+      const marked = lightWhere(staff, (dark) => dark === 0)
+      const notes = lightWhere(staff, (dark) => dark > 0.9)
+      assert.ok(marked > 150, `${name} is ${marked}`)
+      assert.ok(marked < 255, `${name} is not seen`)
+      assert.ok(notes < 20, `the notes under ${name} are ${notes}`)
     }
   }
-  const { picture } = cleanedPage(page) ?? {}
-  assert.ok(picture)
-  for (const x of [115, 215, 315]) {
-    assert.ok((picture.data[65 * picture.width + x] ?? 255) < 120)
-  }
+})
+
+test('a black banner stays black, and one in a dark colour gray, with what is white on them', async () => {
+  const page = seen(madePage({ space: SPACE, staves: 3 }), {
+    ...PHOTO,
+    slant: 0,
+    curl: 0,
+  })
+  const banners = [
+    [25, 22, 28],
+    [30, 65, 165],
+    [215, 40, 40],
+  ] as const
+  const tops = banners.map((colour, index) => {
+    const top = 540 + index * 260
+    // Two bands with a white line between them, which joins them at its ends.
+    for (const box of [
+      { left: 100, top, right: 850, bottom: top + 150 },
+      { left: 100, top: top + 150, right: 120, bottom: top + 158 },
+      { left: 830, top: top + 150, right: 850, bottom: top + 158 },
+      { left: 100, top: top + 158, right: 850, bottom: top + 200 },
+    ]) {
+      laid(page, colour, box)
+    }
+    return top
+  })
+  const { picture } = await storedFrom(page)
+  const found = tops.map((top) => ({
+    ground: lightIn(picture, {
+      left: 110,
+      top: top + 10,
+      right: 840,
+      bottom: top + 140,
+    }),
+    line: lightIn(picture, {
+      left: 130,
+      top: top + 151,
+      right: 820,
+      bottom: top + 157,
+    }),
+  }))
+  const [black, ...coloured] = found
+  assert.ok(black && black.ground < 20, `black is ${black?.ground}`)
+  for (const { ground } of coloured) assert.ok(ground < 180, `${ground}`)
+  assert.deepEqual(
+    found.map(({ line }) => line),
+    [255, 255, 255],
+  )
+})
+
+test('one red dot on a scan of grays is dark, wherever on the page it is', async () => {
+  const page = seen(madePage({ space: 7, staves: 6 }), {})
+  laid(page, [215, 30, 30], { left: 422, top: 60, right: 426, bottom: 64 })
+  const { picture } = await storedFrom(page)
+  assert.ok((picture.data[62 * picture.width + 424] ?? 255) < 120)
 })
 
 test('the lines of a slanting, curled photo are level once it is cleaned', () => {
@@ -271,8 +408,14 @@ test('a picture in colour, as a cover is, is left as it is', () => {
   const [width, height] = [400, 600]
   const data = new Uint8ClampedArray(width * height * 4)
   for (let at = 0; at < width * height; at += 1) {
-    const x = at % width
-    data.set([90 + (x % 97), 60 + (at % 83), 130 + (x % 41), 255], at * 4)
+    const [x, y] = [at % width, Math.floor(at / width)]
+    const colour = [
+      128 + 90 * Math.sin(x / 40),
+      128 + 80 * Math.cos(y / 50),
+      100 + 60 * Math.sin((x + y) / 70),
+    ]
+    data.set([...colour, 255], at * 4)
   }
-  assert.equal(cleanedPage({ width, height, data }), undefined)
+  const picture = { width, height, data }
+  assert.ok(!cleanedPage(picture))
 })
