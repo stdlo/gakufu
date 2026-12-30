@@ -409,6 +409,25 @@ test('a page that is straight and clean keeps its size and its pixels in place',
   assert.deepEqual([picture.width, picture.height], [960, 1360])
 })
 
+test('a number and a finger at the very edge of a scan are on the page', () => {
+  const page = madePage({ space: SPACE })
+  page.mark('page number', 948, 1350, 10)
+  page.mark('finger', 6, 700, 8)
+  const straight = cleanedFrom(page, { ...SCAN, slant: 0 })
+  assert.deepEqual(straight.cleaning.content, {
+    left: 0,
+    top: 96,
+    right: 960,
+    bottom: 1360,
+  })
+  const { cleaning, placeOf } = cleanedFrom(page, SCAN)
+  assert.ok(cleaning.content)
+  const { left, right, bottom } = cleaning.content
+  const [numberX, numberY] = placeOf(948, 1350)
+  assert.ok(left <= placeOf(6, 700)[0])
+  assert.ok(right >= numberX && bottom >= numberY)
+})
+
 test('the black round a scan is not taken for music, and what is is', () => {
   const page = madePage({ space: SPACE })
   // Black along the left edge and the top, and a mark near the right one.

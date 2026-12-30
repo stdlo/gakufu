@@ -13,6 +13,9 @@ const SQUARE = 8
 // own shadow, or the black round a scan, as a share of the page's longer
 // side: less than a staff is high.
 const EDGE = 0.02
+// And how much of a side of the picture it runs along: a page's number or a
+// finger that was cut close is shorter.
+const EDGE_LONG = 0.5
 
 // The number of steps each square is from the nearest that is `from`, along
 // rows, columns, and diagonals.
@@ -64,13 +67,37 @@ function heldTogether(marked: Gray, start: number, seen: Uint8Array): number[] {
   return found
 }
 
+// The box round some of the squares of a page that is so many wide.
+function boxOf(squares: number[], width: number): Box {
+  const across = squares.map((at) => at % width)
+  const down = squares.map((at) => Math.floor(at / width))
+  const least = (all: number[]) => all.reduce((a, b) => Math.min(a, b))
+  const most = (all: number[]) => all.reduce((a, b) => Math.max(a, b))
+  return {
+    left: least(across),
+    top: least(down),
+    right: most(across) + 1,
+    bottom: most(down) + 1,
+  }
+}
+
+function bothIn(one: Box, other: Box): Box {
+  return {
+    left: Math.min(one.left, other.left),
+    top: Math.min(one.top, other.top),
+    right: Math.max(one.right, other.right),
+    bottom: Math.max(one.bottom, other.bottom),
+  }
+}
+
 // The box round all that is on a page, but for what is only its edge: the
 // shadow along it, the black round a scan, and what the page was photographed
-// on, which `isPaper` tells. A mark that reaches in from there is not the
-// edge's. An empty page has no box.
+// on, which `isPaper` tells, or gives nothing beyond the picture the page came
+// as. A mark that reaches in from there is not the edge's, nor is a short one
+// at the picture's rim. An empty page has no box.
 export function contentOf(
   page: Gray,
-  isPaper: (x: number, y: number) => boolean,
+  isPaper: (x: number, y: number) => boolean | undefined,
 ): Box | undefined {
   const width = Math.ceil(page.width / SQUARE)
   const height = Math.ceil(page.height / SQUARE)
@@ -82,44 +109,52 @@ export function contentOf(
       marked.data[row + Math.floor(x / SQUARE)] = 1
     }
   }
-  // What lies outside the paper, from the picture's edge inwards.
-  const outside = newGray(width, height)
+  // The rim of the picture that the page came as, with what is beyond it.
+  const rim = newGray(width, height)
   const isOff = newGray(width, height)
-  for (const at of isOff.data.keys()) {
+  for (const at of rim.data.keys()) {
     const [x, y] = [at % width, Math.floor(at / width)]
-    if (!isPaper(x * SQUARE, y * SQUARE)) isOff.data[at] = 1
+    const paper = isPaper(x * SQUARE, y * SQUARE)
+    if (paper === false) isOff.data[at] = 1
+    const isLast = x === width - 1 || y === height - 1
+    if (x === 0 || y === 0 || isLast || paper === undefined) rim.data[at] = 1
   }
+  // What lies outside the paper, from there inwards.
+  const outside = { ...rim, data: rim.data.slice() }
   const seenOff = new Uint8Array(width * height)
-  const isRim = (at: number) => {
-    const [x, y] = [at % width, Math.floor(at / width)]
-    return x === 0 || y === 0 || x === width - 1 || y === height - 1
-  }
-  for (const at of outside.data.keys()) {
-    if (!isRim(at)) continue
-    outside.data[at] = 1
-    if (!isOff.data[at] || seenOff[at]) continue
+  for (const [at, isAtRim] of rim.data.entries()) {
+    if (!isAtRim || !isOff.data[at] || seenOff[at]) continue
     for (const one of heldTogether(isOff, at, seenOff)) outside.data[one] = 1
   }
   const steps = stepsFrom(outside)
+  const fromRim = stepsFrom(rim)
+  const fromOff = stepsFrom(isOff)
+  // Whether the picture is of paper up to its rim, and not of a sheet that lies
+  // on something.
+  const beside = [...fromRim.keys()].filter((at) => fromRim[at] === 1)
+  const besideOff = beside.filter((at) => isOff.data[at])
+  const isPaperToRim = besideOff.length < beside.length / 2
   const furthest = Math.ceil(Math.max(width, height) * EDGE)
   const seen = new Uint8Array(width * height)
   let box: Box | undefined
   for (const start of marked.data.keys()) {
     if (!marked.data[start] || seen[start]) continue
     const mark = heldTogether(marked, start, seen)
+    const around = boxOf(mark, width)
+    const isLong =
+      around.right - around.left >= width * EDGE_LONG ||
+      around.bottom - around.top >= height * EDGE_LONG
+    // The paper then has no edge of its own there.
+    const isCutClose =
+      isPaperToRim &&
+      !isLong &&
+      mark.some((at) => (fromRim[at] ?? 0) <= 1) &&
+      mark.every((at) => (fromOff[at] ?? 0) > furthest)
     const isEdge =
+      !isCutClose &&
       mark.some((at) => (steps[at] ?? 0) <= 1) &&
       mark.every((at) => (steps[at] ?? 0) <= furthest)
-    if (isEdge) continue
-    for (const at of mark) {
-      const [x, y] = [at % width, Math.floor(at / width)]
-      box = {
-        left: Math.min(box?.left ?? x, x),
-        top: Math.min(box?.top ?? y, y),
-        right: Math.max(box?.right ?? x + 1, x + 1),
-        bottom: Math.max(box?.bottom ?? y + 1, y + 1),
-      }
-    }
+    if (!isEdge) box = box ? bothIn(box, around) : around
   }
   return (
     box && {

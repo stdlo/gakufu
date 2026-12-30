@@ -132,8 +132,8 @@ export function cleanedPage(
   const before = placesBefore(how)
   const found = contentOf(picture, (x, y) => {
     const [atX, atY] = unturned(before(x, y), how.turn, width, height)
-    const isOnPage = atX >= 0 && atY >= 0 && atX < width && atY < height
-    return isOnPage && isPaper(atX, atY)
+    const isInPicture = atX >= 0 && atY >= 0 && atX < width && atY < height
+    return isInPicture ? isPaper(atX, atY) : undefined
   })
   const standing = isOnHead ? stavesUpsideDown(staves, picture) : staves
   const content =
