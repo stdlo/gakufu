@@ -1037,7 +1037,7 @@ test('a sample or a linked score stored again after it was deleted for good is a
   await kept(desk, 'Jingle Bells')
   await desk.reload()
   await keepLinked('Aria, a sketch')
-  await synced(desk)
+  await kept(desk, 'Aria, a sketch')
 
   await askNow(phone)
   const deleted = phone.getByRole('region', { name: 'Deleted' })
