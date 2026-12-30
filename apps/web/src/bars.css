@@ -72,13 +72,6 @@
   padding-top: 0;
 }
 
-.tool.glyph.low {
-  padding-top: var(--space-8);
-  /* The dot of the pedal's mark reaches past the sign's own width. The
-     letters' own height, twice the sign's, would make the bar scroll. */
-  overflow: visible clip;
-}
-
 .tool.glyph.small {
   padding-top: var(--space-6);
   font-size: var(--text-music-small);
@@ -107,7 +100,7 @@
 }
 
 /* Read has a place on the bar, while viewing, only from the width at which
-   the bar holds one tool more with something to check. On a narrower screen
+   the bar holds one tool more with issues. On a narrower screen
    a list is read as it opens, and `R` and the command list read any score. */
 @media screen and (max-width: 839px) {
   .bar.top > .read {
@@ -118,21 +111,13 @@
 /* What the top bar has no room for the words of, which stay for a screen
    reader: `Bars.tsx` says in what order. */
 .bar.top [data-short] .icon + span,
-.bar.top > .to-check[data-short] > span {
+.bar.top > .issue-count[data-short] > span {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.bar.top > .speed[data-short] > span {
-  display: none;
-}
-
-.bar.top > .speed[data-short] input {
-  width: 64px;
 }
 
 .score-name :is(h1, span) {
@@ -235,15 +220,6 @@
     var(--chrome);
 }
 
-.bar.edit .segmented > button:not([aria-pressed='true']) {
-  background: none;
-}
-
-.lengths {
-  display: flex;
-  gap: var(--space-2);
-}
-
 .bar.edit .group {
   display: flex;
   align-items: center;
@@ -251,76 +227,28 @@
   padding: 0 var(--space-8);
 }
 
-.bar.edit .group:not(.segmented) {
-  border: none;
-  border-radius: 0;
-}
-
-.bar.edit .group + .group:where(:not(.segmented)) {
+.bar.edit .group + .group {
   border-left: 1px solid var(--edge);
-}
-
-/* The two voices are one control, and not a group of tools. */
-.bar.edit > .segmented {
-  gap: 0;
-  margin-left: var(--space-8);
-  padding: 0;
 }
 
 .bar.edit .group:first-child {
   padding-left: 0;
 }
 
-/* Every tool is in sight on a window 1200 pixels wide: the tools stand
-   closer, and a group reaches to the rule on either side of it. */
-@media (max-width: 1660px) and (pointer: fine) {
-  .bar.edit {
-    padding-inline: var(--space-2);
-  }
-
+/* Closer together where the window is narrower than the whole bar, so that
+   “More”, its last, is still in sight on a small computer. */
+@media screen and (max-width: 1180px) {
   .bar.edit .group {
-    gap: 0;
-    padding: 0;
-  }
-
-  .bar.edit > .segmented {
-    margin-left: var(--space-2);
-    padding: 0;
-  }
-
-  .bar.edit .lengths {
-    gap: 0;
+    padding: 0 var(--space-4);
   }
 
   .bar.edit .tool {
-    gap: var(--space-2);
-    min-width: max(24px, 1.6rem);
-    padding-inline: var(--space-4);
-    font-size: var(--text-small);
+    min-width: calc(var(--control) - var(--space-4));
   }
 
-  .bar.edit .undoing .tool {
-    padding-inline: var(--space-2);
+  .bar.edit .tool:not(.glyph) {
+    padding: 0 var(--space-4);
   }
-
-  .bar.edit .tool.glyph {
-    padding-inline: 0;
-    font-size: var(--text-music);
-  }
-
-  .bar.edit .tool.glyph.small {
-    font-size: var(--text-music-small);
-  }
-}
-
-/* The way to the far end of a phone's row, which narrow.css shows. */
-.bar.edit .more-opener {
-  display: none;
-}
-
-/* The modes in its list, which narrow.css shows on a short phone. */
-#more .modes {
-  display: none;
 }
 
 /* The mode that is on has its own colour and no other, as its block on the
@@ -487,22 +415,15 @@
   color: var(--ink);
 }
 
-/* Help's button at the end of the line, which only a phone has there:
-   narrow.css shows it. */
-.status .help-opener {
-  display: none;
-}
-
-/* The button a notice offers. With a mouse the status line's, and a notice's
-   “?”, are as high as the line leaves them, so that a notice takes no room
-   from the score. */
+/* The button a notice offers. With a mouse the status line's is as high as
+   the line leaves it, so that a notice takes no room from the score. */
 .offer .tool {
   background: var(--paper);
   border: 1px solid var(--field-edge);
 }
 
-@media (pointer: fine) {
-  .status :is(.offer .tool, .help-at) {
+:where(:root[data-pointer='mouse']) {
+  .status .offer .tool {
     height: 1.6rem;
     min-height: 0;
   }
@@ -557,9 +478,9 @@
   flex: 1 1 240px;
 }
 
-/* The way in to what is left to check says how many there are, in words,
+/* The way to the issues says how many there are, in words,
    and has the edge of what is wrong. */
-.tool.to-check {
+.tool.issue-count {
   border-color: var(--warn);
   white-space: nowrap;
 }
@@ -583,47 +504,32 @@
   flex: none;
 }
 
-/* The playback speed, named so its percentage isn't taken for a zoom. */
-.speed {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  color: var(--soft);
-}
-
-.speed input {
-  width: 96px;
-  min-height: 0;
-  padding: 0;
-  border: none;
-  accent-color: var(--accent);
-}
-
-.speed output {
-  min-width: 3.2em;
-  color: var(--ink);
-  font-size: 1rem;
-  font-variant-numeric: tabular-nums;
-}
-
-/* What is on, for a narrow phone's switch to say: narrow.css shows it. */
-.bar .now {
-  display: none;
-}
-
-/* A phone's button for it, which narrow.css shows in its place. */
-.speed-opener {
-  display: none;
-}
-
-/* The bar under the score, which does to the selection what a keyboard's
-   keys do, for a pointer. With a mouse its groups stand in a row; phone.css
-   gives a finger rows of keys. */
+/* What the selection can be given with the mouse alone, over the foot of the
+   page: it takes no room from the music, which can be scrolled from under
+   it, and leaves a panel beside the score clear. */
 .bar.under {
+  position: absolute;
+  inset: auto 0 100%;
   gap: var(--space-12);
   padding: var(--space-4) var(--space-12);
   border-top: 1px solid var(--edge);
   border-bottom: none;
+}
+
+.work:has(~ .foot > .bar.under) > .sheet {
+  scroll-padding-bottom: calc(var(--control) + var(--space-24));
+
+  &::after {
+    content: '';
+    display: block;
+    height: var(--control);
+  }
+}
+
+@media screen and (min-width: 801px) {
+  .work:has(> .side) ~ .foot > .bar.under {
+    right: var(--side);
+  }
 }
 
 .bar.under .keys {
@@ -631,17 +537,10 @@
   gap: var(--space-2);
 }
 
-/* Tools that are grouped so that a finger's bar can leave them out stand
-   in their row as the others do. It weighs less than the rule that leaves
-   them out. */
-:where(.bar.under .keys) > div {
-  display: contents;
-}
-
 /* While a score is read, the bars are away, and with them what is said over
    the score: the page is the music alone, and a tap in its middle brings
    them back. */
-.editor[data-reading] > :is(.bar.top, .status, .report) {
+.editor[data-reading] :is(.bar.top, .status, .saying, .report) {
   display: none;
 }
 

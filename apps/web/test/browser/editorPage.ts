@@ -73,7 +73,8 @@ export async function openSample(page: Page, title: string): Promise<void> {
 export function popoversOpen(page: Page) {
   return page.evaluate(() =>
     [...document.querySelectorAll('.popover:popover-open')].map((popover) => {
-      const opener = document.querySelector(`[popovertarget="${popover.id}"]`)
+      const under = popover.getAttribute('data-under') ?? popover.id
+      const opener = document.querySelector(`[popovertarget="${under}"]`)
       if (!opener) throw new Error(`Nothing opens ${popover.id}`)
       const box = popover.getBoundingClientRect()
       const button = opener.getBoundingClientRect()
@@ -97,6 +98,43 @@ export async function openFrom(page: Page, name: string): Promise<void> {
   await page
     .getByRole('button', { name, exact: true, expanded: true })
     .waitFor()
+}
+
+// Opens what the editing bar's “More” has a button for.
+export async function openInMore(page: Page, name: string): Promise<void> {
+  await openFrom(page, 'More')
+  await page
+    .getByRole('dialog', { name: 'More' })
+    .getByRole('button', { name, exact: true })
+    .click()
+}
+
+// Opens Options from an open score.
+export async function openOptions(page: Page): Promise<void> {
+  await openFrom(page, 'This score')
+  await page.getByRole('button', { name: 'Options', exact: true }).click()
+}
+
+// Shows the piano keys under the open score, or puts them away.
+export async function switchPiano(page: Page): Promise<void> {
+  await openFrom(page, 'This score')
+  await page.getByRole('checkbox', { name: 'Piano keys' }).click()
+  await page.keyboard.press('Escape')
+}
+
+// Opens “This score” with its sounds unfolded, as it keeps them once they
+// have been.
+export async function openSounds(page: Page): Promise<void> {
+  await openFrom(page, 'This score')
+  const folded = page.locator('.sounds:not([open]) > summary')
+  if (await folded.isVisible()) await folded.click()
+}
+
+// Sets how fast the open score is played, in “This score”.
+export async function playAt(page: Page, speed: string): Promise<void> {
+  await openFrom(page, 'This score')
+  await page.getByRole('slider', { name: 'Speed' }).fill(speed)
+  await page.keyboard.press('Escape')
 }
 
 // What unfolds the script in Import PDF.
@@ -275,7 +313,7 @@ declare global {
 
 export async function openPlayIn(page: Page): Promise<void> {
   await page.keyboard.press('e')
-  await page.getByRole('button', { name: 'Play in' }).click()
+  await openInMore(page, 'Play in')
   await page.getByRole('heading', { name: 'Play in' }).waitFor()
 }
 

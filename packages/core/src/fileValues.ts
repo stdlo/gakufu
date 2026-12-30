@@ -63,7 +63,7 @@ export const MOST = {
   tupletNotes: 64,
   // The ticks of the longest measure, 64 whole notes.
   measureTicks: 64 * 4 * TICKS_PER_QUARTER,
-  // A measure has few things to check: its length, its range, a jump.
+  // A measure has few issues: its length, its range, a jump.
   passed: 8,
 }
 

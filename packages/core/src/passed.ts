@@ -1,4 +1,4 @@
-// What was found to check in a measure and passed as right as it is written.
+// The issues found in a measure and passed as fine as it is written.
 
 import { produce } from 'immer'
 import type { MeasureRef, Score } from './model.ts'

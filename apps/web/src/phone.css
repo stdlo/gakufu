@@ -6,8 +6,7 @@
     flex-direction: column;
   }
 
-  .score-name span,
-  .bar.top > .speed span {
+  .score-name span {
     display: none;
   }
 
@@ -21,26 +20,17 @@
     white-space: nowrap;
   }
 
-  /* How many are left to check stands over its word, as wide as a tool. */
-  .bar.top > .to-check {
+  /* How many issues there are stands over the word, as wide as a tool. */
+  :is(.bar.top, .cells) > .issue-count {
     flex-direction: column;
     gap: 0;
     padding: 0;
     line-height: 1.1;
   }
 
-  .bar.top > .to-check > span {
+  :is(.bar.top, .cells) > .issue-count > span {
     font-size: 11px;
     letter-spacing: normal;
-  }
-
-  .bar.top > .to-check .to {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-
-  .speed input {
-    width: 64px;
   }
 
   .bar > .score-name {
@@ -60,262 +50,160 @@
   }
 }
 
-@media screen and (pointer: coarse) {
+/* A phone, upright or on its side, has no room for the score and the original
+   page beside the list of issues. They take turns in one place, and
+   the one that waits keeps its size and where it was scrolled to. */
+@media screen and (max-width: 800px), screen and (max-height: 500px) {
+  .work:has(> .source):has(> .issues) {
+    display: grid;
+    grid-template: 'music list' minmax(0, 1fr) / minmax(0, 1fr) 42%;
+  }
+
+  .work:has(> .issues) > .source {
+    grid-area: music;
+    border: none;
+  }
+
+  .work:has(> .issues) > .sheet {
+    grid-area: music;
+  }
+
+  .work > .source ~ .issues {
+    grid-area: list;
+  }
+
+  .work:has(> .issues) > .source:not(.in-front),
+  .work:has(> .issues) > .in-front + .sheet {
+    visibility: hidden;
+  }
+
+  .issues .original {
+    display: block;
+  }
+}
+
+@media screen and (max-width: 800px) and (min-height: 501px) {
+  .work:has(> .source):has(> .issues) {
+    grid-template: 'music' minmax(0, 1fr) 'list' 42% / minmax(0, 1fr);
+  }
+}
+
+@media screen {
   /* A finger needs more room than a mouse. */
-  :root,
-  #options {
+  :root[data-pointer='touch'],
+  [data-pointer='touch'] #options {
     --control: max(44px, 2.25rem);
   }
 
   /* The editor is as high as the screen, so the page under it never moves,
      and nor does the library while something is open over it. A swipe on a
      popover's heading, which scrolls nothing, would move them. */
-  :root:has(.editor, .popover:popover-open) {
+  :root[data-pointer='touch']:has(.editor, .popover:popover-open) {
     overflow: hidden;
     overscroll-behavior: none;
   }
 
-  /* A finger has a whole control to press over a mark on the page, which
+  :where(:root[data-pointer='touch']) {
+    /* A finger has a whole control to press over a mark on the page, which
      reaches up from the staff and leaves the measure's notes free. */
-  .overlay .check-mark {
-    min-width: var(--control);
-    min-height: var(--control);
-  }
+    .overlay .issue-mark {
+      min-width: var(--control);
+      min-height: var(--control);
+    }
 
-  /* Safari on a phone zooms the page into a text box or a choice whose
+    /* Safari on a phone zooms the page into a text box or a choice whose
      letters are under 16 pixels, and leaves it zoomed. */
-  input,
-  select,
-  textarea {
-    font-size: 16px;
-  }
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
 
-  /* A row of keys is as wide as the screen and no wider, whatever the size
-     of the letters. */
-  .bar.under {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-    padding: var(--space-2);
-    border-top: 1px solid var(--edge);
-    border-bottom: none;
-  }
+    .verse-text .marks {
+      display: flex;
+    }
 
-  .bar.under .keys {
-    gap: 0;
-    justify-content: center;
-  }
+    .verse-text .marks button {
+      min-width: var(--control);
+    }
 
-  .verse-text .marks {
-    display: flex;
-  }
+    .verse-text output {
+      flex-basis: 100%;
+    }
 
-  .verse-text .marks button {
-    min-width: var(--control);
-  }
+    .segmented > button,
+    .segmented > label > span {
+      justify-content: center;
+      min-width: var(--control);
+      min-height: var(--control);
+    }
 
-  .verse-text output {
-    flex-basis: 100%;
-  }
+    .menu > button,
+    .asked > button {
+      min-width: var(--control);
+    }
 
-  /* The keys of a row share its width and touch, one edge between two, so
-     seven of them are as wide as a finger on a small phone. */
-  .bar.under .tool {
-    flex: 1 1 44px;
-    min-width: 0;
-    max-width: 72px;
-    gap: 0;
-    padding: 0;
-    border-color: var(--edge);
-  }
+    .check,
+    .palette li,
+    .text-entry,
+    .typed-line input,
+    summary {
+      min-height: var(--control);
+    }
 
-  .bar.under .tool:not([aria-pressed='true']) {
-    background: var(--paper);
-  }
+    /* A switch is high enough here for a name on two lines. */
+    .checks {
+      grid-template-columns: 3fr 4fr;
+    }
 
-  /* A word on one, such as Shorter, is wider than a sign. Where the browser
-     sets letters larger it grows with them as far as a row of such keys
-     still fits a narrow screen, and no further. */
-  .bar.under .tool > span {
-    font-size: min(var(--text-small), 3.75vw);
-  }
+    summary {
+      padding-block: var(--space-12);
+    }
 
-  /* So does the word on a key that opens a menu, which is set larger. */
-  .bar.under .tool[popovertarget] {
-    font-size: min(1rem, 4.4vw);
-  }
+    .palette li {
+      align-items: center;
+    }
 
-  /* A key with words has them on one line, and is no narrower than they
-     are while its row has the room, nor ever than a finger. */
-  .bar.under .tool:has(> span) {
-    flex: 1 1 max-content;
-    min-width: 44px;
-    max-width: none;
-    white-space: nowrap;
-  }
-
-  /* The first of a row, which has the longest word, keeps it off its edges. */
-  .bar.under .tool:first-child:has(> span) {
-    padding: 0 var(--space-2);
-  }
-
-  .bar.under .tool + .tool {
-    border-left: none;
-  }
-
-  .bar.under .tool.glyph:not(.centred) {
-    padding-top: var(--space-16);
-  }
-
-  /* A finger has the piano keys in place of the letters. */
-  .bar.under .for-mouse {
-    display: none;
-  }
-
-  .segmented > button,
-  .segmented > label > span {
-    justify-content: center;
-    min-width: var(--control);
-    min-height: var(--control);
-  }
-
-  .menu > button,
-  .asked > button {
-    min-width: var(--control);
-  }
-
-  .speed input {
-    min-height: var(--control);
-  }
-
-  .check,
-  .palette li,
-  .text-entry,
-  .typed-line input,
-  summary {
-    min-height: var(--control);
-  }
-
-  /* A switch is high enough here for a name on two lines. */
-  .checks {
-    grid-template-columns: 3fr 4fr;
-  }
-
-  summary {
-    padding-block: var(--space-12);
-  }
-
-  .palette li {
-    align-items: center;
-  }
-
-  /* Over the bars that are under the score. */
-  .update {
-    bottom: calc(var(--control) * 2 + 48px);
-    width: max-content;
-    max-width: 94vw;
+    /* Over the bars that are under the score. */
+    .update {
+      bottom: calc(var(--control) * 2 + 48px);
+      width: max-content;
+      max-width: 94vw;
+    }
   }
 }
 
-@media screen and (pointer: coarse) and (max-width: 800px) {
-  /* Under the score, the neck at a finger's size takes half of the room for
+@media screen and (max-width: 800px) {
+  :where(:root[data-pointer='touch']) {
+    /* Under the score, the neck at a finger's size takes half of the room for
      most of its strings to be in sight. */
-  .side:has(.for-fingers) {
-    flex-basis: 50%;
-  }
+    .side:has(.for-fingers) {
+      flex-basis: 50%;
+    }
 
-  /* So that more of its strings are in sight, the heading is only read
+    /* So that more of its strings are in sight, the heading is only read
      aloud, and the name to write is beside its shape and not under it. */
-  .side:has(.for-fingers) .neck {
-    padding-top: var(--space-4);
-  }
+    .side:has(.for-fingers) .neck {
+      padding-top: var(--space-4);
+    }
 
-  .side:has(.for-fingers) .neck h2 {
-    position: absolute;
-    clip-path: inset(50%);
-  }
+    .side:has(.for-fingers) .neck h2 {
+      position: absolute;
+      clip-path: inset(50%);
+    }
 
-  .side:has(.for-fingers) .shapes {
-    margin: 0;
-  }
+    .side:has(.for-fingers) .shapes {
+      margin: 0;
+    }
 
-  .side:has(.for-fingers) .shapes li {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  /* The top bar is full of controls a finger wide, so the piano keys are
-     asked for from the command list. */
-  .bar.top > .piano-opener {
-    display: none;
+    .side:has(.for-fingers) .shapes li {
+      flex-direction: row;
+      align-items: center;
+    }
   }
 }
 
-/* A phone, upright or on its side, has no keys to press. A tablet may have
-   a keyboard, so it keeps their names. */
-@media screen and (pointer: coarse) and (max-width: 520px),
-  screen and (pointer: coarse) and (max-height: 500px) {
-  kbd,
-  .status .hints,
-  .check[data-setting='hints'],
-  .for-keys {
-    display: none;
-  }
-}
-
-/* A phone on its side has room for one row of keys. */
-@media screen and (pointer: coarse) and (max-height: 500px) {
-  .bar.under {
-    display: flex;
-    justify-content: safe center;
-  }
-
-  .bar.under .tool {
-    min-width: var(--control);
-  }
-
-  .bar.under .tool:has(> span) {
-    flex: none;
-    min-width: var(--control);
-    padding: 0 var(--space-4);
-  }
-
-  /* In Notes the piano's keys take the width that its tools leave. In
-     another mode, whose tools fill the row, they stand over them. */
-  [data-mode='notes'] .under-score:has(.entry-piano) {
-    display: flex;
-    align-items: stretch;
-    border-top: 1px solid var(--edge);
-  }
-
-  [data-mode='notes'] .under-score .entry-piano {
-    flex: 1;
-    min-width: 0;
-    border-top: none;
-  }
-
-  [data-mode='notes'] .under-score:has(.entry-piano) .bar.under {
-    border: none;
-  }
-
-  [data-mode='notes'] .under-score:has(.entry-piano) .keys:not(.for-mouse) {
-    display: grid;
-    grid-template-columns: repeat(4, var(--control));
-    gap: var(--space-2);
-  }
-
-  /* Copy, Cut, and Paste take no more of the width than two rows need. */
-  [data-mode='notes']
-    .under-score:has(.entry-piano)
-    .keys:not(.for-mouse, :last-child) {
-    grid-template-columns: repeat(2, var(--control));
-  }
-
-  [data-mode='notes'] .under-score:has(.entry-piano) .keys .tool {
-    border-left: 1px solid var(--edge);
-  }
-
-  .update {
-    bottom: calc(var(--control) + 48px);
-  }
+/* What names keys, and the options about them, wait for a keyboard. */
+:root:not([data-keys]) :is(kbd, code.typed, .for-keys) {
+  display: none;
 }

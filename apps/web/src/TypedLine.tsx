@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import type { Command } from './command.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { useLeaving } from './leaving.ts'
 import { readLine } from './line.ts'
 import { useEditor } from './store.ts'
@@ -29,8 +28,9 @@ export function TypedLine(props: {
     <form
       ref={box}
       className="typed-line"
-      // The line has one place for the keyboard, which a press on its “?”
-      // does not take from it.
+      data-help="line"
+      // The line has one place for the keyboard, which a press elsewhere on
+      // it does not take from it.
       onMouseDown={(event) => {
         if (event.target !== input.current) event.preventDefault()
       }}
@@ -63,7 +63,6 @@ export function TypedLine(props: {
       <output className={line.run ? 'does' : undefined}>
         {line.run ? `Enter: ${line.says}` : line.says}
       </output>
-      {!line.run && <HelpAt topic="line" />}
     </form>
   )
 }

@@ -21,11 +21,14 @@ import {
 } from './editor.ts'
 import { listed } from './lookup.ts'
 import { measureList } from './measures.ts'
+import type { Told } from './pointer.ts'
 
 // Why a rest that Delete was pressed on is still there, when none went.
-const REST_STAYS: Record<RestKept['why'], string> = {
-  'starts its measure':
-    'No note before it to hold. Type a note over it in Notes.',
+const REST_STAYS: Record<RestKept['why'], Told | string> = {
+  'starts its measure': {
+    keys: 'No note before it to hold. Type a note over it in Notes.',
+    touch: 'No note before it to hold. “Piano keys” writes over it.',
+  },
   'alone in its measure': 'The measure has only rests. Delete the measure.',
   'in a tuplet': 'This rest stays: it is in a tuplet.',
   'beside a voice that goes on': 'This rest stays: the second voice goes on.',

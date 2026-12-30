@@ -321,13 +321,14 @@
   gap: 0 var(--space-16);
 }
 
-/* The “?” of the keys being tried stands at the end of the first one's row. */
-.for-keys .checks {
-  grid-template-columns: 1fr auto;
-}
-
-.for-keys .help-at {
-  grid-area: 1 / 2;
+/* What is shown under a score, one under another in two columns while their
+   words fit. */
+#this-score .checks {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, 10rem), max-content)
+  );
+  gap: var(--space-4) var(--space-16);
 }
 
 /* The build is set like the words before it. */
@@ -341,12 +342,19 @@
   overflow-wrap: anywhere;
 }
 
-/* What is done with the open score: buttons two abreast, each as wide as
-   the other. */
+/* What is done with the open score: buttons side by side while their words
+   fit, each as wide as the others. */
 .actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
   gap: var(--space-8);
+}
+
+/* Words on two lines have the room for them, with a mouse too. */
+.actions .tool {
+  height: auto;
+  min-height: var(--control);
+  line-height: 1.15;
 }
 
 .actions .tool,
@@ -355,24 +363,10 @@
   border-color: var(--edge);
 }
 
-/* The way to the app's own options is ruled off from the score's. It is
-   there on a phone alone, whose top bar has no button for it. */
-.popover-body .of-the-app {
-  display: none;
-  padding-top: var(--space-12);
-  border-top: 1px solid var(--edge);
-}
-
 /* The round label is in Options on a phone alone, whose library has no room
    for it: there it says which build it is. */
 #options .sticker {
   display: none;
-}
-
-.of-the-app .aside {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-6);
 }
 
 /* The 24 words that bring the secret back, numbered, three abreast. */

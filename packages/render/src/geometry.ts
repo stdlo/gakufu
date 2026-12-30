@@ -7,6 +7,8 @@ import {
   type StaffMeasure,
 } from '@gakufu/core'
 import type { Stave, StaveNote } from 'vexflow/bravura'
+import type { Box } from './clearance.ts'
+import type { EngravedText } from './engrave.ts'
 
 export type EventGeometry = {
   // The middle of the notehead, and the box around the whole note.
@@ -17,12 +19,25 @@ export type EventGeometry = {
   bottom: number
 }
 
+// Something written at an event besides its notes: a word of a verse, a chord
+// symbol, or a finger of either hand.
+export type WrittenKind = 'word' | 'chordSymbol' | 'finger'
+
+export type TextGeometry = {
+  kind: WrittenKind
+  verse?: number
+  voice: number
+  event: number
+  box: Box
+}
+
 export type StaffGeometry = {
   // The y of the top staff line, and the distance between two lines.
   top: number
   spacing: number
   // For each voice, each event.
   voices: EventGeometry[][]
+  texts: TextGeometry[]
 }
 
 export type MeasureGeometry = {
@@ -45,6 +60,17 @@ export function eventGeometry(note: StaveNote): EventGeometry {
     right: box.getX() + box.getW(),
     top: box.getY(),
     bottom: box.getY() + box.getH(),
+  }
+}
+
+export function textGeometry(text: EngravedText): TextGeometry {
+  const { verse, voice, event, note } = text
+  return {
+    kind: verse === undefined ? 'chordSymbol' : 'word',
+    ...(verse !== undefined && { verse }),
+    voice,
+    event,
+    box: note.drawnBox(),
   }
 }
 

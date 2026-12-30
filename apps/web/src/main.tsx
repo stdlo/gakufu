@@ -5,6 +5,7 @@ import { Failure } from './Failure.tsx'
 import { closeOnPressOutside } from './leaving.ts'
 import { LookNotice } from './LookNotice.tsx'
 import { startPlace } from './place.ts'
+import { followPointer } from './pointer.ts'
 import { dressed } from './settings.ts'
 import { UpdateNotice, watchForUpdates } from './UpdateNotice.tsx'
 import './styles.css'
@@ -17,6 +18,7 @@ import './library.css'
 import './print.css'
 import './phone.css'
 import './narrow.css'
+import './touch.css'
 import './forced.css'
 
 const root = document.getElementById('root')
@@ -29,6 +31,7 @@ await dressed
 if (import.meta.env.PROD && 'serviceWorker' in navigator) watchForUpdates()
 
 closeOnPressOutside()
+followPointer()
 startPlace()
 
 createRoot(root).render(

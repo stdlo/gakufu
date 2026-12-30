@@ -1,4 +1,4 @@
-import { commandById } from './lookup.ts'
+import { buttonWord, commandById } from './lookup.ts'
 import { useEditor } from './store.ts'
 import { CommandTool, type Run } from './Tool.tsx'
 
@@ -16,7 +16,7 @@ export function Offer(props: { run: Run }) {
       <CommandTool
         command={offered}
         run={props.run}
-        text={offered.name ?? offered.title}
+        text={buttonWord(offered)}
         label={offered.title}
       />
     </span>

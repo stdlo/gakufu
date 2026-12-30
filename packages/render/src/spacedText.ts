@@ -1,6 +1,7 @@
 // Text over or under a note, with its room kept where it is drawn.
 
 import { Note, TextNote, type NoteMetrics } from 'vexflow/bravura'
+import type { Box } from './clearance.ts'
 
 // The least room between the texts of two notes on one row, about a space
 // between words at their size.
@@ -35,6 +36,20 @@ export class SpacedText extends TextNote {
       modRightPx: 0,
       leftDisplacedHeadPx: Math.max(GAP / 2 - start, 0),
       rightDisplacedHeadPx: 0,
+    }
+  }
+
+  // Where the text is drawn, once it is. The box VexFlow gives a text that has
+  // no anchor starts at the corner of the page.
+  drawnBox(): Box {
+    const ink = this.getBoundingBox()
+    const isCentred = this.justification === TextNote.Justification.CENTER
+    const beat = this.checkTickContext().getMetrics().glyphPx / 2
+    return {
+      x: this.getAbsoluteX() + beat - (isCentred ? this.getWidth() / 2 : 0),
+      y: this.checkStave().getYForLine(this.line - 3) + ink.getY(),
+      w: ink.getW(),
+      h: ink.getH(),
     }
   }
 }

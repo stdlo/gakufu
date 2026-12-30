@@ -8,6 +8,7 @@ import {
   type TakeGrid,
 } from '@gakufu/core'
 import { useState } from 'react'
+import { hasMidi } from './midiInput.ts'
 import {
   cancelPlayIn,
   findInstruments,
@@ -18,14 +19,13 @@ import {
   stopPlayIn,
   type PlayInChoices,
 } from './playIn.ts'
-import { HelpAt } from './HelpAt.tsx'
 import { TAKING } from './playInRefusal.ts'
 import { usePlayIn } from './playInState.ts'
 import { Popover } from './Popover.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
 import { useEditor } from './store.ts'
 import { takeStart } from './take.ts'
-import { inWords, type Told } from './pointer.ts'
+import { inWords, usePointer, type Told } from './pointer.ts'
 
 const GRID_NAMES: Record<TakeGrid, string> = {
   eighth: 'Eighths',
@@ -141,7 +141,10 @@ export function PlayIn() {
     chosenSource === MICROPHONE ||
     chosenSource === RECORDING ||
     instruments.some(({ id }) => id === chosenSource)
-  const source = isThere ? chosenSource : ''
+  // A finger is not offered what its browser can't hear, as on an iPad.
+  const isByTouch = usePointer() === 'touch'
+  const offersMidi = hasMidi() || !isByTouch
+  const source = isThere ? chosenSource : offersMidi ? '' : MICROPHONE
   const isRecorded = source === RECORDING
   // Both hear through the microphone; only one line is written as played.
   const isLine = source === MICROPHONE
@@ -168,7 +171,8 @@ export function PlayIn() {
       isWide={isRecorded && isIdle}
       staysOpen
       isHeld={!isIdle}
-      help={<HelpAt topic="playIn" />}
+      standsUnder="more"
+      about="playIn"
       onOpen={() => void findInstruments()}
       onClose={stopPlayIn}
     >
@@ -179,7 +183,7 @@ export function PlayIn() {
             value={source}
             onChange={(event) => setSource(event.target.value)}
           >
-            <option value="">Every MIDI instrument</option>
+            {offersMidi && <option value="">Every MIDI instrument</option>}
             {instruments.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}

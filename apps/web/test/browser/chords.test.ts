@@ -89,6 +89,7 @@ test('a chord is shown and inserted as it is spelled', async () => {
     { step: 'B', alter: 1, octave: 4 },
     { step: 'D', alter: 1, octave: 5 },
   ])
+  await page.getByText('Look up or transpose').click()
   await page.getByLabel('Look up a chord').fill('C#maj7')
   assert.equal(await title(page), 'C#maj7')
   await page.close()
@@ -96,6 +97,7 @@ test('a chord is shown and inserted as it is spelled', async () => {
 
 test('a button says the fingers, and what a shape leaves out', async () => {
   const page = await openPanel('Nothing')
+  await page.getByText('Look up or transpose').click()
   await page.getByLabel('Look up a chord').fill('C7')
   await page
     .getByRole('button', {
@@ -119,6 +121,7 @@ test('a button says the fingers, and what a shape leaves out', async () => {
 
 test('a chord typed in is shown until it is cleared', async () => {
   const page = await openPanel('Nothing')
+  await page.getByText('Look up or transpose').click()
   const search = page.getByLabel('Look up a chord')
   await search.fill('Bbmaj7/D')
   assert.equal(await title(page), 'Bbmaj7/D')
@@ -142,6 +145,7 @@ test('any name that fits the notes can be picked', async () => {
 
 test('transposing changes what is shown and calls nothing', async () => {
   const page = await openPanel('C E G')
+  await page.getByText('Look up or transpose').click()
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   assert.equal(await title(page), 'Db')
   await page.getByRole('button', { name: 'Transposed +1, reset to 0' }).click()
@@ -170,6 +174,7 @@ test('notes with no name still show on the piano and the recorder', async () => 
 
 test('each instrument can be hidden and shown again', async () => {
   const page = await openPanel('C E G')
+  await page.getByText('Look up or transpose').click()
   const toggle = page.getByRole('button', { name: 'Piano', exact: true })
   const piano = page.getByRole('region', { name: 'Piano' })
   await toggle.click()

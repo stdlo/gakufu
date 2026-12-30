@@ -74,6 +74,7 @@ import {
   setEditing,
   setReading,
   toggleStacking,
+  touch,
   toggleNotes,
   toNormal,
 } from '../src/modes.ts'
@@ -153,13 +154,13 @@ import {
 import { readLine } from '../src/line.ts'
 import { measureList, measuresDetail } from '../src/measures.ts'
 import {
-  currentCheck,
+  currentIssue,
   fixesFor,
-  passCheck,
-  stepCheck,
-} from '../src/checking.ts'
+  passIssue,
+  stepIssue,
+} from '../src/issueActions.ts'
 import { wrongLength } from '../src/findings.ts'
-import { toCheck } from '../src/toCheck.ts'
+import { issuesOf } from '../src/issues.ts'
 import { tiedToPages, withUnsureOfPages } from '../src/pages.ts'
 import {
   caretAt,
@@ -901,38 +902,26 @@ function hintsAt(where: Where): string[] {
   return hintsIn(where).map(({ keys, does }) => `${keys} ${does}`)
 }
 
-test('the key hints are made from the same commands as the keys', () => {
+test('the key hints are a mode’s first three, made from the same commands as the keys, and the key that lists them all', () => {
   assert.deepEqual(hintsAt(at('view')), [
     'E edits',
     'R reads',
     'M selects the measure',
     '? every key',
-    'H L go from note to note',
-    '^ $ first and last measure',
-    'J K change staff',
-    'Space plays',
-    '% repeats',
   ])
   // In Normal the ways into the other modes come first, and Escape, which
   // does nothing there, is not among them.
-  const normal = hintsAt(at('normal'))
-  assert.deepEqual(normal.slice(0, 8), [
+  assert.deepEqual(hintsAt(at('normal')), [
     'N writes notes',
     '# fingers',
     'W lyrics',
-    'Q chord symbols',
-    'M measures',
-    'V selects',
-    '1 to 7 the length',
-    '; , one note',
+    '? every key',
   ])
-  assert.ok(!normal.some((hint) => hint.startsWith('Esc')))
-  assert.deepEqual(hintsAt(at('notes')).slice(0, 5), [
+  assert.deepEqual(hintsAt(at('notes')), [
     'A to G a note',
     'O stacks notes into a chord',
     '0 a rest',
-    '1 to 7 the length',
-    '; , one note',
+    '? every key',
   ])
 })
 
@@ -1556,6 +1545,13 @@ test('a score with notes opens for viewing, and viewing changes nothing', () => 
   const pressed = pitchSteps(viewing, 1)
   assert.equal(pressed.score, viewing.score)
   assert.equal(pressed.notice, 'Viewing. E to edit.')
+})
+
+test('a score with no notes opens for editing, and for a finger with the piano up', (t) => {
+  assert.equal(openScore(sopranoScore(1)).mode.name, 'normal')
+  t.after(() => (mainPointer = 'fine'))
+  mainPointer = 'coarse'
+  assert.equal(openScore(sopranoScore(1)).mode.name, 'notes')
 })
 
 test('editing is turned on and off again, and the selection stays', () => {
@@ -2805,7 +2801,7 @@ test('a measure a take was unsure of has nothing left to pass once its note is c
   assert.equal(unsureOfTakes(taken.score).length, 1)
   const changed = pitchSteps(select(taken, eventOf(0, 0)), 1)
   assert.deepEqual(written(changed.score, 0), ['A5:whole'])
-  assert.deepEqual(toCheck(changed.score), [])
+  assert.deepEqual(issuesOf(changed.score), [])
   // Moved back, it has been looked at all the same.
   assert.deepEqual(unsureOfTakes(pitchSteps(changed, -1).score), [])
   assert.equal(unsureOfTakes(undo(changed).score).length, 1)
@@ -3032,8 +3028,7 @@ test('a recorder staff has nothing to enter in Fingers, and its keys say so', ()
       ({ command }) => command.in === 'fingers',
     )
   assert.deepEqual(ownKeys('recorder'), [])
-  assert.deepEqual(hintsAt(at('fingers', 'recorder')).slice(0, 2), [
-    '? every key',
+  assert.deepEqual(hintsAt(at('fingers', 'recorder')).slice(0, 1), [
     ': a typed line',
   ])
   assert.deepEqual(
@@ -3290,10 +3285,10 @@ test('a measure that does not add up says how much of it is filled, where the cu
       })),
     },
   }
-  const said = 'Measure 1: 1 beat where the time signature wants 4.'
-  assert.equal(currentCheck(cut)?.says, said)
-  assert.equal(currentCheck(select(toNormal(cut), eventOf(0, 0)))?.says, said)
-  assert.equal(currentCheck(select(toNormal(cut), eventOf(1, 0))), undefined)
+  const said = 'Measure 1: 1 beat, not 4.'
+  assert.equal(currentIssue(cut)?.says, said)
+  assert.equal(currentIssue(select(toNormal(cut), eventOf(0, 0)))?.says, said)
+  assert.equal(currentIssue(select(toNormal(cut), eventOf(1, 0))), undefined)
 })
 
 // The editor after a line is typed and Enter pressed.
@@ -4265,7 +4260,7 @@ test('Delete on a rest of a second voice stops printing it, and a voice left wit
     'r:half r:quarter D3+G3+B3:quarter',
     '(r:quarter) B2+D3+G3:quarter',
   ])
-  assert.equal(currentCheck(shorter), undefined)
+  assert.equal(currentIssue(shorter), undefined)
   // The chord becomes a rest, and that rest deleted leaves no second voice.
   const gone = keyed(
     select(shorter, { ...second, event: 1 }),
@@ -4926,7 +4921,7 @@ test('V holds selecting on, where L takes a note more and a length is given to a
   })
   assert.equal(
     selectingInWords(four, 'touch')?.ends,
-    'Tap a note: all up to it. “Select” ends.',
+    'Tap a note: all up to it.',
   )
   const eighths = keyed(four, '4')
   assert.deepEqual(
@@ -5209,13 +5204,42 @@ test('where the main pointer is a finger, what is said names the button a finger
   )
   assert.equal(
     copy(openScore(odeToJoy())).notice,
-    'Copied 1 note. Next: “Paste” in Normal.',
+    'Copied 1 note. Next: “Change”, “Paste”.',
   )
-  assert.equal(remove(openScore(odeToJoy())).notice, 'Viewing. “Edit” to edit.')
+  assert.equal(
+    remove(openScore(odeToJoy())).notice,
+    'Viewing. Tap a note, then “Change”.',
+  )
   assert.equal(
     keyed(keyed(run, 'm'), '2').notice,
-    'A second ending follows a first. Tap “1.” on the first.',
+    'A second ending follows a first. Put “First ending” first.',
   )
+  // No mode is named, since a finger meets none.
+  const refused = refuseUnoffered(commandById('otherSide'), ode)
+  assert.equal(
+    refused.notice,
+    '“Next finger, other side” works with “Finger” on a piano staff.',
+  )
+  assert.equal(refused.offer, 'fingers')
+  const voiceless = setVoice(ode, 1)
+  assert.equal(
+    voiceless.notice,
+    'Voice 2 is empty. “Piano keys”, “+”, then “Voice 2”.',
+  )
+  assert.equal(voiceless.offer, 'notes')
+})
+
+test('what a finger touches while viewing is the mode that Change opens, and nothing is touched once it is left', () => {
+  const viewing = select(openScore(odeToJoy()), eventOf(0, 1))
+  assert.deepEqual(setEditing(viewing, true).mode, { name: 'normal' })
+  const touched = touch(viewing, { name: 'measures', staves: 'one' })
+  const changing = setEditing(touched, true)
+  assert.deepEqual(changing.mode, { name: 'measures', staves: 'one' })
+  assert.deepEqual(setEditing(changing, false).mode, { name: 'view' })
+  assert.deepEqual(setReading(touched, true).mode, {
+    name: 'view',
+    reading: true,
+  })
 })
 
 test('a finger that rests on a note selects on to it and says how much that took', () => {
@@ -5434,17 +5458,15 @@ test('a pickup that a score read from pages starts with wants a look until it is
   const layout = { pages: [] }
   assert.deepEqual(lines(withUnsureOfPages(read, layout)), [])
   const marked = withUnsureOfPages(withPickup, layout)
-  assert.deepEqual(lines(marked), [
-    'The pickup measure: the import was unsure of these notes.',
-  ])
-  const there = stepCheck(setEditing(openScore(marked), true), 1)
-  assert.deepEqual(lines(passCheck(there).score), [])
+  assert.deepEqual(lines(marked), ['Pickup measure: notes may be misread.'])
+  const there = stepIssue(setEditing(openScore(marked), true), 1)
+  assert.deepEqual(lines(passIssue(there).score), [])
   // One that was passed before such measures were kept in the score stays
   // passed.
   assert.deepEqual(lines(withUnsureOfPages(withPickup, layout, [0])), [])
 })
 
-test('a pickup set by hand on a score read from pages is not a thing to check', () => {
+test('a pickup set by hand on a score read from pages is no issue', () => {
   const read = withUnsureOfPages(tiedToPages(odeToJoy()), { pages: [] })
   const shortened = rewritten(read, upper(0), oneLess)
   assert.deepEqual(lines(setPickup(shortened, 0, true)), [])
@@ -5492,26 +5514,26 @@ function quarters(measures: number): Editor {
 }
 
 function lines(score: Score): string[] {
-  return toCheck(score).map(({ says }) => says)
+  return issuesOf(score).map(({ says }) => says)
 }
 
 function fixes(score: Score): string[][] {
-  return toCheck(score).map((check) =>
-    fixesFor(check, score).map(({ label }) => label),
+  return issuesOf(score).map((issue) =>
+    fixesFor(issue, score).map(({ label }) => label),
   )
 }
 
 // The editor after the button that says this is pressed, of those under
-// the thing being checked.
+// the issue looked at.
 function pressed(editor: Editor, label: string): Editor {
-  const check = currentCheck(editor)
-  assert.ok(check)
-  const fix = fixesFor(check, editor.score).find((one) => one.label === label)
+  const issue = currentIssue(editor)
+  assert.ok(issue)
+  const fix = fixesFor(issue, editor.score).find((one) => one.label === label)
   assert.ok(fix, label)
   return fix.does(editor)
 }
 
-// A measure of each kind of thing to check, with a right one before them.
+// A measure of each kind of issue, with a right one before them.
 function everyKind(): Score {
   const at = (measure: number) => [{ part: 0, staff: 0, measure }]
   const { score } = quarters(8)
@@ -5528,48 +5550,48 @@ function everyKind(): Score {
   return setMeasureMeta(guessed, 7, { jump: 'ds' })
 }
 
-test('everything to check is one list in the order of the music, each line saying what is wrong and where', () => {
+test('the issues are one list in the order of the music, each line saying what is wrong and where', () => {
   assert.deepEqual(lines(everyKind()), [
-    'Measure 2: 3 beats where the time signature wants 4.',
-    'Measure 3: the import was unsure of these notes.',
-    'Measure 4: 5 beats where the time signature wants 4.',
-    'Measure 5: a note played in here was not heard clearly.',
-    'Measure 6: this held chord is a guess.',
-    'Measure 7: 1 note is too low for the recorder.',
+    'Measure 2: 3 beats, not 4.',
+    'Measure 3: notes may be misread.',
+    'Measure 4: 5 beats, not 4.',
+    'Measure 5: a note may be misheard.',
+    'Measure 6: the import added this chord.',
+    'Measure 7: 1 note too low for the recorder.',
     'Measure 8: the D.S. has no segno before it.',
   ])
   assert.deepEqual(lines(quarters(8).score), [])
 })
 
-test('a To Coda that leads nowhere is to check where it stands, with no jump in the score', () => {
+test('a To Coda that leads nowhere is an issue where it stands, with no jump in the score', () => {
   const { score } = quarters(3)
   assert.deepEqual(lines(setMeasureMeta(score, 1, { toCoda: true })), [
     'Measure 2: the To Coda has no coda sign after it.',
   ])
 })
 
-test('each thing to check offers what can be done about it, and last that it is right', () => {
+test('each issue offers what can be done about it, and last to leave it as it is', () => {
   assert.deepEqual(fixes(everyKind()), [
-    ['Fill with rests', 'Make a pickup', 'Right as written'],
-    ['It is right'],
-    ['Right as written'],
-    ['It is right'],
+    ['Fill with rests', 'Make a pickup', 'Fine as written'],
+    ['Fine as written'],
+    ['Fine as written'],
+    ['Fine as written'],
     ['Remove it', 'Keep it'],
-    ['Up an octave', 'Right as written'],
-    ['Leave as written'],
+    ['Up an octave', 'Fine as written'],
+    ['Fine as written'],
   ])
 })
 
-// What a score has to check, having been read before it was changed, and
+// The issues a score has, having been read before it was changed, and
 // what it has when nothing of an earlier reading is there to go by.
 function linesAndAnew(score: Score): string[][] {
   return [lines(score), lines(structuredClone(score))]
 }
 
-test('what a measure has to check follows the time, the pickup, the instrument, and the signs around it, though the measure itself is as it was', () => {
+test('the issues of a measure follow the time, the pickup, the instrument, and the signs around it, though the measure itself is as it was', () => {
   const { score } = quarters(4)
   const short = rewritten(score, upper(3), oneLess)
-  const lastShort = ['Measure 4: 3 beats where the time signature wants 4.']
+  const lastShort = ['Measure 4: 3 beats, not 4.']
   assert.deepEqual(linesAndAnew(short), [lastShort, lastShort])
 
   // In 3/4 from there on it is whole.
@@ -5578,7 +5600,7 @@ test('what a measure has to check follows the time, the pickup, the instrument, 
 
   // A pickup of the one beat it lacks makes a whole measure with it.
   const cut = rewritten(short, upper(0), (events) => events.slice(0, 1))
-  const firstShort = 'Measure 1: 1 beat where the time signature wants 4.'
+  const firstShort = 'Measure 1: 1 beat, not 4.'
   const bothShort = [firstShort, ...lastShort]
   assert.deepEqual(linesAndAnew(cut), [bothShort, bothShort])
   assert.deepEqual(linesAndAnew(setPickup(cut, 0, true)), [[], []])
@@ -5591,7 +5613,7 @@ test('what a measure has to check follows the time, the pickup, the instrument, 
       recorder: { size: 'soprano' as const, system: 'baroque' as const },
     })),
   }
-  const tooLow = ['Measures 1 to 4: 12 notes are too low for the recorder.']
+  const tooLow = ['Measures 1 to 4: 12 notes too low for the recorder.']
   assert.deepEqual(linesAndAnew(onSoprano), [tooLow, tooLow])
 
   // A segno put before a D.S. gives it somewhere to go.
@@ -5608,16 +5630,14 @@ test('measures in a row that are as short as one another are one line, which off
     (cut, measure) => rewritten(cut, upper(measure), oneLess),
     score,
   )
-  assert.deepEqual(lines(short), [
-    'Measures 2 to 4: 3 beats where the time signature wants 4.',
-  ])
+  assert.deepEqual(lines(short), ['Measures 2 to 4: 3 beats, not 4.'])
   assert.deepEqual(fixes(short), [
-    ['Set 3/4 from here', 'Fill with rests', 'Right as written'],
+    ['Set 3/4 from here', 'Fill with rests', 'Fine as written'],
   ])
-  const editor = stepCheck({ ...quarters(4), score: short }, 1)
+  const editor = stepIssue({ ...quarters(4), score: short }, 1)
   const set = pressed(editor, 'Set 3/4 from here')
   assert.deepEqual(lines(set.score), [])
-  assert.equal(set.notice, 'Nothing left to check.')
+  assert.equal(set.notice, 'No issues.')
   assert.deepEqual(lines(undo(set).score), lines(short))
 })
 
@@ -5627,10 +5647,8 @@ test('the time that measures after a pickup add up to is set from the pickup on'
     (cut, measure) => rewritten(cut, upper(measure), oneLess),
     setPickup(rewritten(score, upper(0), oneLess), 0, true),
   )
-  assert.deepEqual(lines(short), [
-    'Measures 1 to 2: 3 beats where the time signature wants 4.',
-  ])
-  const editor = stepCheck({ ...quarters(3), score: short }, 1)
+  assert.deepEqual(lines(short), ['Measures 1 to 2: 3 beats, not 4.'])
+  const editor = stepIssue({ ...quarters(3), score: short }, 1)
   const set = pressed(editor, 'Set 3/4 from here')
   assert.deepEqual(
     set.score.measures.map(({ time }) => `${time.beats}/${time.beatType}`),
@@ -5653,47 +5671,46 @@ test('groups printed with no figure are played as groups in every measure that t
     { right: '(eeee) q h', left: 'w' },
   )
   const sixes = [
-    'Measure 2, right hand: 4.5 beats where the time signature wants 4.',
-    'Measure 3, right hand: 5.5 beats where the time signature wants 4.',
-    'Measure 3, left hand: 5 beats where the time signature wants 4.',
-    'Measure 5, right hand: 4.5 beats where the time signature wants 4.',
+    'Measure 2, right hand: 4.5 beats, not 4.',
+    'Measure 3, right hand: 5.5 beats, not 4.',
+    'Measure 3, left hand: 5 beats, not 4.',
+    'Measure 5, right hand: 4.5 beats, not 4.',
   ]
   const others = [
-    'Measure 4, right hand: 4.5 beats where the time signature wants 4.',
-    'Measure 6, right hand: 5 beats where the time signature wants 4.',
-    'Measure 7, right hand: 5 beats where the time signature wants 4.',
+    'Measure 4, right hand: 4.5 beats, not 4.',
+    'Measure 6, right hand: 5 beats, not 4.',
+    'Measure 7, right hand: 5 beats, not 4.',
   ]
   assert.deepEqual(lines(score).toSorted(), [...sixes, ...others].toSorted())
   assert.deepEqual(
-    toCheck(score).map((check) => [
-      check.first + 1,
-      fixesFor(check, score).map(({ label }) => label),
+    issuesOf(score).map((issue) => [
+      issue.first + 1,
+      fixesFor(issue, score).map(({ label }) => label),
     ]),
     [
-      [2, ['Six to a beat, 3 measures', 'Right as written']],
-      [3, ['Six to a beat, 3 measures', 'Right as written']],
-      [3, ['Six to a beat, 3 measures', 'Right as written']],
-      [4, ['Three to a beat', 'Right as written']],
-      [5, ['Six to a beat, 3 measures', 'Right as written']],
-      [6, ['3 and 6 a beat', 'Right as written']],
-      [7, ['Right as written']],
+      [2, ['Six to a beat, 3 measures', 'Fine as written']],
+      [3, ['Six to a beat, 3 measures', 'Fine as written']],
+      [3, ['Six to a beat, 3 measures', 'Fine as written']],
+      [4, ['Three to a beat', 'Fine as written']],
+      [5, ['Six to a beat, 3 measures', 'Fine as written']],
+      [6, ['3 and 6 a beat', 'Fine as written']],
+      [7, ['Fine as written']],
     ],
   )
   const editor = stepTo(score, sixes[0] ?? '')
   const played = pressed(editor, 'Six to a beat, 3 measures')
   assert.deepEqual(lines(played.score), others)
-  assert.equal(played.notice, '3 measures changed. 3 left to check.')
+  assert.equal(played.notice, '3 measures changed. 3 issues left.')
   assert.deepEqual(writtenIn(played.score, 2), ['rq 18×s6', '4×q'])
   assert.deepEqual(undo(played).score, score)
 })
 
-test('a measure passed as right is not played as groups with the others', () => {
+test('a measure passed as fine is not played as groups with the others', () => {
   const score = pageAsRead(FULL, SIXES, FULL, SIXES)
-  const first =
-    'Measure 2, right hand: 4.5 beats where the time signature wants 4.'
-  const passed = passCheck(stepTo(score, first))
-  assert.deepEqual(fixes(passed.score), [['Six to a beat', 'Right as written']])
-  const played = pressed(stepCheck(passed, 1), 'Six to a beat')
+  const first = 'Measure 2, right hand: 4.5 beats, not 4.'
+  const passed = passIssue(stepTo(score, first))
+  assert.deepEqual(fixes(passed.score), [['Six to a beat', 'Fine as written']])
+  const played = pressed(stepIssue(passed, 1), 'Six to a beat')
   assert.deepEqual(writtenIn(played.score, 1), ['6×s q h', 'w'])
   assert.deepEqual(writtenIn(played.score, 3), ['6×s6 q h', 'w'])
 })
@@ -5718,9 +5735,9 @@ test('a measure whose groups are not sure leaves the others of its stretch their
     sixes,
   )
   assert.deepEqual(fixes(score), [
-    ['Six to a beat, 4 measures', 'Set 6/4 from here', 'Right as written'],
-    ['Right as written'],
-    ['Six to a beat, 4 measures', 'Set 6/4 from here', 'Right as written'],
+    ['Six to a beat, 4 measures', 'Set 6/4 from here', 'Fine as written'],
+    ['Fine as written'],
+    ['Six to a beat, 4 measures', 'Set 6/4 from here', 'Fine as written'],
   ])
 })
 
@@ -5736,12 +5753,11 @@ test('eighths that are no group in the file’s beams are not made one once the 
     sixes,
     three,
   )
-  const most =
-    'Measures 1 to 5: most hold 3 beats where the time signature says 4/4.'
+  const most = 'Measures 1 to 5: most have 3 beats, not 4/4.'
   const right = pressed(stepTo(score, most), 'Make it 3/4')
   assert.deepEqual(fixes(right.score), [
-    ['Right as written'],
-    ['Six to a beat', 'Right as written'],
+    ['Fine as written'],
+    ['Six to a beat', 'Fine as written'],
   ])
 })
 
@@ -5754,17 +5770,16 @@ test('a time signature that no measure fits is one line, and one press makes it 
     three,
     { right: 'h', left: 'h' },
   )
-  const says =
-    'Measures 1 to 4: all hold 3 beats where the time signature says 4/4.'
+  const says = 'Measures 1 to 4: all have 3 beats, not 4/4.'
   assert.deepEqual(lines(score), [says])
-  assert.deepEqual(fixes(score), [['Make it 3/4', 'Right as written']])
+  assert.deepEqual(fixes(score), [['Make it 3/4', 'Fine as written']])
   const editor = stepTo(score, says)
   const made = pressed(editor, 'Make it 3/4')
   assert.deepEqual(lines(made.score), [])
-  assert.equal(made.notice, 'Nothing left to check.')
+  assert.equal(made.notice, 'No issues.')
   assert.deepEqual(undo(made).score, score)
-  // Passed as right, the measures are asked of no more, one by one or all.
-  assert.deepEqual(lines(passCheck(editor).score), [])
+  // Passed as fine, the measures are listed no more, one by one or all.
+  assert.deepEqual(lines(passIssue(editor).score), [])
 })
 
 test('a measure that the right time signature leaves wrong keeps a line of its own', () => {
@@ -5777,8 +5792,8 @@ test('a measure that the right time signature leaves wrong keeps a line of its o
     three,
   )
   assert.deepEqual(lines(score), [
-    'Measures 1 to 4: most hold 3 beats where the time signature says 4/4.',
-    'Measure 3: 2 beats where the time signature wants 4.',
+    'Measures 1 to 4: most have 3 beats, not 4/4.',
+    'Measure 3: 2 beats, not 4.',
   ])
 })
 
@@ -5787,18 +5802,14 @@ test('a piano measure that is short in one hand names the hand, and one short in
   const left = rewritten(score, lower(0), () => [
     { duration: { base: 'half', dots: 0 }, notes: [] },
   ])
-  assert.deepEqual(lines(left), [
-    'Measure 1, left hand: 2 beats where the time signature wants 4.',
-  ])
+  assert.deepEqual(lines(left), ['Measure 1, left hand: 2 beats, not 4.'])
   const both = rewritten(left, upper(0), () => [
     { duration: { base: 'half', dots: 0 }, notes: [] },
   ])
-  assert.deepEqual(lines(both), [
-    'Measure 1: 2 beats where the time signature wants 4.',
-  ])
+  assert.deepEqual(lines(both), ['Measure 1: 2 beats, not 4.'])
 })
 
-test('a last measure shortened by the pickup is not to check, and one shorter than that is', () => {
+test('a last measure shortened by the pickup is no issue, and one shorter than that is', () => {
   const { score } = quarters(3)
   const pickup = setPickup(
     rewritten(score, upper(0), (e) => e.slice(0, 1)),
@@ -5807,17 +5818,17 @@ test('a last measure shortened by the pickup is not to check, and one shorter th
   )
   assert.deepEqual(lines(rewritten(pickup, upper(2), oneLess)), [])
   assert.deepEqual(lines(rewritten(pickup, upper(2), (e) => e.slice(0, 2))), [
-    'Measure 2: 2 beats where the time signature wants 4.',
+    'Measure 2: 2 beats, not 4.',
   ])
 })
 
 // The score of `everyKind` with only its short and long measures, its low
 // note, and its jump.
-function fourToCheck(): Editor {
+function fourIssues(): Editor {
   const score = everyKind()
-  const unsure = toCheck(score).filter(({ passes }) => passes.length === 0)
+  const unsure = issuesOf(score).filter(({ passes }) => passes.length === 0)
   const sure = unsure.reduce(
-    (passed, check) => passCheck(stepTo(passed, check.says)).score,
+    (passed, issue) => passIssue(stepTo(passed, issue.says)).score,
     score,
   )
   return { ...quarters(8), score: sure }
@@ -5826,46 +5837,43 @@ function fourToCheck(): Editor {
 // The editor gone to the line that says this.
 function stepTo(score: Score, says: string): Editor {
   let editor: Editor = { ...quarters(8), score }
-  while (currentCheck(editor)?.says !== says) editor = stepCheck(editor, 1)
+  while (currentIssue(editor)?.says !== says) editor = stepIssue(editor, 1)
   return editor
 }
 
-test('F8 and Enter walk a score with four things to check down to none, saying how many are left', () => {
-  const start = fourToCheck()
-  assert.equal(toCheck(start.score).length, 4)
+test('F8 and Enter walk a score with four issues down to none, saying how many are left', () => {
+  const start = fourIssues()
+  assert.equal(issuesOf(start.score).length, 4)
   const first = keyed(start, 'F8')
-  assert.equal(first.notice, '1 of 4 to check. Enter passes it.')
-  assert.equal(
-    currentCheck(first)?.says,
-    'Measure 2: 3 beats where the time signature wants 4.',
-  )
+  assert.equal(first.notice, 'Issue 1 of 4. Enter: fine as written.')
+  assert.equal(currentIssue(first)?.says, 'Measure 2: 3 beats, not 4.')
   assert.equal(keyed(first, 'Shift+F8').selection?.head.measure, 7)
   const second = keyed(first, 'Enter')
-  assert.equal(second.notice, 'Passed as right. 3 left to check.')
+  assert.equal(second.notice, '3 issues left.')
   assert.equal(second.selection?.head.measure, 3)
   const third = keyed(second, 'Enter')
-  assert.equal(third.notice, 'Passed as right. 2 left to check.')
+  assert.equal(third.notice, '2 issues left.')
   const fourth = keyed(third, 'Enter')
-  assert.equal(fourth.notice, 'Passed as right. 1 left to check.')
+  assert.equal(fourth.notice, '1 issue left.')
   const none = keyed(fourth, 'Enter')
-  assert.equal(none.notice, 'Passed as right. Nothing left to check.')
+  assert.equal(none.notice, 'No issues.')
   assert.deepEqual(lines(none.score), [])
-  assert.equal(keyed(none, 'F8').notice, 'Nothing left to check.')
+  assert.equal(keyed(none, 'F8').notice, 'No issues.')
   // Each Enter was one step, which Undo takes back.
   assert.deepEqual(lines(undo(none).score), [
     'Measure 8: the D.S. has no segno before it.',
   ])
 })
 
-test('while viewing, F8 goes to what is to check and says nothing of Enter, which changes nothing', () => {
-  const viewing = keyed(setEditing(fourToCheck(), false), 'F8')
-  assert.equal(viewing.notice, '1 of 4 to check.')
-  assert.equal(passCheck(viewing).notice, 'Viewing. E to edit.')
-  assert.equal(toCheck(passCheck(viewing).score).length, 4)
+test('while viewing, F8 goes to an issue and says nothing of Enter, which changes nothing', () => {
+  const viewing = keyed(setEditing(fourIssues(), false), 'F8')
+  assert.equal(viewing.notice, 'Issue 1 of 4.')
+  assert.equal(passIssue(viewing).notice, 'Viewing. E to edit.')
+  assert.equal(issuesOf(passIssue(viewing).score).length, 4)
 })
 
-test('a short measure is filled with a rest in one step, and what was passed as right is asked again once it changes', () => {
-  const first = keyed(fourToCheck(), 'F8')
+test('a short measure is filled with a rest in one step, and what was passed as fine is an issue again once it changes', () => {
+  const first = keyed(fourIssues(), 'F8')
   const filled = pressed(first, 'Fill with rests')
   assert.deepEqual(written(filled.score, 1), [
     'G4:quarter',
@@ -5873,22 +5881,19 @@ test('a short measure is filled with a rest in one step, and what was passed as 
     'B4:quarter',
     'r:quarter',
   ])
-  assert.equal(filled.notice, '3 left to check.')
-  assert.equal(toCheck(undo(filled).score).length, 4)
+  assert.equal(filled.notice, '3 issues left.')
+  assert.equal(issuesOf(undo(filled).score).length, 4)
   const passed = keyed(first, 'Enter')
   const shorter = rewritten(passed.score, upper(1), oneLess)
   const changed = commit(passed, shorter, {})
-  assert.equal(
-    lines(changed.score)[0],
-    'Measure 2: 2 beats where the time signature wants 4.',
-  )
+  assert.equal(lines(changed.score)[0], 'Measure 2: 2 beats, not 4.')
 })
 
 test('the list is worked out once for a score, so moving in the score costs nothing', () => {
-  const editor = fourToCheck()
+  const editor = fourIssues()
   assert.equal(
-    toCheck(keyed(editor, 'ArrowRight').score),
-    toCheck(editor.score),
+    issuesOf(keyed(editor, 'ArrowRight').score),
+    issuesOf(editor.score),
   )
 })
 

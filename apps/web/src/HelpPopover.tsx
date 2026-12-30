@@ -1,6 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
-import { takeAskedTopic } from './HelpAt.tsx'
-import type { Topic } from './helpTopics.ts'
+import { askedEntry } from './helpOn.ts'
 import { Popover } from './Popover.tsx'
 import type { Run } from './Tool.tsx'
 
@@ -8,7 +7,8 @@ export type HelpEntriesProps = {
   run?: Run | undefined
   // What is typed in Help's search.
   text: string
-  asked: Topic | undefined
+  // What it is opened at, by the entry's name.
+  about: string | undefined
   // Which opening of Help this is, counted from its first.
   opening: number
 }
@@ -27,8 +27,8 @@ export function Help(props: {
 }) {
   const { Entries } = props
   const [text, setText] = useState('')
-  // The entry a panel's “?” asked for, open and in sight until Help closes.
-  const [asked, setAsked] = useState<Topic>()
+  // The entry of what was on the screen, open and in sight until Help closes.
+  const [about, setAbout] = useState<string>()
   const [opening, setOpening] = useState(0)
   return (
     <Popover
@@ -39,15 +39,13 @@ export function Help(props: {
       onOpen={() => {
         props.onOpen?.()
         setOpening((before) => before + 1)
-        const topic = takeAskedTopic()
-        if (!topic) return
-        // A search would hide the entry.
-        setText('')
-        setAsked(topic)
+        setAbout(askedEntry())
       }}
       onClose={() => {
         props.onClose?.()
-        setAsked(undefined)
+        // The next time it opens at an entry, which a search would hide.
+        setText('')
+        setAbout(undefined)
       }}
     >
       <input
@@ -59,7 +57,7 @@ export function Help(props: {
         onChange={(event) => setText(event.target.value)}
       />
       {Entries ? (
-        <Entries run={props.run} text={text} asked={asked} opening={opening} />
+        <Entries run={props.run} text={text} about={about} opening={opening} />
       ) : (
         !props.refusal && <p role="status">Fetching Help.</p>
       )}

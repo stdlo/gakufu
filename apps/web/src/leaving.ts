@@ -1,8 +1,8 @@
 import { useEffect, type RefObject } from 'react'
-import { openOver } from './Popover.tsx'
+import { noteScreen } from './helpOn.ts'
 
 // What has the keyboard while it is open over the page.
-const COVERS = '[popover=auto]:popover-open, .palette, .typed-line'
+const COVERS = '[popover=auto]:popover-open, .palette, .typed-line, .plus-sheet'
 // What a press outside it closes: all of those, and a score's menu.
 const CLOSED_FROM_OUTSIDE = `${COVERS}, .menu:has([role=menu])`
 
@@ -25,14 +25,8 @@ const leaving = new Set<{
   onLeave: () => void
 }>()
 
-// Whether something is in `box`, or in a popover that is open over it: Help
-// opened from a “?” in the box leaves the box as it is under it.
 function isWithin(box: Element | null, target: EventTarget | null): boolean {
-  if (!box || !(target instanceof Node)) return false
-  return (
-    box.contains(target) ||
-    openOver(box).some((popover) => popover.contains(target))
-  )
+  return target instanceof Node && box?.contains(target) === true
 }
 
 // Whether a press does nothing but close what is open over the page. The
@@ -61,6 +55,7 @@ export function closeOnPressOutside(): void {
   window.addEventListener(
     'pointerdown',
     (event) => {
+      noteScreen()
       isOnlyClosing = onlyCloses(event.target)
       keepFromPage(event)
       for (const { box, onLeave } of [...leaving]) {
@@ -69,6 +64,7 @@ export function closeOnPressOutside(): void {
     },
     { capture: true },
   )
+  window.addEventListener('keydown', noteScreen, { capture: true })
   window.addEventListener('mousedown', keepFromPage, { capture: true })
   window.addEventListener(
     'pointermove',
@@ -88,9 +84,9 @@ export function closeOnPressOutside(): void {
 }
 
 // Calls `onLeave` when something open over the page is left: at a press
-// outside `box`, or when the focus goes to something else on the page. An
-// Escape calls `onEscape` wherever the focus is, and goes no further, but
-// while a popover is open over the box it closes that and no more.
+// outside `box`, when the focus goes to something else on the page, or when a
+// popover opens, which may leave the focus where it is. An
+// Escape calls `onEscape` wherever the focus is, and goes no further.
 // A blur that sends the focus nowhere is not leaving. Safari gives a
 // pressed button no focus, so a tap on one of the box's own buttons looks
 // like that, and so does putting a phone's keyboard away.
@@ -106,18 +102,25 @@ export function useLeaving(
     const checkFocus = (event: FocusEvent) => {
       if (!isWithin(box.current, event.target)) onLeave()
     }
+    const checkOpened = ({ target }: Event) => {
+      const isOpened =
+        target instanceof Element && target.matches(':popover-open')
+      if (isOpened && !isWithin(box.current, target)) onLeave()
+    }
     const checkKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      if (box.current && openOver(box.current).length > 0) return
       event.stopPropagation()
       onEscape()
     }
     leaving.add(left)
     document.addEventListener('focusin', checkFocus)
+    // A popover says that it opened to itself alone.
+    document.addEventListener('toggle', checkOpened, true)
     document.addEventListener('keydown', checkKey)
     return () => {
       leaving.delete(left)
       document.removeEventListener('focusin', checkFocus)
+      document.removeEventListener('toggle', checkOpened, true)
       document.removeEventListener('keydown', checkKey)
     }
   })

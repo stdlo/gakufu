@@ -21,7 +21,7 @@ import {
 import { engine } from '@gakufu/test-browser'
 import type { Download, Page } from 'playwright'
 import { address, newContext } from './app.ts'
-import { FOUR_TO_CHECK } from './fourToCheck.ts'
+import { FOUR_ISSUES } from './fourIssues.ts'
 import { laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 import {
@@ -36,9 +36,11 @@ import {
   newRecorderScore,
   openApp,
   openFrom,
+  openInMore,
   openLink,
   openSample,
   openVersesAsText,
+  playAt,
   versesBox,
 } from './editorPage.ts'
 
@@ -259,7 +261,7 @@ test('the last measure is deleted while it sounds, and the fingering panel goes 
   await page.keyboard.press('e')
   await page.keyboard.press('$')
   // Slowed down, the measure is still heard when it is gone.
-  await page.getByRole('slider', { name: 'Playback speed' }).fill('0.4')
+  await playAt(page, '0.4')
   await page.keyboard.press('Space')
   const playing = page.getByText(/^Playing/)
   await playing.waitFor()
@@ -364,6 +366,7 @@ test('a piano staff is shown on a guitar’s neck as the shapes of its measures,
   await page.keyboard.press('e')
   await page.getByRole('list', { name: 'Shapes' }).waitFor()
   assert.equal(await page.locator('.fretboard .pick').count(), 0)
+  await page.getByText('Look up or transpose').click()
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   await page.getByRole('list', { name: 'Shapes' }).waitFor({
     state: 'detached',
@@ -748,9 +751,9 @@ test('a Shift-click shows the same selecting block as V does, and a click while 
   await page.keyboard.press('Home')
   for (const key of ['v', 'l', 'l']) await page.keyboard.press(key)
   assert.deepEqual(await shown(), ['Select', '3 notes'])
-  assert.equal(await select.getAttribute('aria-pressed'), 'true')
   await page.mouse.click(fifth.x, fifth.y)
   assert.deepEqual(await shown(), ['Select', '5 notes'])
+  assert.equal(await select.getAttribute('aria-pressed'), 'true')
   await select.click()
   assert.deepEqual(await shown(), ['Normal'])
   assert.deepEqual(errors, [])
@@ -1030,7 +1033,7 @@ test('a mistake in the middle of a verse is mended in its text, where the caret�
   assert.deepEqual(errors, [])
 })
 
-test('the “?” of the verses’ text opens Help at what its marks mean, and Escape then goes back to the text, and out of it with the words as they were', async () => {
+test('over the verses’ text Help opens at what its marks mean, and Escape then goes back to the text, and out of it with the words as they were', async () => {
   const { page, errors } = await openApp()
   await openTuneToSing(page)
   await openVersesAsText(page)
@@ -1041,7 +1044,7 @@ test('the “?” of the verses’ text opens Help at what its marks mean, and E
     await status.locator('.said').textContent(),
     'Ctrl+Enter keeps. Esc cancels.',
   )
-  await page.getByRole('button', { name: 'Help: Words as text' }).click()
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
   const entry = page.locator('#help-words')
   assert.equal(await entry.getAttribute('open'), '')
   assert.match((await entry.textContent()) ?? '', /_ holds a syllable/)
@@ -1121,6 +1124,7 @@ test('in a lyric box Space and a hyphen over the word that is there leave it, a 
   assert.equal(await box.inputValue(), 'A')
   await page.keyboard.press('Space')
   assert.equal(await box.inputValue(), 'ma-')
+  await page.locator('.systems .vf-notehead').nth(1).click({ force: true })
   await page
     .getByRole('button', { name: 'Carry word on with a hyphen' })
     .click()
@@ -1246,6 +1250,7 @@ test('a chord put in from the panel while the words are typed as text keeps them
   await page.keyboard.press('p')
   await openVersesAsText(page)
   await page.keyboard.type('Ho-ly, ho-ly are you, dear Lord')
+  await page.getByText('Look up or transpose').click()
   await page.getByLabel('Look up a chord').fill('G')
   await page
     .getByRole('button', { name: /^Insert/ })
@@ -1262,6 +1267,7 @@ test('Escape does one thing: it leaves the look-up box, or closes an open menu, 
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'p', 'n']) await page.keyboard.press(key)
   const mode = page.locator('.status .mode')
+  await page.getByText('Look up or transpose').click()
   const lookUp = page.getByLabel('Look up a chord')
   await lookUp.fill('Am7')
   await lookUp.press('Escape')
@@ -1272,7 +1278,7 @@ test('Escape does one thing: it leaves the look-up box, or closes an open menu, 
   assert.equal(await mode.textContent(), 'Normal')
 
   await page.keyboard.press('n')
-  await page.getByRole('button', { name: 'Transpose', exact: true }).click()
+  await openInMore(page, 'Transpose')
   const menu = page.getByRole('heading', { name: 'Transpose', exact: true })
   await menu.waitFor()
   await page.keyboard.press('Escape')
@@ -1286,7 +1292,7 @@ test('Escape does one thing: it leaves the look-up box, or closes an open menu, 
   assert.deepEqual(errors, [])
 })
 
-test('on a window 1200 wide the editing bar is whole in every mode, and Normal says how to enter each', async () => {
+test('on a window 1200 wide the editing bar is whole in every mode, and Normal says how to enter the first of them', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1200, height: 800 })
   await openSample(page, 'Ode to Joy')
@@ -1306,21 +1312,16 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
     ])
   }
   assert.deepEqual(shown, [
-    ['Normal', 0, 7],
-    ['Notes', 0, 7],
+    ['Normal', 0, 5],
+    ['Notes', 0, 5],
     ['Fingers', 0, 0],
     ['Measures', 0, 5],
     ['Lyrics', 0, 0],
-    ['Normal', 0, 7],
+    ['Normal', 0, 5],
     ['Chords', 0, 0],
   ])
   await page.keyboard.press('Escape')
-  assert.equal(
-    await page
-      .locator('.status .hint', { hasText: 'a typed line' })
-      .isVisible(),
-    true,
-  )
+  await page.locator('.status .hint', { hasText: '? every key' }).waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -1334,37 +1335,42 @@ function fitted(page: Page): Promise<void> {
   })
 }
 
-test('the status line shows the first key hints of the mode whole, as many as there is room for, at any width', async () => {
+test('the status line says a few key hints of the mode whole, as many as there is room for, and last the key that lists every other', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
+  for (const key of ['e', 'n']) await page.keyboard.press(key)
   const counts: number[] = []
-  for (const width of [820, 900, 1024, 1280, 1900, 900]) {
+  for (const width of [340, 540, 1440, 340]) {
     await page.setViewportSize({ width, height: 800 })
     await fitted(page)
     const { shown, isWhole } = await page
       .locator('.status')
       .evaluate((line) => ({
-        shown: [...line.querySelectorAll('.hint')].map((hint) =>
-          hint.checkVisibility(),
-        ),
+        shown: [...line.querySelectorAll('.hint')]
+          .filter((hint) => hint.checkVisibility())
+          .map((hint) => hint.textContent),
         isWhole: line.scrollWidth <= line.clientWidth,
       }))
     assert.equal(isWhole, true, `at ${width}`)
-    const count = shown.filter(Boolean).length
-    assert.deepEqual(shown.slice(0, count), Array(count).fill(true))
-    counts.push(count)
+    counts.push(shown.length)
+    if (width < 1440) continue
+    assert.deepEqual(shown, [
+      'A to G a note',
+      ' · O stacks notes into a chord',
+      ' · 0 a rest',
+      ' · ? every key',
+    ])
   }
-  const [narrowest = 0, narrow = 0, wider = 0, , widest = 0, back] = counts
-  assert.ok(narrowest > 0 && narrowest <= narrow, String(counts))
-  assert.ok(narrow < wider && wider < widest, String(counts))
-  assert.equal(back, narrow)
+  const [narrowest = 0, narrow = 0, , back] = counts
+  assert.ok(narrowest <= narrow && narrow <= 4, String(counts))
+  assert.equal(back, narrowest)
   assert.deepEqual(errors, [])
 })
 
 // The words that are seen on the top bar, from left to right.
 function topWords(page: Page): Promise<string[]> {
   return page
-    .locator('.bar.top :is(.icon + span, .speed > span, .to-check > span)')
+    .locator('.bar.top :is(.icon + span, .issue-count > span)')
     .evaluateAll((words) =>
       words
         .filter((word) => word.getBoundingClientRect().width > 1)
@@ -1374,28 +1380,28 @@ function topWords(page: Page): Promise<string[]> {
 
 // The words the top bar can do without, the least needed first.
 const LEAST_NEEDED = [
-  ...['to ', 'Speed', 'Help', 'Commands', 'Piano', 'Options'],
-  ...['Fingering', 'This score', 'Read', 'View', 'Edit'],
+  ...['issues', 'Help', 'Commands', 'Fingering'],
+  ...['This score', 'Read', 'View', 'Edit'],
 ]
 
-test('the top bar is whole at every width with something to check or nothing, and drops only the words there is no room for, the least needed first', async () => {
+test('the top bar is whole at every width with issues or none, and drops only the words there is no room for, the least needed first', async () => {
   const { page, errors } = await openApp()
   const bar = page.locator('.bar.top')
-  for (const hasChecks of [false, true]) {
-    if (hasChecks) {
+  for (const hasIssues of [false, true]) {
+    if (hasIssues) {
       await page.getByRole('link', { name: 'Back to the library' }).click()
-      await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
-      await bar.getByRole('button', { name: '4 to check' }).waitFor()
+      await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
+      await bar.getByRole('button', { name: '4 issues' }).waitFor()
     } else await openSample(page, 'Ode to Joy')
     const counts: number[] = []
     for (const width of [801, 900, 1024, 1180, 1280, 1440]) {
       // Read has a place on the bar from 840 pixels up.
-      const all = LEAST_NEEDED.slice(hasChecks ? 0 : 1).filter(
+      const all = LEAST_NEEDED.slice(hasIssues ? 0 : 1).filter(
         (word) => word !== 'Read' || width >= 840,
       )
       await page.setViewportSize({ width, height: 800 })
       await fitted(page)
-      const where = `${width} wide, ${hasChecks ? 'four' : 'nothing'} to check`
+      const where = `${width} wide, ${hasIssues ? 'four issues' : 'no issues'}`
       const isWhole = await bar.evaluate(
         (row) => row.scrollWidth <= row.clientWidth,
       )
@@ -1422,7 +1428,7 @@ test('the top bar is whole at every width with something to check or nothing, an
         assert.equal(fits, false, where)
       }
       // Every control has its name, seen or not.
-      for (const name of ['Fingering', 'Options', 'Commands', 'Help']) {
+      for (const name of ['Fingering', 'This score', 'Commands', 'Help']) {
         await bar.getByRole('button', { name, exact: true }).waitFor()
       }
     }
@@ -1430,7 +1436,7 @@ test('the top bar is whole at every width with something to check or nothing, an
       counts,
       counts.toSorted((a, b) => a - b),
     )
-    assert.equal(counts.at(-1), hasChecks ? 11 : 10)
+    assert.equal(counts.at(-1), hasIssues ? 8 : 7)
   }
   assert.deepEqual(errors, [])
 })
@@ -1450,47 +1456,35 @@ test('the top bar has its buttons in one place whatever the title, and one that 
     )
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
-  assert.equal(places[0]?.length, 10)
+  assert.equal(places[0]?.length, 8)
   assert.deepEqual(places[0], places[1])
 
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  for (const [name, opened] of [
-    ['Commands', '.palette'],
-    ['Line', '.typed-line'],
-  ] as const) {
-    await openFrom(page, name)
-    await page.locator(opened).waitFor()
-    // Pressed again, it closes what it opened.
-    await page.getByRole('button', { name, exact: true }).click()
-    await page.locator(opened).waitFor({ state: 'detached' })
-  }
+  await openFrom(page, 'Commands')
+  await page.locator('.palette').waitFor()
+  // Pressed again, it closes what it opened.
+  await page.getByRole('button', { name: 'Commands', exact: true }).click()
+  await page.locator('.palette').waitFor({ state: 'detached' })
   assert.deepEqual(errors, [])
 })
 
-test('the 8va beside the pedal on the editing bar opens the four octave lines and “Fewer ledger lines”, and puts the one pressed', async () => {
+test('“Octave lines” in “More” opens the four octave lines and “Fewer ledger lines”, and puts the one pressed', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  const tools = await page
-    .locator('.bar.edit button')
-    .evaluateAll((all) =>
-      all.map((tool) => tool.getAttribute('aria-label') ?? tool.textContent),
-    )
-  assert.deepEqual(
-    tools.slice(tools.indexOf('Pedal'), tools.indexOf('Marks')),
-    ['Pedal', 'Octave lines'],
-  )
   // Where the mode offers none of them, its tooltip says which modes do.
-  const tool = page.getByRole('button', { name: 'Octave lines' })
-  assert.equal(await tool.getAttribute('title'), 'Octave lines')
   await page.keyboard.press('n')
+  await openFrom(page, 'More')
   assert.equal(
-    await tool.getAttribute('title'),
+    await page
+      .getByRole('button', { name: 'Octave lines' })
+      .getAttribute('title'),
     'Octave lines, in Normal or Measures',
   )
   await page.keyboard.press('Escape')
-  await openFrom(page, 'Octave lines')
+  await page.keyboard.press('Escape')
+  await openInMore(page, 'Octave lines')
   const menu = page.getByRole('dialog', { name: 'Octave lines' })
   assert.deepEqual(await menu.locator('.choices button').allTextContents(), [
     '8va',
@@ -1512,6 +1506,72 @@ test('the 8va beside the pedal on the editing bar opens the four octave lines an
   assert.deepEqual(errors, [])
 })
 
+test('on a computer Notes has about thirty buttons in sight, and “More” holds twelve, which it closes on', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('n')
+  const inSight = await page.locator('.bar :is(button, a):visible').count()
+  assert.ok(inSight <= 30, String(inSight))
+  await openFrom(page, 'More')
+  const more = page.getByRole('dialog', { name: 'More' })
+  assert.deepEqual(await more.locator('.actions button').allTextContents(), [
+    'Line',
+    '64th',
+    '32nd',
+    'Triplet',
+    'Voice 1',
+    'Voice 2',
+    'Crescendo',
+    'Diminuendo',
+    'Pedal',
+    'Play in',
+    'Octave lines',
+    'Transpose',
+  ])
+  await more.getByRole('button', { name: '32nd' }).click()
+  await more.waitFor({ state: 'hidden' })
+  await page.keyboard.press('g')
+  const [first] = firstVoice(await savedScore(page, 'Ode to Joy'), 0) ?? []
+  assert.equal(first?.duration.base, '32nd')
+  assert.deepEqual(errors, [])
+})
+
+test('a click on the music opens the bar that does to it what keys do, over the page and not in its way, and the next key puts it away', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openSample(page, 'Ode to Joy')
+  const under = page.getByRole('toolbar', { name: 'Notes' })
+  const { melody } = await firstLine(page)
+  const [first, second] = melody
+  assert.ok(first && second)
+  // While viewing, there is nothing to do to what is clicked.
+  await page.mouse.click(first.x, first.y)
+  assert.equal(await under.count(), 0)
+  await page.keyboard.press('e')
+  const height = () =>
+    page.locator('.work').evaluate((work) => work.clientHeight)
+  const before = await height()
+  assert.equal(await under.count(), 0)
+
+  await page.mouse.click(first.x, first.y)
+  await under.waitFor()
+  assert.equal(await height(), before)
+  // A key held down with the mouse is part of the click.
+  await page.keyboard.down('Shift')
+  await page.mouse.click(second.x, second.y)
+  await page.keyboard.up('Shift')
+  assert.equal(await under.isVisible(), true)
+  assert.equal(
+    await page.locator('.status .mode-detail').textContent(),
+    '2 notes',
+  )
+  await page.keyboard.press('Escape')
+  assert.equal(await under.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a tool keeps its place in the editing bar in every mode, and one the mode does not offer says where it works', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1024, height: 800 })
@@ -1528,7 +1588,7 @@ test('a tool keeps its place in the editing bar in every mode, and one the mode 
     await page.getByRole('button', { name: mode, exact: true }).click()
     assert.deepEqual(await places(), inNormal, mode)
     // What every mode has is never among what a narrow window cuts off.
-    for (const name of ['Line', 'Transpose', 'Play in']) {
+    for (const name of ['Undo', 'Measure', 'More']) {
       const tool = page.getByRole('button', { name, exact: true })
       const box = await tool.boundingBox()
       assert.ok(box && box.x + box.width <= 1024, `${name} in ${mode}`)
@@ -1569,7 +1629,7 @@ async function edgeShade(page: Page): Promise<number> {
 
 test('an edge with more tools past it is shaded in a light theme and a dark one, until the end is reached', async () => {
   const { page, errors } = await openApp()
-  await page.setViewportSize({ width: 1024, height: 800 })
+  await page.setViewportSize({ width: 800, height: 800 })
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -1594,13 +1654,14 @@ test('space plays after a bar button was clicked, instead of pressing it again',
   assert.deepEqual(errors, [])
 })
 
-test('Enter says so where nothing is left to check, and in Notes the bar under the score moves a note an octave', async () => {
+test('Enter says so where no issue is left, and in Notes the bar a click brings moves a note an octave', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'Enter']) await page.keyboard.press(key)
-  await page.getByText('Nothing left to check.').waitFor()
+  await page.getByText('No issues.').waitFor()
   await page.keyboard.press('n')
   const under = page.getByRole('toolbar', { name: 'Notes' })
+  await page.locator('.systems .vf-notehead').first().click({ force: true })
   await under.getByRole('button', { name: 'Up an octave' }).click()
   assert.equal((await melodyIn(page, 0))[0], 'E5')
   assert.deepEqual(errors, [])
@@ -1693,7 +1754,13 @@ test('stored settings that are not choices fall back to the defaults, and one th
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
   assert.deepEqual(
     await page.evaluate(() => ({ ...document.documentElement.dataset })),
-    { look: 'label', accent: 'vermilion', paper: 'cream' },
+    {
+      look: 'label',
+      accent: 'vermilion',
+      paper: 'cream',
+      pointer: 'mouse',
+      keys: '',
+    },
   )
   assert.deepEqual(errors, [])
 })
@@ -1751,7 +1818,7 @@ test('a score deleted from its menu can be put back where it was, a double click
   assert.deepEqual(errors, [])
 })
 
-test('the original pages open with a score while it has something to check, and stay hidden once hidden or once there is nothing', async () => {
+test('the original pages open with a score while it has issues, and stay hidden once hidden or once there are none', async () => {
   const { page, errors } = await openApp()
   await page
     .locator('input[type=file]')
@@ -1779,8 +1846,8 @@ test('the original pages open with a score while it has something to check, and 
   await reopen()
   assert.equal(await pages.count(), 1)
 
-  // Each thing to check is passed as right, until none is left.
-  const left = page.getByRole('button', { name: /to check/ })
+  // Each issue is passed as right, until none is left.
+  const left = page.getByRole('button', { name: /issues?$/ })
   await page.keyboard.press('e')
   await page.keyboard.press('F8')
   while ((await left.count()) > 0) {
@@ -2162,6 +2229,7 @@ test('a whole measure selected with M is fingered note by note for guitar and re
     'G5',
   ])
   assert.equal(await recorder.getByText('too low').count(), 0)
+  await page.getByText('Look up or transpose').click()
   // The panel's own transposing control stays in the panel, whatever
   // else on the page is named for transposing.
   assert.equal(

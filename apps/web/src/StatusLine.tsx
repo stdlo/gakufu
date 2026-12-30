@@ -1,19 +1,24 @@
 import { measureNumbers } from '@gakufu/core'
 import { useMemo, useRef } from 'react'
-import { currentCheck } from './checking.ts'
+import { currentIssue } from './issueActions.ts'
 import { holdsSelecting } from './editor.ts'
-import { HelpOpener } from './Help.tsx'
-import { HelpAt } from './HelpAt.tsx'
 import { hintsIn } from './keys.ts'
-import { whereOf, type Where } from './lookup.ts'
+import { commandById, whereOf, type Where } from './lookup.ts'
 import { Offer } from './Offer.tsx'
-import { pressedBy, type By, type Told } from './pointer.ts'
+import { Opener } from './Popover.tsx'
+import {
+  pressedBy,
+  useHasKeyboard,
+  usePointer,
+  type By,
+  type Told,
+} from './pointer.ts'
 import { isOfSound } from './soundNotices.ts'
 import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
 import { useWholeRow } from './wholeRow.ts'
 import { openText } from './verseText.ts'
-import type { Run } from './Tool.tsx'
+import { Tool, type Run } from './Tool.tsx'
 
 const PLAYING: Told = {
   keys: 'Playing. Space pauses, Esc stops.',
@@ -24,6 +29,9 @@ const REPEATING: Told = {
   keys: 'Repeating. Space or Esc stops.',
   touch: 'Repeating. “Pause” stops it.',
 }
+
+// The same where the button beside it stops it.
+const REPEATS = 'Repeating.'
 
 const NOT_KEPT = 'Not kept. Keep it to edit.'
 
@@ -38,18 +46,83 @@ function lastHints(line: HTMLElement): Element[] {
   return [...line.querySelectorAll('.hint')].toReversed()
 }
 
-// The line at the bottom: the mode, as many of the hints of what its keys do
-// as there is room for, where the selection
-// is, and anything that needs saying. The mode's word stands in a block of
-// the mode's colour and is no key hint, so hiding the hints leaves it.
-export function StatusLine(props: {
+// What was last said. Help opens at why a score is silent while that is said.
+function Notice({ text }: { text: string }) {
+  return (
+    <span
+      className="notice"
+      role="status"
+      data-help={isOfSound(text) ? 'silence' : undefined}
+    >
+      {text}
+    </span>
+  )
+}
+
+// Whether a passage repeats while a finger has a kit with no Pause, so that
+// what ends it stands under the score.
+function useNeedsStop(): boolean {
+  const isByTouch = usePointer() === 'touch'
+  const isWithoutPause = useEditor(
+    ({ passage, mode }) =>
+      passage !== undefined &&
+      mode.name !== 'view' &&
+      !commandById('playFrom').kits?.includes(mode.name),
+  )
+  return isByTouch && isWithoutPause
+}
+
+// What a finger is told where the status line is, and only while there is
+// something to say: a notice, what a tap does once selecting is held on, or
+// that a passage repeats where nothing else ends it.
+function Saying(props: { run: Run }) {
+  const notice = useEditor((editor) => editor.notice)
+  const held = useEditor(holdsSelecting)
+  const does = useStatus('ends', 'touch')
+  const needsStop = useNeedsStop()
+  if (!notice && !held && !needsStop) return null
+  return (
+    <div className="saying">
+      {notice ? <Notice text={notice} /> : <span>{held ? does : REPEATS}</span>}
+      {(held || needsStop) && (
+        <Tool id={held ? 'select' : 'repeat'} run={props.run} text="Stop" />
+      )}
+      {notice && isOfSound(notice) && (
+        <Opener popover="help" className="tool">
+          Help
+        </Opener>
+      )}
+      <Offer run={props.run} />
+    </div>
+  )
+}
+
+// What is said under the score: by touch only what is new, until a key says
+// that there is a keyboard, and otherwise the whole status line.
+export function StatusLine(props: LineProps) {
+  const isByTouch = usePointer() === 'touch'
+  const hasKeyboard = useHasKeyboard()
+  return isByTouch && !hasKeyboard ? (
+    <Saying run={props.run} />
+  ) : (
+    <WholeLine {...props} />
+  )
+}
+
+type LineProps = {
   hints: boolean
   chordKeys: Where['chordKeys']
   playing: boolean
   // Whether the score is from a link and not kept yet.
   linked: boolean
   run: Run
-}) {
+}
+
+// The line at the bottom: the mode, as many of the hints of what its keys do
+// as there is room for, where the selection
+// is, and anything that needs saying. The mode's word stands in a block of
+// the mode's colour and is no key hint, so hiding the hints leaves it.
+function WholeLine(props: LineProps) {
   const { chordKeys } = props
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
@@ -88,7 +161,9 @@ export function StatusLine(props: {
   ) : undefined
   const ofScore = props.linked ? NOT_KEPT : undefined
   const isRepeating = useEditor((editor) => editor.passage !== undefined)
-  const ofSound = isRepeating ? REPEATING[by] : PLAYING[by]
+  const needsStop = useNeedsStop()
+  const ofPassage = needsStop ? REPEATS : REPEATING[by]
+  const ofSound = isRepeating ? ofPassage : PLAYING[by]
   const unlessTold = props.playing ? ofSound : (ofState ?? ofScore)
   const said = notice ? undefined : unlessTold
   // Measures says its measures beside its word.
@@ -97,9 +172,8 @@ export function StatusLine(props: {
     return mode.name === 'notes' ? cursor.measure : selection?.head.measure
   })
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
-  // What is to check where the selection is, in the words of its line in
-  // the list.
-  const toCheck = useEditor((editor) => currentCheck(editor)?.says)
+  // The issue where the selection is, in the words of its line in the list.
+  const issue = useEditor((editor) => currentIssue(editor)?.says)
   const line = useRef<HTMLElement>(null)
   useWholeRow(line, lastHints)
   return (
@@ -121,16 +195,16 @@ export function StatusLine(props: {
         </span>
       )}
       <span className="gap" />
-      {notice && (
-        <span className="notice" role="status">
-          {notice}
-        </span>
-      )}
-      {notice && isOfSound(notice) && <HelpAt topic="silence" />}
+      {notice && <Notice text={notice} />}
       {/* A drag changes it at every note, so it is no announcement. */}
       {said && <span className={held ? 'said held' : 'said'}>{said}</span>}
+      {needsStop && (
+        <span className="offer">
+          <Tool id="repeat" run={props.run} text="Stop" />
+        </span>
+      )}
       <Offer run={props.run} />
-      {toCheck && <span className="checking problem">{toCheck}</span>}
+      {issue && <span className="issue problem">{issue}</span>}
       {measure !== undefined && (
         <span className="place">
           {numbers[measure] === 0
@@ -138,7 +212,6 @@ export function StatusLine(props: {
             : `Measure ${numbers[measure]} of ${numbers.at(-1)}`}
         </span>
       )}
-      <HelpOpener />
     </footer>
   )
 }

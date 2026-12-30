@@ -16,9 +16,11 @@ import {
   newPianoScore,
   newRecorderScore,
   openApp,
-  openFrom,
+  openInMore,
+  openOptions,
   openPlayIn,
   openSample,
+  playAt,
   settled,
   staffMeasures,
   startFromMicrophone,
@@ -27,8 +29,13 @@ import {
 } from './editorPage.ts'
 import { breakableSound } from './breakableSound.ts'
 
+function openTranspose(page: Page): Promise<void> {
+  return openInMore(page, 'Transpose')
+}
+
 test('importing a PDF offers the scripts as another way, and asks for a service only when unfolded', async () => {
   const { page, errors } = await openApp()
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   const windows = page.getByRole('link', { name: 'for Windows' })
   assert.equal(await windows.isVisible(), false)
@@ -193,7 +200,7 @@ test('closing the panel ends what was started from it', async () => {
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('Counting in').waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
-  await page.getByRole('button', { name: 'Play in' }).click()
+  await openInMore(page, 'Play in')
   await page.getByRole('button', { name: 'Start' }).waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
   // The score is its own again: a typed note is written.
@@ -426,10 +433,12 @@ test('in steps, a key whose release is never heard does not hold the next notes 
 
 test('during a take nothing else changes the score, and the reason stays in sight', async () => {
   const { page, errors } = await openApp(midiKeyboard)
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.clock.install()
   await newRecorderScore(page, 'Held')
   await openPlayIn(page)
   await page.getByRole('button', { name: 'Fingering' }).click()
+  await page.getByText('Look up or transpose').click()
   await page.getByLabel('Look up a chord').fill('C')
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
@@ -460,8 +469,8 @@ test('opening another popover does not end a take, and Escape then does', async 
   await page.getByRole('button', { name: 'Start' }).click()
   const stop = page.getByRole('button', { name: 'Stop' })
   await stop.waitFor()
-  for (const name of ['Transpose', 'Options']) {
-    await openFrom(page, name)
+  for (const open of [openTranspose, openOptions]) {
+    await open(page)
     assert.equal(await stop.isVisible(), true)
   }
   await page.keyboard.press('Escape')
@@ -475,7 +484,7 @@ test('a take leaves the playback at the speed its slider shows', async () => {
   await page.keyboard.press('n')
   for (const key of ['g', 'a', 'b', 'a']) await page.keyboard.press(key)
   await page.keyboard.press('Escape')
-  await page.getByRole('slider', { name: 'Playback speed' }).fill('0.5')
+  await playAt(page, '0.5')
   await openPlayIn(page)
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('Counting in').waitFor()
@@ -585,7 +594,7 @@ test('with measures selected on both staves, a take goes to both unless told oth
   await page.getByRole('button', { name: 'Close' }).click()
   await page.keyboard.press('m')
   await page.keyboard.press('m')
-  await page.getByRole('button', { name: 'Play in' }).click()
+  await openInMore(page, 'Play in')
   assert.equal(await both.isChecked(), true)
   await page.getByText('This staff only').click()
   assert.equal(await both.isChecked(), false)
@@ -810,6 +819,7 @@ function readerThatFinishes(): void {
 
 test('a reading cancelled while its score is being saved leaves none in the library', async () => {
   const { page, errors } = await openApp(readerThatFinishes)
+  await page.getByRole('button', { name: 'Bring in' }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByLabel('PDF or photos').setInputFiles({
     name: 'Unwanted.pdf',
@@ -1121,8 +1131,8 @@ test('opening Options and Transpose while a take is recorded leaves it going, an
   await page.setViewportSize({ width: 1440, height: 900 })
   await newPianoScore(page, 'Kept on')
   const downbeat = await recordTwoMeasures(page)
-  for (const name of ['Transpose', 'Options']) {
-    await openFrom(page, name)
+  for (const open of [openTranspose, openOptions]) {
+    await open(page)
     assert.equal(await page.getByText('Recording. Stop').isVisible(), true)
   }
   // The two measures are over, and heard.
@@ -1171,8 +1181,8 @@ test('while a recorded take is written down, only Cancel is there to drop it: Es
   await writing.waitFor()
   await page.getByRole('progressbar').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Stop' }).count(), 0)
-  for (const name of ['Transpose', 'Options']) {
-    await openFrom(page, name)
+  for (const open of [openTranspose, openOptions]) {
+    await open(page)
     assert.equal(await writing.isVisible(), true)
   }
   // The next closes Options, and one more has nothing to do.
@@ -1185,7 +1195,7 @@ test('while a recorded take is written down, only Cancel is there to drop it: Es
     .click()
 
   // The score waits for it, and an edit is told what for.
-  await page.getByRole('button', { name: 'Add a measure after' }).click()
+  await page.keyboard.press('Control+b')
   const reason = page
     .locator('.status')
     .getByText('Cancel in “Play in” drops it.')
@@ -1297,11 +1307,11 @@ test('the panel says what a recorded take is for, what to expect of it, and wher
   ]) {
     await page.locator('#play-in').getByText(words).waitFor()
   }
-  await page.getByRole('button', { name: 'Help: Playing in' }).click()
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
   for (const words of [
     'Chords: for chords and two hands, on a piano or a guitar.',
     'about one note in ten is missing, and one in thirteen was never played',
-    'A measure with a note it was unsure of is listed to check until you change it or pass it as right.',
+    'A measure with a note it was unsure of is in “Issues” until you change it or press “Fine as written”.',
     'Slow, steady playing to the click reads best.',
     'Wear headphones for the click, or turn it off after the count',
     'The first time, about 1 MB is fetched for chords, then kept for use with no network.',
@@ -1309,10 +1319,6 @@ test('the panel says what a recorded take is for, what to expect of it, and wher
   ]) {
     await page.locator('#help').getByText(words).waitFor()
   }
-  // Escape closes Help, and leaves the panel it stands over.
-  await page.keyboard.press('Escape')
-  await page.locator('#help').waitFor({ state: 'hidden' })
-  assert.equal(await page.locator('#play-in').isVisible(), true)
   // Choosing it asks the browser for nothing, and starts no transcriber.
   assert.deepEqual(await page.evaluate(() => window.standIn.asked), [])
   assert.deepEqual(errors, [])

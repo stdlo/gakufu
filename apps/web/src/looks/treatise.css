@@ -88,14 +88,14 @@
   /* A note's letter, a chord's name, and a finger's are music, and keep
      their capitals. */
   [data-look='treatise']
-    :is(.bar.under, .side, .entry-piano)
+    :is(.bar.under, .cells, .side, .entry-piano)
     :is(button, .tool) {
     letter-spacing: normal;
     text-transform: none;
   }
 
   /* The keys under the score that have a word on them. */
-  [data-look='treatise'] .bar.under .tool > span {
+  [data-look='treatise'] :is(.bar.under, .cells) .tool > span {
     text-transform: lowercase;
   }
 
@@ -116,10 +116,10 @@
   }
 
   /* A tool of the bars has no line until it is pressed, nor has the quiet
-     button at the end of a score's row, nor what is to check, in the list or
+     button at the end of a score's row, nor an issue, in the list or
      on the page. */
   [data-look='treatise']
-    :is(.tool, .menu > button, .wordmark, .check-line, .check-mark) {
+    :is(.tool, .menu > button, .wordmark, .issue-line, .issue-mark) {
     border-bottom-color: transparent;
   }
 
@@ -189,10 +189,6 @@
     letter-spacing: 0.04em;
   }
 
-  [data-look='treatise'] .bar.edit > .segmented {
-    border: none;
-  }
-
   /* The heavy line under the top of the page. */
   [data-look='treatise'] .bar {
     border-bottom: 1px solid var(--ink);
@@ -202,20 +198,8 @@
     border-bottom: var(--treatise-line) solid var(--ink);
   }
 
-  @media (pointer: coarse) {
-    [data-look='treatise'] .bar.under .tool {
-      border: 1px solid var(--ink);
-    }
-
-    /* Beside the piano's keys the tools stand apart, each with its own
-       edge. */
-    [data-look='treatise']
-      :not(:has(> .entry-piano))
-      > .bar.under
-      .tool
-      + .tool {
-      border-left: none;
-    }
+  [data-look='treatise'] .cells .tool {
+    border: 1px solid var(--ink);
   }
 
   /* A piano's key is drawn as one, and is no word on a line. */
@@ -348,18 +332,6 @@
   .miniature[data-look='treatise'] .mini-bar .pressed {
     background: var(--ink);
     border: none;
-  }
-
-  [data-look='treatise'] .tools-of {
-    border-bottom: 2px solid var(--ink);
-  }
-
-  [data-look='treatise'] .tools-of i {
-    border: none;
-  }
-
-  [data-look='treatise'] .tools-of .pressed {
-    background: var(--ink);
   }
 
   .miniature[data-look='treatise'] .mini-paper {

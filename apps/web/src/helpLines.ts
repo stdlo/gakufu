@@ -123,11 +123,14 @@ function wordsOf(text: string): string[] {
   return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 }
 
-// Every word a line is found by: its commands' titles and names, what is
+// Every word a line is found by: its commands' titles and names, a finger's
+// among them, what is
 // typed for them, and what a newcomer calls them.
 function searchWords({ commands }: Line): string[] {
-  const own = commands.flatMap(({ title, name, typed, said, words }) =>
-    [title, name, typed, said, words].flatMap((text) => wordsOf(text ?? '')),
+  const own = commands.flatMap(({ title, name, byTouch, typed, said, words }) =>
+    [title, name, byTouch, typed, said, words].flatMap((text) =>
+      wordsOf(text ?? ''),
+    ),
   )
   return [...own, ...own.flatMap((word) => wordsOf(ALSO_CALLED[word] ?? ''))]
 }

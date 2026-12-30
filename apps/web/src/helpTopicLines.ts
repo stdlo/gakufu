@@ -3,6 +3,11 @@
 import type { Topic } from './helpTopics.ts'
 
 export const TOPIC_LINES: Record<Topic, string[]> = {
+  library: [
+    'Every score you have, the last one changed first. A press on one opens it.',
+    '“New score” starts one. “Bring in” makes one of a file, a PDF, or a tab you have.',
+    'The button at the end of a score’s row has what is done with it: share, save a copy, export, delete.',
+  ],
   keeping: [
     'With no place, scores are kept in this browser alone, and a browser may delete them.',
     'Safari does after seven days of use without Gakufu, unless Gakufu is on the Home Screen.',
@@ -23,7 +28,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   files: [
     'A Gakufu file, MusicXML from another program, a MuseScore file, or a MIDI file.',
     'The .mxl and .omr files the script makes from a PDF, both at once.',
-    'A score from musescore.com: download it there, then “Open a file”.',
+    'A score from musescore.com: download it there, then “Bring in”, “Open a file”.',
   ],
   sounds: [
     'A sound with a size is recordings of the instrument.',
@@ -52,12 +57,12 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'If it goes on, copy this and send it to whoever looks after Gakufu. It names no score and no person.',
   ],
   repeating: [
-    'Select notes or measures, then “Repeat” in “This score”. With one note selected, its measure repeats.',
+    'Select notes or measures, then “Repeat”. With one note selected, its measure repeats.',
     'Slow it down with Speed as it plays: it keeps its place.',
     'Drag the knob at either end along the music to repeat more or less. It is heard from the next round.',
     'The keys that select more or fewer notes move its end too.',
     'Each round plays every measure once, as printed: repeats, endings, and jumps in it are not followed.',
-    '“Count-in” counts one measure before the first round.',
+    '“Count-in”, in “This score”, counts one measure before the first round.',
     'Pause, Space, or Esc ends it. Nothing of it is kept in the score.',
   ],
   keys: [
@@ -65,6 +70,17 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Off, they go straight to the staff. Either way, ; and , pick one note of a chord.',
     '“Arrows as H J K L”: ↑ and ↓ go from staff to staff, and with Shift change the pitch.',
     'Off, ↑ and ↓ change the pitch, as in other notation programs.',
+  ],
+  touch: [
+    'Tap a note, or tap it twice for its whole measure. “From here” plays from it, and “Change” opens what changes it.',
+    '“+” has what else goes on the note, and what is done around it. “Everything else” there searches every command.',
+    'A word, a chord name, or a finger number is changed the same way: tap it where it stands.',
+    'Draw a finger sideways across notes to select them.',
+    'While something is changed, a tap on a note’s head goes on to that note, and a second one takes its chord whole.',
+    'With the piano’s keys up, a tap on the page writes nothing: it says where the next key writes.',
+    'The arrow beside “+” plays from the note, and stops. “Word” at a note with no word types a whole verse.',
+    '“Done” ends. Nothing on the page changes until “Change” is pressed again.',
+    'A tap on the page beside the music leaves the music alone. One in its middle brings the bar back.',
   ],
   tab: [
     'A tab is a line of dashes for each string, with the frets on them.',
@@ -96,7 +112,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Writing it down takes a few seconds for each minute played, and is one step for Undo.',
     'It makes mistakes. In a simple piece about one note in ten is missing, and one in thirteen was never played.',
     'A fast passage loses more than a third of its notes. Slow, steady playing to the click reads best.',
-    'A measure with a note it was unsure of is listed to check until you change it or pass it as right.',
+    'A measure with a note it was unsure of is in “Issues” until you change it or press “Fine as written”.',
     'Wear headphones for the click, or turn it off after the count: the microphone hears it as notes.',
     'The first time, about 1 MB is fetched for chords, then kept for use with no network.',
     'Nothing recorded leaves this page, and the recording is dropped once its notes are written.',
@@ -148,20 +164,22 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Hold along slurs” puts _ at each note a slur joins to the one before.',
     'With several notes selected, the text is of those notes alone.',
   ],
-  checking: [
-    '“To check” lists what may be wrong in the score, in the order of the music. Its button says how many are left.',
-    'A press on a line goes to its measure, and to its place on the original page. Its buttons are ways to put it right.',
+  issues: [
+    'What may be wrong in the score, in the order of the music. “Issues” in “This score” opens it, and so does the count.',
+    'A press on a line goes to its measure, and to its place on the original page. Its buttons are ways to fix it.',
+    'A button pressed while viewing turns editing on. Undo takes back what it did.',
+    'On a phone “Original” turns from the score to the page. A press on a measure of the page goes back to the score.',
     'Or change the notes yourself: it leaves the list once it is right.',
     'Each has a tag over its measure. “short” and “long”: the notes don’t add up to the time signature.',
     '“Six to a beat” and “Three to a beat” play groups printed with no figure, in every measure that comes right by it.',
     '“time”: most measures agree on another time signature than the one that was read. One press corrects it.',
     '“unsure”: an import or a take may have misread the notes, and the measure is tinted.',
-    '“guess”: an import added the measure so that the line comes out even. It holds the chord before it.',
+    '“guess”: an import added the measure to make the line come out even. It holds the chord before it.',
     '“low”, “high”, and “range”: notes the instrument can’t play.',
     '“jump”: a D.C., D.S., or coda that can’t be followed. The score is played straight through.',
     'F8 goes to the next, Shift+F8 to the one before, and ! shows or hides the list.',
-    'While editing, Enter passes the one you are at as right and goes to the next. Undo takes that back.',
-    'One you passed is asked again only if its measure changes.',
+    '“Fine as written” takes one off the list, and Undo brings it back. While editing, Enter does the same.',
+    'It is listed again only if its measure changes.',
     'What an import left out or changed for good is in the bar over the score, and stays under the list.',
   ],
   lists: [
@@ -177,7 +195,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   ],
   reading: [
     '“Read” shows the music alone, as large as the screen is wide.',
-    'On a screen too narrow for its button, “Read” is in the command list.',
+    'For a finger, a tap on the page beside the music does the same.',
     'A tap on the right turns to the next screen, and one on the left turns back.',
     'The last line of the screen before is at the top of the next.',
     'A tap in the middle brings the bars back, with the top line’s first note selected: Play starts there.',

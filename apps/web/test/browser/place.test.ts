@@ -15,7 +15,7 @@ import {
   type TestPlace,
 } from '../../../../services/place/test/testPlace.ts'
 import { address, newContext } from './app.ts'
-import { stopClockIn } from './editorPage.ts'
+import { openSounds, stopClockIn } from './editorPage.ts'
 import { savedScore, storedScore } from './savedScore.ts'
 
 let place: TestPlace
@@ -481,7 +481,7 @@ test('a score played in an imported sound has the sound’s name on another devi
   await makeScore(desk, 'Aria')
   for (const key of ['n', 'c']) await desk.keyboard.press(key)
   const sent = requestsOf(desk.context())
-  await desk.getByRole('button', { name: 'This score' }).click()
+  await openSounds(desk)
   await desk.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
   await desk.getByRole('button', { name: 'Pluck', exact: true }).click()
   await desk.getByRole('button', { name: 'Pluck, Test tones' }).waitFor()
@@ -497,7 +497,7 @@ test('a score played in an imported sound has the sound’s name on another devi
   await getBack(phone, words)
   await kept(phone, 'Aria')
   await openScore(phone, 'Aria')
-  await phone.getByRole('button', { name: 'This score' }).click()
+  await openSounds(phone)
   await phone
     .getByRole('button', { name: 'Pluck, Not in this browser' })
     .waitFor()

@@ -1,8 +1,9 @@
 import type { EventRef, Score } from '@gakufu/core'
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
+import { useInSight } from './inSight.ts'
 import { select } from './selection.ts'
-import type { OpenSource } from './source.ts'
-import { toCheck } from './toCheck.ts'
+import { turnToScore, type OpenSource } from './source.ts'
+import { issuesOf } from './issues.ts'
 import { update, useEditor } from './store.ts'
 
 function firstEventOf(score: Score, measure: number): EventRef | undefined {
@@ -14,37 +15,45 @@ function percent(part: number, whole: number): string {
   return `${(part / whole) * 100}%`
 }
 
-// The pages the score was recognized from, beside the score. The measure
-// being edited is outlined on its page, the measures the engine was
-// unsure of are tinted and say so when pointed at, and a click on a measure
-// goes to it in the score.
+function showCurrent(pane: HTMLElement): void {
+  pane.querySelector('.current')?.scrollIntoView({ block: 'center' })
+}
+
+// The pages the score was recognized from, beside the score or, on a small
+// screen, in its place. The measure being edited is outlined on its page and
+// kept in sight, the measures the engine was unsure of are tinted and say so
+// when pointed at, and a click on a measure goes to it in the score.
 export function SourcePane(props: { source: OpenSource }) {
   const { source } = props
   const score = useEditor((editor) => editor.score)
   const measure = useEditor((editor) => editor.selection?.head.measure)
-  const currentBox = useRef<HTMLDivElement>(null)
+  const pane = useRef<HTMLElement>(null)
   const recognized =
     measure === undefined ? undefined : score.measures[measure]?.recognized
   const unsure = new Map(
-    toCheck(score)
+    issuesOf(score)
       .filter(({ kind }) => kind === 'page')
       .map(({ first, says }) => [score.measures[first]?.recognized, says]),
   )
 
-  useEffect(() => {
-    currentBox.current?.scrollIntoView({ block: 'center' })
-  }, [recognized])
+  useInSight(pane, showCurrent, recognized)
 
   function goTo(recognizedMeasure: number) {
     const index = score.measures.findIndex(
       (meta) => meta.recognized === recognizedMeasure,
     )
     const ref = index === -1 ? undefined : firstEventOf(score, index)
-    if (ref) update((editor) => select(editor, ref))
+    if (!ref) return
+    update((editor) => select(editor, ref))
+    turnToScore()
   }
 
   return (
-    <aside className="source" aria-label="Original pages">
+    <aside
+      className={source.isInFront ? 'source in-front' : 'source'}
+      aria-label="Original pages"
+      ref={pane}
+    >
       {source.layout.pages.map((page, number) => (
         <div
           className="source-page"
@@ -55,7 +64,6 @@ export function SourcePane(props: { source: OpenSource }) {
           {page.measures.map((box) => (
             <div
               key={box.measure}
-              ref={box.measure === recognized ? currentBox : undefined}
               className={
                 (box.measure === recognized ? 'current ' : '') +
                 (unsure.has(box.measure) ? 'unsure' : '')

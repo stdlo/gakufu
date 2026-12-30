@@ -75,21 +75,21 @@
   }
 
   /* The words on a button are small print. A menu's commands are read as a
-     list, a line of what is to check as a sentence, and the speed as a
-     number, and a note's letter, a chord's name, and a finger's are music:
-     those keep their own letters. */
+     list, an issue's line as a sentence, and a note's letter, a
+     chord's name, and a finger's are music: those keep their own letters. */
   [data-look='label']
     :is(button, .button, .tool):not(
       .glyph,
       .wordmark,
       .play,
-      .speed-opener,
-      .check-line,
+      .issue-line,
       [role='menuitem'],
-      :is(.bar.under, .entry-piano, .sticker, .names, .shapes, .actions) *,
-      .popover-body .choices *
+      :is(.bar.under, .cells, .entry-piano, .sticker, .names, .shapes, .actions)
+        *,
+      .popover-body .choices *,
+      .plus-sheet *
     ),
-  [data-look='label'] .bar.under .tool:is([popovertarget], :has(> span)),
+  [data-look='label'] :is(.bar.under, .cells) .tool:has(> span),
   [data-look='label'] .segmented > label > span {
     font-family: var(--small-font);
     font-size: var(--text-label);
@@ -100,8 +100,8 @@
 
   /* A word on a key under the score grows with the browser's letters only
      as far as a row of such keys still fits a phone, as in every look. */
-  [data-look='label'] .bar.under .tool:is([popovertarget], :has(> span)),
-  [data-look='label'] .bar.under .tool:has(> span) > span {
+  [data-look='label'] :is(.bar.under, .cells) .tool:has(> span),
+  [data-look='label'] :is(.bar.under, .cells) .tool:has(> span) > span {
     font-size: min(var(--text-label), 3.75vw);
   }
 
@@ -110,13 +110,13 @@
   [data-look='label']
     :is(
       .bar .tool:not(.glyph),
-      .bar.under .tool:is([popovertarget], :has(> span)),
+      :is(.bar.under, .cells) .tool:has(> span),
       .library > header button:not(.wordmark)
     ) {
     letter-spacing: normal;
   }
 
-  [data-look='label'] .bar.under .tool > span {
+  [data-look='label'] :is(.bar.under, .cells) .tool > span {
     font-size: inherit;
   }
 
@@ -126,8 +126,9 @@
     border-bottom: var(--label-rule);
   }
 
-  [data-look='label'] .work + :is(.typed-line, .status),
-  [data-look='label'] .work + .under-score > :first-child {
+  [data-look='label'] .foot > .bar.under,
+  [data-look='label'] .foot > :first-child:not(:empty),
+  [data-look='label'] .foot > :first-child:empty + * {
     border-top: var(--label-rule);
   }
 

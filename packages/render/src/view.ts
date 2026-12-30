@@ -8,6 +8,7 @@ import type {
   EventGeometry,
   MeasureGeometry,
   StaffGeometry,
+  WrittenKind,
 } from './geometry.ts'
 import { staffSlots } from './staff.ts'
 
@@ -27,6 +28,15 @@ export type Hit = MeasureRef & {
   events: ({ event: number; distance: number } | undefined)[]
   // How far below the staff's top line, in half spaces.
   staffLine: number
+}
+
+// What is written at an event and a pointer is on or near, and how far from
+// it the pointer is, in the view's own coordinates.
+export type Written = {
+  kind: WrittenKind
+  verse?: number
+  ref: EventRef
+  distance: number
 }
 
 // The faces the music is measured and drawn with.
@@ -254,6 +264,43 @@ export class ScoreView {
       }),
       staffLine: Math.round((localY - staff.top) / (staff.spacing / 2)),
     }
+  }
+
+  // The word, chord symbol, or finger nearest to a point given in the view's
+  // own coordinates.
+  written(x: number, y: number): Written | undefined {
+    const { score } = this
+    const system = score && this.column.drawnAt(y)
+    if (!system) return undefined
+    const slots = staffSlots(score)
+    return (system.geometry?.measures ?? [])
+      .flatMap(({ measure, staves }) =>
+        staves.flatMap((staff, index) => {
+          const slot = slots[index]
+          return staff.texts.flatMap(({ box, voice, event, kind, verse }) => {
+            if (!slot) return []
+            const { left, top, width, height } = this.box(
+              system,
+              ...([box.x, box.y, box.w, box.h] as const),
+            )
+            const across = Math.max(left - x, x - left - width, 0)
+            const along = Math.max(top - y, y - top - height, 0)
+            return {
+              kind,
+              ...(verse !== undefined && { verse }),
+              ref: {
+                part: slot.part,
+                staff: slot.staff,
+                measure,
+                voice,
+                event,
+              },
+              distance: Math.hypot(across, along),
+            }
+          })
+        }),
+      )
+      .toSorted((a, b) => a.distance - b.distance)[0]
   }
 
   destroy(): void {
