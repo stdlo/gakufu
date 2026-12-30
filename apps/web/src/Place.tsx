@@ -68,7 +68,7 @@ type AtPlace = { kept: ReadonlyMap<string, string>; isUsed: boolean }
 const NOTHING: AtPlace = { kept: new Map(), isUsed: false }
 
 async function readAtPlace(): Promise<AtPlace> {
-  const entries = await listEntries()
+  const { entries } = await listEntries()
   const kept = entries.filter(({ listed, noted }) =>
     isKeptAtPlace({ stored: listed, noted }),
   )

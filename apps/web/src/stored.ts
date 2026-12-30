@@ -71,7 +71,14 @@ export type Noted = {
   // The place's newer revision, known of and not taken yet: it waits for
   // the score, which is open.
   waiting?: number
+  // For a score that is here no longer, whose deletion the place was still
+  // to be told of as it was cleared: the mark its record had. Once a score
+  // is stored under the id again, its record's own mark counts.
+  gone?: string
 }
+
+// What is noted of a score that is here no longer.
+export type Gone = Noted & { gone: string }
 
 // A score's record and what syncing has noted of it, read at one moment.
 export type Entry = { stored: Stored | undefined; noted: Noted | undefined }
@@ -82,21 +89,30 @@ export type Left = { stored?: Stored; noted?: Noted }
 // What has a record's mark: the record, and what the library shows of it.
 type Marked = Pick<Stored, 'written'>
 
-// The mark of a record, which is the same for every record without one and
-// where there is no record.
-export function markOf(stored: Marked | undefined): string {
-  return stored?.written ?? ''
+// The mark of a record, which is the same for every record without one.
+export function markOf(stored: Marked): string {
+  return stored.written ?? ''
 }
 
-// Whether a place has the score as its record is.
-export function isInStep({
+// The mark of a score here: its record's, or the one left of a record that
+// was cleared. A score that never was here has none.
+export function markHere({
   stored,
   noted,
 }: {
   stored: Marked | undefined
   noted: Noted | undefined
+}): string | undefined {
+  return stored ? markOf(stored) : noted?.gone
+}
+
+// Whether a place has the score as its record is.
+export function isInStep(entry: {
+  stored: Marked | undefined
+  noted: Noted | undefined
 }): boolean {
-  return noted?.rev !== undefined && noted.holds === markOf(stored)
+  const { noted } = entry
+  return noted?.rev !== undefined && noted.holds === markHere(entry)
 }
 
 // Whether a place has the score as it is here, and nothing newer that is
@@ -116,6 +132,17 @@ export function isToBeTold(entry: {
 }): boolean {
   const { rev, sending } = entry.noted ?? {}
   return sending !== undefined || (rev !== undefined && !isInStep(entry))
+}
+
+// What stays noted of a deleted score as its record is cleared, or nothing
+// where no place is still to be told that it was deleted.
+export function goneOf(entry: {
+  stored: Marked
+  noted: Noted | undefined
+}): Gone | undefined {
+  const { stored, noted } = entry
+  if (!noted || !isToBeTold(entry)) return undefined
+  return { ...noted, gone: markOf(stored) }
 }
 
 // A mark no other write has. It is random, since a write that reads

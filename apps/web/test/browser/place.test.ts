@@ -18,7 +18,7 @@ import {
 } from '../../../../services/place/test/testPlace.ts'
 import { address, newContext } from './app.ts'
 import { openSounds, stopClockIn } from './editorPage.ts'
-import { savedScore, storedScore } from './savedScore.ts'
+import { keptOf, savedScore, storedScore } from './savedScore.ts'
 
 let place: TestPlace
 
@@ -834,25 +834,17 @@ test('a new score whose first write reached the place with its answer lost, and 
   await makeScore(desk, 'Aria')
   await toLibrary(desk)
   await desk.getByText('Not synced yet. Waiting for the network.').waitFor()
-  for (const title of ['Aria', 'Jingle Bells']) {
-    await deleteScore(desk, title)
-    await deletedLongAgo(desk, title)
-  }
+  const { id } = await storedScore(desk, 'Aria')
+  await deleteScore(desk, 'Aria')
+  await deletedLongAgo(desk, 'Aria')
 
-  // The next start clears what was deleted too long ago: the sample, which
-  // no place was sent.
+  // The next start clears it, but for the note that the place is to be told.
   await desk.reload()
   await desk.getByRole('link', { name: /Ode to Joy/ }).waitFor()
-  await until(() =>
-    stored(desk, 'Jingle Bells').then(
-      () => false,
-      () => true,
-    ),
-  )
+  assert.deepEqual(await keptOf(desk, id), ['noted'])
   await desk.context().unroute(isOfPlace)
   await askNow(desk)
   await synced(desk)
-  assert.equal((await stored(desk, 'Aria')).rev, 2)
   assert.equal(await row(desk, 'Aria').count(), 0)
   const phone = await device()
   await getBack(phone, words)
