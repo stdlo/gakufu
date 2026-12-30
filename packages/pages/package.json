@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./clean": "./src/clean.ts",
     "./files": "./src/files.ts",
     "./pdf": "./src/pdf.ts"
