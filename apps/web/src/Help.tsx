@@ -10,6 +10,7 @@ import {
   topicsFound,
   type Line,
 } from './helpLines.ts'
+import { TOPIC_LINES } from './helpTopicLines.ts'
 import { TOPIC_NAMES, TOPICS, type Topic } from './helpTopics.ts'
 import { KIND_WORD, KINDS, PLACE_WORD } from './kinds.ts'
 import { commandById, offeredWhen } from './lookup.ts'
@@ -176,7 +177,6 @@ function WaysToSelect() {
 // the state the sound is in as the entry is opened, or as Help is opened
 // again with the entry still open.
 function Entry(props: { topic: Topic; isOpen: boolean; opening: number }) {
-  const { title, lines } = TOPICS[props.topic]
   const [isShown, setShown] = useState(false)
   return (
     <details
@@ -184,8 +184,8 @@ function Entry(props: { topic: Topic; isOpen: boolean; opening: number }) {
       open={props.isOpen}
       onToggle={(event) => setShown(event.currentTarget.open)}
     >
-      <summary>{title}</summary>
-      {lines.map((line) => (
+      <summary>{TOPICS[props.topic].title}</summary>
+      {TOPIC_LINES[props.topic].map((line) => (
         <p key={line}>{line}</p>
       ))}
       {props.topic === 'silence' && isShown && (

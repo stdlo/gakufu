@@ -38,6 +38,17 @@ export const DURATION_BASES: DurationBase[] = [
   '64th',
 ]
 
+// How many beams, or flags, the stem of a note of each length has.
+export const BEAMS: Record<DurationBase, number> = {
+  whole: 0,
+  half: 0,
+  quarter: 0,
+  eighth: 1,
+  '16th': 2,
+  '32nd': 3,
+  '64th': 4,
+}
+
 // Whether every note value in this tuplet lasts a whole number of ticks.
 export function isSupportedTuplet(tuplet: Tuplet): boolean {
   return (

@@ -61,8 +61,9 @@ type Snapshot = {
 // What the keys do. It is one value, so the editor is never in two modes
 // at once, and what only one mode needs is held only while it is on.
 export type Mode =
-  // Nothing changes the score.
-  | { name: 'view' }
+  // Nothing changes the score. While `reading`, the page is the music alone,
+  // as on a stand: the bars are away, and a tap or a key turns the page.
+  | { name: 'view'; reading?: true }
   // Keys move, select, and change what is selected. While `selecting`, a
   // move takes the selection on to where it goes.
   | { name: 'normal'; selecting?: true }
@@ -101,6 +102,7 @@ export const MODE_WORD: Record<ModeName, string> = {
 }
 
 export const VIEW: Mode = { name: 'view' }
+export const READING: Mode = { name: 'view', reading: true }
 export const NORMAL: Mode = { name: 'normal' }
 
 // Copied events that follow one another in a voice, the staff and the voice

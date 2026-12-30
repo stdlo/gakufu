@@ -1,8 +1,15 @@
-import { measureNumbers, type ImportReport } from '@gakufu/core'
+import {
+  measureNumbers,
+  setInstrument,
+  type ImportReport,
+  type Instrument,
+} from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
+import { keepAwake } from './awake.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
+import { HelpAt } from './HelpAt.tsx'
 import { Help } from './HelpPopover.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
@@ -21,7 +28,7 @@ import {
   whereOf,
 } from './lookup.ts'
 import { goToCheck } from './checking.ts'
-import { refuse, type Editor } from './editor.ts'
+import { KEEP_FIRST, partAtSelection, refuse, type Editor } from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { jumpNotice } from './jumps.ts'
@@ -30,7 +37,13 @@ import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
 import { LinkedBar } from './LinkedBar.tsx'
+import { ListBar, type ReadIn } from './ListBar.tsx'
+import { listAddress } from './lists.ts'
+import { isReading } from './modes.ts'
+import { duplicate } from './newScores.ts'
 import { Palette, type Listed } from './Palette.tsx'
+import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
+import { changeInstrument } from './partChanges.ts'
 import {
   fetchSound,
   isPlaying,
@@ -40,6 +53,7 @@ import {
   usePlaying,
 } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
+import { turnPage } from './reading.ts'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
 import { isBusy, isTaking } from './playInState.ts'
 import { takePrintRequest, usePrint } from './print.ts'
@@ -67,7 +81,7 @@ import {
   shownScore,
 } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
-import { getEditor, update, useEditor } from './store.ts'
+import { getEditor, isUnkept, update, useEditor } from './store.ts'
 import { pressedBy } from './pointer.ts'
 
 // The score and what was last said of its jumps, so the same is said once and
@@ -111,6 +125,27 @@ function goTo(check: Check): void {
   showSource()
 }
 
+function openStored(id: string): void {
+  location.hash = `#/score/${encodeURIComponent(id)}`
+}
+
+// Opens a second score that is all the open one is.
+async function openDuplicate(): Promise<void> {
+  try {
+    openStored(await duplicate(getEditor().score))
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error)
+    update((editor) => refuse(editor, why))
+  }
+}
+
+// Makes another score of the open one, unless that is from a link and not
+// kept: it is kept first, as before any change.
+function ifKept(make: () => void): void {
+  if (isUnkept()) update((editor) => refuse(editor, KEEP_FIRST))
+  else make()
+}
+
 const ALWAYS_PIANO = 'In Notes a touch screen keeps the piano keys.'
 
 const SLIDER_KEYS = [
@@ -151,6 +186,8 @@ function belongsToControl(event: KeyboardEvent): boolean {
 export function EditorScreen(props: {
   // Given for a score from a link that is not in the library.
   linked: { alreadyThere: Named | undefined } | undefined
+  // Given for a score read in a list: the list, and where the score is in it.
+  list: ReadIn | undefined
   report: ImportReport | undefined
   // What was kept of the import with the score.
   keptReport: KeptReport | undefined
@@ -160,6 +197,7 @@ export function EditorScreen(props: {
   const title = useEditor((editor) => editor.score.title)
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   const mode = useEditor((editor) => editor.mode.name)
+  const reading = useEditor(isReading)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const hasGuitar = useEditor((editor) =>
     editor.score.parts.some((part) => part.instrument === 'guitar'),
@@ -198,10 +236,38 @@ export function EditorScreen(props: {
   const print = usePrint()
   // What came of the last “Share a link”, until something else is done.
   const [sharedAs, setSharedAs] = useState<SharedAs>()
+  const partAsScore = usePartAsScore()
+  const askForPart = (instrument?: Instrument) => {
+    const editor = getEditor()
+    const part = partAtSelection(editor)
+    partAsScore.ask({
+      score: editor.score,
+      part,
+      ...(instrument && { instrument }),
+    })
+  }
 
   useEffect(() => {
     document.title = `${title} · Gakufu`
   }, [title])
+
+  // The screen stays on while a score is read, and through a list, where
+  // the bars are back only to go on to something.
+  const staysAwake = reading || (props.list !== undefined && mode === 'view')
+  useEffect(() => (staysAwake ? keepAwake() : undefined), [staysAwake])
+
+  // Opens the score before or after this one in its list, in this one's
+  // place, so that going back leaves the list. With none, it says so.
+  function openNeighbour(direction: 1 | -1) {
+    const { list } = props
+    const neighbour = direction === 1 ? list?.place.next : list?.place.previous
+    if (list && neighbour) {
+      location.replace(listAddress(list.id, neighbour.id))
+      return
+    }
+    const end = direction === 1 ? 'The last of the list.' : 'The first of it.'
+    update((editor) => refuse(editor, list ? end : 'Not read in a list.'))
+  }
 
   // A score opened by the library's "Export PDF" is printed at once.
   useEffect(() => {
@@ -241,9 +307,24 @@ export function EditorScreen(props: {
       void shareLink(getEditor().score).then(setSharedAs)
     },
     saveCopy: () => saveCopy(getEditor().score),
-    closeScore: () => {
-      location.hash = '#/'
+    changeInstrument: (instrument) => {
+      const editor = getEditor()
+      if (setInstrument(editor.score, partAtSelection(editor), instrument)) {
+        keepingTyped((now) => changeInstrument(now, instrument))
+      } else askForPart(instrument)
     },
+    takePart: () => ifKept(askForPart),
+    duplicate: () => ifKept(() => void openDuplicate()),
+    closeScore: () => {
+      location.hash = props.list ? listAddress(props.list.id) : '#/'
+    },
+    turnPage: (direction) => {
+      // While a list is read, the page after a score's last is the next
+      // score's first. A score that is being edited is not left by a turn.
+      if (turnPage(direction) || !props.list) return
+      if (getEditor().mode.name === 'view') openNeighbour(direction)
+    },
+    openNeighbour,
     openHelp: () => document.getElementById('help')?.showPopover(),
   }
 
@@ -344,9 +425,18 @@ export function EditorScreen(props: {
   })
 
   return (
-    <div className="editor" data-mode={mode}>
+    <div
+      className="editor"
+      data-mode={mode}
+      data-reading={reading || undefined}
+    >
       <TopBar
         run={run}
+        back={
+          props.list
+            ? { to: listAddress(props.list.id), name: props.list.name }
+            : undefined
+        }
         playing={playing}
         sidePanel={sidePanel === 'fingering'}
         checks={sidePanel === 'checks'}
@@ -380,15 +470,20 @@ export function EditorScreen(props: {
         />
       )}
       <div className="work">
-        {source?.shown && <SourcePane source={source} />}
+        {source?.shown && !reading && <SourcePane source={source} />}
         <ScoreSurface
           onCheck={(check) => {
             setSidePanel('checks')
             goTo(check)
           }}
+          keepsPlace={props.list !== undefined}
+          onTurn={shell.turnPage}
+          onSwipe={(direction) => {
+            if (props.list) openNeighbour(direction)
+          }}
         />
-        {sidePanel === 'fingering' && <SidePanel />}
-        {sidePanel === 'checks' && (
+        {sidePanel === 'fingering' && !reading && <SidePanel />}
+        {sidePanel === 'checks' && !reading && (
           <ToCheckPanel
             report={props.keptReport}
             onGo={goTo}
@@ -398,11 +493,14 @@ export function EditorScreen(props: {
         )}
       </div>
       {isTextOpen && <VerseText />}
-      {(showsPiano || mode !== 'view') && !isTextOpen && (
+      {((showsPiano && !reading) || mode !== 'view') && !isTextOpen && (
         <div className="under-score">
           {showsPiano && <EntryPiano />}
           {mode !== 'view' && <UnderBar run={run} />}
         </div>
+      )}
+      {props.list && mode === 'view' && (
+        <ListBar title={title} list={props.list} onOpen={openNeighbour} />
       )}
       {typedLine && (
         <TypedLine
@@ -423,7 +521,12 @@ export function EditorScreen(props: {
         <>
           <MorePanel run={run} />
           <CommandMenu place="measure" title="Measure" run={run} />
-          <CommandMenu place="marks" title="Marks" run={run} />
+          <CommandMenu
+            place="marks"
+            title="Marks"
+            run={run}
+            help={<HelpAt topic="marks" />}
+          />
           <CommandMenu place="octaves" title="Octave lines" run={run} />
           <CommandMenu place="rests" title="Rests" run={run} />
         </>
@@ -431,6 +534,11 @@ export function EditorScreen(props: {
       <Help run={run} Entries={HelpEntries} />
       <PlayIn />
       <ThisScore run={run} isLinked={props.linked !== undefined} />
+      <PartAsScore
+        asked={partAsScore.asked}
+        standsUnder="this-score"
+        onMade={openStored}
+      />
       <Options standsUnder="this-score" />
       {palette && (
         <Palette
@@ -440,6 +548,7 @@ export function EditorScreen(props: {
             instrument,
             chordKeys: settings.chordKeys,
             arrows: settings.arrows,
+            isReading: reading,
           }}
           onRun={run}
           onClose={() => setPalette(undefined)}

@@ -18,6 +18,8 @@ declare global {
       // How many outputs the page has opened, and has open now.
       opened: number
       open: number
+      // How many times one has been asked to run.
+      asked: number
       // Breaks the page's output, or the first one where it has none yet.
       breakAs: (breakage: Breakage) => void
       // Gives the sound back after an interruption.
@@ -79,6 +81,7 @@ export function breakableSound(): void {
     }
 
     override resume(): Promise<void> {
+      window.sound.asked += 1
       if (!this.breakage) return super.resume()
       return this.breakage === 'still'
         ? Promise.resolve()
@@ -96,6 +99,7 @@ export function breakableSound(): void {
   window.sound = {
     opened: 0,
     open: 0,
+    asked: 0,
     breakAs(breakage) {
       if (current) current.breakAs(breakage)
       else shared = breakage

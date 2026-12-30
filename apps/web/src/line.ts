@@ -33,7 +33,17 @@ const SAID = COMMANDS.filter(
     command.said !== undefined,
 )
 
-const TAKES = `Type ${KINDS.join(', ')}, or a mark.`
+// What the line names when it is asked what it takes. A mark that is typed
+// with a value, as grace notes are with their letters, is one of the marks.
+const NAMED = [
+  ...new Set(
+    TYPED.filter(({ kind }) => kind !== 'marks').map(({ typed }) =>
+      kindOf(typed),
+    ),
+  ),
+]
+
+const TAKES = `Type ${NAMED.join(', ')}, or a mark.`
 
 // What follows a kind's word in each typed name of that kind: 'G', '3/4'.
 function valuesOf(kind: string): string[] {

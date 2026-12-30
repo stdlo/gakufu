@@ -6,6 +6,8 @@ import {
 } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import {
+  listScores,
+  loadList,
   loadReport,
   loadScore,
   saveReport,
@@ -14,6 +16,9 @@ import {
 } from './db.ts'
 import { Library } from './Library.tsx'
 import { loadEditing } from './lazy.ts'
+import type { ReadIn } from './ListBar.tsx'
+import { ListPage } from './ListPage.tsx'
+import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
 import { openLink } from './sharing.ts'
 
@@ -21,20 +26,41 @@ type Editing = Awaited<ReturnType<typeof loadEditing>>
 
 const IN_LIBRARY = '#/score/'
 
-// The address's fragment, when it names a score of the library or holds one
-// itself.
+// The address's fragment, when it names a score of the library, alone or
+// read in a list, or holds one itself.
 function scoreAddress(): string | undefined {
   const { hash } = location
-  return hash.startsWith(IN_LIBRARY) || isScoreLink(hash) ? hash : undefined
+  const isOfLibrary =
+    hash.startsWith(IN_LIBRARY) || listedAt(hash)?.score !== undefined
+  return isOfLibrary || isScoreLink(hash) ? hash : undefined
+}
+
+// The list whose own page the address's fragment names.
+function listPage(): string | undefined {
+  const listed = listedAt(location.hash)
+  return listed?.score === undefined ? listed?.list : undefined
 }
 
 // A score that is open, and for one from a link what the library has that
-// is like it. A score of the library that was imported has the import's report.
+// is like it. A score of the library that was imported has the import's
+// report, and one read in a list has the list.
 type Open = {
   address: string
   id: string
   report?: KeptReport
   linked?: { alreadyThere: Named | undefined }
+  list?: ReadIn
+}
+
+// The list a score is read in and the score's place there, or nothing when
+// the list is gone or no longer has the score.
+async function readIn(
+  list: string,
+  score: string,
+): Promise<ReadIn | undefined> {
+  const [stored, library] = await Promise.all([loadList(list), listScores()])
+  const place = stored && placeOf(scoresOf(stored, library), score)
+  return place && { id: list, name: stored.name, place }
 }
 
 // Keeps what an import left out or changed with the score it made.
@@ -47,6 +73,7 @@ async function keepReport(id: string, report: ImportReport): Promise<void> {
 
 export function App() {
   const [address, setAddress] = useState(scoreAddress)
+  const [list, setList] = useState(listPage)
   // The score that is open, and the screen that shows it.
   const [opened, setOpened] = useState<
     Open & { Screen: Editing['EditorScreen'] }
@@ -63,7 +90,10 @@ export function App() {
   }>()
 
   useEffect(() => {
-    const onHash = () => setAddress(scoreAddress())
+    const onHash = () => {
+      setAddress(scoreAddress())
+      setList(listPage())
+    }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -113,13 +143,16 @@ export function App() {
       setOpened({ ...open, Screen: editing.EditorScreen })
     }
 
-    async function openFromLibrary(from: string) {
-      const id = decodeURIComponent(from.slice(IN_LIBRARY.length))
+    const refuseUnread = () =>
+      refuse('The score couldn’t be read from storage. Reload the page.')
+
+    // A score read in a list opens for reading, and one alone for viewing.
+    async function openFromLibrary(from: string, id: string, list?: ReadIn) {
       const read = await Promise.all([loadScore(id), loadReport(id)]).catch(
         () => 'unread' as const,
       )
       if (read === 'unread') {
-        refuse('The score couldn’t be read from storage. Reload the page.')
+        refuseUnread()
         return
       }
       const [stored, report] = read
@@ -129,9 +162,19 @@ export function App() {
       }
       await show(
         stored.title,
-        (editing) => editing.edit(stored, closing.signal),
-        { address: from, id, ...(report && { report }) },
+        (editing) => editing.edit(stored, list !== undefined, closing.signal),
+        { address: from, id, ...(report && { report }), ...(list && { list }) },
       )
+    }
+
+    // A list that no longer has the score, as when it was deleted, shows
+    // its own page, and one that is gone the library.
+    async function openFromList(from: string, list: string, score: string) {
+      const found = await readIn(list, score).catch(() => 'unread' as const)
+      if (closing.signal.aborted) return
+      if (found === 'unread') refuseUnread()
+      else if (found) await openFromLibrary(from, score, found)
+      else location.replace(listAddress(list))
     }
 
     // A score from a link has no pages, and nothing of it is saved.
@@ -154,8 +197,14 @@ export function App() {
       )
     }
 
+    const listed = listedAt(address)
     if (isScoreLink(address)) void openFromLink(address)
-    else void openFromLibrary(address)
+    else if (listed?.score)
+      void openFromList(address, listed.list, listed.score)
+    else {
+      const id = decodeURIComponent(address.slice(IN_LIBRARY.length))
+      void openFromLibrary(address, id)
+    }
     return () => {
       closing.abort()
       setOpened(undefined)
@@ -170,6 +219,7 @@ export function App() {
     location.hash = `#/score/${encodeURIComponent(id)}`
   }
 
+  if (list) return <ListPage key={list} id={list} />
   if (!address) {
     return (
       <Library
@@ -188,6 +238,7 @@ export function App() {
   return (
     <opened.Screen
       linked={opened.linked}
+      list={opened.list}
       report={imported?.id === opened.id ? imported.report : undefined}
       keptReport={opened.report}
       onReportClosed={() => setImported(undefined)}

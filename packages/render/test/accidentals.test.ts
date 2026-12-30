@@ -31,7 +31,7 @@ function score(measures: Written[][], fifths = 0): Score {
 
 function shown(of: Score, measure: number) {
   const key = of.measures[measure]?.key ?? { fifths: 0, mode: 'major' }
-  return accidentalsOf(of, { part: 0, staff: 0 }, measure, key).flat(2)
+  return accidentalsOf(of, { part: 0, staff: 0 }, measure, key).notes.flat(2)
 }
 
 test('an accidental lasts its measure on its own line only', () => {

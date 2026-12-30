@@ -76,3 +76,18 @@ export async function laidOut(page: Page): Promise<void> {
     } while (window.idleTurns.size > 0)
   })
 }
+
+// What each line of the open score shows, as it is in the page. VexFlow
+// numbers what it draws as it goes, so those numbers are left out.
+export function drawings(page: Page): Promise<string[]> {
+  return page
+    .locator('.systems .system')
+    .evaluateAll((systems) =>
+      systems.map((system) =>
+        (system.querySelector('svg')?.outerHTML ?? '').replace(
+          / id="[^"]*"/g,
+          '',
+        ),
+      ),
+    )
+}

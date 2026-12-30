@@ -45,6 +45,40 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+const TRILL_ENDING = [
+  change('parts.0.staves.0.measures.17.voices.0.events.1.grace', {
+    file: undefined,
+    musicXml: {
+      pitches: [
+        { step: 'A', alter: 1, octave: 4 },
+        { step: 'B', alter: 0, octave: 4 },
+      ],
+    },
+  }),
+]
+
+// "poco cresc." stands during a dotted quarter, and goes to the note after
+// it. MuseScore counts its place in the MusicXML back from the measure's
+// end, which lands it on the second eighth.
+const POCO_CRESC = [
+  change('parts.0.staves.0.measures.3.voices.0.events.1.words', {
+    file: undefined,
+    musicXml: 'poco cresc.',
+  }),
+  change('parts.0.staves.0.measures.3.voices.0.events.1.wordsBelow', {
+    file: undefined,
+    musicXml: true,
+  }),
+  change('parts.0.staves.0.measures.3.voices.0.events.5.words', {
+    file: 'poco cresc.',
+    musicXml: undefined,
+  }),
+  change('parts.0.staves.0.measures.3.voices.0.events.5.wordsBelow', {
+    file: true,
+    musicXml: undefined,
+  }),
+]
+
 // Where the two are not the same, and why, by a file's name, or by its
 // folder and name where only one folder's file differs. What the MuseScore
 // file gives is right in each but the last.
@@ -59,6 +93,30 @@ const KNOWN: Record<string, Difference[]> = {
     change('parts.0.staves.0.measures.5.voices.0.events.3.chordSymbol', {
       file: 'C7sus4',
       musicXml: 'Csus4add7',
+    }),
+  ],
+  // Two small notes end a trill, after its note. MuseScore keeps them with
+  // that note, where the model has no place for them and the report says
+  // so. In the MusicXML nothing says they follow it, so they are read as
+  // leading to the next note.
+  'version-3/puget-adieu-cousine': TRILL_ENDING,
+  'version-4/puget-adieu-cousine': TRILL_ENDING,
+  // A trilled note has a natural in brackets before it. MuseScore 4 writes
+  // the same sign over the trill in the MusicXML of a version 3 file, which
+  // has none there.
+  'version-3/kralik-einleitung': [
+    change('parts.0.staves.1.measures.113.voices.0.events.0.ornament.alter', {
+      file: undefined,
+      musicXml: 0,
+    }),
+  ],
+  // An fp stands a little after the start of a whole note, where no note
+  // starts and the report says it has none. The MusicXML gives it an
+  // offset far past the measure's start, which lands it on that note.
+  'version-4/21d-Chords-SchubertStabatMater': [
+    change('parts.0.staves.0.measures.0.voices.0.events.0.dynamic', {
+      file: undefined,
+      musicXml: 'fp',
     }),
   ],
   // The name of an Italian sixth chord is left out of the MusicXML.
@@ -90,7 +148,17 @@ const KNOWN: Record<string, Difference[]> = {
     change('measures.5.fine', { file: true, musicXml: undefined }),
   ],
   'version-4/quilter-prelude': [
+    ...POCO_CRESC,
     change('measures.9.fine', { file: true, musicXml: undefined }),
+  ],
+  'version-3/quilter-prelude': POCO_CRESC,
+  // MuseScore ends each run of a text in several styles with a line break in
+  // the MusicXML, which reads as a space the text does not have.
+  'downloaded/puget-adieu-cousine': [
+    change('parts.0.staves.0.measures.32.voices.0.events.0.words', {
+      file: '1er Couplet Verse 1',
+      musicXml: '1 er Couplet Verse 1',
+    }),
   ],
   // This dynamic stands between two notes at the end of a measure, where the
   // model has no place for it, and the report says so. MuseScore rounds its

@@ -25,7 +25,9 @@ const RIGHT_HAND: MarkPlace = {
 }
 
 function texts(event: Event, side: 'above' | 'below', place = RIGHT_HAND) {
-  return marksOn(event, side, place).map(({ kind, text }) => text || kind)
+  return marksOn(event, side, place).map((mark) =>
+    'text' in mark ? mark.text : mark.kind,
+  )
 }
 
 test("a chord's numbers go from the note outward so they read lowest at the bottom, with a fermata outside them", () => {
@@ -43,6 +45,30 @@ test("a chord's numbers go from the note outward so they read lowest at the bott
   const leftHand = { ...RIGHT_HAND, staff: 1 }
   assert.deepEqual(texts(chord, 'below', leftHand), ['5', '3', '1'])
   assert.deepEqual(texts(chord, 'above', leftHand), ['fermata'])
+})
+
+test('an ornament is over its note on either staff, outside the fingers, with its accidental over it and a fermata outside both', () => {
+  const trilled: Event = {
+    duration: QUARTER,
+    notes: [note('C', 4, { finger: 1 })],
+    ornament: { kind: 'trill', alter: -1 },
+    fermata: true,
+  }
+  assert.deepEqual(marksOn(trilled, 'above', RIGHT_HAND), [
+    { kind: 'finger', text: '1' },
+    { kind: 'ornament', ornament: 'trill' },
+    { kind: 'ornamentSign', alter: -1 },
+    { kind: 'fermata' },
+  ])
+  const leftHand = { ...RIGHT_HAND, staff: 1 }
+  assert.deepEqual(marksOn(trilled, 'above', leftHand), [
+    { kind: 'ornament', ornament: 'trill' },
+    { kind: 'ornamentSign', alter: -1 },
+    { kind: 'fermata' },
+  ])
+  assert.deepEqual(marksOn(trilled, 'below', leftHand), [
+    { kind: 'finger', text: '1' },
+  ])
 })
 
 test('a number given a side, and the marks of a second voice, stand on that side', () => {

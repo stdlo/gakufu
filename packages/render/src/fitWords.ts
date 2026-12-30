@@ -17,8 +17,9 @@ import { staffSlots } from './staff.ts'
 export const ROW_LENGTHS = [15, 12, 9, 1]
 
 // Whether something is drawn at a rest besides the one centred rest.
-function isMarked({ chordSymbol, dynamic, lyrics, fermata }: Event): boolean {
-  return Boolean(chordSymbol || dynamic || lyrics || fermata)
+function isMarked(event: Event): boolean {
+  const { chordSymbol, words, dynamic, lyrics, fermata } = event
+  return Boolean(chordSymbol || words || dynamic || lyrics || fermata)
 }
 
 // The words of a voice of rests, together under the chord name they are sung

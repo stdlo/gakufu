@@ -389,6 +389,25 @@ test('halving cuts a plain note to half with a rest after it, which holding undo
   assert.deepEqual(halved, score)
 })
 
+test('a glissando and a tremolo to a note that a rest now comes before go when a note is halved, and are counted', () => {
+  const score = upperStaff(
+    [
+      [
+        { ...event('C5', 'half'), tremoloToNext: 2 },
+        { ...event('E5', 'half'), glissando: 'wavy' },
+      ],
+    ],
+    [[event('G5', 'whole')]],
+  )
+  const { score: halved, removed } = halveNotes(score, at(UPPER, 0, 1))
+  assert.deepEqual(staffMeasureAt(halved, UPPER).voices[0]?.events, [
+    event('C5', 'half'),
+    event('E5', 'quarter'),
+    event('', 'quarter'),
+  ])
+  assert.deepEqual(removed, { tremolo: 1, glissando: 1 })
+})
+
 test('halving leaves a dotted note and a note tied to the next as they are', () => {
   const dotted: Event = {
     ...event('C4', 'half'),

@@ -335,6 +335,12 @@ export class Column {
     }
   }
 
+  // Whether the score goes on after the lines laid out so far.
+  private goesOn(): boolean {
+    const last = this.systems.at(-1)
+    return (last ? endOf(last) : 0) < (this.measures?.count ?? 0)
+  }
+
   // The first system that is still to be checked, as its place among the
   // systems; how many systems there are, when they are checked and the
   // score goes on after them; or undefined when the whole score is laid
@@ -342,10 +348,7 @@ export class Column {
   private unfinished(): number | undefined {
     const index = this.systems.findIndex(({ isChecked }) => !isChecked)
     if (index >= 0) return index
-    const last = this.systems.at(-1)
-    const laidOut = last ? endOf(last) : 0
-    const total = this.measures?.count ?? 0
-    return laidOut < total ? this.systems.length : undefined
+    return this.goesOn() ? this.systems.length : undefined
   }
 
   // Lays out some of what is left when the page next has nothing to do,
@@ -456,6 +459,67 @@ export class Column {
     }
     if (system && this.draw(system)) this.tellPlaced()
     return system
+  }
+
+  // The lines laid out so far, each from its top to its bottom down the
+  // column, in CSS pixels, with its first measure. They are told from the
+  // systems' heights, so nothing is read from the page.
+  lines(): { top: number; bottom: number; first: number }[] {
+    let bottom = 0
+    return this.systems.map((system) => {
+      const top = bottom
+      bottom += system.height
+      return { top, bottom, first: startOf(system) }
+    })
+  }
+
+  // Lays out what is not laid out yet of the lines on the screen, of those
+  // within a screen of it either way, and of one past them, unless the score
+  // ends before: where a turn of the page goes is read from their heights.
+  // The first line that is whole on the screen stays where it is.
+  layOutAroundScreen(): void {
+    for (;;) {
+      const { top, bottom } = this.page.screen()
+      const reach = bottom - top
+      const lines = this.lines()
+      const index = this.systems.findIndex(({ isChecked }, at) => {
+        const line = lines[at]
+        return (
+          !isChecked &&
+          line !== undefined &&
+          line.bottom > top - reach &&
+          line.top <= bottom + reach
+        )
+      })
+      if (index >= 0) {
+        this.check(index, () => true)
+        continue
+      }
+      const end = lines.at(-1)?.bottom ?? 0
+      if (end > bottom + reach || !this.goesOn()) return
+      this.check(this.systems.length, () => true)
+    }
+  }
+
+  // Draws the lines between two heights down the column that are not drawn
+  // yet, laying out those that are not laid out, so a page turned to at once
+  // is not blank until the observer has seen it. Laying a line out moves
+  // only those under it.
+  drawBetween(top: number, bottom: number): void {
+    let drew = false
+    let y = 0
+    for (let index = 0; y < bottom; index += 1) {
+      const laidOut = this.systems[index]
+      const isWanted = laidOut
+        ? !laidOut.isChecked && y + laidOut.height > top
+        : this.goesOn()
+      if (isWanted) this.check(index, () => true)
+      const system = this.systems[index]
+      if (!system) break
+      y += system.height
+      if (y > top && this.draw(system)) drew = true
+    }
+    if (drew) this.tellPlaced()
   }
 
   destroy(): void {

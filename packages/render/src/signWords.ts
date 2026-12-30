@@ -25,6 +25,7 @@ export function endWords(meta: MeasureMeta): string {
 
 export function hasSigns(meta: MeasureMeta): boolean {
   return (
+    meta.rehearsal !== undefined ||
     meta.segno === true ||
     meta.coda === true ||
     endWords(meta) !== '' ||

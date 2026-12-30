@@ -16,6 +16,10 @@ export type { Look }
 // A rectangle in the view's own coordinates, from its top left corner.
 export type Box = { left: number; top: number; width: number; height: number }
 
+// A line of the score, from its top to its bottom in the view's own
+// coordinates, and its first measure.
+export type Line = { top: number; bottom: number; first: number }
+
 // Where a pointer is on the score.
 export type Hit = MeasureRef & {
   // For each voice of the staff, its event nearest the pointer and how
@@ -69,6 +73,35 @@ export class ScoreView {
   // Lays the whole score out and draws every system, for printing.
   drawAll(): void {
     this.column.drawAll()
+  }
+
+  // The lines of the score laid out so far, each from its top to its bottom
+  // in the view's coordinates, with its first measure.
+  lines(): Line[] {
+    return this.column.lines()
+  }
+
+  // Lays out the lines on the screen and within a screen of it either way,
+  // where they are not, so that where a turn of the page goes can be read
+  // from `lines`. Past those there is one more line, unless the score ends.
+  layOutAroundScreen(): void {
+    this.column.layOutAroundScreen()
+  }
+
+  // The line a measure is on, laid out now where it was not.
+  lineWith(measure: number): Line | undefined {
+    const system = this.column.drawnWith(measure, false)
+    return (
+      system &&
+      this.lines().find(({ first }) => first === system.plan.line.first)
+    )
+  }
+
+  // Draws the lines between two heights of the view that are not drawn yet,
+  // so that a page turned to at once is not blank until the observer has
+  // seen it.
+  drawBetween(top: number, bottom: number): void {
+    this.column.drawBetween(top, bottom)
   }
 
   // The drawn staff of a measure. Its system is laid out and drawn for it

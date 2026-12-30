@@ -7,23 +7,26 @@ import { loadFonts } from '@gakufu/render'
 import { autosave } from './autosave.ts'
 import type { Stored } from './db.ts'
 import { openScore } from './editor.ts'
+import { setReading } from './modes.ts'
 import { closePlayback } from './playback.ts'
 import { closeSource, openSource } from './source.ts'
 import { openEditor, setEditor, setUnkeptEditor } from './store.ts'
 
 export { EditorScreen } from './EditorScreen.tsx'
 
-// Makes a stored score the open one, saved as it changes, until `closing`
-// is aborted. That may be before it has opened, and then it never does.
+// Makes a stored score the open one, to be read as from a stand or viewed
+// with the bars, and saved as it changes, until `closing` is aborted. That
+// may be before it has opened, and then it never does.
 export async function edit(
   stored: Stored,
+  isRead: boolean,
   closing: AbortSignal,
 ): Promise<void> {
   // Notation is measured with the music font, so nothing draws before it.
   await loadFonts()
   await openSource(stored.id)
   if (closing.aborted) return
-  openEditor(openScore(stored.score))
+  openEditor(setReading(openScore(stored.score), isRead))
   const stopSaving = autosave()
   closing.addEventListener('abort', () => {
     closePlayback()

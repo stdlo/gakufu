@@ -1,22 +1,32 @@
 // Marks put on events that are already in the score, and taken off: ties,
-// articulations, fingers, fermatas, dynamics, chord symbols, and lyrics.
+// articulations, fingers, grace notes, ornaments, arpeggios, tremolos,
+// glissandos, breath marks, fermatas, dynamics, chord symbols, and lyrics.
 
 import type { Draft } from 'immer'
+import { glissandoEnd, isTremoloPair } from './betweenNotes.ts'
 import { editEvents } from './edit.ts'
 import { lyricsWithin } from './file.ts'
+import { LONGEST_TEXT } from './fileValues.ts'
 import {
   eventAt,
   fingersOf,
+  voiceAt,
   partAt,
+  type Arpeggio,
   type Articulation,
+  type Break,
   type Dynamic,
   type Event,
   type EventRef,
   type Finger,
+  type Glissando,
+  type GraceNotes,
+  type Ornament,
   type Note,
   type PluckingFinger,
   type Score,
   type Side,
+  type TremoloStrokes,
 } from './model.ts'
 import { previousEvent, touchingEvent } from './navigate.ts'
 import { midiNumber } from './pitch.ts'
@@ -151,6 +161,98 @@ export function setPluck(
   })
 }
 
+// Puts small notes before a note or a chord, or with none takes them off.
+export function setGraceNotes(
+  score: Score,
+  ref: EventRef,
+  grace: GraceNotes | undefined,
+): Score {
+  if (grace && eventAt(score, ref).notes.length === 0) {
+    throw new RangeError('A rest has no grace notes')
+  }
+  return editEvents(score, [ref], (event) => {
+    if (grace) event.grace = grace
+    else delete event.grace
+  })
+}
+
+// Puts an ornament on every one of these events that has a note, in place
+// of the one it has, or with none takes theirs off.
+export function setOrnament(
+  score: Score,
+  refs: EventRef[],
+  ornament: Ornament | undefined,
+): Score {
+  return editEvents(score, refs, (event) => {
+    if (ornament && event.notes.length > 0) event.ornament = ornament
+    else delete event.ornament
+  })
+}
+
+// Puts an arpeggio sign on every one of these events that has a note, or
+// with none takes theirs off.
+export function setArpeggio(
+  score: Score,
+  refs: EventRef[],
+  arpeggio: Arpeggio | undefined,
+): Score {
+  return editEvents(score, refs, (event) => {
+    if (arpeggio && event.notes.length > 0) event.arpeggio = arpeggio
+    else delete event.arpeggio
+  })
+}
+
+// Puts a tremolo's strokes on the stem of every one of these events that
+// has a note, in place of any tremolo it has, or with none takes theirs
+// off.
+export function setTremolo(
+  score: Score,
+  refs: EventRef[],
+  strokes: TremoloStrokes | undefined,
+): Score {
+  return editEvents(score, refs, (event) => {
+    delete event.tremoloToNext
+    if (strokes && event.notes.length > 0) event.tremolo = strokes
+    else delete event.tremolo
+  })
+}
+
+// Puts a tremolo between an event and the next of its measure, in place of
+// any tremolo the two have, or with no strokes takes it off.
+export function setTremoloToNext(
+  score: Score,
+  ref: EventRef,
+  strokes: TremoloStrokes | undefined,
+): Score {
+  const next = { ...ref, event: ref.event + 1 }
+  const { events } = voiceAt(score, ref)
+  const first = events[ref.event]
+  if (strokes && !(first && isTremoloPair(first, events[next.event]))) {
+    throw new RangeError('A tremolo goes between two notes of one length')
+  }
+  return editEvents(score, strokes ? [ref, next] : [ref], (event, at) => {
+    delete event.tremolo
+    if (strokes && at.event === ref.event) event.tremoloToNext = strokes
+    else delete event.tremoloToNext
+  })
+}
+
+// Draws a glissando from an event to the note after it, or with none
+// takes it off.
+export function setGlissando(
+  score: Score,
+  ref: EventRef,
+  glissando: Glissando | undefined,
+): Score {
+  if (glissando && !glissandoEnd(score, ref)) {
+    throw new RangeError('A glissando leads to the next note')
+  }
+  return editEvents(score, [ref], (event) => {
+    if (glissando && event.notes.length > 0) event.glissando = glissando
+    else delete event.glissando
+  })
+}
+
 // Puts a fermata on every one of these events, notes and rests alike, or
 // takes it off when they all have one.
 export function toggleFermata(score: Score, refs: EventRef[]): Score {
@@ -162,6 +264,19 @@ export function toggleFermata(score: Score, refs: EventRef[]): Score {
     } else {
       event.fermata = true
     }
+  })
+}
+
+// Puts a breath mark or a caesura after every one of these events that has
+// a note, or with none takes theirs off.
+export function setBreak(
+  score: Score,
+  refs: EventRef[],
+  breakAfter: Break | undefined,
+): Score {
+  return editEvents(score, refs, (event) => {
+    if (breakAfter && event.notes.length > 0) event.breakAfter = breakAfter
+    else delete event.breakAfter
   })
 }
 
@@ -185,6 +300,27 @@ export function setChordSymbol(
   return editEvents(score, [ref], (event) => {
     if (text.trim()) event.chordSymbol = text.trim()
     else delete event.chordSymbol
+  })
+}
+
+// Writes words at an event, over the staff or under it; empty text removes
+// them.
+export function setWords(
+  score: Score,
+  ref: EventRef,
+  text: string,
+  side: Side = 'above',
+): Score {
+  const words = text.trim().replaceAll(/\s+/g, ' ')
+  if (words.length > LONGEST_TEXT.words) {
+    throw new RangeError('Words at a note are one short line')
+  }
+  return editEvents(score, [ref], (event) => {
+    delete event.words
+    delete event.wordsBelow
+    if (words === '') return
+    event.words = words
+    if (side === 'below') event.wordsBelow = true
   })
 }
 

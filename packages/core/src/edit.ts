@@ -28,6 +28,7 @@ import {
   transposePitch,
   type Interval,
 } from './pitch.ts'
+import { signedNeighbor } from './playedOrnament.ts'
 import { repairEvents } from './repair.ts'
 import { moveUnchecked } from './take/unsure.ts'
 import { durationTicks, eventStarts } from './ticks.ts'
@@ -197,7 +198,8 @@ export function alterNotes(score: Score, refs: EventRef[], by: number): Score {
   })
 }
 
-// Moves notes by an interval, keeping its spelling. Chord symbols on the
+// Moves notes by an interval, keeping its spelling. The small notes before
+// them, the accidentals over their ornaments, and the chord symbols on the
 // events move too.
 export function transposeEvents(
   score: Score,
@@ -214,9 +216,21 @@ function transposeEvent(
   interval: Interval,
   instrument: Instrument,
 ): void {
+  // The accidental over an ornament is for the note beside the top one, and
+  // changes as that note does.
+  const top = event.notes.at(-1)
+  const signed = event.ornament && top && signedNeighbor(event.ornament, top)
+  if (event.ornament && signed) {
+    event.ornament.alter = transposePitch(signed, interval).alter
+  }
   event.notes = event.notes.map((note) =>
     repitched(note, transposePitch(note, interval), instrument),
   )
+  if (event.grace) {
+    event.grace.pitches = event.grace.pitches.map((pitch) =>
+      transposePitch(pitch, interval),
+    )
+  }
   if (event.chordSymbol) {
     event.chordSymbol = transposeChordSymbol(event.chordSymbol, interval)
   }

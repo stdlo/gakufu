@@ -3,8 +3,11 @@
 
 // Version 2 added the clef changes inside a measure and the octave lines of a
 // staff. Version 3 added how long a syllable is held: before it, one was held
-// along the notes a slur or tie joined to its own.
-export const SCHEMA_VERSION = 3
+// along the notes a slur or tie joined to its own. Version 4 added grace
+// notes, ornaments, arpeggios, tremolos, glissandos, breath marks, and
+// caesuras, the dynamics past pp and ff, words at a note, and rehearsal
+// marks.
+export const SCHEMA_VERSION = 4
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 export type Alter = -2 | -1 | 0 | 1 | 2
@@ -57,19 +60,100 @@ export type Note = Pitch & {
   pluckSide?: Side
 }
 
-export type Articulation = 'staccato' | 'accent' | 'tenuto' | 'marcato'
+export type Articulation =
+  | 'staccato'
+  | 'accent'
+  | 'tenuto'
+  | 'marcato'
+  | 'staccatissimo'
 export const ARTICULATIONS: readonly Articulation[] = [
   'staccato',
   'accent',
   'tenuto',
   'marcato',
+  'staccatissimo',
 ]
-export type Dynamic = 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff'
-export const DYNAMICS: readonly Dynamic[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
+// From `ppp` to `fff` a dynamic sets how loud the music is from its note
+// on. `fp` strikes its note forte and is piano after it, and `sf`, `sfz`,
+// `fz`, and `rfz` strike their note hard and leave the music as loud as it
+// was.
+export const DYNAMICS = [
+  'ppp',
+  'pp',
+  'p',
+  'mp',
+  'mf',
+  'f',
+  'ff',
+  'fff',
+  'fp',
+  'sf',
+  'sfz',
+  'fz',
+  'rfz',
+] as const
+export type Dynamic = (typeof DYNAMICS)[number]
+
+// What stops the sound after a note: a breath mark, the comma over the
+// staff, or a caesura, the two strokes through its top line.
+export const BREAKS = ['breath', 'caesura'] as const
+export type Break = (typeof BREAKS)[number]
 
 // A hairpin opens for a crescendo and closes for a diminuendo.
 export type Hairpin = 'crescendo' | 'diminuendo'
 export const HAIRPINS: readonly Hairpin[] = ['crescendo', 'diminuendo']
+
+// The small notes played before a note or a chord, each of one pitch, in
+// the order they are played.
+export type GraceNotes = {
+  pitches: Pitch[]
+  // With a stroke through the stem they are an acciaccatura, played before
+  // the beat. Without it they are an appoggiatura, played on the beat in
+  // time taken from the note.
+  slashed?: boolean
+  // A slur leads from the first of them to the note.
+  slurred?: boolean
+}
+
+// How many small notes one note can have before it.
+export const MOST_GRACE_NOTES = 8
+
+// A sign over a note for a figure played around it. A mordent goes to the
+// note below and back, and has the stroke through its sign; an inverted
+// mordent goes to the note above. A turn starts on the note above and an
+// inverted turn on the note below.
+export const ORNAMENTS = [
+  'trill',
+  'mordent',
+  'invertedMordent',
+  'turn',
+  'invertedTurn',
+] as const
+export type OrnamentKind = (typeof ORNAMENTS)[number]
+
+export type Ornament = {
+  kind: OrnamentKind
+  // The accidental printed over the sign. It is for the note the figure
+  // goes to that is not the written one: the note below for a mordent, and
+  // the note above for every other. Without it that note is as the key has
+  // it.
+  alter?: Alter
+  // A trill's wavy line, drawn for as long as its note lasts.
+  line?: boolean
+}
+
+// A chord's notes struck one after another: from the lowest up under the
+// plain sign, and from the highest down under the sign with an arrow down.
+export const ARPEGGIOS = ['up', 'down'] as const
+export type Arpeggio = (typeof ARPEGGIOS)[number]
+
+// How many strokes a tremolo has. Each halves the notes it is played in:
+// one stroke on a quarter note is eighths, and three are thirty-seconds.
+export const TREMOLO_STROKES = [1, 2, 3] as const
+export type TremoloStrokes = (typeof TREMOLO_STROKES)[number]
+
+export const GLISSANDOS = ['straight', 'wavy'] as const
+export type Glissando = (typeof GLISSANDOS)[number]
 
 export type Lyric = {
   verse: number
@@ -93,9 +177,32 @@ export type Event = {
   articulations?: Articulation[]
   dynamic?: Dynamic
   chordSymbol?: string
+  // Words written at the note or rest that say how to play from there
+  // ("dolce", "pizz."): over the staff and upright, or under it and in
+  // italics, as expression is written. They change nothing that is played.
+  words?: string
+  wordsBelow?: boolean
   lyrics?: Lyric[]
   slurStart?: boolean
   slurEnd?: boolean
+  // Only a note or a chord has small notes before it.
+  grace?: GraceNotes
+  // Only a note or a chord has an ornament, played on its top note.
+  ornament?: Ornament
+  // Only a note or a chord has the marks from here to the glissando.
+  arpeggio?: Arpeggio
+  // Strokes through the stem: the note is struck again and again.
+  tremolo?: TremoloStrokes
+  // Strokes between this event and the next of its voice in the measure,
+  // which are played in turn. The two are notes of one length, a half, a
+  // quarter, or an eighth, and each is drawn as a note of twice that, as
+  // print writes the two with the length of both.
+  tremoloToNext?: TremoloStrokes
+  // A line from the top note to the top note of the event that follows in
+  // its voice, played through the half steps between them.
+  glissando?: Glissando
+  // Only a note or a chord has a breath mark or a caesura after it.
+  breakAfter?: Break
   // A hold: the note or rest lasts as long as the player likes.
   fermata?: boolean
   // The side it is printed on when that is not its voice's own.
@@ -261,6 +368,9 @@ export type MeasureMeta = {
   // names a tempo ("Allegro"), with or without the number in `tempo`, or
   // one that changes it ("rit.", "accel.", "a tempo").
   tempoWords?: string
+  // A rehearsal mark over the measure's start: a letter, a number, or a
+  // short name that players find their place by.
+  rehearsal?: string
   // The signs a jump goes to, over the measure's start: the segno, and the
   // coda sign where the coda begins.
   segno?: boolean

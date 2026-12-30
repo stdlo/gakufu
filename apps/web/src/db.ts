@@ -1,5 +1,6 @@
 // The library: every score, kept in the browser's IndexedDB with a list of
-// them all, and for a score recognized from pages, those pages.
+// them all, for a score recognized from pages, those pages, and the lists
+// the user puts scores in.
 
 import {
   fromOlderVersion,
@@ -11,6 +12,7 @@ import {
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import { askToKeep } from './keeping.ts'
+import { withoutScore, type ScoreList } from './lists.ts'
 import { withUnsureOfPages } from './pages.ts'
 
 export type Stored = {
@@ -72,8 +74,12 @@ type StoredPage = { type: string; bytes: ArrayBuffer }
 // A library from before pages were stored as bytes has them as Blobs.
 type StoredSource = Omit<Source, 'pages'> & { pages: (StoredPage | Blob)[] }
 
+// What is kept under a score's id: the score, what the library shows of it,
+// its pages, and its import's report.
 const STORES = ['scores', 'listed', 'sources', 'reports'] as const
-type StoreName = (typeof STORES)[number]
+// The lists the user makes, each under an id of its own.
+const LISTS = 'lists'
+type StoreName = (typeof STORES)[number] | typeof LISTS
 
 // Where, before the measures to check were marked in the score itself, the
 // recognized measures were kept that the user had passed as right.
@@ -144,14 +150,17 @@ function bringScoresUp(upgrade: IDBTransaction): void {
 // kept what an import left out and marked the measures to check in the
 // scores, and version 4 the scores with their held syllables. Test builds
 // had a version 3 and a version 4 of their own with the list of scores.
-// This one keeps all of that.
-const VERSION = 5
+// Version 5 kept all of that, version 6 the lists that scores are put in, and
+// version 7 the scores with grace notes and the other marks that came with
+// them. A new version of the score needs one of the library too, since its
+// scores are brought up to it only here.
+const VERSION = 7
 
 // Brings a library of any earlier version to this one and loses nothing of
 // it: the pages and the reports stay as they are stored.
 function upgrade(database: IDBDatabase, transaction: IDBTransaction): void {
   const names = database.objectStoreNames
-  for (const name of STORES) {
+  for (const name of [...STORES, LISTS]) {
     if (!names.contains(name)) {
       database.createObjectStore(name, { keyPath: 'id' })
     }
@@ -296,6 +305,32 @@ export async function saveScore(score: Score): Promise<void> {
   void askToKeep().catch(() => undefined)
 }
 
+// Stores a copy of a score of the user's own, with the pages and the import's
+// report that are kept beside the one it is of. All of it is written in one
+// transaction, so a copy that doesn't fit in the browser's storage leaves
+// nothing behind.
+export async function saveCopyOf(id: string, copy: Score): Promise<void> {
+  const database = await open()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(STORES, 'readwrite')
+    const stored = storedNow(copy)
+    transaction.objectStore('scores').put(stored)
+    transaction.objectStore('listed').put(listingOf(stored))
+    for (const name of ['sources', 'reports'] as const) {
+      const store = transaction.objectStore(name)
+      const read: IDBRequest<StoredSource | KeptReport | undefined> =
+        store.get(id)
+      read.onsuccess = () => {
+        if (read.result) store.put({ ...read.result, id: copy.id })
+      }
+    }
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(transaction.error)
+  })
+  // The score is stored whatever the browser answers.
+  void askToKeep().catch(() => undefined)
+}
+
 // What tells one score of the library from another.
 export type Named = Pick<Stored, 'id' | 'title' | 'deleted'>
 
@@ -417,22 +452,37 @@ export function restoreScore(id: string): Promise<boolean> {
 }
 
 // Clears the scores that were deleted too long ago to be put back, and all
-// that is kept with them.
+// that is kept with them: their pages, their reports, and their places in
+// the lists.
 export async function clearDeleted(): Promise<void> {
   const database = await open()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(STORES, 'readwrite')
+    const transaction = database.transaction([...STORES, LISTS], 'readwrite')
     // The list says when each was deleted, so no score is read for it.
     const read: IDBRequest<Listed[]> = transaction
       .objectStore('listed')
       .getAll()
     read.onsuccess = () => {
       const latest = Date.now() - DELETED_FOR
-      for (const { id, deleted } of read.result) {
-        if (deleted === undefined || deleted > latest) continue
+      const cleared = read.result
+        .filter(({ deleted }) => deleted !== undefined && deleted <= latest)
+        .map(({ id }) => id)
+      if (cleared.length === 0) return
+      for (const id of cleared) {
         for (const name of STORES) transaction.objectStore(name).delete(id)
       }
-      transaction.commit()
+      const lists = transaction.objectStore(LISTS)
+      const all: IDBRequest<ScoreList[]> = lists.getAll()
+      all.onsuccess = () => {
+        for (const list of all.result) {
+          const left = cleared.reduce(
+            (kept, id) => withoutScore(kept, id),
+            list,
+          )
+          if (left.scores.length < list.scores.length) lists.put(left)
+        }
+        transaction.commit()
+      }
     }
     transaction.oncomplete = () => resolve()
     transaction.onabort = () => reject(transaction.error)
@@ -482,9 +532,53 @@ export async function saveReport(report: KeptReport): Promise<void> {
   await run('reports', 'readwrite', (store) => store.put(report))
 }
 
-// An id for a new score. `crypto.randomUUID` needs HTTPS, and Gakufu is
-// also served over plain HTTP on a home network, so this is built from
-// random bytes instead.
+export function listLists(): Promise<ScoreList[]> {
+  return run<ScoreList[]>(LISTS, 'readonly', (store) => store.getAll())
+}
+
+export function loadList(id: string): Promise<ScoreList | undefined> {
+  return run<ScoreList | undefined>(LISTS, 'readonly', (store) => store.get(id))
+}
+
+// Stores a list, which makes the library worth keeping as a score does.
+export async function saveList(list: ScoreList): Promise<void> {
+  await run(LISTS, 'readwrite', (store) => store.put(list))
+  // The list is stored whatever the browser answers.
+  void askToKeep().catch(() => undefined)
+}
+
+// Changes a stored list in one transaction, so nothing another tab did to
+// it between the read and the write is lost. It resolves with the list as
+// it is then stored, or with nothing when the list is no longer there.
+export async function changeList(
+  id: string,
+  change: (list: ScoreList) => ScoreList,
+): Promise<ScoreList | undefined> {
+  const database = await open()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(LISTS, 'readwrite')
+    const store = transaction.objectStore(LISTS)
+    const read: IDBRequest<ScoreList | undefined> = store.get(id)
+    let changed: ScoreList | undefined
+    read.onsuccess = () => {
+      if (!read.result) return
+      changed = change(read.result)
+      store.put(changed)
+      transaction.commit()
+    }
+    transaction.oncomplete = () => resolve(changed)
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+
+// Deletes a list. Its scores stay in the library.
+export async function deleteList(id: string): Promise<void> {
+  await run(LISTS, 'readwrite', (store) => store.delete(id))
+}
+
+// An id for a new score or a new list. `crypto.randomUUID` needs HTTPS, and
+// Gakufu is also served over plain HTTP on a home network, so this is built
+// from random bytes instead.
 export function newId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(12))
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(

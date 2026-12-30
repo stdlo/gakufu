@@ -29,7 +29,7 @@ test('every apostrophe the app shows is a curly one', async () => {
 const LONGEST = { label: 28, notice: 64, explanation: 120 }
 
 // Where the app explains.
-const EXPLAINS = /\/(Help\.tsx|helpTopics\.ts)$/
+const EXPLAINS = /\/(Help\.tsx|helpTopicLines\.ts)$/
 
 function longerThan(shown: Shown[], most: (file: string) => number): string[] {
   return shown

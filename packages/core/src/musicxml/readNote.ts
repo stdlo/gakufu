@@ -1,6 +1,7 @@
 // Reads one `note` element into the measure being read.
 
 import type {
+  Break,
   Articulation,
   Duration,
   Event,
@@ -9,17 +10,27 @@ import type {
   Tuplet,
 } from '../model.ts'
 import { sortLowToHigh } from '../edit.ts'
-import { lyricsWithin, MOST_VERSES } from '../file.ts'
+import { lyricsWithin } from '../file.ts'
+import { MOST_VERSES } from '../fileValues.ts'
 import { isSameNote, midiNumber, transposePitch } from '../pitch.ts'
 import { durationTicks, isSupportedTuplet, splitSpan } from '../ticks.ts'
 import { checkMeasureLength } from './limits.ts'
 import { readDynamics } from './readDirection.ts'
+import {
+  graceOf,
+  keepGraceNote,
+  takeGrace,
+  voiceOf,
+  type WaitingGrace,
+} from './readGrace.ts'
 import {
   readFermata,
   readFingers,
   readNeckPosition,
   READ_WITH_THE_NOTE,
 } from './readPlaying.ts'
+import { readOrnaments } from './readOrnaments.ts'
+import { readArpeggio, readGlissando } from './readSpread.ts'
 import {
   moveTo,
   staffIndex,
@@ -49,26 +60,67 @@ const ARTICULATIONS: Record<string, Articulation[]> = {
   accent: ['accent'],
   tenuto: ['tenuto'],
   'strong-accent': ['marcato'],
+  staccatissimo: ['staccatissimo'],
   'detached-legato': ['tenuto', 'staccato'],
 }
 
 export function readNote(reader: MeasureReader, note: XmlElement): void {
-  const { reporter } = reader.part
   if (hasChild(note, 'grace')) {
-    reporter.dropped('Grace notes', reader.index)
-    trackSlurs(reader, note, undefined)
+    readGraceNote(reader, note)
     return
   }
   const { ticks, durations } = readLength(reader, note)
-  if (!hasChild(note, 'chord')) {
+  const isInChord = hasChild(note, 'chord')
+  if (!isInChord) {
     reader.lastStart = reader.position
     moveTo(reader, reader.position + ticks)
   }
   const raw = placeNote(reader, note, ticks, durations)
-  trackSlurs(reader, note, raw)
+  // The small notes before a chord are read ahead of its first note.
+  const grace = isInChord ? undefined : takeGrace(reader, voiceOf(note))
+  const isSlurred = trackSlurs(reader, note, raw, grace?.slurStarts)
+  if (grace) placeGrace(reader, grace, raw, isSlurred)
   if (!raw) return
   readNotations(reader, note, raw)
   readLyrics(reader, note, raw)
+}
+
+// A small note of a staff that is kept waits for its note. One on a
+// tablature staff says again what the staff above it has.
+function readGraceNote(reader: MeasureReader, note: XmlElement): void {
+  const staff = staffIndex(reader.part, childNumber(note, 'staff'))
+  if (staff === undefined) return
+  const pitch = hasChild(note, 'rest')
+    ? undefined
+    : readSoundingPitch(reader, note)
+  const waiting = keepGraceNote(reader, note, pitch)
+  const { openSlurs } = reader.part
+  for (const number of slurNumbers(note, 'stop')) {
+    const open = openSlurs.get(number)
+    if (open && waiting) waiting.slurStops.push(open)
+    openSlurs.delete(number)
+  }
+  waiting?.slurStarts.push(...slurNumbers(note, 'start'))
+}
+
+// Puts the small notes that waited on the note they lead to. A slur that
+// ended on one of them ends on that note.
+function placeGrace(
+  reader: MeasureReader,
+  grace: WaitingGrace,
+  raw: RawEvent | undefined,
+  isSlurred: boolean,
+): void {
+  if (!raw || raw.event.notes.length === 0) {
+    reader.part.reporter.dropped(
+      'Grace notes before a rest, or before a note that was left out',
+      reader.index,
+      grace.pitches.length,
+    )
+    return
+  }
+  raw.event.grace = graceOf(grace, isSlurred)
+  for (const slur of grace.slurStops) slur.to = raw
 }
 
 // How long a note takes in the file, and the note values that write it.
@@ -110,14 +162,25 @@ function readLength(
 // The value a note is written with, or undefined when it is one the model
 // has no place for.
 function readWritten(
-  { part, index }: MeasureReader,
+  reader: MeasureReader,
   note: XmlElement,
 ): Duration | undefined {
+  const { part, index } = reader
   const base = readBase(childText(note, 'type'))
   const dots = readDots(childrenNamed(note, 'dot').length)
   if (!base || dots === undefined) return undefined
-  const plain: Duration = { base, dots }
   const tuplet = readTuplet(note)
+  // Only the first note of a chord has to say the tremolo it is in.
+  if (!hasChild(note, 'chord')) {
+    reader.chordIsInTremolo = isInTremoloPair(note)
+  }
+  if (reader.chordIsInTremolo) {
+    // The two notes of a tremolo between them are each written with the
+    // length of both, which some files halve again as a tuplet of two.
+    const each = valueLasting(durationTicks({ base, dots }) / 2)
+    if (each && (!tuplet || tuplet.actual === 2 * tuplet.normal)) return each
+  }
+  const plain: Duration = { base, dots }
   if (!tuplet) return plain
   if (isSupportedTuplet(tuplet)) return { ...plain, tuplet }
   const { actual, normal } = tuplet
@@ -164,6 +227,15 @@ function fillLength(
   return durations
 }
 
+function isInTremoloPair(note: XmlElement): boolean {
+  return childrenNamed(note, 'notations')
+    .flatMap((notations) => childrenNamed(notations, 'ornaments'))
+    .flatMap((ornaments) => childrenNamed(ornaments, 'tremolo'))
+    .some(({ attributes }) =>
+      ['start', 'stop'].includes(attributes['type'] ?? ''),
+    )
+}
+
 function readTuplet(note: XmlElement): Tuplet | undefined {
   const modification = child(note, 'time-modification')
   const actual = childNumber(modification, 'actual-notes')
@@ -206,7 +278,7 @@ function placeNote(
     }
     notes.push(note)
   }
-  const voice = childText(element, 'voice') ?? '1'
+  const voice = voiceOf(element)
   const start = reader.lastStart
   const previous = events.findLast((raw) => raw.voice === voice)
   if (previous && hasChild(element, 'chord') && previous.start === start) {
@@ -309,24 +381,41 @@ function readSoundingPitch(
   return written && transposePitch(written, part.transposition)
 }
 
+// The numbers of the slurs that start or stop on a note.
+function slurNumbers(note: XmlElement, type: 'start' | 'stop'): string[] {
+  return childrenNamed(note, 'notations')
+    .flatMap((notation) => childrenNamed(notation, 'slur'))
+    .filter((mark) => mark.attributes['type'] === type)
+    .map((mark) => mark.attributes['number'] ?? '1')
+}
+
 // Slurs are paired by their number, in the order of the file: a slur that
 // ends on a note and one that starts there may share it. The one case out
 // of order is a slur up from a lower staff, whose end is written first.
+// `fromGrace` are the slurs that started on the small notes before the note.
+// One that stops on the note is the small notes' own, and the answer says
+// whether there was one. Any other goes on from the note.
 function trackSlurs(
   reader: MeasureReader,
   note: XmlElement,
   raw: RawEvent | undefined,
-): void {
+  fromGrace: string[] = [],
+): boolean {
   const { openSlurs, slurs } = reader.part
   const { earlySlurStops } = reader
-  const marks = childrenNamed(note, 'notations').flatMap((notation) =>
-    childrenNamed(notation, 'slur'),
-  )
-  const ofType = (type: string) =>
-    marks
-      .filter((mark) => mark.attributes['type'] === type)
-      .map((mark) => mark.attributes['number'] ?? '1')
-  for (const number of ofType('stop')) {
+  const stops = slurNumbers(note, 'stop')
+  const starts = slurNumbers(note, 'start')
+  let isSlurredFromGrace = false
+  for (const number of fromGrace) {
+    const stop = stops.indexOf(number)
+    if (stop < 0) {
+      starts.push(number)
+    } else {
+      stops.splice(stop, 1)
+      isSlurredFromGrace = true
+    }
+  }
+  for (const number of stops) {
     const open = openSlurs.get(number)
     if (open) {
       open.to = raw
@@ -337,7 +426,7 @@ function trackSlurs(
       earlySlurStops.set(number, slur)
     }
   }
-  for (const number of ofType('start')) {
+  for (const number of starts) {
     const early = earlySlurStops.get(number)
     if (raw && early?.to && early.to.start > raw.start) {
       early.from = raw
@@ -348,6 +437,13 @@ function trackSlurs(
     slurs.push(slur)
     openSlurs.set(number, slur)
   }
+  return isSlurredFromGrace
+}
+
+// What stops the sound after a note, by its MusicXML name.
+const BREAKS: Record<string, Break> = {
+  'breath-mark': 'breath',
+  caesura: 'caesura',
 }
 
 const READ_ELSEWHERE = ['tied', 'slur', 'tuplet']
@@ -369,8 +465,12 @@ function readNotations(
     if (notation.name === 'articulations') {
       for (const mark of notation.children) {
         const articulations = ARTICULATIONS[mark.name]
+        const breakAfter = BREAKS[mark.name]
         if (articulations) addArticulations(raw.event, articulations)
-        else drop(mark)
+        // Only a note has a breath mark or a caesura after it.
+        else if (breakAfter && !child(note, 'rest')) {
+          raw.event.breakAfter = breakAfter
+        } else drop(mark)
       }
     } else if (notation.name === 'dynamics') {
       const staff = reader.raw.staves.findIndex((events) =>
@@ -387,8 +487,16 @@ function readNotations(
         .forEach(drop)
     } else if (notation.name === 'fermata') {
       readFermata(reader, notation, raw.event)
+    } else if (child(note, 'rest')) {
+      // Only a note has an ornament, an arpeggio sign, or a glissando.
+      if (notation.name === 'ornaments') notation.children.forEach(drop)
+      else drop(notation)
     } else if (notation.name === 'ornaments') {
-      notation.children.forEach(drop)
+      readOrnaments(reader, notation, raw.event)
+    } else if (notation.name === 'arpeggiate') {
+      readArpeggio(reader, notation, raw.event)
+    } else if (notation.name === 'glissando' || notation.name === 'slide') {
+      readGlissando(notation, raw.event)
     } else {
       drop(notation)
     }

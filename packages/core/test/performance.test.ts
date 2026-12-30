@@ -1047,3 +1047,476 @@ test('a score plays the same with octave lines over its notes as without them', 
   lined = toggleOctaveLine(lined, { part: 0, staff: 1 }, stretch(6720), '15mb')
   assert.deepEqual(performScore(lined), performScore(score))
 })
+
+// A quarter note with small notes before it.
+function graced(step: Step, grace: Event['grace'], dots: 0 | 1 = 0): Event {
+  return {
+    ...note(step, 'quarter'),
+    duration: { base: 'quarter', dots },
+    grace,
+  }
+}
+
+test('an acciaccatura is played before the beat, a 32nd for each small note', () => {
+  const score = melody(1, [
+    note('C', 'quarter'),
+    graced('E', {
+      pitches: [{ step: 'D', alter: 0, octave: 4 }],
+      slashed: true,
+    }),
+    graced('G', {
+      pitches: [
+        { step: 'E', alter: 0, octave: 4 },
+        { step: 'F', alter: 1, octave: 4 },
+      ],
+      slashed: true,
+    }),
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [60, 0, 0.5],
+    [62, 0.4375, 0.0625],
+    [64, 0.5, 0.5],
+    [64, 0.875, 0.0625],
+    [66, 0.9375, 0.0625],
+    [67, 1, 0.5],
+  ])
+})
+
+test('an acciaccatura before the first note of the score takes its time from that note', () => {
+  const score = melody(1, [
+    graced('E', {
+      pitches: [{ step: 'D', alter: 0, octave: 4 }],
+      slashed: true,
+    }),
+  ])
+  assert.deepEqual(heard(performScore(score)).slice(0, 2), [
+    [62, 0, 0.0625],
+    [64, 0.0625, 0.4375],
+  ])
+})
+
+test('an appoggiatura takes half of its note on the beat, and two thirds of a dotted one', () => {
+  const small = { pitches: [{ step: 'D', alter: 0, octave: 4 } as const] }
+  const score = melody(1, [graced('C', small), graced('C', small, 1)])
+  assert.deepEqual(heard(performScore(score)), [
+    [62, 0, 0.25],
+    [60, 0.25, 0.25],
+    [62, 0.5, 0.5],
+    [60, 1, 0.25],
+  ])
+})
+
+test('several small notes with no stroke are played quickly on the beat', () => {
+  const score = melody(1, [
+    graced('G', {
+      pitches: [
+        { step: 'E', alter: 0, octave: 4 },
+        { step: 'F', alter: 0, octave: 4 },
+      ],
+    }),
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.0625],
+    [65, 0.0625, 0.0625],
+    [67, 0.125, 0.375],
+  ])
+})
+
+// A note of the first octave with an ornament over it.
+function ornamented(
+  step: Step,
+  base: DurationBase,
+  ornament: Event['ornament'],
+): Event {
+  return { ...note(step, base), ornament }
+}
+
+test('a trill goes between its note and the note above for as long as the note lasts, and ends on its note', () => {
+  const score = melody(1, [ornamented('E', 'half', { kind: 'trill' })])
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.125],
+    [65, 0.125, 0.125],
+    [64, 0.25, 0.125],
+    [65, 0.375, 0.125],
+    [64, 0.5, 0.125],
+    [65, 0.625, 0.125],
+    [64, 0.75, 0.25],
+  ])
+})
+
+test('a mordent goes to the note below, an inverted mordent to the note above, and the turns through both', () => {
+  const score = melody(1, [
+    ornamented('E', 'quarter', { kind: 'mordent' }),
+    ornamented('E', 'quarter', { kind: 'invertedMordent' }),
+    ornamented('E', 'quarter', { kind: 'turn' }),
+    ornamented('E', 'quarter', { kind: 'invertedTurn' }),
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.125],
+    [62, 0.125, 0.125],
+    [64, 0.25, 0.25],
+    [64, 0.5, 0.125],
+    [65, 0.625, 0.125],
+    [64, 0.75, 0.25],
+    [65, 1, 0.125],
+    [64, 1.125, 0.125],
+    [62, 1.25, 0.125],
+    [64, 1.375, 0.125],
+    [62, 1.5, 0.125],
+    [64, 1.625, 0.125],
+    [65, 1.75, 0.125],
+    [64, 1.875, 0.125],
+  ])
+})
+
+test('the notes of an ornament are sixteenths at 120, thirty-seconds at 60, and sixty-fourths at 40', () => {
+  const lengths = (tempo: number) => {
+    const score = setMeasureMeta(
+      melody(1, [ornamented('E', 'half', { kind: 'mordent' })]),
+      0,
+      { tempo },
+    )
+    return heardRounded(performScore(score)).map(([, , length]) => length)
+  }
+  assert.deepEqual(lengths(120), [0.125, 0.125, 0.75])
+  assert.deepEqual(lengths(60), [0.125, 0.125, 1.75])
+  assert.deepEqual(lengths(40), [0.094, 0.094, 2.813])
+})
+
+test('a score played at half speed has the same ornament notes, twice as long', () => {
+  const score = melody(1, [ornamented('E', 'quarter', { kind: 'mordent' })])
+  assert.deepEqual(heard(performScore(score, 0.5)), [
+    [64, 0, 0.25],
+    [62, 0.25, 0.25],
+    [64, 0.5, 0.5],
+  ])
+})
+
+test('the note an ornament goes to is as the key has it, or as the accidental over the sign says', () => {
+  const figures = (score: Score) =>
+    heard(performScore(score)).map(([midi]) => midi)
+  const inG = setKey(
+    melody(1, [ornamented('E', 'quarter', { kind: 'invertedMordent' })]),
+    0,
+    { fifths: 1, mode: 'major' },
+  )
+  assert.deepEqual(figures(inG), [64, 66, 64])
+  const signed = melody(1, [
+    ornamented('E', 'quarter', { kind: 'turn', alter: 1 }),
+    ornamented('E', 'quarter', { kind: 'mordent', alter: 1 }),
+  ])
+  assert.deepEqual(figures(signed), [66, 64, 62, 64, 64, 63, 64])
+})
+
+test('a sharp earlier in the measure is the sharp of the note an ornament goes to, and in the next measure it is not', () => {
+  const sharp: Event = {
+    duration: { base: 'half', dots: 0 },
+    notes: [{ step: 'F', alter: 1, octave: 4 }],
+  }
+  const score = melody(2, [
+    sharp,
+    ornamented('E', 'half', { kind: 'invertedMordent' }),
+    ornamented('E', 'whole', { kind: 'invertedMordent' }),
+  ])
+  assert.deepEqual(
+    heard(performScore(score)).map(([midi]) => midi),
+    [66, 64, 66, 64, 64, 65, 64],
+  )
+})
+
+test('an ornament is on the top note of a chord, lasts through a tie, and a note too short for it is played plain', () => {
+  const chord: Event = {
+    duration: { base: 'quarter', dots: 0 },
+    notes: [
+      { step: 'C', alter: 0, octave: 4 },
+      { step: 'E', alter: 0, octave: 4 },
+    ],
+    ornament: { kind: 'mordent' },
+  }
+  assert.deepEqual(heard(performScore(melody(1, [chord]))), [
+    [60, 0, 0.5],
+    [64, 0, 0.125],
+    [62, 0.125, 0.125],
+    [64, 0.25, 0.25],
+  ])
+  const tied = melody(1, [
+    { ...note('E', 'half', true), ornament: { kind: 'trill' } },
+    note('E', 'half'),
+  ])
+  const trilled = heard(performScore(tied))
+  assert.equal(trilled.length, 15)
+  assert.deepEqual(trilled.at(-1), [64, 1.75, 0.25])
+  const short = melody(1, [ornamented('E', '64th', { kind: 'turn' })])
+  assert.deepEqual(heard(performScore(short)), [[64, 0, 0.03125]])
+})
+
+function chordOf(steps: Step[], base: DurationBase): Event {
+  return {
+    duration: { base, dots: 0 },
+    notes: steps.map((step) => ({ step, alter: 0, octave: 4 })),
+  }
+}
+
+test('a spread chord’s notes come a fifteenth of a second apart, from the lowest, or under an arrow down from the highest, and end together', () => {
+  const score = melody(1, [
+    { ...chordOf(['C', 'E', 'G'], 'half'), arpeggio: 'up' },
+    { ...chordOf(['C', 'E', 'G'], 'half'), arpeggio: 'down' },
+  ])
+  assert.deepEqual(heardRounded(performScore(score)), [
+    [60, 0, 1],
+    [64, 0.067, 0.933],
+    [67, 0.133, 0.867],
+    [67, 1, 1],
+    [64, 1.067, 0.933],
+    [60, 1.133, 0.867],
+  ])
+})
+
+test('the notes of a spread chord too short for that take half of its length between them', () => {
+  const score = melody(1, [
+    { ...chordOf(['C', 'E', 'G'], '16th'), arpeggio: 'up' },
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [60, 0, 0.125],
+    [64, 0.03125, 0.09375],
+    [67, 0.0625, 0.0625],
+  ])
+})
+
+test('a spread chord after an appoggiatura is spread over the time that is left to it, and ends together', () => {
+  const small = { pitches: [{ step: 'D', alter: 0, octave: 5 } as const] }
+  const score = melody(1, [
+    {
+      ...chordOf(['C', 'E', 'G'], 'eighth'),
+      duration: { base: 'eighth', dots: 1 },
+      grace: small,
+      arpeggio: 'up',
+    },
+    { ...chordOf(['C', 'E', 'G'], '16th'), grace: small, arpeggio: 'down' },
+  ])
+  assert.deepEqual(heardRounded(performScore(score)), [
+    [74, 0, 0.25],
+    [60, 0.25, 0.125],
+    [64, 0.281, 0.094],
+    [67, 0.313, 0.063],
+    [74, 0.375, 0.063],
+    [67, 0.438, 0.063],
+    [64, 0.453, 0.047],
+    [60, 0.469, 0.031],
+  ])
+})
+
+test('a tremolo strikes its note again and again, in notes a beam shorter for each stroke', () => {
+  const score = melody(1, [
+    { ...note('E', 'quarter'), tremolo: 1 },
+    { ...note('F', 'eighth'), tremolo: 1 },
+    { ...note('G', 'eighth'), tremolo: 2 },
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.25],
+    [64, 0.25, 0.25],
+    [65, 0.5, 0.125],
+    [65, 0.625, 0.125],
+    [67, 0.75, 0.0625],
+    [67, 0.8125, 0.0625],
+    [67, 0.875, 0.0625],
+    [67, 0.9375, 0.0625],
+  ])
+})
+
+test('a tremolo on a tied note is struck through all of its length', () => {
+  const score = melody(1, [
+    { ...note('E', 'quarter', true), tremolo: 1 },
+    { ...note('E', 'quarter'), tremolo: 1 },
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [64, 0, 0.25],
+    [64, 0.25, 0.25],
+    [64, 0.5, 0.25],
+    [64, 0.75, 0.25],
+  ])
+})
+
+test('a tremolo between two notes plays the two in turn through the time of both, and one with no second note of its length plays nothing', () => {
+  const between = melody(1, [
+    { ...note('C', 'quarter'), tremoloToNext: 2 },
+    note('E', 'quarter'),
+  ])
+  assert.deepEqual(heard(performScore(between)), [
+    [60, 0, 0.125],
+    [64, 0.125, 0.125],
+    [60, 0.25, 0.125],
+    [64, 0.375, 0.125],
+    [60, 0.5, 0.125],
+    [64, 0.625, 0.125],
+    [60, 0.75, 0.125],
+    [64, 0.875, 0.125],
+  ])
+  const loose = melody(1, [
+    { ...note('C', 'quarter'), tremoloToNext: 2 },
+    note('E', 'half'),
+  ])
+  assert.deepEqual(heard(performScore(loose)), [
+    [60, 0, 0.5],
+    [64, 0.5, 1],
+  ])
+})
+
+test('a tremolo between two notes whose second is tied on ends on it, held through the tie', () => {
+  const score = melody(2, [
+    { ...note('C', 'half'), tremoloToNext: 1 },
+    note('E', 'half', true),
+    note('E', 'whole'),
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [60, 0, 0.25],
+    [64, 0.25, 0.25],
+    [60, 0.5, 0.25],
+    [64, 0.75, 0.25],
+    [60, 1, 0.25],
+    [64, 1.25, 0.25],
+    [60, 1.5, 0.25],
+    [64, 1.75, 2.25],
+  ])
+})
+
+test('a glissando holds its note for two thirds of its length, then plays each half step on the way to the next note, up or down', () => {
+  const score = melody(1, [
+    { ...note('C', 'quarter'), glissando: 'straight' },
+    { ...note('E', 'quarter'), glissando: 'wavy' },
+    note('C', 'half'),
+  ])
+  assert.deepEqual(heardRounded(performScore(score)), [
+    [60, 0, 0.333],
+    [61, 0.333, 0.056],
+    [62, 0.389, 0.056],
+    [63, 0.444, 0.056],
+    [64, 0.5, 0.333],
+    [63, 0.833, 0.056],
+    [62, 0.889, 0.056],
+    [61, 0.944, 0.056],
+    [60, 1, 1],
+  ])
+})
+
+test('a glissando is from the top note of a chord, and to a rest it plays nothing', () => {
+  const score = melody(1, [
+    { ...chordOf(['C', 'E'], 'quarter'), glissando: 'straight' },
+    note('G', 'quarter'),
+    { ...note('C', 'quarter'), glissando: 'straight' },
+    { duration: { base: 'quarter', dots: 0 }, notes: [] },
+  ])
+  assert.deepEqual(heardRounded(performScore(score)), [
+    [60, 0, 0.5],
+    [64, 0, 0.333],
+    [65, 0.333, 0.083],
+    [66, 0.417, 0.083],
+    [67, 0.5, 0.5],
+    [60, 1, 0.5],
+  ])
+})
+
+// A score of so many measures of quarter notes, each with these marks.
+function markedThroughout(measures: number, marks: Partial<Event>): Score {
+  const score = structuredClone(melody(measures, []))
+  for (const measure of score.parts[0]?.staves[0]?.measures ?? []) {
+    const events = (['C', 'D', 'E', 'F'] as const).map((step) => ({
+      ...note(step, 'quarter'),
+      ...marks,
+    }))
+    measure.voices = [{ events }]
+  }
+  return score
+}
+
+// The least time of the processor's that playing a score took in three
+// tries, which other work on the machine adds little to.
+function workToPlay(score: Score): number {
+  const tries = Array.from({ length: 3 }, () => {
+    const before = process.cpuUsage()
+    performScore(score)
+    return process.cpuUsage(before).user
+  })
+  return Math.min(...tries)
+}
+
+test('the work of playing a score grows with its length and not with its square, whatever marks are on every note', () => {
+  for (const marks of [
+    { ornament: { kind: 'trill' } },
+    { dynamic: 'sfz' },
+    { dynamic: 'fp' },
+    { hairpinStart: 'crescendo', hairpinEnd: true, dynamic: 'p' },
+  ] satisfies Partial<Event>[]) {
+    const short = workToPlay(markedThroughout(400, marks))
+    const long = workToPlay(markedThroughout(6400, marks))
+    // Sixteen times the notes are sixteen times the work, or 256 times if
+    // each note looks at all the others.
+    const times = long / short
+    assert.ok(times < 64, `${JSON.stringify(marks)}: ${times} times the work`)
+  }
+})
+
+test('ppp and fff are as soft and as loud as MuseScore plays them', () => {
+  const score = melody(1, [
+    { ...note('C', 'half'), dynamic: 'ppp' },
+    { ...note('D', 'half'), dynamic: 'fff' },
+  ])
+  assert.deepEqual(struck(performScore(score)), [
+    [60, 16],
+    [62, 126],
+  ])
+})
+
+test('fp strikes its note forte and leaves the music piano', () => {
+  const score = melody(1, [
+    { ...note('C', 'quarter'), dynamic: 'ff' },
+    { ...note('D', 'quarter'), dynamic: 'fp' },
+    note('E', 'quarter'),
+    note('F', 'quarter'),
+  ])
+  assert.deepEqual(struck(performScore(score)), [
+    [60, 112],
+    [62, 96],
+    [64, 49],
+    [65, 49],
+  ])
+})
+
+test('sf, sfz, fz, and rfz strike their note as hard as fortissimo, or a step harder where the music is that loud, and leave it as loud as it was', () => {
+  const soft = melody(2, [
+    { ...note('C', 'quarter'), dynamic: 'p' },
+    { ...note('D', 'quarter'), dynamic: 'sf' },
+    note('E', 'quarter'),
+    { ...note('F', 'quarter'), dynamic: 'sfz' },
+    { ...note('G', 'quarter'), dynamic: 'fz' },
+    { ...note('A', 'quarter'), dynamic: 'rfz' },
+    note('B', 'half'),
+  ])
+  assert.deepEqual(struck(performScore(soft)), [
+    [60, 49],
+    [62, 112],
+    [64, 49],
+    [65, 112],
+    [67, 112],
+    [69, 112],
+    [71, 49],
+  ])
+  const loud = melody(1, [
+    { ...note('C', 'quarter'), dynamic: 'ff' },
+    { ...note('D', 'quarter'), dynamic: 'sf' },
+    note('E', 'half'),
+  ])
+  assert.deepEqual(struck(performScore(loud)), [
+    [60, 112],
+    [62, 127],
+    [64, 112],
+  ])
+  const unmarked = melody(1, [
+    { ...note('C', 'half'), dynamic: 'sfz' },
+    note('D', 'half'),
+  ])
+  assert.deepEqual(struck(performScore(unmarked)), [
+    [60, 112],
+    [62, undefined],
+  ])
+})

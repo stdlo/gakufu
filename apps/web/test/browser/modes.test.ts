@@ -850,7 +850,7 @@ test('a library stored before syllables said how long they are held has each hel
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await page.locator('.systems .vf-extender').count(), 1)
   const kept = await savedScore(page, 'Sung')
-  assert.equal(kept.schemaVersion, 3)
+  assert.equal(kept.schemaVersion, 4)
   assert.deepEqual(firstVoice(kept, 0)?.[1]?.lyrics, [
     { verse: 1, text: 'oh', heldOver: 1 },
   ])
@@ -992,7 +992,7 @@ function topWords(page: Page): Promise<string[]> {
 // The words the top bar can do without, the least needed first.
 const LEAST_NEEDED = [
   ...['to ', 'Speed', 'Help', 'Commands', 'Piano', 'Options'],
-  ...['Fingering', 'This score', 'View', 'Edit'],
+  ...['Fingering', 'This score', 'Read', 'View', 'Edit'],
 ]
 
 test('the top bar is whole at every width with something to check or nothing, and drops only the words there is no room for, the least needed first', async () => {
@@ -1004,9 +1004,12 @@ test('the top bar is whole at every width with something to check or nothing, an
       await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
       await bar.getByRole('button', { name: '4 to check' }).waitFor()
     } else await openSample(page, 'Ode to Joy')
-    const all = LEAST_NEEDED.slice(hasChecks ? 0 : 1)
     const counts: number[] = []
     for (const width of [801, 900, 1024, 1180, 1280, 1440]) {
+      // Read has a place on the bar from 840 pixels up.
+      const all = LEAST_NEEDED.slice(hasChecks ? 0 : 1).filter(
+        (word) => word !== 'Read' || width >= 840,
+      )
       await page.setViewportSize({ width, height: 800 })
       await fitted(page)
       const where = `${width} wide, ${hasChecks ? 'four' : 'nothing'} to check`
@@ -1044,7 +1047,7 @@ test('the top bar is whole at every width with something to check or nothing, an
       counts,
       counts.toSorted((a, b) => a - b),
     )
-    assert.equal(counts.at(-1), all.length)
+    assert.equal(counts.at(-1), hasChecks ? 11 : 10)
   }
   assert.deepEqual(errors, [])
 })
@@ -1330,12 +1333,6 @@ test("a score's menu in the library changes its instrument, and takes the change
   await study.getByText('guitar · 8 measures').waitFor()
   const undone = await savedScore(page, 'Study in A minor')
   assert.deepEqual(undone.parts[0], guitarStudy().parts[0])
-
-  const ode = page.getByRole('listitem').filter({ hasText: 'Ode to Joy' })
-  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
-  await ode.getByRole('alert').getByText('The lower staff is in use').waitFor()
 
   // Escape closes the menu and gives the keyboard back to its button.
   const more = page.getByRole('button', { name: 'More for Ode to Joy' })

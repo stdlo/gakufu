@@ -1,12 +1,8 @@
 // What is set for the score, and what the app does with the whole of it.
 
-import { eventAt, setDynamic, setPickup, type Dynamic } from '@gakufu/core'
+import { DYNAMICS, eventAt, setDynamic, setPickup } from '@gakufu/core'
 import { addMeasure, removeMeasures, transpose } from './changes.ts'
-import {
-  changeInstrument,
-  changeRecorderSize,
-  showRecorderSystem,
-} from './partChanges.ts'
+import { changeRecorderSize, showRecorderSystem } from './partChanges.ts'
 import { passCheck, stepCheck } from './checking.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import {
@@ -21,7 +17,6 @@ import { tooLongFor } from './names.ts'
 import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
 import { chooseSound, detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
-const DYNAMICS: Dynamic[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff']
 // The distances a score is transposed by, in semitones, and their names.
 export const DISTANCES = new Map([
   [1, 'a semitone'],
@@ -229,8 +224,17 @@ export const SCORE_COMMANDS: Command[] = [
     name: instrument,
     title: `Instrument: ${instrument}`,
     words: 'this part is for',
-    edit: (editor) => changeInstrument(editor, instrument),
+    act: (shell) => shell.changeInstrument(instrument),
   })),
+  {
+    kind: 'score',
+    button: 'score',
+    id: 'partAsScore',
+    in: 'any',
+    title: 'Part as a new score',
+    words: 'extract take arrange one hand voice staff instrument recorder',
+    act: (shell) => shell.takePart(),
+  },
   ...SOUND_CHOICES.map((sound): Command => ({
     kind: 'playing',
     button: 'score',
@@ -373,6 +377,15 @@ export const SCORE_COMMANDS: Command[] = [
     words: 'as a gakufu file',
     key: 'Ctrl+S',
     act: (shell) => shell.saveCopy(),
+  },
+  {
+    id: 'duplicate',
+    in: 'any',
+    kind: 'files',
+    button: 'score',
+    title: 'Duplicate',
+    words: 'copy second score save as',
+    act: (shell) => shell.duplicate(),
   },
   {
     id: 'exportMusicXml',

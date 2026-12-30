@@ -15,6 +15,7 @@ import {
   type RawMeasure,
 } from './rawPart.ts'
 import { readDirection, readHarmonyMark, readSound } from './readDirection.ts'
+import { reportGraceLeft } from './readGrace.ts'
 import { readNote } from './readNote.ts'
 import { readClef, readKey, readPasses, readTime } from './readValues.ts'
 import { elementName } from './report.ts'
@@ -46,17 +47,20 @@ export function readMeasure(
     position: 0,
     end: 0,
     lastStart: 0,
+    chordIsInTremolo: false,
     changes: [],
     tempos: [],
     tempoWords: [],
     signs: [],
     jumpWords: [],
     earlySlurStops: new Map(),
+    grace: new Map(),
   }
   // An ending goes on until it is stopped, in this measure or a later one.
   if (part.ending) raw.meta.ending = part.ending
   if (measure.attributes['implicit'] === 'yes') raw.meta.pickup = true
   for (const element of measure.children) readElement(reader, element)
+  reportGraceLeft(reader)
   raw.end = reader.end
   applyChanges(reader)
   applyTempo(reader)

@@ -79,13 +79,19 @@ function writtenUnder(sounding: StaffMeasure, under: Under[]): StaffMeasure {
           const line = under.find(({ from, to }) => start >= from && start < to)
           if (!line || event.notes.length === 0) return event
           const octaves = OCTAVES_ABOVE_WRITTEN[line.kind]
-          return {
+          const written = {
             ...event,
             notes: event.notes.map((note) => ({
               ...note,
               octave: note.octave - octaves,
             })),
           }
+          if (!event.grace) return written
+          const pitches = event.grace.pitches.map((pitch) => ({
+            ...pitch,
+            octave: pitch.octave - octaves,
+          }))
+          return { ...written, grace: { ...event.grace, pitches } }
         }),
       }
     }),

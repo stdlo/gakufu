@@ -1,6 +1,5 @@
 export { Click } from './click.ts'
 export {
-  audioOutput,
   expectSound,
   fetchSounds,
   type Output,

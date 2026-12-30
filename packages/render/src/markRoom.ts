@@ -1,6 +1,6 @@
 // The marks printed over or under a note or rest besides its
 // articulations: a keyboard player's finger numbers, a guitarist's plucking
-// fingers, and fermatas. Which stand on which side, and how much room they
+// fingers, ornaments, and fermatas. Which stand on which side, and how much room they
 // may need, worked out from the notes alone so a system's height is known
 // before it is drawn.
 
@@ -15,10 +15,12 @@ import {
   staffLine,
   TICKS_PER_QUARTER,
   voicesIn,
+  type Alter,
   type Clef,
   type Event,
   type Instrument,
   type MeasureMeta,
+  type OrnamentKind,
   type Side,
   type StaffMeasure,
 } from '@gakufu/core'
@@ -39,6 +41,16 @@ export const FINGER_SIZE = '13px'
 export const FINGER_HEIGHT = 1
 export const PLUCK_HEIGHT = 1.3
 export const FERMATA_HEIGHT = 1.5
+// A trill's letters are taller than the sign of a mordent or a turn, and
+// the accidental over any of them is small.
+export const ORNAMENT_HEIGHT: Record<OrnamentKind, number> = {
+  trill: 1.5,
+  mordent: 1.4,
+  invertedMordent: 1,
+  turn: 1,
+  invertedTurn: 1,
+}
+export const ORNAMENT_SIGN_HEIGHT = 1.9
 export const MARK_GAP = 0.5
 // The room a tuplet's number takes, with its bracket.
 const TUPLET_HEIGHT = 1.7
@@ -63,16 +75,34 @@ export type MarkPlace = {
   voices: number
 }
 
-export type MarkKind = 'finger' | 'pluck' | 'fermata'
+export type WrittenMark =
+  | { kind: 'finger' | 'pluck'; text: string }
+  | { kind: 'ornament'; ornament: OrnamentKind }
+  | { kind: 'ornamentSign'; alter: Alter }
+  | { kind: 'fermata' }
+export type MarkKind = WrittenMark['kind']
+
+// An ornament is over its note whichever way the stem points, with its
+// accidental over it.
+function ornamentOn({ ornament }: Event, side: Side): WrittenMark[] {
+  if (!ornament || side === 'below') return []
+  return [
+    { kind: 'ornament', ornament: ornament.kind },
+    ...(ornament.alter === undefined
+      ? []
+      : [{ kind: 'ornamentSign' as const, alter: ornament.alter }]),
+  ]
+}
 
 // The marks on one side of a note or rest, from the nearest to it outward.
 // The numbers of a chord read as its notes do, the lowest note's at the
-// bottom, and a fermata is outside everything.
+// bottom, an ornament is outside the fingers, and a fermata is outside
+// everything.
 export function marksOn(
   event: Event,
   side: Side,
   place: MarkPlace,
-): { kind: MarkKind; text: string }[] {
+): WrittenMark[] {
   const upward = event.notes.toSorted((a, b) => midiNumber(a) - midiNumber(b))
   const outward = side === 'above' ? upward : upward.toReversed()
   const fingers =
@@ -90,14 +120,24 @@ export function marksOn(
     ...plucks.flatMap(({ pluck }) =>
       pluck ? [{ kind: 'pluck' as const, text: pluck }] : [],
     ),
-    ...(isHeld ? [{ kind: 'fermata' as const, text: '' }] : []),
+    ...ornamentOn(event, side),
+    ...(isHeld ? [{ kind: 'fermata' as const }] : []),
   ]
 }
 
-const MARK_HEIGHT: Record<MarkKind, number> = {
-  finger: FINGER_HEIGHT,
-  pluck: PLUCK_HEIGHT,
-  fermata: FERMATA_HEIGHT,
+function heightOf(mark: WrittenMark): number {
+  switch (mark.kind) {
+    case 'finger':
+      return FINGER_HEIGHT
+    case 'pluck':
+      return PLUCK_HEIGHT
+    case 'ornament':
+      return ORNAMENT_HEIGHT[mark.ornament]
+    case 'ornamentSign':
+      return ORNAMENT_SIGN_HEIGHT
+    case 'fermata':
+      return FERMATA_HEIGHT
+  }
 }
 
 // A note or rest with its clef and place, which way the stems under its
@@ -191,11 +231,8 @@ function slurReach(span: Placed[], side: Side): number {
 }
 
 // The room marks take one outside the other, each with its gap.
-function stackHeight(marks: { kind: MarkKind }[]): number {
-  return marks.reduce(
-    (height, { kind }) => height + MARK_GAP + MARK_HEIGHT[kind],
-    0,
-  )
+function stackHeight(marks: WrittenMark[]): number {
+  return marks.reduce((height, mark) => height + MARK_GAP + heightOf(mark), 0)
 }
 
 // Whether a tuplet has its bracket on a side, which it has only when no beam

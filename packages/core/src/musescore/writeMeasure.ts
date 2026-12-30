@@ -5,6 +5,7 @@ import { writeHarmony } from '../musicxml/harmony.ts'
 import type { Reporter } from '../musicxml/report.ts'
 import {
   child,
+  childNumber,
   childText,
   descendants,
   element,
@@ -32,16 +33,16 @@ import {
 } from './values.ts'
 import { writeChord } from './writeChord.ts'
 import {
+  sideOf,
   writeDirection,
   writeJump,
   writeLine,
   writeTempo,
 } from './writeDirection.ts'
 
-// What stands between the notes and the model has no place for, by the
-// MusicXML name the report knows it under.
-const DROPPED: Record<string, string> = {
-  Breath: 'breath-mark',
+// What stands between the notes and is handed on as a MusicXML element, for
+// its reader to keep or to report.
+const HANDED_ON: Record<string, string> = {
   Capo: 'capo',
   Expression: 'words',
   FiguredBass: 'figured-bass',
@@ -65,6 +66,31 @@ type Writer = {
   written: XmlElement[]
   // The time in the measure that the next element written applies at.
   tick: number
+  // The arpeggio signs of the measure that are drawn past their own chord.
+  spreads: Spread[]
+}
+
+// An arpeggio sign that reaches the chords under its own: MuseScore says
+// over how many voices it is drawn, counting four to a staff.
+type Spread = { sign: XmlElement; tick: number; from: number; to: number }
+
+// A voice's place among those of its part, four to a staff.
+function trackOf(staff: PartStaff, voice: number): number {
+  return (staff.number - 1) * 4 + voice
+}
+
+function spreadsIn(part: MuseScorePart, index: number): Spread[] {
+  return part.staves.flatMap((staff) =>
+    (staff.measures[index]?.voices ?? []).flatMap((voice, v) =>
+      voice.flatMap(({ element: chord, tick }) => {
+        const sign = child(chord, 'Arpeggio')
+        const span = childNumber(sign, 'span') ?? 1
+        if (!sign || span < 2) return []
+        const from = trackOf(staff, v)
+        return [{ sign, tick, from, to: from + span - 1 }]
+      }),
+    ),
+  )
 }
 
 export function writeMeasure(
@@ -78,11 +104,20 @@ export function writeMeasure(
     measures.flatMap(({ element: measure }) => child(measure, name) ?? [])[0]
   const startsRepeat = said('startRepeat') !== undefined
   written.push(...writeLeftBarline(part, index, startsRepeat))
+  const spreads = spreadsIn(part, index)
   let tick = 0
   for (const staff of part.staves) {
     const measure = staff.measures[index]
     if (!measure) continue
-    const writer = { part, staff, measure: index, reporter, written, tick }
+    const writer = {
+      part,
+      staff,
+      measure: index,
+      reporter,
+      written,
+      tick,
+      spreads,
+    }
     writeStaff(writer, measure)
     tick = writer.tick
   }
@@ -104,26 +139,51 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
     // A fermata stands before its note or rest, ahead of any grace notes,
     // and one with neither after it is on the barline.
     let fermata: XmlElement | undefined
+    // A trill written as a line starts before the note it is on.
+    let trill: XmlElement | undefined
     const onBarline = () => {
       if (fermata)
         writer.reporter.dropped('Fermatas on a barline', writer.measure)
       fermata = undefined
     }
-    for (const placed of voice) {
+    for (const [at, placed] of voice.entries()) {
       if (isMeasureRepeat(placed.element)) {
         writer.written.push(measureRepeat())
       } else if (childText(placed.element, 'durationType')) {
         const isHeld = placed.grace === undefined
         moveTo(writer, placed.tick)
+        const track = trackOf(writer.staff, index)
+        const reaching = writer.spreads.find(
+          ({ tick, from, to }) =>
+            tick === placed.tick && from < track && track <= to,
+        )
         writer.written.push(
           ...writeChord(
-            { ...writer, voice: index, isAmongVoices },
+            {
+              ...writer,
+              voice: index,
+              isAmongVoices,
+              arpeggioFromAbove: reaching?.sign,
+              breath: breathAfter(voice, at),
+            },
             placed,
             isHeld ? fermata : undefined,
+            isHeld ? trill : undefined,
           ),
         )
         writer.tick += placed.ticks
-        if (isHeld) fermata = undefined
+        if (isHeld) {
+          fermata = undefined
+          trill = undefined
+        }
+      } else if (placed.element.name === 'Breath') {
+        // It is written with the chord it comes after, and after a rest it
+        // has no note to stop.
+        if (!breathAfter(voice, at - 1)) {
+          writer.reporter.dropped('Breath marks', writer.measure)
+        }
+      } else if (startsTrillLine(placed.element)) {
+        trill = child(placed.element, 'Trill')
       } else if (placed.element.name === 'Fermata') {
         onBarline()
         fermata = placed.element
@@ -135,6 +195,31 @@ function writeStaff(writer: Writer, measure: TimedMeasure): void {
     onBarline()
   })
   writer.written.push(...measure.element.children.flatMap(writeJump))
+}
+
+// The breath mark or caesura that comes straight after a chord of a voice.
+function breathAfter(voice: Placed[], at: number): XmlElement | undefined {
+  const next = voice[at + 1]?.element
+  const isAfterChord = voice[at]?.element.name === 'Chord'
+  return isAfterChord && next?.name === 'Breath' ? next : undefined
+}
+
+// Whether an element is the start of a line that is a trill with its wavy
+// line: the line's ornament is a trill, or with none named the line's own
+// kind is. The lines of other ornaments are not.
+function startsTrillLine(mark: XmlElement): boolean {
+  const line = child(mark, 'Trill')
+  if (
+    mark.name !== 'Spanner' ||
+    mark.attributes['type'] !== 'Trill' ||
+    !child(mark, 'next') ||
+    !line
+  ) {
+    return false
+  }
+  const ornament = child(line, 'Ornament')
+  const sign = ornament && childText(ornament, 'subtype')
+  return sign === 'ornamentTrill' || childText(line, 'subtype') === 'trill'
 }
 
 function moveTo(writer: Writer, tick: number): void {
@@ -219,20 +304,28 @@ function writeBetweenNotes(writer: Writer, placed: Placed, end: number): void {
       break
     }
     case 'InstrumentChange':
+      // The instrument stays what it was, under the words that name the new
+      // one.
       writer.reporter.dropped('Changes of instrument', measure)
+      if (child(mark, 'text')) add(...handedOn(writer, mark, 'StaffText'))
+      break
+    case 'Capo':
+      // The notes keep their pitch, under the words that name the capo.
+      add(...handedOn(writer, mark))
+      if (child(mark, 'text')) add(...handedOn(writer, mark, 'StaffText'))
       break
     case 'Spanner': {
       const line = writeLine(staff.measures, staff.number, mark, point)
       if (line) add(...line)
       else if (child(mark, 'next')) {
-        add(...droppedMark(writer, mark, mark.attributes['type']))
+        add(...handedOn(writer, mark, mark.attributes['type']))
       }
       break
     }
     default:
       // The elements of a MuseScore file have a capital, and the settings of
       // each a small letter.
-      if (/^[A-Z]/.test(mark.name)) add(...droppedMark(writer, mark))
+      if (/^[A-Z]/.test(mark.name)) add(...handedOn(writer, mark))
   }
 }
 
@@ -240,17 +333,20 @@ function isHidden(mark: XmlElement): boolean {
   return childText(mark, 'visible') === '0'
 }
 
-// Words go on with their text, which may be a tempo's or a jump's.
-function droppedMark(
+// Words go on with their text, which may be a tempo's or a jump's, on the
+// side MuseScore draws them: expression under the staff, any other text
+// over it.
+function handedOn(
   { staff, reporter, measure }: Writer,
   mark: XmlElement,
   name = mark.name,
 ): XmlElement[] {
   if (READ_ELSEWHERE.includes(name)) return []
-  const known = DROPPED[name]
-  if (known === 'words') {
-    const words = plainText(child(mark, 'text')).trim()
-    return [writeDirection(staff.number, element('words', {}, words))]
+  const known = HANDED_ON[name]
+  if (known === 'words' || known === 'rehearsal') {
+    const text = plainText(child(mark, 'text')).trim()
+    const direction = writeDirection(staff.number, element(known, {}, text))
+    return [{ ...direction, attributes: { placement: sideOf(mark, name) } }]
   }
   if (known) return [writeDirection(staff.number, element(known))]
   reporter.dropped(`MuseScore “${name}” elements`, measure)
