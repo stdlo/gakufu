@@ -561,6 +561,72 @@ test(
   },
 )
 
+const CUT_SHORT =
+  'The browser stopped the reader. Close tabs, or use a computer.'
+
+test(
+  'a reading that the browser ended with the page is told of once, the next time the library is opened',
+  chromiumOnly('Only Chromium lets a test end a page as a lack of memory does'),
+  async () => {
+    const page = await openControlled()
+    const context = page.context()
+    await chooseMinuet(page)
+    await pressRead(page)
+    await page.getByText('Fetching the reader…').waitFor()
+    // Another page opened meanwhile has nothing to tell of.
+    const other = await context.newPage()
+    await other.goto(address)
+    await other.getByRole('button', { name: 'Import PDF' }).waitFor()
+    assert.equal(await other.getByText(CUT_SHORT).count(), 0)
+
+    const crashed = page.waitForEvent('crash')
+    const browserSide = await context.newCDPSession(page)
+    // Never answered, since there is no page left to answer.
+    void browserSide.send('Page.crash').catch(() => undefined)
+    await crashed
+    await other.reload()
+    await other.getByRole('alert').getByText(CUT_SHORT).waitFor()
+    await other.reload()
+    await other.getByRole('button', { name: 'Import PDF' }).waitFor()
+    assert.equal(await other.getByText(CUT_SHORT).count(), 0)
+    await context.close()
+  },
+)
+
+test('a reading that was cancelled, or left by loading the page again, is not told of as one the browser ended', async () => {
+  const page = await openControlled()
+  await chooseMinuet(page)
+  await pressRead(page)
+  await cancelReading(page)
+  await page.reload()
+  await chooseMinuet(page)
+  assert.equal(await page.getByText(CUT_SHORT).count(), 0)
+  await pressRead(page)
+  await page.getByText('Fetching the reader…').waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: 'Import PDF' }).waitFor()
+  assert.equal(await page.getByText(CUT_SHORT).count(), 0)
+  await page.context().close()
+})
+
+test('a browser older than the reader needs is told which would do, and nothing is fetched', async () => {
+  const context = await browser.newContext()
+  await context.addInitScript(() =>
+    Reflect.deleteProperty(Promise, 'withResolvers'),
+  )
+  const page = await context.newPage()
+  await page.goto(address)
+  asked.length = 0
+  await chooseMinuet(page)
+  await pressRead(page)
+  await page
+    .getByRole('alert')
+    .getByText('Needs Safari 17.4, Chrome 119, or newer. Or use the script.')
+    .waitFor()
+  assert.deepEqual(askedOfReader(), [])
+  await context.close()
+})
+
 test('a device that says it has 1 GB of memory is told to use the script, and nothing is fetched', async () => {
   const context = await browser.newContext()
   await context.addInitScript(() =>

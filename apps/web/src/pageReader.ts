@@ -5,12 +5,20 @@
 
 import { isPdf } from '@gakufu/reader'
 import type { ReadPages, ReadProgress, Refusal } from '@gakufu/reader/page'
+import { markReading } from './cutShort.ts'
+import { inWords, type Told } from './pointer.ts'
 import type { FromReader, ToReader } from './readPages.worker.ts'
 
 // A reading takes about 1 GB, as measured on one page, and more in an older
 // Safari. A browser that tells its device's memory rounds it down to 0.25,
 // 0.5, 1, 2, 4, or 8.
 const LEAST_MEMORY_GB = 2
+
+// A phone or a tablet, where a finger presses, can't run the script.
+const TOO_OLD: Told = {
+  keys: 'Needs Safari 17.4, Chrome 119, or newer. Or use the script.',
+  touch: 'Needs Safari 17.4, Chrome 119, or newer. Or use a computer.',
+}
 
 const TOO_LITTLE_MEMORY =
   'Too little memory here. Use the script below, on a computer.'
@@ -19,8 +27,10 @@ const ONE_KIND = 'One PDF, or photos: not both, and not two PDFs.'
 
 const NOT_FETCHED = 'The reader didn’t load. Check the network, then “Read”.'
 
-const STOPPED =
-  'The reader stopped. It needs 1 GB: close tabs or use the script.'
+const STOPPED: Told = {
+  keys: 'The reader stopped. Close other tabs, or use the script below.',
+  touch: 'The reader stopped. Close other tabs, or read it on a computer.',
+}
 
 // What went wrong, in words for whoever pressed Read.
 export class ReadFailed extends Error {}
@@ -54,6 +64,9 @@ function refusedAtOnce(files: File[]): string | undefined {
   ) {
     return ONE_KIND
   }
+  // What Pyodide asks of a browser at least, Safari 17.4, Chrome 119, and
+  // Firefox 124, all have this, and hardly an older one has.
+  if (!('withResolvers' in Promise)) return inWords(TOO_OLD)
   if (
     'deviceMemory' in navigator &&
     typeof navigator.deviceMemory === 'number' &&
@@ -79,10 +92,15 @@ export function readInPage(
       new URL('./readPages.worker.ts', import.meta.url),
       { type: 'module' },
     )
-    signal.addEventListener('abort', () => worker.terminate())
+    const takeOffMark = markReading()
+    const stop = () => {
+      worker.terminate()
+      takeOffMark()
+    }
+    signal.addEventListener('abort', stop)
     let isReading = false
     const end = (act: () => void) => {
-      worker.terminate()
+      stop()
       act()
     }
     // A message that was on its way when the reading was cancelled is not
@@ -94,7 +112,8 @@ export function readInPage(
         else if (data.kind === 'refused') {
           end(() => reject(new ReadFailed(refused(data.refusal, files))))
         } else if (data.kind === 'failed') {
-          const message = data.while === 'fetching' ? NOT_FETCHED : STOPPED
+          const isFetching = data.while === 'fetching'
+          const message = isFetching ? NOT_FETCHED : inWords(STOPPED)
           end(() => reject(new ReadFailed(message)))
         } else {
           isReading = data.kind !== 'fetching'
@@ -107,8 +126,10 @@ export function readInPage(
     // in a way it could not tell of itself, as when it runs out of memory.
     worker.addEventListener(
       'error',
-      () =>
-        end(() => reject(new ReadFailed(isReading ? STOPPED : NOT_FETCHED))),
+      () => {
+        const message = isReading ? inWords(STOPPED) : NOT_FETCHED
+        end(() => reject(new ReadFailed(message)))
+      },
       { signal },
     )
     const message: ToReader = {
