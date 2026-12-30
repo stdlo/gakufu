@@ -1337,6 +1337,7 @@ test('a score read from pages before its unsure measures were kept in it has the
       }),
   )
   assert.deepEqual(stores, [
+    'besides',
     'bookBytes',
     'books',
     'listed',
@@ -1397,6 +1398,7 @@ async function pageWithLibrary(
 
 // What of the library is empty where no book and no song was ever kept.
 const NO_BOOKS_OR_SONGS = {
+  besides: [],
   books: [],
   bookBytes: [],
   marks: [],
@@ -1404,8 +1406,12 @@ const NO_BOOKS_OR_SONGS = {
   songs: [],
 }
 
+// What the library has beside a score that has a scan: that this is to be
+// synced.
+const withScan = (id: string) => ({ besides: [{ id: `scan.${id}` }] })
+
 // What the library holds now, with each page of `sources` as how many bytes
-// it has.
+// it has, and what is beside the scores as its ids.
 function libraryNow(page: Page): Promise<Library> {
   return page.evaluate(
     () =>
@@ -1423,7 +1429,13 @@ function libraryNow(page: Page): Promise<Library> {
             })
             const held = names.map((name, index) => {
               const records = all[index]?.result ?? []
-              return [name, name === 'sources' ? records.map(sized) : records]
+              if (name === 'sources') return [name, records.map(sized)]
+              return [
+                name,
+                name === 'besides'
+                  ? records.map(({ id }) => ({ id }))
+                  : records,
+              ]
             })
             database.close()
             resolve(Object.fromEntries(held))
@@ -1472,6 +1484,7 @@ test('a library that kept what an import left out, and no list of its scores, is
     .waitFor()
   assert.deepEqual(await libraryNow(page), {
     ...NO_BOOKS_OR_SONGS,
+    ...withScan(id),
     listed: [
       {
         id: 'gone',
@@ -1607,6 +1620,7 @@ test('a library with lists, from before it noted what a place has of its scores,
     .waitFor()
   assert.deepEqual(await libraryNow(page), {
     ...NO_BOOKS_OR_SONGS,
+    ...withScan(id),
     ...before,
     noted: [],
     soundfonts: [],
@@ -1645,6 +1659,7 @@ test('a library with what a place has of its scores, from before soundfonts were
     .waitFor()
   assert.deepEqual(await libraryNow(page), {
     ...NO_BOOKS_OR_SONGS,
+    ...withScan(id),
     ...before,
     soundfonts: [],
     sources: [{ id, layout, pages: [3] }],
@@ -1726,6 +1741,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
   const sources = [{ id, layout, pages: [3] }]
   assert.deepEqual(await libraryNow(page), {
     ...NO_BOOKS_OR_SONGS,
+    ...withScan(id),
     ...before,
     lists: [],
     noted: [],
@@ -1747,6 +1763,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
   )
   assert.deepEqual(others, {
     ...NO_BOOKS_OR_SONGS,
+    ...withScan(id),
     ...before,
     noted: [],
     soundfonts: [],
@@ -1773,6 +1790,7 @@ test('a library that kept a list of its scores, and the measures passed as right
   const { scores, ...others } = await libraryNow(page)
   assert.deepEqual(others, {
     ...NO_BOOKS_OR_SONGS,
+    ...withScan(id),
     listed,
     lists: [],
     noted: [],
