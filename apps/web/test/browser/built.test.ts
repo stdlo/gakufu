@@ -207,7 +207,7 @@ test('a book is kept as its pages with nothing fetched for it before and none of
   page.on('request', (request) => {
     if (request.method() !== 'GET') sent.push(request.url())
   })
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByLabel('PDF or photos').setInputFiles(printedPdf(3))
   assert.deepEqual([...askedLater(), ...askedOfReader()], [])
@@ -373,7 +373,7 @@ function askedOfReader(): string[] {
 
 // Opens Import PDF with the minuet chosen, ready for “Read”.
 async function chooseMinuet(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByLabel('PDF or photos').setInputFiles(MINUET)
 }
@@ -517,7 +517,7 @@ test('a PDF that is damaged or locked with a password says so, and not that the 
     `/O <${'11'.repeat(32)}> /U <${'22'.repeat(32)}> >>\nendobj\n` +
     'trailer\n<< /Root 1 0 R /Encrypt 3 0 R ' +
     `/ID [<${'33'.repeat(16)}> <${'33'.repeat(16)}>] /Size 4 >>\n%%EOF\n`
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   for (const [name, content, said] of [
     ['cut.pdf', 'not a PDF', 'cut.pdf couldn’t be opened as a PDF.'],
@@ -600,7 +600,7 @@ test(
     // Another page opened meanwhile has nothing to tell of.
     const other = await context.newPage()
     await other.goto(address)
-    await other.getByRole('button', { name: 'Bring in' }).waitFor()
+    await other.getByRole('button', { name: 'Import', exact: true }).waitFor()
     assert.equal(await other.getByText(CUT_SHORT).count(), 0)
 
     const crashed = page.waitForEvent('crash')
@@ -611,7 +611,7 @@ test(
     await other.reload()
     await other.getByRole('alert').getByText(CUT_SHORT).waitFor()
     await other.reload()
-    await other.getByRole('button', { name: 'Bring in' }).waitFor()
+    await other.getByRole('button', { name: 'Import', exact: true }).waitFor()
     assert.equal(await other.getByText(CUT_SHORT).count(), 0)
     await context.close()
   },
@@ -628,7 +628,7 @@ test('a reading that was cancelled, or left by loading the page again, is not to
   await pressRead(page)
   await page.getByText('Fetching the reader…').waitFor()
   await page.reload()
-  await page.getByRole('button', { name: 'Bring in' }).waitFor()
+  await page.getByRole('button', { name: 'Import', exact: true }).waitFor()
   assert.equal(await page.getByText(CUT_SHORT).count(), 0)
   await page.context().close()
 })
@@ -1345,7 +1345,7 @@ test('the built page and its music are light or dark as chosen, or as the system
 
 test('a script downloaded from Import PDF is the script, not the page', async () => {
   const page = await openControlled()
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   await page.getByText('A script, for lyrics too').click()
   for (const [link, name, start] of [
@@ -1429,7 +1429,7 @@ async function useEachLaterPart(page: Page): Promise<void> {
   await page.getByRole('heading', { name: 'First things' }).waitFor()
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   await page.getByLabel('Tab or chord sheet').fill(CHORD_SHEET)
   await page.getByRole('button', { name: 'Make a score' }).click()

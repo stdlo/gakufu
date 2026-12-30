@@ -252,8 +252,8 @@ for (const [width, height] of [
           .map((box) => box.className),
       )
     for (const names of [
-      ...[['New score'], ['Bring in', 'Import PDF']],
-      ...[['Bring in', 'Paste a tab'], ['Options']],
+      ...[['New score'], ['Import', 'Import PDF']],
+      ...[['Import', 'Paste a tab'], ['Options']],
     ]) {
       await press(page, ...names)
       assert.deepEqual(await wrong(), [], names.join(', '))

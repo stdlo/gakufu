@@ -35,7 +35,7 @@ function openTranspose(page: Page): Promise<void> {
 
 test('importing a PDF offers the scripts as another way, and asks for a service only when unfolded', async () => {
   const { page, errors } = await openApp()
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Import PDF' }).click()
   const windows = page.getByRole('link', { name: 'for Windows' })
   assert.equal(await windows.isVisible(), false)

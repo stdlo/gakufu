@@ -92,7 +92,7 @@
 
   .library
     > header
-    > :is(input, [popovertarget='bring-in'], [popovertarget='help']) {
+    > :is(input, [popovertarget='import'], [popovertarget='help']) {
     order: 2;
   }
 }

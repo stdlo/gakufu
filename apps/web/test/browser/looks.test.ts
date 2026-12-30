@@ -819,12 +819,10 @@ function headerRows(page: Page) {
 }
 
 test('the top of the library is one row from a tablet up and two on a phone, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
-  const wide = [
-    ['Gakufu', 'Search', 'New score', 'Bring in', 'Options', 'Help'],
-  ]
+  const wide = [['Gakufu', 'Search', 'New score', 'Import', 'Options', 'Help']]
   const phone = [
     ['Gakufu', 'New score', 'Options'],
-    ['Search', 'Bring in', 'Help'],
+    ['Search', 'Import', 'Help'],
   ]
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
@@ -913,13 +911,13 @@ test('Help opens at what is on the screen: the library, a form open over it, a m
     await help.waitFor({ state: 'hidden' })
   }
   await openAt('#help-library')
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   const tab = page.getByLabel('Tab or chord sheet')
   await tab.fill('Am  C  G')
   await openAt('#help-tab')
   // What was typed is there when the form is opened again.
-  await page.getByRole('button', { name: 'Bring in' }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   assert.equal(await tab.inputValue(), 'Am  C  G')
   await page.keyboard.press('Escape')
@@ -962,7 +960,7 @@ test('no screen shows a “?”, nor two buttons for Help', async () => {
           .map((button) => button.textContent),
       )
   assert.deepEqual(await seen(), ['Help'])
-  for (const name of ['New score', 'Bring in', 'Options']) {
+  for (const name of ['New score', 'Import', 'Options']) {
     await page.getByRole('button', { name }).click()
     assert.deepEqual(await seen(), ['Help'])
     await page.keyboard.press('Escape')
