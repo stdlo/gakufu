@@ -52,6 +52,16 @@ export function settled(page: Page): Promise<void> {
   )
 }
 
+// Moves the page's clock on, and stops it there: only the test moves it
+// from then on, until it is resumed.
+export async function stopClockIn(
+  page: Page,
+  milliseconds: number,
+): Promise<void> {
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(now + milliseconds)
+}
+
 // Opens one of the sample scores an empty library starts with.
 export async function openSample(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: new RegExp(title) }).click()
@@ -176,6 +186,29 @@ export async function clickAfter(page: Page, words: string): Promise<void> {
 // the page's audio clock.
 export type PianoNote = { hertz: number; start: number; end: number }
 
+// Notes each piano note the page makes, and its end again when it is cut off.
+export function pianoNoted(): void {
+  const made: PianoNote[] = []
+  window.pianoNotes = made
+  const byString = new WeakMap<AudioScheduledSourceNode, PianoNote>()
+  const start = OscillatorNode.prototype.start
+  OscillatorNode.prototype.start = function startNoted(when = 0) {
+    // A piano's string is its one triangle wave.
+    if (this.type === 'triangle') {
+      const note = { hertz: this.frequency.value, start: when, end: Infinity }
+      byString.set(this, note)
+      made.push(note)
+    }
+    start.call(this, when)
+  }
+  const stop = OscillatorNode.prototype.stop
+  OscillatorNode.prototype.stop = function stopNoted(when = 0) {
+    const note = byString.get(this)
+    if (note) note.end = when
+    stop.call(this, when)
+  }
+}
+
 export function pianoNotes(page: Page): Promise<PianoNote[]> {
   return page.evaluate(() => window.pianoNotes ?? [])
 }
@@ -183,7 +216,12 @@ export function pianoNotes(page: Page): Promise<PianoNote[]> {
 // Gives the browser the audio session an iPhone's has, which is for
 // whatever the page turns out to play until the page says.
 export function audioSession(): void {
-  Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })
+  Object.defineProperty(navigator, 'audioSession', {
+    value: Object.assign(new EventTarget(), {
+      type: 'auto',
+      state: 'inactive',
+    }),
+  })
 }
 
 // A browser that has never had Gakufu open, at a link.

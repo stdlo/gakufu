@@ -3,24 +3,24 @@ import { test } from 'node:test'
 import { odeToJoy, scoreToFile } from '@gakufu/core'
 import {
   AddressError,
-  authorization,
-  conditionOf,
   identityOf,
   newSecret,
   passkeyName,
   PhraseError,
   phraseOf,
   placeAddress,
-  seal,
-  SealError,
   secretOf,
-  signerOf,
-  unseal,
   unwrapSecret,
   WrapError,
   wrapSecret,
-  type Asked,
 } from '../src/index.ts'
+import {
+  authorization,
+  conditionOf,
+  signerOf,
+  type Asked,
+} from '../src/protocol.ts'
+import { seal, SealError, unseal } from '../src/sealing.ts'
 
 const filled = (byte: number) => new Uint8Array(32).fill(byte)
 const repeated = (word: string, times: number) =>

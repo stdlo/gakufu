@@ -28,6 +28,14 @@ test('a turn back shows the line that was at the top as the last whole line', ()
   assert.equal(turnedBack(lines, 700, 1000), 0)
 })
 
+test('from the first line a turn back goes to the page’s top, and to that line first where the title would leave no room for all of it', () => {
+  const lines = linesOf(4, 300)
+  assert.equal(turnedBack(lines, 100, 500), 0)
+  // A screen of 350 holds the first line, and not the title with it.
+  assert.equal(turnedBack(lines, 400, 350), 100)
+  assert.equal(turnedBack(lines, 100, 350), 0)
+})
+
 test('a screen that holds one line goes on and back by one line', () => {
   const lines = linesOf(4, 300)
   assert.equal(turnedOn(lines, 400, 500), 700)

@@ -15,6 +15,7 @@ import {
   partAt,
   pastWritableOctaves,
   previousEvent,
+  settleLegatos,
   settleOctaveLines,
   staffMeasureAt,
   type CopiedOctaveLine,
@@ -25,9 +26,11 @@ import {
   type Instrument,
   type MeasureRef,
   type Note,
+  type Passage,
   type Pitch,
   type Score,
 } from '@gakufu/core'
+import { legatosGone } from './legatoWords.ts'
 import { brokenJump } from './jumps.ts'
 import { inWords, pressedBy, type Told } from './pointer.ts'
 import { withoutStalePasses } from './toCheck.ts'
@@ -116,6 +119,8 @@ export type CopiedLine = {
   octaveLines: CopiedOctaveLine[]
 }
 
+export type CutPassage = { score: Score; passage: Passage; left: Passage }
+
 export type Editor = Snapshot & {
   mode: Mode
   // The length the next typed note gets.
@@ -138,6 +143,16 @@ export type Editor = Snapshot & {
   // The thing to check that was last gone to, by its key. It is the one
   // being checked for as long as the selection stays in its measures.
   checking: string | undefined
+  // What plays round and round while it does. It is no part of the score, and
+  // undo leaves it be.
+  passage?: Passage | undefined
+  // The one note that was selected when repeating began while viewing, which
+  // selected the measure it is in. It is selected again when that ends, or
+  // when editing begins, so that an edit is of what was chosen for it.
+  repeatedFrom?: Selection | undefined
+  // Each passage that lost measures to an edit: the score and the passage
+  // before it, and what was left, which undoing the edit takes back.
+  cutPassages?: CutPassage[] | undefined
   past: Snapshot[]
   future: Snapshot[]
 }
@@ -369,15 +384,24 @@ function hasSameChord(editor: Editor, score: Score, head: EventRef): boolean {
   )
 }
 
+// A changed score without what the change left stale or joined to nothing,
+// and what went that has to be told.
+function settle(changed: Score) {
+  const { score, lost } = settleLegatos(changed)
+  const lined = settleOctaveLines(withoutStalePasses(dropStaleMarks(score)))
+  return { ...lined, lost }
+}
+
 // Takes a new score into the editor and remembers the old one for undo.
 // A change that left the score as it was is not remembered. An edit can
 // change how many events a measure has, so the selection is moved onto
 // events the new score has. A measure that was unsure is no longer marked
 // once its notes are changed, and what was passed as right is passed only
 // while it stays as it was. An octave line is held to the notes
-// that are left under it, and goes when none is. An edit that leaves a jump
-// that cannot be followed, such as by deleting its coda, says so, and
-// otherwise one that took an octave line off does. One that would write a
+// that are left under it, and goes when none is, and a guitar's hammer-on,
+// pull-off, or slide goes when it has no note to lead to. An edit that leaves
+// a jump that cannot be followed, such as by deleting its coda, says so, and
+// otherwise one that took any of these off does. One that would write a
 // note that cannot be kept is not made.
 export function commit(
   editor: Editor,
@@ -386,8 +410,8 @@ export function commit(
 ): Editor {
   const settled =
     changed === editor.score
-      ? { score: changed, removed: 0 }
-      : settleOctaveLines(withoutStalePasses(dropStaleMarks(changed)))
+      ? { score: changed, removed: 0, lost: [] }
+      : settle(changed)
   const { score } = settled
   const next = {
     ...editor,
@@ -410,7 +434,10 @@ export function commit(
     ...next,
     selection: head &&
       anchor && { anchor, head, ...(isStillPicked && { picked }) },
-    notice: brokenJump(old, score) ?? linesGone(settled.removed),
+    notice:
+      brokenJump(old, score) ??
+      linesGone(settled.removed) ??
+      legatosGone(settled.lost),
     past: [...editor.past, { score: old, selection, cursor }],
     future: [],
   }
@@ -483,6 +510,39 @@ export function redo(editor: Editor): Editor {
     ...snapshot,
     past: [...editor.past, { score, selection, cursor }],
     future: editor.future.slice(0, -1),
+  })
+}
+
+// The cursor in another score, where it was or as near to it as an event
+// starts.
+function cursorIn(score: Score, cursor: Cursor): Cursor {
+  const { part, staff, measure, voice, tick } = cursor
+  const last = score.measures.length - 1
+  const inScore = score.parts[part]?.staves[staff]
+    ? { ...cursor, measure: Math.min(measure, last) }
+    : { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  const events = staffMeasureAt(score, inScore).voices[voice]
+  const isAtStart = events && eventStarts(events).includes(tick)
+  const at = isAtStart ? undefined : eventAtTick(score, inScore)
+  return at ? cursorAt(score, at) : inScore
+}
+
+// The editor with its score as another device left it, in the same mode and
+// at the same place, or the nearest there is. There is nothing to undo:
+// what was undone here would take the other device's change back with it,
+// on every device.
+export function replaced(editor: Editor, score: Score): Editor {
+  const { selection, cursor } = editor
+  const head = selection && nearest(score, selection.head)
+  const anchor = selection && nearest(score, selection.anchor)
+  return restored({
+    ...editor,
+    score,
+    selection: head && anchor && { anchor, head },
+    cursor: cursorIn(score, cursor),
+    chord: undefined,
+    past: [],
+    future: [],
   })
 }
 

@@ -2,11 +2,7 @@
 
 import { DYNAMICS, eventAt, setDynamic, setPickup } from '@gakufu/core'
 import { addMeasure, removeMeasures, transpose } from './changes.ts'
-import {
-  changeInstrument,
-  changeRecorderSize,
-  showRecorderSystem,
-} from './partChanges.ts'
+import { changeRecorderSize, showRecorderSystem } from './partChanges.ts'
 import { passCheck, stepCheck } from './checking.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import {
@@ -91,6 +87,18 @@ export const SCORE_COMMANDS: Command[] = [
     byTouch: 'From here',
     words: 'listen hear start again',
     act: (shell) => shell.playFromHere(),
+  },
+  {
+    kind: 'playing',
+    button: 'score',
+    id: 'repeat',
+    in: 'any',
+    title: 'Repeat',
+    words: 'loop practise practice passage round again over selected',
+    key: '%',
+    once: true,
+    hint: 'repeats',
+    act: (shell) => shell.toggleRepeating(),
   },
   {
     kind: 'playing',
@@ -237,8 +245,17 @@ export const SCORE_COMMANDS: Command[] = [
     name: instrument,
     title: `Instrument: ${instrument}`,
     words: 'this part is for',
-    edit: (editor) => changeInstrument(editor, instrument),
+    act: (shell) => shell.changeInstrument(instrument),
   })),
+  {
+    kind: 'score',
+    button: 'score',
+    id: 'partAsScore',
+    in: 'any',
+    title: 'Part as a new score',
+    words: 'extract take arrange one hand voice staff instrument recorder',
+    act: (shell) => shell.takePart(),
+  },
   ...SOUND_CHOICES.map((sound): Command => ({
     kind: 'playing',
     button: 'score',
@@ -391,6 +408,15 @@ export const SCORE_COMMANDS: Command[] = [
     words: 'as a gakufu file',
     key: 'Ctrl+S',
     act: (shell) => shell.saveCopy(),
+  },
+  {
+    id: 'duplicate',
+    in: 'any',
+    kind: 'files',
+    button: 'score',
+    title: 'Duplicate',
+    words: 'copy second score save as',
+    act: (shell) => shell.duplicate(),
   },
   {
     id: 'exportMusicXml',

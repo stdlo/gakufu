@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react'
 export type Standing =
   | 'asking'
   | 'kept'
+  | 'behind'
   | 'waiting'
   | 'down'
   | 'copied'
@@ -20,23 +21,9 @@ export type Standing =
   | 'wrong'
   | 'newer'
   | 'older'
+  | 'failed'
 
-const STANDING_WORDS: Record<Standing, string> = {
-  asking: 'Asking the place.',
-  kept: 'Kept at the place.',
-  waiting: 'Waiting for the network.',
-  down: 'The place is down. Trying again.',
-  copied: 'A second copy made.',
-  full: 'The place is full.',
-  tooLarge: 'A score is too large for the place.',
-  clock: 'Check this device’s clock.',
-  noNewKeys: 'The place takes no one new.',
-  blocked: 'The place has blocked you.',
-  refused: 'The place refused.',
-  wrong: 'The place gave a wrong answer.',
-  newer: 'Reload for a newer Gakufu.',
-  older: 'The place is too old for this Gakufu.',
-}
+export const WAITING = 'Waiting for the network.'
 
 // The place's address is kept where it is read without waiting, so that a
 // visit with no place asks for nothing more.
@@ -45,21 +32,8 @@ const KEY = 'gakufu.place'
 type State = {
   address: string | undefined
   standing: Standing | undefined
-  // The title of the score a wrong answer was for, when it has one here.
-  wrongFor?: string
-}
-
-export function wordsOf(standing: Standing): string {
-  return STANDING_WORDS[standing]
-}
-
-// Where syncing stands, in words, once it has been tried.
-export function standingWords(state: State): string | undefined {
-  if (state.standing === undefined) return undefined
-  if (state.standing === 'wrong' && state.wrongFor !== undefined) {
-    return `The place gave a wrong answer for “${state.wrongFor}”.`
-  }
-  return wordsOf(state.standing)
+  // That in words, once syncing has been tried.
+  says?: string
 }
 
 function chosen(): string | undefined {
@@ -104,15 +78,11 @@ export function standingNow(): Standing | undefined {
   return state.standing
 }
 
-export function setStanding(standing: Standing, wrongFor?: string): void {
+export function setStanding(standing: Standing, says: string): void {
   // That a second copy was made stays said until the page is opened again.
-  const isOver = standing === 'kept' || standing === 'asking'
+  const isOver = ['kept', 'asking', 'behind'].includes(standing)
   if (state.standing === 'copied' && isOver) return
-  set({
-    address: state.address,
-    standing,
-    ...(wrongFor !== undefined && { wrongFor }),
-  })
+  set({ address: state.address, standing, says })
 }
 
 export function onSynced(listener: () => void): () => void {
@@ -127,6 +97,23 @@ export function tellSynced(): void {
 function syncSoon(): void {
   if (state.address === undefined) return
   void import('./place/syncing.ts').then(({ syncSoon }) => syncSoon())
+}
+
+// How long opening a score waits for the place, in milliseconds. What it
+// answers later is taken by the score while it is open.
+const ASK_WITHIN = 1000
+
+// Asks the place for what is newer before a score is opened, so that it is
+// opened as another device left it. A place that can't be reached is not
+// waited for.
+export async function askFirst(): Promise<void> {
+  const { address, standing } = state
+  const isAway = standing === 'waiting' || standing === 'down'
+  if (address === undefined || isAway || !navigator.onLine) return
+  await Promise.race([
+    import('./place/syncing.ts').then(({ askPlace }) => askPlace()),
+    new Promise((resolve) => setTimeout(resolve, ASK_WITHIN)),
+  ]).catch(() => undefined)
 }
 
 // The lock a tab holds for as long as it has a score open in its editor.
@@ -180,19 +167,34 @@ async function heldForEditor(name: string): Promise<() => void> {
 // the next is opened while the last is still being stored.
 let heldOpen = 0
 
+// A score that is held open. `letGo` ends that. `renew` lets it go and holds
+// it again, after a sync that waits to replace it has.
+export type Held = { letGo: () => void; renew: () => Promise<void> }
+
 // Says to every tab of this browser that a score is open in an editor,
 // which saves over what is stored: until it is let go, no tab's syncing
-// puts another device's change in its place. It resolves once that holds,
-// with what lets the score go, which lets the place's change to it in.
-export async function holdOpen(id: string): Promise<() => void> {
+// puts another device's change in its place. It resolves once that holds.
+export async function holdOpen(id: string): Promise<Held> {
   // A page served over plain HTTP has no locks, and can use no place.
-  if (!('locks' in navigator)) return () => undefined
-  const letGo = await heldForEditor(openLock(id))
+  if (!('locks' in navigator)) {
+    return { letGo: () => undefined, renew: async () => undefined }
+  }
+  const name = openLock(id)
+  let letLockGo = await heldForEditor(name)
   heldOpen += 1
-  return () => {
-    heldOpen -= 1
-    letGo()
-    syncSoon()
+  return {
+    letGo() {
+      heldOpen -= 1
+      letLockGo()
+      syncSoon()
+    },
+    async renew() {
+      // Asked for before it is let go, it is had again right after whoever
+      // waits for it now.
+      const again = heldForEditor(name)
+      letLockGo()
+      letLockGo = await again
+    },
   }
 }
 
@@ -210,7 +212,7 @@ export function startPlace(): void {
   if (state.address === undefined) return
   import('./place/syncing.ts')
     .then(({ startSyncing }) => startSyncing())
-    .catch(() => setStanding('waiting'))
+    .catch(() => setStanding('waiting', WAITING))
 }
 
 // A place chosen or left in another tab is this tab's too: they share one

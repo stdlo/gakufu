@@ -299,10 +299,18 @@ export function pickOnNeck(
   if (editor.mode.name === 'notes' || !head) {
     return insertNotes(editor, [picked], 'guitar')
   }
-  const kept = eventAt(editor.score, head).notes.filter(
-    (note) => !onSameString(note),
+  const { notes } = eventAt(editor.score, head)
+  // A pitch the chord has already, pressed on another string, is plucked as
+  // the note it has is. The finger that pressed it and the note it led to are
+  // on the string it was on.
+  const same = notes.find((note) => midiNumber(note) === midiNumber(picked))
+  const { finger: _, legato: __, ...marks } = same ?? picked
+  const kept = notes.filter((note) => !onSameString(note))
+  return commit(
+    editor,
+    setNotes(editor.score, head, [...kept, { ...marks, ...picked }]),
+    {},
   )
-  return commit(editor, setNotes(editor.score, head, [...kept, picked]), {})
 }
 
 export function typeRest(editor: Editor): Editor {

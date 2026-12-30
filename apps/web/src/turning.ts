@@ -3,7 +3,8 @@
 // the last line of the screen before at its top: the eye is on that line as
 // the page turns, and finds it again where it starts.
 
-// A line of the score, from its top to its bottom in the page's own pixels.
+// A line of the score, from its top to its bottom in pixels from the top of
+// the page, which has the title over the first line.
 export type Line = { top: number; bottom: number }
 
 // A screen may stand a little off a line it shows whole, as after a browser
@@ -35,21 +36,24 @@ export function turnedOn(
 // Where it starts after a turn back: where the line at its top is the last
 // whole line, or at the line before when the two do not fit one screen. With
 // the first line it goes to the page's top, where the title is, and from
-// there nowhere.
+// there nowhere. Where the title leaves too little room for all that came
+// before what was at the top of the screen, it stops at the first line on
+// the way, so that no turn passes music over.
 export function turnedBack(
   lines: Line[],
   top: number,
   height: number,
 ): number | undefined {
   if (top <= NEAR) return undefined
+  const startOf = (line: Line) =>
+    line === lines[0] && top <= height + NEAR ? 0 : line.top
   const above = lines.filter((line) => line.top < top - NEAR)
   const before = above.at(-1)
   if (!before) return 0
   if (before.bottom - before.top > height) {
-    return Math.max(before.top, top - STEP * height)
+    return Math.max(startOf(before), top - STEP * height)
   }
   const atTop = lines[above.length] ?? before
   const fitting = above.find((line) => atTop.bottom - line.top <= height + NEAR)
-  const start = fitting ?? before
-  return start === above[0] ? 0 : start.top
+  return startOf(fitting ?? before)
 }

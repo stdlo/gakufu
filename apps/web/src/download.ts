@@ -1,9 +1,5 @@
-import {
-  exportMidi,
-  exportMusicXml,
-  scoreToFile,
-  type Score,
-} from '@gakufu/core'
+import { exportMidi, scoreToFile, type Score } from '@gakufu/core'
+import { loadMusicXmlWriter } from './lazy.ts'
 
 // The name a score's file gets, from its title.
 export function fileName(title: string): string {
@@ -34,17 +30,19 @@ export function download(
   }
 }
 
-// Saves a score as a Gakufu file, which the library opens again.
+// Saves a score as a Gakufu file, which the library opens again. It is JSON,
+// but Safari on a phone saves a file it is told is JSON with the ending .json.
 export function saveCopy(score: Score): void {
   download(
     `${fileName(score.title)}.gakufu`,
     scoreToFile(score),
-    'application/json',
+    'application/octet-stream',
   )
 }
 
 // Saves a score as MusicXML, for another program.
-export function saveMusicXml(score: Score): void {
+export async function saveMusicXml(score: Score): Promise<void> {
+  const exportMusicXml = await loadMusicXmlWriter()
   download(
     `${fileName(score.title)}.musicxml`,
     exportMusicXml(score),

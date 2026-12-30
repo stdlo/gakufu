@@ -8,13 +8,10 @@ import {
   type Listed,
   type Stored,
 } from './db.ts'
-import {
-  INSTRUMENT_NAMES,
-  INSTRUMENT_REFUSALS,
-  rangeNotice,
-} from './instrument.ts'
+import { INSTRUMENT_NAMES, rangeNotice } from './instrument.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { KeptMark } from './Place.tsx'
+import { duplicate } from './newScores.ts'
 import { printWhenOpen } from './print.ts'
 import { libraryActions } from './scoreActions.ts'
 import { SharedNote } from './SharedNote.tsx'
@@ -23,9 +20,11 @@ import { prepareToShare, shareLink, type SharedAs } from './sharing.ts'
 const GONE = 'It is no longer in the library.'
 const UNREAD = 'It couldn’t be read from storage. Reload the page.'
 
+const EDITED_SINCE = 'Edited since, so left as it is.'
+
 function withInstrument(score: Score, instrument: Instrument): Score {
   const changed = setInstrument(score, 0, instrument)
-  if (typeof changed === 'string') throw new Error(INSTRUMENT_REFUSALS[changed])
+  if (!changed) throw new Error(EDITED_SINCE)
   return changed
 }
 
@@ -41,8 +40,11 @@ export function ScoreRow(props: {
   // The score was read again as it is stored now, or is no longer there.
   onRead: (stored: Stored | undefined) => Promise<void>
   onDeleted: () => Promise<void>
+  // A part of the score is to be made a new one, for the instrument it was to
+  // be changed to, if it was.
+  onTakePart: (score: Score, instrument?: Instrument) => void
 }) {
-  const { listed, onChanged, onRead, onDeleted } = props
+  const { listed, onChanged, onRead, onDeleted, onTakePart } = props
   const { id, title, instruments } = listed
   // The read of the score that began when the menu last opened. The
   // library lists the scores without reading them, and another tab may have
@@ -56,11 +58,14 @@ export function ScoreRow(props: {
   const [shared, setShared] = useState<{ as: SharedAs; score: Score }>()
   // The last instrument change, while it can still be taken back.
   const [change, setChange] = useState<Change>()
+  // The copy last made of the score, while it can still be taken back.
+  const [copy, setCopy] = useState<string>()
 
   // The work starts at once, within the press that asked for it.
   async function run(work: () => void | Promise<void>) {
     setNote(undefined)
     setShared(undefined)
+    setCopy(undefined)
     try {
       await work()
     } catch (error) {
@@ -71,7 +76,11 @@ export function ScoreRow(props: {
     }
   }
 
-  async function changeTo(instrument: Instrument) {
+  // A score that can't be changed whole is asked what to take of it.
+  async function changeTo(score: Score, instrument: Instrument) {
+    if (!setInstrument(score, 0, instrument)) {
+      return onTakePart(score, instrument)
+    }
     const made = await changeScore(id, (now) => withInstrument(now, instrument))
     if (!made) throw new Error(GONE)
     setChange(made)
@@ -91,12 +100,26 @@ export function ScoreRow(props: {
     const wanted = JSON.stringify(made.after)
     const undone = await changeScore(id, (now) => {
       if (JSON.stringify(now) !== wanted) {
-        throw new Error('Edited since, so left as it is.')
+        throw new Error(EDITED_SINCE)
       }
       return made.before
     })
     if (!undone) throw new Error(GONE)
     setChange(undefined)
+    await onChanged()
+  }
+
+  // The copy is listed first, as the score changed last.
+  async function makeCopy(score: Score) {
+    const id = await duplicate(score)
+    setChange(undefined)
+    setCopy(id)
+    setNote({ text: 'Duplicated.' })
+    await onChanged()
+  }
+
+  async function removeCopy(id: string) {
+    await deleteScore(id)
     await onChanged()
   }
 
@@ -134,7 +157,14 @@ export function ScoreRow(props: {
       case 'print':
         return { label, run: () => printWhenOpen(id) }
       case 'changeTo':
-        return { label, run: () => run(() => changeTo(action.instrument)) }
+        return {
+          label,
+          run: () => withScore((score) => changeTo(score, action.instrument)),
+        }
+      case 'takePart':
+        return { label, run: () => withScore((score) => onTakePart(score)) }
+      case 'duplicate':
+        return { label, run: () => withScore(makeCopy) }
       case 'delete':
         return {
           label,
@@ -185,6 +215,9 @@ export function ScoreRow(props: {
           {note.text}{' '}
           {change && !note.isProblem && (
             <button onClick={() => run(() => undoChange(change))}>Undo</button>
+          )}
+          {copy && (
+            <button onClick={() => run(() => removeCopy(copy))}>Undo</button>
           )}
         </p>
       )}

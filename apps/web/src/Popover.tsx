@@ -82,15 +82,19 @@ function openerInSight(box: HTMLElement): HTMLElement | null {
 }
 
 // What a popover is opened from, given the opener that was pressed, if one
-// was. One pressed inside another popover, which has closed, stands for the
-// button that one was opened from. The keyboard goes back only to an opener
-// that it was on.
+// was, or else the button the keyboard is on, as a library row's is once its
+// menu has closed. One pressed inside another popover, which has closed,
+// stands for the button that one was opened from. The keyboard goes back only
+// to an opener that it was on.
 function openingOf(box: HTMLElement, by: HTMLElement | undefined): Opening {
   const outer = by?.closest('.popover')
   const outers = outer && opened.get(outer)
   if (outers) return outers
-  const opener = by ?? openerInSight(box)
   const focused = document.activeElement
+  const opener =
+    by ??
+    openerInSight(box) ??
+    (focused instanceof HTMLButtonElement ? focused : null)
   const goesBack =
     focused instanceof HTMLElement &&
     (focused === opener || focused.getAttribute('popovertarget') === box.id)

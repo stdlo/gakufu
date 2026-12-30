@@ -1,8 +1,8 @@
 // How an arpeggio, a tremolo, and a glissando are played: the counting
 // each takes from its note, with no score in sight.
 
-import type { Duration, DurationBase, TremoloStrokes } from './model.ts'
-import { durationTicks, TICKS_PER_QUARTER } from './ticks.ts'
+import type { Duration, TremoloStrokes } from './model.ts'
+import { BEAMS, durationTicks, TICKS_PER_QUARTER } from './ticks.ts'
 
 // The notes of a spread chord follow one another a fifteenth of a second
 // apart, which is how MuseScore plays them, and closer where that would
@@ -19,16 +19,6 @@ export function arpeggioDelay(
 ): number {
   if (count < 2) return 0
   return place * Math.min(ARPEGGIO_STEP, seconds / 2 / (count - 1))
-}
-
-const BEAMS: Record<DurationBase, number> = {
-  whole: 0,
-  half: 0,
-  quarter: 0,
-  eighth: 1,
-  '16th': 2,
-  '32nd': 3,
-  '64th': 4,
 }
 
 // How many times a note with a tremolo's strokes on its stem is struck in

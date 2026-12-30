@@ -64,11 +64,10 @@ export type LocalLibrary = {
   // The music of a score, or none where the score has been written since it
   // was as `seen` has it, or is deleted.
   read(seen: Local): Promise<Score | undefined>
-  // Whether a score is open in an editor, which saves over what is stored.
-  isOpen(id: string): Promise<boolean>
   // Stores what the place has as revision `rev`: a score, or none for one
   // that was deleted, where `seen` is the score it replaces, if there is
-  // one. A score that is open is left.
+  // one. A score that is open in an editor, which saves over what is
+  // stored, is left where the editor can't show the change now.
   take(
     id: string,
     kept: KeptScore | undefined,
@@ -82,6 +81,9 @@ export type LocalLibrary = {
   // Notes the write that is about to be sent for a score, or that none is
   // under way for it any longer.
   noteSending(seen: Local, sending: Sending | undefined): Promise<boolean>
+  // Notes that the place has a newer revision of a score, `rev`, that could
+  // not be taken yet.
+  noteWaiting(id: string, rev: number): Promise<void>
   // Adds a score that is to be sent as a new one, unless its id is there.
   add(id: string, kept: KeptScore): Promise<void>
   // Unties every score from the place's revisions, so that each is met
@@ -134,10 +136,11 @@ export function nothingFound(): Found {
 
 export type Synced = {
   copies: number
-  // How many of the place's changes wait for a score to be closed.
+  // How many of the place's changes wait for an open score to take them.
   waiting: number
   // How many scores are still to be sent, of those the place may yet take:
-  // each was changed here, or by another device, while the sync ran.
+  // each was changed here, or by another device, while the sync ran, or
+  // the sync only asked.
   unsent: number
   wrong: string[]
   newer: string[]
@@ -184,6 +187,8 @@ function keptOf(text: string, id: string): KeptScore {
   return { updated, score: scoreFromFile(text.slice(lineEnd + 1), id) }
 }
 
+// Brings the two into step. With `isAsking` it takes what the place has and
+// sends nothing: what is unsent is then only counted.
 export async function sync(
   place: Place,
   library: LocalLibrary,
@@ -191,6 +196,7 @@ export async function sync(
   reached: Reached,
   note: NoteReached,
   found: Found,
+  isAsking: boolean,
 ): Promise<Synced> {
   const { wrong, newer, refused } = found
   const isLeft = (id: string) => wrong.has(id) || newer.has(id)
@@ -378,15 +384,15 @@ export async function sync(
 
   const locals = new Map((await library.list()).map((one) => [one.id, one]))
   let isMetSoFar = true
-  let waiting = 0
+  // The scores whose change could not be taken, each with its revision.
+  const waiting = new Map<string, number>()
   for (;;) {
     for (const change of listed.changes) {
       const local = locals.get(change.id)
       // What is here as the place has it, and a deletion of a score that
       // is not here, are met without asking.
       let isMet = local ? local.rev === change.rev : change.deleted
-      if (!isMet && local && (await library.isOpen(change.id))) waiting += 1
-      else if (!isMet && !isLeft(change.id)) {
+      if (!isMet && !isLeft(change.id)) {
         isMet = await unlessWrong(change.id, async () => {
           if (local?.rev !== undefined && change.rev < local.rev) {
             throw new PlaceLies('The place went back to an earlier revision')
@@ -395,6 +401,7 @@ export async function sync(
         })
         // Noted as it is met, so that a sync cut short goes on from here.
         if (isMet && isMetSoFar) await note({ since: change.seq, store })
+        if (!isMet && !isLeft(change.id)) waiting.set(change.id, change.rev)
       }
       isMetSoFar &&= isMet
       if (isMetSoFar) since = change.seq
@@ -417,14 +424,19 @@ export async function sync(
   // What met another device's change in the first round is sent in the
   // second, on the revision it met.
   let unsent = await toSend()
-  for (let round = 1; round <= 2 && unsent.length > 0; round += 1) {
-    for (const local of unsent) await unlessWrong(local.id, () => send(local))
+  const rounds = isAsking ? 0 : 2
+  for (let round = 1; round <= rounds && unsent.length > 0; round += 1) {
+    for (const local of unsent) {
+      const isMet = await unlessWrong(local.id, () => send(local))
+      if (isMet) waiting.delete(local.id)
+    }
     unsent = await toSend()
   }
+  for (const [id, rev] of waiting) await library.noteWaiting(id, rev)
 
   return {
     copies: found.copies,
-    waiting,
+    waiting: waiting.size,
     unsent: unsent.length,
     wrong: [...wrong],
     newer: [...newer],

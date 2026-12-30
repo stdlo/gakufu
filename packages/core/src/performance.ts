@@ -5,6 +5,7 @@ import {
   accented,
   DEFAULT_VELOCITY,
   dynamicMarks,
+  hasMoment,
   isAccent,
   loudness,
 } from './loudness.ts'
@@ -34,13 +35,17 @@ import {
   swellsOf,
   type PedalSpan,
 } from './playedSpans.ts'
+import { neckOf } from './legato.ts'
+import type { Neck } from './neck.ts'
 import { graceOffsets } from './playedGrace.ts'
 import {
   betweenEvents,
   figured,
   isFigured,
+  ringsPlainly,
   type Figuring,
 } from './performedFigures.ts'
+import { onStrings, type PitchMove, type Strung } from './playedString.ts'
 import { playedOrder } from './unfold.ts'
 import {
   eventStarts,
@@ -79,6 +84,13 @@ export type PerformedNote = {
   velocity?: number
   // Seconds it sounds for when the pedal holds it past its own length.
   sounds?: number
+  // How its pitch goes on to others while it sounds, in their order, as a
+  // guitar's string does under a finger that hammers on, pulls off, or
+  // slides. The length is that of all of them.
+  moves?: PitchMove[]
+  // One of the small notes before its event's own, which may be played before
+  // the time the event is written at.
+  isGrace?: true
 }
 
 // One playing of a measure. A repeated measure has one for each pass.
@@ -115,7 +127,7 @@ function allVoices(score: Score, measure: number): Voice[] {
 // A measure lasts as long as its longest voice, so a pickup and a measure
 // still being written are played without a gap. One with no events at all
 // lasts what its time signature says.
-function playedTicks(score: Score, measure: number): number {
+export function playedTicks(score: Score, measure: number): number {
   const longest = allVoices(score, measure)
     .map(voiceTicks)
     .reduce((most, ticks) => Math.max(most, ticks), 0)
@@ -189,7 +201,8 @@ function ticksAtFirstTempo(pace: Pace, tick: number): number {
   }, 0)
 }
 
-function secondsAt(measure: PerformedMeasure, tick: number): number {
+// The moment a tick of a measure is played.
+export function secondsAt(measure: PerformedMeasure, tick: number): number {
   const { start, tempo } = measure
   return start + ticksToSeconds(ticksAtFirstTempo(measure, tick), tempo)
 }
@@ -212,11 +225,16 @@ export function ticksPlayed(
   return from + (played - (begins[index] ?? 0)) / lasts
 }
 
-function performMeasures(score: Score, tempoScale: number): PerformedMeasure[] {
+function performMeasures(
+  score: Score,
+  order: number[],
+  tempoScale: number,
+  from: number,
+): PerformedMeasure[] {
   const ticks = score.measures.map((_, measure) => playedTicks(score, measure))
   const tempos = measureTempos(score.measures, (measure) => ticks[measure] ?? 0)
-  let start = 0
-  return playedOrder(score.measures).map((measure) => {
+  let start = from
+  return order.map((measure) => {
     const end = ticks[measure] ?? 0
     const [first, ...later] = tempos[measure] ?? []
     const pace: Pace = {
@@ -360,6 +378,7 @@ function graceNotes(
       midi: midiNumber(pitch),
       instrument,
       source: played.source,
+      isGrace: true,
     }
   })
 }
@@ -367,13 +386,16 @@ function graceNotes(
 // A part's notes in the order they are written, each with those tied to it
 // joined into it, the small notes before a note ahead of it, and in place
 // of a note with an ornament, a tremolo, or a glissando, or of a spread
-// chord, the notes that makes of it.
+// chord, the notes that makes of it. With a guitar's neck, the notes a finger
+// goes on to along a string are joined too.
 function joinTied(
   events: Played[],
   instrument: Instrument,
+  neck: Neck | undefined,
   figuring: Figuring,
 ): PerformedNote[] {
-  const performed: PerformedNote[] = []
+  const small: PerformedNote[] = []
+  const strung = new Map<PerformedNote, Strung>()
   // The notes whose event has a figure, each with its place in its chord.
   const figures = new Map<PerformedNote, { played: Played; place: number }>()
   const slurs = slursOver(events)
@@ -382,7 +404,7 @@ function joinTied(
     const { event, source, end } = played
     const slur = slurs.get(played)
     const grace = graceTimes(played)
-    if (grace) performed.push(...graceNotes(played, grace, instrument))
+    if (grace) small.push(...graceNotes(played, grace, instrument))
     const start = grace?.note ?? played.start
     const hasFigure = isFigured(played, figuring)
     for (const [place, written] of event.notes.entries()) {
@@ -414,21 +436,36 @@ function joinTied(
           }
         }
         tied = tied.filter((other) => other !== tie)
+        const joined = strung.get(note)
+        if (joined)
+          strung.set(note, { ...joined, last: played, lastPlace: place })
       } else {
         note = { start, length: end - start, midi, instrument, source }
         if (slur) note.slur = slur
-        performed.push(note)
+        const at = { first: played, firstPlace: place }
+        strung.set(note, { note, ...at, last: played, lastPlace: place })
         if (hasFigure) figures.set(note, { played, place })
       }
       if (written.tieToNext) tied.push({ note, from: played })
     }
     tied = tied.filter(({ from }) => from.end > played.start - SAME_TIME)
   }
-  return performed.flatMap((note) => {
-    const figure = figures.get(note)
-    if (!figure) return [note]
-    return figured(note, figure.place, figure.played, figuring)
-  })
+  const performed = neck
+    ? onStrings([...strung.values()], {
+        next: figuring.next,
+        neck,
+        tempoScale: figuring.tempoScale,
+        ringsPlainly: (played) => ringsPlainly(played, figuring),
+      })
+    : [...strung.keys()]
+  return [
+    ...small,
+    ...performed.flatMap((note) => {
+      const figure = figures.get(note)
+      if (!figure) return [note]
+      return figured(note, figure.place, figure.played, figuring)
+    }),
+  ]
 }
 
 function performPart(
@@ -440,10 +477,10 @@ function performPart(
   const part = partAt(score, index)
   const events = playedEvents(part, index, measures)
   const turns = turnsOf(measures)
-  const notes = joinTied(events, part.instrument, {
+  const notes = joinTied(events, part.instrument, neckOf(part), {
     keyAt: (measure) => measureMetaAt(score, measure).key,
     tempoScale,
-    events,
+    inMeasure: Map.groupBy(events, ({ measure }) => measure),
     ...betweenEvents(events),
   })
   const sound = part.importedSound ?? part.sound
@@ -462,10 +499,8 @@ function performPart(
   const loudnessAt = loudness(dynamics, swellsOf(events, turns))
   for (const note of notes) {
     const velocity = loudnessAt(note.start)
-    const isStruckHard = accents.some(
-      (time) => Math.abs(time - note.start) < SAME_TIME,
-    )
-    if (isStruckHard) note.velocity = accented(velocity ?? DEFAULT_VELOCITY)
+    if (hasMoment(accents, note.start))
+      note.velocity = accented(velocity ?? DEFAULT_VELOCITY)
     else if (velocity !== undefined) note.velocity = velocity
   }
   return { notes, pedals: pedals.map((pedal) => ({ part: index, ...pedal })) }
@@ -479,9 +514,14 @@ export function tempoAt(score: Score, measure: number): number {
   )
 }
 
-// `tempoScale` multiplies every tempo: 0.5 is half speed.
-export function performScore(score: Score, tempoScale = 1): Performance {
-  const measures = performMeasures(score, tempoScale)
+// The first measure in the order starts at `from`, in seconds.
+function performInOrder(
+  score: Score,
+  order: number[],
+  tempoScale: number,
+  from: number,
+): Performance {
+  const measures = performMeasures(score, order, tempoScale, from)
   const parts = score.parts.map((_, index) =>
     performPart(score, index, measures, tempoScale),
   )
@@ -494,6 +534,27 @@ export function performScore(score: Score, tempoScale = 1): Performance {
   const last = measures.at(-1)
   const length = last ? last.start + last.length : 0
   return { notes, measures, pedals, length }
+}
+
+// `tempoScale` multiplies every tempo: 0.5 is half speed.
+export function performScore(score: Score, tempoScale = 1): Performance {
+  return performInOrder(score, playedOrder(score.measures), tempoScale, 0)
+}
+
+// More than the small notes before a note last at any tempo.
+const LEAD_IN_SECONDS = 60
+
+// The score with each measure played once, from the first to the last, as it
+// stands on the page: no repeat is taken, no ending passed over, and no jump
+// followed. The first measure starts late enough that small notes before its
+// first beat are played before it, as they are before any other.
+export function performAsPrinted(score: Score): Performance {
+  return performInOrder(
+    score,
+    score.measures.map((_, measure) => measure),
+    1,
+    LEAD_IN_SECONDS,
+  )
 }
 
 // When an event, a rest included, is first played. Undefined for one in a

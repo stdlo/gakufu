@@ -34,13 +34,45 @@ export function getSource(): OpenSource | undefined {
   return current
 }
 
-export async function openSource(id: string): Promise<void> {
+// The scores whose pages were hidden by hand on this device, by id.
+const HIDDEN_KEY = 'gakufu.pagesHidden'
+
+function hiddenByHand(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]')
+    return Array.isArray(stored)
+      ? stored.filter((id) => typeof id === 'string')
+      : []
+  } catch {
+    // Storage that is blocked or holds something else has none.
+    return []
+  }
+}
+
+function keepHidden(id: string, isHidden: boolean): void {
+  const others = hiddenByHand().filter((other) => other !== id)
+  try {
+    localStorage.setItem(
+      HIDDEN_KEY,
+      JSON.stringify(isHidden ? [...others, id] : others),
+    )
+  } catch {
+    // A browser that blocks a site's data shows them at the next opening.
+  }
+}
+
+// Opens a score's pages with it. They are in sight while there is something
+// to check against them, unless they were hidden by hand.
+export async function openSource(
+  id: string,
+  isToBeChecked: boolean,
+): Promise<void> {
   const source = await loadSource(id)
   set(
     source && {
       ...source,
       urls: source.pages.map((page) => URL.createObjectURL(page)),
-      shown: true,
+      shown: isToBeChecked && !hiddenByHand().includes(id),
       isInFront: false,
     },
   )
@@ -56,6 +88,7 @@ export function closeSource(): void {
 export function toggleSourceShown(): void {
   if (!current) return
   const shown = !current.shown
+  keepHidden(current.id, !shown)
   set({ ...current, shown, isInFront: shown })
 }
 
@@ -79,5 +112,7 @@ export function turnToScore(): void {
 export async function detachSource(): Promise<void> {
   const id = current?.id
   closeSource()
-  if (id) await deleteSource(id)
+  if (!id) return
+  keepHidden(id, false)
+  await deleteSource(id)
 }

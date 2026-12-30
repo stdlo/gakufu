@@ -22,15 +22,18 @@ import {
 import {
   ARPEGGIOS,
   ARTICULATIONS,
+  BENT_BY,
   BREAKS,
   DYNAMICS,
   fingersOf,
   GLISSANDOS,
   HAIRPINS,
+  LEGATOS,
   MOST_GRACE_NOTES,
   ORNAMENTS,
   PLUCKING_FINGERS,
   SIDES,
+  SLIDE_WAYS,
   TREMOLO_STROKES,
   type Event,
   type Instrument,
@@ -48,6 +51,8 @@ export const MARK_NAMES = [
   'dynamic',
   'chord symbol',
   'lyric',
+  'tremolo',
+  'glissando',
 ] as const
 export type MarkName = (typeof MARK_NAMES)[number]
 
@@ -173,10 +178,12 @@ export const EVENT_MARKS: Record<EventMarkField, EventMark> = {
       event.tremolo === undefined &&
       isOneOf(value, TREMOLO_STROKES),
     piece: 'last',
+    counted: 'tremolo',
   },
   glissando: {
     fits: (value, event) => hasNotes(event) && isOneOf(value, GLISSANDOS),
     piece: 'last',
+    counted: 'glissando',
   },
   // The sound stops where the note ends.
   breakAfter: {
@@ -246,6 +253,38 @@ export const NOTE_MARKS: Record<NoteMarkField, Mark> = {
     piece: 'first',
     ofItsInstrument: true,
   },
+  // What leads to the next note of the string leaves from where this one
+  // ends.
+  legato: {
+    fits: (value) => isOneOf(value, LEGATOS),
+    piece: 'last',
+    only: 'guitar',
+    ofItsInstrument: true,
+  },
+  // A string is bent from where its note is struck.
+  bend: {
+    fits: (value) =>
+      isObject(value) &&
+      isOneOf(value.by, BENT_BY) &&
+      isOptional(value.before, 'boolean') &&
+      isOptional(value.released, 'boolean'),
+    piece: 'first',
+    only: 'guitar',
+    ofItsInstrument: true,
+  },
+  slideIn: {
+    fits: (value) => isOneOf(value, SLIDE_WAYS),
+    piece: 'first',
+    only: 'guitar',
+    ofItsInstrument: true,
+  },
+  slideOut: {
+    fits: (value, note) =>
+      note.legato === undefined && isOneOf(value, SLIDE_WAYS),
+    piece: 'last',
+    only: 'guitar',
+    ofItsInstrument: true,
+  },
 }
 
 // The names of a table's rows.
@@ -309,6 +348,8 @@ export function countMarks(event: Event): Record<MarkName, number> {
     dynamic: 0,
     'chord symbol': 0,
     lyric: 0,
+    tremolo: 0,
+    glissando: 0,
   }
   for (const field of EVENT_FIELDS) {
     const { counted } = EVENT_MARKS[field]

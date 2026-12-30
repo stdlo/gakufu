@@ -102,13 +102,13 @@ async function ask<T>(
   stopped?: AbortSignal,
 ): Promise<T> {
   const limit = AbortSignal.timeout(ANSWER_WITHIN)
-  let response: Response
+  const signal = stopped ? AbortSignal.any([limit, stopped]) : limit
   try {
     stopped?.throwIfAborted()
-    response = await fetch(address, {
+    const response = await fetch(address, {
       ...init,
       redirect: 'error',
-      signal: stopped ? AbortSignal.any([limit, stopped]) : limit,
+      signal,
     })
     // Read here, since the answer's body may stop arriving as well.
     return await read(response)
@@ -167,32 +167,11 @@ function descriptionOf(value: unknown, status: number): Description {
     throw new PlaceError('Not a place', status)
   }
   if (value.protocol !== PROTOCOL) throw new OtherProtocol(value.protocol)
-  const { address, store, name, publishing, limits, contact } = value
-  if (
-    typeof address !== 'string' ||
-    typeof store !== 'string' ||
-    typeof name !== 'string' ||
-    !isRecord(limits) ||
-    typeof limits.scores !== 'number' ||
-    typeof limits.scoreBytes !== 'number' ||
-    typeof limits.bytes !== 'number'
-  ) {
+  const { protocol, address, name } = value
+  if (typeof address !== 'string' || typeof name !== 'string') {
     throw new PlaceError('Not a place', status)
   }
-  return {
-    protocol: value.protocol,
-    address,
-    store,
-    name,
-    publishing:
-      publishing === 'open' || publishing === 'invited' ? publishing : 'off',
-    limits: {
-      scores: limits.scores,
-      scoreBytes: limits.scoreBytes,
-      bytes: limits.bytes,
-    },
-    contact: typeof contact === 'string' ? contact : '',
-  }
+  return { protocol, address, name }
 }
 
 // What a place says of itself. It throws for an address that answers as

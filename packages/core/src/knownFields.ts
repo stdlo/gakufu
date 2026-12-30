@@ -5,6 +5,7 @@
 // refuses in words.
 
 import type {
+  Bend,
   ClefChange,
   Duration,
   Event,
@@ -122,6 +123,7 @@ const GRACE: Fields<GraceNotes> = {
   slashed: true,
   slurred: true,
 }
+const BEND: Fields<Bend> = { by: true, before: true, released: true }
 const ORNAMENT: Fields<Ornament> = { kind: true, alter: true, line: true }
 
 function dropOthers(value: object, ...known: object[]): void {
@@ -139,7 +141,10 @@ function dropFromDuration(duration: Duration): void {
 function dropFromEvent(event: Event): void {
   dropOthers(event, EVENT, EVENT_MARKS)
   dropFromDuration(event.duration)
-  for (const note of event.notes) dropOthers(note, NOTE, NOTE_MARKS)
+  for (const note of event.notes) {
+    dropOthers(note, NOTE, NOTE_MARKS)
+    if (note.bend) dropOthers(note.bend, BEND)
+  }
   for (const lyric of event.lyrics ?? []) dropOthers(lyric, LYRIC)
   if (event.grace) {
     dropOthers(event.grace, GRACE)

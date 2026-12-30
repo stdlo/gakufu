@@ -10,6 +10,7 @@ import {
   type VoiceRef,
 } from './model.ts'
 import { midiNumber } from './pitch.ts'
+import type { VoiceEvent } from './sungPlaces.ts'
 import { eventStarts, voiceTicks } from './ticks.ts'
 import type { Cursor } from './write.ts'
 
@@ -91,7 +92,7 @@ export function eventAtCursor(
   }
 }
 
-function isBefore(a: EventRef, b: EventRef): boolean {
+export function isBefore(a: VoiceEvent, b: VoiceEvent): boolean {
   return a.measure < b.measure || (a.measure === b.measure && a.event < b.event)
 }
 

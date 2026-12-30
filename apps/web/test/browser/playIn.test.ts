@@ -24,8 +24,10 @@ import {
   settled,
   staffMeasures,
   startFromMicrophone,
+  stopClockIn,
   takeIsOver,
 } from './editorPage.ts'
+import { breakableSound } from './breakableSound.ts'
 
 function openTranspose(page: Page): Promise<void> {
   return openInMore(page, 'Transpose')
@@ -652,17 +654,37 @@ test('with no MIDI instrument connected, Start says so and can be pressed again'
 
 test('a take whose sound never starts says so, and Start can be pressed again', async () => {
   const { page, errors } = await openApp(midiKeyboard)
+  await page.addInitScript(breakableSound)
+  await page.reload()
   await page.evaluate(() => {
-    AudioContext.prototype.resume = () => new Promise(() => undefined)
+    window.sound.breaksAll = true
+    window.sound.breakAs('unanswering')
   })
   await newRecorderScore(page, 'Silent')
   await openPlayIn(page)
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('the browser couldn’t start it').waitFor()
+  await page.getByText('The sound didn’t start. Press Start again.').waitFor()
   assert.equal(
     await page.getByRole('button', { name: 'Start' }).isEnabled(),
     true,
   )
+  assert.deepEqual(errors, [])
+})
+
+test('a take whose sound dies under it ends and says so, and the next one starts on another output', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await page.addInitScript(breakableSound)
+  await page.reload()
+  await newRecorderScore(page, 'Dies')
+  await openPlayIn(page)
+  const start = page.getByRole('button', { name: 'Start' })
+  await start.click()
+  await page.getByText('Counting in').waitFor()
+  await page.evaluate(() => window.sound.breakAs('still'))
+  await page.getByText('The sound stopped. What you played is kept.').waitFor()
+  await start.click()
+  await page.getByText('Counting in').waitFor()
+  assert.equal(await page.evaluate(() => window.sound.opened), 2)
   assert.deepEqual(errors, [])
 })
 
@@ -731,12 +753,14 @@ function tonePlayingA5(): void {
 // Leaves the first asking for the microphone open until the page hears that
 // the user refuses it, and every later one open for good.
 function microphoneAskedTwice(): void {
-  Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })
   let isFirst = true
   Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
     value: () =>
       new Promise((_, reject) => {
-        if (!isFirst) return
+        if (!isFirst) {
+          document.body.dataset.microphone = 'asked for twice'
+          return
+        }
         isFirst = false
         window.addEventListener('user-refuses', () =>
           reject(new DOMException('Refused', 'NotAllowedError')),
@@ -747,6 +771,8 @@ function microphoneAskedTwice(): void {
 
 test('a microphone refused after another start asked for it leaves the page recording for that one', async () => {
   const { page, errors } = await openApp(microphoneAskedTwice)
+  await page.addInitScript(audioSession)
+  await page.reload()
   await newRecorderScore(page, 'Asked twice')
   await openPlayIn(page)
   await page.getByLabel('From').selectOption('microphone')
@@ -759,7 +785,7 @@ test('a microphone refused after another start asked for it leaves the page reco
   )
   await stop.click()
   await start.click()
-  await stop.waitFor()
+  await page.locator('body[data-microphone="asked for twice"]').waitFor()
   await page.evaluate(() => window.dispatchEvent(new Event('user-refuses')))
   await settled(page)
   assert.equal(await session(), 'play-and-record')
@@ -909,6 +935,30 @@ test('a browser with an audio session is told the page records as well as plays 
   await page.getByRole('button', { name: 'Stop' }).click()
   await page.getByRole('button', { name: 'Start' }).waitFor()
   assert.equal(await session(), 'playback')
+  assert.deepEqual(errors, [])
+})
+
+test('a take from the microphone waits for an output that stands still as the microphone opens, and opens no other', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await page.addInitScript(breakableSound)
+  await page.clock.install()
+  await page.reload()
+  await newRecorderScore(page, 'Waking')
+  await startFromMicrophone(page)
+  await page.waitForFunction(() => window.standIn.asked.length === 1)
+  // The output has been on for long enough to be awake.
+  await stopClockIn(page, 4000)
+  const asked = await page.evaluate(() => window.sound.asked)
+  await page.evaluate(() => {
+    window.sound.breakAs('still')
+    window.standIn.allow()
+  })
+  await page.waitForFunction((n) => window.sound.asked > n, asked)
+  await page.clock.runFor(1500)
+  await page.evaluate(() => window.sound.giveBack())
+  await page.clock.resume()
+  await page.getByText('Counting in').waitFor()
+  assert.equal(await page.evaluate(() => window.sound.opened), 1)
   assert.deepEqual(errors, [])
 })
 

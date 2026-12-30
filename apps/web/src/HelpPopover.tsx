@@ -9,6 +9,8 @@ export type HelpEntriesProps = {
   text: string
   // What it is opened at, by the entry's name.
   about: string | undefined
+  // Which opening of Help this is, counted from its first.
+  opening: number
 }
 
 // Help's popover. What it holds is read from the table of every command,
@@ -27,6 +29,7 @@ export function Help(props: {
   const [text, setText] = useState('')
   // The entry of what was on the screen, open and in sight until Help closes.
   const [about, setAbout] = useState<string>()
+  const [opening, setOpening] = useState(0)
   return (
     <Popover
       id="help"
@@ -35,6 +38,7 @@ export function Help(props: {
       refusal={props.refusal}
       onOpen={() => {
         props.onOpen?.()
+        setOpening((before) => before + 1)
         setAbout(askedEntry())
       }}
       onClose={() => {
@@ -53,7 +57,7 @@ export function Help(props: {
         onChange={(event) => setText(event.target.value)}
       />
       {Entries ? (
-        <Entries run={props.run} text={text} about={about} />
+        <Entries run={props.run} text={text} about={about} opening={opening} />
       ) : (
         !props.refusal && <p role="status">Fetching Help.</p>
       )}

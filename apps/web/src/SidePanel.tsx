@@ -3,10 +3,13 @@ import {
   eventAt,
   measureMetaAt,
   midiNumber,
+  neckPlaces,
   pitchFromMidi,
   soundOf,
   STANDARD_GUITAR_TUNING,
-  tabPositions,
+  placesTogether,
+  staffMeasureAt,
+  struckWith,
   type Instrument,
   type Note,
   type TabPosition,
@@ -28,10 +31,21 @@ import { update, useEditor } from './store.ts'
 
 const SOPRANO_BAROQUE: Recorder = { size: 'soprano', system: 'baroque' }
 
+// Where each note of a group is on the neck: where the tablature has it beside
+// the others struck with it, sounding or not.
+function placesOf(
+  { at, notes, among }: NoteGroup,
+  guitar: Guitar,
+): (TabPosition | undefined)[] {
+  const places = placesTogether(among, guitar)[at.voice] ?? []
+  return notes.map((note) => places[among[at.voice]?.indexOf(note) ?? -1])
+}
+
 // A passage's events without the notes that only hold a tie on from the
-// event before, which are not played again.
-function withoutTiedOn(groups: NoteGroup[]): ShownEvent[] {
+// event before, which are not played again. The others keep their places.
+function withoutTiedOn(groups: NoteGroup[], guitar: Guitar): ShownEvent[] {
   return groups.map((group, index) => {
+    const places = placesOf(group, guitar)
     const before = groups[index - 1]?.notes ?? []
     const held = new Set(
       before.filter((note) => note.tieToNext).map((note) => midiNumber(note)),
@@ -39,7 +53,9 @@ function withoutTiedOn(groups: NoteGroup[]): ShownEvent[] {
     return {
       clef: group.clef,
       measure: group.at.measure,
-      notes: group.notes.filter((note) => !held.has(midiNumber(note))),
+      notes: group.notes
+        .map((note, at) => ({ ...note, ...places[at] }))
+        .filter((note) => !held.has(midiNumber(note))),
     }
   })
 }
@@ -77,12 +93,16 @@ export function SidePanel() {
   const groups = useMemo(
     (): NoteGroup[] =>
       sounding ??
-      selected({ score, selection, mode }).map((ref) => ({
-        at: ref,
-        time: timeOf(score, ref),
-        clef: clefOf(score, ref),
-        notes: eventAt(score, ref).notes,
-      })),
+      selected({ score, selection, mode }).map((ref) => {
+        const { notes } = eventAt(score, ref)
+        return {
+          at: ref,
+          time: timeOf(score, ref),
+          clef: clefOf(score, ref),
+          notes,
+          among: struckWith(staffMeasureAt(score, ref), ref),
+        }
+      }),
     [score, selection, mode, sounding],
   )
   // The guitar and the recorder fingered are the ones the shown notes
@@ -110,7 +130,7 @@ export function SidePanel() {
     }
     // Notes sounding together are a chord; ones selected one after
     // another are a passage.
-    const events = (sounding ? groups : withoutTiedOn(groups)).filter(
+    const events = (sounding ? groups : withoutTiedOn(groups, guitar)).filter(
       (group) => group.notes.length > 0,
     )
     if (events.length === 0) return undefined
@@ -126,15 +146,12 @@ export function SidePanel() {
   const isPiano = watched?.instrument === 'piano'
   const neckPart = guitarPart ? guitarIndex : watchedIndex
   const neckStaff = guitarPart ? 0 : staff
-  // The notes shown that are on its neck, each event fingered by itself as
-  // the tablature under a guitar's staff has it.
+  // The notes shown that are on its neck.
   const positions = useMemo(
     () =>
       groups
         .filter(({ at }) => at.part === neckPart && at.staff === neckStaff)
-        .flatMap((group) =>
-          tabPositions(group.notes, guitar.tuning, guitar.capo),
-        )
+        .flatMap((group) => placesOf(group, guitar))
         .filter((position) => position !== undefined),
     [groups, neckPart, neckStaff, guitar],
   )
@@ -158,7 +175,9 @@ export function SidePanel() {
     update((editor) => {
       const head = editor.selection?.head
       const notes = head ? eventAt(editor.score, head).notes : []
-      const places = tabPositions(notes, guitar.tuning, guitar.capo)
+      const places = head
+        ? neckPlaces(staffMeasureAt(editor.score, head), head, guitar)
+        : []
       return pickOnNeck(
         editor,
         noteAt(editor, guitar, place),

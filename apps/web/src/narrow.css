@@ -36,6 +36,11 @@
     order: 0;
   }
 
+  /* Options is whole on the screen, however the page's room is chosen. */
+  #options {
+    --room: 0.75;
+  }
+
   /* The round label stands at the foot of Options, and says there which
      build it is. */
   #options .sticker {

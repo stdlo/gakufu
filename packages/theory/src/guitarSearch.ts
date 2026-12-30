@@ -1,9 +1,8 @@
 // Guitar shapes worked out from the tuning, for when none are on record.
 
+import { FRETS_IN_REACH } from '@gakufu/core'
 import { frettedFrets, isHoldable, type Shape } from './voicing.ts'
 
-// A hand covers four frets without moving.
-export const FRETS_IN_REACH = 4
 const HIGHEST_POSITION = 9
 const MOST_SHAPES = 6
 

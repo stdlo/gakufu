@@ -1,4 +1,10 @@
-import { measureNumbers, type ImportReport } from '@gakufu/core'
+import {
+  measureNumbers,
+  setInstrument,
+  type ImportReport,
+  type Instrument,
+  type Score,
+} from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
@@ -22,7 +28,13 @@ import {
   whereOf,
 } from './lookup.ts'
 import { goToCheck } from './checking.ts'
-import { NORMAL, refuse, type Editor } from './editor.ts'
+import {
+  KEEP_FIRST,
+  NORMAL,
+  partAtSelection,
+  refuse,
+  type Editor,
+} from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
@@ -36,12 +48,16 @@ import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
 import { isReading, touch } from './modes.ts'
+import { duplicate } from './newScores.ts'
 import { Palette, type Listed } from './Palette.tsx'
+import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
+import { changeInstrument } from './partChanges.ts'
 import {
   fetchSound,
   isPlaying,
   stopPlayback,
   togglePlayback,
+  toggleRepeating,
   usePlaying,
 } from './playback.ts'
 import { PlayIn } from './PlayIn.tsx'
@@ -73,7 +89,7 @@ import {
   shownScore,
 } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
-import { getEditor, update, useEditor } from './store.ts'
+import { getEditor, isUnkept, update, useEditor } from './store.ts'
 import { usePointer } from './pointer.ts'
 import { TouchBar } from './TouchBar.tsx'
 
@@ -116,6 +132,32 @@ function keepingTyped(change: (editor: Editor) => Editor): void {
 function goTo(check: Check): void {
   keepingTyped((editor) => touch(goToCheck(editor, check), NORMAL))
   showSource()
+}
+
+function openStored(id: string): void {
+  location.hash = `#/score/${encodeURIComponent(id)}`
+}
+
+// Does what may fail with the open score, and says why when it does.
+async function orSayWhy(work: (score: Score) => Promise<void>): Promise<void> {
+  try {
+    await work(getEditor().score)
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error)
+    update((editor) => refuse(editor, why))
+  }
+}
+
+// Opens a second score that is all the open one is.
+async function openDuplicate(score: Score): Promise<void> {
+  openStored(await duplicate(score))
+}
+
+// Makes another score of the open one, unless that is from a link and not
+// kept: it is kept first, as before any change.
+function ifKept(make: () => void): void {
+  if (isUnkept()) update((editor) => refuse(editor, KEEP_FIRST))
+  else make()
 }
 
 const ALWAYS_PIANO = 'The piano keys stay while notes are written.'
@@ -194,6 +236,16 @@ export function EditorScreen(props: {
   const print = usePrint()
   // What came of the last “Share a link”, until something else is done.
   const [sharedAs, setSharedAs] = useState<SharedAs>()
+  const partAsScore = usePartAsScore()
+  const askForPart = (instrument?: Instrument) => {
+    const editor = getEditor()
+    const part = partAtSelection(editor)
+    partAsScore.ask({
+      score: editor.score,
+      part,
+      ...(instrument && { instrument }),
+    })
+  }
 
   useEffect(() => {
     document.title = `${title} · Gakufu`
@@ -231,6 +283,7 @@ export function EditorScreen(props: {
       stopPlayback()
       shell.togglePlayback()
     },
+    toggleRepeating,
     fetchSound: (sound) => void fetchSound(sound),
     importSound: () => {
       // Its sounds are listed there.
@@ -257,7 +310,7 @@ export function EditorScreen(props: {
     toggleSource: toggleSourceShown,
     showSource,
     detachSource: () => void detachSource(),
-    exportMusicXml: () => saveMusicXml(getEditor().score),
+    exportMusicXml: () => void orSayWhy(saveMusicXml),
     exportMidi: () => saveMidi(getEditor().score),
     shareLink: () => {
       // What came of it is said over the score, where the menu would cover it.
@@ -265,6 +318,14 @@ export function EditorScreen(props: {
       void shareLink(getEditor().score).then(setSharedAs)
     },
     saveCopy: () => saveCopy(getEditor().score),
+    changeInstrument: (instrument) => {
+      const editor = getEditor()
+      if (setInstrument(editor.score, partAtSelection(editor), instrument)) {
+        keepingTyped((now) => changeInstrument(now, instrument))
+      } else askForPart(instrument)
+    },
+    takePart: () => ifKept(askForPart),
+    duplicate: () => ifKept(() => void orSayWhy(openDuplicate)),
     closeScore: () => {
       location.hash = props.list ? listAddress(props.list.id) : '#/'
     },
@@ -496,6 +557,11 @@ export function EditorScreen(props: {
         run={run}
         isLinked={props.linked !== undefined}
         piano={showsPiano}
+      />
+      <PartAsScore
+        asked={partAsScore.asked}
+        standsUnder="this-score"
+        onMade={openStored}
       />
       <Options standsUnder="this-score" />
       {palette && (

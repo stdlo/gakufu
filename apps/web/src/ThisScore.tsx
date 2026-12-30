@@ -10,14 +10,16 @@ import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
 import { commandById, isOffered, whereOf } from './lookup.ts'
 import { Offer } from './Offer.tsx'
-import { OpenKeptMark } from './Place.tsx'
+import { OpenKeptMark } from './OpenKeptMark.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import {
+  DUPLICATE,
   instrumentActions,
+  PART_AS_SCORE,
   UNCHANGING_ACTIONS,
   type ScoreAction,
 } from './scoreActions.ts'
-import { setSpeed, useSpeed } from './playback.ts'
+import { setCountIn, setSpeed, useSpeed } from './playback.ts'
 import { usePointer } from './pointer.ts'
 import { prepareToShare } from './sharing.ts'
 import { useSource } from './source.ts'
@@ -50,10 +52,13 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
     oneOf !== undefined ||
     id === 'importSound' ||
     id === 'startingTempo' ||
+    id === 'repeat' ||
     id === 'piano' ||
     id === 'options' ||
     ROWS.some((row) => row.id === id) ||
-    UNCHANGING_ACTIONS.some(({ command }) => command === id)
+    [DUPLICATE, PART_AS_SCORE, ...UNCHANGING_ACTIONS].some(
+      ({ command }) => command === id,
+    )
   )
 }
 
@@ -94,13 +99,14 @@ function Speed() {
 }
 
 // Everything about the open score and nothing about the app: which score
-// it is, sharing, saving, and exporting it, how fast it is played, its title
-// and composer, and for the part the selection is in its instrument, what is
-// shown under its staves, and the sound it is played in. The kinds of file
-// and the sounds are folded, and what only some scores have, a recorder's
-// choices and the original pages, is there for those alone. A field or a
-// list that sets something closes the menu, as in every menu of commands, and
-// one that is refused leaves it open.
+// it is, sharing, saving, exporting, and duplicating it, how it is played, its
+// title and composer, and for the part the selection is in its instrument,
+// what is shown under its staves, and the sound it is played in. The kinds of
+// file and the sounds are folded, and what only some scores have, a
+// recorder's choices and the original pages, is there for those alone. A
+// field or a list that sets something closes the menu, as in every menu of
+// commands, and so does Repeat, whose passage is on the page. One that is
+// refused leaves it open.
 // What another choice did, or why it did nothing, is said under the heading,
 // since the status line may be under the popover, with the button the status
 // line offers beside it. The way to the app's options is at its foot, and for
@@ -121,6 +127,8 @@ export function ThisScore(props: {
   const notice = useEditor((editor) => editor.notice)
   const [isOpen, setOpen] = useState(false)
   const isByTouch = usePointer() === 'touch'
+  // Each score opens with no count-in, as it does at its own tempo.
+  const [countsIn, setCountsIn] = useState(false)
   const closing: Run = (command, answer) => {
     const isDone = isOffered(command, whereOf(getEditor()))
     const running = isDone ? closingFirst('this-score', run) : run
@@ -179,7 +187,10 @@ export function ThisScore(props: {
         {` · ${measures} ${measures === 1 ? 'measure' : 'measures'}`}
         <OpenKeptMark id={score.id} />
       </p>
-      {tools(UNCHANGING_ACTIONS.filter(({ format }) => !format))}
+      {tools([
+        ...UNCHANGING_ACTIONS.filter(({ format }) => !format),
+        ...(props.isLinked ? [] : [DUPLICATE]),
+      ])}
       <details>
         <summary>Export</summary>
         {tools(UNCHANGING_ACTIONS.filter(({ format }) => format))}
@@ -190,8 +201,23 @@ export function ThisScore(props: {
           <Asked command={commandById('startingTempo')} onRun={run} />
         )}
       </div>
+      <div className="fields">
+        <Tool id="repeat" run={closing} text="Repeat" />
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={countsIn}
+            onChange={(event) => {
+              setCountsIn(event.target.checked)
+              setCountIn(event.target.checked)
+            }}
+          />
+          <span>Count-in</span>
+        </label>
+      </div>
       {group(NAMING)}
-      {!props.isLinked && tools(instrumentActions(part.instrument))}
+      {!props.isLinked &&
+        tools([...instrumentActions(part.instrument), PART_AS_SCORE])}
       {isRecorder && group(RECORDER)}
       <fieldset>
         <legend>Shown under it</legend>

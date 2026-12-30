@@ -32,6 +32,7 @@ import {
   ornamentSignTyped,
   trillLine,
 } from './ornamentChanges.ts'
+import { GUITAR_COMMANDS } from './guitarCommands.ts'
 import { halve, holdThrough, oneVoice } from './restChanges.ts'
 import { rehearsal, rehearsalAt, words, wordsAt } from './wordChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
@@ -424,6 +425,7 @@ export const NOTE_COMMANDS: Command[] = [
     said: 'wavy glissando',
     edit: (editor: Editor) => glissando(editor, 'wavy'),
   },
+  ...GUITAR_COMMANDS,
   {
     kind: 'fingers',
     via: 'fingers',

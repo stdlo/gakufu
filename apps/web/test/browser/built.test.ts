@@ -4,10 +4,11 @@
 import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
-import { createServer, type Server } from 'node:http'
+import { createServer, type Server, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
 import { after, before, test, type TestContext } from 'node:test'
+import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import {
@@ -25,7 +26,7 @@ import {
   microphoneAllowed,
   skippedIn,
 } from '@gakufu/test-browser'
-import type { Browser, CDPSession, Page } from 'playwright'
+import type { Browser, CDPSession, Locator, Page } from 'playwright'
 import { build } from 'vite'
 import { builtApp, builtPackages } from './builtApp.ts'
 import { openInMore, openOptions, openSounds } from './editorPage.ts'
@@ -66,6 +67,11 @@ let unending: string | undefined
 // Says when the browser asks for that file, and when it leaves off
 // fetching it.
 const unendingFetch = new EventEmitter<{ asked: []; leftOff: [] }>()
+// A folder whose files come only as fast as the test sends them, and those
+// of its files that are on their way, each with what is still to be sent.
+let slowFolder: string | undefined
+type Sending = { response: ServerResponse; left: Buffer }
+const sending = new Set<Sending>()
 let server: Server
 let browser: Browser
 let address: string
@@ -111,13 +117,18 @@ before(async () => {
       return
     }
     readFile(join(served, file)).then(
-      (body) =>
-        response
-          .writeHead(200, {
-            'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-            'cache-control': isKept ? 'max-age=600' : 'no-store',
-          })
-          .end(body),
+      (body) => {
+        response.writeHead(200, {
+          'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+          'cache-control': isKept ? 'max-age=600' : 'no-store',
+        })
+        if (slowFolder && file.startsWith(slowFolder)) {
+          response.flushHeaders()
+          const slowly = { response, left: body }
+          sending.add(slowly)
+          response.on('close', () => sending.delete(slowly))
+        } else response.end(body)
+      },
       () => response.writeHead(404).end(),
     )
   })
@@ -673,6 +684,210 @@ test('a sound of a soundfont is heard, chosen, and played, with only its reader 
   await page.context().close()
 })
 
+test('a sound one of whose recordings never came is fetched afresh after a reload', async () => {
+  const page = await openControlled()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'This score' }).click()
+  const recordings = 'later/sounds/baroque-recorder'
+  const [first] = await readdir(join(dist, recordings))
+  unending = `${recordings}/${first}`
+  const stalled = once(unendingFetch, 'asked', {
+    signal: AbortSignal.timeout(30_000),
+  })
+  await page
+    .getByRole('button', { name: 'Baroque recorder, Loads 2.1 MB' })
+    .click()
+  await stalled
+  unending = undefined
+
+  // The worker lives on, with the stalled file still on its way to it.
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Hear Baroque recorder' }).click()
+  const panel = page.getByRole('dialog', { name: 'This score' })
+  await panel.getByText('“Baroque recorder” is loading.').waitFor()
+  await panel
+    .getByText('“Baroque recorder” is loading.')
+    .waitFor({ state: 'hidden', timeout: 60_000 })
+  assert.equal(await panel.getByText('didn’t load').count(), 0)
+  await page.context().close()
+})
+
+// Waits, for as long as the test runs, for what only the server knows.
+async function until(t: TestContext, isSo: () => boolean): Promise<void> {
+  while (!isSo()) await wait(20, undefined, { signal: t.signal })
+}
+
+// Has the page count the bytes of recordings that have reached it.
+async function countBytes(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.bytesCome = 0
+    const fetchFile = window.fetch
+    window.fetch = async (...asked) => {
+      const response = await fetchFile(...asked)
+      const pieces = response.clone().body
+      void pieces
+        ?.pipeTo(
+          new WritableStream({
+            write: (piece: Uint8Array) => {
+              window.bytesCome = (window.bytesCome ?? 0) + piece.length
+            },
+          }),
+        )
+        .catch(() => undefined)
+      return response
+    }
+  })
+}
+
+// Moves on the clocks of the page and of its service worker, whose timers
+// go by the time of day and are given time to look.
+async function timePasses(page: Page, milliseconds: number): Promise<void> {
+  const [worker] = page.context().serviceWorkers()
+  assert.ok(worker)
+  await worker.evaluate(async (ahead) => {
+    const now = performance.now.bind(performance)
+    performance.now = () => now() + ahead
+    await new Promise((resolve) => setTimeout(resolve, 600))
+  }, milliseconds)
+  await page.clock.fastForward(milliseconds)
+}
+
+// Opens “This score” with the page's clock and the bytes that reach it in
+// the test's hands, and the recorder's recordings sent as the test says.
+async function openSlowRecorder(t: TestContext): Promise<{
+  page: Page
+  panel: Locator
+  hear: Locator
+}> {
+  const page = await openControlled()
+  firstBuildAfter(t)
+  t.after(() => {
+    slowFolder = undefined
+  })
+  slowFolder = RECORDER
+  // A copy the browser kept by itself would hide what the worker keeps.
+  isKept = false
+  asked.length = 0
+  await page.clock.install()
+  await page.getByRole('link', { name: /Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await countBytes(page)
+  await page.getByRole('button', { name: 'This score' }).click()
+  const panel = page.getByRole('dialog', { name: 'This score' })
+  const hear = page.getByRole('button', { name: 'Hear Baroque recorder' })
+  return { page, panel, hear }
+}
+
+const RECORDER = 'later/sounds/baroque-recorder/'
+const RECORDINGS = 12
+
+// For a test that measures a page's work on a long score. It counts the
+// page's own work alone, which a busy machine does not add to, but the test
+// then takes minutes, so it has longer than the others to end in.
+const measuringWork = {
+  ...chromiumOnly('Only Chromium tells a test how long a page worked'),
+  timeout: 300_000,
+}
+
+const inWorker = chromiumOnly(
+  'Playwright reaches into a service worker only in Chromium',
+)
+
+test(
+  'recordings that come slowly but steadily are waited for, though together they take minutes',
+  inWorker,
+  async (t) => {
+    const { page, panel, hear } = await openSlowRecorder(t)
+    await hear.click()
+    const loading = panel.getByText('“Baroque recorder” is loading.')
+    await loading.waitFor()
+    // Two turns of half a minute to a file, for four files at a time.
+    let sent = 0
+    let whole = 0
+    while (whole < RECORDINGS) {
+      await until(t, () => sending.size > 0)
+      await timePasses(page, 30_000)
+      for (const slowly of [...sending]) {
+        const { response, left } = slowly
+        const piece = left.subarray(0, 90_000)
+        slowly.left = left.subarray(piece.length)
+        sent += piece.length
+        if (slowly.left.length > 0) response.write(piece)
+        else {
+          sending.delete(slowly)
+          whole += 1
+          response.end(piece)
+        }
+      }
+      await page.waitForFunction((bytes) => window.bytesCome === bytes, sent)
+    }
+    await loading.waitFor({ state: 'hidden' })
+    assert.equal(await panel.getByText('didn’t load').count(), 0)
+    await keptFiles(page, RECORDER, RECORDINGS)
+    await page.context().close()
+  },
+)
+
+// The same once one recording has come whole, and the others have stopped
+// coming for so long that they were given up.
+async function openPartOfRecorder(
+  t: TestContext,
+): ReturnType<typeof openSlowRecorder> {
+  const opened = await openSlowRecorder(t)
+  const { page, panel, hear } = opened
+  await hear.click()
+  await until(t, () => sending.size > 0)
+  const [first] = sending
+  assert.ok(first)
+  first.response.end(first.left)
+  await keptFiles(page, RECORDER, 1)
+  await timePasses(page, 41_000)
+  await panel.getByText('“Baroque recorder” didn’t load.').waitFor()
+  await until(t, () => sending.size === 0)
+  slowFolder = undefined
+  asked.length = 0
+  return opened
+}
+
+test(
+  'a sound that came in part is not taken for whole with no network, and the next try fetches only the rest',
+  inWorker,
+  async (t) => {
+    const { page, panel, hear } = await openPartOfRecorder(t)
+    await page.context().setOffline(true)
+    const failed = page.waitForEvent('requestfailed')
+    await hear.click()
+    await failed
+    const refusal = panel.getByText('“Baroque recorder” didn’t load.')
+    await refusal.waitFor()
+
+    await page.context().setOffline(false)
+    asked.length = 0
+    await hear.click()
+    await refusal.waitFor({ state: 'hidden' })
+    await keptFiles(page, RECORDER, RECORDINGS)
+    assert.equal(askedLater().length, RECORDINGS - 1)
+    await page.context().close()
+  },
+)
+
+test(
+  'a newer build brings the rest of a sound that came in part',
+  inWorker,
+  async (t) => {
+    firstBuildAfter(t)
+    const { page } = await openPartOfRecorder(t)
+    await publishNewer(page)
+    await page.getByText('A newer Gakufu is ready.').waitFor()
+    await keptFiles(page, RECORDER, RECORDINGS)
+    assert.equal(askedLater().length, RECORDINGS - 1)
+    await page.context().close()
+  },
+)
+
 function inOneLine(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim()
 }
@@ -686,11 +901,8 @@ test('what keeps scores at a place is fetched when its panel is first opened, no
 
   await page.getByRole('button', { name: 'Place', exact: true }).click()
   await page.getByLabel('Address').waitFor()
-  // The build makes two files of what syncs: one only hands on what the
-  // other holds.
   assert.deepEqual(askedLater(), [
     'later/place/PlacePanel.js',
-    'later/place/syncing.js',
     'later/place/syncing.js',
   ])
 
@@ -788,6 +1000,20 @@ test('a first visit fetches the script it starts with once, and the page again f
   assert.equal(times(/^assets\/index-.*\.js$/), 1)
   // The page has one name whatever it holds, so it is fetched afresh.
   assert.equal(times(/^index\.html$/), 2)
+  await page.context().close()
+})
+
+test('the pictures a device takes when the app is installed are served, and not kept in every visitor’s browser', async () => {
+  const page = await openControlled()
+  const icon = 'icons/apple-touch.png'
+  assert.equal(
+    await page.evaluate(async (icon) => (await fetch(icon)).status, icon),
+    200,
+  )
+  assert.equal(
+    await page.evaluate(async (icon) => !!(await caches.match(icon)), icon),
+    false,
+  )
   await page.context().close()
 })
 
@@ -900,7 +1126,7 @@ test('a font fetched before the service worker took over is there with no networ
 })
 
 // The library is all a visit may need, so it is not kept waiting for the
-// editor, the notation, or the music fonts. Its scripts are 181,900 bytes
+// editor, the notation, or the music fonts. Its scripts are 179,300 bytes
 // now: more than the limit is to be looked at, and the limit moved only with
 // a reason.
 test('the scripts the page starts with are under 190,000 bytes gzipped', async () => {
@@ -1239,6 +1465,9 @@ async function pieceOf(count: number): Promise<Score> {
 
 declare global {
   interface Window {
+    // How many bytes of recordings have reached the page, where a test
+    // counts them.
+    bytesCome?: number
     // How many times the page has asked its storage to store something,
     // and how many of those are stored.
     stores: { begun: number; done: number }
@@ -1396,7 +1625,7 @@ const TWO_SCREENS = 1600
 // line of it in a window this wide.
 test(
   'changing a pitch in a score of 1,000 measures takes no more than two and a half times the work it takes in its first line',
-  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  measuringWork,
   async (t) => {
     const short = await openToEdit(await pieceOf(4), TWO_SCREENS)
     const long = await openToEdit(await pieceOf(1000), TWO_SCREENS)
@@ -1426,7 +1655,7 @@ test(
 
 test(
   'changing a pitch draws one system again, and no other',
-  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  measuringWork,
   async () => {
     const { page } = await openToEdit(await pieceOf(1000))
     // The note is in a middle measure of its line: one at an end of a line
@@ -1455,7 +1684,7 @@ test(
 // With that held off, only what a key asks for is laid out.
 test(
   'moving to a measure past the lines laid out so far lays out the lines up to it, and not the rest of 1,000 measures',
-  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  measuringWork,
   async () => {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 800 },
@@ -1507,10 +1736,13 @@ async function longestTask(
   await browser.startTracing(page, {
     categories: ['disabled-by-default-devtools.timeline'],
   })
-  await act()
-  const trace: { traceEvents: Traced[] } = JSON.parse(
-    (await browser.stopTracing()).toString(),
-  )
+  let traced: Buffer
+  try {
+    await act()
+  } finally {
+    traced = await browser.stopTracing()
+  }
+  const trace: { traceEvents: Traced[] } = JSON.parse(traced.toString())
   // The thread of each process that runs a page's script.
   const pages = new Set(
     trace.traceEvents
@@ -1546,7 +1778,7 @@ async function longestTaskOpening(page: Page, title: RegExp): Promise<number> {
 // took over ten times as long.
 test(
   'opening a score of 1,000 measures for the first time holds the page no more than twice as long as opening its first 40',
-  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  measuringWork,
   async (t) => {
     const { page } = await openToEdit(await pieceOf(40))
     const context = page.context()
@@ -1594,7 +1826,7 @@ test(
 // the two apart.
 test(
   'undoing a change to every measure of 1,000 holds the page no more than four times as long as undoing it in the first 40',
-  chromiumOnly('Only Chromium tells a test how long a page worked'),
+  measuringWork,
   async (t) => {
     const short = await openToEdit(await pieceOf(40))
     const long = await openToEdit(await pieceOf(1000))

@@ -1,16 +1,23 @@
 import {
   DEFAULT_VELOCITY,
+  type ClickBeat,
   type Performance,
   type PerformedNote,
 } from '@gakufu/core'
-import { audioOutput, turnOn, type Output } from './output.ts'
+import { startTick, tickOf } from './click.ts'
+import { audioOutput, turnOn, whenStill, type Output } from './output.ts'
 import {
+  bentBy,
+  firstSound,
   notesStarting,
   notesUnderWay,
   positionAt,
+  roundAt,
+  roundEnd,
   soundingEnd,
   timeAt,
   type Anchor,
+  type Round,
 } from './schedule.ts'
 import { layersFor, startLayers } from './layers.ts'
 import { isImported } from './sounds.ts'
@@ -31,33 +38,79 @@ const FADE_SECONDS = 0.02
 
 const NOTHING: Performance = { notes: [], measures: [], pedals: [], length: 0 }
 
+// A note or a click given to the audio clock, with the positions it starts at
+// and is let go at.
+type Given = { start: number; end: number; voice: Voice; note?: PerformedNote }
+
 // One run of playback, from play to pause, stop, or the end.
 type Run = {
   output: Output
   // What this run's notes go through, so they can be faded out together.
   mix: GainNode
   anchor: Anchor
-  // Every note that starts before this position has been scheduled.
+  // The round that sounds and those after it with notes on the clock. What
+  // plays once is one round.
+  rounds: Round[]
+  countIn: ClickBeat[]
+  // Everything that starts before this position has been scheduled.
   scheduledTo: number
-  voices: { note: PerformedNote; voice: Voice }[]
+  given: Given[]
   timer: ReturnType<typeof setInterval>
+  // Aborted when the run ends.
+  over: AbortController
 }
 
-// Plays a performance. Positions are seconds into the performance as it
-// was loaded, whatever the tempo scale, so they compare directly with the
-// times of its notes and measures.
+// Plays a performance once, or a passage's round and round. Positions are
+// seconds into the performance as it was loaded, whatever the tempo scale, so
+// they compare directly with the times of its notes and measures.
 export class Player {
+  // What is loaded, or in a passage that was paused, the round it was in.
   #performance = NOTHING
+  // What each round after the one that sounds plays, while a passage is
+  // loaded.
+  #nextRound: Performance | undefined
   #tempoScale = 1
   #run: Run | undefined
   // Where playback goes on from when nothing is playing.
   #restingPosition = 0
   #listeners = new Set<() => void>()
+  readonly #onStill: () => void
+
+  // `onStill` is called when the sound dies while something plays. It is
+  // paused then, and the next play goes on from there on another output.
+  constructor(onStill: () => void = () => undefined) {
+    this.#onStill = onStill
+  }
 
   // Stops, and goes back to the start.
   load(performance: Performance): void {
     this.stop()
     this.#performance = performance
+    this.#nextRound = undefined
+  }
+
+  // Loads a passage, which plays round and round until it is paused or
+  // stopped. Each round starts at the moment the one before it ends.
+  loadPassage(performance: Performance): void {
+    this.load(performance)
+    this.changePassage(performance)
+  }
+
+  // Changes the passage from its next round on: the one that sounds is played
+  // to its end as it was.
+  changePassage(performance: Performance): void {
+    if (!(performance.length > 0)) {
+      throw new RangeError('A passage that repeats lasts longer than nothing')
+    }
+    this.#nextRound = performance
+    const run = this.#run
+    if (!run) return
+    const position = positionNow(run)
+    const sounding = roundAt(run.rounds, position)
+    if (!sounding) this.#performance = performance
+    run.rounds = [sounding ?? { performance, start: 0 }]
+    takeBack(run, position)
+    this.#tick(run)
   }
 
   get isPlaying(): boolean {
@@ -79,41 +132,39 @@ export class Player {
   }
 
   get position(): number {
-    if (!this.#run) return this.#restingPosition
-    const { anchor, output } = this.#run
-    return Math.min(
-      positionAt(anchor, output.context.currentTime),
-      this.#performance.length,
-    )
+    return this.heard.position
   }
 
-  // Plays from a position, or from where it was paused. The first call has
-  // to come from a click or a key press, or the browser keeps the sound
-  // off. Settles once the sound is on, and rejects when it can't be: nothing
-  // is playing then, and the next call goes on from the same position.
-  async play(from = this.position): Promise<void> {
-    this.#silence()
-    const output = audioOutput()
-    const { context, master } = output
-    const mix = new GainNode(context)
-    mix.connect(master)
-    const run: Run = {
-      output,
-      mix,
-      anchor: {
-        position: from,
-        time: context.currentTime + START_DELAY,
-        tempoScale: this.#tempoScale,
-      },
-      scheduledTo: from,
-      voices: [],
-      timer: setInterval(() => this.#tick(run), TICK_MILLISECONDS),
+  // What sounds now, which in a passage is one round of it, and the position
+  // in that. While it is counted in, that is its start.
+  get heard(): { performance: Performance; position: number } {
+    const run = this.#run
+    if (!run) {
+      const position = this.#restingPosition
+      return { performance: this.#performance, position }
     }
-    this.#setRun(run)
-    for (const note of notesUnderWay(this.#performance, from)) sound(run, note)
-    this.#tick(run)
+    const position = positionNow(run)
+    const round = roundAt(run.rounds, position)
+    if (!round) return { performance: this.#performance, position: 0 }
+    const { performance, start } = round
+    return {
+      performance,
+      position: Math.min(position - start, performance.length),
+    }
+  }
+
+  // Plays from a position, or from where it was paused, or with beats to
+  // count in, whose times are below zero, from the start after them. The
+  // first call has to come from a click or a key press, or the browser keeps
+  // the sound off. Settles once the sound is on, and rejects when it can't
+  // be: nothing is playing then, and the next call goes on from the same
+  // position.
+  async play(from = this.position, countIn: ClickBeat[] = []): Promise<void> {
+    this.#silence()
+    const run = this.#start(audioOutput(), from, countIn)
+    let output: Output
     try {
-      await turnOn(context)
+      output = await turnOn(run.output)
     } catch (error) {
       // Paused, or played from elsewhere, while the browser took its time.
       if (this.#run !== run) return
@@ -121,15 +172,61 @@ export class Player {
       this.#restingPosition = from
       throw error
     }
+    if (this.#run !== run) return
+    // Turning the sound on may have taken another output, which has none of
+    // the notes given to the first.
+    if (output !== run.output) this.#silence()
+    const { over } =
+      output === run.output ? run : this.#start(output, from, countIn)
+    whenStill(
+      output,
+      () => {
+        this.pause()
+        this.#onStill()
+      },
+      over.signal,
+    )
+  }
+
+  #start(output: Output, from: number, countIn: ClickBeat[]): Run {
+    const { context, master } = output
+    const opening = from > 0 ? from : firstSound(this.#performance)
+    const position = Math.min(opening, countIn[0]?.time ?? opening)
+    const mix = new GainNode(context)
+    mix.connect(master)
+    const run: Run = {
+      output,
+      mix,
+      anchor: {
+        position,
+        time: context.currentTime + START_DELAY,
+        tempoScale: this.#tempoScale,
+      },
+      rounds: [{ performance: this.#performance, start: 0 }],
+      countIn,
+      scheduledTo: position,
+      given: [],
+      timer: setInterval(() => this.#tick(run), TICK_MILLISECONDS),
+      over: new AbortController(),
+    }
+    this.#setRun(run)
+    for (const note of notesUnderWay(this.#performance, opening)) {
+      sound(run, note, 0)
+    }
+    this.#tick(run)
+    return run
   }
 
   pause(): void {
-    this.#restingPosition = this.position
+    const { performance, position } = this.heard
+    this.#performance = performance
+    this.#restingPosition = position
     this.#silence()
   }
 
   stop(): void {
     this.#silence()
+    this.#performance = this.#nextRound ?? this.#performance
     this.#restingPosition = 0
   }
 
@@ -142,47 +239,82 @@ export class Player {
     this.#tempoScale = tempoScale
     const run = this.#run
     if (!run) return
-    const position = this.position
+    const position = positionNow(run)
     const time = Math.max(run.output.context.currentTime, run.anchor.time)
     run.anchor = { position, time, tempoScale }
-    const started = run.voices.filter(({ note }) => note.start < position)
-    const waiting = run.voices.filter(({ note }) => note.start >= position)
-    for (const { voice } of waiting) voice.cancel()
-    for (const { note, voice } of started) {
-      voice.releaseAt(timeAt(run.anchor, soundingEnd(note)))
+    takeBack(run, position)
+    for (const { start, end, voice, note } of run.given) {
+      voice.releaseAt(timeAt(run.anchor, end))
+      if (note?.moves) {
+        voice.bend(bentBy(note, run.anchor, start - note.start))
+      }
     }
-    run.voices = started
-    run.scheduledTo = position
     this.#tick(run)
   }
 
   #tick(run: Run): void {
     const now = run.output.context.currentTime
     const position = positionAt(run.anchor, now)
-    if (position >= this.#performance.length) {
+    if (!this.#nextRound && position >= this.#performance.length) {
       // The last notes are left to ring.
-      clearInterval(run.timer)
       this.#restingPosition = 0
-      this.#setRun(undefined)
+      this.#end(run)
       return
     }
-    run.voices = run.voices.filter(({ note }) => soundingEnd(note) > position)
+    run.given = run.given.filter(({ end }) => end > position)
     const to = positionAt(run.anchor, now + LOOK_AHEAD)
-    for (const note of notesStarting(this.#performance, run.scheduledTo, to)) {
-      sound(run, note)
+    this.#layRounds(run, position, to)
+    for (const { performance, start } of run.rounds) {
+      const from = run.scheduledTo - start
+      for (const note of notesStarting(performance, from, to - start)) {
+        sound(run, note, start)
+      }
+    }
+    for (const beat of run.countIn) {
+      if (beat.time >= run.scheduledTo && beat.time < to) click(run, beat)
     }
     run.scheduledTo = to
   }
 
+  // Lets go of the rounds that are over, and lays the next ones of a passage
+  // end to end up to a position. The small notes that lead to a round sound in
+  // the end of the one before it, so it is laid in time for those.
+  #layRounds(run: Run, position: number, to: number): void {
+    const performance = this.#nextRound
+    if (!performance) return
+    let last = run.rounds.at(-1)
+    while (last && roundEnd(last) + firstSound(performance) < to) {
+      last = { performance, start: roundEnd(last) }
+      run.rounds.push(last)
+    }
+    run.rounds = run.rounds.filter((round) => roundEnd(round) > position)
+  }
+
+  // A passage ends as its notes do, each let go as it would be at its end.
+  // Anything else is faded out at once.
   #silence(): void {
-    if (!this.#run) return
-    const { timer, mix, voices, output } = this.#run
+    const run = this.#run
+    if (!run) return
+    const now = run.output.context.currentTime
+    if (this.#nextRound) {
+      const position = positionNow(run)
+      for (const { start, voice } of run.given) {
+        if (start < position) voice.releaseAt(now + FADE_SECONDS)
+        else voice.cancel()
+      }
+    } else {
+      const fadeStart = now + FADE_SECONDS
+      const fadeEnd = fadeStart + FADE_SECONDS
+      run.mix.gain.setValueAtTime(1, fadeStart)
+      run.mix.gain.linearRampToValueAtTime(0, fadeEnd)
+      for (const { voice } of run.given) voice.releaseAt(fadeEnd)
+    }
+    this.#end(run)
+  }
+
+  #end({ timer, over }: Run): void {
     clearInterval(timer)
-    const fadeStart = output.context.currentTime + FADE_SECONDS
-    const fadeEnd = fadeStart + FADE_SECONDS
-    mix.gain.setValueAtTime(1, fadeStart)
-    mix.gain.linearRampToValueAtTime(0, fadeEnd)
-    for (const { voice } of voices) voice.releaseAt(fadeEnd)
+    over.abort()
     this.#setRun(undefined)
   }
 }
@@ -194,31 +326,51 @@ function levelOf(note: PerformedNote): number {
   return ((note.velocity ?? DEFAULT_VELOCITY) / DEFAULT_VELOCITY) ** 2
 }
 
-// Gives a note to the audio clock, to sound until its key is let go or
-// the pedal that holds it lifts. One that should have started already
-// starts now, for what is left of it.
-function sound(run: Run, note: PerformedNote): void {
-  const { context } = run.output
-  const earliest = Math.max(context.currentTime, run.anchor.time)
-  const start = Math.max(timeAt(run.anchor, note.start), earliest)
-  const end = timeAt(run.anchor, soundingEnd(note))
-  if (end <= start) return
-  run.voices.push({ note, voice: started(run, note, start, end) })
+function positionNow({ anchor, output }: Run): number {
+  return positionAt(anchor, output.context.currentTime)
 }
 
+// Takes back what was given to the audio clock and has not started by a
+// position, to be given again from there.
+function takeBack(run: Run, position: number): void {
+  for (const { start, voice } of run.given) {
+    if (start >= position) voice.cancel()
+  }
+  run.given = run.given.filter(({ start }) => start < position)
+  run.scheduledTo = position
+}
+
+// Gives a note of the round that starts at a position to the audio clock, to
+// sound until its key is let go or the pedal that holds it lifts. One that
+// should have started already starts now, for what is left of it.
+function sound(run: Run, note: PerformedNote, roundStart: number): void {
+  const { context } = run.output
+  const position = roundStart + note.start
+  const letGoAt = roundStart + soundingEnd(note)
+  const earliest = Math.max(context.currentTime, run.anchor.time)
+  const start = Math.max(timeAt(run.anchor, position), earliest)
+  const end = timeAt(run.anchor, letGoAt)
+  if (end <= start) return
+  const voice = started(run, note, roundStart, start, end)
+  run.given.push({ start: position, end: letGoAt, voice, note })
+}
+
+// Starts a note in the sound of its part.
 function started(
-  { output, mix }: Run,
+  { output, mix, anchor }: Run,
   note: PerformedNote,
+  roundStart: number,
   start: number,
   end: number,
 ): Voice {
-  const { instrument, sound: chosen = instrument, midi, slur } = note
+  const { instrument, sound: chosen = instrument, midi, slur, moves } = note
   const played = {
     midi,
     start,
     end,
     level: levelOf(note),
     ...(slur ? { slur } : {}),
+    ...(moves ? { bends: bentBy(note, anchor, roundStart) } : {}),
   }
   if (!isImported(chosen)) {
     return startVoice(output.context, mix, { ...played, sound: chosen })
@@ -232,4 +384,18 @@ function started(
   }
   // Without its soundfont it is heard in its instrument's own sound.
   return startVoice(output.context, mix, { ...played, sound: instrument })
+}
+
+// Gives a beat that counts in to the audio clock. A click is over as soon as
+// it has sounded, so there is nothing to let go.
+function click(run: Run, { time, isDownbeat }: ClickBeat): void {
+  const tick = tickOf(run.output.context)
+  const at = timeAt(run.anchor, time)
+  const source = startTick(run.mix, tick, isDownbeat, at)
+  const voice: Voice = {
+    releaseAt: () => undefined,
+    bend: () => undefined,
+    cancel: () => source.stop(),
+  }
+  run.given.push({ start: time, end: time, voice })
 }

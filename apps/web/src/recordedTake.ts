@@ -2,7 +2,7 @@
 // hold: chords, and two hands.
 
 import { playedNotes } from '@gakufu/core'
-import { audioOutput, turnOn } from '@gakufu/playback'
+import { turnOn } from '@gakufu/playback'
 import { openMicrophone } from './microphone.ts'
 import type { PlayInChoices } from './playIn.ts'
 import {
@@ -12,7 +12,13 @@ import {
   WRITING_DOWN,
 } from './playInRefusal.ts'
 import { sayRefusal, setPlayIn } from './playInState.ts'
-import { countIn, delayThrough, ended, showTake } from './playInTake.ts'
+import {
+  countIn,
+  delayThrough,
+  ended,
+  endWhenStill,
+  showTake,
+} from './playInTake.ts'
 import { getEditor, holdEditor } from './store.ts'
 import { takeStart } from './take.ts'
 import { openTranscriber } from './transcriber.ts'
@@ -36,11 +42,10 @@ export async function takeFromRecording(
   recording: AbortSignal,
   stop: () => void,
 ): Promise<void> {
-  const { context } = audioOutput()
   const base = getEditor()
   const part = base.score.parts[takeStart(base).part]
   if (!part) throw new Error('The take starts in no part of the score')
-  await turnOn(context)
+  await turnOn()
   setPlayIn({ phase: 'fetching' })
   const transcriber = openTranscriber(signal)
   await transcriber.ready
@@ -52,9 +57,11 @@ export async function takeFromRecording(
     setPlayIn({ message: MICROPHONE_GONE })
     stop()
   }
-  const microphone = await openMicrophone(context, gone, recorded)
-  const late = await delayThrough(context, microphone, recorded)
-  const downbeat = await countIn(choices, base, 'recording', recorded)
+  const microphone = await openMicrophone(gone, recorded)
+  const { output } = microphone
+  endWhenStill(output, stop, recorded)
+  const late = await delayThrough(microphone, recorded)
+  const downbeat = countIn(output, choices, base, 'recording', recorded)
   // A sample's time is that of the sound the player made to the click,
   // which the microphone heard a little later.
   let from: number | undefined
@@ -73,8 +80,9 @@ export async function takeFromRecording(
 
   setPlayIn({ phase: 'transcribing', progress: 0 })
   holdEditor(WRITING_DOWN)
-  const heard = await transcriber.transcribe(context.sampleRate, (share) =>
-    setPlayIn({ progress: share }),
+  const heard = await transcriber.transcribe(
+    output.context.sampleRate,
+    (share) => setPlayIn({ progress: share }),
   )
   const first = (from ?? downbeat) - downbeat
   const notes = playedNotes(heard, part).map((note) => ({

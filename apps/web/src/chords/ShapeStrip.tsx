@@ -16,7 +16,8 @@ type Props = {
 
 // The shapes of some measures in order, small and with their names. A press
 // on one goes to it. A name that the score doesn't have is in parentheses,
-// or while editing on a button that writes it.
+// or while editing on a button that writes it. Notes that no hand can hold
+// together say so in place of a name.
 export function ShapeStrip(props: Props) {
   const { hands, present, strings, onGo, onWrite } = props
   // The present shape is slid into sight with the next, once it is out of it.
@@ -35,9 +36,10 @@ export function ShapeStrip(props: Props) {
   return (
     <ol className="shapes" ref={strip} aria-label="Shapes">
       {hands.map((hand, index) => {
-        const { chord, at } = hand
+        const { chord, at, isBeyondHand } = hand
         const places = chord?.places ?? hand.places
         const name = chord?.name
+        const isNoShape = isBeyondHand && !chord
         const unwritten = chord?.isWritten === false ? chord.name : undefined
         return (
           <li
@@ -47,7 +49,10 @@ export function ShapeStrip(props: Props) {
           >
             <button
               className="play"
-              aria-label={`Go to ${name || 'notes'}, frets ${shapeText(places, strings)}`}
+              aria-label={
+                `Go to ${name || 'notes'}, frets ${shapeText(places, strings)}` +
+                (isNoShape ? ', not one shape' : '')
+              }
               onPointerDown={keepFocus}
               onClick={() => onGo(hand)}
             >
@@ -56,6 +61,7 @@ export function ShapeStrip(props: Props) {
                 strings={strings}
                 isChord={chord !== undefined}
               />
+              {isNoShape && <span>Not one shape</span>}
               {!(unwritten && onWrite) && (
                 <span>{unwritten ? `(${unwritten})` : name}</span>
               )}

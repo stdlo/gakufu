@@ -5,10 +5,11 @@
 
 import {
   DEFAULT_VELOCITY,
+  MIDDLE_C,
   type ImportedSound,
   type PerformedNote,
 } from '@gakufu/core'
-import type { Envelope, Layer, SampleRecord } from '@gakufu/soundfont'
+import type { Envelope, Layer, Range, SampleRecord } from '@gakufu/soundfont'
 import { gainNode, ringing, type Tone, type Voice } from './voice.ts'
 
 // What a layer is played from, which other layers of the sound may be too.
@@ -31,20 +32,38 @@ export function nameOf({ font, bank, program }: ImportedSound): string {
   return `${font}/${bank}/${program}`
 }
 
+// Lets go of every sound but these, with its recordings.
+export function keepLayers(sounds: Iterable<ImportedSound>): void {
+  const names = new Set([...sounds].map(nameOf))
+  for (const name of [...loaded.keys()]) {
+    if (!names.has(name)) loaded.delete(name)
+  }
+}
+
 // What tells one note's sound from another's.
 export type Struck = Pick<PerformedNote, 'midi' | 'velocity'>
 
-// The layers that sound for a note: none for one outside the sound's keys.
+function isIn({ from, to }: Range, value: number): boolean {
+  return value >= from && value <= to
+}
+
+// The number of a range that is nearest to one wanted.
+export function nearest(wanted: number, { from, to }: Range): number {
+  return Math.min(to, Math.max(from, wanted))
+}
+
+// The layers that sound for a note. One outside the sound's keys is played at
+// its own pitch by those of the nearest key.
 export function struckBy(layers: PlayedLayer[], note: Struck): PlayedLayer[] {
   // Inside a hairpin a note may be struck between two whole numbers.
   const velocity = Math.round(note.velocity ?? DEFAULT_VELOCITY)
-  return layers.filter(
-    ({ keys, velocities }) =>
-      note.midi >= keys.from &&
-      note.midi <= keys.to &&
-      velocity >= velocities.from &&
-      velocity <= velocities.to,
-  )
+  const asHard = layers.filter(({ velocities }) => isIn(velocities, velocity))
+  const own = asHard.filter(({ keys }) => isIn(keys, note.midi))
+  if (own.length > 0) return own
+  const [key = note.midi] = asHard
+    .map(({ keys }) => nearest(note.midi, keys))
+    .toSorted((a, b) => Math.abs(a - note.midi) - Math.abs(b - note.midi))
+  return asHard.filter(({ keys }) => isIn(keys, key))
 }
 
 // The layers that sound for a note, or nothing when the sound's recordings
@@ -58,7 +77,10 @@ export function layersFor(
   return layers?.every(({ recording }) => recording.buffer) ? layers : undefined
 }
 
-export const MIDDLE_C = 60
+// Ten octaves, all that can be heard, is as far from its own pitch as a
+// recording is played. A file's numbers can add up to a speed that no browser
+// takes.
+const FARTHEST_CENTS: Range = { from: -12000, to: 12000 }
 
 // A hundred decibels down is silence.
 const SILENT = 100
@@ -105,7 +127,10 @@ function layerTone(
     Math.min(frames, buffer.length) / buffer.sampleRate
   const { round } = layer
   const goesRound = round !== undefined && round.from < buffer.length
-  const cents = layer.cents + (midi - MIDDLE_C) * layer.centsAKey
+  const cents = nearest(
+    layer.cents + (midi - MIDDLE_C) * layer.centsAKey,
+    FARTHEST_CENTS,
+  )
   const source = new AudioBufferSourceNode(context, {
     buffer,
     // A buffer has a rate that a browser can have, which the recording's own
@@ -144,6 +169,9 @@ export function startLayers(
   return {
     releaseAt: (time) => {
       for (const voice of voices) voice.releaseAt(time)
+    },
+    bend: (bends) => {
+      for (const voice of voices) voice.bend(bends)
     },
     cancel: () => {
       for (const voice of voices) voice.cancel()

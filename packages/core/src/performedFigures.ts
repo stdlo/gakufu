@@ -3,7 +3,7 @@
 
 import { isTremoloPair } from './betweenNotes.ts'
 import type { KeySignature, Pitch } from './model.ts'
-import type { Played, PerformedNote } from './performance.ts'
+import type { Played, PerformedMeasure, PerformedNote } from './performance.ts'
 import { midiNumber, stepInKey } from './pitch.ts'
 import {
   alternatingCount,
@@ -22,24 +22,27 @@ type Pair = { first: Played; second: Played }
 
 // What a part's figures are worked out from besides their notes: the key
 // of each measure, how many times the written tempo the score is played
-// at, the part's events in the order they start, which have the
-// accidentals of each measure, and what leads from one event to the next.
+// at, the events of each playing of a measure in the order they start, which
+// have its accidentals, and what leads from one event to the next.
 export type Figuring = {
   keyAt: (measure: number) => KeySignature
   tempoScale: number
-  events: Played[]
+  inMeasure: Map<PerformedMeasure, Played[]>
   pairs: Map<Played, Pair>
   // The event each glissando leads to.
   glides: Map<Played, Played>
+  // The event that starts where each one ends, in its voice.
+  next: Map<Played, Played>
 }
 
-// The tremolos between two notes and the glissandos of a part's events,
-// each with the event after it in its voice.
+// The event after each of a part's events in its voice, and the tremolos
+// between two notes and the glissandos that lead to it.
 export function betweenEvents(
   events: Played[],
-): Pick<Figuring, 'pairs' | 'glides'> {
+): Pick<Figuring, 'pairs' | 'glides' | 'next'> {
   const pairs = new Map<Played, Pair>()
   const glides = new Map<Played, Played>()
+  const next = new Map<Played, Played>()
   const last = new Map<string, Played>()
   for (const played of events) {
     const voice = `${played.source.staff}:${played.source.voice}`
@@ -47,6 +50,7 @@ export function betweenEvents(
     last.set(voice, played)
     if (!before || played.event.notes.length === 0) continue
     const follows = Math.abs(before.end - played.start) < SAME_TIME
+    if (follows) next.set(before, played)
     if (before.event.glissando && follows) glides.set(before, played)
     if (
       before.event.tremoloToNext !== undefined &&
@@ -60,7 +64,7 @@ export function betweenEvents(
       pairs.set(played, pair)
     }
   }
-  return { pairs, glides }
+  return { pairs, glides, next }
 }
 
 // Whether the notes an event's playing makes differ from its written ones.
@@ -75,6 +79,18 @@ export function isFigured(played: Played, figuring: Figuring): boolean {
   )
 }
 
+// Whether an event is struck once and rings, spread or not, so that a
+// guitarist's finger can go on along its strings.
+export function ringsPlainly(played: Played, figuring: Figuring): boolean {
+  const { ornament, tremolo } = played.event
+  return (
+    ornament === undefined &&
+    tremolo === undefined &&
+    !figuring.pairs.has(played) &&
+    !figuring.glides.has(played)
+  )
+}
+
 // The note a number of steps from a note of an event, as it is read there:
 // with the sharp, flat, or natural that a note on its line or space has
 // earlier in the measure on the same staff, or in the event itself, and
@@ -83,15 +99,13 @@ function readBeside(
   written: Pitch,
   steps: number,
   played: Played,
-  { keyAt, events }: Figuring,
+  { keyAt, inMeasure }: Figuring,
 ): Pitch {
   const inKey = stepInKey(written, steps, keyAt(played.measure.measure))
   let { alter } = inKey
-  for (const other of events) {
+  for (const other of inMeasure.get(played.measure) ?? []) {
     const isBefore =
-      other.measure === played.measure &&
-      other.source.staff === played.source.staff &&
-      other.tick <= played.tick
+      other.source.staff === played.source.staff && other.tick <= played.tick
     if (!isBefore) continue
     for (const note of other.event.notes) {
       if (note.step === inKey.step && note.octave === inKey.octave) {
@@ -157,18 +171,19 @@ function struckAgain(
 }
 
 // A note of a spread chord, as much later as its place in the chord makes
-// it. The chord's notes all end together.
+// it. The chord has the time that the small notes before it leave, and its
+// notes all end together.
 function spread(
   note: PerformedNote,
   place: number,
   played: Played,
   { tempoScale }: Figuring,
 ): PerformedNote {
-  const { event, start, end } = played
+  const { event, end } = played
   const count = event.notes.length
   const turn = event.arpeggio === 'down' ? count - 1 - place : place
   const delay =
-    arpeggioDelay(turn, count, (end - start) * tempoScale) / tempoScale
+    arpeggioDelay(turn, count, (end - note.start) * tempoScale) / tempoScale
   return { ...note, start: note.start + delay, length: note.length - delay }
 }
 
@@ -212,8 +227,14 @@ export function figured(
       pair.first.event.tremoloToNext,
     )
     const each = (pair.second.end - pair.first.start) / count
-    const from = pair.first.start + (played === pair.first ? 0 : each)
-    return struckAgain(note, from, each, count / 2, 2)
+    const isFirst = played === pair.first
+    const from = pair.first.start + (isFirst ? 0 : each)
+    const strikes = struckAgain(note, from, each, count / 2, 2)
+    // A second note that is tied on sounds on from the last time it is
+    // struck.
+    const last = strikes.at(-1)
+    if (last && !isFirst) last.length = note.start + note.length - last.start
+    return strikes
   }
   const struck = event.arpeggio ? spread(note, place, played, figuring) : note
   if (event.tremolo) {

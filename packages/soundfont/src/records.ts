@@ -3,6 +3,7 @@
 // specification calls them its “hydra”. The two lists of modulators, which
 // tie a sound to a keyboard's controllers, are not read.
 
+import { hashOf, hashOfBytes } from '@gakufu/core'
 import { DAMAGED, SoundfontError } from './error.ts'
 import { bytesOf, nameIn, textAt, type Chunk } from './riff.ts'
 
@@ -41,6 +42,10 @@ export type Records = {
 }
 
 const NAME_BYTES = 20
+// The samples a second that a recording can have: as few as the specification
+// allows, and as many as anything is recorded at.
+const LOWEST_RATE = 400
+const HIGHEST_RATE = 192_000
 // One table counts another's records in 16 bits, so none has more, with the
 // one that ends it.
 const MOST_RECORDS = 0x10000 + 1
@@ -82,16 +87,18 @@ function rangeOf(
   return Array.from({ length: to - from }, (_, offset) => from + offset)
 }
 
+// The last number the specification gives a generator.
+const LAST_GENERATOR = 60
+
 // What each zone sets. The last of two values for one thing is meant.
 function zonesOf(bags: Table, generators: Table): Generators[] {
   return Array.from({ length: bags.count }, (_, bag) => {
     const set: Generators = new Map()
     for (const index of rangeOf(bags, bag, 0, generators)) {
       const at = index * generators.size
-      set.set(
-        generators.view.getUint16(at, true),
-        generators.view.getInt16(at + 2, true),
-      )
+      const what = generators.view.getUint16(at, true)
+      if (what > LAST_GENERATOR) continue
+      set.set(what, generators.view.getInt16(at + 2, true))
     }
     return set
   })
@@ -110,7 +117,10 @@ function sampleAt({ view, size }: Table, index: number): SampleRecord {
     to: view.getUint32(at + 24, true),
     loopFrom: view.getUint32(at + 28, true),
     loopTo: view.getUint32(at + 32, true),
-    rate: view.getUint32(at + 36, true),
+    rate: Math.min(
+      HIGHEST_RATE,
+      Math.max(LOWEST_RATE, view.getUint32(at + 36, true)),
+    ),
     // A sound of no pitch has 255 here, and is taken for a middle C.
     key: key > 127 ? 60 : key,
     correction: view.getInt8(at + 41),
@@ -119,19 +129,25 @@ function sampleAt({ view, size }: Table, index: number): SampleRecord {
   }
 }
 
-export async function readRecords(
-  file: Blob,
-  chunks: Map<string, Chunk>,
-): Promise<Records> {
-  const [phdr, pbag, pgen, inst, ibag, igen, shdr] = await Promise.all([
-    tableOf(file, chunks, 'phdr', 38),
-    tableOf(file, chunks, 'pbag', 4),
-    tableOf(file, chunks, 'pgen', 4),
-    tableOf(file, chunks, 'inst', 22),
-    tableOf(file, chunks, 'ibag', 4),
-    tableOf(file, chunks, 'igen', 4),
-    tableOf(file, chunks, 'shdr', 46),
-  ])
+type Tables = [
+  phdr: Table,
+  pbag: Table,
+  pgen: Table,
+  inst: Table,
+  ibag: Table,
+  igen: Table,
+  shdr: Table,
+]
+
+function recordsIn([
+  phdr,
+  pbag,
+  pgen,
+  inst,
+  ibag,
+  igen,
+  shdr,
+]: Tables): Records {
   const presetZones = zonesOf(pbag, pgen)
   const instrumentZones = zonesOf(ibag, igen)
   return {
@@ -148,4 +164,25 @@ export async function readRecords(
       sampleAt(shdr, index),
     ),
   }
+}
+
+// The records of a file, and a number that stands for all that its tables say,
+// the same for another copy of them.
+export async function readRecords(
+  file: Blob,
+  chunks: Map<string, Chunk>,
+): Promise<{ records: Records; hash: number }> {
+  const tables = await Promise.all([
+    tableOf(file, chunks, 'phdr', 38),
+    tableOf(file, chunks, 'pbag', 4),
+    tableOf(file, chunks, 'pgen', 4),
+    tableOf(file, chunks, 'inst', 22),
+    tableOf(file, chunks, 'ibag', 4),
+    tableOf(file, chunks, 'igen', 4),
+    tableOf(file, chunks, 'shdr', 46),
+  ])
+  const hashes = tables.map(({ view }) =>
+    hashOfBytes(new Uint8Array(view.buffer)),
+  )
+  return { records: recordsIn(tables), hash: hashOf(hashes.join(' ')) }
 }

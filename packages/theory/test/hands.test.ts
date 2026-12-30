@@ -7,9 +7,11 @@ import {
   pitchFromMidi,
   SCHEMA_VERSION,
   STANDARD_GUITAR_TUNING,
+  tabPositions,
   type DurationBase,
   type Event,
   type Finger,
+  type Legato,
   type Note,
   type Score,
   type Step,
@@ -353,4 +355,169 @@ test('grace notes, ornaments, tremolos, arpeggios, and glissandos leave a piano�
     '1: C4(1) E4(2) G4(3) C5(5)',
     '2: A4(1) C5(2) E5(3) A5(5)',
   ])
+})
+
+// Gives the first note of an event how a finger goes on from it.
+function leading(events: Event[], ways: (Legato | undefined)[]): Event[] {
+  return events.map((event, index) => {
+    const legato = ways[index]
+    return {
+      ...event,
+      notes: event.notes.map((note) => ({
+        ...note,
+        ...(legato && { legato }),
+      })),
+    }
+  })
+}
+
+test('a note that is hammered on, pulled off, or slid to belongs to the shape it is reached from, where one hand holds both', () => {
+  // A C chord whose fourth string is hammered on, and an A minor whose second
+  // string is hammered off its chord and back.
+  const chords = scoreOf('guitar', [
+    [
+      under(
+        'C',
+        leading(picked('5:3 4:0 4:2 3:0 2:1 1:0 2:1 3:0'), [
+          undefined,
+          'hammerOn',
+        ]),
+      ),
+    ],
+    [
+      under(
+        'Am',
+        leading(picked('5:0 4:2 3:2 2:1 2:3 2:1 3:2 4:2'), [
+          undefined,
+          undefined,
+          undefined,
+          'hammerOn',
+          'pullOff',
+        ]),
+      ),
+    ],
+  ])
+  assert.deepEqual(shapes(chords), [
+    '1: x 3 0-2 0 1 0 C',
+    '2: x 0 2 2 1-3 0 Am',
+  ])
+  // Two strings with two frets each, and a finger for each fret.
+  const run = scoreOf('guitar', [
+    [leading(picked('3:5 3:7 2:5 2:7'), ['hammerOn', undefined, 'slide'])],
+  ])
+  assert.deepEqual(shapes(run), ['1: x x x 5-7 5-7 x'])
+  assert.equal(fingers(handsIn(run)[0]?.places ?? []), '1 3 1 3')
+  // A finger that goes on over the barline is still in the shape before it.
+  const over = scoreOf('guitar', [
+    [leading(picked('3:5', 'whole'), ['hammerOn'])],
+    [picked('3:7 2:12', 'half')],
+  ])
+  assert.deepEqual(shapes(over), ['1: x x x 5-7 x x', '2: x x x x 12 x'])
+})
+
+test('a slide farther than a hand reaches goes to another shape', () => {
+  const score = scoreOf('guitar', [
+    [leading(picked('3:2 3:9', 'half'), ['slide'])],
+  ])
+  assert.deepEqual(shapes(score), ['1: x x x 2 x x', '1: x x x 9 x x'])
+})
+
+test('the two notes of a tremolo between them are one shape of a guitar and one position of a piano, however far apart', () => {
+  const between = (events: Event[]) => withMarks(events, [{ tremoloToNext: 3 }])
+  const onGuitar = scoreOf('guitar', [
+    [between(picked('6:1 1:9 1:9 1:9', 'quarter'))],
+  ])
+  assert.equal(shapes(onGuitar)[0], '1: 1 x x x x 9')
+  assert.equal(shapes(onGuitar).length, 1)
+  const onPiano = scoreOf('piano', [[between(played('C4 E5'))]])
+  assert.equal(keys(onPiano, 0).length, 1)
+})
+
+test('a piano’s chords are on a guitar’s neck as one hand holds them, each with its fingers and its name', () => {
+  const score = scoreOf('piano', [
+    [played('C4+E4+G4 F4+A4+C5 G4+B4+D5 A3+C4+E4')],
+  ])
+  assert.deepEqual(shapes(score), [
+    '1: x x x 5 5 3 (C)',
+    '1: x x x 10 10 8 (F)',
+    '1: x x x 12 12 10 (G)',
+    '1: x x x 2 1 0 (Am)',
+  ])
+  assert.deepEqual(
+    handsIn(score).map(({ places }) => fingers(places)),
+    ['3 4 1', '3 4 1', '3 4 1', '3 1 0'],
+  )
+})
+
+test('two voices struck together are one hand’s, and a note both have is one string', () => {
+  // The first two notes are lowest on one string, each by itself.
+  const score = scoreOf('piano', [
+    [played('C4 E4 C4 F4'), played('B3 E4 A3 D4')],
+  ])
+  assert.deepEqual(shapes(score), [
+    '1: x x x 4 1 0 (Cmaj7/B)',
+    '1: x x x 2 1 x',
+    '1: x x x x 3 1',
+  ])
+  assert.ok(handsIn(score).every((hand) => !hand.isBeyondHand))
+})
+
+test('notes that no hand can hold together have no fingers and no name, and are marked so', () => {
+  const [held, beyond] = handsIn(
+    scoreOf('piano', [[played('C4+E4+G4 F2+A4+C6')]]),
+  )
+  assert.equal(held?.isBeyondHand, undefined)
+  assert.equal(beyond?.isBeyondHand, true)
+  assert.equal(beyond?.chord, undefined)
+  assert.equal(fingers(beyond?.places ?? []), '0 0 0')
+  // So are frets the score gives itself.
+  const [written] = handsIn(scoreOf('guitar', [[picked('6:1+1:9')]]))
+  assert.equal(written?.isBeyondHand, true)
+  assert.equal(fingers(written?.places ?? []), '0 0')
+})
+
+test('a note beside one that a finger goes on to is where the tablature has it', () => {
+  // Alone, the C would be on the second string.
+  const c4 = { step: 'C', alter: 0, octave: 4 } as const
+  const [first, second] = picked('2:5 2:7')
+  assert.ok(first && second)
+  const score = scoreOf('guitar', [
+    [
+      [
+        ...leading([first], ['hammerOn']),
+        { ...second, notes: [c4, ...second.notes] },
+      ],
+    ],
+  ])
+  assert.deepEqual(
+    tabPositions([c4, ...second.notes], STANDARD_GUITAR_TUNING),
+    [
+      { string: 3, fret: 5 },
+      { string: 2, fret: 7 },
+    ],
+  )
+  assert.deepEqual(shapes(score), ['1: x x x 5 5-7 x'])
+})
+
+test('a finger that goes on from a chord held at a stretch leaves a finger for each of its frets', () => {
+  const hammered = scoreOf('guitar', [
+    [leading(picked('4:5+1:9 4:7'), ['hammerOn'])],
+  ])
+  assert.deepEqual(shapes(hammered), ['1: x x 5-7 x x 9'])
+  assert.equal(fingers(handsIn(hammered)[0]?.places ?? []), '1 3 4')
+  const pulled = scoreOf('guitar', [
+    [leading(picked('4:9+1:10 4:6'), ['pullOff'])],
+  ])
+  assert.deepEqual(shapes(pulled), ['1: x x 6-9 x x 10'])
+  assert.equal(fingers(handsIn(pulled)[0]?.places ?? []), '1 3 4')
+})
+
+test('rests under chord symbols are no position of a piano’s hand', () => {
+  const score = scoreOf('piano', [
+    [under('C', picked('-', 'whole'))],
+    [played('C4 E4 G4 C5')],
+  ])
+  assert.deepEqual(keys(score, 0), ['2: C4(1) E4(2) G4(3) C5(5)'])
+  const onlyRests = scoreOf('piano', [[under('C', picked('-', 'whole'))]])
+  assert.deepEqual(keys(onlyRests, 0), [])
 })

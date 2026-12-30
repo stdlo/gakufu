@@ -52,6 +52,8 @@ const MARK_WORDS: Record<MarkName, [string, string]> = {
   dynamic: ['dynamic', 'dynamics'],
   'chord symbol': ['chord symbol', 'chord symbols'],
   lyric: ['syllable', 'syllables'],
+  tremolo: ['tremolo', 'tremolos'],
+  glissando: ['glissando', 'glissandos'],
 }
 
 // What an edit took away besides what it was asked to, in a sentence, or
@@ -130,10 +132,10 @@ export function holdThrough(editor: Editor): Editor {
 
 // Cuts each selected note to half its length, with a rest after it.
 export function halve(editor: Editor): Editor {
-  const { score, halved } = halveNotes(editor.score, selected(editor))
+  const { score, halved, removed } = halveNotes(editor.score, selected(editor))
   return halved === 0
     ? refuse(editor, 'Halving needs a note with no dot, tie, or tuplet.')
-    : commitInPlace(editor, score)
+    : saying(commitInPlace(editor, score), removedNotice(removed))
 }
 
 // The measures of a staff the selection is in: the selected measures, or

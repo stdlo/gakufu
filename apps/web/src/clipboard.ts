@@ -219,6 +219,7 @@ function copiedLines(editor: Editor): CopiedLine[] {
     const { duration } = eventAt(score, one.at)
     const note = { ...one.note }
     delete note.tieToNext
+    delete note.legato
     const { staff, voice } = one.at
     const events = [{ duration, notes: [note] }]
     const octaveLines = linesOver(score, one.at, stretchOf(score, one.at))

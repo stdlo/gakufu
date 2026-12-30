@@ -43,7 +43,7 @@ test('an accidental lasts its measure on its own line only', () => {
       ['F', 0, 4],
     ],
   ])
-  assert.deepEqual(shown(written, 0), ['needed', undefined, 'needed', 'needed'])
+  assert.deepEqual(shown(written, 0), [true, false, true, true])
 })
 
 test('a note tied over a barline shows no accidental, and the next one does', () => {
@@ -56,13 +56,8 @@ test('a note tied over a barline shows no accidental, and the next one does', ()
       ['B', 0, 4],
     ],
   ])
-  assert.deepEqual(shown(written, 0), ['needed'])
-  assert.deepEqual(shown(written, 1), [
-    undefined,
-    undefined,
-    'needed',
-    'needed',
-  ])
+  assert.deepEqual(shown(written, 0), [true])
+  assert.deepEqual(shown(written, 1), [false, false, true, true])
 })
 
 test('a note back in the key is recalled once after a measure that altered it', () => {
@@ -74,11 +69,11 @@ test('a note back in the key is recalled once after a measure that altered it', 
     ],
     [['F', 0, 4]],
   ])
-  assert.deepEqual(shown(written, 1), ['courtesy', undefined])
-  assert.deepEqual(shown(written, 2), [undefined])
+  assert.deepEqual(shown(written, 1), [true, false])
+  assert.deepEqual(shown(written, 2), [false])
   // In a key with an F sharp, it is the sharp that is recalled.
   const inG = score([[['F', 0, 4]], [['F', 1, 4]]], 1)
-  assert.deepEqual(shown(inG, 1), ['courtesy'])
+  assert.deepEqual(shown(inG, 1), [true])
 })
 
 test('a note the measure before already took back needs no recalling', () => {
@@ -89,5 +84,5 @@ test('a note the measure before already took back needs no recalling', () => {
     ],
     [['F', 0, 4]],
   ])
-  assert.deepEqual(shown(written, 1), [undefined])
+  assert.deepEqual(shown(written, 1), [false])
 })

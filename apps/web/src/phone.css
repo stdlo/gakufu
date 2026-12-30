@@ -97,7 +97,8 @@
   /* A finger needs the same room however close the controls stand, so
      compact takes its room from what is between them and the words on
      them. */
-  :root[data-pointer='touch'] {
+  :root[data-pointer='touch'],
+  [data-pointer='touch'] #options {
     --control: max(44px, 2.25rem);
   }
 
@@ -155,6 +156,11 @@
     .typed-line input,
     summary {
       min-height: var(--control);
+    }
+
+    /* A switch is high enough here for a name on two lines. */
+    .checks {
+      grid-template-columns: 3fr 4fr;
     }
 
     summary {

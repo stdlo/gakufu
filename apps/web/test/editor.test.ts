@@ -21,6 +21,7 @@ import {
   staffLine,
   staffMeasureAt,
   sungPlaces,
+  TICKS_PER_QUARTER,
   unsureOfTakes,
   versesText,
   voiceAt,
@@ -58,6 +59,7 @@ import {
   pickedNote,
   redo,
   refuse,
+  replaced,
   selected,
   selectedMeasures,
   single,
@@ -89,12 +91,14 @@ import {
   selectTowards,
   setVoice,
 } from '../src/selection.ts'
+import { bendTyped } from '../src/guitarChanges.ts'
 import {
   addAbove,
   pick,
   pickStep,
   pressOn,
   stepThroughChord,
+  removePicked,
 } from '../src/chordNotes.ts'
 import { statusOf } from '../src/statusWords.ts'
 import { getEditor, setEditor, update } from '../src/store.ts'
@@ -110,6 +114,12 @@ import {
   typeRest,
 } from '../src/entry.ts'
 import { setBase, toggleDot, toggleTriplet } from '../src/lengths.ts'
+import {
+  changePassage,
+  passagesDrawnTo,
+  endRepeating,
+  startRepeating,
+} from '../src/passage.ts'
 import { takeStart, withTake } from '../src/take.ts'
 import { COMMANDS } from '../src/commands.ts'
 import {
@@ -1008,6 +1018,34 @@ test('undo and redo step through every change, selection included', () => {
   const redone = redo(undone)
   assert.deepEqual(written(redone.score, 0), written(typed.score, 0))
   assert.deepEqual(written(undo(undo(typed)).score, 0), ['r:whole'])
+})
+
+test('a score as another device left it is edited where the one before it was, or at the nearest place it has, and nothing before it is undone', () => {
+  const editor = type(toggleNotes(blank(3)), 'G', 'A', 'B', 'C', 'D')
+  const longer = type(editor, 'E', 'F').score
+  const there = replaced(editor, longer)
+  assert.equal(there.mode.name, 'notes')
+  assert.deepEqual(there.cursor, editor.cursor)
+  assert.deepEqual(there.selection?.head, eventOf(1, 0))
+  assert.equal(undo(there).notice, 'Nothing to undo.')
+  assert.equal(undo(there).score, longer)
+
+  // Its only measure has a note and rests where the cursor was not.
+  const shorter = type(toggleNotes(blank(1)), 'C').score
+  const nearest = replaced(editor, shorter)
+  assert.deepEqual(nearest.selection?.head, eventOf(0, 0))
+  assert.deepEqual(nearest.cursor, {
+    part: 0,
+    staff: 0,
+    measure: 0,
+    voice: 0,
+    tick: 6720,
+  })
+  assert.deepEqual(written(type(nearest, 'D').score, 0), [
+    'C5:quarter',
+    'D5:quarter',
+    'r:half',
+  ])
 })
 
 test('a copied run of notes is pasted over what is at the selection', () => {
@@ -2330,11 +2368,9 @@ test('a part made a recorder part says how many notes the recorder cannot play',
   )
 })
 
-test('a piano part with notes in its lower staff says why it stays a piano part', () => {
+test('a piano part with notes in its lower staff stays a piano part', () => {
   const editor = setEditing(openScore(odeToJoy()), true)
-  const refused = changeInstrument(editor, 'guitar')
-  assert.equal(refused.score, editor.score)
-  assert.equal(refused.notice, 'The lower staff is in use. Empty it first.')
+  assert.equal(changeInstrument(editor, 'guitar'), editor)
 })
 
 test('a recorder command on another instrument says why it does nothing', () => {
@@ -4263,6 +4299,16 @@ test('Shift+R holds the notes of the selected measures of one staff only, and Sh
   assert.deepEqual(keyed(held, 'Shift+X').score, accompaniment())
 })
 
+test('Shift+X says which marks to the next note went with the half it cut off', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A', 'B')
+  const note = select(keyed(written, 'Escape'), eventOf(0, 1))
+  const marked = typedLine(note, 'glissando')
+  assert.equal(
+    keyed(marked, 'Shift+X').notice,
+    'Removed with them: 1 glissando.',
+  )
+})
+
 test('Shift+R and Shift+X on notes they cannot change say why', () => {
   const tied = { part: 0, staff: 0, measure: 20, voice: 0, event: 6 }
   const onTied = select(accompanied(), tied)
@@ -5722,6 +5768,233 @@ test('the list is worked out once for a score, so moving in the score costs noth
   )
 })
 
+// Four measures of quarters, being viewed, with a note of the second selected.
+function fourOfQuarters(): Editor {
+  const letters = [...'cdefgabcdefgabcd']
+  const editor = keyed(blank(4), 'n', ...letters, 'Escape')
+  return select(setEditing(editor, false), eventOf(1, 1))
+}
+
+// What repeating starts with, and then each change made as the app makes it.
+function repeating(
+  editor: Editor,
+  ...changes: ((editor: Editor) => Editor)[]
+): Editor {
+  setEditor(editor)
+  for (const change of [startRepeating, ...changes]) update(change)
+  const changed = getEditor()
+  setEditor(undefined)
+  return changed
+}
+
+// The measures the passage goes from and to, each with its beat.
+function passageIn({ passage }: Editor) {
+  assert.ok(passage)
+  const { first, from, last, to } = passage
+  return {
+    from: [first, from / TICKS_PER_QUARTER],
+    to: [last, to === 'end' ? to : to / TICKS_PER_QUARTER],
+  }
+}
+
+function selectOn(editor: Editor): Editor {
+  return move(editor, 'right', true)
+}
+
+function selectBack(editor: Editor): Editor {
+  return move(editor, 'left', true)
+}
+
+test('with one note selected its measure repeats, and is selected while viewing alone', () => {
+  const viewing = repeating(fourOfQuarters())
+  assert.deepEqual(passageIn(viewing), { from: [1, 0], to: [1, 'end'] })
+  assert.deepEqual(viewing.selection, {
+    anchor: eventOf(1, 0),
+    head: eventOf(1, 3),
+  })
+  const normal = setEditing(fourOfQuarters(), true)
+  for (const editing of [normal, keyed(normal, 'n'), keyed(normal, 'f')]) {
+    const still = repeating(editing)
+    assert.deepEqual(passageIn(still), { from: [1, 0], to: [1, 'end'] })
+    assert.deepEqual(still.selection, editing.selection)
+  }
+  const [longer] = passagesDrawnTo(repeating(normal), 2, 'end')
+  assert.ok(longer)
+  const drawn = repeating(normal, (now) => changePassage(now, longer, 'end'))
+  assert.deepEqual(passageIn(drawn), { from: [1, 0], to: [2, 1] })
+  assert.deepEqual(drawn.selection, normal.selection)
+})
+
+test('the one note repeating began from while viewing is selected again when that ends or editing begins, unless something else was selected', () => {
+  const start = fourOfQuarters()
+  const edit = (editor: Editor) => setEditing(editor, true)
+  for (const changes of [
+    [endRepeating],
+    [selectOn, endRepeating],
+    [edit],
+    [edit, endRepeating],
+  ]) {
+    const { selection } = repeating(start, ...changes)
+    assert.deepEqual(selection, {
+      anchor: eventOf(1, 1),
+      head: eventOf(1, 1),
+    })
+  }
+  const other = (editor: Editor) => select(editor, eventOf(3, 0))
+  assert.deepEqual(repeating(start, other, selectOn, edit).selection, {
+    anchor: eventOf(3, 0),
+    head: eventOf(3, 1),
+  })
+  // Several notes selected by hand are not one of them after it.
+  const several = select(start, eventOf(1, 3), true)
+  assert.deepEqual(
+    repeating(several, endRepeating).selection,
+    several.selection,
+  )
+})
+
+test('a change of mode leaves the passage as it is', () => {
+  const third = select(setEditing(fourOfQuarters(), true), eventOf(1, 2))
+  const measures = moveMeasure(keyed(third, 'm'), 1, true)
+  for (const change of [
+    (editor: Editor) => setEditing(editor, false),
+    toNormal,
+  ]) {
+    assert.deepEqual(passageIn(repeating(measures, change)), {
+      from: [1, 0],
+      to: [2, 'end'],
+    })
+  }
+})
+
+test('selected notes repeat from the first to the end of the last, whichever way they were selected, and selected measures whole', () => {
+  const notes = select(fourOfQuarters(), eventOf(0, 3), true)
+  assert.deepEqual(passageIn(repeating(notes)), { from: [0, 3], to: [1, 2] })
+  const measure = keyed(setEditing(fourOfQuarters(), true), 'm')
+  const measures = moveMeasure(measure, 1, true)
+  assert.deepEqual(passageIn(repeating(measures)), {
+    from: [1, 0],
+    to: [2, 'end'],
+  })
+})
+
+test('the passage grows and shrinks with the selection, and stays while one other note is selected', () => {
+  const start = fourOfQuarters()
+  const grown = repeating(start, selectOn, selectOn)
+  assert.deepEqual(passageIn(grown), { from: [1, 0], to: [2, 2] })
+  const shrunk = repeating(start, selectBack, selectBack, selectBack)
+  assert.deepEqual(passageIn(shrunk), { from: [1, 0], to: [1, 1] })
+  const elsewhere = repeating(start, (editor) => select(editor, eventOf(3, 2)))
+  assert.deepEqual(passageIn(elsewhere), { from: [1, 0], to: [1, 'end'] })
+  const others = repeating(
+    start,
+    (editor) => select(editor, eventOf(3, 0)),
+    selectOn,
+  )
+  assert.deepEqual(passageIn(others), { from: [3, 0], to: [3, 2] })
+})
+
+test('an end of the passage is drawn to a note of the voice or a barline, and never past the other end', () => {
+  const editor = repeating(fourOfQuarters())
+  const ends = passagesDrawnTo(editor, 2, 'end')
+  assert.deepEqual(
+    ends.map((passage) => passageIn({ ...editor, passage }).to),
+    [
+      [2, 1],
+      [2, 2],
+      [2, 3],
+      [2, 'end'],
+    ],
+  )
+  const [, toSecondNote] = ends
+  assert.ok(toSecondNote)
+  const longer = repeating(editor, (now) =>
+    changePassage(now, toSecondNote, 'end'),
+  )
+  assert.deepEqual(passageIn(longer), { from: [1, 0], to: [2, 2] })
+  // The keys go on from the end that was drawn.
+  assert.deepEqual(longer.selection?.head, eventOf(2, 1))
+  assert.deepEqual(passagesDrawnTo(longer, 3, 'start'), [])
+  assert.deepEqual(
+    passagesDrawnTo(longer, 2, 'start').map(
+      (passage) => passageIn({ ...longer, passage }).from,
+    ),
+    [
+      [2, 0],
+      [2, 1],
+    ],
+  )
+  const measures = repeating(
+    select(keyed(setEditing(editor, true), 'm'), eventOf(1, 0)),
+  )
+  assert.deepEqual(
+    passagesDrawnTo(measures, 2, 'end').map(
+      (passage) => passageIn({ ...measures, passage }).to,
+    ),
+    [[2, 'end']],
+  )
+})
+
+test('a passage is no part of the score or of undo, and keeps to the measures that are left', () => {
+  const start = setEditing(fourOfQuarters(), true)
+  const editor = repeating(select(start, eventOf(3, 1)))
+  assert.equal(editor.score, start.score)
+  assert.equal(editor.past.length, start.past.length)
+  const shorter = repeating(select(start, eventOf(3, 1)), removeMeasures)
+  assert.equal(shorter.score.measures.length, 3)
+  assert.deepEqual(passageIn(shorter), { from: [2, 0], to: [2, 'end'] })
+  const undone = repeating(select(start, eventOf(2, 1)), remove, undo)
+  assert.equal(undone.score, start.score)
+  assert.deepEqual(passageIn(undone), { from: [2, 0], to: [2, 'end'] })
+})
+
+test('a passage stays on its music when measures are added or deleted before it or in it, and when that is undone and done again', () => {
+  const start = setEditing(fourOfQuarters(), true)
+  const at = (measure: number) => (editor: Editor) =>
+    select(editor, eventOf(measure, 0))
+  const before = (editor: Editor) => addMeasure(editor, 'before')
+  const after = (editor: Editor) => addMeasure(editor, 'after')
+  // The second and third measures repeat, with a slur into them.
+  const slurred = slur(
+    select(select(start, eventOf(0, 3)), eventOf(1, 0), true),
+  )
+  const run = select(select(slurred, eventOf(1, 0)), eventOf(2, 3), true)
+  const ends = (...changes: ((editor: Editor) => Editor)[]) => {
+    const { from, to } = passageIn(repeating(run, ...changes))
+    return [from[0], to[0]]
+  }
+  assert.deepEqual(ends(at(0), before), [2, 3])
+  assert.deepEqual(ends(at(1), before), [2, 3])
+  assert.deepEqual(ends(at(1), after), [1, 3])
+  assert.deepEqual(ends(at(2), after), [1, 2])
+  assert.deepEqual(ends(at(0), removeMeasures), [0, 1])
+  assert.deepEqual(ends(at(1), removeMeasures), [1, 1])
+  assert.deepEqual(ends(at(3), removeMeasures), [1, 2])
+  assert.deepEqual(ends(at(0), before, undo), [1, 2])
+  assert.deepEqual(ends(at(0), before, undo, redo), [2, 3])
+  assert.deepEqual(ends(at(0), removeMeasures, undo), [1, 2])
+})
+
+test('Undo of a deleted passage, or of a part of one, brings it back while it repeats, and not over one that was changed since', () => {
+  const start = setEditing(fourOfQuarters(), true)
+  const last = select(start, eventOf(3, 1))
+  const whole = { from: [3, 0], to: [3, 'end'] }
+  assert.deepEqual(passageIn(repeating(last, removeMeasures, undo)), whole)
+  assert.deepEqual(
+    passageIn(repeating(last, removeMeasures, removeMeasures, undo, undo)),
+    whole,
+  )
+  const run = select(select(start, eventOf(2, 0)), eventOf(3, 1), true)
+  const at = (measure: number) => (editor: Editor) =>
+    select(editor, eventOf(measure, 0))
+  assert.deepEqual(passageIn(repeating(run, at(3), removeMeasures, undo)), {
+    from: [2, 0],
+    to: [3, 2],
+  })
+  const changed = repeating(last, removeMeasures, at(0), selectOn, undo)
+  assert.deepEqual(passageIn(changed), { from: [0, 0], to: [0, 2] })
+})
+
 function figuresOf(editor: Editor, event: number) {
   const { arpeggio, tremolo, tremoloToNext, glissando } = eventAt(
     editor.score,
@@ -5817,6 +6090,177 @@ test('a copied note is pasted with its arpeggio sign and its tremolo, and keeps 
   assert.deepEqual(figuresOf(moved, 1), ['down', 2, undefined, undefined])
 })
 
+// A guitar's quarter notes with the first selected, in Normal.
+function picking(...steps: Step[]): Editor {
+  const typed = type(toggleNotes(guitar()), ...steps)
+  return select(keyed(typed, 'Escape'), eventOf(0, 0))
+}
+
+function legatoOf(editor: Editor, event: number) {
+  return eventAt(editor.score, eventOf(0, event)).notes[0]?.legato
+}
+
+test('a hammer-on, a pull-off, and a slide are typed by name on a guitar, each in place of the one there, and go when typed again', () => {
+  const up = typedLine(picking('C', 'D', 'C'), 'hammer')
+  assert.equal(legatoOf(up, 0), 'hammerOn')
+  const slid = typedLine(up, 'slide')
+  assert.equal(legatoOf(slid, 0), 'slide')
+  assert.equal(legatoOf(typedLine(slid, 'slide'), 0), undefined)
+  const down = typedLine(select(up, eventOf(0, 1)), 'pull')
+  assert.deepEqual(
+    [legatoOf(down, 0), legatoOf(down, 1)],
+    ['hammerOn', 'pullOff'],
+  )
+  // Over a selection, each goes on the notes it can go from.
+  const all = typedLine(
+    { ...slid, selection: { anchor: eventOf(0, 0), head: eventOf(0, 2) } },
+    'hammer',
+  )
+  assert.deepEqual(
+    [legatoOf(all, 0), legatoOf(all, 1)],
+    ['hammerOn', undefined],
+  )
+})
+
+test('a hammer-on, a pull-off, or a slide that cannot be made says why, and changes nothing', () => {
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  const falling = picking('D', 'C')
+  assert.equal(
+    said(falling, 'hammer'),
+    'The next note is no higher. Try “pull”.',
+  )
+  const rising = picking('C', 'D')
+  assert.equal(said(rising, 'pull'), 'The next note is no lower. Try “hammer”.')
+  const last = select(rising, eventOf(0, 1))
+  assert.equal(said(last, 'slide'), 'A slide leads to the next note.')
+  const twoStrings = pickOnNeck(
+    select(
+      pickOnNeck(picking('A', 'D'), A3_ON_THIRD, (note) => !note.string),
+      eventOf(0, 1),
+    ),
+    D4_ON_SECOND,
+    (note) => !note.string,
+  )
+  assert.equal(
+    said(select(twoStrings, eventOf(0, 0)), 'hammer'),
+    'A hammer-on needs both notes on one string.',
+  )
+  const onPiano = select(
+    keyed(type(toggleNotes(blank()), 'C', 'D'), 'Escape'),
+    eventOf(0, 0),
+  )
+  assert.equal(said(onPiano, 'hammer'), 'A hammer-on is for a guitar part.')
+})
+
+test('a slide into a note or off it is typed with the way the pitch goes, goes when typed again, and an open string has none', () => {
+  const note = picking('D', 'E')
+  const into = typedLine(note, 'slide in up')
+  const both = typedLine(into, 'slide out down')
+  const [slid] = eventAt(both.score, eventOf(0, 0)).notes
+  assert.deepEqual([slid?.slideIn, slid?.slideOut], ['up', 'down'])
+  const from = typedLine(both, 'slide in down')
+  assert.equal(eventAt(from.score, eventOf(0, 0)).notes[0]?.slideIn, 'down')
+  const off = typedLine(from, 'slide in down')
+  assert.equal(eventAt(off.score, eventOf(0, 0)).notes[0]?.slideIn, undefined)
+  // E is the open first string.
+  assert.equal(
+    readLine('slide in up', select(note, eventOf(0, 1))).says,
+    'An open string has no slide.',
+  )
+})
+
+test('a bend is typed by how far it goes, with a release or before its note, shows how it was typed, and goes with nothing after the word', () => {
+  const note = picking('D', 'E')
+  const bendOf = (editor: Editor) =>
+    eventAt(editor.score, eventOf(0, 0)).notes[0]?.bend
+  const typed = [
+    'full',
+    '1/2 release',
+    'pre quarter',
+    'Pre 1 1/2 Release',
+    'pre',
+  ]
+  assert.deepEqual(
+    typed.map((answer) => bendOf(typedLine(note, `bend ${answer}`))),
+    [
+      { by: 2 },
+      { by: 1, released: true },
+      { by: 0.5, before: true },
+      { by: 3, before: true, released: true },
+      { by: 2, before: true },
+    ],
+  )
+  const bent = typedLine(note, 'bend pre half release')
+  assert.equal(bendTyped(bent), 'pre 1/2 release')
+  assert.equal(bendOf(typedLine(bent, 'bend')), undefined)
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  assert.equal(said(note, 'bend up'), 'A bend is “full”, “1/2”, or “1/4”.')
+  assert.equal(
+    said(select(note, eventOf(0, 1)), 'bend full'),
+    'An open string is not bent.',
+  )
+  // It is copied with its note, and moved with it.
+  const pasted = keyed(paste(select(copy(bent), eventOf(0, 2))), 'Shift+K')
+  assert.deepEqual(eventAt(pasted.score, eventOf(0, 2)).notes[0]?.bend, {
+    by: 1,
+    before: true,
+    released: true,
+  })
+})
+
+test('a hammer-on is copied with both its notes and moved with them, and goes, with a word, when its next note is put on another string or deleted', () => {
+  const up = typedLine(picking('C', 'D'), 'hammer')
+  const both = {
+    ...up,
+    selection: { anchor: eventOf(0, 0), head: eventOf(0, 1) },
+  }
+  const pasted = paste(select(copy(both), eventOf(0, 2)))
+  assert.equal(legatoOf(pasted, 2), 'hammerOn')
+  assert.equal(pasted.notice, undefined)
+  const moved = keyed(both, 'Shift+K')
+  assert.equal(legatoOf(moved, 0), 'hammerOn')
+  assert.equal(moved.notice, undefined)
+
+  const gone = 'A hammer-on with no note to reach was removed.'
+  const second = select(up, eventOf(0, 1))
+  const onThird = { ...D4_ON_SECOND, string: 3, fret: 7 }
+  // The note is put on the third string beside itself, and deleted where it
+  // was, as a note is moved to another string.
+  const onBoth = pickOnNeck(second, onThird, (note) => note.string === 3)
+  assert.equal(legatoOf(onBoth, 0), 'hammerOn')
+  const across = removePicked(onBoth, {
+    at: eventOf(0, 1),
+    place: 0,
+    note: { ...D4_ON_SECOND },
+  })
+  assert.deepEqual(eventAt(across.score, eventOf(0, 1)).notes, [onThird])
+  assert.equal(legatoOf(across, 0), undefined)
+  assert.equal(across.notice, gone)
+  const deleted = keyed(second, 'Backspace')
+  assert.equal(legatoOf(deleted, 0), undefined)
+  assert.equal(deleted.notice, gone)
+})
+
+test('a guitar’s note pressed at its pitch on another string too is plucked and bent there as it was, with no finger', () => {
+  const picked = {
+    ...D4_ON_SECOND,
+    finger: 3,
+    pluck: 'i',
+    bend: { by: 2 },
+  } as const
+  const editor = insertNotes(guitar(), [picked], 'guitar')
+  const onThird = { ...D4_ON_SECOND, string: 3, fret: 7 }
+  const both = pickOnNeck(
+    select(editor, eventOf(0, 0)),
+    onThird,
+    (note) => note.string === 3,
+  )
+  assert.deepEqual(eventAt(both.score, eventOf(0, 0)).notes, [
+    picked,
+    { ...onThird, pluck: 'i', bend: { by: 2 } },
+  ])
+})
+
 test('a staccatissimo, a breath mark, and a caesura are typed by name, go when typed again, and a breath mark goes after no rest', () => {
   const written = keyed(type(toggleNotes(blank()), 'G'), '0')
   const note = select(keyed(written, 'Escape'), eventOf(0, 0))
@@ -5859,6 +6303,42 @@ test('words are typed over a note or under it, go with it when it is pasted and 
   const gone = typedLine(under, 'expression')
   assert.deepEqual(wordsOf(gone, 0), [undefined, undefined])
   assert.equal(readLine('text', gone).says, 'No words are at this note.')
+})
+
+test('words that spell a mark are refused with what writes the mark, and words that only speak of speed are written', () => {
+  const written = type(toggleNotes(blank()), 'G', 'A')
+  const first = select(keyed(written, 'Escape'), eventOf(0, 0))
+  for (const [typed, says] of [
+    ['sfz', '“sfz” is a dynamic. “:sfz” writes it.'],
+    ['Ped.', '“Ped.” is a pedal mark. Only a piano has one.'],
+    ['8va', '“8va” is an octave line. “:8va” writes it.'],
+    ['loco', '“loco” is the end of an octave line. “:8va” writes it.'],
+    ['D.C.  al Fine', '“D.C. al Fine” is a jump. “:D.C. al Fine” writes it.'],
+    ['fine', '“fine” is a jump. “:Fine” writes it.'],
+    ['to Coda', '“to Coda” is a jump. “:To Coda” writes it.'],
+    ['rit.', '“rit.” is a tempo mark. “:tempo rit.” writes it.'],
+  ] as const) {
+    for (const command of ['text', 'expression']) {
+      const line = readLine(`${command} ${typed}`, first)
+      assert.equal(line.says, says)
+      assert.equal(line.run, undefined)
+    }
+    // What the refusal names writes the mark.
+    const named = /“:([^”]+)”/.exec(says)?.[1]
+    if (named) assert.ok(readLine(named, first).run, named)
+  }
+  const piano = select(accompanied(), eventOf(0, 0))
+  assert.equal(
+    readLine('text *', piano).says,
+    '“*” is a pedal mark. Shift+P in Normal writes it.',
+  )
+  for (const only of ['slow vibrato', 'cresc.']) {
+    const { words } = eventAt(
+      typedLine(first, `text ${only}`).score,
+      eventOf(0, 0),
+    )
+    assert.equal(words, only)
+  }
 })
 
 test('a rehearsal mark is typed over the selected measure, and goes with nothing typed', () => {

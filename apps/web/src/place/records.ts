@@ -50,10 +50,10 @@ export function localOf(
     updated: listed.updated,
     rev: noted?.rev,
     // A score no place has kept is to be sent, unless it is deleted or a
-    // sample.
+    // sample. Of one that was sent with no answer, the place may have it.
     isChanged:
       noted?.rev === undefined
-        ? !isDeleted && !isGiven
+        ? noted?.sending !== undefined || (!isDeleted && !isGiven)
         : !isInStep({ stored: listed, noted }),
     written: markOf(listed),
     sending: noted?.sending,
@@ -115,6 +115,13 @@ export function sendingNoted(
   if (!stored || !isAsSeen(stored, seen)) return undefined
   const { sending: _, ...rest } = noted ?? { id: seen.id }
   return { noted: sending ? { ...rest, sending } : rest }
+}
+
+// What is left once it is noted that the place has a newer revision, `rev`,
+// that waits for the score.
+export function waitingNoted({ noted }: Entry, rev: number): Left | undefined {
+  if (!noted || noted.waiting === rev) return undefined
+  return { noted: { ...noted, waiting: rev } }
 }
 
 // What is left once a score is added under `id`, to be sent as a new one,

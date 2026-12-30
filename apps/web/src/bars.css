@@ -425,6 +425,7 @@
 :where(:root[data-pointer='mouse']) {
   .status .offer .tool {
     height: 1.6rem;
+    min-height: 0;
   }
 }
 

@@ -386,27 +386,42 @@
   margin: var(--space-8) 0;
 }
 
-/* The lists, over the scores: each a row as a score is, and under them the
-   box a new one is named in. */
-.library .lists > h2 {
+/* Under the scores: what is said of where they are kept, and until there is
+   a list, the button that makes one. */
+.library > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+}
+
+.library > footer > .new-list {
+  margin-left: auto;
+}
+
+/* The lists, over the scores: each a row as a score is. */
+.library .lists > header {
   display: flex;
   align-items: center;
-  gap: var(--space-8);
+  justify-content: space-between;
   margin-top: var(--space-16);
+}
+
+.library .lists > header > h2 {
+  margin: 0;
 }
 
 .library .lists > .rows {
   margin: var(--space-8) 0;
 }
 
-.library .lists > form {
+#new-list form {
   display: flex;
   gap: var(--space-8);
-  margin-top: var(--space-8);
 }
 
-.library .lists > form > input {
-  flex: 0 1 20rem;
+#new-list form > input {
+  flex: 1;
   min-width: 0;
 }
 

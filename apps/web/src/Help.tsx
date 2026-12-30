@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { MODE_WORD, type ModeName } from './editor.ts'
@@ -18,6 +18,7 @@ import { Icon } from './icons.tsx'
 import type { HelpEntriesProps } from './HelpPopover.tsx'
 import { Opener } from './Popover.tsx'
 import { useSettings } from './settings.ts'
+import { SoundState } from './SoundState.tsx'
 import { CommandTool, hint, keepFocus } from './Tool.tsx'
 import { pressedBy, useHasKeyboard } from './pointer.ts'
 
@@ -69,6 +70,7 @@ const FIRST: [string, string[]][] = [
   ['Write a passage an octave away, under an 8va line', ['octave-line-8va']],
   ['Hear it', ['play']],
   ['Set how fast it plays, and the tempo it opens at', ['startingTempo']],
+  ['Hear some measures round and round: select them, then', ['repeat']],
   ['Choose the sound a part is played in', idsOf('sound-')],
   ['Send the score to someone', ['shareLink']],
 ]
@@ -188,14 +190,24 @@ function WaysToSelect() {
   )
 }
 
-// One entry of how things work, under its title.
-function Entry(props: { topic: Topic; isOpen: boolean }) {
+// One entry of how things work, under its title. That of a silent score has
+// the state the sound is in as the entry is opened, or as Help is opened
+// again with the entry still open.
+function Entry(props: { topic: Topic; isOpen: boolean; opening: number }) {
+  const [isShown, setShown] = useState(false)
   return (
-    <details id={`help-${props.topic}`} open={props.isOpen}>
+    <details
+      id={`help-${props.topic}`}
+      open={props.isOpen}
+      onToggle={(event) => setShown(event.currentTarget.open)}
+    >
       <summary>{TOPICS[props.topic].title}</summary>
       {TOPIC_LINES[props.topic].map((line) => (
         <p key={line}>{line}</p>
       ))}
+      {props.topic === 'silence' && isShown && (
+        <SoundState key={props.opening} />
+      )}
     </details>
   )
 }
@@ -206,7 +218,7 @@ function Entry(props: { topic: Topic; isOpen: boolean }) {
 // bars do. `run` is what runs a command where a score is open. `about` is the
 // entry of what is on the screen, open and in sight.
 export function HelpEntries(props: HelpEntriesProps) {
-  const { run, text, about } = props
+  const { run, text, about, opening } = props
   const { arrows } = useSettings()
   useEffect(() => {
     if (about) document.getElementById(`help-${about}`)?.scrollIntoView()
@@ -233,7 +245,7 @@ export function HelpEntries(props: HelpEntriesProps) {
             )}
           </ul>
           {topics.map((topic) => (
-            <Entry key={topic} topic={topic} isOpen />
+            <Entry key={topic} topic={topic} isOpen opening={opening} />
           ))}
         </>
       ) : (
@@ -360,7 +372,12 @@ export function HelpEntries(props: HelpEntriesProps) {
           ))}
           <h3>How things work</h3>
           {TOPIC_NAMES.map((topic) => (
-            <Entry key={topic} topic={topic} isOpen={topic === about} />
+            <Entry
+              key={topic}
+              topic={topic}
+              isOpen={topic === about}
+              opening={opening}
+            />
           ))}
         </>
       )}

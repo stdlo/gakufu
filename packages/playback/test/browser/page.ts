@@ -63,7 +63,7 @@ function observe() {
 
 // Fetches a sound's recordings, when it is played from recordings.
 async function fetched(sound: Sound, context: BaseAudioContext) {
-  if (isSampled(sound)) await fetchSamples(sound, context)
+  if (isSampled(sound)) await fetchSamples(sound, context.sampleRate)
 }
 
 // Renders two seconds of one sound's notes, all started together at a
@@ -183,6 +183,27 @@ async function renderHeld(sound: Sound, midi: number, seconds: number) {
   return heardOf(samples, midi, seconds)
 }
 
+// Renders one note of a sound for two seconds, whose pitch goes up by so many
+// half steps between a second and a second and a tenth in. Gives which half
+// step the sound has most of before and after, and how loud it is there.
+async function renderBent(sound: Sound, midi: number, by: number) {
+  const context = new OfflineAudioContext(1, 3 * 44100, 44100)
+  await fetched(sound, context)
+  const bends = [{ from: 1.1, to: 1.2, by }]
+  const note = { sound, midi, start: 0.1, end: 2.1, bends }
+  startVoice(context, context.destination, note)
+  const samples = (await context.startRendering()).getChannelData(0)
+  return [0.6, 1.3].map((from) => {
+    const part = samples.subarray(from * 44100, (from + 0.4) * 44100)
+    const pitches = Array.from({ length: by + 3 }, (_, index) => ({
+      pitch: midi - 1 + index,
+      amount: amountOf(part, midi - 1 + index),
+    }))
+    const [most] = pitches.toSorted((a, b) => b.amount - a.amount)
+    return { pitch: most?.pitch, loudness: loudnessOf(part) }
+  })
+}
+
 const TONES = {
   'tones.sf2': new URL(
     '../../../soundfont/test/fixtures/tones.sf2',
@@ -195,9 +216,11 @@ const TONES = {
 }
 
 // One of the soundfonts made for the tests, or one with a single sound, made
-// of what is given.
+// of what is given, so many times over.
 async function fontOf(
-  made: keyof typeof TONES | { zone: Zone; sample: WrittenSample },
+  made:
+    | keyof typeof TONES
+    | { zone: Zone; sample: WrittenSample; times?: number },
 ): Promise<Soundfont> {
   if (typeof made === 'string') {
     const response = await fetch(TONES[made])
@@ -205,7 +228,7 @@ async function fontOf(
   }
   const bytes = soundfontBytes({
     presets: [{ name: 'One', program: 0, zones: [[[41, 0]]] }],
-    instruments: [[[...made.zone, [53, 0]]]],
+    instruments: [Array<Zone>(made.times ?? 1).fill([...made.zone, [53, 0]])],
     samples: [made.sample],
   })
   return openSoundfont(new File([bytes], 'made.sf2'))
@@ -286,6 +309,7 @@ const page = {
   render,
   renderRun,
   renderHeld,
+  renderBent,
   renderImported,
   refusalOf,
   readyAfter,

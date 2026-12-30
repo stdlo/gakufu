@@ -56,6 +56,44 @@ function withOne(changed: Partial<WrittenSoundfont>): WrittenSoundfont {
   }
 }
 
+// A soundfont's bytes with more chunks at the end of its tables, which end the
+// file.
+function withInTables(
+  bytes: Uint8Array<ArrayBuffer>,
+  ...chunks: Uint8Array[]
+): Uint8Array<ArrayBuffer> {
+  const more = chunks.flatMap((one) => [...one])
+  const whole = Uint8Array.from([...bytes, ...more])
+  const view = new DataView(whole.buffer)
+  const lists = [0, new TextDecoder('latin1').decode(bytes).indexOf('pdta') - 8]
+  for (const at of lists) {
+    view.setUint32(at + 4, view.getUint32(at + 4, true) + more.length, true)
+  }
+  return whole
+}
+
+// An Ogg Vorbis file with the first header there is, and so many empty packets
+// after it, each of a block of 2048 frames.
+function vorbis(packets: number): Uint8Array {
+  const page = (isFirst: boolean, sizes: number[], data: number[]) => [
+    ...new TextEncoder().encode('OggS'),
+    ...[0, isFirst ? 2 : 0, ...Array<number>(20).fill(0), sizes.length],
+    ...sizes,
+    ...data,
+  ]
+  const header = new Uint8Array(30)
+  header.set([1, ...new TextEncoder().encode('vorbis')])
+  header[11] = 1
+  new DataView(header.buffer).setUint32(12, 44100, true)
+  header[28] = 0xb8
+  header[29] = 1
+  const pages = [page(true, [header.length], [...header])]
+  for (let left = packets; left > 0; left -= 255) {
+    pages.push(page(false, Array<number>(Math.min(left, 255)).fill(0), []))
+  }
+  return Uint8Array.from(pages.flat())
+}
+
 async function layersIn(written: WrittenSoundfont): Promise<Layer[]> {
   const font = await openBytes(soundfontBytes(written))
   const [sound] = font.presets
@@ -124,6 +162,40 @@ describe('a soundfont', () => {
       0,
     )
     assert.ok(read < 2000, `${read} bytes were read`)
+  })
+
+  test('is opened without reading a chunk that no sound uses, however large', async (t) => {
+    const junk = chunk('junk', new Uint8Array(1_000_000))
+    const bytes = withInTables(soundfontBytes(withOne({})), junk)
+    const slice = t.mock.method(Blob.prototype, 'slice')
+    const font = await openBytes(bytes)
+    assert.equal(font.presets.length, 1)
+    const read = slice.mock.calls.reduce(
+      (sum, { result }) => sum + (result?.size ?? 0),
+      0,
+    )
+    assert.ok(read < 2000, `${read} bytes were read`)
+  })
+
+  test('is told from another that is as long, by what its sounds are played with', async () => {
+    const withAttack = (attack: number) =>
+      openBytes(
+        soundfontBytes(
+          withOne({
+            instruments: [
+              [
+                [
+                  [ATTACK, attack],
+                  [SAMPLE, 0],
+                ],
+              ],
+            ],
+          }),
+        ),
+      )
+    const [one, other] = [await withAttack(0), await withAttack(1)]
+    assert.equal(one.file.size, other.file.size)
+    assert.notEqual(one.id, other.id)
   })
 
   test('gives the first frames of a recording as numbers up to 1', async () => {
@@ -247,6 +319,27 @@ describe('a layer', () => {
       { attack, decay, sustain, release },
       { attack: 1, decay: 2, sustain: 20, release: 2 },
     )
+  })
+
+  test('holds what a file sets past the range of the format to the end of it', async () => {
+    const past = (value: number): Zone => [
+      [ATTACK, value],
+      [DECAY, value],
+      [SUSTAIN, value],
+      [ATTENUATION, value],
+      [SEMITONES, value],
+      [SAMPLE, 0],
+    ]
+    const most = await layerIn({ instruments: [[past(32767)]] })
+    assert.equal(most.attenuation, 144)
+    assert.equal(most.cents, 12_000)
+    assert.equal(most.envelope.sustain, 144)
+    assert.equal(Math.round(most.envelope.attack), 102)
+    const least = await layerIn({ instruments: [[past(-32768)]] })
+    assert.equal(least.attenuation, 0)
+    assert.equal(least.cents, -12_000)
+    assert.equal(least.envelope.sustain, 0)
+    assert.equal(least.envelope.decay, 2 ** -10)
   })
 
   test('has what the first zone of its instrument sets for all, but for what its own sets', async () => {
@@ -393,6 +486,72 @@ describe('a file is refused in words', () => {
     const [sample] = font.records.samples
     assert.ok(sample)
     await refused(readFrames(font, { ...sample, to: 1000 }, Infinity), DAMAGED)
+  })
+
+  test('when a sound brings together more zones than any instrument has', async () => {
+    const TOO_MANY = 'This sound has too many parts. Choose another.'
+    // A few kilobytes that come to a million layers, and as many that no key
+    // reaches.
+    for (const keys of [range(0, 127), range(1, 0)]) {
+      const written = withOne({
+        presets: [
+          {
+            name: 'One',
+            program: 0,
+            zones: Array<Zone>(1000).fill([[INSTRUMENT, 0]]),
+          },
+        ],
+        instruments: [
+          Array<Zone>(1000).fill([
+            [KEYS, keys],
+            [SAMPLE, 0],
+          ]),
+        ],
+      })
+      await refused(layersIn(written), TOO_MANY)
+    }
+  })
+
+  test('when it has more sounds than a list is good for', () => {
+    const presets = Array.from({ length: 4001 }, (_, index) => ({
+      name: 'One',
+      bank: index >> 7,
+      program: index % 128,
+      zones: [[[INSTRUMENT, 0]]] as Zone[],
+    }))
+    return refused(
+      openBytes(soundfontBytes(withOne({ presets }))),
+      'This soundfont has too many sounds. Choose another.',
+    )
+  })
+
+  test('when its tables are among more chunks than the format has', () => {
+    const empty = chunk('junk')
+    const many = Array<Uint8Array>(200).fill(empty)
+    return refused(
+      openBytes(withInTables(soundfontBytes(withOne({})), ...many)),
+      DAMAGED,
+    )
+  })
+
+  test('when a compressed recording would unpack to more than minutes, however few its bytes are', async () => {
+    const opened = async (data: Uint8Array) => {
+      const font = await openBytes(
+        soundfontBytes(withOne({ samples: [{ data }] })),
+      )
+      const [sample] = font.records.samples
+      assert.ok(sample)
+      return readCompressed(font, sample)
+    }
+    assert.equal((await opened(vorbis(10))).rate, 44100)
+    // An hour of silence, at 1024 frames a packet.
+    await refused(
+      opened(vorbis(155_000)),
+      'A recording in that .sf3 is too long. Choose another.',
+    )
+    // Music after what the first pages own up to.
+    const hidden = Uint8Array.from([...vorbis(10), 0, ...vorbis(10)])
+    await refused(opened(hidden), DAMAGED)
   })
 
   test('when a compressed recording is no Ogg Vorbis', async () => {

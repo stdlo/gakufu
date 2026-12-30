@@ -1,6 +1,7 @@
 // On a phone: writing and selecting with taps, the menus, and what they save.
 
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
@@ -310,6 +311,29 @@ test('a menu stays open through a tap that gives its item no focus, as in Safari
   assert.deepEqual(errors, [])
 })
 
+test('a saved copy opens again whatever ending the phone gave it, and the picker greys none out', async () => {
+  const { page, errors } = await openApp()
+  await press(page, 'More for Ode to Joy')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('menuitem', { name: 'Save a copy' }).tap(),
+  ])
+  const buffer = await readFile(await download.path())
+  await press(page, 'Bring in')
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Open a file' }).tap(),
+  ])
+  assert.equal(await chooser.element().getAttribute('accept'), null)
+  await chooser.setFiles({
+    name: 'Ode to Joy.gakufu.json',
+    mimeType: 'application/json',
+    buffer,
+  })
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test("every export in a score's menu saves its file within the tap, and the file outlasts the next two", async () => {
   const { page, errors } = await openApp()
   // Safari may refuse a file saved after the tap, and reads one only once
@@ -339,15 +363,17 @@ test("every export in a score's menu saves its file within the tap, and the file
     Promise.all(
       (document.body.dataset.saved ?? '').split('\n').map(async (line) => {
         const [during, address = ''] = line.split(' ')
-        const text = await (await fetch(address)).text()
-        return { during, starts: text.trimStart().slice(0, 5) }
+        const file = await (await fetch(address)).blob()
+        const text = await file.text()
+        return { during, type: file.type, starts: text.trimStart().slice(0, 5) }
       }),
     ),
   )
   assert.deepEqual(saved, [
-    { during: 'click', starts: '{"for' },
-    { during: 'click', starts: '<?xml' },
-    { during: 'click', starts: 'MThd\0' },
+    // Told it is JSON, Safari saves it as a .json.
+    { during: 'click', type: 'application/octet-stream', starts: '{"for' },
+    { during: 'click', type: 'application/xml', starts: '<?xml' },
+    { during: 'click', type: 'audio/midi', starts: 'MThd\0' },
   ])
   // With one more, the oldest is no longer held in memory.
   await press(page, 'More for Ode to Joy')

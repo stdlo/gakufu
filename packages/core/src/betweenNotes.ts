@@ -10,14 +10,18 @@ import {
 } from './model.ts'
 import { touchingEvent } from './navigate.ts'
 
-// The lengths the two notes may have. Each is drawn as a note of twice its
-// length, and print has no tremolo between two notes longer than wholes or
-// shorter than quarters.
-const PAIRED_LENGTHS: DurationBase[] = ['half', 'quarter', 'eighth']
+// The lengths the two notes of a tremolo between them may have, each with
+// the length of both, which either note is written with. Print has no
+// tremolo between two notes longer than wholes or shorter than quarters.
+export const LENGTH_OF_BOTH: Partial<Record<DurationBase, DurationBase>> = {
+  half: 'whole',
+  quarter: 'half',
+  eighth: 'quarter',
+}
 
 function isPlain(event: Event): boolean {
   const { base, dots, tuplet } = event.duration
-  return PAIRED_LENGTHS.includes(base) && dots === 0 && tuplet === undefined
+  return LENGTH_OF_BOTH[base] !== undefined && dots === 0 && !tuplet
 }
 
 // Whether two events that follow one another in a measure can have a

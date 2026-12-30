@@ -20,7 +20,7 @@ import type { ReadIn } from './ListBar.tsx'
 import { ListPage } from './ListPage.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
-import { holdOpen } from './place.ts'
+import { askFirst, holdOpen } from './place.ts'
 import { openLink } from './sharing.ts'
 
 type Editing = Awaited<ReturnType<typeof loadEditing>>
@@ -154,8 +154,9 @@ export function App() {
     // A score read in a list opens for reading, and one alone for viewing.
     async function openFromLibrary(from: string, id: string, list?: ReadIn) {
       // Held before the score is read, so that a place's change to it is
-      // either read here or left until the score is closed.
-      letGo = await holdOpen(id)
+      // either read here or left to the editor.
+      const held = await holdOpen(id)
+      letGo = held.letGo
       if (closing.signal.aborted) {
         letGo()
         return
@@ -175,9 +176,15 @@ export function App() {
       await show(
         stored.title,
         (editing) =>
-          editing.edit(stored, list !== undefined, closing.signal, (saved) => {
-            lastSave = saved
-          }),
+          editing.edit(
+            stored,
+            list !== undefined,
+            held,
+            closing.signal,
+            (saved) => {
+              lastSave = saved
+            },
+          ),
         { address: from, id, ...(report && { report }), ...(list && { list }) },
       )
     }
@@ -212,14 +219,19 @@ export function App() {
       )
     }
 
-    const listed = listedAt(address)
-    if (isScoreLink(address)) void openFromLink(address)
-    else if (listed?.score)
-      void openFromList(address, listed.list, listed.score)
-    else {
-      const id = decodeURIComponent(address.slice(IN_LIBRARY.length))
-      void openFromLibrary(address, id)
+    async function openStored(from: string) {
+      await askFirst()
+      if (closing.signal.aborted) return
+      const listed = listedAt(from)
+      if (listed?.score) await openFromList(from, listed.list, listed.score)
+      else {
+        const id = decodeURIComponent(from.slice(IN_LIBRARY.length))
+        await openFromLibrary(from, id)
+      }
     }
+
+    if (isScoreLink(address)) void openFromLink(address)
+    else void openStored(address)
     return () => {
       closing.abort()
       // The score stays held until its last save is stored, so that no

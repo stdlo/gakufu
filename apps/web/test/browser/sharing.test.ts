@@ -628,6 +628,25 @@ test('Help that cannot be fetched says why under its heading, and is there once 
   assert.equal(await help.getByRole('alert').count(), 0)
 })
 
+test('MusicXML whose writer cannot be fetched is not exported, the score’s row says why, and it is once the writer can be', async () => {
+  const page = await openWithout('export')
+  const choose = async () => {
+    await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+    await page.getByRole('menuitem', { name: 'Export MusicXML' }).click()
+  }
+  await choose()
+  await page
+    .getByRole('alert')
+    .getByText('Exporting didn’t load. Check the network, then try again.')
+    .waitFor()
+  await page.context().unroute('**/assets/export-*')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    choose(),
+  ])
+  assert.equal(download.suggestedFilename(), 'Ode to Joy.musicxml')
+})
+
 test('while the editor is fetched the score’s title and that it is opening are shown, and the way back works', async () => {
   const context = await newContext()
   // The editor's file is held back until the test lets it go.

@@ -4,6 +4,7 @@
 // brought together into layers: every layer whose keys and strengths a note is
 // in sounds for it.
 
+import { MIDDLE_C } from '@gakufu/core'
 import { DAMAGED, IN_A_CHIP, SoundfontError } from './error.ts'
 import type {
   Generators,
@@ -79,12 +80,34 @@ const LOOPS = 54
 const CENTS_A_KEY = 56
 const ROOT_KEY = 58
 
-const MIDDLE_C = 60
+// The most zones a preset may have, its instruments' counted each time it
+// names one. The largest sound of the soundfonts in common use has some two
+// thousand.
+const MOST_ZONES = 20_000
+const TOO_MANY_PARTS = 'This sound has too many parts. Choose another.'
 // A coarse offset counts in as many frames.
 const COARSE = 32768
 // The shortest time a file can give, 1 ms, which is also what one that gives
 // none means.
 const SHORTEST = -12000
+// From the least to the most that the specification lets each of these be. What
+// an instrument and a preset set is held to it once they are added.
+const RANGES = new Map<number, Range>([
+  [DELAY, { from: SHORTEST, to: 5000 }],
+  [ATTACK, { from: SHORTEST, to: 8000 }],
+  [HOLD, { from: SHORTEST, to: 5000 }],
+  [DECAY, { from: SHORTEST, to: 8000 }],
+  [SUSTAIN, { from: 0, to: 1440 }],
+  [RELEASE, { from: SHORTEST, to: 8000 }],
+  [HOLD_A_KEY, { from: -1200, to: 1200 }],
+  [DECAY_A_KEY, { from: -1200, to: 1200 }],
+  [ATTENUATION, { from: 0, to: 1440 }],
+  [SEMITONES, { from: -120, to: 120 }],
+  // A file in tune can have both ends of this at once: up to 99 cents from the
+  // instrument and as many from the preset.
+  [CENTS, { from: -198, to: 198 }],
+  [CENTS_A_KEY, { from: 0, to: 1200 }],
+])
 
 // The zones that play something, each with what the first zone sets for all of
 // them, when that one plays nothing itself.
@@ -111,7 +134,7 @@ function overlap(one: Range, other: Range): Range {
 }
 
 function secondsOf(timecents: number): number {
-  return 2 ** (Math.max(timecents, SHORTEST) / 1200)
+  return 2 ** (timecents / 1200)
 }
 
 function layerOf(
@@ -124,8 +147,11 @@ function layerOf(
   if (sample.isInRom) throw new SoundfontError(IN_A_CHIP)
   // What the instrument sets stands in place of what is usual, and what the
   // preset sets is added to it.
-  const set = (what: number, usual = 0) =>
-    (zone.get(what) ?? usual) + (preset.get(what) ?? 0)
+  const set = (what: number, usual = 0) => {
+    const { from, to } = RANGES.get(what) ?? { from: -Infinity, to: Infinity }
+    const both = (zone.get(what) ?? usual) + (preset.get(what) ?? 0)
+    return Math.min(to, Math.max(from, both))
+  }
   // What only an instrument can set.
   const own = (what: number, coarse: number) =>
     (zone.get(what) ?? 0) + (zone.get(coarse) ?? 0) * COARSE
@@ -153,13 +179,13 @@ function layerOf(
     ...(goesRound && round.from >= 0 && round.to > round.from && { round }),
     cents: tuning + (MIDDLE_C - root) * centsAKey,
     centsAKey,
-    attenuation: Math.max(0, set(ATTENUATION)) / 10,
+    attenuation: set(ATTENUATION) / 10,
     envelope: {
       delay: secondsOf(set(DELAY, SHORTEST)),
       attack: secondsOf(set(ATTACK, SHORTEST)),
       hold: secondsOf(set(HOLD, SHORTEST)),
       decay: secondsOf(set(DECAY, SHORTEST)),
-      sustain: Math.max(0, set(SUSTAIN)) / 10,
+      sustain: set(SUSTAIN) / 10,
       release: secondsOf(set(RELEASE, SHORTEST)),
     },
     holdAKey: set(HOLD_A_KEY) / 1200,
@@ -184,19 +210,35 @@ function joined(layers: Layer[]): Layer[] {
   )
 }
 
+// Whether some note is in both of two zones.
+function meet(one: Generators, other: Generators): boolean {
+  return [KEYS, VELOCITIES].every((what) => {
+    const { from, to } = overlap(rangeOf(one, what), rangeOf(other, what))
+    return from <= to
+  })
+}
+
+// How many zones there are to bring together for a preset. Its zones can share
+// an instrument, so a small file can come to thousands of millions.
+function zonesOf({ instruments }: Records, { zones }: PresetRecord): number {
+  return zones.reduce((sum, zone) => {
+    const instrument = instruments[zone.get(INSTRUMENT) ?? -1]
+    return sum + 1 + (instrument?.length ?? 0)
+  }, 0)
+}
+
 // Every layer of a preset that some note can reach.
 export function layersOf(records: Records, preset: PresetRecord): Layer[] {
-  const layers = playing(preset.zones, INSTRUMENT)
-    .flatMap((zone) => {
+  if (zonesOf(records, preset) > MOST_ZONES) {
+    throw new SoundfontError(TOO_MANY_PARTS)
+  }
+  return joined(
+    playing(preset.zones, INSTRUMENT).flatMap((zone) => {
       const instrument = records.instruments[zone.get(INSTRUMENT) ?? 0]
       if (!instrument) throw new SoundfontError(DAMAGED)
-      return playing(instrument, SAMPLE).map((sampleZone) =>
-        layerOf(records, zone, sampleZone),
-      )
-    })
-    .filter(
-      ({ keys, velocities }) =>
-        keys.from <= keys.to && velocities.from <= velocities.to,
-    )
-  return joined(layers)
+      return playing(instrument, SAMPLE)
+        .filter((sampleZone) => meet(zone, sampleZone))
+        .map((sampleZone) => layerOf(records, zone, sampleZone))
+    }),
+  )
 }

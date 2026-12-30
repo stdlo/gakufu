@@ -1,6 +1,6 @@
 // What is drawn from one note to another: ties and slurs.
 
-import type { Event, Part } from '@gakufu/core'
+import { legatoSlurs, type Event, type Part } from '@gakufu/core'
 import {
   Curve,
   StaveTie,
@@ -89,6 +89,26 @@ export function drawSlurs(ctx: RenderContext, played: Played[]): BoundingBox[] {
   }
   if (from) parts.push(...drawSlur(ctx, from, undefined, under))
   return parts
+}
+
+// The slurs over a guitar's hammer-ons, pull-offs, and slides along one voice
+// of one staff, as classical print has them: one over each group of notes that
+// lead from one to the next. `leadsIn` says that the note before the system
+// leads into it. Gives back where they run.
+export function drawLegatoSlurs(
+  ctx: RenderContext,
+  played: Played[],
+  leadsIn: boolean,
+): BoundingBox[] {
+  const events = played.map(({ event }) => event)
+  return legatoSlurs(events, leadsIn).flatMap(({ from, to }) => {
+    const under = played
+      .slice(Math.max(0, from), to + 1)
+      .flatMap(({ note }) => note ?? [])
+    return under.length > 0
+      ? drawSlur(ctx, played[from]?.note, played[to]?.note, under)
+      : []
+  })
 }
 
 // The ties of one part across a system that starts at measure `first`.

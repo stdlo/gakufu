@@ -228,6 +228,66 @@
   margin-left: var(--space-8);
 }
 
+/* What repeats: a tint over all its staves, and a line at each end with a
+   knob to draw it by, which stands over the staves at the start and under
+   them at the end, clear of each other and of the notes. What a finger can
+   take hold of lies on the passage's side of the line, so that at the edge of
+   the page it makes nothing wider than the screen. */
+.passage {
+  position: absolute;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  pointer-events: none;
+  scroll-margin-block: var(--control);
+}
+
+.passage-end {
+  position: absolute;
+  width: 0;
+  border-left: 2px solid var(--accent);
+  translate: -1px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.passage-end > span {
+  position: absolute;
+  width: var(--control);
+  height: var(--control);
+  display: flex;
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.passage-end > span::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.passage-end.start > span {
+  bottom: 100%;
+  left: 0;
+  align-items: end;
+}
+
+.passage-end.end > span {
+  top: 100%;
+  right: 0;
+  justify-content: end;
+}
+
+/* The knob itself has its middle on the line. */
+.passage-end.start > span::before {
+  translate: -6px;
+}
+
+.passage-end.end > span::before {
+  translate: 4px;
+}
+
 /* In Lyrics and Chords, the box that is typed in. */
 .text-entry {
   position: absolute;

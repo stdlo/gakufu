@@ -1,6 +1,14 @@
 // Makes the model's octave lines from the starts and stops a part's file has.
 
-import type { OctaveLine, OctaveLineKind, Staff, StaffTime } from '../model.ts'
+import {
+  HIGHEST_OCTAVE,
+  LOWEST_OCTAVE,
+  type OctaveLine,
+  type OctaveLineKind,
+  type Pitch,
+  type Staff,
+  type StaffTime,
+} from '../model.ts'
 import {
   isEarlier,
   OCTAVES_ABOVE_WRITTEN,
@@ -18,22 +26,37 @@ function pastNotesAt(staff: Staff, time: StaffTime): StaffTime {
   return { measure, tick: tick + 1 }
 }
 
-// Moves the notes under a line to where they sound. A file that writes the
-// line as the word "8va" has them where they are printed.
-function soundUnder(staff: Staff, { kind, from, to }: OctaveLine): void {
-  const octaves = OCTAVES_ABOVE_WRITTEN[kind]
-  for (let at = from.measure; at <= to.measure; at += 1) {
-    for (const voice of staff.measures[at]?.voices ?? []) {
-      const starts = eventStarts(voice)
-      voice.events.forEach((event, index) => {
-        const time = { measure: at, tick: starts[index] ?? 0 }
-        if (isEarlier(time, from) || !isEarlier(time, to)) return
-        for (const pitch of [...event.notes, ...(event.grace?.pitches ?? [])]) {
-          pitch.octave += octaves
-        }
-      })
-    }
-  }
+// The pitches of the notes under a line, the small ones too.
+function pitchesUnder(staff: Staff, { from, to }: OctaveLine): Pitch[] {
+  return staff.measures
+    .slice(from.measure, to.measure + 1)
+    .flatMap(({ voices }, index) =>
+      voices.flatMap((voice) => {
+        const starts = eventStarts(voice)
+        return voice.events.flatMap(({ notes, grace }, event) => {
+          const measure = from.measure + index
+          const time = { measure, tick: starts[event] ?? 0 }
+          const isUnder = !isEarlier(time, from) && isEarlier(time, to)
+          return isUnder ? [...notes, ...(grace?.pitches ?? [])] : []
+        })
+      }),
+    )
+}
+
+// Moves the notes under a line to where they sound, and returns whether it
+// could: a note that would sound in an octave no note is written in leaves
+// them all as they are. A file that writes the line as the word "8va" has
+// them where they are printed.
+function soundUnder(staff: Staff, line: OctaveLine): boolean {
+  const octaves = OCTAVES_ABOVE_WRITTEN[line.kind]
+  const pitches = pitchesUnder(staff, line)
+  const fits = pitches.every(({ octave }) => {
+    const sounding = octave + octaves
+    return sounding >= LOWEST_OCTAVE && sounding <= HIGHEST_OCTAVE
+  })
+  if (!fits) return false
+  for (const pitch of pitches) pitch.octave += octaves
+  return true
 }
 
 // The octave lines of each staff, each from the time the file starts it at
@@ -103,7 +126,10 @@ export function octaveLinesOf(
       dropped(from.measure, 'have no note under them')
       continue
     }
-    if (stopped.isWrittenUnder) soundUnder(held, line)
+    if (stopped.isWrittenUnder && !soundUnder(held, line)) {
+      dropped(from.measure, 'take a note past the octaves a score has')
+      continue
+    }
     lines[stopped.staff]?.push(line)
   }
   for (const { from } of open) dropped(from.measure, 'miss an end')

@@ -3,25 +3,22 @@
 // popover holds is fetched when it is first opened.
 
 import { useEffect, useState, type ComponentType } from 'react'
-import { listEntries, loadEntry, onLibraryChange } from './db.ts'
+import { listEntries, onLibraryChange } from './db.ts'
 import { loadPlacePanel } from './lazy.ts'
-import { onSynced, standingWords, usePlace } from './place.ts'
+import { onSynced, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
-import { isInStep } from './stored.ts'
+import { isKeptAtPlace, markOf } from './stored.ts'
 
 // Where the library is kept: this browser alone, or a place as well. It
 // is a line of Options and not one of its settings, which are each a choice.
 export function KeptAt() {
-  const place = usePlace()
-  const { address } = place
+  const { address, says } = usePlace()
   return (
     <div className="detail" data-setting="place">
       <span>Kept at</span>
       <span>
         {address
-          ? [new URL(address).host, standingWords(place)]
-              .filter(Boolean)
-              .join(' · ')
+          ? [new URL(address).host, says].filter(Boolean).join(' · ')
           : 'This browser'}
       </span>
       <Opener popover="place">Place</Opener>
@@ -66,25 +63,27 @@ export function Place(props: { standsUnder?: string }) {
   )
 }
 
-// What a place has of the library: the ids of the scores it has as they
-// are here, and whether it has ever had one.
-type AtPlace = { kept: ReadonlySet<string>; isUsed: boolean }
-const NOTHING: AtPlace = { kept: new Set(), isUsed: false }
+// What a place has of the library: the scores it has as they are here, each
+// by its id with the mark of its record then, and whether it has ever had
+// one. A record written since has another mark, so what was read before it
+// says nothing of it.
+type AtPlace = { kept: ReadonlyMap<string, string>; isUsed: boolean }
+const NOTHING: AtPlace = { kept: new Map(), isUsed: false }
 
 async function readAtPlace(): Promise<AtPlace> {
   const entries = await listEntries()
-  const inStep = entries.filter(({ listed, noted }) =>
-    isInStep({ stored: listed, noted }),
+  const kept = entries.filter(({ listed, noted }) =>
+    isKeptAtPlace({ stored: listed, noted }),
   )
   return {
-    kept: new Set(inStep.map(({ listed }) => listed.id)),
+    kept: new Map(kept.map(({ listed }) => [listed.id, markOf(listed)])),
     isUsed: entries.some(({ noted }) => noted?.rev !== undefined),
   }
 }
 
 // Does `read` now, and again each time a score is stored or the place has
 // been told of one. It returns the function that ends that.
-function readAsKept(read: () => void): () => void {
+export function readAsKept(read: () => void): () => void {
   read()
   const stopLibrary = onLibraryChange(read)
   const stopSynced = onSynced(read)
@@ -114,23 +113,4 @@ export function KeptMark() {
       ✓
     </span>
   )
-}
-
-// The same mark for the open score, which alone is read for it: it is
-// stored after nearly every edit.
-export function OpenKeptMark(props: { id: string }) {
-  const { id } = props
-  const { address } = usePlace()
-  const [isKept, setIsKept] = useState(false)
-  useEffect(() => {
-    if (!address) return
-    return readAsKept(
-      () =>
-        void loadEntry(id).then(
-          ({ listed, noted }) => setIsKept(isInStep({ stored: listed, noted })),
-          () => undefined,
-        ),
-    )
-  }, [address, id])
-  return address !== undefined && isKept && <KeptMark />
 }

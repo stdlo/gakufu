@@ -2,7 +2,7 @@
 // recordings those notes need are read from the file, since one piano can have
 // some hundreds of megabytes of them.
 
-import { DEFAULT_VELOCITY, type ImportedSound } from '@gakufu/core'
+import { DEFAULT_VELOCITY, MIDDLE_C, type ImportedSound } from '@gakufu/core'
 import {
   layersOfSound,
   readCompressed,
@@ -15,8 +15,8 @@ import {
 import {
   gainOf,
   loaded,
-  MIDDLE_C,
   nameOf,
+  nearest,
   struckBy,
   type PlayedLayer,
   type Recording,
@@ -35,12 +35,17 @@ const FRAME_BYTES = Float32Array.BYTES_PER_ELEMENT
 // among them, since most files were made by ear to that.
 const ATTENUATION_SHARE = 0.4
 
+// The most recordings that one note may sound. A full orchestra in one sound has
+// five.
+const MOST_AT_ONCE = 32
+
 // How loud a sound is, is told from this much of a note.
 const LEVEL_SECONDS = 0.5
 // A recording that is all but silent is made no more than this much louder.
 const MOST_LOUDER = 8
 
 const TOO_LARGE = 'This sound needs over 200 MB here. Choose a smaller one.'
+const TOO_FULL = 'This sound plays too much at once. Choose another.'
 const NOT_DECODED = 'This browser can’t decode that .sf3. Try its .sf2.'
 
 // The rates every browser has a buffer at.
@@ -104,19 +109,24 @@ function lasting(
   return frames
 }
 
-// Reads a recording, its samples added up where it has several.
+// Reads a recording, its samples added up where it has several. They are read
+// one after another, since each takes memory of its own until it is added.
 async function bufferOf(
   font: Soundfont,
   { samples, frames, round }: Recording,
 ): Promise<AudioBuffer> {
-  const read = await Promise.all(
-    samples.map((sample) =>
-      sample.isCompressed
-        ? decoded(font, sample)
-        : readFrames(font, sample, frames),
-    ),
-  )
-  const whole = Math.max(...read.map(({ length }) => length))
+  const sum = new Float32Array(frames)
+  let whole = 0
+  for (const sample of samples) {
+    const read = sample.isCompressed
+      ? await decoded(font, sample)
+      : await readFrames(font, sample, frames)
+    whole = Math.max(whole, read.length)
+    const heard = lasting(read, frames, round)
+    for (let frame = 0; frame < frames; frame += 1) {
+      sum[frame] = (sum[frame] ?? 0) + (heard[frame] ?? 0)
+    }
+  }
   const length = Math.max(1, round ? frames : Math.min(whole, frames))
   const buffer = new AudioBuffer({
     length,
@@ -125,14 +135,10 @@ async function bufferOf(
       Math.max(LEAST_RATE, samples[0]?.rate ?? LEAST_RATE),
     ),
   })
-  const sum = buffer.getChannelData(0)
-  for (const sample of read) {
-    const heard = lasting(sample, length, round)
-    for (let frame = 0; frame < length; frame += 1) {
-      sum[frame] = (sum[frame] ?? 0) + (heard[frame] ?? 0)
-    }
+  buffer.copyToChannel(sum.subarray(0, length), 0)
+  if (length < whole && !round) {
+    fadeEnd(buffer.getChannelData(0), buffer.sampleRate)
   }
-  if (length < whole && !round) fadeEnd(sum, buffer.sampleRate)
   return buffer
 }
 
@@ -166,8 +172,12 @@ async function readAll(
   }
 }
 
-function nearest(wanted: number, { from, to }: Layer['keys']): number {
-  return Math.min(to, Math.max(from, wanted))
+// The recordings that a note sounds.
+function recordingsFor(layers: PlayedLayer[], note: Struck): Recording[] {
+  const recordings = struckBy(layers, note).map(({ recording }) => recording)
+  const count = recordings.reduce((sum, { samples }) => sum + samples.length, 0)
+  if (count > MOST_AT_ONCE) throw new SoundfontError(TOO_FULL)
+  return recordings
 }
 
 // How much louder than its file has it a sound is played, so that a note of it
@@ -184,14 +194,15 @@ async function levelOf(
       Math.abs(nearest(MIDDLE_C, b.keys) - MIDDLE_C),
   )
   if (!first) return 1
-  const struck = struckBy(layers, {
+  const note = {
     midi: nearest(MIDDLE_C, first.keys),
     velocity: nearest(DEFAULT_VELOCITY, first.velocities),
-  })
-  const recordings = new Set(struck.map(({ recording }) => recording))
+  }
+  const recordings = new Set(recordingsFor(layers, note))
   makeRoom(recordings)
   await readAll(font, recordings)
-  const powers = struck.map(({ recording: { buffer }, from, gain }) => {
+  const powers = struckBy(layers, note).map(({ recording, from, gain }) => {
+    const { buffer } = recording
     if (!buffer) return 0
     const heard = from + Math.round(LEVEL_SECONDS * buffer.sampleRate)
     const end = Math.min(buffer.length, heard)
@@ -217,6 +228,8 @@ async function layersToPlay(
   return layers.map((layer) => ({ ...layer, gain: layer.gain * level }))
 }
 
+export { nameOf } from './layers.ts'
+
 // A sound, the soundfont it is of, and the notes that will be played in it.
 export type Wanted = { sound: ImportedSound; font: Soundfont; notes: Struck[] }
 
@@ -232,7 +245,7 @@ export async function bringLayers(wanted: Wanted[]): Promise<void> {
     const recordings = needed.get(font) ?? new Set()
     needed.set(font, recordings)
     for (const note of notes) {
-      for (const { recording } of struckBy(layers, note)) {
+      for (const recording of recordingsFor(layers, note)) {
         recordings.add(recording)
       }
     }

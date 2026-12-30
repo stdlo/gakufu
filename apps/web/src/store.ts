@@ -1,16 +1,28 @@
 // The one editor the app has open, and the hook components read it with.
 
 import { useSyncExternalStore } from 'react'
-import { KEEP_FIRST, refuse, VIEW, VIEW_ONLY, type Editor } from './editor.ts'
+import type { Score } from '@gakufu/core'
+import {
+  KEEP_FIRST,
+  refuse,
+  replaced,
+  VIEW,
+  VIEW_ONLY,
+  type Editor,
+} from './editor.ts'
+import { withPassageKept } from './passage.ts'
 import { inWords } from './pointer.ts'
 import { overText } from './verseText.ts'
 
 let current: Editor | undefined
-// Why `update` changes nothing now, while a take is played into the score.
+// Why `update` changes nothing now, while a take is played into the score
+// or another device's change takes its place.
 let held: string | undefined
 // Whether the open score is from a link and not in the library, so that no
 // change of it is saved.
 let unkept = false
+// The score another device's change put in the place of the open one.
+let brought: Score | undefined
 // What was last copied, which goes from one score to the next.
 let copied: Pick<Editor, 'clipboard' | 'copiedFrom'> = {
   clipboard: [],
@@ -34,7 +46,10 @@ export function setEditor(editor: Editor | undefined): void {
   if (editor) {
     copied = { clipboard: editor.clipboard, copiedFrom: editor.copiedFrom }
   }
-  if (!editor) unkept = false
+  if (!editor) {
+    unkept = false
+    brought = undefined
+  }
   for (const listener of listeners) listener()
 }
 
@@ -55,6 +70,18 @@ export function isUnkept(): boolean {
   return unkept
 }
 
+// Puts the open score as another device left it in the place of the one
+// that is open.
+export function bringIn(score: Score): void {
+  brought = score
+  setEditor(replaced(getEditor(), score))
+}
+
+// Whether a score came from another device, and has not been changed since.
+export function isBrought(score: Score): boolean {
+  return score === brought
+}
+
 // Keeps the open editor from changing by `update`, which says this instead,
 // or with none given lets it change again. What a refused edit was told
 // goes with the reason it was told.
@@ -65,7 +92,7 @@ export function holdEditor(notice: string | undefined): void {
   held = notice
 }
 
-// Whether a take keeps the open editor from changing.
+// Whether something keeps the open editor from changing.
 export function isHeld(): boolean {
   return held !== undefined
 }
@@ -86,7 +113,11 @@ export function update(change: (editor: Editor) => Editor): void {
   )
   const wouldEdit =
     next.mode.name !== 'view' || next.notice === inWords(VIEW_ONLY)
-  setEditor(unkept && wouldEdit ? refuse(editor, KEEP_FIRST) : next)
+  setEditor(
+    unkept && wouldEdit
+      ? refuse(editor, KEEP_FIRST)
+      : withPassageKept(editor, next),
+  )
 }
 
 export function onChange(listener: () => void): () => void {

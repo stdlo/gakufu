@@ -2,9 +2,10 @@
 // library alike.
 
 import {
-  tabPositions,
+  chordsByTick,
+  placesTogether,
   type Instrument,
-  type InstrumentRefusal,
+  type Note,
   type Part,
 } from '@gakufu/core'
 import { recorderNote } from '@gakufu/theory'
@@ -19,38 +20,36 @@ export const INSTRUMENT_NAMES: Record<Instrument, string> = {
   guitar: 'Guitar',
 }
 
-// Why a part was not given another instrument, and what to do about it.
-export const INSTRUMENT_REFUSALS: Record<InstrumentRefusal, string> = {
-  'lower staff is in use': 'The lower staff is in use. Empty it first.',
-  'clef changes': 'The part changes clef. Give it one clef first.',
-  'bass clef': 'The part is in bass clef. Give it a treble clef first.',
-  'out of range': 'Some notes would land out of range.',
-}
-
-// How many notes of a recorder or guitar part its instrument cannot play.
-function unplayable(part: Part): number {
-  const notes = part.staves.flatMap((staff) =>
-    staff.measures.flatMap((measure) =>
-      measure.voices.flatMap((voice) => voice.events.map(({ notes }) => notes)),
-    ),
-  )
-  const { recorder, tuning } = part
+// How many notes struck together, by voice, a part's recorder or guitar cannot
+// play: those past its ends, and those a guitar has no string left for.
+export function struckOutOfRange(
+  chords: Note[][],
+  { recorder, tuning, capo = 0 }: Part,
+): number {
   if (recorder) {
-    return notes
+    return chords
       .flat()
       .filter((note) => recorderNote(note, recorder).problem !== undefined)
       .length
   }
   if (!tuning) return 0
-  return notes
-    .flatMap((event) => tabPositions(event, tuning, part.capo))
+  return placesTogether(chords, { tuning, capo })
+    .flat()
     .filter((place) => place === undefined).length
+}
+
+// How many notes of a recorder or guitar part its instrument cannot play.
+export function countOutOfRange(part: Part): number {
+  return part.staves
+    .flatMap(({ measures }) => measures)
+    .flatMap((measure) => [...chordsByTick(measure).values()])
+    .reduce((sum, chords) => sum + struckOutOfRange(chords, part), 0)
 }
 
 // What to say after a part has changed instrument: nothing, or how many
 // of its notes the new instrument cannot reach.
 export function rangeNotice(part: Part): string | undefined {
-  const count = unplayable(part)
+  const count = countOutOfRange(part)
   if (count === 0) return undefined
   const notes = count === 1 ? '1 note is' : `${count} notes are`
   return `${notes} out of its range.`

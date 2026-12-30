@@ -15,9 +15,11 @@ export type ScoreAction = {
 } & (
   | { does: 'shareLink' }
   // How it makes a file of a score, open or not.
-  | { does: 'save'; save: (score: Score) => void }
+  | { does: 'save'; save: (score: Score) => void | Promise<void> }
   | { does: 'print' }
   | { does: 'changeTo'; instrument: Instrument }
+  | { does: 'takePart' }
+  | { does: 'duplicate' }
 )
 
 // What is done with a score as it is, wherever it is from. A score opened from
@@ -55,6 +57,18 @@ export function instrumentActions(now: Instrument): ScoreAction[] {
   )
 }
 
+// What makes another score of one, which stays as it is.
+export const PART_AS_SCORE: ScoreAction = {
+  label: 'Part as a new score',
+  command: 'partAsScore',
+  does: 'takePart',
+}
+export const DUPLICATE: ScoreAction = {
+  label: 'Duplicate',
+  command: 'duplicate',
+  does: 'duplicate',
+}
+
 // Everything the library offers for one of its scores, in its order, from the
 // instrument of each of its parts: the library lists a score without reading
 // it. A score of several parts is changed part by part, in its own menu.
@@ -66,6 +80,8 @@ export function libraryActions(
   const [only, ...others] = instruments
   return [
     ...(only && others.length === 0 ? instrumentActions(only) : []),
+    PART_AS_SCORE,
+    DUPLICATE,
     ...UNCHANGING_ACTIONS,
     { label: 'Delete', does: 'delete' },
   ]

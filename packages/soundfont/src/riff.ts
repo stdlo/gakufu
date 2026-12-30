@@ -10,6 +10,9 @@ const NAME_BYTES = 4
 // others, `RIFF` or `LIST`, goes by the name of what they are together.
 export type Chunk = { name: string; from: number; to: number }
 
+// The most chunks that one holds. The specification names some ten for each.
+const MOST_CHUNKS = 100
+
 const NOT_READ = 'The browser can’t read that file any more. Import it again.'
 
 export async function bytesOf(
@@ -75,7 +78,8 @@ export async function chunksIn(
 ): Promise<Map<string, Chunk>> {
   const chunks = new Map<string, Chunk>()
   let at = from
-  while (at < to) {
+  for (let count = 0; at < to; count += 1) {
+    if (count === MOST_CHUNKS) throw new SoundfontError(DAMAGED)
     const chunk = await chunkAt(file, at, to)
     if (!chunks.has(chunk.name)) chunks.set(chunk.name, chunk)
     at = await afterPadding(file, chunk)

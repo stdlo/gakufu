@@ -289,6 +289,20 @@ for (const [sound, midi] of BETWEEN_RECORDINGS) {
   })
 }
 
+for (const sound of ['guitar', 'nylon-guitar', 'steel-guitar'] as const) {
+  test(`a ${sound} note a finger goes on from sounds at the pitch it goes to, and is not struck again`, async (t) => {
+    const { page } = await openPage()
+    const [before, after] = await page.evaluate(
+      (name) => window.playback.renderBent(name, 60, 2),
+      sound,
+    )
+    t.diagnostic(JSON.stringify([before, after]))
+    assert.ok(before && after)
+    assert.deepEqual([before.pitch, after.pitch], [60, 62])
+    assert.ok(after.loudness < before.loudness)
+  })
+}
+
 test('a sampled sound whose recordings have not been fetched plays as the sound made here', async () => {
   const { page } = await openPage()
   const [made, unfetched, fetched] = await page.evaluate(async () => [
@@ -354,6 +368,56 @@ test('a key struck harder plays the recording that is for it', async () => {
   assert.ok(Math.abs(hard.soon / soft.soon - 2) < 0.02)
 })
 
+test("a note outside a soundfont's keys is played at its own pitch by the recording of the nearest", async (t) => {
+  const { page } = await openPage()
+  const { inside, above, below } = await page.evaluate(async () => {
+    const zone: [number, number][] = [
+      // Keys 60 to 72, of a recording of the A above middle C.
+      [43, 60 | (72 << 8)],
+      [54, 1],
+      [58, 69],
+    ]
+    const data = Int16Array.from({ length: 1000 }, (_, frame) =>
+      Math.round(8000 * Math.sin((2 * Math.PI * frame) / 50)),
+    )
+    const sample = { data, rate: 22000, loop: { from: 100, to: 900 } }
+    const heard = (midi: number) =>
+      window.playback.renderImported({ zone, sample }, 0, { midi }, 1)
+    return {
+      inside: await heard(72),
+      above: await heard(79),
+      below: await heard(48),
+    }
+  })
+  t.diagnostic(JSON.stringify({ inside, above, below }))
+  assert.deepEqual([above.pitch, below.pitch], [79, 48])
+  assert.ok(above.soon > inside.soon * 0.7)
+  assert.ok(below.soon > inside.soon * 0.7)
+})
+
+test('a soundfont whose numbers are far out of range is played, and nothing fails', async () => {
+  const { page, errors } = await openPage()
+  const levels = await page.evaluate(async () => {
+    const data = new Int16Array(1000).fill(8000)
+    const sample = { data, loop: { from: 0, to: 1000 } }
+    const heard = (...zone: [number, number][]) =>
+      window.playback.renderImported(
+        { zone: [...zone, [54, 1]], sample },
+        0,
+        { midi: 127 },
+        1,
+      )
+    return [
+      // As soft as can be, and falling.
+      await heard([48, 32767], [37, 500]),
+      // Raised by more octaves than there are.
+      await heard([51, 32767], [56, 32767], [58, 0]),
+    ].map(({ soon }) => soon)
+  })
+  assert.ok((levels[0] ?? 0) > 0)
+  assert.deepEqual(errors, [])
+})
+
 test("a soundfont's note rises, falls, and dies away in the time its file says", async (t) => {
   const { page } = await openPage()
   const { levels } = await page.evaluate(() =>
@@ -400,12 +464,15 @@ test('only what the notes to be played need is read of a soundfont, and let go o
   )
 })
 
-test('a sound too large for a phone, and one the browser cannot decode, are refused in words', async () => {
+test('a sound too large for a phone, one the browser cannot decode, and one of too many recordings at once are refused in words', async () => {
   const { page } = await openPage()
   const refusals = await page.evaluate(async () => {
-    // What a compressed recording starts with, and nothing after it.
+    // What a compressed recording starts with, in one page of one packet, and
+    // nothing after it.
     const data = new Uint8Array(100)
     data.set(new TextEncoder().encode('OggS'))
+    data[5] = 2
+    data.set([1, 72], 26)
     data.set(new TextEncoder().encode('vorbis'), 29)
     new DataView(data.buffer).setUint32(40, 44100, true)
     const loop = { from: 0, to: 50_000_001 }
@@ -415,11 +482,17 @@ test('a sound too large for a phone, and one the browser cannot decode, are refu
         sample: { data, loop },
       }),
       await window.playback.refusalOf({ zone: [], sample: { data } }),
+      await window.playback.refusalOf({
+        zone: [],
+        sample: { data: new Int16Array(100) },
+        times: 33,
+      }),
     ]
   })
   assert.deepEqual(refusals, [
     'This sound needs over 200 MB here. Choose a smaller one.',
     'This browser can’t decode that .sf3. Try its .sf2.',
+    'This sound plays too much at once. Choose another.',
   ])
 })
 

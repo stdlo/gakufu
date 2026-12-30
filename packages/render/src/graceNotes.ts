@@ -7,6 +7,7 @@ import {
   tabPositions,
   type Clef,
   type GraceNotes,
+  type Neck,
   type Pitch,
 } from '@gakufu/core'
 import {
@@ -18,7 +19,6 @@ import {
   type StaveNote,
   type TabNote,
 } from 'vexflow/bravura'
-import type { Accidental } from './accidentals.ts'
 import { vexClef } from './clefs.ts'
 import { keyOf, signOf } from './staveNote.ts'
 
@@ -29,7 +29,7 @@ export function addGraceNotes(
   grace: GraceNotes,
   clef: Clef,
   isLowerVoice: boolean,
-  accidentals: Accidental[],
+  shown: boolean[],
 ): void {
   const isBeamed = grace.pitches.length > 1
   const small = grace.pitches.map((pitch, index) => {
@@ -40,11 +40,8 @@ export function addGraceNotes(
       clef: vexClef(clef),
       stemDirection: isLowerVoice ? Stem.DOWN : Stem.UP,
     })
-    const accidental = accidentals[index]
-    if (accidental) {
-      const sign = new AccidentalSign(signOf(pitch.alter))
-      if (accidental === 'courtesy') sign.setAsCautionary()
-      drawn.addModifier(sign, 0)
+    if (shown[index]) {
+      drawn.addModifier(new AccidentalSign(signOf(pitch.alter)), 0)
     }
     return drawn
   })
@@ -60,8 +57,7 @@ export function addGraceNotes(
 function fretOf(
   pitch: Pitch,
   string: number,
-  tuning: number[],
-  capo: number | undefined,
+  { tuning, capo }: Neck,
 ): { str: number; fret: number } | undefined {
   const open = tuning[tuning.length - string]
   const [onString] =
@@ -78,11 +74,10 @@ export function addGraceFrets(
   note: TabNote,
   grace: GraceNotes,
   string: number,
-  tuning: number[],
-  capo: number | undefined,
+  neck: Neck,
 ): void {
   const small = grace.pitches.flatMap((pitch) => {
-    const position = fretOf(pitch, string, tuning, capo)
+    const position = fretOf(pitch, string, neck)
     return position
       ? [new GraceTabNote({ positions: [position], duration: '8' })]
       : []

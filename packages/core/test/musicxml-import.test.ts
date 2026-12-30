@@ -1850,6 +1850,41 @@ describe('words and rehearsal marks', () => {
     assert.deepEqual(reported(imported), [])
   })
 
+  test('a line written as a word that takes a note past the octaves a score has is dropped and named, and the score can be saved and opened', () => {
+    const inOctave = (note: string, octave: number) =>
+      note.replace('<octave>4</octave>', `<octave>${octave}</octave>`)
+    const small = quarter('C')
+      .replace('<note>', '<note><grace/>')
+      .replace('<duration>4</duration>', '')
+    for (const [word, under, first] of [
+      ['8va', inOctave(quarter('C'), 9), 'C9'],
+      ['8vb', inOctave(quarter('C'), 0), 'C0'],
+      ['15ma', inOctave(small, 8) + quarter('C'), 'C4'],
+    ] as const) {
+      const imported = importMusicXml(
+        document(
+          'Recorder',
+          PLAIN_ATTRIBUTES +
+            direction(`<words>${word}</words>`) +
+            under +
+            quarter('D') +
+            direction('<words>loco</words>') +
+            quarter('E') +
+            quarter('F'),
+        ),
+        'id',
+      )
+      const { score } = imported
+      assert.deepEqual(voicesAt(score, 0), [[first, 'D4', 'E4', 'F4']])
+      assert.equal(score.parts[0]?.staves[0]?.octaveLines, undefined)
+      assert.deepEqual(reported(imported), [
+        'dropped 1 from measure 0: ' +
+          'Octave lines that take a note past the octaves a score has',
+      ])
+      assert.deepEqual(scoreFromFile(scoreToFile(score), 'id'), score)
+    }
+  })
+
   test('a rehearsal mark is kept at its measure', () => {
     const imported = importMusicXml(
       document(
@@ -2742,6 +2777,156 @@ test('an arpeggio, a tremolo, a tremolo between two notes, a glissando, and a sl
     2,
   )
   assert.deepEqual(report.items, [])
+})
+
+// A note of a guitar's staff in the file, on a string at a fret.
+function fretted(
+  step: string,
+  [string, fret]: [number, number],
+  technical = '',
+  others = '',
+): string {
+  return quarter(
+    step,
+    notations(
+      `${others}<technical><string>${string}</string><fret>${fret}</fret>` +
+        `${technical}</technical>`,
+    ),
+  )
+}
+
+// How each note of the first measure leads on, by its string and fret.
+function ledOn(score: Score): string[] {
+  const { voices } = staffMeasureAt(score, FIRST)
+  return (voices[0]?.events ?? []).map(({ notes, glissando }) => {
+    const [note] = notes
+    return [
+      `${note?.string}/${note?.fret}`,
+      ...((note?.legato ?? glissando) ? [note?.legato ?? glissando] : []),
+    ].join(' ')
+  })
+}
+
+const SLUR_START = '<slur number="1" type="start"/>'
+const SLUR_STOP = '<slur number="1" type="stop"/>'
+
+test('a guitar’s hammer-on, pull-off, and slide are read, a finger going down is pulled off whatever the file calls it, and the slur over them is theirs', () => {
+  const { score, report } = importMusicXml(
+    document(
+      'Guitar',
+      PLAIN_ATTRIBUTES +
+        fretted(
+          'C',
+          [2, 1],
+          '<hammer-on type="start">H</hammer-on>',
+          SLUR_START,
+        ) +
+        fretted(
+          'D',
+          [2, 3],
+          '<hammer-on type="stop"/><hammer-on type="start">H</hammer-on>',
+        ) +
+        fretted(
+          'C',
+          [2, 1],
+          '<hammer-on type="stop"/>',
+          '<slide type="start"/>',
+        ) +
+        fretted('E', [2, 5], '', `${SLUR_STOP}<slide type="stop"/>`),
+    ),
+    'id',
+  )
+  assert.deepEqual(ledOn(score), [
+    '2/1 hammerOn',
+    '2/3 pullOff',
+    '2/1 slide',
+    '2/5',
+  ])
+  assert.deepEqual(report.items, [])
+  const events = staffMeasureAt(score, FIRST).voices[0]?.events ?? []
+  assert.ok(events.every(({ slurStart, slurEnd }) => !slurStart && !slurEnd))
+})
+
+test('a guitar’s slide with no slur over it goes to a note that is plucked, as a glissando does', () => {
+  const { score } = importMusicXml(
+    document(
+      'Guitar',
+      PLAIN_ATTRIBUTES +
+        fretted('C', [2, 1], '', '<slide type="start"/>') +
+        fretted('D', [2, 3], '', '<slide type="stop"/>') +
+        quarter('C') +
+        quarter('C'),
+    ),
+    'id',
+  )
+  assert.equal(ledOn(score)[0], '2/1 straight')
+})
+
+test('a hammer-on over a group of notes, as MuseScore exports one, is on each of them', () => {
+  const { score, report } = importMusicXml(
+    document(
+      'Guitar',
+      PLAIN_ATTRIBUTES +
+        fretted('C', [2, 1], '', '<hammer-on type="start" number="1"/>') +
+        fretted('D', [2, 3]) +
+        fretted('C', [2, 1], '', '<hammer-on type="stop" number="1"/>') +
+        fretted('D', [2, 3]),
+    ),
+    'id',
+  )
+  assert.deepEqual(ledOn(score), ['2/1 hammerOn', '2/3 pullOff', '2/1', '2/3'])
+  assert.deepEqual(report.items, [])
+})
+
+test('a bend by an amount there is none of is read as the nearest, and a release to another note, a second bend, and one with a bar are left out', () => {
+  const bend = (alter: number, others = '') =>
+    `<bend><bend-alter>${alter}</bend-alter>${others}</bend>`
+  const { score, report } = importMusicXml(
+    document(
+      'Guitar',
+      PLAIN_ATTRIBUTES +
+        fretted('D', [2, 3], bend(2.5)) +
+        fretted('D', [2, 3], bend(-2)) +
+        fretted('D', [2, 3], bend(1) + bend(2)) +
+        fretted('D', [2, 3], bend(-2, '<with-bar>dip</with-bar>')),
+    ),
+    'id',
+  )
+  const { voices } = staffMeasureAt(score, FIRST)
+  assert.deepEqual(
+    voices[0]?.events.map(({ notes }) => notes[0]?.bend),
+    [{ by: 2 }, undefined, { by: 1 }, undefined],
+  )
+  assert.deepEqual(
+    report.items.map(({ what, outcome, count }) => [what, outcome, count]),
+    [
+      ['Bends by other amounts, now the nearest', 'changed', 1],
+      ['Bends', 'dropped', 2],
+      ['Bends after a note’s first, and those of a bar', 'dropped', 1],
+    ],
+  )
+})
+
+test('a hammer-on to a note on another string, and one on a part that is no guitar’s, are left out and reported', () => {
+  const start = '<hammer-on type="start">H</hammer-on>'
+  const notes =
+    PLAIN_ATTRIBUTES +
+    fretted('C', [2, 1], start) +
+    fretted('E', [1, 0]) +
+    quarter('C') +
+    quarter('C')
+  const onGuitar = importMusicXml(document('Guitar', notes), 'id')
+  assert.deepEqual(ledOn(onGuitar.score).slice(0, 2), ['2/1', '1/0'])
+  assert.deepEqual(onGuitar.report.items, [
+    {
+      what: 'Hammer-ons with no note after them on their string',
+      outcome: 'dropped',
+      count: 1,
+      firstMeasure: 0,
+    },
+  ])
+  const onRecorder = importMusicXml(document('Recorder', notes), 'id')
+  assert.ok(onRecorder.report.items.some(({ what }) => what === 'Hammer-ons'))
 })
 
 test('what these marks cannot hold is reported: an arrow up, more than three strokes, a tremolo between a note and a rest, and a glissando to a rest', () => {
