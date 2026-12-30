@@ -37,7 +37,7 @@ What established music programs make of the scores in `fixtures/musicxml` and of
 - `puget-adieu-cousine` and `zumsteeg-sehnsucht` have repeats played three and four times. Gakufu plays them twice, and the import's report says so.
 - Gakufu plays tempo words, jumps, dynamics, hairpins, and the pedal, which the answers know nothing of: `tools/verify/plain.py` takes them out of what MuseScore plays, since it reads tempo words and jumps from a MusicXML file as plain text, and the others change how loud a note is or how long it rings, which is not compared. So the test takes the same marks out of each score before it compares its playing, and `packages/core/test/performance.test.ts` has the tests of how they are played. An exported MIDI file is compared twice: with what Gakufu plays of the whole score, and without the marks with the answer.
 - The accidentals are MuseScore's and not those of music21's `makeAccidentals`, which lets a natural in one octave stand for one in another.
-- A note back in the key after a measure that altered it is drawn with an accidental in parentheses, which MuseScore leaves out. The drawing test passes over these.
+- A note back in the key after a measure that altered it is drawn with its accidental, as a reminder, which MuseScore leaves out. The drawing test passes over a sign the answer lacks only on a line that had an accidental in the measure before, and only where it is the key's own.
 
 ## What does not agree yet
 

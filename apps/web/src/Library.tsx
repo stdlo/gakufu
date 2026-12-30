@@ -14,7 +14,7 @@ import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { loadEditingWhenIdle, loadHelpEntries } from './lazy.ts'
-import { Lists } from './Lists.tsx'
+import { Lists, NewList, NewListOpener } from './Lists.tsx'
 import type { ScoreList } from './lists.ts'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
@@ -326,6 +326,9 @@ export function Library(props: {
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={open} />
       </Popover>
+      <Popover id="new-list" title="New list" {...refusing('new-list')}>
+        <NewList onRefused={refuse} />
+      </Popover>
       <Popover
         id="import-pdf"
         title="Import PDF"
@@ -407,16 +410,17 @@ export function Library(props: {
           </ul>
         </section>
       )}
-      {isAtRisk && !atPlace.isUsed && (
-        <p className="at-risk">
-          Only in this browser. Save a copy. <HelpAt topic="keeping" />
-        </p>
-      )}
-      {standing && (
-        <p className="at-risk" role="status">
-          {standing} <HelpAt topic="place" />
-        </p>
-      )}
+      <footer>
+        {isAtRisk && !atPlace.isUsed && (
+          <p className="at-risk">Only in this browser. Save a copy.</p>
+        )}
+        {standing && (
+          <p className="at-risk" role="status">
+            {standing}
+          </p>
+        )}
+        {lists.length === 0 && shown.length > 0 && <NewListOpener />}
+      </footer>
     </main>
   )
 }

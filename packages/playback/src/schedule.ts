@@ -1,6 +1,8 @@
 // What to schedule and when, worked out from plain numbers. A position is
 // seconds into the performance at its written tempo, and a time is seconds
-// on the audio clock.
+// on the audio clock. A passage that plays round and round is its performance
+// again and again, each a round that starts where the one before it ends, and
+// a position is then counted on from the first round's start.
 
 import type { Performance, PerformedNote } from '@gakufu/core'
 
@@ -46,4 +48,22 @@ export function positionAt(anchor: Anchor, time: number): number {
 
 export function timeAt(anchor: Anchor, position: number): number {
   return anchor.time + (position - anchor.position) / anchor.tempoScale
+}
+
+// Where a performance's first sound is: at its start, or before that where
+// small notes lead to it.
+export function firstSound({ notes }: Performance): number {
+  return Math.min(0, notes[0]?.start ?? 0)
+}
+
+export type Round = { performance: Performance; start: number }
+
+export function roundEnd({ performance, start }: Round): number {
+  return start + performance.length
+}
+
+// The round a position is in, of rounds that follow one another. Before the
+// first, while it is counted in, there is none.
+export function roundAt(rounds: Round[], position: number): Round | undefined {
+  return rounds.findLast(({ start }) => start <= position)
 }

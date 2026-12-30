@@ -12,6 +12,7 @@ import type { Held } from './place.ts'
 import { closePlayback } from './playback.ts'
 import { closeSource, openSource } from './source.ts'
 import { openEditor, setEditor, setUnkeptEditor } from './store.ts'
+import { toCheck } from './toCheck.ts'
 
 export { EditorScreen } from './EditorScreen.tsx'
 
@@ -29,7 +30,7 @@ export async function edit(
 ): Promise<void> {
   // Notation is measured with the music font, so nothing draws before it.
   await loadFonts()
-  await openSource(stored.id)
+  await openSource(stored.id, toCheck(stored.score).length > 0)
   if (closing.aborted) return
   openEditor(setReading(openScore(stored.score), isRead))
   const stopSaving = keepInStep(stored.id, held)

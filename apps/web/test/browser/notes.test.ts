@@ -23,7 +23,6 @@ import { drawings, laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 import {
   EMPTY_STAVES,
-  type PianoNote,
   firstLine,
   firstVoice,
   linkTo,
@@ -36,35 +35,13 @@ import {
   openLink,
   openSample,
   openVersesAsText,
+  pianoNoted,
   pianoNotes,
   staffMeasures,
   startFromMicrophone,
   takeIsOver,
   versesBox,
 } from './editorPage.ts'
-
-// Notes each piano note the page makes, and its end again when it is cut off.
-function pianoNoted(): void {
-  const made: PianoNote[] = []
-  window.pianoNotes = made
-  const byString = new WeakMap<AudioScheduledSourceNode, PianoNote>()
-  const start = OscillatorNode.prototype.start
-  OscillatorNode.prototype.start = function startNoted(when = 0) {
-    // A piano's string is its one triangle wave.
-    if (this.type === 'triangle') {
-      const note = { hertz: this.frequency.value, start: when, end: Infinity }
-      byString.set(this, note)
-      made.push(note)
-    }
-    start.call(this, when)
-  }
-  const stop = OscillatorNode.prototype.stop
-  OscillatorNode.prototype.stop = function stopNoted(when = 0) {
-    const note = byString.get(this)
-    if (note) note.end = when
-    stop.call(this, when)
-  }
-}
 
 // Opens the accompaniment from a file, ready to edit, with the first rest
 // of its right hand selected.
@@ -814,7 +791,7 @@ test('Help opens from the library and from a score, starts with the first things
   const help = page.getByRole('dialog', { name: 'Help' })
   await page.getByRole('button', { name: 'Help', exact: true }).click()
   await help.getByRole('heading', { name: 'First things' }).waitFor()
-  assert.equal(await help.locator('ol.help-rows > li').count(), 22)
+  assert.equal(await help.locator('ol.help-rows > li').count(), 23)
   await help.getByText('Change its pitch, or drag it up or down').waitFor()
   await help
     .getByText('Mouse: drag across them, or click the last one with Shift')
@@ -1517,6 +1494,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
     sources,
   })
 
+  await page.getByRole('button', { name: 'New list' }).click()
   await page.getByLabel('Name of a new list').fill('Evening')
   await page.getByRole('button', { name: 'Make', exact: true }).click()
   await page.getByRole('button', { name: `Add ${title}` }).click()

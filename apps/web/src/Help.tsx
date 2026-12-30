@@ -66,6 +66,7 @@ const FIRST: [string, string[]][] = [
   ],
   ['Write a passage an octave away, under an 8va line', ['octave-line-8va']],
   ['Hear it', ['play']],
+  ['Hear some measures round and round: select them, then', ['repeat']],
   ['Choose the sound a part is played in', idsOf('sound-')],
   ['Send the score to someone', ['shareLink']],
 ]

@@ -25,6 +25,7 @@ import {
   type Instrument,
   type MeasureRef,
   type Note,
+  type Passage,
   type Pitch,
   type Score,
 } from '@gakufu/core'
@@ -113,6 +114,8 @@ export type CopiedLine = {
   octaveLines: CopiedOctaveLine[]
 }
 
+export type CutPassage = { score: Score; passage: Passage; left: Passage }
+
 export type Editor = Snapshot & {
   mode: Mode
   // The length the next typed note gets.
@@ -135,6 +138,16 @@ export type Editor = Snapshot & {
   // The thing to check that was last gone to, by its key. It is the one
   // being checked for as long as the selection stays in its measures.
   checking: string | undefined
+  // What plays round and round while it does. It is no part of the score, and
+  // undo leaves it be.
+  passage?: Passage | undefined
+  // The one note that was selected when repeating began while viewing, which
+  // selected the measure it is in. It is selected again when that ends, or
+  // when editing begins, so that an edit is of what was chosen for it.
+  repeatedFrom?: Selection | undefined
+  // Each passage that lost measures to an edit: the score and the passage
+  // before it, and what was left, which undoing the edit takes back.
+  cutPassages?: CutPassage[] | undefined
   past: Snapshot[]
   future: Snapshot[]
 }

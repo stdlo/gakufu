@@ -77,6 +77,18 @@ export const SCORE_COMMANDS: Command[] = [
   },
   {
     kind: 'playing',
+    button: 'score',
+    id: 'repeat',
+    in: 'any',
+    title: 'Repeat',
+    words: 'loop practise practice passage round again over selected',
+    key: '%',
+    once: true,
+    hint: 'repeats',
+    act: (shell) => shell.toggleRepeating(),
+  },
+  {
+    kind: 'playing',
     button: 'edit',
     id: 'playIn',
     title: 'Play in',

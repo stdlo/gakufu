@@ -79,6 +79,9 @@ export type PerformedNote = {
   velocity?: number
   // Seconds it sounds for when the pedal holds it past its own length.
   sounds?: number
+  // One of the small notes before its event's own, which may be played before
+  // the time the event is written at.
+  isGrace?: true
 }
 
 // One playing of a measure. A repeated measure has one for each pass.
@@ -115,7 +118,7 @@ function allVoices(score: Score, measure: number): Voice[] {
 // A measure lasts as long as its longest voice, so a pickup and a measure
 // still being written are played without a gap. One with no events at all
 // lasts what its time signature says.
-function playedTicks(score: Score, measure: number): number {
+export function playedTicks(score: Score, measure: number): number {
   const longest = allVoices(score, measure)
     .map(voiceTicks)
     .reduce((most, ticks) => Math.max(most, ticks), 0)
@@ -189,7 +192,8 @@ function ticksAtFirstTempo(pace: Pace, tick: number): number {
   }, 0)
 }
 
-function secondsAt(measure: PerformedMeasure, tick: number): number {
+// The moment a tick of a measure is played.
+export function secondsAt(measure: PerformedMeasure, tick: number): number {
   const { start, tempo } = measure
   return start + ticksToSeconds(ticksAtFirstTempo(measure, tick), tempo)
 }
@@ -212,11 +216,16 @@ export function ticksPlayed(
   return from + (played - (begins[index] ?? 0)) / lasts
 }
 
-function performMeasures(score: Score, tempoScale: number): PerformedMeasure[] {
+function performMeasures(
+  score: Score,
+  order: number[],
+  tempoScale: number,
+  from: number,
+): PerformedMeasure[] {
   const ticks = score.measures.map((_, measure) => playedTicks(score, measure))
   const tempos = measureTempos(score.measures, (measure) => ticks[measure] ?? 0)
-  let start = 0
-  return playedOrder(score.measures).map((measure) => {
+  let start = from
+  return order.map((measure) => {
     const end = ticks[measure] ?? 0
     const [first, ...later] = tempos[measure] ?? []
     const pace: Pace = {
@@ -360,6 +369,7 @@ function graceNotes(
       midi: midiNumber(pitch),
       instrument,
       source: played.source,
+      isGrace: true,
     }
   })
 }
@@ -476,9 +486,14 @@ export function tempoAt(score: Score, measure: number): number {
   )
 }
 
-// `tempoScale` multiplies every tempo: 0.5 is half speed.
-export function performScore(score: Score, tempoScale = 1): Performance {
-  const measures = performMeasures(score, tempoScale)
+// The first measure in the order starts at `from`, in seconds.
+function performInOrder(
+  score: Score,
+  order: number[],
+  tempoScale: number,
+  from: number,
+): Performance {
+  const measures = performMeasures(score, order, tempoScale, from)
   const parts = score.parts.map((_, index) =>
     performPart(score, index, measures, tempoScale),
   )
@@ -491,6 +506,27 @@ export function performScore(score: Score, tempoScale = 1): Performance {
   const last = measures.at(-1)
   const length = last ? last.start + last.length : 0
   return { notes, measures, pedals, length }
+}
+
+// `tempoScale` multiplies every tempo: 0.5 is half speed.
+export function performScore(score: Score, tempoScale = 1): Performance {
+  return performInOrder(score, playedOrder(score.measures), tempoScale, 0)
+}
+
+// More than the small notes before a note last at any tempo.
+const LEAD_IN_SECONDS = 60
+
+// The score with each measure played once, from the first to the last, as it
+// stands on the page: no repeat is taken, no ending passed over, and no jump
+// followed. The first measure starts late enough that small notes before its
+// first beat are played before it, as they are before any other.
+export function performAsPrinted(score: Score): Performance {
+  return performInOrder(
+    score,
+    score.measures.map((_, measure) => measure),
+    1,
+    LEAD_IN_SECONDS,
+  )
 }
 
 // When an event, a rest included, is first played. Undefined for one in a

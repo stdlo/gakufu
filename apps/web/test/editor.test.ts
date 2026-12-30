@@ -21,6 +21,7 @@ import {
   staffLine,
   staffMeasureAt,
   sungPlaces,
+  TICKS_PER_QUARTER,
   unsureOfTakes,
   versesText,
   voiceAt,
@@ -110,6 +111,12 @@ import {
   typeRest,
 } from '../src/entry.ts'
 import { setBase, toggleDot, toggleTriplet } from '../src/lengths.ts'
+import {
+  changePassage,
+  passagesDrawnTo,
+  endRepeating,
+  startRepeating,
+} from '../src/passage.ts'
 import { takeStart, withTake } from '../src/take.ts'
 import { COMMANDS } from '../src/commands.ts'
 import {
@@ -897,6 +904,7 @@ test('the key hints are made from the same commands as the keys', () => {
     '^ $ first and last measure',
     'J K change staff',
     'Space plays',
+    '% repeats',
   ])
   // In Normal the ways into the other modes come first, and Escape, which
   // does nothing there, is not among them.
@@ -5732,6 +5740,233 @@ test('the list is worked out once for a score, so moving in the score costs noth
     toCheck(keyed(editor, 'ArrowRight').score),
     toCheck(editor.score),
   )
+})
+
+// Four measures of quarters, being viewed, with a note of the second selected.
+function fourOfQuarters(): Editor {
+  const letters = [...'cdefgabcdefgabcd']
+  const editor = keyed(blank(4), 'n', ...letters, 'Escape')
+  return select(setEditing(editor, false), eventOf(1, 1))
+}
+
+// What repeating starts with, and then each change made as the app makes it.
+function repeating(
+  editor: Editor,
+  ...changes: ((editor: Editor) => Editor)[]
+): Editor {
+  setEditor(editor)
+  for (const change of [startRepeating, ...changes]) update(change)
+  const changed = getEditor()
+  setEditor(undefined)
+  return changed
+}
+
+// The measures the passage goes from and to, each with its beat.
+function passageIn({ passage }: Editor) {
+  assert.ok(passage)
+  const { first, from, last, to } = passage
+  return {
+    from: [first, from / TICKS_PER_QUARTER],
+    to: [last, to === 'end' ? to : to / TICKS_PER_QUARTER],
+  }
+}
+
+function selectOn(editor: Editor): Editor {
+  return move(editor, 'right', true)
+}
+
+function selectBack(editor: Editor): Editor {
+  return move(editor, 'left', true)
+}
+
+test('with one note selected its measure repeats, and is selected while viewing alone', () => {
+  const viewing = repeating(fourOfQuarters())
+  assert.deepEqual(passageIn(viewing), { from: [1, 0], to: [1, 'end'] })
+  assert.deepEqual(viewing.selection, {
+    anchor: eventOf(1, 0),
+    head: eventOf(1, 3),
+  })
+  const normal = setEditing(fourOfQuarters(), true)
+  for (const editing of [normal, keyed(normal, 'n'), keyed(normal, 'f')]) {
+    const still = repeating(editing)
+    assert.deepEqual(passageIn(still), { from: [1, 0], to: [1, 'end'] })
+    assert.deepEqual(still.selection, editing.selection)
+  }
+  const [longer] = passagesDrawnTo(repeating(normal), 2, 'end')
+  assert.ok(longer)
+  const drawn = repeating(normal, (now) => changePassage(now, longer, 'end'))
+  assert.deepEqual(passageIn(drawn), { from: [1, 0], to: [2, 1] })
+  assert.deepEqual(drawn.selection, normal.selection)
+})
+
+test('the one note repeating began from while viewing is selected again when that ends or editing begins, unless something else was selected', () => {
+  const start = fourOfQuarters()
+  const edit = (editor: Editor) => setEditing(editor, true)
+  for (const changes of [
+    [endRepeating],
+    [selectOn, endRepeating],
+    [edit],
+    [edit, endRepeating],
+  ]) {
+    const { selection } = repeating(start, ...changes)
+    assert.deepEqual(selection, {
+      anchor: eventOf(1, 1),
+      head: eventOf(1, 1),
+    })
+  }
+  const other = (editor: Editor) => select(editor, eventOf(3, 0))
+  assert.deepEqual(repeating(start, other, selectOn, edit).selection, {
+    anchor: eventOf(3, 0),
+    head: eventOf(3, 1),
+  })
+  // Several notes selected by hand are not one of them after it.
+  const several = select(start, eventOf(1, 3), true)
+  assert.deepEqual(
+    repeating(several, endRepeating).selection,
+    several.selection,
+  )
+})
+
+test('a change of mode leaves the passage as it is', () => {
+  const third = select(setEditing(fourOfQuarters(), true), eventOf(1, 2))
+  const measures = moveMeasure(keyed(third, 'm'), 1, true)
+  for (const change of [
+    (editor: Editor) => setEditing(editor, false),
+    toNormal,
+  ]) {
+    assert.deepEqual(passageIn(repeating(measures, change)), {
+      from: [1, 0],
+      to: [2, 'end'],
+    })
+  }
+})
+
+test('selected notes repeat from the first to the end of the last, whichever way they were selected, and selected measures whole', () => {
+  const notes = select(fourOfQuarters(), eventOf(0, 3), true)
+  assert.deepEqual(passageIn(repeating(notes)), { from: [0, 3], to: [1, 2] })
+  const measure = keyed(setEditing(fourOfQuarters(), true), 'm')
+  const measures = moveMeasure(measure, 1, true)
+  assert.deepEqual(passageIn(repeating(measures)), {
+    from: [1, 0],
+    to: [2, 'end'],
+  })
+})
+
+test('the passage grows and shrinks with the selection, and stays while one other note is selected', () => {
+  const start = fourOfQuarters()
+  const grown = repeating(start, selectOn, selectOn)
+  assert.deepEqual(passageIn(grown), { from: [1, 0], to: [2, 2] })
+  const shrunk = repeating(start, selectBack, selectBack, selectBack)
+  assert.deepEqual(passageIn(shrunk), { from: [1, 0], to: [1, 1] })
+  const elsewhere = repeating(start, (editor) => select(editor, eventOf(3, 2)))
+  assert.deepEqual(passageIn(elsewhere), { from: [1, 0], to: [1, 'end'] })
+  const others = repeating(
+    start,
+    (editor) => select(editor, eventOf(3, 0)),
+    selectOn,
+  )
+  assert.deepEqual(passageIn(others), { from: [3, 0], to: [3, 2] })
+})
+
+test('an end of the passage is drawn to a note of the voice or a barline, and never past the other end', () => {
+  const editor = repeating(fourOfQuarters())
+  const ends = passagesDrawnTo(editor, 2, 'end')
+  assert.deepEqual(
+    ends.map((passage) => passageIn({ ...editor, passage }).to),
+    [
+      [2, 1],
+      [2, 2],
+      [2, 3],
+      [2, 'end'],
+    ],
+  )
+  const [, toSecondNote] = ends
+  assert.ok(toSecondNote)
+  const longer = repeating(editor, (now) =>
+    changePassage(now, toSecondNote, 'end'),
+  )
+  assert.deepEqual(passageIn(longer), { from: [1, 0], to: [2, 2] })
+  // The keys go on from the end that was drawn.
+  assert.deepEqual(longer.selection?.head, eventOf(2, 1))
+  assert.deepEqual(passagesDrawnTo(longer, 3, 'start'), [])
+  assert.deepEqual(
+    passagesDrawnTo(longer, 2, 'start').map(
+      (passage) => passageIn({ ...longer, passage }).from,
+    ),
+    [
+      [2, 0],
+      [2, 1],
+    ],
+  )
+  const measures = repeating(
+    select(keyed(setEditing(editor, true), 'm'), eventOf(1, 0)),
+  )
+  assert.deepEqual(
+    passagesDrawnTo(measures, 2, 'end').map(
+      (passage) => passageIn({ ...measures, passage }).to,
+    ),
+    [[2, 'end']],
+  )
+})
+
+test('a passage is no part of the score or of undo, and keeps to the measures that are left', () => {
+  const start = setEditing(fourOfQuarters(), true)
+  const editor = repeating(select(start, eventOf(3, 1)))
+  assert.equal(editor.score, start.score)
+  assert.equal(editor.past.length, start.past.length)
+  const shorter = repeating(select(start, eventOf(3, 1)), removeMeasures)
+  assert.equal(shorter.score.measures.length, 3)
+  assert.deepEqual(passageIn(shorter), { from: [2, 0], to: [2, 'end'] })
+  const undone = repeating(select(start, eventOf(2, 1)), remove, undo)
+  assert.equal(undone.score, start.score)
+  assert.deepEqual(passageIn(undone), { from: [2, 0], to: [2, 'end'] })
+})
+
+test('a passage stays on its music when measures are added or deleted before it or in it, and when that is undone and done again', () => {
+  const start = setEditing(fourOfQuarters(), true)
+  const at = (measure: number) => (editor: Editor) =>
+    select(editor, eventOf(measure, 0))
+  const before = (editor: Editor) => addMeasure(editor, 'before')
+  const after = (editor: Editor) => addMeasure(editor, 'after')
+  // The second and third measures repeat, with a slur into them.
+  const slurred = slur(
+    select(select(start, eventOf(0, 3)), eventOf(1, 0), true),
+  )
+  const run = select(select(slurred, eventOf(1, 0)), eventOf(2, 3), true)
+  const ends = (...changes: ((editor: Editor) => Editor)[]) => {
+    const { from, to } = passageIn(repeating(run, ...changes))
+    return [from[0], to[0]]
+  }
+  assert.deepEqual(ends(at(0), before), [2, 3])
+  assert.deepEqual(ends(at(1), before), [2, 3])
+  assert.deepEqual(ends(at(1), after), [1, 3])
+  assert.deepEqual(ends(at(2), after), [1, 2])
+  assert.deepEqual(ends(at(0), removeMeasures), [0, 1])
+  assert.deepEqual(ends(at(1), removeMeasures), [1, 1])
+  assert.deepEqual(ends(at(3), removeMeasures), [1, 2])
+  assert.deepEqual(ends(at(0), before, undo), [1, 2])
+  assert.deepEqual(ends(at(0), before, undo, redo), [2, 3])
+  assert.deepEqual(ends(at(0), removeMeasures, undo), [1, 2])
+})
+
+test('Undo of a deleted passage, or of a part of one, brings it back while it repeats, and not over one that was changed since', () => {
+  const start = setEditing(fourOfQuarters(), true)
+  const last = select(start, eventOf(3, 1))
+  const whole = { from: [3, 0], to: [3, 'end'] }
+  assert.deepEqual(passageIn(repeating(last, removeMeasures, undo)), whole)
+  assert.deepEqual(
+    passageIn(repeating(last, removeMeasures, removeMeasures, undo, undo)),
+    whole,
+  )
+  const run = select(select(start, eventOf(2, 0)), eventOf(3, 1), true)
+  const at = (measure: number) => (editor: Editor) =>
+    select(editor, eventOf(measure, 0))
+  assert.deepEqual(passageIn(repeating(run, at(3), removeMeasures, undo)), {
+    from: [2, 0],
+    to: [3, 2],
+  })
+  const changed = repeating(last, removeMeasures, at(0), selectOn, undo)
+  assert.deepEqual(passageIn(changed), { from: [0, 0], to: [0, 2] })
 })
 
 function figuresOf(editor: Editor, event: number) {

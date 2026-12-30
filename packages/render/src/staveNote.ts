@@ -20,7 +20,6 @@ import {
   StaveNote,
   Stem,
 } from 'vexflow/bravura'
-import type { Accidental } from './accidentals.ts'
 import { vexClef } from './clefs.ts'
 
 const DURATION = {
@@ -159,14 +158,11 @@ export function headIndexes(event: Event): number[] {
 export function addAccidentals(
   drawn: StaveNote,
   event: Event,
-  accidentals: Accidental[],
+  shown: boolean[],
 ): void {
   const heads = headIndexes(event)
   event.notes.forEach(({ alter }, index) => {
-    const accidental = accidentals[index]
-    if (!accidental) return
-    const sign = new AccidentalSign(signOf(alter))
-    if (accidental === 'courtesy') sign.setAsCautionary()
-    drawn.addModifier(sign, heads[index])
+    if (!shown[index]) return
+    drawn.addModifier(new AccidentalSign(signOf(alter)), heads[index])
   })
 }

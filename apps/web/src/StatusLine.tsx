@@ -20,6 +20,11 @@ const PLAYING: Told = {
   touch: 'Playing. “Pause” stops it.',
 }
 
+const REPEATING: Told = {
+  keys: 'Repeating. Space or Esc stops.',
+  touch: 'Repeating. “Pause” stops it.',
+}
+
 const NOT_KEPT = 'Not kept. Keep it to edit.'
 
 // One of the status's words, read alone since a new set of them is made at
@@ -82,7 +87,9 @@ export function StatusLine(props: {
     </>
   ) : undefined
   const ofScore = props.linked ? NOT_KEPT : undefined
-  const unlessTold = props.playing ? PLAYING[by] : (ofState ?? ofScore)
+  const isRepeating = useEditor((editor) => editor.passage !== undefined)
+  const ofSound = isRepeating ? REPEATING[by] : PLAYING[by]
+  const unlessTold = props.playing ? ofSound : (ofState ?? ofScore)
   const said = notice ? undefined : unlessTold
   // Measures says its measures beside its word.
   const measure = useEditor(({ mode, cursor, selection }) => {

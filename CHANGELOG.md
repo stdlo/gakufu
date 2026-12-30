@@ -120,13 +120,14 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A new clef is small and stands before the barline, in the measure before it. A line ends with a warning when the next one starts in another key or time.
 - Eighth notes after a quarter in 2/2 are beamed.
 - Ties into another voice, and ties that pass over other notes, are drawn.
-- A note tied over a barline does not show its accidental again, and the next note of its kind does. A note back in the key after a measure that altered it is recalled by an accidental in parentheses.
+- A note tied over a barline does not show its accidental again, and the next note of its kind does. A note back in the key after a measure that altered it shows its accidental once, as a reminder.
 - The rests the editor writes show the beats of the measure: a quarter rest in 6/8 only ever starts a beat, and 3/4 has no half rest.
 - A tempo is shown and set in the beat of its time signature, such as a dotted quarter in 6/8, or in the note an imported file gives it in.
 - Measure numbers leave a pickup out, as print does, and a last measure shortened by the pickup is not marked as short.
 
 ### Playing
 
+- “Repeat” in “This score”, or `%`, plays the selected notes or measures round and round in time, at the speed you choose, with a measure counted in first if you like; the passage is marked on the page, and its ends are dragged along the music as it plays.
 - Play waits two seconds for a sound that is slow to start, such as in headphones without a wire, where it was opened again after less than one and could be said not to have started; a take from the microphone waits as long.
 - Play no longer needs the app to be started again: where the device has left the page's sound dead, as an iPhone may once Gakufu has been in the background or another app has played, the press opens the sound afresh and plays on from where the score was paused.
 - A score plays at once in the app's own sound while its recordings load, and changes over to them as it plays, where Play waited for them without a word. Recordings that come slowly are waited for, and each is kept as it comes; when nothing more comes for 40 seconds the score says so, and the next Play asks for the rest.
@@ -223,7 +224,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### The library and the app
 
 - Scores kept on all your devices: “Place”, in Options, takes the address of a place, a small server of your own or someone else’s. There is no account. A passkey or 24 words bring the scores back to another device or a cleared browser, and the place cannot read them. A change made on one device shows on the others within a minute, in a score that is open too. Lists stay on the device they were made on.
-- The app’s icon is the round label with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and the label with its lines in a browser’s tab.
+- A score’s original pages open with it only while it has something to check, and stay hidden once you have hidden them.
+- Lists take no room in the library until there is one: “New list” is a button under the scores, and beside Lists once there is one.
+- The app’s icon is the round label turned round, cream on deep red, with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and with 楽 alone in a browser’s tab.
 - On an iPhone or iPad, “Open a file” lets every file be chosen, a .gakufu among them, and a saved copy keeps its .gakufu ending.
 - “Duplicate”, in a score's menu in the library, in “This score”, and in `Ctrl+K`, makes a second score with all that the first has, its original pages too.
 - A tab left open while a newer build is published goes on opening files, importing, and showing Help until it is reloaded, where these could fail and blame the network. What can’t be fetched says to reload for the new build, or to check the network, whichever it is.

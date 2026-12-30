@@ -56,12 +56,7 @@ export class Click {
     const schedule = () => {
       const to = output.context.currentTime - downbeat + LOOK_AHEAD
       for (const { time, isDownbeat } of beats(run.scheduledTo, to)) {
-        const source = new AudioBufferSourceNode(output.context, {
-          buffer: tick,
-          playbackRate: isDownbeat ? 1 : BEAT_RATE,
-        })
-        source.connect(mix)
-        source.start(Math.max(downbeat + time, output.context.currentTime))
+        startTick(mix, tick, isDownbeat, downbeat + time)
       }
       run.scheduledTo = to
     }
@@ -96,8 +91,24 @@ export class Click {
   }
 }
 
+// Gives one click to the audio clock, or sounds it now if it is late.
+export function startTick(
+  mix: AudioNode,
+  tick: AudioBuffer,
+  isDownbeat: boolean,
+  time: number,
+): AudioScheduledSourceNode {
+  const source = new AudioBufferSourceNode(mix.context, {
+    buffer: tick,
+    playbackRate: isDownbeat ? 1 : BEAT_RATE,
+  })
+  source.connect(mix)
+  source.start(Math.max(time, mix.context.currentTime))
+  return source
+}
+
 // The sound of one click: noise that dies away.
-function tickOf(context: AudioContext): AudioBuffer {
+export function tickOf(context: BaseAudioContext): AudioBuffer {
   const length = Math.round(context.sampleRate * CLICK_SECONDS)
   const tick = new AudioBuffer({ length, sampleRate: context.sampleRate })
   const samples = tick.getChannelData(0)

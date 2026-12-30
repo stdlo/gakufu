@@ -11,10 +11,6 @@ import {
 import { measuresOf, partOf, type StaffSlot } from './staff.ts'
 import { tiesFrom, type NotePlace } from './ties.ts'
 
-// A courtesy accidental says again what the barline has already done: that
-// an accidental of the measure before no longer holds.
-export type Accidental = 'needed' | 'courtesy' | undefined
-
 // A note of a measure, or one of the small notes before an event, which
 // `note` then counts among.
 type Placed = Omit<NotePlace, 'staff'> & { isGrace?: true }
@@ -83,24 +79,23 @@ function tiedInto(score: Score, slot: StaffSlot, measure: number): Set<string> {
   return new Set(ends.map(placeKey))
 }
 
-// The accidental of each note of each event of each voice of a measure,
-// and of each small note before each event. One lasts to the end of its
-// measure, on its own line or space. A note a tie leads to takes none and
+// Whether each note of each event of each voice of a measure shows its
+// accidental, and each small note before each event. One lasts to the end of
+// its measure, on its own line or space, and the first note there of the next
+// measure shows that it no longer holds. A note a tie leads to takes none and
 // changes nothing for the notes after it.
 export function accidentalsOf(
   score: Score,
   slot: StaffSlot,
   measure: number,
   key: KeySignature,
-): { notes: Accidental[][][]; grace: Accidental[][][] } {
+): { notes: boolean[][][]; grace: boolean[][][] } {
   const voices = measuresOf(score, slot)[measure]?.voices ?? []
   const notes = voices.map(({ events }) =>
-    events.map((event) => event.notes.map((): Accidental => undefined)),
+    events.map((event) => event.notes.map(() => false)),
   )
   const grace = voices.map(({ events }) =>
-    events.map((event) =>
-      (event.grace?.pitches ?? []).map((): Accidental => undefined),
-    ),
+    events.map((event) => (event.grace?.pitches ?? []).map(() => false)),
   )
   const tied = tiedInto(score, slot, measure)
   const before = alteredIn(score, slot, measure - 1)
@@ -110,15 +105,15 @@ export function accidentalsOf(
     const { pitch } = place
     const position = staffPosition(pitch)
     const now = inForce.get(position)
-    let accidental: Accidental
-    if (pitch.alter !== (now ?? keyAlter(key, pitch.step))) {
-      accidental = 'needed'
-    } else if (now === undefined && before.has(position)) {
-      accidental = before.get(position) === pitch.alter ? undefined : 'courtesy'
-    }
+    const isNeeded = pitch.alter !== (now ?? keyAlter(key, pitch.step))
+    // The barline has already done this, and it is easily missed.
+    const isReminder =
+      now === undefined &&
+      before.has(position) &&
+      before.get(position) !== pitch.alter
     inForce.set(position, pitch.alter)
     const shown = (place.isGrace ? grace : notes)[place.voice]?.[place.event]
-    if (shown) shown[place.note] = accidental
+    if (shown) shown[place.note] = isNeeded || isReminder
   }
   return { notes, grace }
 }

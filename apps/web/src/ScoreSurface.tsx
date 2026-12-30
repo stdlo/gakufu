@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EVENT_PLACE } from './editor.ts'
 import { isReading, setReading, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
+import { PassageMarks } from './PassageMarks.tsx'
+import { passageLines, type PassageLine } from './passageMarks.ts'
 import { keepPlace, leftAt } from './places.ts'
 import { playhead, usePlaying } from './playback.ts'
 import { takePlayhead, useTakeUnderWay } from './playInTake.ts'
@@ -28,6 +30,10 @@ const FULL_LINE = 1036
 const SWIPE = 60
 const SWIPE_SLANT = 2
 
+// The marks where nothing repeats: one list, so that an edit then draws the
+// surface no second time.
+const NOT_REPEATING: PassageLine[] = []
+
 export function ScoreSurface(props: {
   // A press on a mark for a thing to check.
   onCheck: (check: Check) => void
@@ -49,6 +55,7 @@ export function ScoreSurface(props: {
   const reading = useEditor(isReading)
   const id = useEditor((editor) => editor.score.id)
   const checking = useEditor((editor) => editor.checking)
+  const passage = useEditor((editor) => editor.passage)
   // The marks call what is given now, though they were made before.
   const onCheck = useRef(props.onCheck)
   useEffect(() => {
@@ -87,8 +94,11 @@ export function ScoreSurface(props: {
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
+  // Where the passage that repeats is marked, read then too.
+  const [repeating, setRepeating] = useState(NOT_REPEATING)
+  const [isDrawingEnd, setDrawingEnd] = useState(false)
   // How many times the view has drawn or moved systems by itself while
-  // that box was open: it is placed again each time.
+  // that box or those marks were there: they are placed again each time.
   const [placings, setPlacings] = useState(0)
 
   useLayoutEffect(() => {
@@ -100,7 +110,8 @@ export function ScoreSurface(props: {
       if (overlay.current) {
         drawOverlay(created, overlay.current, editor, false, pressCheck)
       }
-      if (editor.mode.name === 'lyrics' || editor.mode.name === 'chords') {
+      const { name } = editor.mode
+      if (name === 'lyrics' || name === 'chords' || editor.passage) {
         setPlacings((count) => count + 1)
       }
     })
@@ -277,9 +288,37 @@ export function ScoreSurface(props: {
     setTextBox(at && width > 0 ? view.current?.eventBox(at) : undefined)
   }, [mode, selection, score, width, look, placings])
 
-  // While reading, the page turns as the sound leaves the screen: the line
-  // that sounds goes to the top, with what follows it under it.
-  function turnTo(mark: HTMLElement, measure: number): void {
+  useLayoutEffect(() => {
+    const drawn = isPlaying && passage && width > 0 ? view.current : undefined
+    setRepeating(drawn ? passageLines(drawn, getEditor()) : NOT_REPEATING)
+  }, [isPlaying, passage, score, width, look, placings])
+
+  // While reading, a passage that starts to repeat, or that repeats as
+  // reading starts, has its first line brought to the top unless all of it is
+  // in sight. Where it fits the screen the page then stays there, also as an
+  // end of it is drawn along the music.
+  const isRepeating = isPlaying && passage !== undefined
+  useEffect(() => {
+    const scroller = sheet.current
+    const root = systems.current
+    const starting = getEditor().passage
+    if (!reading || !isRepeating || !starting || !scroller || !root) return
+    const first = view.current?.lineWith(starting.first)
+    const last = view.current?.lineWith(starting.last)
+    if (!first || !last) return
+    const from = scroller.scrollTop - viewTop(scroller, root)
+    const to = from + scroller.clientHeight
+    if (first.top < from || last.bottom > to) showFrom(first.top)
+  }, [reading, isRepeating])
+
+  // Keeps the line that follows the sound in sight. While reading, the page
+  // turns as the sound leaves the screen: the line that sounds goes to the
+  // top, with what follows it under it.
+  function keepInSight(mark: HTMLElement, measure: number): void {
+    if (!isReading(getEditor())) {
+      mark.scrollIntoView({ block: 'nearest' })
+      return
+    }
     const scroller = sheet.current
     if (!scroller) return
     const screen = scroller.getBoundingClientRect()
@@ -291,7 +330,8 @@ export function ScoreSurface(props: {
 
   // While the score plays, a line follows the sound across the staff,
   // and while a take is played in, the click. It is placed each frame, and
-  // no frame is asked for while neither plays.
+  // no frame is asked for while neither plays. The page waits for a finger
+  // that is drawing an end of the passage over it.
   const isFollowing = isPlaying || isTaking
   useEffect(() => {
     const mark = playheadMark.current
@@ -302,8 +342,7 @@ export function ScoreSurface(props: {
       mark.hidden = !box
       if (at && box) {
         place(mark, box, 8)
-        if (isReading(getEditor())) turnTo(mark, at.measure)
-        else mark.scrollIntoView({ block: 'nearest' })
+        if (!isDrawingEnd) keepInSight(mark, at.measure)
       }
       frame = requestAnimationFrame(follow)
     })
@@ -311,7 +350,7 @@ export function ScoreSurface(props: {
       cancelAnimationFrame(frame)
       mark.hidden = true
     }
-  }, [isFollowing])
+  }, [isFollowing, isDrawingEnd])
 
   const head = selection?.head
   const verse = mode.name === 'lyrics' ? mode.verse : 1
@@ -336,6 +375,14 @@ export function ScoreSurface(props: {
           <div className="systems" ref={systems} />
           <div className="overlay" ref={overlay} />
           <div className="ghost" ref={ghost} hidden />
+          {repeating.length > 0 && (
+            <PassageMarks
+              lines={repeating}
+              view={view}
+              systems={systems}
+              onDrawing={setDrawingEnd}
+            />
+          )}
           <div className="playhead" ref={playheadMark} hidden />
           {(mode.name === 'lyrics' || mode.name === 'chords') &&
             !isTextOpen &&
