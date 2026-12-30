@@ -103,6 +103,27 @@ test('“+” has only what the kit’s mode offers, does it and closes, and sea
   await page.getByRole('option', { name: /note later/ }).waitFor()
   assert.deepEqual(errors, [])
 })
+
+for (const [width, height] of UPRIGHT) {
+  test(`what opens from “+” takes its place, and its first tap does what it says, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Ode to Joy')
+    await change(page, 'Transpose')
+    await page
+      .getByRole('dialog', { name: 'More' })
+      .waitFor({ state: 'detached' })
+    await press(page, 'Up a tone')
+    assert.equal((await stored(page, 'Ode to Joy'))[0], 'F4 quarter')
+    await press(page, 'Close')
+    await change(page, 'Play in')
+    const click = page.getByRole('checkbox', { name: /Click after/ })
+    const before = await click.isChecked()
+    await click.tap()
+    assert.equal(await click.isChecked(), !before)
+    assert.deepEqual(errors, [])
+  })
+}
+
 test('a passage is fingered from the keys under the score, as notes are written from them', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
