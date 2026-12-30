@@ -1569,7 +1569,8 @@ test('a code that someone else used while the words were written down starts not
 })
 
 // Makes what a device keeps of the person as an earlier Gakufu wrote it,
-// where a passkey could stand for the words, and opens the app again.
+// with the keys and no secret, and where a passkey could stand for the
+// words, and opens the app again.
 async function asKeptEarlier(page: Page, hasPasskey: boolean): Promise<void> {
   await page.evaluate(
     (hasPasskey) =>
@@ -1579,8 +1580,10 @@ async function asKeptEarlier(page: Page, hasPasskey: boolean): Promise<void> {
           const write = request.result.transaction('identity', 'readwrite')
           const store = write.objectStore('identity')
           const kept = store.get('only')
-          kept.onsuccess = () =>
-            store.put({ ...kept.result, name: 'Gakufu', hasPasskey }, 'only')
+          kept.onsuccess = () => {
+            const { secret: _, ...earlier } = kept.result
+            store.put({ ...earlier, name: 'Gakufu', hasPasskey }, 'only')
+          }
           write.oncomplete = () => {
             request.result.close()
             resolve()
@@ -1631,6 +1634,213 @@ test('a device that began with an earlier Gakufu goes on syncing: one with the w
   await kept(phone, 'Aria')
   await synced(phone)
   assert.equal(await told.count(), 0)
+})
+
+test('a device that began with an earlier Gakufu is asked for its words once, when it first shows them or adds a device', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await asKeptEarlier(desk, false)
+  await openPanel(desk)
+  await inPanel(desk, 'Synced.').waitFor()
+  assert.equal(await desk.getByLabel('Your 24 words').count(), 0)
+  await desk.getByRole('button', { name: 'Show the words' }).click()
+  await desk.getByLabel('Your 24 words').fill(words)
+  await desk.getByRole('button', { name: 'Check them' }).click()
+  assert.equal(await wordsShown(desk), words)
+
+  await closePanel(desk)
+  await desk.reload()
+  await openPanel(desk)
+  await desk.getByRole('button', { name: 'Add a device' }).click()
+  await desk.locator('.shown-letters').waitFor()
+})
+
+declare global {
+  interface Window {
+    // What stands in for the camera of a device.
+    camera: {
+      asked: number
+      tracks: MediaStreamTrack[]
+      sees: (picture: string) => Promise<void>
+    }
+  }
+}
+
+// Stands in for a device's camera, which sees a blank wall until a picture
+// is held up to it, and as a camera does gives one frame after another.
+function standInCamera(): void {
+  const wall = document.createElement('canvas')
+  wall.width = 640
+  wall.height = 480
+  const context = wall.getContext('2d')
+  if (!context) throw new Error('No canvas')
+  let held: HTMLImageElement | undefined
+  setInterval(() => {
+    context.fillStyle = 'gray'
+    context.fillRect(0, 0, wall.width, wall.height)
+    if (held) context.drawImage(held, 170, 90, 300, 300)
+  }, 100)
+  const camera: Window['camera'] = {
+    asked: 0,
+    tracks: [],
+    async sees(picture) {
+      const image = new Image()
+      image.src = picture
+      await image.decode()
+      held = image
+    },
+  }
+  window.camera = camera
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
+    value: async () => {
+      camera.asked += 1
+      const stream = wall.captureStream()
+      camera.tracks = stream.getTracks()
+      return stream
+    },
+  })
+}
+
+// What a device's camera has come to: how often it was asked for, and
+// whether it is on.
+const cameraOf = (page: Page) =>
+  page.evaluate(() => ({
+    asked: window.camera.asked,
+    isOn: window.camera.tracks.some(({ readyState }) => readyState === 'live'),
+  }))
+
+// Shows a code for a new device, and resolves with its letters.
+async function showCode(page: Page): Promise<string> {
+  await openPanel(page)
+  await page.getByRole('button', { name: 'Add a device' }).click()
+  return page.locator('.shown-letters').innerText()
+}
+
+// Opens what a new device scans a code with, or types one.
+async function openScanner(page: Page): Promise<void> {
+  await openPanel(page)
+  await page.getByRole('button', { name: 'Scan a code' }).click()
+}
+
+async function wordsShown(page: Page): Promise<string> {
+  await page.locator('.words-to-save li').nth(23).waitFor()
+  return (await page.locator('.words-to-save li').allInnerTexts()).join(' ')
+}
+
+// Everything a device's pages say to anyone from now on: each request, with
+// its address, its headers, and its body, and each line of the log.
+function saidBy(page: Page): string[] {
+  const said: string[] = []
+  page.context().on('request', (request) => {
+    const body = request.postDataBuffer()?.toString('latin1') ?? ''
+    said.push(`${request.url()} ${JSON.stringify(request.headers())} ${body}`)
+  })
+  page.on('console', (message) => said.push(message.text()))
+  return said
+}
+
+test('a new device is added by scanning the code a synced one shows, and then has the scores and the words: the camera is on only while it looks, and nothing sent or logged holds the secret or the code', async () => {
+  const [desk, phone] = [await device(), await device()]
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  await phone.addInitScript(standInCamera)
+  await phone.reload()
+  const said = [saidBy(desk), saidBy(phone)]
+
+  const letters = await showCode(desk)
+  assert.match(letters, /^\w{4}-\w{4}-\w{4}$/)
+  const picture = await desk.getByAltText('The code to scan').screenshot()
+  await openPanel(phone)
+  assert.deepEqual(await cameraOf(phone), { asked: 0, isOn: false })
+  await phone.getByRole('button', { name: 'Scan a code' }).click()
+  await until(async () => (await cameraOf(phone)).isOn)
+  await phone.evaluate(
+    (shown) => window.camera.sees(shown),
+    `data:image/png;base64,${picture.toString('base64')}`,
+  )
+  await inPanel(phone, 'Synced.').waitFor()
+  assert.deepEqual(await cameraOf(phone), { asked: 1, isOn: false })
+  await inPanel(desk, 'A device was added.').waitFor()
+
+  await phone.getByRole('button', { name: 'Show the words' }).click()
+  assert.equal(await wordsShown(phone), words)
+  await closePanel(phone)
+  await kept(phone, 'Aria')
+
+  const secret = Buffer.from(await secretOf(words))
+  for (const hidden of [
+    secret.toString('latin1'),
+    secret.toString('hex'),
+    secret.toString('base64url'),
+    secret.toString('base64').replace(/=+$/, ''),
+    words,
+    letters,
+    letters.replaceAll('-', ''),
+  ]) {
+    assert.equal(said.flat().filter((one) => one.includes(hidden)).length, 0)
+  }
+  assert.ok(said.every((one) => one.length > 0))
+})
+
+test('the camera is let go when the panel is closed while it looks', async () => {
+  const page = await device()
+  await page.addInitScript(standInCamera)
+  await page.reload()
+  await openScanner(page)
+  await until(async () => (await cameraOf(page)).isOn)
+  await closePanel(page)
+  await until(async () => !(await cameraOf(page)).isOn)
+})
+
+test('where the camera is refused the code is typed instead, and one that was used adds no other device', async () => {
+  const [desk, phone, other] = [await device(), await device(), await device()]
+  await startKeeping(desk)
+  const letters = await showCode(desk)
+  for (const page of [phone, other]) {
+    await page.evaluate(() =>
+      Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
+        value: () =>
+          Promise.reject(new DOMException('Refused', 'NotAllowedError')),
+      }),
+    )
+    await openScanner(page)
+    await page
+      .getByRole('alert')
+      .getByText('The camera can’t be used. Type the code.')
+      .waitFor()
+    await nameServer(page)
+    await page
+      .getByLabel('Or type the code')
+      .fill(letters.toLowerCase().replaceAll('-', ' '))
+    await page.getByRole('button', { name: 'Start syncing' }).click()
+    if (page === phone) await inPanel(page, 'Synced.').waitFor()
+  }
+  await other
+    .getByRole('alert')
+    .getByText('That code is wrong, used, or too old. Show a new one.')
+    .waitFor()
+  assert.equal(
+    await other.evaluate(() => localStorage.getItem('gakufu.place')),
+    null,
+  )
+})
+
+test('a code that nobody used in five minutes is no longer shown, and another is made', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await desk.clock.install()
+  const first = await showCode(desk)
+  await desk.clock.runFor(290_000)
+  assert.equal(await desk.locator('.shown-letters').innerText(), first)
+  await desk.clock.runFor(15_000)
+  await inPanel(desk, 'That code is too old.').waitFor()
+  assert.equal(await desk.locator('.shown-code').count(), 0)
+  // The server's clock has not moved, and what is signed is held to it.
+  await desk.clock.setSystemTime(new Date())
+  await desk.getByRole('button', { name: 'New code' }).click()
+  assert.notEqual(await desk.locator('.shown-letters').innerText(), first)
 })
 
 test('the words bring a person back on another device before any score has been sent', async () => {

@@ -1,0 +1,111 @@
+import { identityOf, PhraseError, phraseOf, secretOf } from '@gakufu/place'
+import { useEffect, useState } from 'react'
+import { onSynced, usePlace } from '../place.ts'
+import { AddDevice } from './AddDevice.tsx'
+import { loadKept, type Kept } from './identity.ts'
+import { typedIn, useWork, WordList, WordsField } from './panelParts.tsx'
+import { wordsOf } from './standingWords.ts'
+import { keepSecret, leavePlace } from './syncing.ts'
+
+// What this browser keeps of its place, read again whenever syncing has
+// gone on.
+function useKept(): Kept | undefined {
+  const [kept, setKept] = useState<Kept>()
+  useEffect(() => {
+    const read = () => void loadKept().then(setKept, () => undefined)
+    read()
+    return onSynced(read)
+  }, [])
+  return kept
+}
+
+// Asks for the words where an earlier Gakufu kept no secret, while syncing
+// goes on. Once they are typed the secret is kept, and nothing asks again.
+function WordsCheck(props: { kept: Kept }) {
+  const { kept } = props
+  const { run, isBusy, refusal } = useWork()
+  return (
+    <form
+      className="form"
+      onSubmit={(event) => {
+        const [typed = ''] = typedIn(event, 'words')
+        void run(async () => {
+          const secret = await secretOf(typed)
+          const { key } = await identityOf(secret)
+          if (key !== kept.key) {
+            throw new PhraseError('Those words are for other scores.')
+          }
+          await keepSecret(kept.address, secret)
+        })
+      }}
+    >
+      <p>
+        {kept.hasPasskey
+          ? 'Passkeys are gone. Only your words bring your scores back.'
+          : 'This device doesn’t have your words yet. Type them once.'}
+      </p>
+      <WordsField label="Your 24 words" />
+      <button className="primary" disabled={isBusy}>
+        Check them
+      </button>
+      {refusal}
+      <p>Lost them? Stop syncing, then start again with a new code.</p>
+    </form>
+  )
+}
+
+function ShownWords(props: { secret: Uint8Array<ArrayBuffer> }) {
+  const { secret } = props
+  const [words, setWords] = useState<string[]>([])
+  useEffect(() => {
+    void phraseOf(secret).then(setWords)
+  }, [secret])
+  return (
+    <>
+      <p>Whoever has these words has your scores. Keep them safe.</p>
+      <WordList words={words} />
+    </>
+  )
+}
+
+// What a person who is in has chosen to do.
+type Doing = 'adding' | 'words'
+
+function Doing(props: { kept: Kept; doing: Doing }) {
+  const { kept, doing } = props
+  if (!kept.secret) return <WordsCheck kept={kept} />
+  if (doing === 'adding') return <AddDevice />
+  return <ShownWords secret={kept.secret} />
+}
+
+// How syncing stands, once it is on, and what can be done about it.
+export function Chosen(props: { address: string; isOwnServer: boolean }) {
+  const { standing, says } = usePlace()
+  const kept = useKept()
+  const { run, isBusy, refusal } = useWork()
+  const [doing, setDoing] = useState<Doing>()
+
+  if (doing && kept) {
+    return (
+      <>
+        <Doing kept={kept} doing={doing} />
+        <button onClick={() => setDoing(undefined)}>Back</button>
+      </>
+    )
+  }
+  return (
+    <>
+      {!props.isOwnServer && (
+        <p className="detail typed">{new URL(props.address).host}</p>
+      )}
+      <p role="status">{standing === 'noWords' ? wordsOf('kept') : says}</p>
+      {kept?.hasPasskey && <WordsCheck kept={kept} />}
+      <button onClick={() => setDoing('adding')}>Add a device</button>
+      <button onClick={() => setDoing('words')}>Show the words</button>
+      <button disabled={isBusy} onClick={() => run(leavePlace)}>
+        Stop syncing
+      </button>
+      {refusal}
+    </>
+  )
+}

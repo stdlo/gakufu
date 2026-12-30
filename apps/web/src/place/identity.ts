@@ -1,6 +1,8 @@
-// What this browser keeps of the person and their place: the two keys,
-// which no script can read out again, and how far syncing has come. It is
-// in a database of its own, made only once a place is chosen.
+// What this browser keeps of the person and their place: the secret, which
+// adds another device and shows the 24 words, the two keys made from it, and
+// how far syncing has come. It is in a database of its own, made only once a
+// place is chosen. Whoever can read that database has the secret, so nothing
+// else holds it: no log, no message, no address, and no request.
 
 export type Kept = {
   address: string
@@ -8,6 +10,9 @@ export type Kept = {
   key: string
   signing: CryptoKey
   sealing: CryptoKey
+  // Missing where an earlier Gakufu kept the keys alone, until the words
+  // are typed again: nothing reads it out of them.
+  secret?: Uint8Array<ArrayBuffer>
   // The place's change number that the library is in step with, and the
   // id of the store that number is of, once the place has been asked.
   since: number

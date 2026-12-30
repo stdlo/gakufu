@@ -250,6 +250,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Help opens at what is on the screen: the popover, the panel, or the mode, or the library. The “?” beside headings and controls is gone.
 - The round label keeps its colour under the pointer, where its print could not be read.
 - Buttons have one size, the smaller of the two there were, and Options has one choice less. Under a finger they are as large as before.
+- Another device is added with no words to type: “Add a device”, in “Syncing”, shows a code, and the new device scans it, or it is typed there. It is good once, for five minutes.
+- “Show the words”, in “Syncing”, shows your 24 words again. A device that synced before this asks for them once first, and so it does to add a device.
 - Syncing starts with an invite code from whoever runs the server, whose address is filled in, and says “Synced”, “Syncing”, or what is wrong and what to do; under the library only what is wrong is said.
 - Passkeys no longer bring synced scores back: the 24 words alone do. A device that used one goes on syncing, and asks for the words until they are typed in once.
 - Scores synced on all your devices: “Turn on syncing”, in Options. There is no account. 24 words bring the scores back to another device or a cleared browser, and the server cannot read them. A change made on one device shows on the others within a minute, in a score that is open too. Lists stay on the device they were made on.

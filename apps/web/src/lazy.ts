@@ -171,3 +171,12 @@ export async function loadPlacePanel(): Promise<ComponentType> {
   )
   return PlacePanel
 }
+
+// What reads a code with the camera. Only a device that is being added to
+// others scans one.
+export function loadCamera(): Promise<typeof import('./place/camera.ts')> {
+  return fetched(
+    () => import('./place/camera.ts'),
+    'The scanner didn’t load. Type the code.',
+  )
+}

@@ -159,7 +159,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Make a score, for every form that ends in one.
 - Export for MusicXML, MIDI, and PDF, Print for paper, Save a copy for a Gakufu file, and Share a link for an address that holds the score.
 - Keep for storing a score that came from a link.
-- Syncing is what keeps scores on all of a person's devices: they turn it on, an invite code lets them in, the words bring their scores back, and “Stop syncing” ends it. A score is synced, or not synced yet. The other end is the server, named only where a sentence needs it. Never place, which is the code's own name for it, nor cloud, account, login, or upload.
+- Syncing is what keeps scores on all of a person's devices: they turn it on, an invite code lets them in, “Add a device” shows a code that “Scan a code” reads on the new one, the words bring their scores back, and “Stop syncing” ends it. A score is synced, or not synced yet. The other end is the server, named only where a sentence needs it. Never place, which is the code's own name for it, nor cloud, account, login, or upload.
 - The ✓ after a score's date, in the library and in “This score”, is the one mark that it is synced as it is here. Without syncing there is none.
 - Duplicate for a second score in the library, which “Save a copy” does not make.
 - Close for what has opened, Cancel for stopping work under way, and Later for a notice that will be back.

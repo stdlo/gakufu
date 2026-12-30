@@ -211,6 +211,9 @@ importers:
       '@gakufu/transcribe':
         specifier: workspace:*
         version: link:../../packages/transcribe
+      qr:
+        specifier: ^0.7.2
+        version: 0.7.2
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1742,6 +1745,10 @@ packages:
     resolution: {integrity: sha512-74Wq1kXOC+CCEzAfxuRAO701nAcCMLjf8NrwvWpu8S41dVMXwXmLQ05dYB+F4e46AdnGo0oq7YHSVUpHsoarLQ==}
     engines: {node: '>=18.0.0'}
 
+  qr@0.7.2:
+    resolution: {integrity: sha512-yovYRuacJBJkG9fWSwcB2bKZhr58c04DpOXguDU+rAAoJZdi6/J3DtlomkKqdd1MutIptIK+kigWmT7LKz8y7A==}
+    engines: {node: '>= 20.19.0'}
+
   react-dom@19.3.1:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
     peerDependencies:
@@ -2786,6 +2793,8 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+
+  qr@0.7.2: {}
 
   react-dom@19.3.1(react@19.3.1):
     dependencies:
