@@ -250,7 +250,6 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
-- A deleted score can be deleted for good without waiting for its two days: “Delete for good”, beside Undo, asks once, and under several of them one row does all.
 - Help opens at what is on the screen: the popover, the panel, or the mode, or the library. The “?” beside headings and controls is gone.
 - The round label keeps its colour under the pointer, where its print could not be read.
 - Buttons have one size, the smaller of the two there were, and Options has one choice less. Under a finger they are as large as before.

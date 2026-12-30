@@ -34,11 +34,6 @@ export function keepCopy(stored: Stored): () => void {
   }
 }
 
-// Drops whatever copy there is of a score, for one deleted for good.
-export function dropCopyOf(id: string): void {
-  localStorage.removeItem(KEY + id)
-}
-
 // A copy that a page left behind. `settle` is told whether the library has
 // it now: it is then dropped, and else left to be tried again.
 export type CopyLeft = { stored: Stored; settle: (isStored: boolean) => void }

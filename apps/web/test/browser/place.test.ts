@@ -782,40 +782,6 @@ test('a new score whose first write reached the place with its answer lost, and 
   assert.equal(await row(phone, 'Aria').count(), 0)
 })
 
-test('a score deleted for good with no network is deleted at the place once there is one, by a page opened since, and comes back from nowhere', async () => {
-  const desk = await device()
-  const words = await startKeeping(desk)
-  await makeScore(desk, 'Aria')
-  await toLibrary(desk)
-  await kept(desk, 'Aria')
-  const { id } = await storedScore(desk, 'Aria')
-  const phone = await device()
-  await getBack(phone, words)
-  await row(phone, 'Aria').waitFor()
-
-  const isOfPlace = ({ origin }: URL) => origin === place.address
-  await desk.context().route(isOfPlace, (route) => route.abort())
-  await deleteScore(desk, 'Aria')
-  await desk.getByRole('button', { name: 'Delete for good' }).click()
-  await desk.getByRole('button', { name: 'Yes, delete' }).click()
-  await desk.getByText('Deleted “Aria”.').waitFor({ state: 'detached' })
-  assert.deepEqual(await keptOf(desk, id), ['noted'])
-  const later = await desk.context().newPage()
-  await desk.close()
-  await later.goto(address)
-  await later.getByText('Waiting for the network.').waitFor()
-  await later.context().unroute(isOfPlace)
-  await askNow(later)
-  await later.getByText('Kept at the place.').waitFor()
-
-  await askNow(phone)
-  await phone.getByText('Deleted “Aria”.').waitFor()
-  await later.reload()
-  await later.getByText('Kept at the place.').waitFor()
-  assert.equal(await row(later, 'Aria').count(), 0)
-  assert.deepEqual(await keptOf(later, id), [])
-})
-
 // Leaves a copy of a score, renamed, as a page does that is gone before the
 // score is stored.
 function leaveCopy(page: Page, title: string, renamed: string): Promise<void> {

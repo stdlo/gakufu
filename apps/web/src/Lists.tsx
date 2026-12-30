@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { deleteList, newId, saveList, type Listed } from './db.ts'
-import { DeletedRow } from './DeletedRow.tsx'
 import { listAddress, newList, scoresOf, type ScoreList } from './lists.ts'
 import { Menu } from './Menu.tsx'
 import { Opener } from './Popover.tsx'
+import { DeletedRow } from './ScoreRow.tsx'
 
 // Opens the box a new list is named in.
 export function NewListOpener() {

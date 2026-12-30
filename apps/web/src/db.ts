@@ -12,12 +12,7 @@ import {
 import type { Layout } from '@gakufu/omr-client'
 import { keepHidden } from './hiddenPages.ts'
 import { askToKeep } from './keeping.ts'
-import {
-  copiesLeft,
-  dropCopyOf,
-  keepCopy,
-  type CopyLeft,
-} from './leavingCopy.ts'
+import { copiesLeft, keepCopy, type CopyLeft } from './leavingCopy.ts'
 import { withoutScore, type ScoreList } from './lists.ts'
 import { withUnsureOfPages } from './pages.ts'
 import { keepPlace } from './places.ts'
@@ -618,8 +613,7 @@ export async function changeScore(
 }
 
 // Takes a score out of the library. It is kept with its pages, to be put
-// back, until it is deleted for good or `clearDeleted` finds it was deleted
-// long enough ago.
+// back, until `clearDeleted` finds it was deleted long enough ago.
 export async function deleteScore(id: string): Promise<void> {
   await changeStored(id, deletedNow)
   tellOfChange()
@@ -695,16 +689,6 @@ async function clearThose(
 export async function clearDeleted(): Promise<void> {
   const latest = Date.now() - DELETED_FOR
   await clearThose((_, deleted) => deleted <= latest)
-}
-
-// Clears deleted scores before their time, for good. One that another tab
-// has put back or saved since stays.
-export async function deleteForGood(ids: string[]): Promise<void> {
-  const cleared = await clearThose((id) => ids.includes(id))
-  // A copy the browser had no room for would bring its score back, now that
-  // there is some.
-  for (const id of cleared) dropCopyOf(id)
-  tellOfChange()
 }
 
 export async function loadSource(id: string): Promise<Source | undefined> {

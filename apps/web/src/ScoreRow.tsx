@@ -231,3 +231,22 @@ export function ScoreRow(props: {
     </li>
   )
 }
+
+// What stands for a deleted score while it can be put back. The keyboard
+// goes to Undo when it was deleted just now.
+export function DeletedRow(props: {
+  title: string
+  isJustNow: boolean
+  onUndo: () => void
+}) {
+  return (
+    <li>
+      <p className="row-note" role="status">
+        Deleted “{props.title}”.{' '}
+        <button autoFocus={props.isJustNow} onClick={props.onUndo}>
+          Undo
+        </button>
+      </p>
+    </li>
+  )
+}

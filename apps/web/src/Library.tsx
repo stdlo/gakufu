@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { CUT_SHORT, wasCutShort } from './cutShort.ts'
 import {
   clearDeleted,
-  deleteForGood,
   listLists,
   listScores,
   restoreScore,
@@ -11,7 +10,6 @@ import {
   type Listed,
   type Stored,
 } from './db.ts'
-import { AllDeletedRow, DeletedRow } from './DeletedRow.tsx'
 import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
@@ -33,7 +31,7 @@ import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
-import { ScoreRow } from './ScoreRow.tsx'
+import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
 import { listingOf, markOf } from './stored.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
@@ -221,22 +219,6 @@ export function Library(props: {
     }
   }
 
-  async function forGood(asked: Listed[]) {
-    const ids = asked.map(({ id }) => id)
-    try {
-      await deleteForGood(ids)
-      const left = await listScores()
-      setScores(left)
-      const kept = left.find(({ id }) => ids.includes(id))
-      if (kept) refuse(`“${kept.title}” was put back meanwhile.`)
-    } catch (error) {
-      refuse(
-        'Not deleted for good. ' +
-          (error instanceof Error ? error.message : String(error)),
-      )
-    }
-  }
-
   // One deleted just now says so where it was, whether or not it was found
   // by searching. The others are listed after the scores.
   const isDeletedBefore = ({ id, deleted }: Listed) =>
@@ -265,7 +247,6 @@ export function Library(props: {
         title={listed.title}
         isJustNow={isJustNow}
         onUndo={() => void restore(listed)}
-        onForGood={() => void forGood([listed])}
       />
     )
   }
@@ -437,12 +418,6 @@ export function Library(props: {
           <p>Each can be put back for two days.</p>
           <ul className="rows">
             {deletedBefore.map((listed) => deletedRow(listed, false))}
-            {deletedBefore.length > 1 && (
-              <AllDeletedRow
-                count={deletedBefore.length}
-                onForGood={() => void forGood(deletedBefore)}
-              />
-            )}
           </ul>
         </section>
       )}
