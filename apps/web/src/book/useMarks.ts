@@ -3,7 +3,6 @@ import {
   framedAround,
   NOTHING_WRITTEN,
   stepped,
-  strokesOn,
   takenBack,
   type Book,
   type BookPage,
@@ -45,10 +44,6 @@ export function useMarks(book: string, onFailed: () => void) {
     // The last thing done on one of the pages in sight, and taken back there.
     undo: (inSight: number[]) => keep(takenBack(now.current, inSight)),
     redo: (inSight: number[]) => keep(doneAgain(now.current, inSight)),
-    clear(page: number) {
-      const gone = strokesOn(now.current, page)
-      if (gone.length > 0) add({ page, come: [], gone })
-    },
   }
 }
 

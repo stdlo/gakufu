@@ -1,5 +1,5 @@
 import {
-  partsOf,
+  isWrittenOn,
   type Book,
   type PagesPiece,
   type Writing,
@@ -52,10 +52,7 @@ export function usePdfExport(
     setState(undefined)
     const { loadMarks } = await loadPages()
     const strokes = await loadMarks(book.id)
-    const isWrittenOn = partsOf(piece, book).some(({ page }) =>
-      strokes.has(book.pages[page]?.number ?? 0),
-    )
-    if (!isWrittenOn) return make(book, piece)
+    if (!isWrittenOn(piece, book, strokes)) return make(book, piece)
     setState({
       is: 'asking',
       make: (withMarks) =>

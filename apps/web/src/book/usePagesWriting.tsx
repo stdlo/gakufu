@@ -1,4 +1,4 @@
-import { strokesOn, type PagesPiece } from '@gakufu/pages'
+import { strokesIn, strokesOn, type PagesPiece, type Part } from '@gakufu/pages'
 import { useMemo, useState, type RefObject } from 'react'
 import type { useScoreDress } from '../settings.ts'
 import { changePiece } from './changeBooks.ts'
@@ -18,6 +18,8 @@ const NEAR_AN_EDGE = 0.3
 // screens that are drawn, and the tools it is done with.
 export function usePagesWriting(props: {
   piece: PagesPiece
+  // Its parts of the pages, once they are known.
+  parts: Part[] | undefined
   onPiece: (piece: PagesPiece) => void
   // The element the pages are on, and its size.
   element: RefObject<HTMLElement | null>
@@ -103,13 +105,17 @@ export function usePagesWriting(props: {
   })
 
   const { done, undone } = marks.writing
-  const cleared = [lastOn, ...inSight].find(
-    (page) =>
-      page !== undefined &&
-      inSight.includes(page) &&
-      strokesOn(marks.writing, page).length > 0,
-  )
-  const clearedPage = sheets.find(({ page }) => page.number === cleared)
+  // What “Clear” takes away: what is in this score, and not in another piece of
+  // the same page.
+  const written = sheets.flatMap(({ index, page, part }) => {
+    const own = props.parts?.[part]
+    const { number } = page
+    const gone = own
+      ? strokesIn(own, page, strokesOn(marks.writing, number))
+      : []
+    return gone.length > 0 ? [{ index, number, gone }] : []
+  })
+  const cleared = written.find(({ number }) => number === lastOn) ?? written[0]
 
   const layers = drawn.map(({ index, sheets }) => (
     <div
@@ -151,11 +157,13 @@ export function usePagesWriting(props: {
           sight={sight}
           canUndo={done.some(({ page }) => inSight.includes(page))}
           canRedo={undone.some(({ page }) => inSight.includes(page))}
-          clears={clearedPage && `page ${clearedPage.index + 1}`}
+          clears={cleared && `page ${cleared.index + 1}`}
           onUndo={() => marks.undo(inSight)}
           onRedo={() => marks.redo(inSight)}
           onClear={() => {
-            if (cleared !== undefined) marks.clear(cleared)
+            if (!cleared) return
+            const { number: page, gone } = cleared
+            marks.add({ page, come: [], gone })
           }}
         />
       )}

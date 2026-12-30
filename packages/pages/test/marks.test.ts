@@ -8,6 +8,7 @@ import {
   framedAround,
   isTouched,
   pathThrough,
+  strokesIn,
   type Stroke,
 } from '../src/marks.ts'
 import {
@@ -102,6 +103,20 @@ test('a page is shown as large as a note in its cut margin needs, and no larger 
     ...PAGE.frame,
     left: 40,
   })
+})
+
+test('a line on a page cut into pieces is in the piece it begins in, and one in the margin over the page or under it in the first or the last', () => {
+  const [over, long, under] = [
+    stroke(1, [0.5, -0.1]),
+    stroke(2, [0.5, 0.4, 0.5, 0.6]),
+    stroke(3, [0.5, 1.6]),
+  ]
+  const all = [over, long, under]
+  const cut = PAGE.width / 2
+  const first = { page: 0, top: 0, bottom: cut }
+  const last = { page: 0, top: cut, bottom: PAGE.height }
+  assert.deepEqual(strokesIn(first, PAGE, all), [over, long])
+  assert.deepEqual(strokesIn(last, PAGE, all), [under])
 })
 
 test('a line written over a page is in its PDF as a line, in its colour and no further than the page’s part', () => {

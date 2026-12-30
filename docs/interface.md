@@ -106,7 +106,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - The tools are three inks, Eraser, Undo, Redo, and Clear, in one row over the pages, and nothing about them is set. They come with the first line, at the top or the bottom, whichever the pencil is not near, move nothing on the page, and go six seconds after the last line or when the page is turned.
 - What is not in sight is not to be remembered. When the tools go, Eraser is off and the pencil writes. Only the ink stays, since the next line shows it.
 - Eraser takes away whole lines, for a line is a stroke of the pencil and half of one is of no use. While it is on, a finger on a line erases too, and anywhere else turns the page as ever.
-- Undo and Redo go through what was done to the pages in sight, and never change a page that is not. Clear is a step like any other.
+- Undo and Redo go through what was done to the pages in sight, and never change a page that is not. Clear is a step like any other, and takes away no more than the open piece has of the page.
 - Write, on the top bar and `W`, lets a finger or the mouse write. It is a state: the bars go and the tools stay, and Done, `W`, Escape, or the pencil ends it. A finger then turns no page; the keys still do, and two fingers still make the page larger.
 - What is written is drawn over the page and is no part of it. It belongs to the page of the book, so every score cut from that page has it, and it is held in shares of the page as it came, so nothing done to the page's picture moves it.
 - A line is stored as the pencil is lifted. Nothing is saved by a press.

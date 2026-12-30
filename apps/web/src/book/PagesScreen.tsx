@@ -2,6 +2,7 @@ import type { ImportReport } from '@gakufu/core'
 import {
   addedTurns,
   framed,
+  isWrittenOn,
   partsOf,
   type Book,
   type Writing,
@@ -155,6 +156,7 @@ export function PagesScreen(props: {
   const isOther = isHeld || isAsked
   const writing = usePagesWriting({
     piece,
+    parts,
     onPiece: setPiece,
     element: sheet,
     size,
@@ -373,10 +375,7 @@ export function PagesScreen(props: {
           book={book}
           parts={parts}
           inSight={screen}
-          isWrittenOn={parts.some(
-            ({ page }) =>
-              writing.strokes.get(book.pages[page]?.number ?? 0)?.length,
-          )}
+          isWrittenOn={isWrittenOn(piece, book, writing.strokes)}
           onPiece={setPiece}
           onGo={(part) => goTo(part === 0 ? START : { part, from: 0 })}
           onAsItWas={showAsItWas}

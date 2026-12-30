@@ -3,7 +3,14 @@
 // that it stays beside the note it was written at however the page is cleaned,
 // turned, or framed, and is as sharp at any size.
 
-import type { BookPage, Box } from './book.ts'
+import {
+  partsOf,
+  type Book,
+  type BookPage,
+  type Box,
+  type PagesPiece,
+  type Part,
+} from './book.ts'
 import { turnedTo, unturned } from './picture.ts'
 import { placesAfter, placesBefore } from './straighten.ts'
 
@@ -162,6 +169,37 @@ export function isTouched(
     }
   }
   return false
+}
+
+// What is written in a part of a page. A line is where it begins, so that on a
+// page cut into pieces it is no more than one piece's.
+export function strokesIn(
+  { top, bottom }: Part,
+  page: BookPage,
+  strokes: readonly Stroke[],
+): readonly Stroke[] {
+  const isFromTop = top <= 0
+  const isToFoot = bottom >= page.height
+  if (isFromTop && isToFoot) return strokes
+  const { shown } = placesOn(page, page.asItWas === true)
+  return strokes.filter(({ points: [x = 0, y = 0] }) => {
+    const down = shown(x, y).y
+    return (isFromTop || down >= top) && (isToFoot || down < bottom)
+  })
+}
+
+// Whether anything is written in a score that is pages, given the lines on each
+// page of its book by the page's number.
+export function isWrittenOn(
+  piece: PagesPiece,
+  book: Book,
+  strokes: ReadonlyMap<number, readonly Stroke[]>,
+): boolean {
+  return partsOf(piece, book).some((part) => {
+    const page = book.pages[part.page]
+    if (!page) return false
+    return strokesIn(part, page, strokes.get(page.number) ?? []).length > 0
+  })
 }
 
 // The page with what is shown of it made as large as all that is written on it

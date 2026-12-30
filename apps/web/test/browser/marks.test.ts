@@ -425,6 +425,14 @@ test(
     await keep(3)
     assert.equal(await seenOn(/^Studies, No. 2/), 1)
     assert.equal(await seenOn(/^Studies, No. 1/), 1)
+    // “Clear” leaves what is written in the other piece of the page.
+    await pencil.write([300, 400], [320, 400])
+    await haveLines(page, 3)
+    await button(page, 'Clear page 1').tap()
+    await haveLines(page, 1)
+    await button(page, 'Undo').tap()
+    await button(page, 'Undo').tap()
+    await haveLines(page, 2)
 
     // The first piece to where the second ended.
     await cutAgain()
@@ -467,7 +475,7 @@ test(
     // Hidden on the one alone, until it is written on.
     await openRow(page, /^Studies, No. 1/)
     await isHidden()
-    await pencil.write([300, 300], [320, 300])
+    await pencil.write([300, 400], [320, 400])
     await haveLines(page, 3)
     assert.deepEqual(errors, [])
   },
