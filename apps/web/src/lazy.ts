@@ -88,6 +88,24 @@ export function loadPages(): Promise<typeof import('./book/showing.ts')> {
   )
 }
 
+// A list's own page, where its scores are chosen. Most visits open none.
+export async function loadListPage(): Promise<ComponentType<{ id: string }>> {
+  const { ListPage } = await fetched(
+    () => import('./ListPage.tsx'),
+    'The list didn’t load. Check the network, then try again.',
+  )
+  return ListPage
+}
+
+// The steps to have a tab's own page hand it to Gakufu. Most visits read none.
+export async function loadBringTabSteps(): Promise<ComponentType> {
+  const { BringTabSteps } = await fetched(
+    () => import('./BringTabSteps.tsx'),
+    'The steps didn’t load. Check the network, then open them.',
+  )
+  return BringTabSteps
+}
+
 // What makes a song sheet, shows it, and changes it. Most visits open scores
 // alone.
 export function loadSongs(): Promise<typeof import('./song/showing.ts')> {
