@@ -579,7 +579,7 @@ test(
     // Another page opened meanwhile has nothing to tell of.
     const other = await context.newPage()
     await other.goto(address)
-    await other.getByRole('button', { name: 'Import PDF' }).waitFor()
+    await other.getByRole('button', { name: 'Bring in' }).waitFor()
     assert.equal(await other.getByText(CUT_SHORT).count(), 0)
 
     const crashed = page.waitForEvent('crash')
@@ -590,7 +590,7 @@ test(
     await other.reload()
     await other.getByRole('alert').getByText(CUT_SHORT).waitFor()
     await other.reload()
-    await other.getByRole('button', { name: 'Import PDF' }).waitFor()
+    await other.getByRole('button', { name: 'Bring in' }).waitFor()
     assert.equal(await other.getByText(CUT_SHORT).count(), 0)
     await context.close()
   },
@@ -607,7 +607,7 @@ test('a reading that was cancelled, or left by loading the page again, is not to
   await pressRead(page)
   await page.getByText('Fetching the reader…').waitFor()
   await page.reload()
-  await page.getByRole('button', { name: 'Import PDF' }).waitFor()
+  await page.getByRole('button', { name: 'Bring in' }).waitFor()
   assert.equal(await page.getByText(CUT_SHORT).count(), 0)
   await page.context().close()
 })
