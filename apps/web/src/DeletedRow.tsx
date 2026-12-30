@@ -66,7 +66,7 @@ export function DeletedRow(props: {
   )
 }
 
-// All the deleted scores listed over it, to be deleted for good at once.
+// All the deleted scores that have a row, to be deleted for good at once.
 export function AllDeletedRow(props: { count: number; onForGood: () => void }) {
   return (
     <Row

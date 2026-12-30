@@ -248,6 +248,12 @@ export function Library(props: {
       listed.title.toLowerCase().includes(search.trim().toLowerCase()),
   )
 
+  // Every deleted score that has a row, in the order of the rows.
+  const deletedShown = [
+    ...shown.filter(({ deleted }) => deleted !== undefined),
+    ...deletedBefore,
+  ]
+
   // The sample scores that are not in the library, as in one that was begun
   // before a sample was added to the app: “New score” has them.
   const lacking = scores
@@ -430,16 +436,16 @@ export function Library(props: {
           {search.trim() ? 'No score matches.' : 'No scores yet.'}
         </p>
       )}
-      {deletedBefore.length > 0 && (
+      {(deletedBefore.length > 0 || deletedShown.length > 1) && (
         <section className="deleted" aria-labelledby="deleted">
           <h2 id="deleted">Deleted</h2>
           <p>Each can be put back for two days.</p>
           <ul className="rows">
             {deletedBefore.map((listed) => deletedRow(listed, false))}
-            {deletedBefore.length > 1 && (
+            {deletedShown.length > 1 && (
               <AllDeletedRow
-                count={deletedBefore.length}
-                onForGood={() => void forGood(deletedBefore)}
+                count={deletedShown.length}
+                onForGood={() => void forGood(deletedShown)}
               />
             )}
           </ul>

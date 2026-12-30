@@ -2069,15 +2069,42 @@ test('a score is deleted for good once that is confirmed in its row, a double cl
   assert.deepEqual(errors, [])
 })
 
-test('all the deleted scores are deleted for good at once, but for one that another tab has put back', async () => {
-  const { page, errors } = await openApp()
-  const remove = async (title: string) => {
+const SAMPLES = ['Jingle Bells', 'Ode to Joy', 'Study in A minor']
+
+// Deletes scores from their menus in the library.
+async function deleteScores(page: Page, titles: string[]): Promise<void> {
+  for (const title of titles) {
     await page.getByRole('button', { name: `More for ${title}` }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
     await page.getByText(`Deleted “${title}”.`).waitFor()
   }
-  const titles = ['Jingle Bells', 'Ode to Joy', 'Study in A minor']
-  for (const title of titles) await remove(title)
+}
+
+test('one row counts and deletes all the deleted scores on the screen, those deleted just now with those from before', async () => {
+  const { page, errors } = await openApp()
+  const all = page.getByRole('listitem').filter({ hasText: /^All \d deleted/ })
+  await deleteScores(page, SAMPLES.slice(0, 2))
+  await all.getByText('All 2 deleted scores').waitFor()
+  await page.reload()
+  await all.getByText('All 2 deleted scores').waitFor()
+  await deleteScores(page, SAMPLES.slice(2))
+  await all.getByText('All 3 deleted scores').waitFor()
+
+  // One that the search leaves out is neither counted nor taken.
+  await page.getByRole('searchbox').fill('Joy')
+  await all.getByText('All 2 deleted scores').waitFor()
+  await all.getByRole('button', { name: 'Delete for good' }).click()
+  await all.getByRole('button', { name: 'Yes, delete all' }).click()
+  await all.waitFor({ state: 'detached' })
+  await page.getByRole('searchbox').fill('')
+  await page.getByText('Deleted “Study in A minor”.').waitFor()
+  assert.equal(await page.getByText(/^Deleted “/).count(), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('all the deleted scores are deleted for good at once, but for one that another tab has put back', async () => {
+  const { page, errors } = await openApp()
+  await deleteScores(page, SAMPLES)
   await page.reload()
   const all = page.getByRole('listitem').filter({ hasText: 'All 3 deleted' })
   await all.waitFor()
