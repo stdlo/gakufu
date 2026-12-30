@@ -63,6 +63,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A word, a chord name, or a finger number is changed the same way: tap it where it stands.',
     'Draw a finger sideways across notes to select them.',
     'With the piano’s keys up, a tap on the page writes nothing: it says where the next key writes.',
+    'The arrow beside “+” plays from the note, and stops.',
     '“Done” ends. Nothing on the page changes until “Change” is pressed again.',
     'A tap on the page beside the music leaves the music alone. One in its middle brings the bar back.',
   ],

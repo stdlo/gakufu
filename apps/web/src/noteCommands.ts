@@ -53,6 +53,18 @@ const BASES: DurationBase[] = [
   'whole',
 ]
 
+// Where a finger has each length: those most notes are changed to are in the
+// kit, and the rest in “+”.
+const LENGTH_BY_TOUCH: Record<DurationBase, Pick<Command, 'kits' | 'touch'>> = {
+  '64th': { touch: 'putOn' },
+  '32nd': { touch: 'putOn' },
+  '16th': { kits: ['normal', 'notes'], touch: 'putOn' },
+  eighth: { kits: ['normal', 'notes'], touch: 'putOn' },
+  quarter: { kits: ['normal', 'notes'], touch: 'putOn' },
+  half: { kits: ['normal', 'notes'], touch: 'putOn' },
+  whole: { kits: ['notes'], touch: 'putOn' },
+}
+
 const ARTICULATIONS: [Articulation, string][] = [
   ['staccato', 'Shift+S'],
   ['accent', 'Shift+V'],
@@ -78,9 +90,7 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'lengths',
     button: index < 2 ? 'more' : 'edit',
     id: `length-${base}`,
-    ...(index < 2
-      ? { touch: 'putOn' as const }
-      : { kits: ['normal' as const, 'notes' as const] }),
+    ...LENGTH_BY_TOUCH[base],
     // In Measures 1 and 2 are the endings, so the two shortest are not
     // offered there.
     in: index < 2 ? ['normal', 'notes'] : NOTE_CHANGING,

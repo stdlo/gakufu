@@ -84,6 +84,7 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'playing',
     via: 'play',
     id: 'playFrom',
+    kits: ['normal'],
     touch: 'touched',
     in: 'any',
     title: 'Play from the selected note',

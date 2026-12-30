@@ -37,7 +37,7 @@ function namesIn(bar: Locator): Promise<(string | null)[]> {
 }
 
 const LENGTHS = [
-  ...['Length: whole note', 'Length: half note', 'Length: quarter note'],
+  ...['Length: half note', 'Length: quarter note'],
   ...['Length: eighth note', 'Length: 16th note', 'Dot'],
 ]
 
@@ -57,7 +57,7 @@ for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
     const kit = page.getByRole('toolbar', { name: 'Changing the score' })
     assert.deepEqual(await namesIn(kit), [
       ...LENGTHS,
-      'More to put on or do',
+      ...['From here', 'More to put on or do'],
       ...['Up a step', 'Down a step', 'Sharpen', 'Flatten'],
       ...['Delete', 'Undo', 'Done'],
     ])
@@ -180,7 +180,7 @@ test('what a finger is told lies over the foot of the page, which does not move 
   await change(page)
   const at = await musicTop(page)
   const room = await page.locator('.sheet').boundingBox()
-  await press(page, 'Length: whole note')
+  await press(page, 'Length: half note')
   await page.locator('.saying').getByRole('status').waitFor()
   assert.equal(await musicTop(page), at)
   assert.deepEqual(await page.locator('.sheet').boundingBox(), room)
@@ -387,6 +387,32 @@ for (const [width, height] of UPRIGHT) {
     assert.deepEqual(errors, [])
   })
 }
+
+test('what was changed is heard from the note’s kit in one tap and stopped there, and a kit opens with nothing playing', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const kit = page.getByRole('toolbar', { name: 'Changing the score' })
+  const pause = kit.getByRole('button', { name: 'Pause' })
+  const line = page.locator('.playhead')
+  const { x, y } = await notehead(page, 2)
+  await page.touchscreen.tap(x, y)
+  await press(page, 'From here')
+  await line.waitFor()
+  await press(page, 'Change')
+  await line.waitFor({ state: 'hidden' })
+  await press(page, 'Up a step', 'From here')
+  await pause.waitFor()
+  await line.waitFor()
+  const at = await line.boundingBox()
+  assert.ok(at && at.x > x - 20, 'from the note, not from the start')
+  await pause.tap()
+  await line.waitFor({ state: 'hidden' })
+  await press(page, 'From here')
+  await line.waitFor()
+  await change(page, 'Finger')
+  await line.waitFor({ state: 'hidden' })
+  assert.deepEqual(errors, [])
+})
 
 // The commands on some buttons, by their tooltips, which begin with what each
 // command is called.

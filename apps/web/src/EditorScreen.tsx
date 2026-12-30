@@ -280,6 +280,13 @@ export function EditorScreen(props: {
 
   useEffect(keepOffKeyboard, [])
 
+  // A kit opens with nothing playing: what is heard would move on from what is
+  // being changed, and only a note's kit has the button that stops it.
+  const hasKit = isByTouch && mode !== 'view'
+  useEffect(() => {
+    if (hasKit) stopPlayback()
+  }, [hasKit, mode])
+
   // A take or step entry ends with the score it is played into.
   useEffect(() => dropPlayIn, [])
 
@@ -374,7 +381,6 @@ export function EditorScreen(props: {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
-  const hasKit = isByTouch && mode !== 'view'
   const pianoKeys = showsPiano && <EntryPiano />
   const onBar = {
     run,
