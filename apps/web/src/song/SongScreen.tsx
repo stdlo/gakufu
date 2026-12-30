@@ -112,6 +112,11 @@ export function SongScreen(props: {
   }, [song.title])
   useEffect(() => keepAwake(), [])
   useEffect(() => hush, [])
+  // A pressed chord is known by its place, which may be another chord's once
+  // the song has changed, as by another device.
+  useEffect(() => {
+    document.getElementById(CHORD_POPOVER)?.hidePopover()
+  }, [song])
   useStaying(isUnread, () => setAsksToClose(true))
   // A song opened by the library's “Export PDF” is printed at once.
   useEffect(() => {

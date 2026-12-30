@@ -787,7 +787,7 @@ test('a book kept as its pages stays on its device: nothing of it is sent, also 
   assert.deepEqual(await keptOf(desk, id), [])
 })
 
-test('a song is on the other device with its mark, and open there it takes a change as it is made', async () => {
+test('a song is on the other device with its mark, and open there it takes a change as it is made, which closes a chord that is pressed', async () => {
   const desk = await device()
   const words = await startKeeping(desk)
   await desk.getByRole('button', { name: 'New score' }).click()
@@ -805,6 +805,9 @@ test('a song is on the other device with its mark, and open there it takes a cha
   await kept(phone, 'Paper Kites')
   await phone.getByRole('link', { name: /^Paper Kites/ }).click()
   await phone.locator('.song .words').getByText('Paper kites').waitFor()
+  await phone.locator('.song .chord').getByText('G').click()
+  const pressed = phone.getByRole('dialog', { name: 'Chord' })
+  await pressed.waitFor()
 
   await desk.getByRole('link', { name: /^Paper Kites/ }).click()
   await desk.getByRole('button', { name: 'Up a semitone' }).click()
@@ -812,6 +815,7 @@ test('a song is on the other device with its mark, and open there it takes a cha
   await kept(desk, 'Paper Kites')
   await askNow(phone)
   await phone.locator('.song .chord').getByText('Ab').first().waitFor()
+  await pressed.waitFor({ state: 'hidden' })
 })
 
 test('a deleted score that is put back is not marked as kept before the place has it again', async () => {
