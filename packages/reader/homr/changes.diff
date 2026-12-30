@@ -1,5 +1,77 @@
+diff --git a/homr/autocrop.py b/homr/autocrop.py
+index 8e2f75d..0f2fb8b 100644
+--- a/homr/autocrop.py
++++ b/homr/autocrop.py
+@@ -19,11 +19,15 @@ def autocrop(img: NDArray) -> NDArray:
+ # Mixed daylight and lamp light change it at most by this much.
+ max_chromaticity_difference = 0.07
+ 
++rows_at_a_time = 256
++
+ 
+ def _chromaticity(pixels: NDArray) -> NDArray:
+     """Color without brightness: every channel divided by the sum of the channels."""
+-    values = pixels.astype(np.float32) + 1
+-    return values / values.sum(axis=-1, keepdims=True)
++    values = pixels.astype(np.float32)
++    values += 1
++    values /= values.sum(axis=-1, keepdims=True)
++    return values
+ 
+ 
+ def _is_paper(pixels: NDArray, paper_chromaticity: NDArray) -> bool:
+@@ -54,6 +58,18 @@ def _keep_sides_with_paper(
+     return left, top, right - left, bottom - top
+ 
+ 
++def _every_tenth(pixels: NDArray, chosen: NDArray) -> NDArray:
++    """pixels[chosen][::10], without all the chosen pixels in memory at once."""
++    parts = []
++    skipped = 0
++    for start in range(0, len(pixels), rows_at_a_time):
++        rows = slice(start, start + rows_at_a_time)
++        part = pixels[rows][chosen[rows]]
++        parts.append(part[skipped::10].copy())
++        skipped = (skipped - len(part)) % 10
++    return np.concatenate(parts)
++
++
+ def _remove_surroundings(crop: NDArray, sheet: NDArray, paper: NDArray) -> NDArray:
+     """
+     Removes what is beside the sheet, e.g. the corners of a desk beside a rotated
+@@ -65,12 +81,16 @@ def _remove_surroundings(crop: NDArray, sheet: NDArray, paper: NDArray) -> NDArr
+     paper_chromaticity = np.median(_chromaticity(paper), axis=0)
+     # Single pixels are too noisy to compare their color
+     smooth = cv2.blur(crop, (7, 7))
+-    difference = np.abs(_chromaticity(smooth) - paper_chromaticity).sum(axis=2)
+-    # The color of dark pixels is noise, e.g. ink in a shadow must stay
+-    bright = smooth.mean(axis=2) > 0.25 * paper_color.mean()
+-    background = beside_sheet & bright & (difference > max_chromaticity_difference)
++    background = np.zeros(crop.shape[:2], dtype=np.uint8)
++    # Some rows at a time, the floats of a whole photo are many times its size
++    for start in range(0, len(crop), rows_at_a_time):
++        rows = slice(start, start + rows_at_a_time)
++        difference = np.abs(_chromaticity(smooth[rows]) - paper_chromaticity).sum(axis=2)
++        # The color of dark pixels is noise, e.g. ink in a shadow must stay
++        bright = smooth[rows].mean(axis=2) > 0.25 * paper_color.mean()
++        background[rows] = beside_sheet[rows] & bright & (difference > max_chromaticity_difference)
+     # Also the pixels at the edge of the paper, which mix paper and background
+-    background = cv2.dilate(background.astype(np.uint8), np.ones((5, 5), np.uint8))
++    background = cv2.dilate(background, np.ones((5, 5), np.uint8))
+     result = crop.copy()
+     result[(background & beside_sheet) > 0] = paper_color.astype(np.uint8)
+     return result
+@@ -118,7 +138,7 @@ def autocrop_with_offset(img: NDArray) -> tuple[NDArray, tuple[int, int]]:
+     if is_full_page_view:
+         return img, (0, 0)
+     # A sample of the paper is enough to know its color
+-    paper = img[y : y + h, x : x + w][thresh[y : y + h, x : x + w] > 0][::10]
++    paper = _every_tenth(img[y : y + h, x : x + w], thresh[y : y + h, x : x + w] > 0)
+     if len(paper) == 0:
+         return img, (0, 0)
+     paper_chromaticity = np.median(_chromaticity(paper), axis=0)
 diff --git a/homr/main.py b/homr/main.py
-index 88190af..262ef85 100644
+index 88190af..f1eca5d 100644
 --- a/homr/main.py
 +++ b/homr/main.py
 @@ -1,5 +1,6 @@
@@ -20,7 +92,16 @@ index 88190af..262ef85 100644
      TimeSignature,
      XmlGeneratorArguments,
      generate_xml,
-@@ -192,12 +194,21 @@ class ProcessingConfig:
+@@ -98,6 +100,8 @@ def get_predictions(
+     result = extract(
+         preprocessed,
+         img_path,
++        # Several at a time run no faster on a processor and take more memory.
++        batch_size=1,
+         step_size=320,
+         use_cache=enable_cache,
+         use_gpu_inference=segnet_use_gpu,
+@@ -192,12 +196,21 @@ class ProcessingConfig:
      title_detection: bool
  
  
@@ -42,7 +123,7 @@ index 88190af..262ef85 100644
      eprint("Processing " + image_path)
      xml_file = replace_extension(image_path, ".musicxml")
      debug_cleanup: Debug | None = None
-@@ -221,8 +232,8 @@ def process_image(
+@@ -221,8 +234,8 @@ def process_image(
              # two code paths feed the symbol-recognition encoder consistent input.
              image = color_adjust.apply_clahe(image)
          else:
@@ -53,7 +134,7 @@ index 88190af..262ef85 100644
              )
          debug_cleanup = debug
          multi_staffs = repair_systems(debug, multi_staffs)
-@@ -245,8 +256,17 @@ def process_image(
+@@ -245,8 +258,17 @@ def process_image(
          eprint("Found title:", title)
  
          eprint("Writing XML", result_staffs)
@@ -72,7 +153,7 @@ index 88190af..262ef85 100644
  
          eprint("Finished parsing " + str(len(result_staffs)) + " staves")
          teaser_file = replace_extension(image_path, "_teaser.png")
-@@ -267,6 +287,40 @@ def process_image(
+@@ -267,6 +289,40 @@ def process_image(
      return xml_file
  
  
@@ -113,7 +194,7 @@ index 88190af..262ef85 100644
  @dataclass
  class SingleStaffs:
      """The staffs of a page before they are grouped into systems."""
-@@ -353,9 +407,7 @@ def group_staffs(predictions: InputPredictions, staffs: list[Staff]) -> list[Mul
+@@ -353,9 +409,7 @@ def group_staffs(predictions: InputPredictions, staffs: list[Staff]) -> list[Mul
      return staff_relations.group_staffs(staffs, pairs, probabilities)
  
  
@@ -247,6 +328,36 @@ index 0ba62ac..fe8b870 100644
  def last_time_signatures(root: ET.Element) -> list[TimeSignature | None]:
      """The last time signature of each part, e.g. to continue a score on the next page."""
      result: list[TimeSignature | None] = []
+diff --git a/homr/segmentation/inference_segnet.py b/homr/segmentation/inference_segnet.py
+index 604d13c..85522c5 100644
+--- a/homr/segmentation/inference_segnet.py
++++ b/homr/segmentation/inference_segnet.py
+@@ -192,7 +192,8 @@ def inference(
+         _segnet_inference = Segnet(use_gpu_inference)
+ 
+     image_org = cv2.cvtColor(image_org, cv2.COLOR_GRAY2BGR)
+-    image = np.transpose(image_org, (2, 0, 1)).astype(np.float32)
++    # The patches become floats one batch at a time, in Segnet.run.
++    image = np.transpose(image_org, (2, 0, 1))
+ 
+     c, h, w = image.shape
+     data: list[NDArray] = []
+@@ -210,13 +211,13 @@ def inference(
+             if len(batch) == batch_size:
+                 batch_out = _segnet_inference.run(np.stack(batch, axis=0))
+                 for out in batch_out:
+-                    data.append(np.argmax(out, axis=0))
++                    data.append(np.argmax(out, axis=0).astype(np.uint8))
+                 batch.clear()
+ 
+     if batch:
+         batch_out = _segnet_inference.run(np.stack(batch, axis=0))
+         for out in batch_out:
+-            data.append(np.argmax(out, axis=0))
++            data.append(np.argmax(out, axis=0).astype(np.uint8))
+ 
+     eprint(f"Segnet Inference time: {perf_counter() - t0}; batch_size {batch_size}")
+ 
 diff --git a/homr/transformer/decoder_inference.py b/homr/transformer/decoder_inference.py
 index 69a015a..647852e 100644
 --- a/homr/transformer/decoder_inference.py

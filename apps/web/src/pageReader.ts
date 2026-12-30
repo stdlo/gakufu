@@ -7,9 +7,10 @@ import { isPdf } from '@gakufu/reader'
 import type { ReadPages, ReadProgress, Refusal } from '@gakufu/reader/page'
 import type { FromReader, ToReader } from './readPages.worker.ts'
 
-// A reading takes 1.4 to 2.2 GB, as measured on one page. A browser that
-// tells its device's memory rounds it down to 0.25, 0.5, 1, 2, 4, or 8.
-const LEAST_MEMORY_GB = 4
+// A reading takes about 1 GB, as measured on one page, and more in an older
+// Safari. A browser that tells its device's memory rounds it down to 0.25,
+// 0.5, 1, 2, 4, or 8.
+const LEAST_MEMORY_GB = 2
 
 const TOO_LITTLE_MEMORY =
   'Too little memory here. Use the script below, on a computer.'
@@ -19,7 +20,7 @@ const ONE_KIND = 'One PDF, or photos: not both, and not two PDFs.'
 const NOT_FETCHED = 'The reader didn’t load. Check the network, then “Read”.'
 
 const STOPPED =
-  'The reader stopped. It needs 2 GB: close tabs or use the script.'
+  'The reader stopped. It needs 1 GB: close tabs or use the script.'
 
 // What went wrong, in words for whoever pressed Read.
 export class ReadFailed extends Error {}

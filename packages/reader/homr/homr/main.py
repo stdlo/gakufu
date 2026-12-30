@@ -100,6 +100,8 @@ def get_predictions(
     result = extract(
         preprocessed,
         img_path,
+        # Several at a time run no faster on a processor and take more memory.
+        batch_size=1,
         step_size=320,
         use_cache=enable_cache,
         use_gpu_inference=segnet_use_gpu,

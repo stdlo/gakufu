@@ -561,10 +561,10 @@ test(
   },
 )
 
-test('a device that says it has 2 GB of memory is told to use the script, and nothing is fetched', async () => {
+test('a device that says it has 1 GB of memory is told to use the script, and nothing is fetched', async () => {
   const context = await browser.newContext()
   await context.addInitScript(() =>
-    Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 }),
+    Object.defineProperty(navigator, 'deviceMemory', { get: () => 1 }),
   )
   const page = await context.newPage()
   await page.goto(address)

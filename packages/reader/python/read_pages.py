@@ -7,12 +7,17 @@ for one picture, and for joining pages.
 """
 
 import os
+import shutil
 import sys
 import types
 import xml.etree.ElementTree as ET
 from collections import deque
 
 import cv2
+
+# Loaded, OpenCV needs none of its files, 37 MB of this file system, which the
+# page has in memory.
+shutil.rmtree(os.path.dirname(cv2.__file__))
 
 
 def _stand_in(name, **contents):

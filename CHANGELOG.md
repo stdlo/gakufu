@@ -159,6 +159,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### Opening, importing, exporting, and printing
 
 - A PDF or a photo is read in Safari from 17.4, on an iPhone and an iPad too, in Chrome from 119, and in Firefox from 124, where it needed Safari 27, Chrome 137, or Firefox 153.
+- Reading a page of a PDF takes about 1 GB of memory, where it took 1.7 GB in Chrome and 2.7 GB in Safari’s engine.
 - A chord sheet’s syllable that is longer than a score keeps is told of in what the import changed, as MusicXML’s is, where it was cut without a word.
 - A title or a composer’s name longer than 1,000 characters is refused where it is typed, and cut by an import, which says so: a score with one saved a copy and shared a link that could not be opened.
 - In Firefox, “Cancel” ends the fetch of the file that was arriving for reading a PDF, which went on to its end, up to 53 MB.

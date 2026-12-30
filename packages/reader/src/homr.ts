@@ -6,10 +6,12 @@ import onnxRuntimeWasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url&no-
 import { loadPyodide } from 'pyodide'
 import onnxruntime from '../python/onnxruntime/__init__.py?raw'
 import readPages from '../python/read_pages.py?raw'
+import autocrop from '../homr/homr/autocrop.py?url&no-inline'
 import builder from '../homr/homr/music_xml/builder.py?url&no-inline'
 import model from '../homr/homr/music_xml/model.py?url&no-inline'
 import generator from '../homr/homr/music_xml_generator.py?url&no-inline'
 import main from '../homr/homr/main.py?url&no-inline'
+import segmentation from '../homr/homr/segmentation/inference_segnet.py?url&no-inline'
 import decoder from '../homr/homr/transformer/decoder_inference.py?url&no-inline'
 import vocabulary from '../homr/homr/transformer/vocabulary.py?url&no-inline'
 import { fetched } from './fetched.ts'
@@ -29,10 +31,12 @@ import { type Session, startOnnxRuntime } from './onnxRuntime.ts'
 // The files of homr that are changed, by their place in homr's package, and
 // where the app serves each.
 const CHANGED = {
+  'autocrop.py': autocrop,
   'main.py': main,
   'music_xml_generator.py': generator,
   'music_xml/builder.py': builder,
   'music_xml/model.py': model,
+  'segmentation/inference_segnet.py': segmentation,
   'transformer/decoder_inference.py': decoder,
   'transformer/vocabulary.py': vocabulary,
 }
