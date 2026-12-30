@@ -578,6 +578,37 @@ test('a book that was cut opens as it was cut, and what is changed there is chan
   assert.deepEqual(errors, [])
 })
 
+test('the name, the order, and the scores that the list of a book was given stay when its pieces are kept again', async () => {
+  const { page, errors } = await keepBook()
+  await button(page, 'Keep 3').click()
+  await button(page, 'Move Studies, No. 3').press('ArrowUp')
+  await button(page, 'Remove Studies, No. 1').click()
+  await button(page, 'Add Ode to Joy').click()
+  await page.getByLabel('Name', { exact: true }).fill('Lesson')
+  await page.keyboard.press('Enter')
+  const inList = ['Studies, No. 3', 'Studies, No. 2', 'Ode to Joy']
+  assert.deepEqual(await listed(page), inList)
+
+  await cutAgain(page)
+  await (await gapOver(page, 4)).click()
+  await page.getByLabel('Number or name').nth(2).fill('2b')
+  await page.keyboard.press('Enter')
+  await button(page, 'Keep 4').click()
+  await button(page, 'Move Studies, No. 2b').waitFor()
+  // The new piece is after the one it was cut from.
+  assert.deepEqual(await listed(page), [
+    'Studies, No. 3',
+    'Studies, No. 2',
+    'Studies, No. 2b',
+    'Ode to Joy',
+  ])
+  assert.equal(
+    await page.getByLabel('Name', { exact: true }).inputValue(),
+    'Lesson',
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('a book that was cut in another tab since is not cut over that, and no score made there is lost', async () => {
   const { page, errors } = await keepBook()
   const other = await page.context().newPage()
