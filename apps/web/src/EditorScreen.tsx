@@ -118,7 +118,7 @@ function goTo(check: Check): void {
   showSource()
 }
 
-const ALWAYS_PIANO = 'In Notes a touch screen keeps the piano keys.'
+const ALWAYS_PIANO = 'The piano keys stay while notes are written.'
 
 // Whether a key press belongs to the control that has the focus: text
 // in a field, a choice in a menu, or Space and Enter on a button or link.

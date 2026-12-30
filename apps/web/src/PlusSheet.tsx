@@ -1,55 +1,18 @@
 import { useRef } from 'react'
-import { PlayInOpener, TransposeOpener } from './Bars.tsx'
+import { ListedTool, TransposeOpener } from './Bars.tsx'
 import { commandsAt, MenuOpener } from './CommandMenu.tsx'
-import type { Place } from './command.ts'
+import type { Command, Place, TouchPlace } from './command.ts'
+import { COMMANDS } from './commands.ts'
 import { useLeaving } from './leaving.ts'
-import { commandById, isOffered, whereOf } from './lookup.ts'
+import { isOffered, whereOf } from './lookup.ts'
 import { getEditor } from './store.ts'
-import { buttonWord, Tool, type Run } from './Tool.tsx'
-
-// What the sheet has, each a command by its name, or a menu by its place and
-// what its button says.
-type Item = string | { place: Place; says: string }
-
-const PUT_ON: Item[] = [
-  'fingers',
-  'lyrics',
-  'chords',
-  'notes',
-  { place: 'marks', says: 'Marks' },
-  { place: 'octaves', says: 'Octave lines' },
-  'tie',
-  'slur',
-  'crescendo',
-  'diminuendo',
-  'pedal',
-  'triplet',
-  'length-32nd',
-  'length-64th',
-  'addAbove',
-  'pickDown',
-  'previousVerse',
-  'nextVerse',
-]
-
-const AROUND: Item[] = [
-  'select',
-  'copy',
-  'cut',
-  'paste',
-  'octaveUp',
-  'octaveDown',
-  'voice1',
-  'voice2',
-  'measures',
-  'addMeasure',
-  { place: 'measure', says: 'Measure' },
-  'redo',
-]
+import { Tool, type Run } from './Tool.tsx'
 
 // What the kit has no room for, in a sheet over it: what can be put on what
 // is selected, what can be done around it, and the search of every command
-// for the rest. It has only what the mode offers, and closes at a choice.
+// for the rest. The table of commands says what is in it. It has only what
+// the mode offers and the kit has no button for, the ways to other kits
+// first, and closes at a choice.
 export function PlusSheet(props: { run: Run; onClose: () => void }) {
   const { onClose } = props
   const box = useRef<HTMLDivElement>(null)
@@ -59,37 +22,40 @@ export function PlusSheet(props: { run: Run; onClose: () => void }) {
     onClose()
     props.run(command, answer)
   }
-  const isHere = (item: Item) =>
-    typeof item === 'string'
-      ? item !== where.mode && isOffered(commandById(item), where)
-      : commandsAt(item.place).some((command) => isOffered(command, where))
-  const buttons = (items: Item[]) =>
-    items.filter(isHere).map((item) =>
-      typeof item === 'string' ? (
-        <Tool
-          key={item}
-          id={item}
-          run={run}
-          text={buttonWord(commandById(item))}
-        />
-      ) : (
-        <MenuOpener key={item.place} place={item.place}>
-          {item.says}
-        </MenuOpener>
-      ),
+  const commandsIn = (part: TouchPlace) =>
+    COMMANDS.filter(
+      (command) =>
+        command.touch === part &&
+        command.id !== where.mode &&
+        !command.kits?.some((mode) => mode === where.mode) &&
+        isOffered(command, where),
     )
+  const tools = (commands: Command[]) =>
+    commands.map((command) => (
+      <ListedTool key={command.title} command={command} run={run} />
+    ))
+  const menu = (place: Place, says: string) =>
+    commandsAt(place).some((command) => isOffered(command, where)) && (
+      <MenuOpener place={place}>{says}</MenuOpener>
+    )
+  const putOn = commandsIn('putOn')
   return (
     <div className="plus-sheet" role="dialog" aria-label="More" ref={box}>
       <section>
         <h2>Put on it</h2>
-        <div>{buttons(PUT_ON)}</div>
+        <div>
+          {tools(putOn.filter(({ kind }) => kind === 'modes'))}
+          {menu('marks', 'Marks')}
+          {menu('octaves', 'Octave lines')}
+          {tools(putOn.filter(({ kind }) => kind !== 'modes'))}
+        </div>
       </section>
       <section>
         <h2>Around it</h2>
         <div>
-          {buttons(AROUND)}
+          {tools(commandsIn('around'))}
+          {where.mode !== 'measures' && menu('measure', 'Measure')}
           <TransposeOpener />
-          <PlayInOpener />
         </div>
       </section>
       <Tool id="palette" run={run} icon="search" text="Everything else" />

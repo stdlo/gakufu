@@ -5,6 +5,9 @@ import { test } from 'node:test'
 import { newScore as emptyScore, scoreToFile, writeEvents } from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
+import type { Command } from '../../src/command.ts'
+import { COMMANDS } from '../../src/commands.ts'
+import { isOffered } from '../../src/lookup.ts'
 import { address, newContext } from './app.ts'
 import { FOUR_TO_CHECK } from './fourToCheck.ts'
 import { openSample as openByClick } from './editorPage.ts'
@@ -129,7 +132,8 @@ test('a passage is fingered from the keys under the score, as notes are written 
   await openSample(page, 'Ode to Joy')
   await change(page, 'Finger')
   await press(page, 'Finger 3', 'Finger 3', 'Finger 4', 'Finger 5')
-  await press(page, 'Previous note', 'Remove the note’s fingers')
+  await press(page, 'Previous note')
+  await change(page, 'Remove fingers')
   const score = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(
     score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.map(
@@ -383,6 +387,113 @@ for (const [width, height] of UPRIGHT) {
     assert.deepEqual(errors, [])
   })
 }
+
+// The commands on some buttons, by their tooltips, which begin with what each
+// command is called.
+function commandsOn(buttons: Locator): Promise<string[]> {
+  return buttons.evaluateAll((all) =>
+    all.map((one) => (one as HTMLElement).title),
+  )
+}
+
+for (const [instrument, title] of [
+  ['piano', 'Ode to Joy'],
+  ['guitar', 'Study in A minor'],
+] as const) {
+  test(`each kit and its “+” have the buttons the table of commands places there, on a ${instrument}`, async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, title)
+    const kit = page.getByRole('toolbar', { name: 'Changing the score' })
+    const plus = page.getByRole('dialog', { name: 'More' })
+    // What opens something else is no command, but Play in.
+    const own = 'button:not([popovertarget]):not([aria-expanded])'
+    const inPlus = 'button:not([popovertarget]), [popovertarget=play-in]'
+    for (const [mode, what] of [
+      ['normal', undefined],
+      ['notes', 'Piano keys'],
+      ['fingers', 'Finger'],
+      ['lyrics', 'Word'],
+      ['chords', 'Chord name'],
+      ['measures', 'Whole measure'],
+    ] as const) {
+      await change(page, what)
+      const offered = COMMANDS.filter((command) =>
+        isOffered(command, { mode, instrument }),
+      )
+      const inKit = offered.filter(
+        ({ id, kits }) => kits?.includes(mode) && !id?.startsWith('note-'),
+      )
+      const rest = offered.filter(
+        (command) =>
+          (command.touch === 'putOn' || command.touch === 'around') &&
+          !command.kits?.includes(mode) &&
+          command.id !== mode,
+      )
+      const named = (commands: Command[]) =>
+        commands
+          .filter(({ id }) => instrument === 'piano' || id !== 'staves')
+          .map(({ title }) => title)
+          .toSorted()
+      // A tooltip goes on with the command's keys.
+      const pressed = async (buttons: Locator) =>
+        (await commandsOn(buttons))
+          .map((hint) => hint.replace(/ \((?=[^(]*\)$).*$/, ''))
+          .toSorted()
+      const inBar = kit.locator(`.cells ${own}`)
+      assert.deepEqual(await pressed(inBar), named(inKit), mode)
+      await press(page, 'More to put on or do')
+      assert.deepEqual(
+        (await pressed(plus.locator(inPlus))).filter(
+          (name) => name !== 'Command list',
+        ),
+        named(rest),
+        `“+” in ${mode}`,
+      )
+      await assertUsable(page, `“+” in ${mode}`)
+      await page.keyboard.press('Escape')
+      await plus.waitFor({ state: 'detached' })
+    }
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('a second voice, a finger on the other side, and no finger are each written from “+”', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await change(page, 'Voice 2')
+  await page.locator('.saying .offer').getByRole('button').tap()
+  await change(page, 'Voice 2')
+  await press(page, 'C4')
+  await press(page, 'Done')
+  const voices = (await savedScore(page, 'Ode to Joy')).parts[0]?.staves[0]
+    ?.measures[0]?.voices
+  assert.equal(voices?.[0]?.events[0]?.notes[0]?.step, 'E')
+  assert.equal(voices?.[1]?.events[0]?.notes[0]?.step, 'C')
+
+  const second = await notehead(page, 1)
+  await page.touchscreen.tap(second.x, second.y)
+  await press(page, 'Change')
+  await change(page, 'Finger')
+  await change(page, 'Other side')
+  await press(page, 'Finger 2')
+  // The next note is passed, and the one after it fingered.
+  await change(page, 'No finger')
+  await press(page, 'Finger 4')
+  const { parts } = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    parts[0]?.staves[0]?.measures[0]?.voices[0]?.events.map(({ notes }) => [
+      notes[0]?.finger,
+      notes[0]?.fingerSide,
+    ]),
+    [
+      [undefined, undefined],
+      [2, 'below'],
+      [undefined, undefined],
+      [4, undefined],
+    ],
+  )
+  assert.deepEqual(errors, [])
+})
 
 // Where the music is on the screen, from its top.
 function musicTop(page: Page): Promise<number> {

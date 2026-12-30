@@ -7,7 +7,6 @@ import {
   offeredWhen,
   whereOf,
 } from './lookup.ts'
-import { pressedBy } from './pointer.ts'
 import { getSettings } from './settings.ts'
 import { useEditor } from './store.ts'
 
@@ -36,12 +35,6 @@ export function keepFocus(event: React.PointerEvent): void {
 // a press says where it works.
 export function Tool(props: ToolLook & { id: string }) {
   return <CommandTool {...props} command={commandById(props.id)} />
-}
-
-// What a command's button says: to a finger, its word there.
-export function buttonWord(command: Command): string {
-  const word = pressedBy() === 'touch' ? command.byTouch : undefined
-  return word ?? command.name ?? command.title
 }
 
 type ToolLook = {

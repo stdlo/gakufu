@@ -6,7 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
-- In Notes a click or a tap on a note’s head selects that note, and the next letter is written over it.
+- In Notes a click or a tap on a note’s head selects that note, and the next letter is written over it. A tap elsewhere on a staff writes nothing: it says where the piano’s next key writes.
 - Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic.
 - A guitar’s note pasted on another instrument’s staff leaves its string and fret behind, as it does its fingers.
 - A syllable held with `_` in the verses’ text is held under a slur or under none: its line is drawn, the text has the `_` when it is opened again, and MusicXML keeps it both ways. A Gakufu file with one opens only in this version or a later one.
@@ -299,7 +299,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - With a finger a score has one bar at the foot of the screen while viewing: back, Play, Fingering, and “This score”, which has Options, Help, and the command list at its foot. A tap on the page puts it away, and one in the middle brings it back.
 - With a finger the note that is tapped is what is changed: “From here” plays from it, and “Change” has fourteen tools for it in the place of the bars, with “+” for all the rest and “Done” to end. The modes and their bars are for a mouse and a keyboard.
-- With a finger the endings, a longer or shorter chord, the rest commands, moving a verse’s words, the other side for a finger number, and “no finger” are found by “Everything else”, with no button of their own.
+- With a finger a longer or shorter chord, the rest commands, and moving a verse’s words are found by “Everything else”, with no button of their own.
 - With a finger a new score opens at the piano’s keys, ready for its first note.
 - With a finger a word, a chord name, a piano’s or a plucking finger, and a measure tapped twice are each changed where they stand, with a few tools of their own.
 - The bars follow what was used last, a finger or a mouse, on a laptop with a touch screen and a tablet with a trackpad too, and the music stays where it is.

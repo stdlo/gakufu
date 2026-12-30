@@ -5153,7 +5153,7 @@ test('where the main pointer is a finger, what is said names the button a finger
   )
   assert.equal(
     copy(openScore(odeToJoy())).notice,
-    'Copied 1 note. Next: “Paste” in Normal.',
+    'Copied 1 note. Next: “Change”, “Paste”.',
   )
   assert.equal(
     remove(openScore(odeToJoy())).notice,
@@ -5161,8 +5161,21 @@ test('where the main pointer is a finger, what is said names the button a finger
   )
   assert.equal(
     keyed(keyed(run, 'm'), '2').notice,
-    'A second ending follows a first. Tap “1.” on the first.',
+    'A second ending follows a first. Put “First ending” first.',
   )
+  // No mode is named, since a finger meets none.
+  const refused = refuseUnoffered(commandById('otherSide'), ode)
+  assert.equal(
+    refused.notice,
+    '“Next finger, other side” works with “Finger” on a piano staff.',
+  )
+  assert.equal(refused.offer, 'fingers')
+  const voiceless = setVoice(ode, 1)
+  assert.equal(
+    voiceless.notice,
+    'Voice 2 is empty. “Piano keys”, “+”, then “Voice 2”.',
+  )
+  assert.equal(voiceless.offer, 'notes')
 })
 
 test('what a finger touches while viewing is the mode that Change opens, and nothing is touched once it is left', () => {

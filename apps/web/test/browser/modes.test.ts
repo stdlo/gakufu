@@ -1362,17 +1362,17 @@ test('on a computer Notes has about thirty buttons in sight, and “More” hold
   const more = page.getByRole('dialog', { name: 'More' })
   assert.deepEqual(await more.locator('.actions button').allTextContents(), [
     'Line',
-    'Transpose',
-    'Play in',
-    'Triplet',
-    '32nd',
     '64th',
+    '32nd',
+    'Triplet',
+    'Voice 1',
+    'Voice 2',
     'Crescendo',
     'Diminuendo',
     'Pedal',
+    'Play in',
     'Octave lines',
-    'Voice 1',
-    'Voice 2',
+    'Transpose',
   ])
   await more.getByRole('button', { name: '32nd' }).click()
   await more.waitFor({ state: 'hidden' })

@@ -14,6 +14,7 @@ import {
 } from './editor.ts'
 import { keyName } from './keyNames.ts'
 import { isReading } from './modes.ts'
+import { pressedBy } from './pointer.ts'
 
 // A command's keys, the first before the one nearer the hand.
 export function keysOf(command: Command): string[] {
@@ -148,16 +149,37 @@ export function listed(join: 'and' | 'or', names: string[]): string {
   return new Intl.ListFormat('en', { type }).format(names)
 }
 
-// Where a command is offered, in words: 'in Notes', 'while editing'.
+// What a command's button says: to a finger, its word there.
+export function buttonWord(command: Command): string {
+  const word = pressedBy() === 'touch' ? command.byTouch : undefined
+  return word ?? command.name ?? command.title
+}
+
+// What a command is called where it is listed. A finger, which meets no mode,
+// is told the word of the button that goes to one.
+export function nameTold(command: Command): string {
+  const isMode = command.kind === 'modes' && pressedBy() === 'touch'
+  return isMode ? buttonWord(command) : command.title
+}
+
+// Where a command is offered, in words: 'in Notes', 'while editing', or for a
+// finger, which meets no mode, 'with “Piano keys”'.
 export function offeredWhen(command: Command): string | undefined {
   if (command.in === 'any') return undefined
   if (command.reading) return 'while reading'
   if (command.in === undefined) return 'while editing'
-  const modes = [command.in].flat().map((mode) => MODE_WORD[mode])
+  const modes = [command.in].flat()
   const staff = command.on
     ? ` on a ${listed('or', [command.on].flat())} staff`
     : ''
-  return `in ${listed('or', modes)}${staff}`
+  const [first] = modes
+  if (pressedBy() === 'touch' && first) {
+    return first === 'view'
+      ? 'while viewing'
+      : `with “${buttonWord(commandById(first))}”${staff}`
+  }
+  const words = modes.map((mode) => MODE_WORD[mode])
+  return `in ${listed('or', words)}${staff}`
 }
 
 // The mode to go to for a command that the mode that is on doesn't offer,
@@ -176,10 +198,10 @@ export function wayTo(command: Command, where: Where): string | undefined {
 export function refuseUnoffered(command: Command, editor: Editor): Editor {
   const where = whereOf(editor)
   if (where.mode === 'view') return refuseWhileViewing(editor)
+  const works = `“${command.title}” works ${offeredWhen(command)}.`
   return refuse(
     editor,
-    `Not in ${MODE_WORD[where.mode]}: “${command.title}” works ` +
-      `${offeredWhen(command)}.`,
+    { keys: `Not in ${MODE_WORD[where.mode]}: ${works}`, touch: works },
     wayTo(command, where),
   )
 }

@@ -2,7 +2,7 @@
 // and the modes it is offered in.
 
 import type { Instrument, Sound } from '@gakufu/core'
-import type { Editor, ModeName } from './editor.ts'
+import type { Editor, EditingMode, ModeName } from './editor.ts'
 
 // What a command can do besides change the editor.
 export type Shell = {
@@ -77,6 +77,11 @@ export type Place =
   | 'transpose'
   | 'help'
 
+// Where a finger has a button besides in a kit: on the bar it has while
+// viewing, over that once something is touched, in “This score”, or in a
+// kit's “+”, among what is put on the music or what is done around it.
+export type TouchPlace = 'bar' | 'touched' | 'score' | 'putOn' | 'around'
+
 export type Command = {
   // A name for the toolbar to find the command by.
   id?: string
@@ -102,6 +107,12 @@ export type Command = {
   // Where its button stands. Moving and selecting have none, since a
   // pointer does them on the page, and neither has a key of a text box.
   button?: Place
+  // The kits a finger has its button in, each by its mode.
+  kits?: EditingMode['name'][]
+  // Where else a finger has its button. One in “+” is there in every kit that
+  // has none for it. One with neither is in the menu that `button` names, or
+  // else is found by the search in “+”.
+  touch?: TouchPlace
   // The command whose button does the same for a pointer, when this one
   // has no button of its own.
   via?: string

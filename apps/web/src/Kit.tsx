@@ -48,8 +48,13 @@ function NoteKit(props: { run: Run; plus: React.ReactNode }) {
 }
 
 // What a finger writes notes with, over and under the piano's keys or, where
-// one row holds all of it, over them.
-function WritingKit(props: { run: Run; piano: React.ReactNode }) {
+// one row holds all of it, over them. A tap on the page goes back to a note, so
+// only the way on, which a chord is ended with, has a button.
+function WritingKit(props: {
+  run: Run
+  plus: React.ReactNode
+  piano: React.ReactNode
+}) {
   const { run } = props
   const stacking = useEditor(isStacking)
   return (
@@ -61,11 +66,11 @@ function WritingKit(props: { run: Run; piano: React.ReactNode }) {
       </div>
       {props.piano}
       <div className="cells">
-        <Tool id="previous" run={run} icon="left" />
         <Tool id="next" run={run} icon="right" />
         <Tool id="delete" run={run} icon="erase" />
         <UndoTool run={run} />
         <Tool id="stacking" run={run} text="Chord" pressed={stacking} />
+        {props.plus}
         <DoneTool run={run} />
       </div>
     </div>
@@ -73,8 +78,9 @@ function WritingKit(props: { run: Run; piano: React.ReactNode }) {
 }
 
 // The fingers of the staff's instrument: a hand's five on a piano, and on a
-// guitar the fretting hand's and then the plucking hand's.
-function FingersKit(props: { run: Run }) {
+// guitar the fretting hand's and then the plucking hand's. A finger pressed on
+// a note takes the place of the one it has, so taking one off is in “+”.
+function FingersKit(props: { run: Run; plus: React.ReactNode }) {
   const { run } = props
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const isGuitar = instrument === 'guitar'
@@ -94,8 +100,8 @@ function FingersKit(props: { run: Run }) {
         ))}
       <Tool id="previous" run={run} icon="left" />
       <Tool id="next" run={run} icon="right" />
-      <Tool id="removeFingers" run={run} icon="erase" />
       <UndoTool run={run} />
+      {props.plus}
       <DoneTool run={run} />
     </div>
   )
@@ -183,7 +189,7 @@ export function Kit(props: {
   )
   const kits = {
     normal: <NoteKit run={run} plus={plus} />,
-    fingers: <FingersKit run={run} />,
+    fingers: <FingersKit run={run} plus={plus} />,
     lyrics: <WordKit run={run} plus={plus} />,
     chords: <ChordNameKit run={run} plus={plus} />,
     measures: <MeasureKit run={run} plus={plus} />,
@@ -192,7 +198,7 @@ export function Kit(props: {
     <div role="toolbar" aria-label="Changing the score">
       {isAdding && <PlusSheet run={run} onClose={() => setAdding(false)} />}
       {mode === 'notes' ? (
-        <WritingKit run={run} piano={props.piano} />
+        <WritingKit run={run} plus={plus} piano={props.piano} />
       ) : (
         <>
           {props.piano}

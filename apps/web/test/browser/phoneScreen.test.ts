@@ -926,6 +926,32 @@ test('Help says to drag a note only where a mouse can', async () => {
   assert.equal(await page.getByText('drag it up or down').count(), 0)
 })
 
+test('Help tells a finger the kit, “+”, or the search that has each thing, and no mode', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'This score', 'Help')
+  const help = page.getByRole('dialog', { name: 'Help' })
+  assert.equal(await help.getByText('Modes', { exact: true }).count(), 0)
+  const search = help.getByRole('searchbox', { name: 'Search Help' })
+  for (const [words, title, where] of [
+    ['sharpen', 'Sharpen', 'after “Change” on a note'],
+    ['tie', 'Tie', '“+” while changing'],
+    ['no finger', 'No finger for this note', '“+”, after “Finger” in “+”'],
+    ['first ending', 'First ending', '“+”, after “Whole measure” in “+”'],
+    ['halve', 'Halve, rest after each', '“Everything else” in “+”'],
+    ['fermata', 'Fermata', '“Marks” in “+”'],
+    ['write notes', 'Piano keys', '“+” while changing'],
+  ] as const) {
+    await search.fill(words)
+    const row = help
+      .getByRole('listitem')
+      .filter({ has: page.getByText(title, { exact: true }) })
+      .first()
+    assert.equal(await row.locator('.where').textContent(), where, title)
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('“+” copies the selected note and pastes it over the next', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

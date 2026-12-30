@@ -76,7 +76,9 @@ test('with Chord on, taps on the keys stack onto the selected note, in whatever 
   ])
   // On to the next beat, with Chord still on.
   await press(page, 'Next note', 'E4', 'A4')
-  await press(page, 'Previous note', 'Previous note', 'C6')
+  const first = await notehead(page, 0)
+  await page.touchscreen.tap(first.x, first.y)
+  await press(page, 'C6')
   assert.deepEqual(await stored(page, 'Stacked'), [
     'C5 E5 G5 C6 quarter',
     'E4 A4 quarter',
@@ -180,9 +182,12 @@ test(
     const { page, errors } = await openApp()
     await openSample(page, 'Ode to Joy')
     const [second, fourth] = [await notehead(page, 1), await notehead(page, 3)]
-    await swipe(page, { from: second, to: fourth })
+    await swipeToRest(page, { from: second, to: fourth })
     await page.getByRole('button', { name: 'From here' }).waitFor()
     assert.equal(await selectedCount(page), 3)
+    // The browser takes a tap this soon after for one that stops what the
+    // finger set going.
+    await page.waitForTimeout(400)
     await press(page, 'Change', 'Up a step')
     assert.deepEqual(await stored(page, 'Ode to Joy'), [
       'E4 quarter',

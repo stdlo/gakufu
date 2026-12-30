@@ -252,7 +252,10 @@ function fingersTyped(
 // one note of a chord picked, the answer is that note's alone.
 export function finger(editor: Editor, answer: string): Editor {
   if (editor.mode.name === 'measures') {
-    return refuse(editor, 'Fingers go on one note: select it in Normal.')
+    return refuse(editor, {
+      keys: 'Fingers go on one note: select it in Normal.',
+      touch: 'Fingers go on one note: tap its head.',
+    })
   }
   const selectedHead = editor.selection?.head
   if (!selectedHead) return editor

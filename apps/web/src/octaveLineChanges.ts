@@ -118,7 +118,7 @@ const UNSUITED: Record<OctaveLineKind, string> = {
 function noneNeeded(where: string): Told {
   return {
     keys: `No notes ${where} need an octave line. “:8va” puts one.`,
-    touch: `No notes ${where} need an octave line. “8va” puts one.`,
+    touch: `No notes ${where} need an octave line. “Octave lines” puts one.`,
   }
 }
 

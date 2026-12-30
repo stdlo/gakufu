@@ -71,7 +71,10 @@ export function grace(
   kind: 'slashed' | 'plain',
 ): Editor {
   if (editor.mode.name === 'measures') {
-    return refuse(editor, 'Grace notes go on one note: select it in Normal.')
+    return refuse(editor, {
+      keys: 'Grace notes go on one note: select it in Normal.',
+      touch: 'Grace notes go on one note: tap its head.',
+    })
   }
   const at = struck(editor)
   if (!at) return editor

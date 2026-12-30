@@ -2,16 +2,17 @@ import type { DurationBase } from '@gakufu/core'
 import { useRef } from 'react'
 import { Icon } from './icons.tsx'
 import { Opener, Popover } from './Popover.tsx'
-import { commandById } from './lookup.ts'
+import { buttonWord, commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
 import { useEditor } from './store.ts'
 import { DotTool, FLAT, LengthTools, SHARP } from './noteTools.tsx'
 import { toCheck } from './toCheck.ts'
 import { useWholeRow } from './wholeRow.ts'
-import { closingFirst, MenuOpener } from './CommandMenu.tsx'
+import { closingFirst, commandsAt, MenuOpener } from './CommandMenu.tsx'
+import type { Command } from './command.ts'
 import { HelpOpener } from './Help.tsx'
 import { ToCheckCount } from './ToCheck.tsx'
-import { buttonWord, hint, keepFocus, Tool, type Run } from './Tool.tsx'
+import { CommandTool, hint, keepFocus, Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
@@ -214,24 +215,19 @@ export function EditBar(props: { run: Run }) {
   )
 }
 
-// What the editing bar has no button for, in one press more. A choice closes
-// it, and the ways into other panels open them in its place.
+// What the editing bar has no button for, in one press more, as the table of
+// commands has it. A choice closes it, and the ways into other panels open
+// them in its place.
 export function MorePanel(props: { run: Run }) {
   const run = closingFirst('more', props.run)
-  const tools = (...ids: string[]) =>
-    ids.map((id) => (
-      <Tool key={id} id={id} run={run} text={buttonWord(commandById(id))} />
-    ))
   return (
     <Popover id="more" title="More">
       <div className="actions">
-        {tools('line')}
-        <TransposeOpener />
-        <PlayInOpener />
-        {tools('triplet', 'length-32nd', 'length-64th')}
-        {tools('crescendo', 'diminuendo', 'pedal')}
+        {commandsAt('more').map((command) => (
+          <ListedTool key={command.title} command={command} run={run} />
+        ))}
         <MenuOpener place="octaves">Octave lines</MenuOpener>
-        {tools('voice1', 'voice2')}
+        <TransposeOpener />
       </div>
     </Popover>
   )
@@ -250,15 +246,23 @@ export function TransposeOpener() {
   )
 }
 
-export function PlayInOpener() {
+// The button of a command that the table lists in “More” or in “+”. Play in
+// opens a panel, which stands where its opener does.
+export function ListedTool(props: { command: Command; run: Run }) {
+  const { command, run } = props
+  if (command.id !== 'playIn') {
+    return (
+      <CommandTool command={command} run={run} text={buttonWord(command)} />
+    )
+  }
   return (
     <Opener
       popover="play-in"
       className="tool"
-      title={hint(commandById('playIn'))}
+      title={hint(command)}
       onPointerDown={keepFocus}
     >
-      Play in
+      {buttonWord(command)}
     </Opener>
   )
 }

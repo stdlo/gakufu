@@ -1,6 +1,6 @@
-import { commandById } from './lookup.ts'
+import { buttonWord, commandById } from './lookup.ts'
 import { useEditor } from './store.ts'
-import { buttonWord, CommandTool, type Run } from './Tool.tsx'
+import { CommandTool, type Run } from './Tool.tsx'
 
 // The command that would have worked, as a button beside what was said: on
 // the status line, and in a menu that stays open over the line. It is named

@@ -42,7 +42,7 @@ export function enterFingers(editor: Editor): Editor {
 
 const LAST_IS_DONE: Told = {
   keys: `Last note done. ${keyInWords('Backspace')} removes its fingers.`,
-  touch: 'Last note done. The Backspace button removes its fingers.',
+  touch: 'Last note done. “Remove fingers” in “+” takes its off.',
 }
 
 // Where the next finger goes: an event, and which of its notes counted

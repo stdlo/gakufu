@@ -12,14 +12,14 @@ import {
 } from './helpLines.ts'
 import { TOPIC_LINES } from './helpTopicLines.ts'
 import { TOPIC_NAMES, TOPICS, type Topic } from './helpTopics.ts'
-import { KIND_WORD, KINDS, placeInWords } from './kinds.ts'
-import { commandById, offeredWhen } from './lookup.ts'
+import { KIND_WORD, KINDS, nearestFirst, placeInWords } from './kinds.ts'
+import { buttonWord, commandById, nameTold, offeredWhen } from './lookup.ts'
 import { Icon } from './icons.tsx'
 import type { HelpEntriesProps } from './HelpPopover.tsx'
 import { Opener } from './Popover.tsx'
 import { useSettings } from './settings.ts'
-import { buttonWord, CommandTool, hint, keepFocus } from './Tool.tsx'
-import { pressedBy } from './pointer.ts'
+import { CommandTool, hint, keepFocus } from './Tool.tsx'
+import { pressedBy, useHasKeyboard } from './pointer.ts'
 
 // What each mode is for, in the order they are learned.
 const MODE_USE: [ModeName, string][] = [
@@ -79,14 +79,24 @@ const IN_LIBRARY: [string, string][] = [
   ['Read the music of a PDF, or of photos of its pages', 'Import PDF'],
 ]
 
-// Where a command's button stands, with the mode it needs when it has one.
+// Where a command's button stands, with the mode it needs when it has one. A
+// finger is told a place that has the way there in it.
 function buttonTold(command: Command): string | undefined {
   const via = command.via ? commandById(command.via) : command
-  if (!via.button) return undefined
+  const place = placeInWords(via)
+  if (!place) return undefined
   const named = command.via ? `“${buttonWord(via)}”, ` : ''
-  const when = offeredWhen(via)
+  const when = pressedBy() === 'keys' ? offeredWhen(via) : undefined
   const needsMode = when !== undefined && when !== 'while editing'
-  return `${named}${placeInWords(via.button)}${needsMode ? `, ${when}` : ''}`
+  return `${named}${place}${needsMode ? `, ${when}` : ''}`
+}
+
+// The commands for whoever has a keyboard: the typed line, the list of keys,
+// and the ways back to Normal.
+const FOR_KEYBOARD = ['line', 'keys', 'normal', 'back']
+
+function isForKeyboard({ commands }: Line): boolean {
+  return commands.some(({ id = '' }) => FOR_KEYBOARD.includes(id))
 }
 
 // What is typed on the line to run a command: its own word, or its choice's
@@ -106,13 +116,13 @@ function Row(props: { line: Line }) {
   const [first] = line.commands
   if (!first) return null
   const keys = keysTold(line.commands, arrows)
-  const button = [...line.commands, ...line.also]
+  const button = nearestFirst([...line.commands, ...line.also])
     .map(buttonTold)
     .find((told) => told !== undefined)
   const typed = typedTold(line)
   return (
     <li>
-      <span>{line.title}</span>
+      <span>{line.commands.length === 1 ? nameTold(first) : line.title}</span>
       <small>
         {keys && <kbd>{keys}</kbd>}
         {otherKeysTold(line, arrows).map((told) => (
@@ -132,14 +142,17 @@ function First(props: { commands: Command[] }) {
   const [first] = props.commands
   if (!first) return null
   const isOne = props.commands.length === 1
+  const place = nearestFirst(props.commands)
+    .map(placeInWords)
+    .find((told) => told !== undefined)
   const keys = keysTold(props.commands, arrows)
   return (
     <small>
       {keys && <kbd>{keys}</kbd>}
-      {first.button && (
+      {place && (
         <span className="where">
           {isOne && `“${buttonWord(first)}”, `}
-          {placeInWords(first.button)}
+          {place}
         </span>
       )}
     </small>
@@ -198,11 +211,14 @@ export function HelpEntries(props: HelpEntriesProps) {
   useEffect(() => {
     if (about) document.getElementById(`help-${about}`)?.scrollIntoView()
   }, [about])
-  const found = linesFound(text)
   const topics = topicsFound(text)
   // A finger that is drawn up or down a note scrolls the page, and it is not
   // offered the typed line.
   const isByTouch = pressedBy() === 'touch'
+  // Without a keyboard no mode is met, and no command is for its keys.
+  const hasKeyboard = useHasKeyboard()
+  const isUsed = (line: Line) => hasKeyboard || !isForKeyboard(line)
+  const found = linesFound(text)?.filter(isUsed)
   const first = FIRST.filter(([, ids]) => !isByTouch || !ids.includes('line'))
   return (
     <>
@@ -250,72 +266,83 @@ export function HelpEntries(props: HelpEntriesProps) {
               </li>
             ))}
           </ol>
-          <h3>Modes</h3>
-          <ul className="help-rows">
-            {MODE_USE.map(([mode, use]) => {
-              const way = commandById(mode)
-              // Normal is gone back to, a step at a time.
-              const key = mode === 'normal' ? commandById('back') : way
-              return (
-                <li key={mode} id={`help-${mode}`}>
+          {hasKeyboard && (
+            <>
+              <h3>Modes</h3>
+              <ul className="help-rows">
+                {MODE_USE.map(([mode, use]) => {
+                  const way = commandById(mode)
+                  // Normal is gone back to, a step at a time.
+                  const key = mode === 'normal' ? commandById('back') : way
+                  return (
+                    <li key={mode} id={`help-${mode}`}>
+                      <span>
+                        <strong>{MODE_WORD[mode]}</strong> {use}
+                      </span>
+                      <small>
+                        <kbd>{keysTold([key], arrows)}</kbd>
+                        <span className="where">
+                          “{buttonWord(way)}”
+                          {pressedBy() === 'keys' && `, ${placeInWords(way)}`}
+                        </span>
+                      </small>
+                    </li>
+                  )
+                })}
+                <li>
                   <span>
-                    <strong>{MODE_WORD[mode]}</strong> {use}
+                    Esc goes back a step: from one note to its chord, out of
+                    selecting, then to Normal.
                   </span>
-                  <small>
-                    <kbd>{keysTold([key], arrows)}</kbd>
-                    <span className="where">
-                      “{buttonWord(way)}”
-                      {pressedBy() === 'keys' &&
-                        `, ${placeInWords(way.button ?? 'edit')}`}
-                    </span>
-                  </small>
                 </li>
-              )
-            })}
-            <li>
-              <span>
-                Esc goes back a step: from one note to its chord, out of
-                selecting, then to Normal.
-              </span>
-            </li>
-            <li>
-              <span>A key that does nothing here says where it works.</span>
-            </li>
-            <li>
-              <span>Shift with a letter always changes the music.</span>
-            </li>
-            <li>
-              <span>
-                A plain letter moves or switches a mode. S slurs, T ties, and U
-                undoes.
-              </span>
-            </li>
-          </ul>
-          {run && (
-            <CommandTool
-              command={commandById('keys')}
-              run={(command) => {
-                document.getElementById('help')?.hidePopover()
-                run(command)
-              }}
-              text="Every key of this mode"
-            />
+                <li>
+                  <span>A key that does nothing here says where it works.</span>
+                </li>
+                <li>
+                  <span>Shift with a letter always changes the music.</span>
+                </li>
+                <li>
+                  <span>
+                    A plain letter moves or switches a mode. S slurs, T ties,
+                    and U undoes.
+                  </span>
+                </li>
+              </ul>
+              {run && (
+                <CommandTool
+                  command={commandById('keys')}
+                  run={(command) => {
+                    document.getElementById('help')?.hidePopover()
+                    run(command)
+                  }}
+                  text="Every key of this mode"
+                />
+              )}
+            </>
           )}
           <h3>Where each thing is done</h3>
           {KINDS.map((kind) => (
             <details key={kind}>
-              <summary>{KIND_WORD[kind]}</summary>
+              <summary>
+                {kind === 'modes' && isByTouch
+                  ? 'What to change'
+                  : KIND_WORD[kind]}
+              </summary>
               {kind === 'moving' && (
                 <>
-                  <p>
-                    With several notes selected the status line says Select, and
-                    a change is made to all of them.
-                  </p>
-                  <p>
-                    A selection made with Shift or a drag ends at the next plain
-                    move. One held with “{commandById('select').title}” grows
-                    until Esc.
-                  </p>
+                  {hasKeyboard && (
+                    <>
+                      <p>
+                        With several notes selected the status line says Select,
+                        and a change is made to all of them.
+                      </p>
+                      <p>
+                        A selection made with Shift or a drag ends at the next
+                        plain move. One held with “{commandById('select').title}
+                        ” grows until Esc.
+                      </p>
+                    </>
+                  )}
                   <p>A double click, or two taps, selects a note’s measure.</p>
                 </>
               )}
@@ -323,9 +350,11 @@ export function HelpEntries(props: HelpEntriesProps) {
                 <p>Files are opened from “Bring in” in the library.</p>
               )}
               <ul className="help-rows">
-                {LINES.filter((line) => line.kind === kind).map((line) => (
-                  <Row key={line.title} line={line} />
-                ))}
+                {LINES.filter((line) => line.kind === kind && isUsed(line)).map(
+                  (line) => (
+                    <Row key={line.title} line={line} />
+                  ),
+                )}
               </ul>
             </details>
           ))}

@@ -120,12 +120,12 @@ function extended(editor: Editor, ref: EventRef): Selection | undefined {
 // selects both.
 function oneStaff({ name }: Mode): string {
   if (name === 'view') return 'A selection stays on one staff while viewing.'
-  if (TEXT_BOXES.includes(name)) {
-    return `A selection stays on one staff: “${BOTH_STAVES}” takes both.`
-  }
+  const isTyping = TEXT_BOXES.includes(name)
   const twice = name === 'measures' ? '' : ' twice'
   return inWords({
-    keys: `A selection stays on one staff: press M${twice} for both.`,
+    keys: isTyping
+      ? `A selection stays on one staff: “${BOTH_STAVES}” takes both.`
+      : `A selection stays on one staff: press M${twice} for both.`,
     touch: 'One staff at a time. “Whole measure” has both.',
   })
 }
@@ -292,7 +292,11 @@ export function setVoice(editor: Editor, voice: number): Editor {
       ? { ...editor, cursor: { ...from, voice }, selection: undefined }
       : refuse(
           editor,
-          `Voice ${voice + 1} has nothing here yet: it is written in Notes.`,
+          {
+            keys: `Voice ${voice + 1} has nothing here yet: it is written in Notes.`,
+            touch: `Voice ${voice + 1} is empty. “Piano keys”, “+”, then “Voice ${voice + 1}”.`,
+          },
+          editor.mode.name === 'view' ? 'edit' : 'notes',
         )
   }
   return select(editor, { part, staff, measure: from.measure, voice, event })

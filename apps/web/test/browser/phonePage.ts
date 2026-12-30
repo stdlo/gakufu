@@ -73,12 +73,7 @@ export async function change(page: Page, what?: string): Promise<void> {
   if (what === 'Piano keys' && (await modeNow(page)) === 'notes') return
   if (!(await kit.isVisible())) await touchAndChange(page)
   if (!what) return
-  const plus = kit.getByRole('button', { name: 'More to put on or do' })
-  if (!(await plus.isVisible())) {
-    await press(page, 'Done')
-    await touchAndChange(page)
-  }
-  await plus.tap()
+  await kit.getByRole('button', { name: 'More to put on or do' }).tap()
   await page
     .getByRole('dialog', { name: 'More' })
     .getByRole('button', { name: what, exact: true })
