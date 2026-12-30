@@ -744,6 +744,105 @@ test('a new score whose first write reached the place with its answer lost, and 
   assert.equal(await row(phone, 'Aria').count(), 0)
 })
 
+// Leaves a copy of a score, renamed, as a page does that is gone before the
+// score is stored.
+function leaveCopy(page: Page, title: string, renamed: string): Promise<void> {
+  return page.evaluate(
+    ([wanted, renamed]) =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const all = request.result
+            .transaction('scores')
+            .objectStore('scores')
+            .getAll()
+          all.onsuccess = () => {
+            const found = all.result.find(({ title }) => title === wanted)
+            const copy = {
+              ...found,
+              title: renamed,
+              score: { ...found.score, title: renamed },
+              updated: Date.now(),
+              written: 'a mark of its own',
+            }
+            localStorage.setItem(
+              `gakufu.leaving.${found.id}`,
+              JSON.stringify(copy),
+            )
+            request.result.close()
+            resolve()
+          }
+        }
+      }),
+    [title, renamed] as const,
+  )
+}
+
+test('a copy a page left that the browser has no room for is not tried again and again, and is stored once there is room', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  await turnsOver(desk)
+  await leaveCopy(desk, 'Aria', 'Aria in G')
+  // A full browser gives a write up, and says why to its transaction alone.
+  await desk.addInitScript(() => {
+    const state = { isFull: true, refused: 0 }
+    Object.assign(window, { state })
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (value, key) {
+      const request = put.call(this, value, key)
+      if (state.isFull && this.name === 'scores') {
+        state.refused += 1
+        this.transaction.abort()
+      }
+      return request
+    }
+  })
+  await desk.reload()
+  await row(desk, 'Aria').waitFor()
+  await turnsOver(desk)
+  const refused = () =>
+    desk.evaluate(
+      () => (window as unknown as { state: { refused: number } }).state.refused,
+    )
+  const before = await refused()
+  assert.ok(before > 0)
+  await desk.waitForTimeout(1000)
+  assert.equal(await refused(), before)
+
+  await desk.evaluate(() => {
+    const { state } = window as unknown as { state: { isFull: boolean } }
+    state.isFull = false
+  })
+  await askNow(desk)
+  await kept(desk, 'Aria in G')
+  assert.deepEqual(
+    await desk.evaluate(() =>
+      Object.keys(localStorage).filter((key) => key.includes('leaving')),
+    ),
+    [],
+  )
+})
+
+test('a copy a page left that is damaged, or is not a score, holds up neither the library nor another copy', async () => {
+  const desk = await device()
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await row(desk, 'Aria').waitFor()
+  await desk.evaluate(() => {
+    localStorage.setItem('gakufu.leaving.a', '{"id":"a","title":')
+    localStorage.setItem('gakufu.leaving.b', 'null')
+    localStorage.setItem('gakufu.leaving.c', '{"id":"c","title":"C"}')
+  })
+  await leaveCopy(desk, 'Aria', 'Aria in G')
+  await desk.reload()
+  await row(desk, 'Aria in G').waitFor()
+  await assertListed(desk)
+  await openScore(desk, 'Aria in G')
+})
+
 test('with a place chosen, the marks of the library and a sync with nothing to send read no score but the samples', async () => {
   const desk = await device()
   await startKeeping(desk)

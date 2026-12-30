@@ -11,7 +11,7 @@ import {
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import { askToKeep } from './keeping.ts'
-import { copiesLeft, keepCopy } from './leavingCopy.ts'
+import { copiesLeft, keepCopy, type CopyLeft } from './leavingCopy.ts'
 import { withoutScore, type ScoreList } from './lists.ts'
 import { withUnsureOfPages } from './pages.ts'
 import {
@@ -199,29 +199,45 @@ function putRecord(transaction: IDBTransaction, stored: Stored): void {
   transaction.objectStore('listed').put(listingOf(stored))
 }
 
+// Puts a copy that a page left behind in the library, unless the score has
+// been saved since, and resolves with whether the browser stored it.
+function putCopy(database: IDBDatabase, copy: CopyLeft): Promise<boolean> {
+  return new Promise((resolve) => {
+    const settled = (isStored: boolean) => {
+      copy.settle(isStored)
+      resolve(isStored)
+    }
+    const transaction = database.transaction(RECORD, 'readwrite')
+    const read: IDBRequest<Listed | undefined> = transaction
+      .objectStore('listed')
+      .get(copy.stored.id)
+    read.onsuccess = () => {
+      const { updated = 0, deleted = 0 } = read.result ?? {}
+      const isOlder = Math.max(updated, deleted) > copy.stored.updated
+      if (!isOlder) putRecord(transaction, copy.stored)
+      transaction.commit()
+    }
+    transaction.oncomplete = () => settled(true)
+    transaction.onabort = () => settled(false)
+  })
+}
+
 // The library, with every score in it that a page left a copy of as it went
 // away. What is there is looked for before anything is waited for, so that a
 // page that is going away does not come upon the copy it is about to make.
+// One the browser has no room for is tried again whenever the library is
+// asked for, and nothing is told of it until it is there.
 async function library(): Promise<IDBDatabase> {
   const copies = copiesLeft()
-  const database = await open()
-  if (copies.length === 0) return database
-  await new Promise<void>((resolve) => {
-    const transaction = database.transaction(RECORD, 'readwrite')
-    for (const { stored } of copies) {
-      // The page that left it may have been an older Gakufu's.
-      const score = fromOlderVersion(stored.score)
-      putRecord(transaction, { ...stored, score })
-    }
-    transaction.commit()
-    transaction.oncomplete = () => {
-      for (const { drop } of copies) drop()
-      resolve()
-    }
-    // Copies the browser refuses are left for the next time.
-    transaction.onabort = () => resolve()
+  const database = await open().catch((error: unknown) => {
+    for (const { settle } of copies) settle(false)
+    throw error
   })
-  tellOfChange()
+  if (copies.length === 0) return database
+  const areStored = await Promise.all(
+    copies.map((copy) => putCopy(database, copy)),
+  )
+  if (areStored.includes(true)) tellOfChange()
   return database
 }
 

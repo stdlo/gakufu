@@ -4,7 +4,12 @@
 // sync's, goes with the page. The copy is put in the library before
 // anything else is read or written there.
 
-import type { Stored } from './stored.ts'
+import {
+  fromOlderVersion,
+  SCHEMA_VERSION,
+  type VersionedScore,
+} from '@gakufu/core'
+import { listingOf, type Stored } from './stored.ts'
 
 // Each copy is under this and its score's id.
 const KEY = 'gakufu.leaving.'
@@ -29,17 +34,54 @@ export function keepCopy(stored: Stored): () => void {
   }
 }
 
-// The copies that pages left behind, each with what drops it.
-export function copiesLeft(): { stored: Stored; drop: () => void }[] {
+// A copy that a page left behind. `settle` is told whether the library has
+// it now: it is then dropped, and else left to be tried again.
+export type CopyLeft = { stored: Stored; settle: (isStored: boolean) => void }
+
+// The copies this page has seen to, by their text: those on their way into
+// the library, so that each is put there once however often the library is
+// asked for meanwhile, and those that can't be read.
+const seenTo = new Set<string>()
+
+// The score a copy is of, as this Gakufu holds it, or none for a copy that
+// is damaged or that a newer Gakufu left.
+function read(text: string): Stored | undefined {
   try {
-    return Object.keys(localStorage)
-      .filter((key) => key.startsWith(KEY))
-      .map((key) => {
-        const text = localStorage.getItem(key) ?? ''
-        return { stored: JSON.parse(text), drop: dropping(key, text) }
-      })
+    const left: Omit<Stored, 'score'> & { score: VersionedScore } =
+      JSON.parse(text)
+    const { id, score } = left
+    if (typeof id !== 'string' || score.schemaVersion > SCHEMA_VERSION) {
+      return undefined
+    }
+    const stored = { ...left, score: fromOlderVersion(score) }
+    // What the library shows of it can be told only of a whole score.
+    listingOf(stored)
+    return stored
+  } catch {
+    return undefined
+  }
+}
+
+// The copies that pages left behind and that are still to be seen to.
+export function copiesLeft(): CopyLeft[] {
+  let keys: string[]
+  try {
+    keys = Object.keys(localStorage).filter((key) => key.startsWith(KEY))
   } catch {
     // A browser that keeps nothing has none.
     return []
   }
+  return keys.flatMap((key) => {
+    const text = localStorage.getItem(key)
+    if (text === null || seenTo.has(text)) return []
+    seenTo.add(text)
+    const stored = read(text)
+    if (!stored) return []
+    const drop = dropping(key, text)
+    const settle = (isStored: boolean) => {
+      if (isStored) drop()
+      seenTo.delete(text)
+    }
+    return [{ stored, settle }]
+  })
 }
