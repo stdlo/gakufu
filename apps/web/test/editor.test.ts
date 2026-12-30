@@ -6649,9 +6649,16 @@ test('a long note made slashes on the beat stays selected to its last beat, and 
     head: eventOf(0, 1),
   })
   const short = keyed(select(fourQuarters(), eventOf(0, 0)), '4')
-  assert.deepEqual(readLine('slashes', short), {
-    says: 'Slashes go on whole beats: select all of each.',
-  })
+  const says = 'Slashes go on whole beats. This starts or ends inside one.'
+  assert.deepEqual(readLine('slashes', short), { says })
+  // Three quarters and an eighth, as an import can leave a measure.
+  const uneven = structuredClone(fourQuarters().score)
+  eventAt(uneven, eventOf(0, 3)).duration = { base: 'eighth', dots: 0 }
+  const all = keyed(
+    select({ ...fourQuarters(), score: uneven }, eventOf(0, 0)),
+    'm',
+  )
+  assert.deepEqual(readLine('slashes', all), { says })
 })
 
 test('slashes on the beat are refused where a beat has two chord names, and slashes in the rhythm keep both', () => {

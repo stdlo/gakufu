@@ -76,7 +76,7 @@ export function slashes(editor: Editor): Editor {
 
 function whyNot({ score }: Editor, not: NotSlashed): Told | string {
   if (not.why === 'part of a beat') {
-    return 'Slashes go on whole beats: select all of each.'
+    return 'Slashes go on whole beats. This starts or ends inside one.'
   }
   const where = measureList([not.measure], measureNumbers(score.measures))
   const has = `A beat in ${where} has ${TWO_OF[not.mark]}.`
