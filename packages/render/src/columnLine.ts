@@ -299,14 +299,17 @@ function newPlan(measures: Measures, line: Line, shape: Shape): Planned {
     measures.startWidth(line.first),
     end === measures.count,
   )
+  const marks = marksOf(measures, line, shape)
+  const engraved = own.map((_, offset) =>
+    measures.takeEngraved(line.first + offset, marks.octaveMarks),
+  )
   return planSystem(
     measures.drawnTo(end),
     measures.score,
-    line,
-    widths,
+    { line, widths, room: lineWidth(shape) },
     warning,
-    lineWidth(shape),
-    marksOf(measures, line, shape),
+    marks,
+    engraved,
   )
 }
 

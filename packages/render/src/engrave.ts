@@ -1,6 +1,6 @@
 // One measure of one staff as VexFlow objects, ready to be formatted and
-// drawn. VexFlow objects can be formatted and drawn only once, so these
-// are built afresh for every measuring and every drawing.
+// drawn. They are laid out on one line of music only, and built afresh for
+// another.
 
 import {
   BEAMS,

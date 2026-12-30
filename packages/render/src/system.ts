@@ -7,15 +7,10 @@ import {
   type HeldSyllable,
   type Score,
 } from '@gakufu/core'
-import {
-  Formatter,
-  TabStave,
-  type RenderContext,
-  type Voice,
-} from 'vexflow/bravura'
+import { TabStave, type RenderContext } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
 import type { Box } from './clearance.ts'
-import { engraveStaff } from './engrave.ts'
+import type { EngravedMeasure } from './engraveMeasure.ts'
 import {
   textsOf,
   type MeasureGeometry,
@@ -138,19 +133,18 @@ function roomOf(staff: StaffLayout, ink: Box[]) {
 }
 
 // Where each staff of a system and its rows go, and how tall the system is, by
-// the ink of the system once it is laid out, which comes with it. The page has
-// this much room for the system from its left end.
+// the ink of the system once it is laid out, which comes with it. `engraved`
+// has those of its measures that are engraved already and laid out nowhere yet.
 export function planSystem(
   score: Score,
   written: Score,
-  line: Line,
-  widths: number[],
+  place: Omit<SystemMeasures, 'held'>,
   warningWidth: number,
-  room: number,
   marks: SystemMarks,
+  engraved: (EngravedMeasure | undefined)[],
 ): { plan: SystemPlan; layout: SystemLayout } {
-  const measures = { line, widths, room, held: heldLines(score, line) }
-  const layout = layOutSystem(score, written, measures, marks)
+  const measures = { ...place, held: heldLines(score, place.line) }
+  const layout = layOutSystem(score, written, measures, marks, engraved)
   const staves: StaffPlace[] = []
   const rowLines: number[][] = []
   let y = 0
@@ -183,21 +177,14 @@ const EASE = 1.15
 
 // The widths a measure's notes need at least, and how much its clef and
 // signatures add in front of them.
-export function measureWidth(score: Score, index: number, ease = EASE): number {
+export function measureWidth(
+  score: Score,
+  index: number,
+  { formatter, voices }: EngravedMeasure,
+  ease = EASE,
+): number {
   const meta = score.measures[index]
   if (!meta) return 0
-  const voices: Voice[] = []
-  const formatter = new Formatter()
-  for (const slot of staffSlots(score)) {
-    const engraved = engraveStaff(score, slot, index, true)
-    const group = [...engraved.noteVoices, ...engraved.textVoices]
-    formatter.joinVoices(group)
-    voices.push(...group)
-    for (const tab of engraved.tabVoices) {
-      formatter.joinVoices([tab])
-      voices.push(tab)
-    }
-  }
   const notes = formatter.preCalculateMinTotalWidth(voices)
   return Math.max(
     60,

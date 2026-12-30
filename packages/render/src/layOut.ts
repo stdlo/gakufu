@@ -11,19 +11,13 @@ import {
   type Neck,
   type Score,
 } from '@gakufu/core'
-import {
-  Barline,
-  Formatter,
-  TabStave,
-  Stave,
-  type RenderContext,
-  type Voice,
-} from 'vexflow/bravura'
+import { Barline, TabStave, Stave, type RenderContext } from 'vexflow/bravura'
 import type { Line } from './breakLines.ts'
 import { drawBreaks } from './breaks.ts'
 import { movedDown, type Box } from './clearance.ts'
 import { drawLegatoSlurs, drawSlurs, tiesOn, type StaffTie } from './curves.ts'
-import { engraveStaff, type EngravedStaff } from './engrave.ts'
+import type { EngravedStaff } from './engrave.ts'
+import { engraveMeasure, type EngravedMeasure } from './engraveMeasure.ts'
 import {
   drawGlissandos,
   drawSlides,
@@ -164,30 +158,25 @@ function layOutMeasure(
   offset: number,
   x: number,
   marks: SystemMarks,
+  engravedMeasure: EngravedMeasure | undefined,
 ): { measure: MeasureLayout; staves: StaffMeasureLayout[] } | undefined {
   const index = line.first + offset
   const meta = score.measures[index]
   const width = widths[offset]
   if (!meta || width === undefined) return undefined
   const isStart = offset === 0
-  const formatter = new Formatter()
-  const voices: Voice[] = []
+  const { formatter, voices, roomlessVoices, ...music } =
+    engravedMeasure ?? engraveMeasure(score, index, marks.octaveMarks)
   const parts: PartStaves[] = []
-  const staves = staffSlots(score).map((slot, k) => {
+  const staves = staffSlots(score).flatMap((slot, k) => {
+    const engraved = music.staves[k]
+    if (!engraved) return []
     const at = { x, y: -STAVE_HEADROOM, width }
     const stave = dressedStave(score, slot, index, at, {
       isSystemStart: isStart,
       measureNumber: k === 0 && isStart ? marks.number : undefined,
       hasOctaveMarks: marks.octaveMarks,
     })
-    const engraved = engraveStaff(score, slot, index, marks.octaveMarks)
-    const own = [
-      ...engraved.noteVoices,
-      ...engraved.textVoices,
-      ...engraved.roomlessVoices,
-    ]
-    formatter.joinVoices(own)
-    voices.push(...own)
     const part = partOf(score, slot)
     if (slot.staff === 0) parts.push({ part, staves: [] })
     parts.at(-1)?.staves.push(stave)
@@ -200,18 +189,17 @@ function layOutMeasure(
       })
       if (isStart) tabStave.addClef('tab')
       if (!score.measures[index + 1]) tabStave.setEndBarType(Barline.type.END)
-      for (const voice of engraved.tabVoices) formatter.joinVoices([voice])
-      voices.push(...engraved.tabVoices)
       parts.at(-1)?.staves.push(tabStave)
     }
     return { stave, tabStave, engraved }
   })
-  const all = parts.flatMap((part) => part.staves)
+  const allStaves = parts.flatMap((part) => part.staves)
   // Clefs, signatures, and first notes stand under one another.
-  Stave.formatBegModifiers(all)
-  const noteStart = all[0]?.getNoteStartX() ?? x
-  const noteEnd = Math.min(...all.map((stave) => stave.getNoteEndX()))
-  formatter.format(voices, noteEnd - noteStart - 2 * NOTE_PADDING)
+  Stave.formatBegModifiers(allStaves)
+  const noteStart = allStaves[0]?.getNoteStartX() ?? x
+  const noteEnd = Math.min(...allStaves.map((stave) => stave.getNoteEndX()))
+  const all = [...voices, ...roomlessVoices]
+  formatter.format(all, noteEnd - noteStart - 2 * NOTE_PADDING)
   for (const { stave, tabStave, engraved } of staves) {
     // VexFlow centres a fret on the left edge of the note over it.
     tabStave?.setNoteStartX(noteStart + HALF_HEAD)
@@ -343,17 +331,26 @@ function staffGeometry(
 
 // Lays out a system of the score as it is fitted to its line, given the score
 // as it is written too. Every staff and its tablature are at the top of the
-// page, for the ink of each says what room it takes.
+// page, for the ink of each says what room it takes. `engraved` has those of its
+// measures that are engraved already and laid out nowhere yet.
 export function layOutSystem(
   score: Score,
   written: Score,
   place: SystemMeasures,
   marks: SystemMarks,
+  engraved: (EngravedMeasure | undefined)[] = [],
 ): SystemLayout {
   const { line, widths, room } = place
   let x = SYSTEM_INDENT
   const laidOut = widths.flatMap((width, offset) => {
-    const measure = layOutMeasure(score, place, offset, x, marks)
+    const measure = layOutMeasure(
+      score,
+      place,
+      offset,
+      x,
+      marks,
+      engraved[offset],
+    )
     x += width
     return measure ?? []
   })
