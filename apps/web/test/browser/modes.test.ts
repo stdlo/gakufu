@@ -1368,6 +1368,59 @@ test('a score deleted from its menu can be put back where it was, a double click
   assert.deepEqual(errors, [])
 })
 
+test('the original pages open with a score while it has something to check, and stay hidden once hidden or once there is nothing', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  const pages = page.getByRole('complementary', { name: 'Original pages' })
+  const toggle = async () => {
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('original pages show')
+    await page.keyboard.press('Enter')
+  }
+  const reopen = async () => {
+    await page.reload()
+    await page.locator('.systems svg').first().waitFor()
+  }
+  await reopen()
+  assert.equal(await pages.count(), 1)
+
+  await toggle()
+  await pages.waitFor({ state: 'detached' })
+  await reopen()
+  assert.equal(await pages.count(), 0)
+  await toggle()
+  await pages.waitFor()
+  await reopen()
+  assert.equal(await pages.count(), 1)
+
+  // Each thing to check is passed as right, until none is left.
+  const left = page.getByRole('button', { name: /to check/ })
+  await page.keyboard.press('e')
+  await page.keyboard.press('F8')
+  while ((await left.count()) > 0) {
+    const before = await left.innerText()
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(
+      (words) =>
+        ![...document.querySelectorAll('button')].some(
+          (button) => button.innerText === words,
+        ),
+      before,
+    )
+  }
+  await savedScore(page, 'Minuet in A minor')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: /^Minuet/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await pages.count(), 0)
+  await reopen()
+  assert.equal(await pages.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a deleted score can be put back after a reload for two days, and is then gone with its pages', async () => {
   const { page, errors } = await openApp()
   await page

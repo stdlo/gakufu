@@ -223,6 +223,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- A score’s original pages open with it only while it has something to check, and stay hidden once you have hidden them.
 - Lists take no room in the library until there is one: “New list” is a button under the scores, and beside Lists once there is one.
 - The app’s icon is the round label turned round, cream on deep red, with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and with 楽 alone in a browser’s tab.
 - On an iPhone or iPad, “Open a file” lets every file be chosen, a .gakufu among them, and a saved copy keeps its .gakufu ending.
