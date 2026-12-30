@@ -7,6 +7,7 @@ import {
   eventAt,
   eventAtCursor,
   instrumentRange,
+  isRest,
   keyAlter,
   measureMetaAt,
   mostAtOnce,
@@ -91,8 +92,8 @@ export function goToWrite(editor: Editor, at: Cursor): Editor {
 }
 
 // Selects what a press on the music is on. In Normal a press on the head
-// of one note of a chord picks that note, one beside the heads takes the
-// chord whole, and one on a rest says how a note is written there.
+// of one note of a chord picks that note, one beside the heads or on a slash
+// takes the event whole, and one on a rest says how a note is written there.
 export function pressOn(
   editor: Editor,
   ref: EventRef,
@@ -100,7 +101,9 @@ export function pressOn(
   staffLine: number,
 ): Editor {
   if (editor.mode.name !== 'normal') return select(editor, ref)
-  if (lines.length === 0) {
+  const isOnRest =
+    hasEvent(editor.score, ref) && isRest(eventAt(editor.score, ref))
+  if (isOnRest) {
     return refuse(
       select(editor, ref),
       inWords({

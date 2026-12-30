@@ -101,6 +101,7 @@ import {
   pressOn,
   stepThroughChord,
   removePicked,
+  tapOn,
 } from '../src/chordNotes.ts'
 import { statusOf } from '../src/statusWords.ts'
 import { getEditor, setEditor, update } from '../src/store.ts'
@@ -4616,6 +4617,17 @@ test('a press on a rest in Normal selects it and offers Notes', () => {
   assert.deepEqual(pressed.selection?.head, eventOf(0, 1))
   assert.equal(pressed.notice, 'A rest. “Notes” writes a note there.')
   assert.equal(pressed.offer, 'notes')
+})
+
+test('a press or a tap on a slash in Normal selects it and says nothing of a rest', () => {
+  const slashed = typedLine(select(editingOde(), eventOf(0, 1)), 'slashes')
+  const other = select(slashed, eventOf(0, 0))
+  for (const pressing of [pressOn, tapOn]) {
+    const pressed = pressing(other, eventOf(0, 1), [], 4)
+    assert.deepEqual(pressed.selection?.head, eventOf(0, 1))
+    assert.equal(pressed.notice, undefined)
+    assert.equal(pressed.offer, undefined)
+  }
 })
 
 test('; goes up a chord a note at a time and , down it, each then to the whole chord, and Escape goes back to the whole chord', () => {
