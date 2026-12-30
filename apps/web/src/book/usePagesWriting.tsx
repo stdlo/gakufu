@@ -4,6 +4,7 @@ import {
   type BookPage,
   type PagesPiece,
   type Part,
+  type Stroke,
 } from '@gakufu/pages'
 import { useMemo, useState, type RefObject } from 'react'
 import type { useScoreDress } from '../settings.ts'
@@ -81,9 +82,20 @@ export function usePagesWriting(props: {
   const sheets = drawn.find(({ index }) => index === now)?.sheets ?? []
   const inSight = [...new Set(sheets.map(({ page }) => page.number))]
 
+  function seenOn(page: number): readonly Stroke[] {
+    return piece.hidesMarks ? [] : strokesOn(marks.writing, page)
+  }
+
   async function showMarks() {
     const stored = await changePiece(piece.id, { hidesMarks: false })
     if (stored) props.onPiece(stored.piece)
+  }
+
+  // What is hidden is not changed: a first press shows it, and the next does
+  // what it is for.
+  function onceSeen(change: () => void) {
+    if (piece.hidesMarks) showMarks().catch(props.onFailed)
+    else change()
   }
 
   const writing = useWriting({
@@ -95,7 +107,7 @@ export function usePagesWriting(props: {
       isAsItWas: isShownAsItWas(sheet.page, isAsked),
     })),
     hand: props.hand,
-    strokesOn: (page) => strokesOn(marks.writing, page),
+    strokesOn: seenOn,
     ink: tools.ink,
     isErasing: tools.isErasing,
     isByHand: tools.isByHand,
@@ -124,6 +136,10 @@ export function usePagesWriting(props: {
   })
 
   const { done, undone } = marks.writing
+  const canUndo = done.some(({ page }) => inSight.includes(page))
+  const canRedo = undone.some(({ page }) => inSight.includes(page))
+  const undo = () => canUndo && onceSeen(() => marks.undo(inSight))
+  const redo = () => canRedo && onceSeen(() => marks.redo(inSight))
   // What “Clear” takes away: what is in this score, and not in another piece of
   // the same page.
   const written = sheets.flatMap(({ index, page, part }) => {
@@ -147,9 +163,7 @@ export function usePagesWriting(props: {
         <MarksOver
           key={sheet.key}
           sheet={sheet}
-          strokes={
-            piece.hidesMarks ? [] : strokesOn(marks.writing, sheet.page.number)
-          }
+          strokes={seenOn(sheet.page.number)}
           erased={writing.erased}
           shade={sheet.isAsItWas ? 'light' : shade}
           {...(index === now && {
@@ -174,15 +188,15 @@ export function usePagesWriting(props: {
           shade={shade}
           dress={props.dress}
           sight={sight}
-          canUndo={done.some(({ page }) => inSight.includes(page))}
-          canRedo={undone.some(({ page }) => inSight.includes(page))}
+          canUndo={canUndo}
+          canRedo={canRedo}
           clears={cleared && `page ${cleared.index + 1}`}
-          onUndo={() => marks.undo(inSight)}
-          onRedo={() => marks.redo(inSight)}
+          onUndo={undo}
+          onRedo={redo}
           onClear={() => {
             if (!cleared) return
             const { number: page, gone } = cleared
-            marks.add({ page, come: [], gone })
+            onceSeen(() => marks.add({ page, come: [], gone }))
           }}
         />
       )}
@@ -196,8 +210,8 @@ export function usePagesWriting(props: {
     handlers: writing.handlers,
     isByHand: tools.isByHand,
     writeByHand: tools.writeByHand,
-    undo: () => marks.undo(inSight),
-    redo: () => marks.redo(inSight),
+    undo,
+    redo,
     // The page is turned.
     putAway() {
       setOutside(false)

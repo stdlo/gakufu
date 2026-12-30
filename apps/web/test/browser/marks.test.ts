@@ -268,6 +268,53 @@ test(
   },
 )
 
+test('what is hidden is shown by the first press of Undo, Clear, or the eraser, and changed only by the next', async () => {
+  const { page } = await openApp()
+  await keepPages(page, printedPdf(1))
+  await page.keyboard.press('w')
+  for (const x of [300, 340, 380]) await page.mouse.click(x, 400)
+  await areStored(page, 3)
+  const hide = async () => {
+    await page.keyboard.press('w')
+    await (await openMenu(page)).getByLabel('Marks').click()
+    await haveLines(page, 0)
+    await page.keyboard.press('Escape')
+  }
+  await hide()
+  await page.keyboard.press('u')
+  await haveLines(page, 3)
+  await areStored(page, 3)
+  await page.keyboard.press('u')
+  await haveLines(page, 2)
+  await areStored(page, 2)
+
+  await page.keyboard.press('w')
+  await hide()
+  await page.keyboard.press('w')
+  await button(page, 'Clear page 1').click()
+  await haveLines(page, 2)
+  await areStored(page, 2)
+  await button(page, 'Clear page 1').click()
+  await haveLines(page, 0)
+  await button(page, 'Undo').click()
+  await haveLines(page, 2)
+
+  await hide()
+  await page.keyboard.press('w')
+  await button(page, 'Eraser').click()
+  const erase = async () => {
+    await page.mouse.move(280, 400)
+    await page.mouse.down()
+    await page.mouse.move(400, 400, { steps: 4 })
+    await page.mouse.up()
+  }
+  await erase()
+  await haveLines(page, 2)
+  await areStored(page, 2)
+  await erase()
+  await haveLines(page, 0)
+})
+
 test(
   'a line is erased, by the pencil or a finger, and a page cleared, and each is taken back and done again',
   PENCIL,

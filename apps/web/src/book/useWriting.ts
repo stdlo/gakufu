@@ -34,7 +34,13 @@ type Held = {
   places: Places
 } & (
   | { does: 'write'; ink: Ink; width: number; points: Point[] }
-  | { does: 'erase'; last: Point; gone: Stroke[] }
+  // `among` is what was there to be erased when the eraser came down.
+  | {
+      does: 'erase'
+      among: readonly Stroke[]
+      last: Point
+      gone: Stroke[]
+    }
 )
 
 // The id of the last line that was written, so that none has the same.
@@ -49,6 +55,7 @@ export function useWriting(props: {
   sheets: Sheet[]
   // The hand that holds the pencil.
   hand: Hand
+  // The lines on a page that are seen.
   strokesOn: (page: number) => readonly Stroke[]
   ink: Ink
   isErasing: boolean
@@ -88,7 +95,8 @@ export function useWriting(props: {
   }
 
   function touchedOn(
-    { at, box, page }: Sheet,
+    strokes: readonly Stroke[],
+    { at, box }: Sheet,
     places: Places,
     from: Point,
     to: Point,
@@ -99,9 +107,7 @@ export function useWriting(props: {
       places.taken(from.x, from.y),
       places.taken(to.x, to.y),
     ]
-    return props
-      .strokesOn(page.number)
-      .filter((stroke) => isTouched(stroke, first, last, reach))
+    return strokes.filter((stroke) => isTouched(stroke, first, last, reach))
   }
 
   function draw(sheet: Sheet, points: Point[]) {
@@ -110,7 +116,8 @@ export function useWriting(props: {
 
   function eraseTo(now: Held & { does: 'erase' }, to: Point) {
     const known = new Set(now.gone.map(({ id }) => id))
-    const touched = touchedOn(now.sheet, now.places, now.last, to).filter(
+    const { among, sheet, places, last } = now
+    const touched = touchedOn(among, sheet, places, last, to).filter(
       ({ id }) => !known.has(id),
     )
     now.last = to
@@ -171,7 +178,9 @@ export function useWriting(props: {
     const edge = element.current?.getBoundingClientRect()
     props.onBegin(isPen, event.clientY - (edge?.top ?? 0))
     if (isErasing) {
-      const now = { ...by, does: 'erase' as const, last: point, gone: [] }
+      const among = props.strokesOn(page.number)
+      const does = 'erase' as const
+      const now = { ...by, does, among, last: point, gone: [] }
       held.current = now
       eraseTo(now, point)
       return
@@ -198,7 +207,9 @@ export function useWriting(props: {
       if (!sheet || !props.isErasing) return false
       const point = pointOn(sheet, event)
       const places = placesOn(sheet.page, sheet.isAsItWas)
-      if (touchedOn(sheet, places, point, point).length === 0) return false
+      const strokes = props.strokesOn(sheet.page.number)
+      const touched = touchedOn(strokes, sheet, places, point, point)
+      if (touched.length === 0) return false
     }
     if (sheet) begin(sheet, event, props.isErasing)
     else props.onOutside()
