@@ -33,6 +33,10 @@ const LEAST_WIDTH = 0.12
 // and nearly nothing else was over 0.13 in the second.
 const LEAST_DRAWN = 0.75
 const LEAST_ALONE = 0.12
+// How many staves a page can have at most. One whose lines cross its columns
+// more often than so many would, as the hatching of a picture does, is no page
+// of music, and to put them all together would take minutes.
+const MOST_STAVES = 40
 
 // Where the five lines of a staff cross a column with nothing between them.
 function crossingsIn(ink: Ink, x: number, found: Crossing[]): void {
@@ -65,7 +69,7 @@ function crossingsIn(ink: Ink, x: number, found: Crossing[]): void {
   }
 }
 
-function middleOf(numbers: number[]): number {
+export function middleOf(numbers: number[]): number {
   return numbers.toSorted((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0
 }
 
@@ -181,8 +185,10 @@ function staffOf(ink: Ink, crossings: Crossing[]): Staff | undefined {
 // is found as the five of them that cross the most columns.
 export function stavesIn(ink: Ink): Staff[] {
   const crossings: Crossing[] = []
+  const most = (MOST_STAVES * ink.width) / COLUMN_STEP
   for (let x = 0; x < ink.width; x += COLUMN_STEP) {
     crossingsIn(ink, x, crossings)
+    if (crossings.length > most) return []
   }
   const found = together(crossings)
     .toSorted((a, b) => b.length - a.length)

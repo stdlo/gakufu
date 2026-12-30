@@ -67,6 +67,12 @@ test('rows of words and of the lines of a table are not taken for staves', () =>
   )
 })
 
+test('a page covered in fine level lines is one with no staves', () => {
+  const drawing = new Drawing()
+  for (let y = 0; y < 1600; y += 5) drawing.box(0, y, 1200, 1)
+  assert.deepEqual(drawing.printed().lines, [])
+})
+
 test('a number over a line’s start is found where it is as high as a piece’s, and a measure’s is not taken for one', () => {
   const { lines } = pageOf([
     { top: 200, over: 'name' },

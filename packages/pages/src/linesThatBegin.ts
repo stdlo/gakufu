@@ -7,6 +7,7 @@
 // time signature is no sign of a new piece, so none is looked for.
 
 import type { PrintedLine, PrintedPage } from './printedLines.ts'
+import { middleOf } from './printedStaves.ts'
 
 // How much more space than a page's lines mostly have over them says that a
 // piece begins, and how far a line is indented, in the distance between two
@@ -24,13 +25,9 @@ function lowQuarter(numbers: number[]): number {
   return numbers.toSorted((a, b) => a - b)[Math.floor(numbers.length / 4)] ?? 0
 }
 
-function middle(numbers: number[]): number {
-  return numbers.toSorted((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0
-}
-
 // For every line of the pages in order, whether it begins a piece. The first
 // always does.
-export function linesThatBegin(pages: PrintedPage[]): boolean[] {
+export function linesThatBegin(pages: Pick<PrintedPage, 'lines'>[]): boolean[] {
   let before: PrintedLine | undefined
   return pages.flatMap(({ lines }) => {
     const usual = lowQuarter(
@@ -39,7 +36,7 @@ export function linesThatBegin(pages: PrintedPage[]): boolean[] {
         return above ? [spaceOver(line, above)] : []
       }),
     )
-    const margin = middle(lines.map(({ left }) => left))
+    const margin = middleOf(lines.map(({ left }) => left))
     return lines.map((line, index) => {
       const last = before
       before = line
