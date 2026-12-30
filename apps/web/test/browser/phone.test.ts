@@ -85,31 +85,31 @@ test('with Chord on, taps on the keys stack onto the selected note, in whatever 
   assert.deepEqual(errors, [])
 })
 
-test('with Chord on in a written score, a key and a tap on the staff add to a note and replace none', async () => {
+test('with Chord on in a written score, a tap on the staff goes to a note, and the keys add to it and replace none', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await change(page, 'Piano keys')
   await press(page, 'Chord', 'G4')
-  // The first chord has two of the heads now. The third note is an F, and
-  // half a space over the fourth, a G, is an A.
-  const [third, fourth] = [await notehead(page, 3), await notehead(page, 4)]
-  await page.touchscreen.tap(third.x, fourth.y - 5)
+  // The first chord has two of the heads now. Over the staff at the third
+  // note is no head.
+  const third = await notehead(page, 3)
+  await page.touchscreen.tap(third.x, third.y - 40)
   assert.deepEqual(await stored(page, 'Ode to Joy'), [
     'E4 G4 quarter',
     'E4 quarter',
-    'F4 A4 quarter',
+    'F4 quarter',
     'G4 quarter',
   ])
   // The bar with the plus stands at the chord the next note goes into.
   const plus = await page.locator('.cursor.stacking').boundingBox()
   assert.ok(plus && Math.abs(plus.x - third.x) < 20)
-  await press(page, 'C5')
+  await press(page, 'A4', 'C5')
   assert.equal((await stored(page, 'Ode to Joy'))[2], 'F4 A4 C5 quarter')
   assert.deepEqual(errors, [])
 })
 
 test(
-  'while writing, a tap on the staff writes a note there and a scroll writes nothing',
+  'while writing, a tap on the staff and a scroll write nothing, and the tap says where the next key writes',
   chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
   async () => {
     const { page, errors } = await openApp()
@@ -134,10 +134,15 @@ test(
     // Under the staff where the third note is, clear of its head.
     await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
     await page.touchscreen.tap(third.x, first.y + 20)
+    assert.equal(
+      await page.getByRole('button', { name: 'Undo' }).isDisabled(),
+      true,
+    )
+    await press(page, 'A4')
     assert.deepEqual(await stored(page, 'Ode to Joy'), [
       'E4 quarter',
       'E4 quarter',
-      'A3 quarter',
+      'A4 quarter',
       'G4 quarter',
     ])
     assert.deepEqual(errors, [])

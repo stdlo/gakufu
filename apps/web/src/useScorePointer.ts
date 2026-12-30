@@ -1,12 +1,12 @@
-// What a mouse, a finger, and a pen do on the music: a press selects or
-// writes, a drag selects a run or moves the note it started on, and a finger
-// that rests selects on to a note.
+// What a mouse, a finger, and a pen do on the music: a press selects, or with
+// a mouse writes, a drag selects a run or moves the note it started on, and a
+// finger that rests selects on to a note.
 
 import { cursorAt, type EventRef } from '@gakufu/core'
 import type { Hit, ScoreView, Written } from '@gakufu/render'
 import { useEffect, useRef, type RefObject } from 'react'
 import { pitchSteps } from './changes.ts'
-import { headAt, pickToWriteOver, pressOn } from './chordNotes.ts'
+import { goToWrite, headAt, pickToWriteOver, pressOn } from './chordNotes.ts'
 import {
   holdsSelecting,
   isPrinted,
@@ -15,7 +15,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { placeNote } from './entry.ts'
-import { isStacking, touch } from './modes.ts'
+import { touch } from './modes.ts'
 import { linesOf } from './overlay.ts'
 import {
   restOn,
@@ -167,7 +167,7 @@ export function useScorePointer(props: {
 
   // The note whose head a press while writing is on. A mouse is on it nearly
   // as far as it is drawn, so that a click on the next line or space writes
-  // there. A finger has more, but for one that stacks notes close together.
+  // there. A finger, which writes nothing there, has more.
   function headUnder(
     event: React.MouseEvent,
     hit: Hit,
@@ -175,7 +175,7 @@ export function useScorePointer(props: {
     const editor = getEditor()
     const at = pointIn(event)
     const { part, staff, measure } = hit
-    const isFinger = contact.current !== undefined && !isStacking(editor)
+    const isFinger = contact.current !== undefined
     // The voice being written comes first where two have a note there.
     const voices = hit.events
       .map((_, voice) => voice)
@@ -204,8 +204,9 @@ export function useScorePointer(props: {
     return undefined
   }
 
-  // Selects the note at a click or a tap, or in Notes mode writes one where
-  // there is no head under it.
+  // Selects the note at a click or a tap. In Notes mode a click writes one
+  // where there is no head under it, which the ghost note has shown. A tap,
+  // which nothing shows the place of, only says where the piano's keys write.
   function press(event: React.MouseEvent) {
     const hit = hitAt(event)
     const editor = getEditor()
@@ -232,7 +233,11 @@ export function useScorePointer(props: {
       const at = ref
         ? cursorAt(editor.score, ref)
         : { part, staff, measure, voice: editor.cursor.voice, tick: 0 }
-      update((current) => placeNote(current, at, hit.staffLine))
+      update((current) =>
+        contact.current
+          ? goToWrite(current, at)
+          : placeNote(current, at, hit.staffLine),
+      )
       return
     }
     const ref = refAt(hit, undefined)
@@ -511,7 +516,8 @@ export function useScorePointer(props: {
   }
 
   // In Notes mode, a ghost note shows where a click would put one. On a head
-  // that is there, a click selects it and there is none.
+  // that is there, a click selects it and there is none, nor is there one for
+  // a pen held over the page, whose tap writes nothing.
   function showGhost(event: React.PointerEvent) {
     const editor = getEditor()
     const mark = ghost.current
@@ -536,7 +542,7 @@ export function useScorePointer(props: {
       }
       return
     }
-    showGhost(event)
+    if (event.pointerType === 'mouse') showGhost(event)
     if (mouseDrag.current) onDrag(event, mouseDrag.current)
   }
 

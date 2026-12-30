@@ -5,6 +5,7 @@ import {
   cursorAt,
   editingRange,
   eventAt,
+  eventAtCursor,
   instrumentRange,
   keyAlter,
   measureMetaAt,
@@ -17,6 +18,7 @@ import {
   stepInKey,
   tiedChain,
   transposePitch,
+  type Cursor,
   type EventRef,
   type KeySignature,
   type Note,
@@ -35,7 +37,7 @@ import {
 } from './editor.ts'
 import { addToEvent, middleAt } from './entry.ts'
 import { withLengthOf } from './modes.ts'
-import { moveStaff, select } from './selection.ts'
+import { atCursor, moveStaff, select } from './selection.ts'
 import { inWords, type Told } from './pointer.ts'
 
 // Where the picked note is: its chord, and its place counted from the
@@ -77,6 +79,15 @@ export function pickToWriteOver(
   note: number,
 ): Editor {
   return pick(withLengthOf(editor, ref), ref, note)
+}
+
+// Goes to a place while writing, for the next key to write there, over the
+// event it has, as a finger does that is on no head.
+export function goToWrite(editor: Editor, at: Cursor): Editor {
+  const there = eventAtCursor(editor.score, at)
+  return there
+    ? atCursor(withLengthOf(editor, there), there)
+    : { ...editor, cursor: at, selection: undefined }
 }
 
 // Selects what a press on the music is on. In Normal a press on the head
