@@ -322,7 +322,7 @@ export function EditorScreen(props: {
     showSource,
     detachSource: () => void detachSource(),
     exportMusicXml: () => void orSayWhy(saveMusicXml),
-    exportMidi: () => saveMidi(getEditor().score),
+    exportMidi: () => void orSayWhy(saveMidi),
     shareLink: () => {
       // What came of it is said over the score, where the menu would cover it.
       document.getElementById('this-score')?.hidePopover()

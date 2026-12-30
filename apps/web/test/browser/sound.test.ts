@@ -4,6 +4,13 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import {
+  importMidi,
+  newScore,
+  scoreToFile,
+  writeEvents,
+  type Event,
+} from '@gakufu/core'
 import type { Locator, Page } from 'playwright'
 import { breakableSound, type Breakage } from './breakableSound.ts'
 import { savedScore } from './savedScore.ts'
@@ -793,5 +800,66 @@ test("Export PDF in a score's menu prints the score with every line drawn", asyn
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
   await page.getByRole('menuitem', { name: 'Export PDF' }).click()
   await page.locator('body[data-printed="4 lines"]').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a slash plays the chord named over it, the next one with no name the same, and the MIDI file has them', async () => {
+  const slash: Event = {
+    duration: { base: 'half', dots: 0 },
+    notes: [],
+    slash: 'rhythm',
+  }
+  const empty = newScore({
+    id: 'slashes',
+    title: 'Slashes',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const { score } = writeEvents(
+    empty,
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [{ ...slash, chordSymbol: 'C' }, slash],
+  )
+  const { page, errors } = await openApp(() => {
+    const play = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function startNoted(when) {
+      // Each note is a triangle, with a sine over it.
+      if (this.type === 'triangle') {
+        const heard = document.body.dataset.heard ?? ''
+        document.body.dataset.heard = `${heard} ${this.frequency.value.toFixed()}`
+      }
+      play.call(this, when)
+    }
+  })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'slashes.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  // C4, E4, and G4, in hertz, twice.
+  await page
+    .locator('body[data-heard=" 262 330 392 262 330 392"]')
+    .waitFor({ state: 'attached' })
+
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('Export MIDI')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('Enter'),
+  ])
+  const { score: read } = importMidi(await readFile(await download.path()), 'x')
+  assert.deepEqual(
+    firstVoice(read, 0)?.map(({ notes }) =>
+      notes.map(({ step, octave }) => `${step}${octave}`),
+    ),
+    [
+      ['C4', 'E4', 'G4'],
+      ['C4', 'E4', 'G4'],
+    ],
+  )
   assert.deepEqual(errors, [])
 })

@@ -1,5 +1,10 @@
-import { exportMidi, scoreToFile, type Score } from '@gakufu/core'
-import { loadMusicXmlWriter, readyMusicXmlWriter } from './lazy.ts'
+import { exportMidi, hasSlashes, scoreToFile, type Score } from '@gakufu/core'
+import {
+  loadMusicXmlWriter,
+  loadSlashChords,
+  readyMusicXmlWriter,
+  readySlashChords,
+} from './lazy.ts'
 
 // The name a score's file gets, from its title.
 export function fileName(title: string): string {
@@ -50,7 +55,12 @@ export async function saveMusicXml(score: Score): Promise<void> {
   )
 }
 
-// Saves a score as a MIDI file, as it is played.
-export function saveMidi(score: Score): void {
-  download(`${fileName(score.title)}.mid`, exportMidi(score), 'audio/midi')
+// Saves a score as a MIDI file, as it is played: with the chords of its
+// slashes, if it has any.
+export async function saveMidi(score: Score): Promise<void> {
+  const withSlashChords = hasSlashes(score)
+    ? (readySlashChords() ?? (await loadSlashChords()))
+    : undefined
+  const played = withSlashChords ? withSlashChords(score) : score
+  download(`${fileName(score.title)}.mid`, exportMidi(played), 'audio/midi')
 }

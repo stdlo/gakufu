@@ -40,6 +40,7 @@ import {
   type Sounded,
 } from '@gakufu/playback'
 import type { Range } from '@gakufu/soundfont'
+import { withSlashChords } from '@gakufu/theory'
 import { SoundfontError } from '@gakufu/soundfont/error'
 import { useSyncExternalStore } from 'react'
 import { refuse, selected, type Editor } from './editor.ts'
@@ -228,7 +229,7 @@ export function togglePlayback(): void {
     void playOn(player)
   } else {
     stopPlayback()
-    const whole = performScore(score)
+    const whole = performScore(withSlashChords(score))
     performed = score.parts.map(soundOf)
     player.load(whole)
     const [first] = selected(getEditor())
@@ -257,7 +258,7 @@ export function toggleRepeating(): void {
   // Where no sound comes, Play tries the passage again.
   paused = whereItIs()
   performed = score.parts.map(soundOf)
-  const round = performPassage(score, passage)
+  const round = performPassage(withSlashChords(score), passage)
   player.loadPassage(round)
   void playOn(player, 0, countsIn ? beatsBefore(score, passage) : [])
   void bring(performed, round.notes)
@@ -282,7 +283,7 @@ onChange(() => {
   if (!passage) return
   if (score === repeated.score && passage === repeated.passage) return
   repeated = { score, passage }
-  const round = performPassage(score, passage)
+  const round = performPassage(withSlashChords(score), passage)
   player.changePassage(round)
   void bringForRound(round.notes)
 })
@@ -383,8 +384,9 @@ export function soundingEvents(): NoteGroup[] | undefined {
     const { part, staff, measure, voice, event } = note.source
     const staffMeasure = score.parts[part]?.staves[staff]?.measures[measure]
     const inVoice = staffMeasure?.voices[voice]
-    const written = inVoice?.events[event]?.notes
-    if (!staffMeasure || !inVoice || !written) continue
+    // A slash has no notes to show, though its chord sounds.
+    const written = inVoice?.events[event]?.notes ?? []
+    if (!staffMeasure || !inVoice || written.length === 0) continue
     const key = `${part}:${staff}:${measure}:${voice}:${event}`
     const clefs = clefsOfEvents(staffMeasure, inVoice)
     const entry = events.get(key) ?? {

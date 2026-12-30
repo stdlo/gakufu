@@ -73,6 +73,7 @@ export function loadEditingWhenIdle(): void {
   const load = () => {
     void loadEditing().catch(() => undefined)
     void loadMusicXmlWriter().catch(() => undefined)
+    void loadSlashChords().catch(() => undefined)
   }
   if ('requestIdleCallback' in window) requestIdleCallback(load)
   else setTimeout(load, SETTLE_MS)
@@ -139,6 +140,26 @@ export async function loadMusicXmlWriter(): Promise<MusicXmlWriter> {
   )
   musicXmlWriter = exportMusicXml
   return exportMusicXml
+}
+
+type SlashChords = typeof import('@gakufu/theory/slashChords').withSlashChords
+
+let slashChords: SlashChords | undefined
+
+// What gives the slashes of a score their chords, for a MIDI file of it, once
+// it is here. It is fetched ahead of the tap, as what writes MusicXML is, and
+// brings the guitar's chord shapes, which only the editor has otherwise.
+export function readySlashChords(): SlashChords | undefined {
+  return slashChords
+}
+
+export async function loadSlashChords(): Promise<SlashChords> {
+  const { withSlashChords } = await fetched(
+    () => import('@gakufu/theory/slashChords'),
+    'Exporting didn’t load. Check the network, then try again.',
+  )
+  slashChords = withSlashChords
+  return withSlashChords
 }
 
 // What makes a link that holds a score, and reads one. Most visits do

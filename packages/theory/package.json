@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./slashChords": "./src/slashChords.ts",
     "./strumShapes": "./src/strumShapes.ts"
   },
   "scripts": {
