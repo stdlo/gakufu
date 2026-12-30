@@ -12,6 +12,7 @@ import {
   tremoloEnds,
   voicesIn,
   type Event,
+  type Lyric,
   type MeasureMeta,
   type Neck,
   type Score,
@@ -54,6 +55,12 @@ import {
   staveNote,
   struct,
 } from './staveNote.ts'
+import {
+  notesOfRow,
+  textTimes,
+  type TextRow,
+  type TextTime,
+} from './textRows.ts'
 import {
   bracketSide,
   tupletRuns,
@@ -113,21 +120,16 @@ function softVoice(meta: MeasureMeta, notes: Note[]): Voice {
     .addTickables(notes)
 }
 
-// A voice of text that keeps time with a voice of notes: one text note
-// under (or over) each event that has text, and an invisible note for
-// each that has none, so the formatter leaves room for the words.
-function textVoice(
+// The words at a voice's notes, in a voice that keeps time with them, with an
+// invisible note for each event that has none.
+function wordsVoice(
   meta: MeasureMeta,
   events: Event[],
-  make: (event: Event, index: number) => Note | undefined,
-): Voice | undefined {
-  let any = false
-  const notes = events.map((event, index) => {
-    const made = make(event, index)
-    if (made) any = true
-    return made ?? new GhostNote(struct(event))
-  })
-  if (!any) return undefined
+  written: (NoteWords | undefined)[],
+): Voice {
+  const notes = events.map(
+    (event, index) => written[index]?.note ?? new GhostNote(struct(event)),
+  )
   tuplets(notes, tupletRuns(events))
   return softVoice(meta, notes)
 }
@@ -207,81 +209,83 @@ function roomVoice(
   return softVoice(meta, notes)
 }
 
-function leftText(event: Event, text: string): SpacedText {
-  return new SpacedText({ ...struct(event), text }).setJustification(
+function chordName(name: string, time: TextTime): SpacedText {
+  const text = withAccidentalSigns(name)
+  return new SpacedText({ ...time, text }).setJustification(
     TextNote.Justification.LEFT,
   )
 }
 
-// The voices of one verse of a voice of notes, one for each row its words
-// are set in, with its syllables added to those of their events.
-function verseVoices(
-  meta: MeasureMeta,
-  events: Event[],
-  verse: number,
-  syllables: Syllable[][],
-): (Voice | undefined)[] {
-  const sung = events.map((event, index) => {
-    const lyric = event.lyrics?.find((one) => one.verse === verse)
-    if (!lyric) return []
-    const rows = lyricRows(lyric.text).map((text) =>
-      new SpacedText({ ...struct(event), text }).setJustification(
-        TextNote.Justification.CENTER,
-      ),
-    )
-    const [first] = rows
-    const last = rows.at(-1)
-    if (!first || !last) return []
-    const { text, hyphenAfter = false } = lyric
-    syllables[index]?.push({ rows, first, last, verse, text, hyphenAfter })
-    return rows
-  })
-  const rowCount = Math.max(...sung.map((rows) => rows.length))
-  return Array.from({ length: rowCount }, (_, row) =>
-    textVoice(meta, events, (_event, index) => sung[index]?.[row]),
+// A syllable of a verse, in the rows its words are set in.
+function syllableOf(lyric: Lyric, time: TextTime): Syllable | undefined {
+  const rows = lyricRows(lyric.text).map((text) =>
+    new SpacedText({ ...time, text }).setJustification(
+      TextNote.Justification.CENTER,
+    ),
   )
+  const [first] = rows
+  const last = rows.at(-1)
+  if (!first || !last) return undefined
+  const { verse, text, hyphenAfter = false } = lyric
+  return { rows, first, last, verse, text, hyphenAfter }
 }
 
-// Adds the text over and under one voice: chord symbols, words, dynamics,
-// and lyrics.
+// The rows of the verses under a measure, each verse's from its first row down.
+function verseRows(syllables: Syllable[][][]): TextRow[] {
+  const byVerse = Map.groupBy(syllables.flat(2), ({ verse }) => verse)
+  return [...byVerse].flatMap(([verse, sung]) => {
+    const count = Math.max(...sung.map(({ rows }) => rows.length))
+    return Array.from({ length: count }, (_, row) =>
+      syllables.map((events) =>
+        events.map((own) => own.find((one) => one.verse === verse)?.rows[row]),
+      ),
+    )
+  })
+}
+
+// Adds the text over and under a measure: chord symbols, words, dynamics, and
+// lyrics.
 function addText(
   engraved: EngravedStaff,
   measure: StaffMeasure,
-  voice: number,
   meta: MeasureMeta,
 ): void {
-  const events = measure.voices[voice]?.events ?? []
-  const { text } = engraved
-  const names = events.map((event) =>
-    event.chordSymbol
-      ? leftText(event, withAccidentalSigns(event.chordSymbol))
-      : undefined,
+  const { text, textVoices, roomlessVoices } = engraved
+  const times = textTimes(measure)
+  const ofEach = <Text>(
+    make: (event: Event, time: TextTime) => Text | undefined,
+  ) =>
+    measure.voices.map(({ events }, voice) =>
+      events.map((event, index) => {
+        const time = times[voice]?.[index]
+        return time && make(event, time)
+      }),
+    )
+  text.chordNames = ofEach(({ chordSymbol }, time) =>
+    chordSymbol ? chordName(chordSymbol, time) : undefined,
   )
-  text.chordNames[voice] = names
-  const chordNames = textVoice(meta, events, (_event, index) => names[index])
-  const written = events.map((event) => wordsAt(event))
-  text.words.push(...written.filter((one) => one !== undefined))
-  const words = textVoice(meta, events, (_event, index) => written[index]?.note)
-  const letters = events.map((event) =>
-    event.dynamic
-      ? new TextDynamics({ ...struct(event), text: event.dynamic })
-      : undefined,
+  text.dynamics = ofEach(({ dynamic }, time) =>
+    dynamic ? new TextDynamics({ ...time, text: dynamic }) : undefined,
   )
-  text.dynamics[voice] = letters
-  const dynamics = textVoice(meta, events, (_event, index) => letters[index])
-  const verses = new Set(
-    events.flatMap((event) => (event.lyrics ?? []).map((l) => l.verse)),
-  )
-  const lyrics = [...verses].flatMap((verse) =>
-    verseVoices(meta, events, verse, engraved.syllables[voice] ?? []),
-  )
-  if (words) {
-    const haveRoom = written.some((one) => one?.keepsRoom)
-    const voices = haveRoom ? engraved.textVoices : engraved.roomlessVoices
-    voices.push(words)
+  engraved.syllables = ofEach(({ lyrics = [] }, time) =>
+    lyrics.flatMap((lyric) => syllableOf(lyric, time) ?? []),
+  ).map((events) => events.map((own) => own ?? []))
+  const rows = [
+    text.chordNames,
+    text.dynamics,
+    ...verseRows(engraved.syllables),
+  ]
+  for (const notes of rows.flatMap((row) => notesOfRow(measure, row))) {
+    textVoices.push(softVoice(meta, notes))
   }
-  for (const one of [chordNames, dynamics, ...lyrics]) {
-    if (one) engraved.textVoices.push(one)
+  for (const { events } of measure.voices) {
+    const written = events.map(wordsAt)
+    const words = written.filter((one) => one !== undefined)
+    if (words.length === 0) continue
+    text.words.push(...words)
+    const haveRoom = words.some(({ keepsRoom }) => keepsRoom)
+    const voices = haveRoom ? textVoices : roomlessVoices
+    voices.push(wordsVoice(meta, events, written))
   }
 }
 
@@ -307,7 +311,7 @@ export function engraveStaff(
     textVoices: [],
     roomlessVoices: [],
     text: { words: [], chordNames: [], dynamics: [] },
-    syllables: measure.voices.map(({ events }) => events.map(() => [])),
+    syllables: [],
     under: underNotes(score, slot, index),
     beams: [],
     tremolos: [],
@@ -318,9 +322,7 @@ export function engraveStaff(
   if (engraved.isMeasureRest) {
     engraved.measureRest = measureRest(measure.clef)
     engraved.noteVoices.push(softVoice(meta, [engraved.measureRest]))
-    measure.voices.forEach((_, voice) => {
-      addText(engraved, measure, voice, meta)
-    })
+    addText(engraved, measure, meta)
     return engraved
   }
   const voices = voicesIn(measure)
@@ -395,8 +397,8 @@ export function engraveStaff(
     if (under.length > 0) {
       engraved.textVoices.push(roomVoice(meta, events, runs, under))
     }
-    addText(engraved, measure, voiceIndex, meta)
   })
+  addText(engraved, measure, meta)
   addClefChanges(measure, engraved.notes, hasOctaveMarks)
   return engraved
 }

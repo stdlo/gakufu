@@ -99,6 +99,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### How the page is drawn
 
+- Chord symbols, dynamics, and lyrics that the two voices of a staff have on different beats no longer run into each other.
 - A guitar file with a hammer-on or a pull-off that names no string, beside a second voice, opens, where it could stop the app.
 - What stands over and under a staff is never drawn over anything else there: marks, dynamics, octave lines, words, the pedal, chord symbols, lyrics, note names, fingerings, endings, tempos, and signs go out from the staff in one order, each clear of what is nearer, and a line of music is only as tall as what is on it needs.
 - A hairpin that ends at the dynamic of a line's first note is no longer drawn over it there.

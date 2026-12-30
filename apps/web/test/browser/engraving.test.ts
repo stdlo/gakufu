@@ -3463,7 +3463,7 @@ function crowded(score: Score, kind: OctaveLineKind, isSung: boolean): Score {
           }
         })
         if (e % 2 === 0) event.articulations = ['staccato', 'accent']
-        if (e % 2 === 0 && m !== 1) {
+        if (e % 2 === 0 && m !== 1 && event.notes.length > 0) {
           event.ornament = { kind: 'trill', line: true, alter: -1 }
         }
         if (s === 0 && isSung) {
@@ -3478,14 +3478,16 @@ function crowded(score: Score, kind: OctaveLineKind, isSung: boolean): Score {
         }
       })
       const [first] = events
-      const [note] = first?.notes ?? []
-      assert.ok(first && note)
+      assert.ok(first)
+      const [note] = first.notes
       Object.assign(first, {
-        grace: {
-          pitches: [{ ...note, alter: 1 }],
-          slashed: true,
-          slurred: true,
-        },
+        ...(note && {
+          grace: {
+            pitches: [{ ...note, alter: 1 }],
+            slashed: true,
+            slurred: true,
+          },
+        }),
         fermata: true,
         dynamic: 'ff',
         words: 'gypsy',
@@ -3529,7 +3531,7 @@ function crowded(score: Score, kind: OctaveLineKind, isSung: boolean): Score {
 // What is drawn as one thing with the notes and their staff, and may touch.
 const MUSIC = [
   ...['stave', 'stavebarline', 'clef', 'timesignature', 'stavenote', 'beam'],
-  ...['slur', 'glissando', 'tabnote', 'legato'],
+  ...['slur', 'stavetie', 'glissando', 'tabnote', 'legato'],
 ]
 // What is made of several marks, which may touch each other.
 const JOINED = [
@@ -3564,34 +3566,36 @@ function meetingIn(system: Mark[]): string[] {
   )
 }
 
+// The notes under an octave line sound an octave from where they are drawn.
+const HIGH = [
+  'A6/q C7/q E7/q D7/q',
+  'C7/e3 D7/e3 E7/e3 C7/q A6/e G6/e F6/q',
+  'G6/h E7/h',
+  'C6/w',
+]
+const LOW = [
+  'C3/q D3/q E3/q F3/q',
+  'E3/e3 D3/e3 C3/e3 C3/q D3/e E3/e C3/q',
+  'C3/h F3/h',
+  'C5/w',
+]
+
+function down(measures: string[], octaves: number): string[] {
+  return measures.map((measure) =>
+    measure.replaceAll(/\d(?=\/)/g, (octave) => `${Number(octave) - octaves}`),
+  )
+}
+
+// The measures of each staff of an instrument. The guitar's clef has an 8 under
+// it, and a piano's left hand has the bass clef.
+const STAVES = {
+  recorder: (measures: string[]) => [measures],
+  guitar: (measures: string[]) => [down(measures, 1)],
+  piano: (measures: string[]) => [measures, down(measures, 2)],
+}
+const INSTRUMENTS = ['recorder', 'guitar', 'piano'] as const
+
 test('nothing over or under a staff is on anything else, with all of it on high and low notes, for each instrument, on a phone and a desktop', async () => {
-  // The notes under an octave line sound an octave from where they are drawn.
-  const high = [
-    'A6/q C7/q E7/q D7/q',
-    'C7/e3 D7/e3 E7/e3 C7/q A6/e G6/e F6/q',
-    'G6/h E7/h',
-    'C6/w',
-  ]
-  const low = [
-    'C3/q D3/q E3/q F3/q',
-    'E3/e3 D3/e3 C3/e3 C3/q D3/e E3/e C3/q',
-    'C3/h F3/h',
-    'C5/w',
-  ]
-  const down = (measures: string[], octaves: number) =>
-    measures.map((measure) =>
-      measure.replaceAll(
-        /\d(?=\/)/g,
-        (octave) => `${Number(octave) - octaves}`,
-      ),
-    )
-  // The guitar's clef has an 8 under it, and a piano's left hand has the bass
-  // clef.
-  const staves = {
-    recorder: (measures: string[]) => [measures],
-    guitar: (measures: string[]) => [down(measures, 1)],
-    piano: (measures: string[]) => [measures, down(measures, 2)],
-  }
   // A piano's left hand with no staff for the right one.
   const lone = (measures: string[]) => {
     const rests = measures.map(() => 'r/w')
@@ -3600,14 +3604,12 @@ test('nothing over or under a staff is on anything else, with all of it on high 
     assert.ok(alone)
     return alone
   }
-  const instruments = (['recorder', 'guitar', 'piano'] as const).map(
-    (instrument) => ({
-      name: instrument,
-      over: written(staves[instrument](high), { instrument }),
-      under: written(staves[instrument](low), { instrument }),
-    }),
-  )
-  const leftHand = { name: 'left hand', over: lone(high), under: lone(low) }
+  const instruments = INSTRUMENTS.map((instrument) => ({
+    name: instrument,
+    over: written(STAVES[instrument](HIGH), { instrument }),
+    under: written(STAVES[instrument](LOW), { instrument }),
+  }))
+  const leftHand = { name: 'left hand', over: lone(HIGH), under: lone(LOW) }
   const drawn = new Set<string | undefined>()
   for (const { name, over, under } of [...instruments, leftHand]) {
     for (const score of [
@@ -3645,6 +3647,66 @@ test('nothing over or under a staff is on anything else, with all of it on high 
     ].toSorted(),
   )
 })
+
+// Names a chord at every slash but those at the start of a measure.
+function strummed(score: Score): Score {
+  const named = structuredClone(score)
+  for (const { measures } of named.parts.flatMap(({ staves }) => staves)) {
+    for (const { events } of measures.flatMap(({ voices }) => voices)) {
+      for (const event of events.slice(1)) {
+        if (event.slash) event.chordSymbol = 'F#m7'
+      }
+    }
+  }
+  return named
+}
+
+const RHYTHM = [
+  'strum/q. strum/e~ strum/h',
+  'strum/e3 strum/e3 strum/e3 strum/q strum/h',
+  'strum/h r/q strum/q',
+  'strum/w',
+]
+const BEATS = 'beat/q beat/q beat/q beat/q'
+
+function both(upper: string[], lower: string[]): string[] {
+  return upper.map((measure, index) => `${measure} | ${lower[index]}`)
+}
+
+// Measures with slashes, by where the slashes are.
+const SLASHED = {
+  alone: RHYTHM,
+  'among notes': [
+    'strum/e strum/e A6/q beat/q C3/q',
+    BEATS,
+    'G6/h strum/h',
+    BEATS,
+  ],
+  'over low notes': both([...RHYTHM.slice(0, 3), BEATS], LOW),
+  'under high notes': both(
+    ['A6/h E7/h', ...HIGH.slice(1)],
+    [...RHYTHM.slice(0, 3), BEATS],
+  ),
+}
+
+for (const instrument of INSTRUMENTS) {
+  test(`nothing over or under a staff of a ${instrument} with slashes in it is on anything else, with a chord named off the beat, in one voice and over and under another, on a phone and a desktop`, async () => {
+    for (const [name, measures] of Object.entries(SLASHED)) {
+      const plain = strummed(
+        written(STAVES[instrument](measures), { instrument }),
+      )
+      for (const kind of ['8va', '8vb'] as const) {
+        const score = crowded(plain, kind, kind === '8va')
+        const systems = [
+          ...(await draw(score, 390, 'large')),
+          ...(await draw(score, 1200, 'small')),
+        ]
+        const where = `${name}, ${kind}`
+        assert.deepEqual(systems.flatMap(meetingIn), [], where)
+      }
+    }
+  })
+}
 
 test('a line of words at a note runs on over the measures after it without parting the notes, ends on the page, and is set in rows on a phone', async () => {
   const measures = Array.from({ length: 4 }, () => HALVES)
