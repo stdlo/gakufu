@@ -6,8 +6,8 @@ import {
   GlobalWorkerOptions,
   InvalidPDFException,
   PasswordException,
-} from 'pdfjs-dist'
-import PdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?worker'
+} from 'pdfjs-dist/legacy/build/pdf.mjs'
+import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?worker'
 import { PDFJS } from './files.ts'
 import type { Word } from './words.ts'
 

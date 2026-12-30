@@ -910,6 +910,7 @@ test('the licences, opened from Options, name every package in the app with the 
     'homr model weights by the homr contributors, https://github.com/liebharc/homr, licensed under CC BY-SA 4.0',
     'Creative Commons Attribution-ShareAlike 4.0 International Public License',
     'Mozilla Public License Version 2.0',
+    'Copyright (c) 2013–2025 Denis Pushkarev (zloirock.ru)',
     'PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2',
     'Copyright (c) Microsoft Corporation',
     'Author: Alexander Holm',
