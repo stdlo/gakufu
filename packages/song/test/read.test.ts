@@ -237,6 +237,21 @@ test('a chord past the last word stands past it, and signs round chords and over
   ])
 })
 
+test('words in parentheses that a bracket touches are sung to its chord, and others are over the words of the next line', () => {
+  assert.deepEqual(linesOf('(oh)[G]\nwalking home'), [
+    { kind: 'words', text: '(oh)', chords: [{ at: 4, name: 'G' }] },
+    { kind: 'words', text: 'walking home', chords: [] },
+  ])
+  assert.deepEqual(linesOf('[G]  (hold)\nwalking home'), [
+    {
+      kind: 'words',
+      text: 'walking home',
+      chords: [{ at: 0, name: 'G' }],
+      over: [{ at: 5, text: '(hold)' }],
+    },
+  ])
+})
+
 test('a line of chords most of which are not known is one of chords, and each of those stays over the words', () => {
   assert.deepEqual(
     linesOf('am  F  G△7  h7  em\nla la la la la la\n[am]la [C]la'),

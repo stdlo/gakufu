@@ -20,8 +20,15 @@ import { SongError, type Song } from '../song.ts'
 import { patternOnPage } from '../strum.ts'
 import { createTeller, type Teller, type Told } from '../told.ts'
 import { sectionsOf } from './body.ts'
+import { readWritten } from './explicit.ts'
 import { addShape, withoutFacts, type Facts } from './facts.ts'
-import { linesCut, linesOfText, type TypedLine } from './line.ts'
+import {
+  chordsAmongWords,
+  hasWord,
+  linesCut,
+  linesOfText,
+  type TypedLine,
+} from './line.ts'
 import { withRiffs, type Piece } from './riffs.ts'
 
 // The lines around the riffs with those that only look like music marked as
@@ -44,12 +51,43 @@ function withListsAside(pieces: Piece[]): Piece[] {
   })
 }
 
+// Whether a text is in ChordPro: it has a directive, and not only those that a
+// song's own text is written with.
+function isChordPro(pieces: Piece[]): boolean {
+  return pieces.some(
+    (piece) =>
+      piece.kind === 'line' &&
+      piece.line.read.kind === 'directive' &&
+      readWritten(piece.line.text) === undefined,
+  )
+}
+
+// The lines of a text with those of ChordPro that have words in parentheses
+// apart from their chords, "(oh)   [G]", marked as sung. Elsewhere such words
+// are a remark beside chords that are typed over the next line.
+function withWordsSung(pieces: Piece[]): Piece[] {
+  if (!isChordPro(pieces)) return pieces
+  return pieces.map((piece) => {
+    if (piece.kind !== 'line' || piece.line.read.kind !== 'chords') return piece
+    const { line } = piece
+    const { text, chords } = chordsAmongWords(line.read.text, false)
+    if (chords.length === 0 || !hasWord(text)) return piece
+    const read: SheetLine = { ...line.read, kind: 'inline', chords: undefined }
+    return { kind: 'line', line: { ...line, read } }
+  })
+}
+
+// What the lines of a sheet are, told by what is beside them.
+function linesTold(typed: TypedLine[]): Piece[] {
+  return withWordsSung(withListsAside(withRiffs(typed)))
+}
+
 // The lines of a sheet as pieces, without the blank ones where there is one
 // after every line.
 function piecesOf(typed: TypedLine[]): Piece[] {
   const isSpaced = isDoubleSpaced(typed.map(({ text }) => text))
   const lines = isSpaced ? typed.filter(({ text }) => text) : typed
-  return withListsAside(withRiffs(lines))
+  return linesTold(lines)
 }
 
 // Whether a text is a tab: it has strings, and no chord but over them, so that
@@ -140,7 +178,7 @@ export function songBegun(
 ): { song: Song; told: Told[] } {
   const { shapes = [], strums, key } = song
   const teller = createTeller()
-  const pieces = withListsAside(withRiffs(linesOfText(text)))
+  const pieces = linesTold(linesOfText(text))
   const facts = { ...song, shapes: [...shapes] }
   const begun = songOf(pieces, song.id, facts, { strums }, teller)
   return { song: { ...begun, ...(key && { key }) }, told: teller.told }
