@@ -485,3 +485,16 @@ test('a note beside one that a finger goes on to is where the tablature has it',
   )
   assert.deepEqual(shapes(score), ['1: x x x 5 5-7 x'])
 })
+
+test('a finger that goes on from a chord held at a stretch leaves a finger for each of its frets', () => {
+  const hammered = scoreOf('guitar', [
+    [leading(picked('4:5+1:9 4:7'), ['hammerOn'])],
+  ])
+  assert.deepEqual(shapes(hammered), ['1: x x 5-7 x x 9'])
+  assert.equal(fingers(handsIn(hammered)[0]?.places ?? []), '1 3 4')
+  const pulled = scoreOf('guitar', [
+    [leading(picked('4:9+1:10 4:6'), ['pullOff'])],
+  ])
+  assert.deepEqual(shapes(pulled), ['1: x x 6-9 x x 10'])
+  assert.equal(fingers(handsIn(pulled)[0]?.places ?? []), '1 3 4')
+})

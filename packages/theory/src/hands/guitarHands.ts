@@ -302,14 +302,27 @@ function* shapeEnds(
 // else at the lowest that is pressed.
 const LAST_OPEN_FRET = 4
 
-// A finger for each fret of a position.
+const FINGERS = 4
+
+// A finger for each fret of a position, those at a stretch closer together
+// than their frets are. A fret there is no finger left for has none.
 function fingersByFret(places: TabPosition[]): HandPlace[] {
-  const pressed = places.flatMap(({ fret }) => (fret > 0 ? [fret] : []))
-  const first =
-    Math.max(...pressed) <= LAST_OPEN_FRET ? 1 : Math.min(...pressed)
-  return places.map((place) =>
-    place.fret > 0 ? { ...place, finger: place.fret - first + 1 } : place,
-  )
+  const pressed = places.map(({ fret }) => fret).filter((fret) => fret > 0)
+  const frets = [...new Set(pressed)].toSorted((a, b) => a - b)
+  const [lowest = 0] = frets
+  const first = Math.max(...frets) <= LAST_OPEN_FRET ? 1 : lowest
+  const fingers = new Map<number, number>()
+  let finger = 0
+  for (const [index, fret] of frets.entries()) {
+    const stillToPlace = frets.length - index - 1
+    const own = Math.min(fret - first + 1, FINGERS - stillToPlace)
+    finger = Math.max(finger + 1, own)
+    if (finger <= FINGERS) fingers.set(fret, finger)
+  }
+  return places.map((place) => {
+    const finger = fingers.get(place.fret)
+    return finger ? { ...place, finger } : place
+  })
 }
 
 // The places with the fingers the score gives. One worked out goes where the
