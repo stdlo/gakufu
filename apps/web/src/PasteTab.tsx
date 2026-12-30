@@ -97,7 +97,9 @@ export function PasteTab(props: {
     const { text, title, artist, capo, tuning, key } = sheet
     const importGuitarText = await loadGuitarText()
     const { score, report } = importGuitarText(text, newId(), chordTones, {
-      known: { capo, tuning, key },
+      capo,
+      tuning,
+      key,
     })
     const titled = {
       ...score,

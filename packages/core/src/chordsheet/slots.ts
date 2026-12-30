@@ -1,18 +1,16 @@
 // The syllables of a line of words, and which chord stands on which.
 
 import type { LyricText } from '../lyricText.ts'
-import type { Note } from '../model.ts'
 import { chordsInBracket } from '../tab/chordLine.ts'
 import type { Above, IsChordName } from '../tab/words.ts'
 
 export type Syllable = LyricText
 
 // A place in the music for one thing sung or played: a syllable, a chord,
-// or a chord on its syllable, and what is strummed there.
+// or a chord on its syllable.
 export type Slot = {
   chord?: string
   syllable?: Syllable
-  strum?: Note[]
   // Words at the end of its measure that lead into the next, and take no place
   // from what the measure has.
   leadIn?: Syllable

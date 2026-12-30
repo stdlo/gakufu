@@ -6,15 +6,10 @@ import {
   importGuitarText,
   TICKS_PER_QUARTER,
   unevenMeasures,
-  type ChordSheetOptions,
+  type KnownFacts,
   type Score,
 } from '@gakufu/core'
-import {
-  chordShapes,
-  chordTones,
-  parseChord,
-  namesShape,
-} from '../src/index.ts'
+import { chordTones, parseChord, namesShape } from '../src/index.ts'
 
 function read(text: string) {
   return importGuitarText(text, 'score', chordTones)
@@ -482,259 +477,14 @@ describe('whole sheets', () => {
   })
 })
 
-describe('chords strummed', () => {
-  function strummed(...lines: string[]) {
-    return importGuitarText(lines.join('\n'), 'score', chordTones, {
-      shapes: chordShapes,
-    })
-  }
-
-  function strums(...lines: string[]): string[] {
-    return measuresOf(strummed(...lines).score)
-  }
-
-  function told(...lines: string[]): string[] {
-    return strummed(...lines).report.items.map(
-      ({ what, outcome, count, firstMeasure }) =>
-        `${what}: ${outcome} ${count} in ${firstMeasure + 1}`,
-    )
-  }
-
-  // The pitches of a measure's first strum, from the lowest.
-  function pitches(score: Score, measure: number): string {
-    const [voice] = score.parts[0]?.staves[0]?.measures[measure]?.voices ?? []
-    return (voice?.events[0]?.notes ?? [])
-      .map(({ step, alter, octave }) => {
-        const sign = alter === 0 ? '' : alter > 0 ? '#' : 'b'
-        return `${step}${sign}${octave}`
-      })
-      .join(' ')
-  }
-
-  const E = '6/0 5/2 4/2 3/1 2/0 1/0'
-  const B = '5/2 4/4 3/4 2/4 1/2'
-  const A = '5/0 4/2 3/2 2/2 1/0'
-  const C_SHARP_MINOR = '5/4 4/6 3/6 2/5 1/4'
-  const G = '6/3 5/2 4/0 3/0 2/0 1/3'
-  const C = '5/3 4/2 3/0 2/1 1/0'
-  const D = '4/0 3/2 2/3 1/2'
-
-  const MORNING = [
-    '[Intro]',
-    'E     B     A',
-    '',
-    '[Verse]',
-    'E          B          A',
-    '     The morning comes in slow',
-    '    E            C#m',
-    'And all the hills are quiet',
-  ]
-
-  test('once each and held, in their usual shapes, with their words under them', () => {
-    const { score } = strummed(...MORNING)
-    assert.deepEqual(measuresOf(score), [
-      `8 [E] ${E}`,
-      `8 [B] ${B}`,
-      `8 [A] ${A}`,
-      `8 [E] ${E} The`,
-      `8 [B] ${B} morning comes`,
-      `8 [A] ${A} in slow And`,
-      `8 [E] ${E} all the hills`,
-      `8 [C#m] ${C_SHARP_MINOR} are quiet`,
-    ])
-    assert.equal(score.parts[0]?.showTab, true)
-    assert.deepEqual(score.measures[0]?.key, { fifths: 4, mode: 'major' })
-    assert.equal(pitches(score, 0), 'E2 B2 E3 G#3 B3 E4')
-    assert.equal(pitches(score, 7), 'C#3 G#3 C#4 E4 G#4')
-  })
-
-  test('are told of with where their shapes are from, and not as a melody', () => {
-    assert.deepEqual(told(...MORNING), [
-      'Measures and rhythm, a guess: a measure for each chord, strummed once: changed 1 in 1',
-      'Time signature: the text gives none, so 4/4: changed 1 in 1',
-      'Key signature: the text gives none, so the best fit for the chords: changed 1 in 1',
-      'Section name “Intro”: dropped 1 in 1',
-      'Section name “Verse”: dropped 1 in 4',
-      'Chord shapes: none given for E, B, A, C#m, so the usual ones: changed 4 in 1',
-    ])
-  })
-
-  test('in 3/4 last the measure, and once more where words go on with no new chord', () => {
-    assert.deepEqual(
-      strums(
-        'Time: 3/4',
-        '',
-        'G                    C       G',
-        'Amazing grace, how sweet the sound,',
-        '                         D',
-        'That saved a wretch like me.',
-      ),
-      [
-        `6 [G] ${G} Amazing grace, how`,
-        `6 [C] ${C} sweet the`,
-        `6 [G] ${G} sound,`,
-        `6 ${G} That saved a wretch like`,
-        `6 [D] ${D} me.`,
-      ],
-    )
-  })
-
-  test('are struck again in a measure that holds one written once for two', () => {
-    const { score } = importGuitarText('E  B  A', 'score', chordTones, {
-      shapes: chordShapes,
-      fillsPhrases: true,
-    })
-    assert.deepEqual(measuresOf(score), [
-      `8 [E] ${E}`,
-      `8 [B] ${B}`,
-      `8 [A] ${A}`,
-      `8 [A] ${A}`,
-    ])
-  })
-
-  test('share a measure as the text has them, a cut word joined by its hyphen', () => {
-    assert.deepEqual(strums('| G  C | D . . G |'), [
-      `4 [G] ${G} | 4 [C] ${C}`,
-      `6 [D] ${D} | 2 [G] ${G}`,
-    ])
-    assert.deepEqual(strums('[G]A-las, my [C]love'), [
-      `8 [G] ${G} A-las, my`,
-      `8 [C] ${C} love`,
-    ])
-  })
-
-  test('that cross the middle of a measure are tied there, as any long note is', () => {
-    const { score } = strummed('| G D . . |')
-    const [measure] = score.parts[0]?.staves[0]?.measures ?? []
-    assert.deepEqual(
-      measure?.voices[0]?.events.map(({ duration, notes, chordSymbol }) => [
-        duration.base,
-        chordSymbol,
-        notes.every(({ tieToNext }) => tieToNext === true),
-      ]),
-      [
-        ['quarter', 'G', false],
-        ['quarter', 'D', true],
-        ['half', undefined, false],
-      ],
-    )
-  })
-
-  test('are silent before the first chord, at "N.C.", and for a name with no known shape', () => {
-    const sheet = ['Oh [G]my', '[N.C.]so [Dadd4]long, [C]love']
-    assert.deepEqual(strums(...sheet), [
-      '8 Oh',
-      `8 [G] ${G} my`,
-      '8 [N.C.] so',
-      '8 [Dadd4] long,',
-      `8 [C] ${C} love`,
-    ])
-    assert.deepEqual(told(...sheet).slice(3), [
-      'Chord shapes: none given for G, C, so the usual ones: changed 2 in 1',
-      'Chords with no known shape, their names over rests: Dadd4: dropped 1 in 1',
-    ])
-  })
-
-  test('over a capo are held as they are named, and written as they sound', () => {
-    const { score } = strummed('Capo 2', '', 'G  C  D')
-    assert.deepEqual(measuresOf(score), [
-      `8 [G] ${G}`,
-      `8 [C] ${C}`,
-      `8 [D] ${D}`,
-    ])
-    assert.equal(pitches(score, 0), 'A2 C#3 E3 A3 C#4 A4')
-    assert.deepEqual(score.measures[0]?.key, { fifths: 3, mode: 'major' })
-  })
-
-  test('over a capo are in the key that sounds, whichever of the two the text gives', () => {
-    const keyOf = (line: string) =>
-      strummed('Capo 2', line, '', 'G  C  D').score.measures[0]?.key
-    assert.deepEqual(keyOf('Key: A'), { fifths: 3, mode: 'major' })
-    assert.deepEqual(keyOf('Key: G'), { fifths: 3, mode: 'major' })
-    assert.ok(
-      told('Capo 2', 'Key: G', '', 'G  C  D').includes(
-        'Key signature, given as named, written as it sounds: changed 1 in 1',
-      ),
-    )
-  })
-
-  test('on a guitar tuned down alike are held as they are named', () => {
-    const { score } = strummed('Tune down half a step', '', 'E  A')
-    assert.deepEqual(measuresOf(score), [`8 [E] ${E}`, `8 [A] ${A}`])
-    assert.equal(pitches(score, 0), 'Eb2 Bb2 Eb3 G3 Bb3 Eb4')
-  })
-
-  test('in another tuning are held in shapes that fit it', () => {
-    assert.deepEqual(strums('Tuning: D A D G B E', '', 'D  A'), [
-      '8 [D] 6/0 5/0 4/0 3/2 2/3 1/2',
-      `8 [A] ${A}`,
-    ])
-  })
-
-  test('are held in the shapes the text gives, at its top or its foot', () => {
-    const verse = ['G        Em', 'Over the hills', 'C     D', 'I am home']
-    const measures = [
-      '8 [G] 6/3 5/2 4/0 3/0 2/3 1/3 Over the',
-      '8 [Em] 6/0 5/2 4/2 3/0 2/0 1/3 hills',
-      '8 [C] 5/3 4/2 3/0 2/1 1/3 I am',
-      '8 [D] 4/0 3/2 2/3 1/2 home',
-    ]
-    const shapes = ['G 320033', 'Em: 022003 (light)', 'C  (x32013)']
-    assert.deepEqual(strums(...shapes, '', ...verse), measures)
-    assert.deepEqual(strums(...verse, '', ...shapes), measures)
-    assert.deepEqual(
-      strums('Chords: G 320033 E minor 022003 C x-3-2-0-1-3', '', ...verse),
-      measures,
-    )
-    assert.deepEqual(told(...verse, '', ...shapes).slice(3), [
-      'Chord shapes: none given for D, so the usual ones: changed 1 in 1',
-    ])
-  })
-
-  test('are held in a shape the text gives for a name the app does not know', () => {
-    assert.deepEqual(strums('Dadd4 xx0033', '', 'Dadd4'), [
-      '8 [Dadd4] 4/0 3/0 2/3 1/3',
-    ])
-  })
-
-  test('are held in their usual shape where the one given is another chord, or for another tuning', () => {
-    const wrong = ['G 320002', '', 'G']
-    assert.deepEqual(strums(...wrong), [`8 [G] ${G}`])
-    assert.deepEqual(told(...wrong).slice(3), [
-      'Chord shape “G 320002”: not that chord in this tuning: dropped 1 in 1',
-    ])
-    // The 99th fret would be a G, on a longer neck.
-    assert.deepEqual(strums('G x-x-12-12-12-99', '', 'G'), [`8 [G] ${G}`])
-    assert.deepEqual(strums('Tuning: D A D G B E', 'E 022100', '', 'E'), [
-      '8 [E] 6/2 5/2 4/2 3/1 2/0 1/0',
-    ])
-  })
-
-  test('beside a tab are written as the tab is', () => {
-    const tab = [
-      'e|---0---|',
-      'B|---1---|',
-      'G|---0---|',
-      'D|---2---|',
-      'A|---3---|',
-      'E|-------|',
-    ]
-    const { score } = strummed(...tab, '', '[Verse]', 'G', 'Over')
-    assert.deepEqual(measuresOf(score).slice(1), [`8 [G] ${G} Over`])
-  })
-})
-
 describe('what is known of a song besides its text', () => {
-  function readWith(options: ChordSheetOptions, ...lines: string[]) {
-    return importGuitarText(lines.join('\n'), 'score', chordTones, {
-      shapes: chordShapes,
-      ...options,
-    }).score
+  function readWith(known: KnownFacts, ...lines: string[]) {
+    return importGuitarText(lines.join('\n'), 'score', chordTones, known).score
   }
 
   test('comes before what the text says', () => {
     const score = readWith(
-      { known: { capo: 3, tuning: 'D A D G B E', key: 'F' } },
+      { capo: 3, tuning: 'D A D G B E', key: 'F' },
       'Capo 2',
       'Key: G',
       'Tuning: E A D G B E',
@@ -747,42 +497,24 @@ describe('what is known of a song besides its text', () => {
   })
 
   test('takes a capo off that the text has, when it is 0', () => {
-    const score = readWith({ known: { capo: 0 } }, 'Capo 2', '', 'G')
+    const score = readWith({ capo: 0 }, 'Capo 2', '', 'G')
     assert.equal(score.parts[0]?.capo, undefined)
   })
 
   test('leaves the text to say what it does not', () => {
     const known = { capo: undefined, tuning: '', key: '' }
-    const score = readWith({ known }, 'Capo 2', 'Drop D', '', 'G')
+    const score = readWith(known, 'Capo 2', 'Drop D', '', 'G')
     assert.equal(score.parts[0]?.capo, 2)
     assert.deepEqual(score.parts[0]?.tuning, [38, 45, 50, 55, 59, 64])
   })
 
   test('is refused where it can’t be read, with how to write it', () => {
-    assert.throws(() => readWith({ known: { tuning: 'G C E A' } }, 'G'), {
+    assert.throws(() => readWith({ tuning: 'G C E A' }, 'G'), {
       message: 'The tuning can’t be read. Name its 6 strings, lowest first.',
     })
-    assert.throws(() => readWith({ known: { key: 'H' } }, 'G'), {
+    assert.throws(() => readWith({ key: 'H' }, 'G'), {
       message: 'The key can’t be read. Write it as “G” or “F#m”.',
     })
-  })
-
-  test('gives the shapes its chords are strummed in, but for a chord the text has a shape for', () => {
-    const score = readWith(
-      {
-        shownShapes: [
-          { name: 'G', written: '320033', frets: [3, 2, 0, 0, 3, 3] },
-          { name: 'C', written: 'x35553', frets: [undefined, 3, 5, 5, 5, 3] },
-        ],
-      },
-      'C x32010',
-      '',
-      'G  C',
-    )
-    assert.deepEqual(measuresOf(score), [
-      '8 [G] 6/3 5/2 4/0 3/0 2/3 1/3',
-      '8 [C] 5/3 4/2 3/0 2/1 1/0',
-    ])
   })
 })
 

@@ -4,13 +4,10 @@ import {
   durationTicks,
   holdsChordSheet,
   importGuitarText,
-  clearUnsure,
-  setChordSymbol,
   STANDARD_GUITAR_TUNING,
   TabError,
   TICKS_PER_QUARTER,
   unevenMeasures,
-  unsureOfTakes,
   type Event,
   type Score,
 } from '../src/index.ts'
@@ -504,116 +501,6 @@ describe('the guess at measures', () => {
       '4 [G] la | 4 la',
       '2 and | 2 so | 4 on',
     ])
-  })
-})
-
-describe('a line of three chords held for four measures', () => {
-  function filled(...lines: string[]) {
-    return importGuitarText(lines.join('\n'), 'score', chordTones, {
-      fillsPhrases: true,
-    })
-  }
-
-  // The chord of each measure, "-" for one with none.
-  function chords(...lines: string[]): string {
-    return eventsOf(filled(...lines).score)
-      .map((events) =>
-        events.flatMap(({ chordSymbol }) => chordSymbol ?? []).join('+'),
-      )
-      .map((names) => names || '-')
-      .join(' ')
-  }
-
-  function told(...lines: string[]): string[] {
-    return filled(...lines).report.items.map(
-      ({ what, outcome, count, firstMeasure }) =>
-        `${outcome} ${count} in ${firstMeasure + 1}: ${what}`,
-    )
-  }
-
-  test('has its last chord twice, with the words into the next line on the second', () => {
-    assert.equal(chords('E  G  A'), 'E G A A')
-    const { score } = filled(
-      'E  G  A',
-      '    E    G     A',
-      'and over the hills',
-    )
-    assert.deepEqual(
-      eventsOf(score)[3]?.map(
-        ({ chordSymbol, lyrics }) => chordSymbol ?? lyrics?.[0]?.text,
-      ),
-      ['A', undefined, 'and'],
-    )
-  })
-
-  test('is each half of a line that has the same three chords twice', () => {
-    assert.equal(chords('E  G  A   E  G  A'), 'E G A A E G A A')
-    assert.equal(chords('E  G  A   D  G  C'), 'E G A D G C')
-  })
-
-  test('is told by its own line, whatever else the sheet has', () => {
-    const verse = ['E       G     A', 'Morning comes slowly']
-    const held = 'E G A A'
-    assert.equal(chords('| E | G | A | A |', ...verse), `E G A A ${held}`)
-    assert.equal(chords(...verse, 'E'), `${held} E`)
-    assert.equal(chords('E  G  A  G', ...verse), `E G A G ${held}`)
-    assert.equal(chords('D  D', ...verse), `D D ${held}`)
-  })
-
-  test('is as written before a line of one chord that is none of the three, and that alone', () => {
-    const verse = ['E       G     A', 'Morning comes slowly']
-    const fourth = ['', '        D', 'over the hills']
-    assert.equal(
-      chords(...verse, ...fourth, ...verse, 'A', 'home', ...verse),
-      'E G A D E G A A A E G A A',
-    )
-    assert.equal(chords(...verse, 'D  G'), 'E G A A D G')
-    assert.equal(chords(...verse, '[Chorus]', 'D'), 'E G A A D')
-    assert.equal(chords('[E]o [G]my [A]love', '[D]home'), 'E G A D')
-    assert.deepEqual(told(...verse, ...fourth, ...verse).slice(0, 1), [
-      'guessed 1 in 8: 1 measure added to 7: a line’s third chord is held for two',
-    ])
-    assert.ok(
-      told(...verse, ...fourth).includes(
-        'changed 1 in 1: “E G A”: no chord held for a second measure, since the next line has a fourth chord alone, D',
-      ),
-    )
-  })
-
-  test('is as written where the line itself says how long its chords last, and that is told', () => {
-    assert.equal(chords('| E | G | A |'), 'E G A')
-    assert.equal(chords('E  A  A'), 'E A A')
-    const said = told('E  G', '| E | G | A |', 'E  A  A')
-    assert.deepEqual(said.slice(-2), [
-      'changed 1 in 3: “E G A”: no chord held for a second measure, since it has bar lines',
-      'changed 1 in 6: “E A A”: no chord held for a second measure, since it names a chord twice in a row',
-    ])
-    assert.ok(!said.some((item) => item.startsWith('guessed')))
-  })
-
-  test('is told of first, with how many measures it adds to those written', () => {
-    assert.equal(
-      told('E  G  A', '', 'E  G  A   E  G  A', '', 'E  G')[0],
-      'guessed 3 in 4: 3 measures added to 11: a line’s third chord is held for two',
-    )
-    assert.equal(
-      told('E  G  A')[0],
-      'guessed 1 in 4: 1 measure added to 3: a line’s third chord is held for two',
-    )
-  })
-
-  test('has the measures it adds marked unsure until they are changed or passed', () => {
-    const { score } = filled('E  G  A', 'E  G  A')
-    const unsure = (marked: Score) =>
-      unsureOfTakes(marked).map(({ measure }) => measure + 1)
-    assert.deepEqual(unsure(score), [4, 8])
-    assert.deepEqual(
-      unsure(clearUnsure(score, [{ part: 0, staff: 0, measure: 3 }])),
-      [8],
-    )
-    const second = { part: 0, staff: 0, measure: 7, voice: 0, event: 0 }
-    assert.deepEqual(unsure(setChordSymbol(score, second, 'D')), [4])
-    assert.deepEqual(unsure(read('E  G  A').score), [])
   })
 })
 

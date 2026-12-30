@@ -173,6 +173,82 @@ test('the chords are strummed in the rhythm of the song’s pattern, under the e
   assert.deepEqual(scoreFromFile(scoreToFile(score), 'lead'), score)
 })
 
+// The lead sheet of a text whose chords are struck once in each measure.
+function strummedOnce(...lines: string[]) {
+  const song = songOf(lines.join('\n'))
+  const strokes = ['down', 'ring', 'ring', 'ring'] as const
+  const strums = [{ part: '', division: 4 as const, strokes: [...strokes] }]
+  return leadSheetFromSong({ ...song, strums }, 'lead')
+}
+
+// What is held in each measure, as "string/fret".
+function heldIn(score: Score): string[] {
+  return score.measures.map((_, measure) =>
+    (eventsAt(score, measure, 1)[0]?.notes ?? [])
+      .map(({ string, fret }) => `${string}/${fret}`)
+      .join(' '),
+  )
+}
+
+// The pitches of the first strum, from the lowest.
+function firstStruck(score: Score): string {
+  return (eventsAt(score, 0, 1)[0]?.notes ?? [])
+    .map(({ step, alter, octave }) => {
+      const sign = alter === 0 ? '' : alter > 0 ? '#' : 'b'
+      return `${step}${sign}${octave}`
+    })
+    .join(' ')
+}
+
+const G = '6/3 5/2 4/0 3/0 2/0 1/3'
+const C = '5/3 4/2 3/0 2/1 1/0'
+const A = '5/0 4/2 3/2 2/2 1/0'
+
+test('chords are strummed in their usual shapes, and over a capo or on strings tuned down they sound as they would', () => {
+  const over = strummedOnce('Capo 2', '', 'G  C').score
+  assert.deepEqual(heldIn(over), [G, C])
+  assert.equal(firstStruck(over), 'A2 C#3 E3 A3 C#4 A4')
+  const down = strummedOnce('Tune down half a step', '', 'E  A').score
+  assert.deepEqual(heldIn(down), ['6/0 5/2 4/2 3/1 2/0 1/0', A])
+  assert.equal(firstStruck(down), 'Eb2 Bb2 Eb3 G3 Bb3 Eb4')
+  const drop = strummedOnce('Tuning: D A D G B E', '', 'D  A').score
+  assert.deepEqual(heldIn(drop), ['6/0 5/0 4/0 3/2 2/3 1/2', A])
+})
+
+test('chords are strummed in the shapes the song gives, but for one that is another chord or for another tuning', () => {
+  const { score, report } = strummedOnce(
+    'G 320033',
+    'Dadd4 xx0033',
+    'C 320002',
+    '',
+    'G  Dadd4  C  A',
+  )
+  assert.deepEqual(heldIn(score), [
+    '6/3 5/2 4/0 3/0 2/3 1/3',
+    '4/0 3/0 2/3 1/3',
+    C,
+    A,
+  ])
+  assert.deepEqual(whatIn(report.items).slice(0, 2), [
+    'Chord shape “C 3 2 0 0 0 2”: not that chord in this tuning',
+    'Chord shapes: none given for A, so the usual ones',
+  ])
+  assert.deepEqual(
+    heldIn(strummedOnce('Tuning: D A D G B E', 'E 022100', '', 'E').score),
+    ['6/2 5/2 4/2 3/1 2/0 1/0'],
+  )
+})
+
+test('nothing is strummed at “N.C.” or for a name with no known shape', () => {
+  const { score, report } = strummedOnce('[N.C.]so [Dadd4]long, [C]love')
+  assert.deepEqual(heldIn(score), ['', '', C])
+  assert.ok(
+    whatIn(report.items).includes(
+      'Chords with no known shape, their names over rests: Dadd4',
+    ),
+  )
+})
+
 test('a song of riffs alone makes no lead sheet, and one of its riffs a score of its own', () => {
   const song: Song = {
     ...songOf(

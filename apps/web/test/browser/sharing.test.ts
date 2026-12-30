@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import {
   guitarStudy,
-  importGuitarText,
   newScore,
   odeToJoy,
   scoreFromFile,
@@ -14,7 +14,6 @@ import {
   setSound,
 } from '@gakufu/core'
 import { clipboardPermissions } from '@gakufu/test-browser'
-import { chordShapes, chordTones } from '@gakufu/theory'
 import type { Download, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
@@ -811,15 +810,6 @@ test('a tab pasted on the library page opens the panel with it, and other text d
   assert.deepEqual(errors, [])
 })
 
-const CHORD_SHEET = [
-  'Amazing Grace',
-  'Capo 2',
-  'G 320033',
-  '',
-  'G                    C       G',
-  'Amazing grace, how sweet the sound',
-].join('\n')
-
 // The chord names and the words among the texts of a drawn score, each from
 // the left.
 function namesAndWords(drawn: string[]) {
@@ -836,16 +826,17 @@ function namesAndWords(drawn: string[]) {
 // Opens the strummed score that a chord sheet once became, which a library may
 // have still.
 async function openStrummed(page: Page): Promise<void> {
-  const { score } = importGuitarText(CHORD_SHEET, 'grace', chordTones, {
-    shapes: chordShapes,
-    fillsPhrases: true,
-  })
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'Amazing Grace.gakufu',
-    mimeType: 'application/json',
-    buffer: Buffer.from(scoreToFile(score)),
-  })
-  await page.getByRole('heading', { name: 'Amazing Grace', level: 1 }).waitFor()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles(
+      fileURLToPath(
+        new URL(
+          '../../../../fixtures/strummed/paper-boats.gakufu',
+          import.meta.url,
+        ),
+      ),
+    )
+  await page.getByRole('heading', { name: 'Paper Boats', level: 1 }).waitFor()
   await page.locator('.systems svg').first().waitFor()
 }
 
@@ -855,7 +846,7 @@ test('a score that was made of a chord sheet opens strummed, with tablature in t
   const drawn = await page.locator('.systems text').allTextContents()
   assert.deepEqual(namesAndWords(drawn), {
     names: ['G', 'C', 'G', 'G'],
-    words: ['Amazing grace,', 'how', 'sweet the', 'sound'],
+    words: ['Folding boats,', 'how', 'small the', 'river'],
   })
   const frets = await page.locator('.systems .vf-tabnote').allTextContents()
   assert.equal(frets.join(''), '32003332010320033320033')
@@ -884,14 +875,14 @@ test('where a note has several words, a space and a hyphen are typed, and Tab go
   await page.keyboard.press('e')
   await page.keyboard.press('w')
   const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
-  assert.equal(await box.inputValue(), 'Amazing grace, how')
+  assert.equal(await box.inputValue(), 'Folding boats, how')
   await page.keyboard.press('End')
   await page.keyboard.type(' ve-ry')
   await page.keyboard.press('Tab')
-  assert.equal(await box.inputValue(), 'sweet the')
-  const score = await savedScore(page, 'Amazing Grace')
+  assert.equal(await box.inputValue(), 'small the')
+  const score = await savedScore(page, 'Paper Boats')
   assert.deepEqual(firstVoice(score, 0)?.[0]?.lyrics, [
-    { verse: 1, text: 'Amazing grace, how ve-ry' },
+    { verse: 1, text: 'Folding boats, how ve-ry' },
   ])
   assert.deepEqual(errors, [])
 })
@@ -903,7 +894,7 @@ test('the words of a chord sheet open as text, those of one strum joined, and an
   await openVersesAsText(page)
   assert.equal(
     await versesBox(page).inputValue(),
-    'Amazing~grace,~how sweet~the sound',
+    'Folding~boats,~how small~the river',
   )
   assert.equal(
     await page.locator('.verse-text output').textContent(),
@@ -914,12 +905,12 @@ test('the words of a chord sheet open as text, those of one strum joined, and an
   await page.getByRole('button', { name: 'Normal', exact: true }).click()
   assert.equal(await page.locator('.verse-text').count(), 0)
   assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
-  const score = await savedScore(page, 'Amazing Grace')
+  const score = await savedScore(page, 'Paper Boats')
   assert.deepEqual(
     [0, 1, 2].map(
       (measure) => firstVoice(score, measure)?.[0]?.lyrics?.[0]?.text,
     ),
-    ['Amazing grace, how very', 'sweet the', 'sound'],
+    ['Folding boats, how very', 'small the', 'river'],
   )
   assert.deepEqual(errors, [])
 })

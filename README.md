@@ -403,6 +403,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 - `tools/pdf-to-score` holds the scripts that turn a PDF into a score on one's own computer. Its README says what they download and what has been tried.
 - `fixtures/musicxml` holds the scores the MusicXML tests import, and `fixtures/pdf` a page to try the import service on, each with its source and licence.
 - `fixtures/audio` holds a recording of guitar chords with the notes played in it, which the model is tested on, with its source and licence.
+- `fixtures/strummed` holds scores that an earlier Gakufu made of chord sheets, which must open as they were.
 - `fixtures/musescore` holds MuseScore files and MuseScore's own MusicXML export of each, which must import as the same score. Its README says where each is from; `tools/verify/musescore.sh` makes them again.
 - `fixtures/expected` holds what MuseScore, music21, and Verovio make of the same scores, which the tests compare Gakufu's reading, playing, transposing, drawing, and chord names with. Its README says where Gakufu differs on purpose and what does not agree yet; `tools/verify` makes it again.
 

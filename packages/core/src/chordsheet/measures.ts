@@ -5,19 +5,16 @@
 
 import { lyricsWithin } from '../file.ts'
 import { joinLyrics } from '../lyricText.ts'
-import type { Event, Note, TimeSignature } from '../model.ts'
+import type { Event, TimeSignature } from '../model.ts'
 import {
   beatOf,
   durationTicks,
   measureTicks,
-  splitNote,
   TICKS_PER_QUARTER,
 } from '../ticks.ts'
 import { restsFor } from '../fill.ts'
-import { tiedPieces } from '../write.ts'
 import type { Mark } from '../tab/chordLine.ts'
 import type { Above } from '../tab/words.ts'
-import type { Strums } from './strums.ts'
 import { slotsUnder, syllablesIn, type Slot, type Syllable } from './slots.ts'
 
 // A measure as the slots that share it, each an even step after the one
@@ -259,40 +256,11 @@ export function measuresInBars(
   return measures
 }
 
-// Each slot with the notes of the chord that sounds there, which goes on
-// until the next. A chord with no notes is silent.
-export function strummed(
-  measures: SheetMeasure[],
-  strums: Strums,
-): SheetMeasure[] {
-  let strum: Note[] | undefined
-  return measures.map((measure) =>
-    measure.map((slot) => {
-      if (slot.chord) strum = strums.get(slot.chord)
-      return strum ? { ...slot, strum } : slot
-    }),
-  )
-}
-
 // What starts at one place of a measure.
 type Onset = { slot: Slot; start: number }
 
-// One strum for each chord, held until the next, with all the syllables up to
-// there under it. Syllables with nothing strummed keep places of their own.
-function heldStrums(onsets: Onset[]): Onset[] {
-  const held: Onset[] = []
-  for (const onset of onsets) {
-    const last = held.at(-1)
-    const { chord, syllable, strum } = onset.slot
-    if (last?.slot.strum && strum && !chord) {
-      if (syllable) last.slot = withSyllable(last.slot, syllable)
-    } else held.push({ ...onset })
-  }
-  return held
-}
-
-// Puts the words that lead into the next measure under the last strum, or
-// over rests on the last beat, after any that are there.
+// Puts the words that lead into the next measure over rests on the last beat,
+// after any that are there.
 function withWordsLeadingIn(
   onsets: Onset[],
   leadIn: Syllable | undefined,
@@ -301,31 +269,15 @@ function withWordsLeadingIn(
   if (!leadIn) return onsets
   const lastBeat = measureTicks(time) - durationTicks(beatOf(time))
   const last = onsets.at(-1)
-  if (last && (last.slot.strum || last.start >= lastBeat)) {
+  if (last && last.start >= lastBeat) {
     return onsets.with(-1, { ...last, slot: withSyllable(last.slot, leadIn) })
   }
   return [...onsets, { slot: { syllable: leadIn }, start: lastBeat }]
 }
 
-// A span of a measure as a strum held for all of it, or as rests.
-function strumOrRests(
-  strum: Note[] | undefined,
-  start: number,
-  length: number,
-  time: TimeSignature,
-): Event[] {
-  if (!strum) return restsFor(start, length, time)
-  const { durations } = splitNote(start, length, time)
-  const [duration] = durations
-  return duration
-    ? tiedPieces({ duration, notes: strum }, durations, true, true)
-    : []
-}
-
-// The events of a measure. Where nothing is strummed they are rests, for a
-// melody to be written over, the first of each slot carrying its chord and
-// its syllable. `onCut` is called for a syllable with more letters than a
-// score keeps, which is cut to those.
+// The events of a measure, which are rests, for a melody to be written over,
+// the first of each slot carrying its chord and its syllable. `onCut` is called
+// for a syllable with more letters than a score keeps, which is cut to those.
 export function eventsOf(
   measure: SheetMeasure,
   time: TimeSignature,
@@ -336,12 +288,10 @@ export function eventsOf(
     stepCounts(time, SIXTY_FOURTH).find((count) => count >= measure.length) ??
     measure.length
   const onsets = withWordsLeadingIn(
-    heldStrums(
-      measure.flatMap((slot, index) =>
-        slot.chord || slot.syllable || (index === 0 && slot.strum)
-          ? [{ slot, start: (index * whole) / steps }]
-          : [],
-      ),
+    measure.flatMap((slot, index) =>
+      slot.chord || slot.syllable
+        ? [{ slot, start: (index * whole) / steps }]
+        : [],
     ),
     measure.at(-1)?.leadIn,
     time,
@@ -349,12 +299,7 @@ export function eventsOf(
   const events = restsFor(0, onsets[0]?.start ?? whole, time)
   onsets.forEach(({ slot, start }, index) => {
     const end = onsets[index + 1]?.start ?? whole
-    const [first, ...others] = strumOrRests(
-      slot.strum,
-      start,
-      end - start,
-      time,
-    )
+    const [first, ...others] = restsFor(start, end - start, time)
     if (!first) return
     if (slot.chord) first.chordSymbol = slot.chord
     if (slot.syllable) {

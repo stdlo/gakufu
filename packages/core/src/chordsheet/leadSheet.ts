@@ -17,9 +17,7 @@ import {
 import type { Guitar } from '../tab/music.ts'
 import { TabError } from '../tab/systems.ts'
 import { semitonesAboveNames } from '../tab/tuning.ts'
-import { markUnsure } from '../take/unsure.ts'
 import { eventStarts, measureTicks } from '../ticks.ts'
-import { reportHeld } from './guesses.ts'
 import type { ChordTones } from './holds.ts'
 import { fittingKey } from './key.ts'
 import type { SheetLine } from './lines.ts'
@@ -182,13 +180,10 @@ function writeStrums(
 
 // A score for guitar with the words and the chord names of a song, and rests
 // for its melody. Its measures are a guess, as those of any chord sheet are.
-// With `fillsPhrases` the last chord of a line of three is held for a second
-// measure.
 export function writeLeadSheet(
   sheet: LeadSheet,
   chordTones: ChordTones,
   shapes: ChordShapes,
-  fillsPhrases: boolean,
 ): { score: Score; report: ImportReport } {
   const { id, title, composer, time, tempo, guitar } = sheet
   const reporter = createReporter()
@@ -200,7 +195,6 @@ export function writeLeadSheet(
       count,
       time,
       (chord) => chordTones(chord) !== undefined,
-      fillsPhrases,
       reporter,
     )
     laid.push({ ...read, name, rhythm })
@@ -212,7 +206,6 @@ export function writeLeadSheet(
     }
   }
   if (count === 0) throw new TabError('No words and no chords to write.')
-  reportHeld(laid, reporter)
 
   const names = laid.flatMap(chordsOf)
   const key =
@@ -258,12 +251,8 @@ export function writeLeadSheet(
   const strums = isStrummed
     ? inKey(chooseStrums(names, sheet.shapes, guitar, shapes, reporter), key)
     : undefined
-  const score = strums ? writeStrums(named, laid, strums, time) : named
-  const guessed = laid.flatMap(({ first, held }) =>
-    held.map((measure) => ({ part: 0, staff: 0, measure: first + measure })),
-  )
   return {
-    score: markUnsure(score, guessed, 'guess'),
+    score: strums ? writeStrums(named, laid, strums, time) : named,
     report: reporter.report,
   }
 }
