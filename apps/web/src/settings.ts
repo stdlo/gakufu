@@ -55,6 +55,12 @@ export const CHOICES = {
   samples: ['wanted', 'given'],
   // Whether a pencil was ever used on this device to write on a page.
   pencil: ['none', 'used'],
+  // How large the words of a song are, as a part of their usual size.
+  songSize: ['0.7', '0.8', '0.9', '1', '1.15', '1.3', '1.5', '1.75', '2'],
+  // Whose shapes of its chords stand over a song.
+  songShapes: ['guitar', 'piano', 'none'],
+  // How many columns a song has on paper.
+  songColumns: ['1', '2'],
 } as const
 
 export type Settings = {
@@ -84,6 +90,9 @@ const DEFAULTS: Settings = {
   panelNames: 'hidden',
   samples: 'wanted',
   pencil: 'none',
+  songSize: '1',
+  songShapes: 'guitar',
+  songColumns: '1',
 }
 
 // How much larger or smaller each score size draws the music.
@@ -160,6 +169,17 @@ function validated(stored: Record<string, unknown>): Settings {
     ),
     samples: pick(CHOICES.samples, stored.samples, DEFAULTS.samples),
     pencil: pick(CHOICES.pencil, stored.pencil, DEFAULTS.pencil),
+    songSize: pick(CHOICES.songSize, stored.songSize, DEFAULTS.songSize),
+    songShapes: pick(
+      CHOICES.songShapes,
+      stored.songShapes,
+      DEFAULTS.songShapes,
+    ),
+    songColumns: pick(
+      CHOICES.songColumns,
+      stored.songColumns,
+      DEFAULTS.songColumns,
+    ),
   }
 }
 

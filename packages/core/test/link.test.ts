@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { deflateSync, strToU8 } from 'fflate'
 import {
   guitarStudy,
-  isScoreLink,
+  isSharedLink,
   LinkError,
   newScore,
   odeToJoy,
@@ -231,9 +231,9 @@ test('a link is a fragment of characters that no chat or address changes', () =>
       /^#\/shared\/1\/every-mark\/[\w-]+\/[\da-f]{8}$/,
     )
   }
-  assert.equal(isScoreLink(fragmentOf(PIANO)), true)
-  assert.equal(isScoreLink('#/score/every-mark'), false)
-  assert.equal(isScoreLink('#/'), false)
+  assert.equal(isSharedLink(fragmentOf(PIANO)), true)
+  assert.equal(isSharedLink('#/score/every-mark'), false)
+  assert.equal(isSharedLink('#/'), false)
 })
 
 function tune(instrument: Instrument): Score {
@@ -307,7 +307,7 @@ test('a link with any one character changed says so', () => {
 
 test('a link from a newer Gakufu says so, by its own version or its score’s', () => {
   const link = fragmentOf(odeToJoy())
-  assert.throws(() => scoreFromLink(link.replace('/1/', '/2/')), NEWER)
+  assert.throws(() => scoreFromLink(link.replace('/1/', '/3/')), NEWER)
   assert.throws(() => scoreFromLink('#/shared/12/of-another-shape'), NEWER)
   const score = { ...odeToJoy(), schemaVersion: 8 }
   assert.throws(
@@ -438,7 +438,7 @@ for (const [what, text] of [
 ] as const) {
   test(`a link opens with ${what}`, () => {
     const fragment = received(text)
-    assert.equal(isScoreLink(fragment), true)
+    assert.equal(isSharedLink(fragment), true)
     assert.deepEqual(scoreFromLink(fragment), tune('piano'))
   })
 }

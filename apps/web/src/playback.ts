@@ -36,7 +36,6 @@ import {
   keepSamples,
   noteSound,
   Player,
-  SoundOff,
   type Sounded,
 } from '@gakufu/playback'
 import type { Range } from '@gakufu/soundfont'
@@ -48,16 +47,9 @@ import { timeOf } from './hands.ts'
 import { loadSoundfonts, NotFetched } from './lazy.ts'
 import { endRepeating, startRepeating } from './passage.ts'
 import { phraseOf } from './phrases.ts'
-import {
-  NOT_STARTED,
-  NOT_TOUCHED,
-  SLOW,
-  STOPPED,
-  TAKEN,
-} from './soundNotices.ts'
+import { SLOW, STOPPED, whyNoSound } from './soundNotices.ts'
 import { instrumentOf, loadingNotice, notLoadedNotice } from './sounds.ts'
 import { getEditor, isHeld, onChange, update } from './store.ts'
-import type { Told } from './pointer.ts'
 import type { Refusal } from './soundfonts.ts'
 
 const player = new Player(() => {
@@ -84,17 +76,6 @@ let paused: Place | undefined
 function whereItIs(): Place {
   const { score, selection } = getEditor()
   return { score, selection }
-}
-
-// Why the sound did not come. An error that is not the browser's refusal is
-// a fault of ours, and is thrown on.
-function whyNoSound(error: unknown): Told | string {
-  if (error instanceof SoundOff && error.isInterrupted) return TAKEN
-  const isSilence = error instanceof SoundOff || error instanceof DOMException
-  if (!isSilence) throw error
-  const isForbidden =
-    !navigator.userActivation.hasBeenActive || error.name === 'NotAllowedError'
-  return isForbidden ? NOT_TOUCHED : NOT_STARTED
 }
 
 // By now a sound has started, or it is said that it is waited for.

@@ -1,13 +1,18 @@
+import type { Content } from '@gakufu/place'
 import { useState } from 'react'
-import { keepScore, type Named } from './db.ts'
-import { getEditor, useEditor } from './store.ts'
+import { keepLinked, type Named } from './db.ts'
 
-// The bar over a score that was opened from a link, with the way to keep it,
-// since nothing is stored until that is asked for. It says nothing the link
-// says: a title among the app's own words could pass for them.
-export function LinkedBar(props: { alreadyThere: Named | undefined }) {
+// The bar over a score or a song that was opened from a link, with the way to
+// keep it, since nothing is stored until that is asked for. It says nothing the
+// link says: a title among the app's own words could pass for them.
+export function LinkedBar(props: {
+  id: string
+  alreadyThere: Named | undefined
+  // What is to be kept, as it is shown now.
+  onKeep: () => Content
+}) {
+  const { id } = props
   const [alreadyThere, setAlreadyThere] = useState(props.alreadyThere)
-  const id = useEditor((editor) => editor.score.id)
   const [state, setState] = useState<'offered' | 'keeping' | 'refused'>(
     'offered',
   )
@@ -19,8 +24,10 @@ export function LinkedBar(props: { alreadyThere: Named | undefined }) {
   async function keep() {
     setState('keeping')
     try {
-      const { score } = getEditor()
-      const { keptAs, found } = await keepScore(score, alreadyThere?.id)
+      const { keptAs, found } = await keepLinked(
+        props.onKeep(),
+        alreadyThere?.id,
+      )
       if (keptAs) {
         location.replace(`#/score/${encodeURIComponent(keptAs)}`)
         return

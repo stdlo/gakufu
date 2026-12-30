@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   chordNames,
   keyOf,
+  heldName,
   newSong,
   readSong,
   renameChord,
@@ -181,6 +182,13 @@ test('the chords over a capo are shown as the shapes held or as they sound', () 
   const names = chordNames(song)
   assert.deepEqual(names.map(shownName(song, 'shapes')), ['G', 'D/F#', 'C'])
   assert.deepEqual(names.map(shownName(song, 'sounding')), ['A', 'E/G#', 'D'])
+})
+
+test('a chord typed as it sounds is held in the shape that sounds so over the capo', () => {
+  const song = songOf('Capo 2\nKey: A\n\nG  D/F#  C\nla la la')
+  assert.equal(heldName(song, 'sounding')('Dmaj7'), 'Cmaj7')
+  assert.equal(heldName(song, 'sounding')('E/G#'), 'D/F#')
+  assert.equal(heldName(song, 'shapes')('Dmaj7'), 'Dmaj7')
 })
 
 test('a song shown as it sounds has the names over its riffs and those not known as they sound too', () => {

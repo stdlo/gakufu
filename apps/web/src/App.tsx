@@ -1,4 +1,5 @@
-import { isScoreLink, LinkError, type ImportReport } from '@gakufu/core'
+import { isSharedLink, LinkError, type ImportReport } from '@gakufu/core'
+import type { Told } from '@gakufu/song'
 import { useEffect, useState } from 'react'
 import { bookAt } from './book/address.ts'
 import { loadPiece } from './book/books.ts'
@@ -13,17 +14,19 @@ import {
 } from './db.ts'
 import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
-import { loadEditing, loadPages } from './lazy.ts'
+import { loadEditing, loadPages, loadSongs } from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
 import { ListPage } from './ListPage.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
-import { askFirst, holdOpen } from './place.ts'
+import { askFirst, holdOpen, type Held } from './place.ts'
 import { openLink } from './sharing.ts'
-import type { StoredPiece } from './stored.ts'
+import { loadSong } from './song/songs.ts'
+import type { StoredPiece, StoredSong } from './stored.ts'
 
 type Editing = Awaited<ReturnType<typeof loadEditing>>
 type Pages = Awaited<ReturnType<typeof loadPages>>
+type Songs = Awaited<ReturnType<typeof loadSongs>>
 
 const IN_LIBRARY = '#/score/'
 
@@ -33,7 +36,7 @@ function scoreAddress(): string | undefined {
   const { hash } = location
   const isOfLibrary =
     hash.startsWith(IN_LIBRARY) || listedAt(hash)?.score !== undefined
-  return isOfLibrary || isScoreLink(hash) ? hash : undefined
+  return isOfLibrary || isSharedLink(hash) ? hash : undefined
 }
 
 // The list whose own page the address's fragment names.
@@ -61,6 +64,16 @@ type OpenPages = {
   Screen: Pages['PagesScreen']
 }
 
+// A song sheet, open in the screen that shows it.
+type OpenSong = {
+  address: string
+  id: string
+  open: ReturnType<Songs['openStoredSong']>
+  linked?: { alreadyThere: Named | undefined }
+  list?: ReadIn
+  Screen: Songs['SongScreen']
+}
+
 // The list a score is read in and the score's place there, or nothing when
 // the list is gone or no longer has the score.
 async function readIn(
@@ -81,6 +94,7 @@ export function App() {
     Open & { Screen: Editing['EditorScreen'] }
   >()
   const [openPages, setOpenPages] = useState<OpenPages>()
+  const [openSong, setOpenSong] = useState<OpenSong>()
   // The title of the score that is being opened, once it is read.
   const [opening, setOpening] = useState<{ address: string; title: string }>()
   // Why the last score was not opened, which the library says.
@@ -91,6 +105,9 @@ export function App() {
     id: string
     report: ImportReport
   }>()
+  // What reading the last pasted sheet left out of its song or was unsure of,
+  // said over the song until that is closed.
+  const [readAs, setReadAs] = useState<{ id: string; told: Told[] }>()
 
   useEffect(() => {
     const onHash = () => {
@@ -154,18 +171,48 @@ export function App() {
     const refuseUnread = () =>
       refuse('The score couldn’t be read from storage. Reload the page.')
 
-    async function showPages(from: string, stored: StoredPiece, list?: ReadIn) {
-      setOpening({ address: from, title: stored.title })
+    // Shows what is no score of notes in the part of the app that is its own,
+    // once that is fetched.
+    async function showWith<Part>(
+      from: string,
+      title: string,
+      loadPart: () => Promise<Part>,
+      open: (part: Part) => void,
+    ) {
+      setOpening({ address: from, title })
       try {
-        const { PagesScreen } = await loadPages()
+        const part = await loadPart()
         if (closing.signal.aborted) return
         setRefusal(undefined)
-        const open = { address: from, stored, ...(list && { list }) }
-        setOpenPages({ ...open, Screen: PagesScreen })
+        open(part)
       } catch (error) {
         refuse(error instanceof Error ? error.message : String(error))
       }
     }
+
+    const showPages = (from: string, stored: StoredPiece, list?: ReadIn) =>
+      showWith(from, stored.title, loadPages, ({ PagesScreen }) => {
+        const open = { address: from, stored, ...(list && { list }) }
+        setOpenPages({ ...open, Screen: PagesScreen })
+      })
+
+    const showSong = (
+      from: string,
+      stored: StoredSong,
+      held: Held,
+      list?: ReadIn,
+    ) =>
+      showWith(from, stored.title, loadSongs, (songs) => {
+        setOpenSong({
+          address: from,
+          id: stored.id,
+          open: songs.openStoredSong(stored, held, closing.signal, (saved) => {
+            lastSave = saved
+          }),
+          ...(list && { list }),
+          Screen: songs.SongScreen,
+        })
+      })
 
     // A score read in a list opens for reading, and one alone for viewing.
     async function openFromLibrary(from: string, id: string, list?: ReadIn) {
@@ -181,15 +228,17 @@ export function App() {
         loadScore(id),
         loadReport(id),
         loadPiece(id),
+        loadSong(id),
       ]).catch(() => 'unread' as const)
       if (read === 'unread') {
         refuseUnread()
         return
       }
-      const [stored, report, piece] = read
+      const [stored, report, piece, song] = read
       if (!stored) {
         if (closing.signal.aborted) return
         if (piece) await showPages(from, piece, list)
+        else if (song) await showSong(from, song, held, list)
         else location.hash = '#/'
         return
       }
@@ -219,7 +268,7 @@ export function App() {
       else location.replace(listAddress(list))
     }
 
-    // A score from a link has no pages, and nothing of it is saved.
+    // A score or a song from a link has no pages, and nothing of it is saved.
     async function openFromLink(link: string) {
       const linked = await openLink(link).catch((error: unknown) => {
         if (!(error instanceof LinkError)) throw error
@@ -231,7 +280,21 @@ export function App() {
         location.replace('#/')
         return
       }
-      const { score, alreadyThere } = linked
+      const { content, alreadyThere } = linked
+      if ('song' in content) {
+        const { song } = content
+        await showWith(link, song.title, loadSongs, (songs) => {
+          setOpenSong({
+            address: link,
+            id: song.id,
+            open: songs.openLinkedSong(song),
+            linked: { alreadyThere },
+            Screen: songs.SongScreen,
+          })
+        })
+        return
+      }
+      const { score } = content
       await show(
         score.title,
         (editing) => editing.view(score, closing.signal),
@@ -250,7 +313,7 @@ export function App() {
       }
     }
 
-    if (isScoreLink(address)) void openFromLink(address)
+    if (isSharedLink(address)) void openFromLink(address)
     else void openStored(address)
     return () => {
       closing.abort()
@@ -259,6 +322,7 @@ export function App() {
       if (letGo) void lastSave.then(letGo)
       setOpened(undefined)
       setOpenPages(undefined)
+      setOpenSong(undefined)
       setOpening(undefined)
     }
   }, [address])
@@ -266,6 +330,11 @@ export function App() {
   // Opens a score that was just imported, whose report is stored.
   function showImported(id: string, report: ImportReport) {
     setImported({ id, report })
+    location.hash = `#/score/${encodeURIComponent(id)}`
+  }
+
+  function showRead(id: string, told: Told[]) {
+    setReadAs({ id, told })
     location.hash = `#/score/${encodeURIComponent(id)}`
   }
 
@@ -284,6 +353,7 @@ export function App() {
       <Library
         refusal={refusal}
         onImported={(id, report) => void openImported(id, report)}
+        onSongRead={showRead}
       />
     )
   }
@@ -295,6 +365,19 @@ export function App() {
         stored={stored}
         list={list}
         onImported={showImported}
+      />
+    )
+  }
+  if (openSong?.address === address) {
+    const { Screen, id, open, linked, list } = openSong
+    return (
+      <Screen
+        key={address}
+        open={open}
+        linked={linked}
+        list={list}
+        told={readAs?.id === id ? readAs.told : []}
+        onToldClosed={() => setReadAs(undefined)}
       />
     )
   }

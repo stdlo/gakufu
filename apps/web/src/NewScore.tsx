@@ -2,6 +2,7 @@ import { newScore, type Score } from '@gakufu/core'
 import { useRef, useState } from 'react'
 import { newId, saveScore, storeLacking } from './db.ts'
 import { INSTRUMENT_NAMES, INSTRUMENTS } from './instrument.ts'
+import { loadSongs } from './lazy.ts'
 import { MAJOR_KEYS } from './musicKeys.ts'
 import { tooLongFor } from './names.ts'
 
@@ -9,15 +10,17 @@ const TIMES = ['2/4', '3/4', '4/4', '6/8', '2/2', '3/8', '9/8', '12/8']
 
 const NOT_STORED = 'The browser refused to store the score. '
 
-// The form a score is begun from, and under it the sample scores that the
-// library lacks, each to be had again.
+// The form a score or a song is begun from, and under it the sample scores that
+// the library lacks, each to be had again.
 export function NewScore(props: {
   samples: Score[]
   onMade: (id: string) => void
 }) {
   const [problem, setProblem] = useState<string>()
+  const [isSong, setSong] = useState(false)
   const title = useRef<HTMLInputElement>(null)
   const measures = useRef<HTMLInputElement>(null)
+  const artist = useRef<HTMLInputElement>(null)
 
   function refuse(why: string, field: HTMLInputElement | null) {
     setProblem(why)
@@ -27,9 +30,13 @@ export function NewScore(props: {
   async function make(form: FormData) {
     setProblem(undefined)
     const named = String(form.get('title')).trim()
-    if (!named) return refuse('A score needs a title.', title.current)
+    if (!named) {
+      const what = isSong ? 'song' : 'score'
+      return refuse(`A ${what} needs a title.`, title.current)
+    }
     const tooLong = tooLongFor('title', named)
     if (tooLong) return refuse(tooLong, title.current)
+    if (isSong) return makeSong(named, String(form.get('artist')).trim())
     const count = Number(form.get('measures'))
     if (!Number.isInteger(count) || count < 1) {
       return refuse('Measures: a whole number, 1 or more.', measures.current)
@@ -52,6 +59,17 @@ export function NewScore(props: {
       )
     }
     props.onMade(score.id)
+  }
+
+  async function makeSong(title: string, by: string) {
+    const tooLong = tooLongFor('composer', by)
+    if (tooLong) return refuse(tooLong, artist.current)
+    try {
+      const { beginSong } = await loadSongs()
+      props.onMade(await beginSong(title, by))
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error))
+    }
   }
 
   async function addSample(sample: Score) {
@@ -82,53 +100,80 @@ export function NewScore(props: {
           <span>Title</span>
           <input name="title" ref={title} autoComplete="off" />
         </label>
-        <div className="fields">
-          <label className="field">
-            <span>Instrument</span>
-            <select name="instrument" defaultValue="piano">
-              {INSTRUMENTS.map((instrument) => (
-                <option key={instrument} value={instrument}>
-                  {INSTRUMENT_NAMES[instrument]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Key</span>
-            <select name="key" defaultValue="0">
-              {MAJOR_KEYS.map((name, index) => (
-                <option key={name} value={index - 7}>
-                  {name} major
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Time</span>
-            <select name="time" defaultValue="4/4">
-              {TIMES.map((time) => (
-                <option key={time}>{time}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Measures</span>
+        <div className="segmented" role="radiogroup" aria-label="Kind">
+          <label>
             <input
-              name="measures"
-              ref={measures}
-              type="number"
-              min="1"
-              defaultValue="16"
+              type="radio"
+              name="kind"
+              checked={!isSong}
+              onChange={() => setSong(false)}
             />
+            <span>Score</span>
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="kind"
+              checked={isSong}
+              onChange={() => setSong(true)}
+            />
+            <span>Song</span>
           </label>
         </div>
+        {isSong ? (
+          <label className="field">
+            <span>Artist</span>
+            <input name="artist" ref={artist} autoComplete="off" />
+          </label>
+        ) : (
+          <div className="fields">
+            <label className="field">
+              <span>Instrument</span>
+              <select name="instrument" defaultValue="piano">
+                {INSTRUMENTS.map((instrument) => (
+                  <option key={instrument} value={instrument}>
+                    {INSTRUMENT_NAMES[instrument]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Key</span>
+              <select name="key" defaultValue="0">
+                {MAJOR_KEYS.map((name, index) => (
+                  <option key={name} value={index - 7}>
+                    {name} major
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Time</span>
+              <select name="time" defaultValue="4/4">
+                {TIMES.map((time) => (
+                  <option key={time}>{time}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Measures</span>
+              <input
+                name="measures"
+                ref={measures}
+                type="number"
+                min="1"
+                defaultValue="16"
+              />
+            </label>
+          </div>
+        )}
         {problem && (
           <p className="problem" role="alert">
             {problem}
           </p>
         )}
         <button type="submit" className="primary">
-          Make a score
+          {isSong ? 'Make a song' : 'Make a score'}
         </button>
       </form>
       {props.samples.length > 0 && (

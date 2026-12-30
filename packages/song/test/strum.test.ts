@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  countsOf,
   stepsInQuarter,
   strumFor,
   timeOf,
@@ -50,4 +51,32 @@ test('a song is in the time its first pattern fills, unless it says another', ()
 test('triplets of eighths are three steps in a quarter note', () => {
   assert.equal(stepsInQuarter({ division: 8, triplets: true }), 3)
   assert.equal(stepsInQuarter({ division: 16 }), 4)
+})
+
+test('the steps of a pattern are counted by the beats of the song’s time', () => {
+  const counted = (
+    division: StrumPattern['division'],
+    steps: number,
+    [beats, beatType]: [number, number],
+    triplets = false,
+  ) =>
+    countsOf(
+      { ...pattern('', steps), division, triplets },
+      { beats, beatType },
+    ).join(' ')
+  assert.equal(counted(4, 4, [4, 4]), '1 2 3 4')
+  assert.equal(counted(8, 8, [4, 4]), '1 & 2 & 3 & 4 &')
+  assert.equal(counted(16, 8, [4, 4]), '1 e & a 2 e & a')
+  assert.equal(counted(8, 6, [4, 4], true), '1 & a 2 & a')
+  assert.equal(counted(8, 6, [6, 8]), '1 2 3 4 5 6')
+  assert.equal(counted(16, 6, [3, 8]), '1 & 2 & 3 &')
+  assert.equal(counted(8, 8, [3, 4]), '1 & 2 & 3 & 1 &')
+})
+
+test('a step where nothing is counted has no count', () => {
+  const steps = { ...pattern('', 6), triplets: true }
+  assert.deepEqual(
+    countsOf({ ...steps, division: 16 }, { beats: 4, beatType: 4 }),
+    ['1', '', '&', '', 'a', ''],
+  )
 })

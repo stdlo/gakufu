@@ -1,0 +1,107 @@
+import {
+  newSong,
+  renameChord,
+  songText,
+  transposeSong,
+  withText,
+} from '@gakufu/song'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  canUndo,
+  changed,
+  opened,
+  redone,
+  typed,
+  undone,
+  withTextClosed,
+  withTextOpen,
+  type SongEditing,
+} from '../src/song/editing.ts'
+import { readSongLine } from '../src/song/songLine.ts'
+
+const TEXT = 'G     F\nPaper kites'
+
+function kites(): SongEditing {
+  return opened(withText(newSong('kites'), TEXT).song)
+}
+
+function up(editing: SongEditing): SongEditing {
+  return changed(editing, (song) => transposeSong(song, 2).song)
+}
+
+test('each change is undone and done again, one after the other', () => {
+  const moved = up(kites())
+  const renamed = changed(moved, (song) => renameChord(song, 'G', 'Gmaj7'))
+  assert.equal(songText(renamed.song), 'A     Gmaj7\nPaper kites')
+  assert.equal(songText(undone(renamed).song), 'A     G\nPaper kites')
+  assert.equal(songText(undone(undone(renamed)).song), TEXT)
+  const again = redone(redone(undone(undone(renamed))))
+  assert.equal(songText(again.song), 'A     Gmaj7\nPaper kites')
+})
+
+test('a change after an undo leaves nothing to do again', () => {
+  const other = up(undone(up(kites())))
+  assert.equal(redone(other), other)
+})
+
+test('a change that changes nothing is no step', () => {
+  const editing = kites()
+  assert.equal(
+    changed(editing, (song) => transposeSong(song, 0).song),
+    editing,
+  )
+  assert.equal(canUndo(editing), false)
+})
+
+test('the song has the text as it is typed, and all that was typed is one step', () => {
+  const some = typed(withTextOpen(kites()), 'G\nPaper')
+  const more = typed(some, 'G\nPaper boats')
+  assert.equal(songText(more.song), 'G\nPaper boats')
+  assert.equal(canUndo(more), true)
+  const closed = withTextClosed(more)
+  assert.equal(closed.text, undefined)
+  assert.equal(songText(undone(closed).song), TEXT)
+})
+
+test('a text that is closed as it was opened is no step', () => {
+  assert.equal(canUndo(withTextClosed(withTextOpen(kites()))), false)
+})
+
+test('undo while the text is open takes what was typed back, in the text too', () => {
+  const back = undone(typed(withTextOpen(kites()), 'G\nPaper boats'))
+  assert.equal(songText(back.song), TEXT)
+  assert.equal(back.text?.typed, TEXT)
+})
+
+test('a song transposed with its text open has what was typed, and the text has the new names', () => {
+  const moved = up(typed(withTextOpen(kites()), 'G\nPaper boats'))
+  assert.equal(moved.text?.typed, 'A\nPaper boats')
+  assert.equal(songText(undone(moved).song), 'G\nPaper boats')
+  assert.equal(songText(undone(undone(moved)).song), TEXT)
+})
+
+test('a text that no song can hold leaves the song as it was and says why', () => {
+  const long = 'G\n' + 'Paper kites\n'.repeat(20_001)
+  const refused = typed(withTextOpen(kites()), long)
+  assert.equal(songText(refused.song), TEXT)
+  assert.equal(refused.text?.typed, long)
+  assert.match(refused.text?.problem ?? '', /song/)
+  assert.equal(typed(refused, 'G\nPaper').text?.problem, undefined)
+})
+
+test('a typed line says what it does to a song, or why it does nothing', () => {
+  const song = { ...newSong('hours'), capo: 2, tempo: 96 }
+  const said = (line: string) => readSongLine(line, song).says
+  assert.equal(said('transpose 1'), 'Transpose up a semitone')
+  assert.equal(said('Transpose -3'), 'Transpose down 3 semitones')
+  assert.equal(said('transpose 12'), 'Type how many semitones, from -11 to 11.')
+  assert.equal(said('capo off'), 'No capo, in the same key')
+  assert.equal(said('capo 2'), 'That is how it is already.')
+  assert.equal(said('tempo'), 'Type beats a minute, up to 400, or 0 for none.')
+  assert.equal(
+    said('lines 4'),
+    'Type transpose, capo, or tempo, and a number. “lines” is none of these.',
+  )
+  assert.equal(readSongLine('capo 13', song).change, undefined)
+})

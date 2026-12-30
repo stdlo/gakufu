@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test, type TestContext } from 'node:test'
 import {
+  NewerFileError,
   odeToJoy,
   SCHEMA_VERSION,
   scoreFromFile,
@@ -38,6 +39,7 @@ import {
   type Reached,
   type Synced,
 } from '@gakufu/place'
+import { readSong, withFields, type Song } from '@gakufu/song'
 import {
   someoneAt,
   startOnNode,
@@ -64,11 +66,12 @@ import {
   listingOf,
   putBack,
   storedNew,
+  storedSong,
   type Entry,
   type Gone,
   type Left,
   type Noted,
-  type Stored,
+  type StoredContent,
 } from '../src/stored.ts'
 
 let running: TestPlace
@@ -86,7 +89,7 @@ function device(
   identity: Identity,
   place: Place = placeOf(running.address, identity),
 ) {
-  const stored = new Map<string, Stored>()
+  const stored = new Map<string, StoredContent>()
   const noted = new Map<string, Noted>()
   const open = new Set<string>()
   let reached: Reached = { since: 0, store: undefined }
@@ -105,14 +108,21 @@ function device(
     return left !== undefined
   }
   // Changes a record as its owner does, which leaves what is noted of it.
-  function change(id: string, changed: (now: Stored) => Stored): void {
+  function change(
+    id: string,
+    changed: (now: StoredContent) => StoredContent,
+  ): void {
     const now = stored.get(id)
     if (now) stored.set(id, changed(now))
   }
   const library: LocalLibrary = {
     list: async () => [
       ...[...stored.values()].map((one) =>
-        localOf(listingOf(one), noted.get(one.id), isSample(one.score)),
+        localOf(
+          listingOf(one),
+          noted.get(one.id),
+          'score' in one && isSample(one.score),
+        ),
       ),
       ...[...noted.values()]
         .filter(
@@ -137,12 +147,20 @@ function device(
   }
   return {
     open,
-    scoreOf: (id: string) => stored.get(id)?.score,
+    scoreOf(id: string): Score | undefined {
+      const one = stored.get(id)
+      return one && 'score' in one ? one.score : undefined
+    },
+    songOf(id: string): Song | undefined {
+      const one = stored.get(id)
+      return one && 'song' in one ? one.song : undefined
+    },
     idOf: (title: string) =>
       [...stored.values()].find((one) => one.title === title)?.id ?? '',
     isToBeTold: (id: string) => isToBeTold(entry(id)),
     isKept: (id: string) => isKeptAtPlace(entry(id)),
     save: (saved: Score) => stored.set(saved.id, storedNew(saved)),
+    saveSong: (saved: Song) => stored.set(saved.id, storedSong(saved)),
     delete: (id: string) => change(id, deletedNow),
     putBack: (id: string) => change(id, putBack),
     // Clears a deleted score, as the browser's library does.
@@ -1223,6 +1241,56 @@ test('a score a newer Gakufu sealed is left as it is at the place and here, with
   assert.deepEqual(await phone.sync(), { ...QUIET, since: 0, newer: ['a'] })
   assert.deepEqual(phone.scores(), ['Aria, edited here @1*'])
   assert.equal((await there.read('a'))?.rev, 2)
+})
+
+function song(id: string, title: string): Song {
+  const { song: read } = readSong('[Verse]\nG     Em\nPaper kites\n', id)
+  return withFields(read, { title, artist: 'The Attic' })
+}
+
+test('a song made on one device is on the other as it was made, and an edit and a deletion follow it', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.saveSong(song('a', 'Paper Kites'))
+  await phone.sync()
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 1 })
+  assert.deepEqual(desk.songOf('a'), song('a', 'Paper Kites'))
+
+  desk.saveSong(song('a', 'Kites of Paper'))
+  await desk.sync()
+  await phone.sync()
+  assert.deepEqual(phone.scores(), ['Kites of Paper @2'])
+  phone.delete('a')
+  await phone.sync()
+  await desk.sync()
+  assert.deepEqual(desk.deleted(), ['Kites of Paper'])
+})
+
+test('a song edited on two devices while apart becomes two songs on both, with neither edit lost', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.saveSong(song('a', 'Paper Kites'))
+  await phone.sync()
+  await desk.sync()
+  phone.saveSong(song('a', 'Kites, on the phone'))
+  desk.saveSong(song('a', 'Kites, at the desk'))
+  await phone.sync()
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 2, copies: 1 })
+  await phone.sync()
+  const both = [
+    'Kites, at the desk @3',
+    'Kites, on the phone (from another device) @1',
+  ]
+  assert.deepEqual(desk.scores(), both)
+  assert.deepEqual(phone.scores(), both)
+  const second = phone.idOf('Kites, on the phone (from another device)')
+  assert.equal(phone.songOf(second)?.artist, 'The Attic')
+})
+
+test('a song at the place is a score of a newer Gakufu to one from before songs synced, which leaves such a score as it is', async () => {
+  const { identity, phone } = await twoDevices()
+  phone.saveSong(song('a', 'Paper Kites'))
+  await phone.sync()
+  // It opens what is sealed as a score, whose reader this still is.
+  await assert.rejects(held(identity, 'a'), NewerFileError)
 })
 
 test('a place whose list of changes does not go on is asked no further, and nothing is changed', async () => {

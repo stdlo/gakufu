@@ -190,3 +190,11 @@ export function lineWithNames(line: Line, names: NewNames): Line {
       return line
   }
 }
+
+// Whether a song has no chord but over the strings of its riffs: a tab, which
+// its words, if any, say nothing of how to play.
+export function isTabAlone(song: Song): boolean {
+  return !song.sections.some(({ lines }) =>
+    lines.some((line) => line.kind !== 'riff' && chordsOf(line).length > 0),
+  )
+}

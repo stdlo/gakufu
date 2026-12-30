@@ -1,0 +1,422 @@
+import type { Song, Told } from '@gakufu/song'
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react'
+import { saveNow, useUnsaved } from '../autosave.ts'
+import { keepAwake } from '../awake.ts'
+import { CommandList } from '../CommandList.tsx'
+import type { Named } from '../db.ts'
+import { HelpEntries } from '../Help.tsx'
+import { Help } from '../HelpPopover.tsx'
+import { LineBox } from '../LineBox.tsx'
+import { LinkedBar } from '../LinkedBar.tsx'
+import { ListBar, type ReadIn } from '../ListBar.tsx'
+import { listAddress } from '../lists.ts'
+import { Options } from '../Options.tsx'
+import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
+import { takePrintRequest, usePrint } from '../print.ts'
+import { useScoreDress, useSettings } from '../settings.ts'
+import { SharedNote } from '../SharedNote.tsx'
+import type { SharedAs } from '../sharing.ts'
+import { useSwipe } from '../swiping.ts'
+import { duplicateSong } from './changeSongs.ts'
+import {
+  CHORD_POPOVER,
+  ChordPopover,
+  nameHeld,
+  type ChordHeld,
+} from './ChordPopover.tsx'
+import { instrumentFor, shapeOf } from './chordShapes.ts'
+import {
+  canUndo,
+  changed,
+  redone,
+  typed,
+  undone,
+  withTextClosed,
+  withTextOpen,
+  type SongEditing,
+} from './editing.ts'
+import type { OpenSong } from './openSong.ts'
+import type { SongAction } from './songActions.ts'
+import { saveChordPro, saveSongCopy, shareSong } from './songFiles.ts'
+import { readSongLine, TRANSPOSE, type Changed } from './songLine.ts'
+import { SongBar } from './SongBar.tsx'
+import { songCommands } from './songCommands.ts'
+import { SongSheet } from './SongSheet.tsx'
+import { SongText } from './SongText.tsx'
+import { SongTools } from './SongTools.tsx'
+import { hush, playChord } from './sounding.ts'
+import { THIS_SONG, ThisSong } from './ThisSong.tsx'
+import { ToldBar } from './ToldBar.tsx'
+import { turnSheet, useSteadyPlace } from './useSheet.ts'
+import { useSongKeys } from './useSongKeys.ts'
+
+const KEEP_FIRST = 'Viewing. Keep the song to edit.'
+
+function showPopover(id: string): void {
+  document.getElementById(id)?.showPopover()
+}
+
+// A song, open to be played from: its sheet with what is used most over it, and
+// the bars away once they are not wanted. Read in a list, it opens with them
+// away.
+export function SongScreen(props: {
+  open: OpenSong
+  // Given for a song from a link that is not in the library.
+  linked: { alreadyThere: Named | undefined } | undefined
+  // Given for a song read in a list: the list, and where the song is in it.
+  list: ReadIn | undefined
+  // What the reading of the sheet it was just made of left out or guessed.
+  told: Told[]
+  onToldClosed: () => void
+}) {
+  const { open, linked, list } = props
+  const editing = useSyncExternalStore(open.onChange, open.now)
+  const { song, text } = editing
+  const isLinked = linked !== undefined
+  const [held, setHeld] = useState<ChordHeld>()
+  const [isReading, setReading] = useState(list !== undefined)
+  const [typing, setTyping] = useState<'commands' | 'line'>()
+  // What was last said, until the next thing is done.
+  const [notice, setNotice] = useState<string>()
+  // What came of the last “Share a link”, until something else is done.
+  const [sharedAs, setSharedAs] = useState<SharedAs>()
+  // What the last change could not take along, or the last file, until it is
+  // closed. The same is said of a change once.
+  const [left, setLeft] = useState<{ about: string; told: Told[] }>()
+  const [saidOnce, setSaidOnce] = useState<string[]>([])
+  const sheet = useRef<HTMLDivElement>(null)
+  const { songSize, songShapes, songColumns } = useSettings()
+  const dress = useScoreDress()
+  const isByTouch = usePointer() === 'touch'
+  // On a phone or a tablet the words are as large as for reading all the time,
+  // so that the bars come and go with no word moved.
+  const [isAlwaysLarge] = useState(isHandheld)
+  const isUnsaved = useUnsaved()
+  const print = usePrint(setNotice)
+  useSteadyPlace(sheet, list && song.id)
+
+  useEffect(() => {
+    document.title = `${song.title} · Gakufu`
+  }, [song.title])
+  useEffect(() => keepAwake(), [])
+  useEffect(() => hush, [])
+  // A song opened by the library's “Export PDF” is printed at once.
+  useEffect(() => {
+    if (takePrintRequest(song.id)) print()
+  }, [song.id, print])
+
+  function edit(how: (editing: SongEditing) => SongEditing): boolean {
+    setSharedAs(undefined)
+    const refusal = open.change(how)
+    setNotice(refusal)
+    return refusal === undefined
+  }
+
+  function change(how: (song: Song) => Changed) {
+    // What it leaves is said of the song as it is before the change.
+    const { told } = how(song)
+    if (!edit((now) => changed(now, (song) => how(song).song))) return
+    const fresh = told.filter(({ what }) => !saidOnce.includes(what))
+    if (fresh.length === 0) return
+    setSaidOnce([...saidOnce, ...fresh.map(({ what }) => what)])
+    setLeft({ about: 'left alone.', told: fresh })
+  }
+
+  function undo() {
+    if (canUndo(editing)) edit(undone)
+    else setNotice('Nothing to undo.')
+  }
+
+  function redo() {
+    if (editing.future.length > 0) edit(redone)
+    else setNotice('Nothing to redo.')
+  }
+
+  function toggleText() {
+    setReading(false)
+    if (isLinked) setNotice(KEEP_FIRST)
+    else edit(text ? withTextClosed : withTextOpen)
+  }
+
+  function play(name: string) {
+    const shown = shapeOf(song, name, instrumentFor(songShapes))
+    if (shown) void playChord(shown).then(setNotice)
+  }
+
+  function hold(chord: ChordHeld, button: HTMLButtonElement) {
+    setHeld(chord)
+    // The popover stands under the button that has the keyboard.
+    button.focus({ preventScroll: true })
+    showPopover(CHORD_POPOVER)
+    const name = nameHeld(song, chord)
+    if (name !== undefined) play(name)
+  }
+
+  // Opens what is before or after this song in its list, in this one's place,
+  // so that going back leaves the list. With none, it says so.
+  function openNeighbour(direction: 1 | -1) {
+    const neighbour = direction === 1 ? list?.place.next : list?.place.previous
+    if (list && neighbour) {
+      location.replace(listAddress(list.id, neighbour.id))
+      return
+    }
+    const end = direction === 1 ? 'The last of the list.' : 'The first of it.'
+    setNotice(list ? end : 'Not read in a list.')
+  }
+
+  // While a list is read, the page after a song's last is the next one's first.
+  // A song that is being typed is not left by a turn.
+  function turn(direction: 1 | -1) {
+    const hasTurned = sheet.current && turnSheet(sheet.current, direction)
+    if (!hasTurned && list && !text) openNeighbour(direction)
+  }
+
+  // Gives the song away as it is now. What came of it is said over the sheet,
+  // where the menu would cover it.
+  function give({ does }: SongAction) {
+    document.getElementById(THIS_SONG)?.hidePopover()
+    setNotice(undefined)
+    setSharedAs(undefined)
+    if (does === 'print') print()
+    else if (does === 'saveCopy') saveSongCopy(song)
+    else if (does === 'shareLink') void shareSong(song).then(setSharedAs)
+    else {
+      const told = saveChordPro(song)
+      setLeft(
+        told.length > 0
+          ? { about: 'exported in another way.', told }
+          : undefined,
+      )
+    }
+  }
+
+  async function duplicate() {
+    try {
+      const id = await duplicateSong(song)
+      location.hash = `#/score/${encodeURIComponent(id)}`
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const toggleReading = () => setReading((reading) => !reading)
+  const on = {
+    undo,
+    redo,
+    toggleText,
+    openNeighbour,
+    openLine() {
+      // The line stands with the bars.
+      setReading(false)
+      setTyping('line')
+    },
+    openHelp: () => showPopover('help'),
+  }
+  const commands = songCommands({
+    ...on,
+    song,
+    isLinked,
+    songSize,
+    change,
+    refuse: setNotice,
+    read: toggleReading,
+    give,
+    duplicate: () => void duplicate(),
+    showSong: () => showPopover(THIS_SONG),
+    showOptions: () => showPopover('options'),
+  })
+  useSongKeys({
+    ...on,
+    turn,
+    toggleReading,
+    leave() {
+      if (text) edit(withTextClosed)
+      else setReading(false)
+    },
+    saveCopy: () => saveSongCopy(song),
+    print,
+    openCommands: () => setTyping('commands'),
+  })
+
+  // While reading, a tap on either side turns the page, and one in the middle
+  // brings the bars back. While they are there, a finger's tap puts them away;
+  // the mouse's may be for selecting words.
+  function onTap(event: React.MouseEvent) {
+    const { target, currentTarget, clientX } = event
+    const isOnControl =
+      target instanceof Element &&
+      target.closest('button, a, summary, form, .bar, .report') !== null
+    if (isOnControl || getSelection()?.isCollapsed === false) return
+    if (!isReading) {
+      setNotice(undefined)
+      setReading(pressedBy() === 'touch')
+      return
+    }
+    const { left: edge, width } = currentTarget.getBoundingClientRect()
+    const third = Math.floor(((clientX - edge) / width) * 3)
+    if (third === 1) setReading(false)
+    else turn(third < 1 ? -1 : 1)
+  }
+  const swipe = useSwipe((direction) => {
+    if (list) openNeighbour(direction)
+  })
+
+  const size: CSSProperties & Record<'--size', string> = { '--size': songSize }
+  const tools = (
+    <SongTools
+      song={song}
+      onTranspose={(semitones) => {
+        const { change: move } = TRANSPOSE.read(String(semitones), song)
+        if (move) change(move)
+      }}
+    />
+  )
+  return (
+    <div className="editor" data-help="song">
+      <div className="song-work">
+        <div
+          className="song"
+          ref={sheet}
+          data-reading={isReading || undefined}
+          data-large={isReading || isAlwaysLarge || undefined}
+          data-columns={songColumns}
+          style={size}
+          onClick={onTap}
+          {...(isReading && swipe)}
+        >
+          <div className="song-head">
+            <SongBar
+              title={song.title}
+              artist={song.artist}
+              back={list && { to: listAddress(list.id), name: list.name }}
+              canUndo={canUndo(editing)}
+              canRedo={editing.future.length > 0}
+              hasText={!isLinked}
+              isTextOpen={text !== undefined}
+              onUndo={undo}
+              onRedo={redo}
+              onText={toggleText}
+              onRead={() => setReading(true)}
+            />
+            {linked && (
+              <LinkedBar
+                {...linked}
+                id={song.id}
+                onKeep={() => ({ song: open.now().song })}
+              />
+            )}
+            {!isByTouch && tools}
+          </div>
+          <div className="page" {...dress}>
+            <SongSheet
+              song={song}
+              shapes={songShapes}
+              held={held}
+              onHold={hold}
+              onPlay={play}
+            />
+          </div>
+          <div className="song-foot">
+            {isUnsaved && (
+              <div className="report">
+                <p className="problem" role="alert">
+                  Not saved: the browser refused to store it.
+                </p>
+                <button onClick={() => void saveNow().catch(() => undefined)}>
+                  Try again
+                </button>
+              </div>
+            )}
+            {props.told.length > 0 && (
+              <ToldBar
+                about="left out or changed."
+                told={props.told}
+                onClose={props.onToldClosed}
+              />
+            )}
+            {left && <ToldBar {...left} onClose={() => setLeft(undefined)} />}
+            {sharedAs && (
+              <SharedNote
+                shared={sharedAs}
+                onSaveCopy={() => saveSongCopy(song)}
+                onClose={() => setSharedAs(undefined)}
+              />
+            )}
+            {notice && (
+              <p className="notice" role="status">
+                {notice}
+              </p>
+            )}
+            {typing === 'line' && (
+              <LineBox
+                read={(line) => {
+                  const { says, change: made } = readSongLine(line, song)
+                  return { says, run: made && (() => change(made)) }
+                }}
+                onRefused={setNotice}
+                onClose={() => setTyping(undefined)}
+              />
+            )}
+            {isByTouch && tools}
+          </div>
+        </div>
+        {text && (
+          <SongText
+            text={text}
+            note={
+              // The sheet has the names that sound, and the song those that
+              // are held.
+              songShapes === 'piano' && song.capo
+                ? `Chords here are as held over capo ${song.capo}.`
+                : undefined
+            }
+            onType={(words) => edit((now) => typed(now, words))}
+            onClose={toggleText}
+          />
+        )}
+      </div>
+      {list && !text && (
+        <ListBar title={song.title} list={list} onOpen={openNeighbour} />
+      )}
+      {typing === 'commands' && (
+        <CommandList
+          name="Commands"
+          search="Search commands"
+          rows={commands.map((command) => ({ command, keys: command.keys }))}
+          onRun={(command, answer) => command.run(answer)}
+          onClose={() => setTyping(undefined)}
+        />
+      )}
+      <ChordPopover
+        song={song}
+        shapes={songShapes}
+        held={held}
+        onPlay={play}
+        onChange={
+          isLinked
+            ? undefined
+            : (how) => change((song) => ({ song: how(song), told: [] }))
+        }
+        onClose={() => setHeld(undefined)}
+      />
+      <ThisSong
+        song={song}
+        isLinked={isLinked}
+        notice={notice}
+        onChange={change}
+        onDo={give}
+        onDuplicate={() => void duplicate()}
+        onNotice={setNotice}
+        onCommands={() => setTyping('commands')}
+      />
+      <Help Entries={HelpEntries} />
+      <Options standsUnder={THIS_SONG} />
+    </div>
+  )
+}

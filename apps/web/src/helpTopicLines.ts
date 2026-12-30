@@ -4,8 +4,8 @@ import type { Topic } from './helpTopics.ts'
 
 export const TOPIC_LINES: Record<Topic, string[]> = {
   library: [
-    'Every score you have, the last one changed first. A press on one opens it.',
-    '“New score” starts one. “Import” makes one of a file, a PDF, or a tab you have.',
+    'Every score and song you have, the last one changed first. A press on one opens it.',
+    '“New score” starts one, or a song. “Import” makes one of a file, a PDF, or a tab you have.',
     'The button at the end of a score’s row has what is done with it: share, save a copy, export, delete.',
   ],
   keeping: [
@@ -16,7 +16,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Delete for good”, beside Undo, takes a deleted score and its pages out of this browser at once.',
   ],
   place: [
-    'Syncing puts your scores on all your devices, and brings them back to a browser that was cleared.',
+    'Syncing puts your scores and songs on all your devices, and brings them back to a browser that was cleared.',
     'Options, “Turn on syncing”, asks a new person for an invite code. Whoever runs the server gives it, for one person.',
     'Then it shows 24 words. Write them down: without them, nobody can bring your scores back.',
     'On your other devices choose “Type the words”. They need no code.',
@@ -29,6 +29,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   ],
   files: [
     'A Gakufu file, MusicXML from another program, a MuseScore file, or a MIDI file.',
+    'A song: a ChordPro file, or any text with chords over the words.',
     'The .mxl and .omr files the script makes from a PDF, both at once.',
     'A score from musescore.com: download it there, then “Import”, “Open a file”.',
   ],
@@ -85,11 +86,9 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A tap on the page beside the music leaves the music alone. One in its middle brings the bar back.',
   ],
   tab: [
-    'A tab is a line of dashes for each string, with the frets on them.',
-    'A chord sheet has its chord names on a line over the words, or in brackets among them.',
-    'A text may have both.',
-    'Neither says how long anything lasts: the rhythm and a chord sheet’s measures are a guess to put right.',
-    'A chord written twice is played for two measures.',
+    'Words with chords become a song. The chords are on a line over the words, or in brackets among them.',
+    'A tab of strings alone, a line of dashes for each with the frets on it, becomes a guitar score.',
+    'A tab doesn’t say how long a note lasts, so the rhythm of such a score is a guess to put right.',
     '“Send to Gakufu” is a small script for the pages of Ultimate Guitar.',
     'It runs only on the tab’s page you use it on, and reads what that page shows.',
     'It sends nothing anywhere but to Gakufu in your own browser.',
@@ -125,6 +124,22 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'The pages are stored once for all the pieces, and go two days after the last of them is deleted.',
     '“Delete for good” on the last piece takes the pages at once.',
     'They stay on this device and are not synced. “Export PDF” makes a file to keep, with the marks or without.',
+  ],
+  song: [
+    'A song is words with chords over them. “Paste a tab” makes one, and “New score” begins one.',
+    'Over the sheet: the size of the words, the key, and the chords’ shapes for guitar, for piano, or none.',
+    'A press on a chord plays it and shows how it is held. Type another name there to change it, here or everywhere.',
+    'The shapes the sheet came with are first. The others are the usual ones.',
+    '“This song” has the title, the capo, the tempo, and strum patterns to add.',
+    'A capo in the same key has other chords under it. With the same chords the song sounds higher.',
+    'For piano the names are what sounds, so no capo is said.',
+    '“Edit”, or E, opens the words, chords, and riffs as one text. The song follows as you type.',
+    'A section’s name goes in brackets on a line of its own, as [Chorus], and a remark after #.',
+    'A tap on the sheet takes the bars away. With keys it is R.',
+    'While they are away, a tap on a side turns, and one in the middle brings them back.',
+    'In a list a song stands among the scores, and a turn past its end goes on to the next.',
+    '“This song” has “Share a link” and “Save a copy”, and under Export a ChordPro file for other apps.',
+    '“PDF”, under Export too, prints a song in one column or two.',
   ],
   playIn: [
     'A MIDI instrument needs Web MIDI: Chrome, Edge, or Firefox on a computer. Safari has none.',
@@ -213,7 +228,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'What an import left out or changed for good is in the bar over the score, and stays under the list.',
   ],
   lists: [
-    'A list is scores to go through in an order, as for a lesson: a setlist, or a playlist.',
+    'A list is scores and songs to go through in an order, as for a lesson: a setlist, or a playlist.',
     '“New list”, in the library, makes one. A score can be in several lists.',
     'Opening a list opens its first score for reading. The bar under it goes to the next score and the one before.',
     'A turn past a score’s last line opens the next score. So does a finger drawn sideways across the page.',

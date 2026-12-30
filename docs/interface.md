@@ -15,7 +15,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - What explains is `--text-small`.
 - A name of a few words, such as a setting's, a field's, or the mode's, is a label: `--text-label`, in the look's small print. In Label the words on a button are small print too, but for a menu's commands, which are read as a list, and the line of an issue, which is a sentence. A sentence never is, wherever it stands: a message on the status line is 1rem in the page's own letters, and the key hints there are `--text-small`. In small print or not, what the user typed keeps its capitals.
 - No words are set under 11 pixels, in any look at any width, but for the round label's first lines, which say what the page says too.
-- The serif is for the app's name, and a score's title, its composer, and the text over and under its music. The print of the round label, and the letters inside a drawing, belong to the drawing.
+- The serif is for the app's name, a score's title, its composer, and the text over and under its music, and a song's title and whose it is. The print of the round label, and the letters inside a drawing, belong to the drawing.
 - Anything that is music, such as a length, a rest, or an accidental, is in the music font at `--text-music`, and larger only when the sign is small beside a note. It is never a letter that looks like it.
 
 ## Controls
@@ -100,6 +100,20 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - The bar of a list is one row at the foot of the screen: the score before in the left corner, the score after in the right, each a finger wide, and between them the title and its number in the list.
 - A finger drawn sideways across the page goes to the next or the last score of a list only while reading, where a finger selects nothing, and only when it goes much further sideways than up or down, which scrolls. On a score that is pages it turns the page, as a tap does.
 
+## Songs
+
+- A song is a full member of the library: whatever is done with any score, in a list, on paper, in a link, a file, or syncing, is done with a song, under the same names.
+- A song is a sheet to play from, read and changed on one screen: it has no modes. A plain letter does not change it, but for `U`.
+- What is used most while it is played stands in sight in one row, over the sheet with a mouse and at the foot under a finger: the size of the words, the key, and whose shapes are shown. Everything else is in “This song”, the command list, or the typed line.
+- The words are at least 1.3rem, and grow with the window and with the size chosen. The size is of the words, the chords, and the riffs, and not of the bars.
+- A chord and the letters under it are one block, so that a line breaks before both. Its line's height is a whole number of pixels, which keeps the words level.
+- While a song is read, and on a phone or a tablet always, it has the screen's whole width, and its words grow with that to 2.6rem. A tap there turns the page or brings the bars back, on a chord too.
+- On paper the letters are 12 points in one column and 10 in two, whatever the screen has.
+- A riff is fixed letters. It is made smaller to fit, down to 11 pixels, and is then slid to: its lines never break.
+- A chord is pressed as a button is and looks like text: bold, in the one colour. A chord's name is spelled as it is typed, with `b` and `#`, as in the text and on tab sites.
+- The bars lie over the sheet, and the sheet has their room, so a tap that takes them away moves no word. A change of size keeps the line that is read where it is.
+- What is not there is not mentioned: no capo, no tempo, no strum pattern, and no shape says so.
+
 ## Writing on a page
 
 - A pencil writes on a score that is pages as soon as it touches one, with nothing opened or pressed before. It never turns the page: a tap of it is a dot. A finger never writes unless it is told to, and turns the page and makes it larger as ever.
@@ -168,6 +182,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 
 - Score, part, staff, measure, and mode. Never piece for a score, nor bar for a measure. A piece is only what is cut from a book, and it is a score once it is cut.
 - A book is pages that are cut into pieces, kept in the library or only to be read, and a score that is pages has no notes. Keep as pages for making one, Cut into pieces for making scores of it, on one screen whatever is made: Cut, Join, and End for where its pieces are, Keep for making them scores that are pages, and Read, or Read into notes, for scores of notes, and As it was for a page that is shown before it was cleaned. Never clean, crop, or import on a control.
+- A song is words with chords over them, and a riff is tab in one. The song's text is all of it to type, and a section is a part with a name. Shapes are how chords are held, on a guitar or a piano. Never lyrics sheet, chart, or diagram.
 - Marks are what is written on a book's pages, and Write is what a finger or the mouse is let do. Never annotate, draw, or layer.
 - View and Edit are the switch. Normal, Notes, Fingers, Lyrics, Chords, and Measures are the modes of editing. Select is what the status line says while selecting, and is no mode.
 - Fingering is the panel, Fingers the mode, and fingerings what is drawn under the notes.
@@ -175,7 +190,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Tempo is the score's, in beats a minute, a beat being the measure's: a dotted quarter in 6/8. The tempo in “This score” is the first measure's, and a later change is set on its measure. Speed is the playback's.
 - Repeat is playing a passage round and round. What is written in the music for playing a part of it again is a repeat sign.
 - Commands on the button, and the command list in a sentence.
-- Make a score, for every form that ends in one.
+- Make a score, for every form that ends in one, Make a song for one that ends in a song, and Make it where the text says which.
 - Export for MusicXML, MIDI, and PDF, Print for paper, Save a copy for a Gakufu file, and Share a link for an address that holds the score.
 - Keep for storing a score that came from a link.
 - Syncing is what keeps scores on all of a person's devices: they turn it on, an invite code lets them in, the words bring their scores back, and “Stop syncing” ends it. A score is synced, or not synced yet. The other end is the server, named only where a sentence needs it. Never place, which is the code's own name for it, nor cloud, account, login, or upload.
@@ -188,6 +203,6 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - A distance is a semitone, a tone, or an octave where it has a name.
 - Shift with a letter always changes the music. A plain letter moves, switches a mode, or is one of `S` for a slur, `T` for a tie, and `U` for undo, and a mode's own letters do that mode's work. What only shows something, as tablature under a staff, has no Shift letter.
 - A key has the name `keyName` gives it: Esc, ←, →, ↑, ↓, ⌫, Space, and ⌘ for Ctrl on a Mac. In a sentence, which a screen reader reads aloud, the signs are words, as `keyInWords` gives them: Backspace, Left arrow, and Command.
-- Options for the app's own settings, and “This score” for the open score's menu. Never settings or preferences.
+- Options for the app's own settings, and “This score” or “This song” for the menu of what is open. Never settings or preferences.
 - Build, for which version is running, under “More” in Options, where it is looked up. The round label says Pressing for the same thing, as a record's label does, and nothing else does. Its date is said beside it wherever the build is named, on a round label in numbers alone, and one with no room for both has the date in place of the word. A press on either opens “What changed”.
 - New, in the one colour on a small tag beside the build, for a change that came since the build this browser ran before. It goes once “What changed” is opened, which starts with what is new. Nothing opens by itself to say so.

@@ -1,18 +1,15 @@
-// Another device's change to the open score, shown in the editor in place
+// Another device's change to the open score, or the open song, shown in place
 // of what is there. It is taken as if the score were closed and opened
 // again: the editor lets go of the score, syncing puts the change in the
 // library, and the editor reads it from there. While the person is in the
 // middle of something the editor holds on to the score, and the change
 // waits.
 
-import { autosave, isUnsaved } from './autosave.ts'
-import { loadEntry, loadScore } from './db.ts'
+import { autosave, isUnsaved, type Saved } from './autosave.ts'
+import { loadEntry } from './db.ts'
 import type { Held } from './place.ts'
-import { isPlaying } from './playback.ts'
-import { isBusy } from './playInState.ts'
 import { onAskedAside } from './stepAside.ts'
-import { bringIn, getEditor, holdEditor } from './store.ts'
-import { openText } from './verseText.ts'
+import type { StoredContent } from './stored.ts'
 
 // How long after the last key or press the person is no longer in the
 // middle of something, in milliseconds.
@@ -23,26 +20,36 @@ const TAKING = 'Taking a change from another device.'
 // What tells of the person's hands: keys, and presses as they begin and end.
 const TOUCHES = ['keydown', 'pointerdown', 'pointerup', 'pointercancel']
 
-// Whether the person is typing, playing, or playing in, or has what the
-// browser did not store.
-function isBusyWithScore(): boolean {
+// What is open, as this needs it besides what saving it does.
+export type Open<Work, Record extends StoredContent> = Saved<Work> & {
+  // Whether the person is in the middle of something with it that has no key
+  // or press of its own under way.
+  isBusy: () => boolean
+  // Keeps it from being changed, saying why, or with nothing lets it change
+  // again.
+  hold: (why: string | undefined) => void
+  read: (id: string) => Promise<Record | undefined>
+  // Shows what was read in the place of what is there.
+  bringIn: (stored: Record) => void
+}
+
+// Whether the person is typing, or has what the browser did not store.
+function isTypingOrUnsaved(): boolean {
   const isTyping = document.activeElement?.matches(
     'input:not([type=range]), textarea, select',
   )
-  return (
-    isTyping === true ||
-    openText(getEditor()) !== undefined ||
-    isPlaying() ||
-    isBusy() ||
-    isUnsaved()
-  )
+  return isTyping === true || isUnsaved()
 }
 
-// Saves the open score as it changes, and has another device's change to it
+// Saves what is open as it changes, and has another device's change to it
 // take its place, until the function it returns is called. That makes the
 // last save, and resolves once it has settled.
-export function keepInStep(id: string, held: Held): () => Promise<void> {
-  let stopSaving = autosave()
+export function keepInStep<Work, Record extends StoredContent>(
+  id: string,
+  held: Held,
+  open: Open<Work, Record>,
+): () => Promise<void> {
+  let stopSaving = autosave(open)
   let taking: Promise<void> | undefined
   let isClosed = false
   let timer: number | undefined
@@ -56,22 +63,25 @@ export function keepInStep(id: string, held: Held): () => Promise<void> {
 
   // A drag is a press that has not ended.
   const isAtWork = () =>
-    isPressed || Date.now() - lastTouch < QUIET || isBusyWithScore()
+    isPressed ||
+    Date.now() - lastTouch < QUIET ||
+    isTypingOrUnsaved() ||
+    open.isBusy()
 
   // The score is held from before it is let go until it is read again: an
   // edit in between would be saved over the change.
   async function take(): Promise<void> {
-    holdEditor(TAKING)
+    open.hold(TAKING)
     try {
       await stopSaving()
       const before = await loadEntry(id)
       await held.renew()
-      const now = await loadScore(id)
+      const now = await open.read(id)
       if (isClosed) return
-      if (now && now.written !== before.listed?.written) bringIn(now.score)
-      stopSaving = autosave()
+      if (now && now.written !== before.listed?.written) open.bringIn(now)
+      stopSaving = autosave(open)
     } finally {
-      holdEditor(undefined)
+      open.hold(undefined)
     }
   }
 
