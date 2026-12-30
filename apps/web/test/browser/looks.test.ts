@@ -1311,7 +1311,6 @@ test('the menu of an open score offers what its menu in the library does, but De
     'Colour',
     'Paper',
     'Music size',
-    'Buttons',
     'Shown',
     'Keys being tried',
   ])

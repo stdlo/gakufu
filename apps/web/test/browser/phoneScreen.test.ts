@@ -50,7 +50,7 @@ test('a phone has small letters, and controls as high as a finger needs', async 
   assert.deepEqual(errors, [])
 })
 
-test('only what is chosen is stored, and what an older version stored besides is passed over', async () => {
+test('a choice is stored beside those made before, and one that only an older version offered changes nothing', async () => {
   const { page, errors } = await openApp()
   await page.evaluate(() =>
     localStorage.setItem(
@@ -65,7 +65,7 @@ test('only what is chosen is stored, and what an older version stored besides is
   await page.getByRole('radio', { name: 'Teal' }).check()
   assert.deepEqual(
     await page.evaluate(() => localStorage.getItem('gakufu.settings')),
-    JSON.stringify({ samples: 'given', accent: 'teal' }),
+    JSON.stringify({ samples: 'given', density: 'roomy', accent: 'teal' }),
   )
   assert.deepEqual(errors, [])
 })

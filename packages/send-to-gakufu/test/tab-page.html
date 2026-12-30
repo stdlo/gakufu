@@ -1,5 +1,8 @@
 <!doctype html>
-<!-- A made-up page with its data where a tab's page on Ultimate Guitar has it. -->
+<!--
+  A made-up page with its data where a tab's page on Ultimate Guitar has it: as
+  the site's own scripts leave it, in `UGAPP` and no longer in the element.
+-->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -13,5 +16,10 @@
       ></div>
       <h1>Kettle &amp; Cups</h1>
     </div>
+    <script>
+      const store = document.querySelector('.js-store')
+      window.UGAPP = JSON.parse(store.dataset.content)
+      store.remove()
+    </script>
   </body>
 </html>
