@@ -11,6 +11,8 @@ import {
 } from './marksRemoved.ts'
 import {
   hasMarks,
+  isRest,
+  isTiedOn,
   measureMetaAt,
   partAt,
   SPANS,
@@ -120,18 +122,18 @@ export function soundingVoices<Line>(
   eventsIn: (voice: Line) => Event[],
 ): Line[] {
   const sounding = voices.filter((voice) =>
-    eventsIn(voice).some((event) => event.notes.length > 0 || hasMarks(event)),
+    eventsIn(voice).some((event) => !isRest(event) || hasMarks(event)),
   )
   return sounding.length > 0 ? sounding : voices.slice(0, 1)
 }
 
 type Placed = { start: number; end: number; event: Event }
 
-// What a voice puts in the one line: its notes, its rests that have a mark,
-// and those of a tuplet with either, since a tuplet stays whole.
+// What a voice puts in the one line: its notes and slashes, its rests that
+// have a mark, and those of a tuplet with either, since a tuplet stays whole.
 function placedIn(events: Event[]): Placed[] {
   const starts = eventStarts({ events })
-  const counts = (event: Event) => event.notes.length > 0 || hasMarks(event)
+  const counts = (event: Event) => !isRest(event) || hasMarks(event)
   const tuplets = tupletGroups(events).filter(({ from, to }) =>
     events.slice(from, to).some(counts),
   )
@@ -143,13 +145,12 @@ function placedIn(events: Event[]): Placed[] {
 }
 
 // Two events that start together and last as long as one, or nothing when a
-// mark on a rest would lose its place.
+// mark on a rest would lose its place, or a slash its note.
 function merged(first: Event, second: Event): Event | undefined {
-  if (first.notes.length > 0 && second.notes.length > 0) {
-    return chordOf(first, second)
+  if (!isRest(first) && !isRest(second)) {
+    return first.slash === second.slash ? chordOf(first, second) : undefined
   }
-  const [note, silent] =
-    first.notes.length > 0 ? [first, second] : [second, first]
+  const [note, silent] = isRest(first) ? [second, first] : [first, second]
   return hasMarks(silent) ? undefined : note
 }
 
@@ -180,12 +181,10 @@ function inOneLine(
       sameLength(placed.event.duration, last.event.duration)
     const one = isSameTime ? merged(last.event, placed.event) : undefined
     if (one) last.event = one
-    else if (both.every(({ notes }) => notes.length > 0)) {
+    else if (!both.some(isRest)) {
       return 'sound together'
     } else {
-      const isMarked = both.some(
-        (event) => event.notes.length === 0 && hasMarks(event),
-      )
+      const isMarked = both.some((event) => isRest(event) && hasMarks(event))
       return isMarked ? 'marked rest' : 'in a tuplet'
     }
   }
@@ -205,7 +204,7 @@ function inOneLine(
 // voice only rests is passed over.
 function secondVoiceLinks(score: Score, staff: StaffRef): [number, number][] {
   const events = eventsOf(score, { ...staff, measure: 0, voice: 1 }).filter(
-    ({ event }) => event.notes.length > 0 || hasMarks(event),
+    ({ event }) => !isRest(event) || hasMarks(event),
   )
   const open = new Set<string>()
   return events.flatMap(({ ref, event }, index): [number, number][] => {
@@ -218,9 +217,7 @@ function secondVoiceLinks(score: Score, staff: StaffRef): [number, number][] {
     }
     const next = events[index + 1]
     if (!next || next.ref.measure === ref.measure) return []
-    const isTied =
-      event.notes.some((note) => note.tieToNext) &&
-      touchingEvent(score, ref) !== undefined
+    const isTied = isTiedOn(event) && touchingEvent(score, ref) !== undefined
     return isTied || open.size > 0 ? [[ref.measure, next.ref.measure]] : []
   })
 }

@@ -36,6 +36,14 @@ export function pitchAtStaffLine(
   return { step, alter: keyAlter(key, step), octave: Math.floor(position / 7) }
 }
 
+// Where a slash is on its staff, in half spaces below the top line: on the
+// middle line, or where the staff has two voices, over the notes of the lower
+// one or under those of the upper.
+export function slashLine(voice: number, voices: number): number {
+  if (voices < 2) return 4
+  return voice === 0 ? -1 : 9
+}
+
 // How many octaves from where its staff shows them a clef's notes sound.
 export const CLEF_SOUNDS: Record<Clef, number> = {
   treble: 0,

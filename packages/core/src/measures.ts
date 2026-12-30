@@ -5,6 +5,7 @@ import { isLine, LONGEST_TEXT } from './fileValues.ts'
 import { hasWrittenMark } from './markTable.ts'
 import { withMarksOfGone } from './marksLeft.ts'
 import {
+  isRest,
   measureMetaAt,
   SCHEMA_VERSION,
   staffMeasureAt,
@@ -280,7 +281,7 @@ export function setPickup(score: Score, measure: number, on: boolean): Score {
   const ends = staffMeasures.flatMap((staffMeasure) =>
     staffMeasure.voices.flatMap((voice) => {
       const starts = eventStarts(voice)
-      const last = voice.events.findLastIndex((event) => event.notes.length > 0)
+      const last = voice.events.findLastIndex((event) => !isRest(event))
       return last === -1 ? [] : [starts[last + 1] ?? 0]
     }),
   )

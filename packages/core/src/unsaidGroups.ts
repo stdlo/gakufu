@@ -21,6 +21,7 @@ import {
 } from './groupPlaces.ts'
 import { lengthsIn } from './measures.ts'
 import {
+  isRest,
   measureMetaAt,
   staffMeasureAt,
   type Event,
@@ -111,7 +112,7 @@ function readWith(
       own.length === 0 &&
       line.length < longest &&
       voiceTicks({ events }) === length &&
-      events.every(({ notes }) => notes.length > 0)
+      !events.some(isRest)
     return [{ line, events, moved: movedBy(groups, beat) }]
   })
   return read.length === lines.length

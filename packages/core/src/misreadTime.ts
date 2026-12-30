@@ -3,7 +3,13 @@
 
 import { produce } from 'immer'
 import { lengthsIn, setTime } from './measures.ts'
-import type { Event, MeasureMeta, Score, TimeSignature } from './model.ts'
+import {
+  isRest,
+  type Event,
+  type MeasureMeta,
+  type Score,
+  type TimeSignature,
+} from './model.ts'
 import {
   beatOf,
   durationTicks,
@@ -78,12 +84,12 @@ function lengthOf(score: Score, measure: number): number | undefined {
 function hiddenBeats(events: Event[], time: TimeSignature): number {
   const beat = durationTicks(beatOf(time))
   const starts = eventStarts({ events })
-  return events.filter(({ notes }, index) => {
+  return events.filter((event, index) => {
     const start = starts[index] ?? 0
     const end = starts[index + 1] ?? 0
     const isWhole = start % beat === 0 && end % beat === 0
     const nextBeat = start - (start % beat) + beat
-    return notes.length > 0 && !isWhole && end > nextBeat
+    return !isRest(event) && !isWhole && end > nextBeat
   }).length
 }
 

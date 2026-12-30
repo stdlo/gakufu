@@ -11,6 +11,8 @@ import { LONGEST_TEXT } from './fileValues.ts'
 import {
   eventAt,
   fingersOf,
+  isRest,
+  isTiedOn,
   voiceAt,
   partAt,
   type Arpeggio,
@@ -38,6 +40,7 @@ import { midiNumber } from './pitch.ts'
 export function toggleTie(score: Score, ref: EventRef): Score {
   const next = touchingEvent(score, ref)
   if (!next) return score
+  if (eventAt(score, ref).slash) return toggleSlashTie(score, ref, next)
   const following = eventAt(score, next).notes.map(midiNumber)
   return editEvents(score, [ref], (event) => {
     const tieable = event.notes.filter((note) =>
@@ -51,13 +54,26 @@ export function toggleTie(score: Score, ref: EventRef): Score {
   })
 }
 
+// A slash is held into another slash, once it is on a written rhythm.
+function toggleSlashTie(score: Score, ref: EventRef, next: EventRef): Score {
+  const canTie =
+    eventAt(score, ref).slash === 'rhythm' &&
+    eventAt(score, next).slash !== undefined
+  if (!canTie) return score
+  return editEvents(score, [ref], (event) => {
+    if (event.slashTied) delete event.slashTied
+    else event.slashTied = true
+  })
+}
+
 // Takes off the ties out of an event or, when it has none, those that reach
 // its notes from the event before it. Returns the score unchanged when it is
 // not tied.
 export function removeTies(score: Score, ref: EventRef): Score {
-  const { notes } = eventAt(score, ref)
-  if (notes.some((note) => note.tieToNext)) {
+  const { notes, slash } = eventAt(score, ref)
+  if (isTiedOn(eventAt(score, ref))) {
     return editEvents(score, [ref], (event) => {
+      delete event.slashTied
       for (const note of event.notes) delete note.tieToNext
     })
   }
@@ -65,20 +81,21 @@ export function removeTies(score: Score, ref: EventRef): Score {
   if (!before) return score
   const pitches = notes.map(midiNumber)
   return editEvents(score, [before], (event) => {
+    if (slash) delete event.slashTied
     for (const note of event.notes) {
       if (pitches.includes(midiNumber(note))) delete note.tieToNext
     }
   })
 }
 
-// Puts an articulation on every one of these notes, or takes it off
-// when they all have it. Rests are left alone.
+// Puts an articulation on every one of these notes and slashes, or takes it
+// off when they all have it. Rests are left alone.
 export function toggleArticulation(
   score: Score,
   refs: EventRef[],
   articulation: Articulation,
 ): Score {
-  const sounding = refs.filter((ref) => eventAt(score, ref).notes.length > 0)
+  const sounding = refs.filter((ref) => !isRest(eventAt(score, ref)))
   const allHave = sounding.every((ref) =>
     eventAt(score, ref).articulations?.includes(articulation),
   )

@@ -12,6 +12,7 @@ import {
 import { HOME_CLEFS } from './measures.ts'
 import {
   eventAt,
+  isRest,
   measureMetaAt,
   partAt,
   type Event,
@@ -36,12 +37,12 @@ export type Line = { part: number; staff: number; voice?: number }
 // Which note of a chord an instrument that sounds one at a time is given.
 export type ChordNote = 'highest' | 'lowest'
 
-// The voices of a staff that have notes, the upper one first.
+// The voices of a staff that have notes or slashes, the upper one first.
 function voicesWithNotes(measures: StaffMeasure[]): number[] {
   const voices = new Set(
     measures.flatMap((measure) =>
       measure.voices.flatMap(({ events }, voice) =>
-        events.some(({ notes }) => notes.length > 0) ? [voice] : [],
+        events.some((event) => !isRest(event)) ? [voice] : [],
       ),
     ),
   )

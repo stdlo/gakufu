@@ -121,6 +121,7 @@ function samePitches(a: Event, b: Event): boolean {
 }
 
 function isWholeTie(from: Event, to: Event): boolean {
+  if (from.slash) return from.slashTied === true && to.slash !== undefined
   return (
     from.notes.length > 0 &&
     from.notes.every((note) => note.tieToNext) &&

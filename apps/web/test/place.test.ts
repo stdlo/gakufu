@@ -1027,14 +1027,14 @@ test('a score played in a sound of a soundfont comes back from the place with th
   assert.deepEqual(phone.scores(), ['Aria @1'])
 })
 
-test('a score sealed before a score’s file had grace notes, a guitar’s bends, or notes in parentheses is taken as this Gakufu holds it, and is not sent again', async () => {
-  for (const version of [3, 4, 5]) {
+test('a score sealed before a score’s file had grace notes, a guitar’s bends, notes in parentheses, or slashes is taken as this Gakufu holds it, and is not sent again', async () => {
+  for (const version of [3, 4, 5, 6]) {
     const identity = await identityOf(newSecret())
     await writeAsVersion(identity, score('a', 'Aria'), version, undefined)
     const phone = device(identity)
     assert.deepEqual(await phone.sync(), { ...QUIET, since: 1 })
     assert.deepEqual(phone.scoreOf('a'), score('a', 'Aria'))
-    assert.equal(phone.scoreOf('a')?.schemaVersion, 6)
+    assert.equal(phone.scoreOf('a')?.schemaVersion, 7)
     assert.deepEqual(phone.scores(), ['Aria @1'])
   }
 })

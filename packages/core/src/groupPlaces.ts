@@ -6,6 +6,7 @@
 
 import { isEmpty } from './measures.ts'
 import {
+  isRest,
   measureMetaAt,
   type Beam,
   type Event,
@@ -95,7 +96,7 @@ function notesUnder({ voice }: Line, { from, to }: Beam): Under[] {
   const starts = eventStarts(voice)
   return voice.events.flatMap((event, index) => {
     const start = starts[index] ?? 0
-    const isUnder = event.notes.length > 0 && from <= start && start < to
+    const isUnder = !isRest(event) && from <= start && start < to
     return isUnder ? [{ event, start, end: starts[index + 1] ?? 0 }] : []
   })
 }
@@ -132,7 +133,7 @@ function rowsOf(voice: Voice, plain: number): (Under & { kind: Kind })[] {
   voice.events.forEach((event, index) => {
     const start = starts[index] ?? 0
     const end = starts[index + 1] ?? 0
-    const kind = event.notes.length > 0 ? kindOf([event], plain) : undefined
+    const kind = isRest(event) ? undefined : kindOf([event], plain)
     const row = rows.at(-1)
     if (kind && row?.kind === kind && row.end === start) row.end = end
     else if (kind) rows.push({ event, start, end, kind })
@@ -233,7 +234,7 @@ function mostGroups({ events, beams = [] }: Voice, plain: number): number {
       const group = events.slice(index, index + count)
       return group.length === count && kindOf(group, plain) === kind
     }
-    const hasNote = ({ notes }: Event) => notes.length > 0
+    const hasNote = (event: Event) => !isRest(event)
     if (isKind('six', 6) && events.slice(index, index + 6).some(hasNote)) {
       return 6
     }
@@ -278,8 +279,8 @@ export function mayHaveUnsaidGroups(score: Score, measure: number): boolean {
     )
   }
   const hasEmptyTime = ({ events }: Voice) =>
-    events.some(({ notes }) => notes.length === 0) &&
-    events.every(({ notes, duration }) => notes.length === 0 || !duration.dots)
+    events.some(isRest) &&
+    events.every((event) => isRest(event) || !event.duration.dots)
   return (
     tooLong.some(hasGroups) &&
     tooLong.every((voice) => hasGroups(voice) || hasEmptyTime(voice))

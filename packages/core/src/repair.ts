@@ -31,6 +31,7 @@ type Loose =
       ref: EventRef
       mark: SpanFields['start'] | SpanFields['end'] | BetweenNotes
     }
+  | { ref: EventRef; mark: 'slashTied' }
   | { ref: EventRef; mark: 'tie'; note: number }
 
 // An event of a voice with where it lies in its measure.
@@ -148,9 +149,10 @@ export function looseBetweenNotes(
 }
 
 // The ties of the edited events, and of the event before each, that the
-// event after no longer has the pitch for, or no longer touches. A tie out of the last note
-// before a repeat barline is left: it may lead back to the repeat's
-// start. So is a tie with nothing after it in its voice.
+// event after no longer has the pitch for, or the slash, or no longer
+// touches. A tie out of the last note before a repeat barline is left: it may
+// lead back to the repeat's start. So is a tie with nothing after it in its
+// voice.
 function looseTies(
   score: Score,
   events: Placed[],
@@ -166,6 +168,9 @@ function looseTies(
     if (endsRepeat) return
     const touches = touchingEvent(score, placed.ref) !== undefined
     const held = touches ? after.event.notes.map(midiNumber) : []
+    if (placed.event.slashTied && !(touches && after.event.slash)) {
+      loose.push({ ref: placed.ref, mark: 'slashTied' })
+    }
     placed.event.notes.forEach((note, noteIndex) => {
       if (note.tieToNext && !held.includes(midiNumber(note))) {
         loose.push({ ref: placed.ref, mark: 'tie', note: noteIndex })

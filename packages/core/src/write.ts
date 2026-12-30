@@ -15,6 +15,7 @@ import {
   unprinted,
 } from './fill.ts'
 import {
+  isRest,
   measureMetaAt,
   staffMeasureAt,
   type Duration,
@@ -127,8 +128,9 @@ function overwrite(
   // tick when the tick is not at its start.
   const first = starts.findLastIndex((start) => start <= tick)
   const head = splitRest(startOf(first), tick - startOf(first), time)
-  const isRest = voice.events[first]?.notes.length === 0
-  if (tick > startOf(first) && (!isRest || head.remainder > 0)) {
+  const cut = voice.events[first]
+  const isInRest = cut !== undefined && isRest(cut)
+  if (tick > startOf(first) && (!isInRest || head.remainder > 0)) {
     throw new RangeError(`Tick ${tick} is inside a note of the voice`)
   }
   let after = first
@@ -190,6 +192,9 @@ export function tiedPieces(
     }
     if (event.hidden) piece.hidden = true
     keepPieceMarks(event, piece, first, last)
+    // A slash is on a beat only as long as it is whole.
+    if (event.slash && !(first && last)) piece.slash = 'rhythm'
+    if (event.slash && !last) piece.slashTied = true
     return piece
   })
 }
@@ -249,7 +254,7 @@ function writeOne(draft: Draft<Score>, at: Cursor, event: Event): Cursor {
       room > 0 && !isOverFull ? Math.min(remaining, room) : remaining
     const isEnd = length === remaining
     const { time } = measureMetaAt(draft, cursor.measure)
-    const splitAs = event.notes.length > 0 ? splitNote : splitRest
+    const splitAs = isRest(event) ? splitRest : splitNote
     const split = splitAs(cursor.tick, length, time)
     if (!(isStart && isEnd) && split.remainder > 0) {
       throw new WriteRefused('The length cannot be cut at the barline')

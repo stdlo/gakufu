@@ -1,6 +1,6 @@
 // The first measure of a file that does not say it is a pickup.
 
-import type { Score } from './model.ts'
+import { isRest, type Score } from './model.ts'
 import type { Reporter } from './musicxml/report.ts'
 import { measureTicks, voiceTicks } from './ticks.ts'
 
@@ -21,7 +21,7 @@ export function startsShort(score: Score): boolean {
   )
   const hasNotes = staves
     .flat()
-    .some(({ events }) => events.some(({ notes }) => notes.length > 0))
+    .some(({ events }) => events.some((event) => !isRest(event)))
   const lengths = staves.flatMap(([upper, ...others]) => {
     if (!upper || upper.events.length === 0) return []
     const length = voiceTicks(upper)

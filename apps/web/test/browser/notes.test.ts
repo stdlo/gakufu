@@ -1551,7 +1551,7 @@ test('a library with lists, and scores from before grace notes, has the same lis
     lists,
     noted: [],
     reports: [],
-    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 6 } }],
+    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 7 } }],
     soundfonts: [],
     sources: [],
   })
@@ -1630,7 +1630,7 @@ test('a library with what a place has of its scores, from before soundfonts were
   assert.deepEqual(errors, [])
 })
 
-test('a library with soundfonts, and a score from before notes in parentheses, has the score brought up to now, the deleted one too', async () => {
+test('a library with soundfonts, and a score from before notes in parentheses or from before slashes, has the score brought up to now, the deleted one too', async () => {
   const score = odeToJoy()
   const { id, title } = score
   const deleted = Date.now()
@@ -1656,15 +1656,21 @@ test('a library with soundfonts, and a score from before notes in parentheses, h
     soundfonts: [],
     sources: [],
   }
-  const { page, errors } = await pageWithLibrary(9, {
-    ...others,
-    scores: scoresIn(5),
-  })
-  await page.goto(address)
-  await page.getByRole('link', { name: new RegExp(title) }).click()
-  await page.locator('.systems svg').first().waitFor()
-  assert.deepEqual(await libraryNow(page), { ...others, scores: scoresIn(6) })
-  assert.deepEqual(errors, [])
+  const before = [
+    { library: 9, schemaVersion: 5 },
+    { library: 10, schemaVersion: 6 },
+  ]
+  for (const { library, schemaVersion } of before) {
+    const { page, errors } = await pageWithLibrary(library, {
+      ...others,
+      scores: scoresIn(schemaVersion),
+    })
+    await page.goto(address)
+    await page.getByRole('link', { name: new RegExp(title) }).click()
+    await page.locator('.systems svg').first().waitFor()
+    assert.deepEqual(await libraryNow(page), { ...others, scores: scoresIn(7) })
+    assert.deepEqual(errors, [])
+  }
 })
 
 test('a library that lists its scores, from before scores were put in lists, is as it was, and a list is made in it', async () => {

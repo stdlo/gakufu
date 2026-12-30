@@ -20,6 +20,13 @@ export function rest(duration: Duration): Event {
   return { duration, notes: [] }
 }
 
+// An event with another length. A slash that is given one is on a written
+// rhythm, and no longer on a beat.
+export function lasting(event: Event, duration: Duration): Event {
+  if (!event.slash) return { ...event, duration }
+  return { ...event, duration, slash: 'rhythm' }
+}
+
 // The rests that fill a span of a measure in this time.
 export function restsFor(
   start: number,

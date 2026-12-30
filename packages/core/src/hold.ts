@@ -7,6 +7,7 @@ import { endClef } from './clefs.ts'
 import { deleteMeasures, isEmpty } from './measures.ts'
 import { joinLyrics } from './lyricText.ts'
 import {
+  isRest,
   measureMetaAt,
   type Clef,
   type Event,
@@ -28,7 +29,8 @@ function soundOf({ notes }: Event): string {
 }
 
 // The events of a voice when they are one chord and nothing else: a strum,
-// with the notes it is tied to in the measure, or rests under a chord name.
+// with the notes it is tied to in the measure, or rests or slashes under a
+// chord name.
 function chordEvents({ events }: Voice): Event[] | undefined {
   const [first, ...others] = events
   if (!first || others.some(({ chordSymbol }) => chordSymbol)) return undefined
@@ -42,7 +44,7 @@ function chordEvents({ events }: Voice): Event[] | undefined {
     )
   const isName =
     first.chordSymbol !== undefined &&
-    events.every(({ notes }) => notes.length === 0)
+    (events.every(isRest) || events.every(({ slash }) => slash))
   return isStrum || isName ? events : undefined
 }
 
@@ -94,7 +96,8 @@ function plainNote(note: Note): Note {
   }
 }
 
-// The chord once more: its name and its strum, or the name over rests.
+// The chord once more: its name and its strum, or the name over rests or
+// slashes.
 function chordAgain(
   clef: Clef,
   events: Event[],
@@ -104,11 +107,13 @@ function chordAgain(
   const [first] = events
   const empty = emptyStaffMeasure(clef, measureMetaAt(score, measure).time)
   const again =
-    first?.notes.length === 0
+    first && isRest(first)
       ? (empty.voices[0]?.events ?? [])
-      : events.map(({ duration, notes }): Event => ({
+      : events.map(({ duration, notes, slash, slashTied }): Event => ({
           duration: { ...duration },
           notes: notes.map(plainNote),
+          ...(slash && { slash }),
+          ...(slashTied && { slashTied }),
         }))
   const [start, ...others] = again
   if (!start) return empty

@@ -8,6 +8,8 @@ import { joinVoices, type VoicesJoined } from './joinVoices.ts'
 import { settled, type MarksRemoved } from './marksRemoved.ts'
 import {
   eventAt,
+  isRest,
+  isTiedOn,
   measureMetaAt,
   staffMeasureAt,
   type Event,
@@ -24,7 +26,14 @@ import {
   splitNote,
   voiceTicks,
 } from './ticks.ts'
-import { asFirstVoice, endedVoice, rest, restsFor, unprinted } from './fill.ts'
+import {
+  asFirstVoice,
+  endedVoice,
+  lasting,
+  rest,
+  restsFor,
+  unprinted,
+} from './fill.ts'
 import { barTicks, tiedPieces } from './write.ts'
 
 // The selected events of each voice of each measure, last first, so that
@@ -41,12 +50,9 @@ function byVoice(refs: EventRef[]): { ref: EventRef; events: number[] }[] {
   })
 }
 
-function isRest(event: Event | undefined): boolean {
-  return event !== undefined && event.notes.length === 0
-}
-
-function hasNotes(events: Event[]): boolean {
-  return events.some((event) => event.notes.length > 0)
+// Whether a voice has anything to play: a note, or a slash.
+function isPlayed(events: Event[]): boolean {
+  return events.some((event) => !isRest(event))
 }
 
 // What ended on a rest that is taken out ends on the note before it. A slur
@@ -125,14 +131,14 @@ function unprint(
   for (const index of picked) {
     const taken = voice.events[index]
     if (!taken) continue
-    if (taken.duration.tuplet && hasNotes(voice.events)) {
+    if (taken.duration.tuplet && isPlayed(voice.events)) {
       keep(index, 'in a tuplet')
       continue
     }
     endOnNoteBefore(draft, { ...ref, event: index })
     voice.events[index] = unprinted(taken)
   }
-  voice.events = hasNotes(voice.events) ? endedVoice(voice.events) : []
+  voice.events = isPlayed(voice.events) ? endedVoice(voice.events) : []
 }
 
 // Deletes rests, as print allows each to go. One of the first voice is
@@ -145,15 +151,17 @@ function unprint(
 // the note before it, and any other mark on it goes too and is counted.
 export function deleteRests(score: Score, refs: EventRef[]): RestsDeleted {
   const kept: RestKept[] = []
-  const rests = refs.filter((ref) =>
-    isRest(staffMeasureAt(score, ref).voices[ref.voice]?.events[ref.event]),
-  )
+  const rests = refs.filter((ref) => {
+    const { voices } = staffMeasureAt(score, ref)
+    const event = voices[ref.voice]?.events[ref.event]
+    return event !== undefined && isRest(event)
+  })
   const isIdle = (ref: EventRef) => {
     const [first, ...others] = staffMeasureAt(score, ref).voices
     return (
       ref.voice === 0 &&
-      !hasNotes(first?.events ?? []) &&
-      others.some(({ events }) => hasNotes(events))
+      !isPlayed(first?.events ?? []) &&
+      others.some(({ events }) => isPlayed(events))
     )
   }
   const { score: given, apart } = withoutIdleVoices(score, rests.filter(isIdle))
@@ -173,16 +181,17 @@ export function deleteRests(score: Score, refs: EventRef[]): RestsDeleted {
         continue
       }
       const events = staffMeasureAt(draft, ref).voices[0]?.events ?? []
-      if (!hasNotes(events)) {
+      if (!isPlayed(events)) {
         for (const index of picked) keep(index, 'alone in its measure')
         continue
       }
       const { time } = measureMetaAt(draft, ref.measure)
       for (const index of picked) {
         // One between a note and a rest already taken went with that one.
-        if (!isRest(events[index])) continue
+        const taken = events[index]
+        if (!taken || !isRest(taken)) continue
         const from = events.findLastIndex(
-          (event, at) => at < index && event.notes.length > 0,
+          (event, at) => at < index && !isRest(event),
         )
         if (from === -1) keep(index, 'starts its measure')
         else if (!holdThrough(events, from, index, time)) {
@@ -267,9 +276,10 @@ export function holdNotes(score: Score, refs: EventRef[]): NotesHeld {
       if (!events) continue
       const { time } = measureMetaAt(draft, ref.measure)
       const isPrintedRest = (event: Event | undefined) =>
-        isRest(event) && !event?.hidden
+        event !== undefined && isRest(event) && !event.hidden
       for (const index of picked) {
-        if (isRest(events[index])) continue
+        const note = events[index]
+        if (!note || isRest(note)) continue
         let last = index
         while (isPrintedRest(events[last + 1])) last += 1
         if (last > index && holdThrough(events, index, last, time)) held += 1
@@ -302,12 +312,15 @@ export function halveNotes(score: Score, refs: EventRef[]): NotesHalved {
         if (!event || isRest(event)) continue
         const { base, dots, tuplet } = event.duration
         const half = DURATION_BASES[DURATION_BASES.indexOf(base) + 1]
-        const isTied = event.notes.some((note) => note.tieToNext)
-        if (!half || dots > 0 || tuplet || isTied) continue
+        if (!half || dots > 0 || tuplet || isTiedOn(event)) continue
         const length = durationTicks({ base: half, dots: 0 })
         const start = eventStarts({ events })[index] ?? 0
-        event.duration = { base: half, dots: 0 }
-        events.splice(index + 1, 0, ...restsFor(start + length, length, time))
+        events.splice(
+          index,
+          1,
+          lasting(event, { base: half, dots: 0 }),
+          ...restsFor(start + length, length, time),
+        )
         halved += 1
       }
     }

@@ -9,8 +9,8 @@
 // marks. Version 5 added a guitar's hammer-ons, pull-offs, slides, and bends,
 // and the name of an imported sound. Version 6 added the notes in parentheses,
 // which a piano holds down and does not strike, the notes brought out, and the
-// circle round a finger's number.
-export const SCHEMA_VERSION = 6
+// circle round a finger's number. Version 7 added slashes.
+export const SCHEMA_VERSION = 7
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 export type Alter = -2 | -1 | 0 | 1 | 2
@@ -213,10 +213,21 @@ export type Lyric = {
   heldOver?: number
 }
 
+// A slash in place of a note says to play the chord named there. On a beat it
+// has no stem, and the player makes up the rhythm. On a written rhythm it has
+// the stem, the beam, and the ties of a note of its length.
+export const SLASHES = ['beat', 'rhythm'] as const
+export type Slash = (typeof SLASHES)[number]
+
 export type Event = {
   duration: Duration
-  // No notes is a rest; more than one is a chord.
+  // No notes is a rest, or a slash where the event has one; more than one is
+  // a chord.
   notes: Note[]
+  // Only an event with no notes has a slash: it has a length and no pitch.
+  slash?: Slash
+  // Only a slash on a written rhythm is tied, to the slash after it.
+  slashTied?: boolean
   // A rest that is not printed: time a second voice leaves empty before
   // one of its notes, as print does where a voice comes in during a
   // measure. It carries nothing but its length. The first voice has none,
@@ -265,6 +276,18 @@ export type Event = {
   // lifts and retakes there.
   pedalStart?: boolean
   pedalEnd?: boolean
+}
+
+// Whether nothing is played at an event.
+export function isRest(event: Event): boolean {
+  return event.notes.length === 0 && event.slash === undefined
+}
+
+// Whether an event is held into the next by a tie, all of it or a part.
+export function isTiedOn(event: Event): boolean {
+  return (
+    event.slashTied === true || event.notes.some(({ tieToNext }) => tieToNext)
+  )
 }
 
 // Whether an event has anything but its notes, its length, and whether it

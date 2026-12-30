@@ -1,28 +1,30 @@
 // Where the words of a voice are sung, and how long each syllable is held.
 
-import type { Event, Lyric, StaffMeasure } from './model.ts'
+import {
+  isRest,
+  isTiedOn,
+  type Event,
+  type Lyric,
+  type StaffMeasure,
+} from './model.ts'
 import { midiNumber } from './pitch.ts'
-
-function isTiedOn(event: Event): boolean {
-  return event.notes.some(({ tieToNext }) => tieToNext)
-}
 
 // Whether every note of an event only goes on sounding from the event
 // before, so that nothing new is sung at it.
 function isTiedFrom(before: Event | undefined, event: Event): boolean {
-  if (!before || event.notes.length === 0) return false
+  if (!before || isRest(event)) return false
+  if (event.slash) return before.slashTied === true
   const tied = before.notes.filter(({ tieToNext }) => tieToNext).map(midiNumber)
   return event.notes.every((note) => tied.includes(midiNumber(note)))
 }
 
 // Whether a syllable can be sung at an event, given the one before it in its
-// voice: at every note that starts a sound, and at whatever has words
+// voice: at every note or slash that starts a sound, and at whatever has words
 // already, as the rests of a lead sheet without its melody have. A note tied
 // from the one before takes none.
 export function isSungAt(before: Event | undefined, event: Event): boolean {
   return (
-    event.lyrics !== undefined ||
-    (event.notes.length > 0 && !isTiedFrom(before, event))
+    event.lyrics !== undefined || (!isRest(event) && !isTiedFrom(before, event))
   )
 }
 
@@ -47,7 +49,7 @@ export function sungIn(measures: StaffMeasure[], voice: number): SungPlace[] {
       }
       if (event.slurEnd) isInSlur = false
       if (event.slurStart) isInSlur = true
-      carries = event.notes.length > 0 && (isInSlur || isTiedOn(event))
+      carries = !isRest(event) && (isInSlur || isTiedOn(event))
       before = event
     })
   })
@@ -98,7 +100,7 @@ function heldIn(measures: StaffMeasure[], voice: number): HeldSyllable[] {
             left: lyric.heldOver ?? 0,
           })
         }
-      } else if (event.notes.length === 0) {
+      } else if (isRest(event)) {
         // A rest ends a sound, and a syllable that is held over more notes
         // is held across it.
         for (const [verse, { left }] of sounding) if (left === 0) end(verse)

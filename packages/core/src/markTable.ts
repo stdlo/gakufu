@@ -33,6 +33,7 @@ import {
   ORNAMENTS,
   PLUCKING_FINGERS,
   SIDES,
+  SLASHES,
   SLIDE_WAYS,
   TREMOLO_STROKES,
   type Event,
@@ -90,6 +91,16 @@ export type EventMarkField = Exclude<
 >
 
 export const EVENT_MARKS: Record<EventMarkField, EventMark> = {
+  slash: {
+    fits: (value, event) => !hasNotes(event) && isOneOf(value, SLASHES),
+    piece: 'each',
+    written: true,
+  },
+  slashTied: {
+    fits: (value, event) => event.slash === 'rhythm' && value === true,
+    piece: 'last',
+    counted: 'tie',
+  },
   articulations: {
     fits: (value) =>
       Array.isArray(value) &&
@@ -415,6 +426,17 @@ function isAnothers(mark: Mark, instrument: Instrument): boolean {
     mark.ofItsInstrument === true ||
     (mark.only !== undefined && mark.only !== instrument)
   )
+}
+
+// Takes off an event what it can no longer have once its notes are another
+// thing: a slash or a rest has no ornament.
+export function dropUnfitMarks(event: Event, instrument: Instrument): void {
+  const on: Json = { ...event }
+  for (const field of EVENT_FIELDS) {
+    const value = event[field]
+    if (value === undefined) continue
+    if (!EVENT_MARKS[field].fits(value, on, instrument)) delete event[field]
+  }
 }
 
 // Takes off an event what the part of another instrument than the one it

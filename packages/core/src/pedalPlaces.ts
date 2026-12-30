@@ -3,7 +3,7 @@
 // one voice starts or ends, and the foot of a player is behind the hands.
 
 import { produce } from 'immer'
-import type { Event, Score } from './model.ts'
+import { isRest, type Event, type Score } from './model.ts'
 import { eventStarts } from './ticks.ts'
 
 // A pedal in ticks from the start of the score, with the staff and the voice
@@ -39,7 +39,7 @@ function placeOn(
 ): { from: number; to: number; off: number } | undefined {
   const { events } = line
   const from = events.findIndex(({ event, start, end }) => {
-    const isStruck = event.notes.length > 0 || start >= down
+    const isStruck = !isRest(event) || start >= down
     return isStruck && end - (end - start) * EARLY > down
   })
   const first = events[from]

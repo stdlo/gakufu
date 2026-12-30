@@ -170,7 +170,7 @@ test('a file that is not a Gakufu file is refused in plain words', () => {
 test('a file from a newer Gakufu is refused, not half-read', () => {
   const newer = JSON.stringify({
     format: 'gakufu',
-    score: { ...odeToJoy(), schemaVersion: 7 },
+    score: { ...odeToJoy(), schemaVersion: 8 },
   })
   assert.throws(() => scoreFromFile(newer, 'id'), {
     message: 'This file was saved by a newer Gakufu than this one can open.',
@@ -296,11 +296,12 @@ function savedIn(version: number): string {
 }
 
 test('a file saved in an earlier version opens, and saves the same in this one', () => {
-  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(6))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(6))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(6))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(4), 'old')), savedIn(6))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(5), 'old')), savedIn(6))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(7))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(7))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(7))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(4), 'old')), savedIn(7))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(5), 'old')), savedIn(7))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(6), 'old')), savedIn(7))
 })
 
 // Three quarter notes as a file of a version, the first with a word and all
@@ -666,6 +667,23 @@ test("a guitar's fretting and plucking fingers, and a fermata on a rest, are sav
   assert.deepEqual(scoreFromFile(scoreToFile(held), held.id), held)
 })
 
+test('a slash on a beat, and one in a rhythm that is tied on, are saved and opened the same', () => {
+  const onBeat = withEvent('guitar', {
+    duration: HALF,
+    notes: [],
+    slash: 'beat',
+  })
+  const { score } = writeEvents(
+    onBeat,
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [
+      { duration: HALF, notes: [], slash: 'beat' },
+      { duration: HALF, notes: [], slash: 'rhythm', slashTied: true },
+    ],
+  )
+  assert.deepEqual(scoreFromFile(scoreToFile(score), score.id), score)
+})
+
 // A score with something added to its first event, or to that event's note,
 // that the editor would never write.
 function broken(score: Score, marks: { note?: object; event?: object }) {
@@ -682,7 +700,7 @@ function broken(score: Score, marks: { note?: object; event?: object }) {
   return { ...score, parts: [{ ...part, staves: [first, ...lower] }] }
 }
 
-test('a file with a finger its instrument has not, or a side with nothing to place, is refused as damaged', () => {
+test('a file with a finger its instrument has not, a side with nothing to place, or a slash that is a note too is refused as damaged', () => {
   const on = (instrument: Instrument) =>
     withEvent(instrument, { duration: HALF, notes: [C4] })
   const damaged = [
@@ -705,6 +723,11 @@ test('a file with a finger its instrument has not, or a side with nothing to pla
     broken(on('recorder'), { note: { finger: 1 } }),
     broken(on('recorder'), { note: { pluck: 'i' } }),
     broken(on('piano'), { event: { fermata: 'yes' } }),
+    broken(on('piano'), { event: { slash: 'beat' } }),
+    broken(on('piano'), { event: { notes: [], slash: 'every beat' } }),
+    broken(on('piano'), {
+      event: { notes: [], slash: 'beat', slashTied: true },
+    }),
     broken(on('piano'), { event: { fermataSide: 'below' } }),
     broken(on('piano'), { event: { fermata: true, fermataSide: 'under' } }),
   ]

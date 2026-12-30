@@ -4,6 +4,7 @@
 import { produce, type Draft } from 'immer'
 import {
   eventAt,
+  isRest,
   measureMetaAt,
   partAt,
   voiceAt,
@@ -34,7 +35,7 @@ import { repairEvents } from './repair.ts'
 import { moveUnchecked } from './take/unsure.ts'
 import { durationTicks, eventStarts } from './ticks.ts'
 import { barTicks, writeEvents } from './write.ts'
-import { fillerRests } from './fill.ts'
+import { fillerRests, lasting } from './fill.ts'
 
 export function editEvents(
   score: Score,
@@ -132,7 +133,7 @@ export function setDuration(
   duration: Duration,
 ): Score {
   const event = eventAt(score, ref)
-  return writeEvents(score, cursorAt(score, ref), [{ ...event, duration }])
+  return writeEvents(score, cursorAt(score, ref), [lasting(event, duration)])
     .score
 }
 
@@ -149,7 +150,7 @@ export function setDurations(
   // The last of each measure first, so that one made shorter, with a rest
   // after it, moves none still to come.
   const notes = refs
-    .filter((ref) => eventAt(score, ref).notes.length > 0)
+    .filter((ref) => !isRest(eventAt(score, ref)))
     .toSorted((a, b) => b.event - a.event)
   let changed = score
   for (const ref of notes) {
@@ -163,9 +164,7 @@ export function setDurations(
       end > barTicks(changed, ref) ||
       events.some(
         (event, index) =>
-          index > ref.event &&
-          (starts[index] ?? 0) < end &&
-          event.notes.length > 0,
+          index > ref.event && (starts[index] ?? 0) < end && !isRest(event),
       )
     if (runsOn) return { runsOnIn: ref.measure }
     changed = setDuration(changed, ref, fitted)
@@ -307,21 +306,28 @@ export function repitchNote(
   })
 }
 
-// Adds a note to an event, making a rest a note and a note a chord. A
-// pitch the event already has is not added twice.
+// Adds a note to an event, making a rest or a slash a note and a note a
+// chord. A pitch the event already has is not added twice.
 export function addNote(score: Score, ref: EventRef, added: Note): Score {
   return editEvents(score, [ref], (event) => {
     const has = event.notes.some((note) => samePitch(note, added))
     if (has) return
+    dropSlash(event)
     event.notes.push({ ...added })
     sortLowToHigh(event.notes)
   })
+}
+
+function dropSlash(event: Draft<Event>): void {
+  delete event.slash
+  delete event.slashTied
 }
 
 // Gives an event these notes in place of its own, lowest first. Its
 // length, its lyrics, and its marks stay.
 export function setNotes(score: Score, ref: EventRef, notes: Note[]): Score {
   return repitchEvents(score, [ref], (event) => {
+    dropSlash(event)
     event.notes = notes.map((note) => ({ ...note }))
     sortLowToHigh(event.notes)
   })
