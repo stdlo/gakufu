@@ -1,0 +1,471 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  readSentSheet,
+  readSong,
+  SongError,
+  type Line,
+  type Song,
+} from '../src/index.ts'
+
+function linesOf(text: string): Line[] {
+  return readSong(text, 'read').song.sections.flatMap(({ lines }) => lines)
+}
+
+function refusalOf(text: string): string {
+  try {
+    readSong(text, 'read')
+  } catch (error) {
+    if (error instanceof SongError) return error.message
+    throw error
+  }
+  return 'none'
+}
+
+test('a sheet as a page has it is read whole, its riff and its words in order', () => {
+  const text = [
+    'Paper Kites Chords by The Tea Towels',
+    'Capo: 2nd fret',
+    'Key: A',
+    'Tuning: D A D G B E',
+    'Tempo: 96 bpm',
+    'Difficulty: easy',
+    '',
+    '[Intro]',
+    'G             C',
+    'e|-----3---|-------0-|',
+    'B|---0-----|---1-----|  x2',
+    '   1 & 2 &   1 & 2 &',
+    '',
+    '[Verse 1]',
+    'G         Em',
+    'Paper kites above the lane',
+    'C          D',
+    'Pull the string and climb again',
+    '',
+    '[Chorus] x2',
+    '| G  | C  D |',
+  ].join('\n')
+  assert.deepEqual(readSong(text, 'kites'), {
+    song: {
+      id: 'kites',
+      schemaVersion: 1,
+      title: 'Paper Kites',
+      artist: 'The Tea Towels',
+      key: { fifths: 3, mode: 'major' },
+      tempo: 96,
+      capo: 2,
+      tuning: [38, 45, 50, 55, 59, 64],
+      sections: [
+        { lines: [{ kind: 'remark', text: 'Difficulty: easy' }] },
+        {
+          name: 'Intro',
+          lines: [
+            {
+              kind: 'riff',
+              text: [
+                'G             C',
+                'e|-----3---|-------0-|',
+                'B|---0-----|---1-----|  x2',
+                '   1 & 2 &   1 & 2 &',
+              ].join('\n'),
+            },
+          ],
+        },
+        {
+          name: 'Verse 1',
+          lines: [
+            {
+              kind: 'words',
+              text: 'Paper kites above the lane',
+              chords: [
+                { at: 0, name: 'G' },
+                { at: 10, name: 'Em' },
+              ],
+            },
+            {
+              kind: 'words',
+              text: 'Pull the string and climb again',
+              chords: [
+                { at: 0, name: 'C' },
+                { at: 11, name: 'D' },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'Chorus',
+          times: 2,
+          lines: [
+            {
+              kind: 'chords',
+              text: '|   |    |',
+              chords: [
+                { at: 2, name: 'G' },
+                { at: 6, name: 'C' },
+                { at: 8, name: 'D' },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    told: [],
+  })
+})
+
+test('a chord stands over the character it is typed over, however wide that is and whatever is over it', () => {
+  // A kana is as wide as two letters, and the two accents take no room.
+  assert.deepEqual(linesOf('G   C D\nそらのうた'), [
+    {
+      kind: 'words',
+      text: 'そらのうた',
+      chords: [
+        { at: 0, name: 'G' },
+        { at: 2, name: 'C' },
+        { at: 3, name: 'D' },
+      ],
+    },
+  ])
+  assert.deepEqual(linesOf('Am    E7\nЛети, мой змей'), [
+    {
+      kind: 'words',
+      text: 'Лети, мой змей',
+      chords: [
+        { at: 0, name: 'Am' },
+        { at: 6, name: 'E7' },
+      ],
+    },
+  ])
+  assert.deepEqual(linesOf('G   C\ne\u0301te\u0301 bleu'), [
+    {
+      kind: 'words',
+      text: 'e\u0301te\u0301 bleu',
+      chords: [
+        { at: 0, name: 'G' },
+        { at: 6, name: 'C' },
+      ],
+    },
+  ])
+})
+
+test('a chord past the last word stands past it, and signs round chords and over words stay', () => {
+  assert.deepEqual(linesOf('G  (Em)  C*   (hold)  D\nup we go'), [
+    {
+      kind: 'words',
+      text: 'up we go              ',
+      chords: [
+        { at: 0, name: 'G' },
+        { at: 3, name: 'Em', before: '(', after: ')' },
+        { at: 9, name: 'C', after: '*' },
+        { at: 22, name: 'D' },
+      ],
+      over: [{ at: 14, text: '(hold)' }],
+    },
+  ])
+})
+
+test('how often a line or a section is played is read from beside it or from its name', () => {
+  const text = [
+    'Intro (x2)',
+    'G  D  x4',
+    '[Chorus x3]',
+    'C',
+    'Over and over (2x)',
+    'Bridge (softly)',
+    'Am',
+  ].join('\n')
+  assert.deepEqual(readSong(text, 'read').song.sections, [
+    {
+      name: 'Intro',
+      times: 2,
+      lines: [
+        {
+          kind: 'chords',
+          text: '  ',
+          chords: [
+            { at: 0, name: 'G' },
+            { at: 2, name: 'D' },
+          ],
+          times: 4,
+        },
+      ],
+    },
+    {
+      name: 'Chorus',
+      times: 3,
+      lines: [
+        {
+          kind: 'words',
+          text: 'Over and over',
+          chords: [{ at: 0, name: 'C' }],
+          times: 2,
+        },
+      ],
+    },
+    {
+      name: 'Bridge',
+      lines: [
+        { kind: 'remark', text: '(softly)' },
+        { kind: 'chords', text: '', chords: [{ at: 0, name: 'Am' }] },
+      ],
+    },
+  ])
+})
+
+test('music on the line of a section’s name is of that section', () => {
+  assert.deepEqual(
+    readSong('Intro: G  D\nVerse: la la', 'read').song.sections,
+    [
+      {
+        name: 'Intro',
+        lines: [
+          {
+            kind: 'chords',
+            text: '  ',
+            chords: [
+              { at: 0, name: 'G' },
+              { at: 2, name: 'D' },
+            ],
+          },
+        ],
+      },
+      { name: 'Verse', lines: [{ kind: 'words', text: 'la la', chords: [] }] },
+    ],
+  )
+})
+
+test('rows of tab one blank line apart are one riff, and rows further apart two', () => {
+  const row = 'e|--0--|\nB|--1--|'
+  assert.deepEqual(linesOf(`${row}\n\n${row}\n\n\n${row}`), [
+    { kind: 'riff', text: `${row}\n\n${row}` },
+    { kind: 'blank' },
+    { kind: 'riff', text: row },
+  ])
+})
+
+test('the shapes a sheet gives are read, and a line with more than shapes stays as a remark', () => {
+  const { song } = readSong(
+    'G  320003\nAm: x02210 (let it ring)\n\nG  Am\nla la',
+    'read',
+  )
+  assert.deepEqual(song.shapes, [
+    { name: 'G', frets: [3, 2, 0, 0, 0, 3] },
+    { name: 'Am', frets: [null, 0, 2, 2, 1, 0] },
+  ])
+  assert.deepEqual(song.sections[0]?.lines[0], {
+    kind: 'remark',
+    text: 'Am: x02210 (let it ring)',
+  })
+})
+
+test('a shape past the end of the neck and a tempo of nothing stay as remarks', () => {
+  const { song } = readSong(
+    'Tempo: 00\nBm x-2-4-4-3-2\nD x-99-1-1-1-1\n\nG\nla',
+    'read',
+  )
+  assert.equal(song.tempo, undefined)
+  assert.deepEqual(song.shapes, [{ name: 'Bm', frets: [null, 2, 4, 4, 3, 2] }])
+  assert.deepEqual(song.sections[0]?.lines.slice(0, 2), [
+    { kind: 'remark', text: 'Tempo: 00' },
+    { kind: 'remark', text: 'D x-99-1-1-1-1' },
+  ])
+})
+
+test('a line about the song that says more than the song has a place for stays, and so does one that says another thing', () => {
+  const { song } = readSong(
+    'Kite\nCapo 3 for the record, 2 live\nCapo 5\n\nG\nla',
+    'read',
+  )
+  assert.equal(song.title, 'Kite')
+  assert.equal(song.capo, 3)
+  assert.deepEqual(song.sections[0]?.lines.slice(0, 2), [
+    { kind: 'remark', text: 'Capo 3 for the record, 2 live' },
+    { kind: 'remark', text: 'Capo 5' },
+  ])
+})
+
+test('a key given for the shapes over a capo is kept as it sounds, and said to be', () => {
+  const { song, told } = readSong('Capo 2\nKey: G\n\nG  C  D\nla la la', 'read')
+  assert.deepEqual(song.key, { fifths: 3, mode: 'major' })
+  assert.deepEqual(told, [
+    {
+      what: 'The key, given for the shapes over the capo: it is kept as it sounds',
+      count: 1,
+    },
+  ])
+})
+
+test('ChordPro is read with its sections, its tab, and its shapes, and what no song has is told of', () => {
+  const text = [
+    '{title: Paper Kites}',
+    '{subtitle: The Tea Towels}',
+    '{composer: A. Kettle}',
+    '{key: G}',
+    '{capo: 2}',
+    '{meta: tempo 96}',
+    '{define: Bm base-fret 2 frets x 1 3 3 2 1}',
+    '{start_of_verse: Verse 1}',
+    '[G]Paper [*slowly]kites a[Em]bove',
+    '[C]   [D]',
+    '{end_of_verse}',
+    '{c: with a pick}',
+    '{sot}',
+    'any old tab',
+    '{eot}',
+    '{chorus}',
+    '{new_page}',
+  ].join('\n')
+  assert.deepEqual(readSong(text, 'pro'), {
+    song: {
+      id: 'pro',
+      schemaVersion: 1,
+      title: 'Paper Kites',
+      artist: 'The Tea Towels',
+      key: { fifths: 3, mode: 'major' },
+      tempo: 96,
+      capo: 2,
+      shapes: [{ name: 'Bm', frets: [null, 2, 4, 4, 3, 2] }],
+      sections: [
+        { lines: [{ kind: 'remark', text: 'Composer: A. Kettle' }] },
+        {
+          name: 'Verse 1',
+          lines: [
+            {
+              kind: 'words',
+              text: 'Paper kites above',
+              chords: [
+                { at: 0, name: 'G' },
+                { at: 13, name: 'Em' },
+              ],
+              over: [{ at: 6, text: 'slowly' }],
+            },
+            {
+              kind: 'chords',
+              text: '   ',
+              chords: [
+                { at: 0, name: 'C' },
+                { at: 3, name: 'D' },
+              ],
+            },
+          ],
+        },
+        {
+          lines: [
+            { kind: 'remark', text: 'with a pick' },
+            { kind: 'riff', text: 'any old tab' },
+          ],
+        },
+        { name: 'Chorus', lines: [] },
+      ],
+    },
+    told: [
+      {
+        what: '“{new_page}”, which a song has no place for',
+        count: 1,
+        line: 17,
+      },
+      {
+        what: 'The key, given for the shapes over the capo: it is kept as it sounds',
+        count: 1,
+      },
+    ],
+  })
+})
+
+test('a text that is no song is refused in words', () => {
+  assert.equal(
+    refusalOf(' \n'),
+    'No text here. Paste words with chords over them.',
+  )
+  assert.equal(
+    refusalOf('Dear Ann,\nthe kettle is on the stove.'),
+    'No chord names and no tab lines, so this is no song sheet.',
+  )
+  assert.equal(
+    refusalOf(`G\nla\n${'x'.repeat(500_000)}`),
+    'The text is too long to be one song.',
+  )
+})
+
+const SENT = {
+  text: 'Tempo 80\n\nG  D\nla la\n\nKey: Em',
+  title: 'Paper Kites',
+  artist: 'The Tea Towels',
+  capo: 2,
+  tuning: 'D A D G B E',
+  key: 'A',
+  shapes: [
+    { name: 'D', written: 'xx0232', frets: [undefined, undefined, 0, 2, 3, 2] },
+  ],
+  strums: [
+    {
+      part: 'Verse',
+      tempo: 92,
+      division: 8,
+      triplets: false,
+      codes: [1, 202, 3, 101, 201, 102, 203, 7],
+    },
+  ],
+}
+
+test('a sheet a page sent has what the page says of it, its strum patterns too, and what its text says otherwise stays', () => {
+  const song: Song = {
+    id: 'sent',
+    schemaVersion: 1,
+    title: 'Paper Kites',
+    artist: 'The Tea Towels',
+    key: { fifths: 3, mode: 'major' },
+    tempo: 80,
+    capo: 2,
+    tuning: [38, 45, 50, 55, 59, 64],
+    strums: [
+      {
+        part: 'Verse',
+        tempo: 92,
+        division: 8,
+        strokes: [
+          'down',
+          'ring',
+          'downAccented',
+          'up',
+          'muted',
+          'upMuted',
+          'rest',
+          { code: 7 },
+        ],
+      },
+    ],
+    shapes: [{ name: 'D', frets: [null, null, 0, 2, 3, 2] }],
+    sections: [
+      {
+        lines: [
+          {
+            kind: 'words',
+            text: 'la la',
+            chords: [
+              { at: 0, name: 'G' },
+              { at: 3, name: 'D' },
+            ],
+          },
+          { kind: 'blank' },
+          { kind: 'remark', text: 'Key: Em' },
+        ],
+      },
+    ],
+  }
+  assert.deepEqual(readSentSheet(SENT, 'sent'), { song, told: [] })
+})
+
+test('a tuning or a key that a page names in no known way is told of', () => {
+  const { song, told } = readSentSheet(
+    { ...SENT, text: 'G\nla', tuning: 'Nashville', key: 'H' },
+    'sent',
+  )
+  assert.equal(song.tuning, undefined)
+  assert.equal(song.key, undefined)
+  assert.deepEqual(told, [
+    { what: 'The tuning “Nashville”, which can’t be read', count: 1 },
+    { what: 'The key “H”, which can’t be read', count: 1 },
+  ])
+})

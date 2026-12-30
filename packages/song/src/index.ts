@@ -1,0 +1,32 @@
+// A song sheet: words with chord names over them, and riffs of tab as they are
+// typed. What makes a score of one and one of a score is in `score/`.
+
+export {
+  chordNames,
+  chordsOf,
+  SONG_VERSION,
+  SongError,
+  type ChordPlace,
+  type ChordShape,
+  type ChordsLine,
+  type Line,
+  type PlacedChord,
+  type PlacedText,
+  type Riff,
+  type Section,
+  type Song,
+  type WordsLine,
+} from './song.ts'
+export { isChordName } from './chordNames.ts'
+export { keyOf, semitonesAbove } from './key.ts'
+export { readSentSheet, readSong } from './read/index.ts'
+export {
+  DIVISIONS,
+  stepsInQuarter,
+  STROKES,
+  strumFor,
+  timeOf,
+  type Stroke,
+  type StrumPattern,
+} from './strum.ts'
+export type { Told } from './told.ts'

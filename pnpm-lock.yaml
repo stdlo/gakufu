@@ -343,6 +343,15 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/song:
+    dependencies:
+      '@gakufu/core':
+        specifier: workspace:*
+        version: link:../core
+      '@gakufu/theory':
+        specifier: workspace:*
+        version: link:../theory
+
   packages/soundfont:
     dependencies:
       '@gakufu/core':
