@@ -40,7 +40,7 @@ export function startFollowing(page: Page): Follower {
   const { scroller, screen, lineWith, showFrom } = page
   const listening = new AbortController()
   const { signal } = listening
-  // What a finger on the page came down on.
+  // What a finger that is on the page came down on.
   let touched: Node | undefined
   let scrolledAt = -Infinity
   // Where the last move made here left the page, and when the part that is
@@ -57,9 +57,12 @@ export function startFollowing(page: Page): Follower {
   // from when that is in it, until a person moves it off.
   let isZoomFollowed = false
 
-  const touch = ({ touches, target }: TouchEvent) => {
-    const isDown = touches.length > 0 && target instanceof Node
-    touched = isDown ? target : undefined
+  // The touches are all those on the screen, also a thumb on a bar beside the
+  // page, whose lifting is not told here.
+  const touch = ({ touches }: TouchEvent) => {
+    touched = Array.from(touches, ({ target }) => target)
+      .filter((target) => target instanceof Node)
+      .find((target) => scroller.contains(target))
   }
   for (const kind of ['touchstart', 'touchend', 'touchcancel'] as const) {
     scroller.addEventListener(kind, touch, { passive: true, signal })

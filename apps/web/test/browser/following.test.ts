@@ -266,3 +266,33 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test(
+  'a tap on the page with a thumb on the bar under it leaves the page going with the sound',
+  chromiumOnly('Only Chromium lets a test put two fingers on the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openPiece(page)
+    await play(page)
+    const foot = await page.locator('.foot').boundingBox()
+    assert.ok(foot)
+    const thumb = { x: 4, y: foot.y + foot.height / 2, id: 0 }
+    const finger = { x: 195, y: 500, id: 1 }
+    const session = await page.context().newCDPSession(page)
+    const touch = (
+      type: 'touchStart' | 'touchEnd',
+      touchPoints: (typeof thumb)[],
+    ) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+    await touch('touchStart', [thumb])
+    await touch('touchStart', [thumb, finger])
+    await page.locator('.sheet:not([data-follows])').waitFor()
+    // The finger is lifted, and the thumb after it.
+    await touch('touchEnd', [finger])
+    await page.locator('.sheet[data-follows]').waitFor()
+    await touch('touchEnd', [])
+    await page.waitForFunction(
+      () => (document.querySelector('.sheet')?.scrollTop ?? 0) > 0,
+    )
+    assert.deepEqual(errors, [])
+  },
+)
