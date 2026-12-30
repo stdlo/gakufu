@@ -2,7 +2,9 @@
 // line ends, and what its start shows of a piece that begins there.
 
 import type { Ink } from './ink.ts'
-import { stavesIn, type Staff } from './staves.ts'
+import { stavesIn, type Staff } from './printedStaves.ts'
+
+export { inkOf } from './ink.ts'
 
 export type PrintedLine = {
   // How many staves are played together.

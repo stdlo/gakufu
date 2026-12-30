@@ -14,7 +14,6 @@ import { ReadRefused } from './refused.ts'
 
 export type { Chosen, DrawnPage, PagePart } from './drawPages.worker.ts'
 export type { PagePicture } from './pdf.ts'
-export type { PrintedLine } from './printedLines.ts'
 export { ReadRefused, type Refusal } from './refused.ts'
 
 // How many pages one worker draws: Safari's engine keeps what each took until

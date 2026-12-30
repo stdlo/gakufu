@@ -307,6 +307,9 @@ importers:
       '@gakufu/omr-client':
         specifier: workspace:*
         version: link:../omr-client
+      '@gakufu/pages':
+        specifier: workspace:*
+        version: link:../pages
       '@gakufu/theory':
         specifier: workspace:*
         version: link:../theory

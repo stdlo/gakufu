@@ -2,9 +2,9 @@
 // or handed on to be cut first where several pieces are found on them.
 
 import type { ImportReport } from '@gakufu/core'
+import { linesThatBegin } from '@gakufu/pages'
 import type { DrawnPage } from '@gakufu/reader/draw'
 import type { ReadPages, ReadProgress } from '@gakufu/reader/page'
-import { linesThatBegin } from '@gakufu/reader/pieces'
 import { piecesFrom } from './bookPieces.ts'
 import { deleteScore } from './db.ts'
 import { loadReaders, NotFetched } from './lazy.ts'

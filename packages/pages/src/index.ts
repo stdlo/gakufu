@@ -23,6 +23,7 @@ export {
   type KeptCut,
   type Place,
 } from './cuts.ts'
+export { linesThatBegin } from './linesThatBegin.ts'
 export { screensFor, type Placed, type Screen, type Size } from './screens.ts'
 export { framed } from './margins.ts'
 export { addedTurns, type Turn } from './picture.ts'

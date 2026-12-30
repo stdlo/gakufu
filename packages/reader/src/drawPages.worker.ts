@@ -3,7 +3,7 @@
 // several times the size of a page for each canvas until the thread that drew
 // on it is gone.
 
-import { inkOf } from './ink.ts'
+import { inkOf, printedPage, type PrintedLine } from '@gakufu/pages/lines'
 import { isPdf } from './isPdf.ts'
 import { pagesIn } from './pageRange.ts'
 import {
@@ -15,7 +15,6 @@ import {
   type PagePicture,
   pictureOf,
 } from './pdf.ts'
-import { printedPage, type PrintedLine } from './printedLines.ts'
 import { ReadRefused, type Refusal } from './refused.ts'
 import type { Word } from './words.ts'
 

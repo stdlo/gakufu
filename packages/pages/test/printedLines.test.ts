@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { linesThatBegin } from '../src/proposeCuts.ts'
+import { linesThatBegin } from '../src/linesThatBegin.ts'
 import { Drawing, LEFT, pageOf, RIGHT, UNIT } from './drawnPage.ts'
 
 test('the lines of a page are found with how many staves each has, where they are, and how each ends', () => {
