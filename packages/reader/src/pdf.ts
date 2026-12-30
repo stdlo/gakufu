@@ -149,14 +149,22 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
         ]
       })
       page.cleanup()
-      return {
-        picture: await canvas.convertToBlob({ type: 'image/png' }),
-        width: canvas.width,
-        height: canvas.height,
-        words,
-      }
+      return { ...(await pictureOf(canvas, { type: 'image/png' })), words }
     },
   }
+}
+
+// A page drawn on a canvas, as a file. The canvas is emptied: it is four
+// times the size of the page's pixels, and would last until the browser next
+// tidies up.
+export async function pictureOf(
+  canvas: OffscreenCanvas,
+  options: ImageEncodeOptions,
+): Promise<PagePicture> {
+  const { width, height } = canvas
+  const picture = await canvas.convertToBlob(options)
+  canvas.width = canvas.height = 0
+  return { picture, width, height }
 }
 
 export function contextOf(

@@ -1,18 +1,14 @@
 // Reads the music of a PDF, or of photos of its pages, on the thread this
 // is called on, which is a worker's.
 
+import type { FromDrawing, ToDrawing } from './drawPages.worker.ts'
+import DrawingWorker from './drawPages.worker.ts?worker'
 import { startHomr } from './homr.ts'
-import { isPdf } from './isPdf.ts'
 import type { PageRead } from './layout.ts'
-import { pagesIn } from './pageRange.ts'
-import {
-  contextOf,
-  faultOf,
-  MOST_PIXELS,
-  openPdf,
-  type Pdf,
-  type PagePicture,
-} from './pdf.ts'
+import type { PagePicture } from './pdf.ts'
+import { ReadRefused } from './refused.ts'
+
+export { ReadRefused, type Refusal } from './refused.ts'
 
 export type ReadProgress =
   // What reads music is being fetched and started: how much of the fetching
@@ -29,73 +25,20 @@ export type ReadPages = {
   pages: (PagePicture & PageRead)[]
 }
 
-// Why nothing was read, when the cause is the files or what was typed.
-export type Refusal =
-  | { kind: 'no such pages'; count: number }
-  | { kind: 'no picture'; name: string }
-  | { kind: 'locked'; name: string }
-  | { kind: 'damaged'; name: string }
-  | { kind: 'no music' }
-
-export class ReadRefused extends Error {
-  refusal: Refusal
-
-  constructor(refusal: Refusal) {
-    super(refusal.kind)
-    this.refusal = refusal
-  }
-}
-
-// A photo as the reader takes it: upright, and no larger than a canvas
-// may be.
-async function photoPage(file: File): Promise<PagePicture> {
-  const photo = await createImageBitmap(file).catch(() => {
-    throw new ReadRefused({ kind: 'no picture', name: file.name })
+// The pages to read as pictures, drawn by a worker that ends once they are.
+async function drawn(message: ToDrawing): Promise<PagePicture[]> {
+  const worker = new DrawingWorker()
+  const answer = new Promise<FromDrawing>((resolve, reject) => {
+    worker.addEventListener('message', ({ data }) => resolve(data))
+    worker.addEventListener('error', () =>
+      reject(new Error('What draws the pages could not be started')),
+    )
   })
-  const scale = Math.min(
-    1,
-    Math.sqrt(MOST_PIXELS / (photo.width * photo.height)),
-  )
-  const canvas = new OffscreenCanvas(
-    Math.round(photo.width * scale),
-    Math.round(photo.height * scale),
-  )
-  contextOf(canvas).drawImage(photo, 0, 0, canvas.width, canvas.height)
-  photo.close()
-  return {
-    picture: await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 }),
-    width: canvas.width,
-    height: canvas.height,
-  }
-}
-
-async function pdfIn(file: File, base: string): Promise<Pdf> {
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  return openPdf(bytes, base).catch((error: unknown) => {
-    const kind = faultOf(error)
-    throw kind ? new ReadRefused({ kind, name: file.name }) : error
-  })
-}
-
-// The pages of what was chosen, one PDF or photos in their order: how
-// many there are, and each as a picture.
-async function pagesOf(
-  files: File[],
-  base: string,
-): Promise<{ count: number; draw: (page: number) => Promise<PagePicture> }> {
-  const [first] = files
-  if (first && isPdf(first)) {
-    const pdf = await pdfIn(first, base)
-    return { count: pdf.pages, draw: pdf.draw }
-  }
-  return {
-    count: files.length,
-    draw: (page) => {
-      const file = files[page - 1]
-      if (!file) throw new Error(`There is no photo ${page}`)
-      return photoPage(file)
-    },
-  }
+  worker.postMessage(message)
+  const told = await answer.finally(() => worker.terminate())
+  if (told.kind === 'refused') throw new ReadRefused(told.refusal)
+  if (told.kind === 'failed') throw new Error(told.why)
+  return told.pages
 }
 
 // `files` is one PDF, or photos; `typed` says which pages; `base` is the
@@ -118,18 +61,14 @@ export async function readFiles(
   // What is wrong with the files is said first, and the fetching is left
   // to end by itself.
   starting.catch(() => undefined)
-  const source = await pagesOf(files, base)
-  const numbers = pagesIn(typed, source.count)
-  if (!numbers)
-    throw new ReadRefused({ kind: 'no such pages', count: source.count })
+  const pictures = await drawn({ files, typed, base })
   const homr = await starting
 
   const pages: ReadPages['pages'] = []
   let withMusic = 0
-  for (const [index, number] of numbers.entries()) {
-    reading = { page: index + 1, of: numbers.length, staves: 0 }
+  for (const [index, page] of pictures.entries()) {
+    reading = { page: index + 1, of: pictures.length, staves: 0 }
     onProgress({ kind: 'reading', ...reading })
-    const page = await source.draw(number)
     const picture = new Uint8Array(await page.picture.arrayBuffer())
     const kind = page.picture.type === 'image/png' ? 'png' : 'jpg'
     const found = await homr.readPage(picture, kind)
