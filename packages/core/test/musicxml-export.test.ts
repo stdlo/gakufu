@@ -20,6 +20,7 @@ import {
   setChordSymbol,
   setClef,
   setFinger,
+  setLineBreaks,
   setLyric,
   setMeasureMeta,
   setPluck,
@@ -27,6 +28,7 @@ import {
   sungPlaces,
   toggleFermata,
   toggleHairpin,
+  toggleLineStart,
   toggleOctaveLine,
   togglePedal,
   writeEvents,
@@ -1280,4 +1282,51 @@ test('words over a note and under one, and a rehearsal mark, survive export and 
     again.score.measures.map(({ rehearsal }) => rehearsal),
     [undefined, 'B'],
   )
+})
+
+describe('the lines of a score survive export and import', () => {
+  const score = newScore({
+    id: 'id',
+    title: 'Lines',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 6,
+  })
+  const startsAfterExport = (exported: Score) =>
+    importMusicXml(exportMusicXml(exported), 'id').score.measures.map(
+      ({ starts }) => starts,
+    )
+
+  test('with the lines and the pages it was printed on', () => {
+    const lined = toggleLineStart(score, 2)
+    const paged = {
+      ...lined,
+      measures: lined.measures.map((meta, index) =>
+        index === 4 ? { ...meta, starts: 'page' as const } : meta,
+      ),
+    }
+    const expected = [
+      undefined,
+      undefined,
+      'line',
+      undefined,
+      'page',
+      undefined,
+    ]
+    assert.deepEqual(startsAfterExport(paged), expected)
+    // They are the page's, whatever is chosen for the screen.
+    assert.deepEqual(startsAfterExport(setLineBreaks(paged, 'fit')), expected)
+  })
+
+  test('with a line after every so many measures where that is chosen', () => {
+    assert.deepEqual(startsAfterExport(setLineBreaks(score, 4)), [
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'line',
+      undefined,
+    ])
+  })
 })

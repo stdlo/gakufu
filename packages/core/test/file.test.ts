@@ -15,6 +15,7 @@ import {
   scoreToFile,
   staffMeasureAt,
   setClef,
+  setLineBreaks,
   setGraceNotes,
   setOrnament,
   setTremoloToNext,
@@ -28,6 +29,7 @@ import {
   setMeasureMeta,
   setWords,
   setSound,
+  toggleLineStart,
   toggleOctaveLine,
   toggleSlur,
   markUnsure,
@@ -472,6 +474,24 @@ test('a breath mark, a caesura, a staccatissimo, and an sfz are kept in a file, 
   )
   assert.notEqual(afterRest, scoreToFile(marked))
   assert.throws(() => scoreFromFile(afterRest, 'id'), ScoreFileError)
+})
+
+test('where the lines of a score break is kept in a file, and a break or a number of measures there is no such thing as is refused as damaged', () => {
+  const printed = toggleLineStart(odeToJoy(), 4)
+  assert.deepEqual(scoreFromFile(scoreToFile(printed), printed.id), printed)
+  const fours = setLineBreaks(printed, 4)
+  assert.deepEqual(scoreFromFile(scoreToFile(fours), fours.id), fours)
+  const damaged = [
+    scoreToFile(printed).replace('"starts":"line"', '"starts":"here"'),
+    scoreToFile(fours).replace('"lines":4', '"lines":0'),
+    scoreToFile(fours).replace('"lines":4', '"lines":2.5'),
+    scoreToFile(fours).replace('"lines":4', '"lines":"printed"'),
+  ]
+  for (const file of damaged) {
+    assert.throws(() => scoreFromFile(file, 'id'), {
+      message: 'This Gakufu file is damaged.',
+    })
+  }
 })
 
 test('words at a note and a rehearsal mark are kept in a file, and words are under the staff only where there are words', () => {

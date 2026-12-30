@@ -19,6 +19,7 @@ import { clefsIn, endClef } from '../clefs.ts'
 import { legatoSlurs } from '../legato.ts'
 import { partSound } from '../partSound.ts'
 import { neckPlaces } from '../neck.ts'
+import { lineStarts, printedLines } from '../lines.ts'
 import { readTempoWords } from '../tempoWords.ts'
 import {
   quartersIn,
@@ -82,6 +83,7 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
   )
   const slurs = staves.map(legatoSlursOf)
   const firstNumber = score.measures[0]?.pickup ? 0 : 1
+  const starts = lineStarts(score) ?? printedLines(score)
   return element(
     'part',
     { id: partId(index) },
@@ -92,6 +94,7 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
       if (meta.pickup) attributes['implicit'] = 'yes'
       // What every part shares is said once, in the first.
       return element('measure', attributes, [
+        ...(index === 0 && starts.includes(measure) ? lineStart(meta) : []),
         ...startBarline(score, measure),
         ...measureAttributes(score, part, measure),
         ...(index === 0
@@ -131,6 +134,12 @@ function legatoSlursOf({ measures }: Staff): LegatoSlurs[][] {
     }
     return ends
   })
+}
+
+// A measure that a line starts with, which may be the first of a page too.
+function lineStart({ starts }: MeasureMeta): XmlElement[] {
+  const what = starts === 'page' ? 'new-page' : 'new-system'
+  return [element('print', { [what]: 'yes' })]
 }
 
 // The staves of a measure one after another, voice by voice, going back

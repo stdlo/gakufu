@@ -140,10 +140,10 @@ test('key, time, and tempo changes land on their measures', () => {
   assert.deepEqual(score.measures, [
     { ...before, tempo: 69, tempoWords: 'Andante con moto' },
     before,
-    before,
+    { ...before, starts: 'line' },
     before,
     { ...before, tempoWords: 'poco rit.' },
-    { ...before, fine: true },
+    { ...before, fine: true, starts: 'line' },
     { ...after, tempo: 96, tempoWords: 'Allegro' },
     after,
   ])

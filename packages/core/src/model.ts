@@ -431,11 +431,17 @@ export type MeasureMeta = {
   toCoda?: boolean
   fine?: boolean
   jump?: Jump
+  // Where the score was printed, a new line, or a new page, starts with this
+  // measure. The first measure starts both, and does not say so.
+  starts?: LineStart
   // For a score recognized from a page: which measure of the recognition
   // this one was, so it can still be found on the page after measures
   // are added or removed around it.
   recognized?: number
 }
+
+export const LINE_STARTS = ['line', 'page'] as const
+export type LineStart = (typeof LINE_STARTS)[number]
 
 // A jump back: da capo to the start, dal segno to the segno, and from
 // there to the end, to "Fine", or to "To Coda" and on from the coda sign.
@@ -472,9 +478,16 @@ export type Score = {
   schemaVersion: typeof SCHEMA_VERSION
   title: string
   composer?: string
+  // How many measures stand on a line: as many as fit, or this many. Where
+  // it is not said, the lines break where they did in print, or where the
+  // measures say nothing of that, as many fit.
+  lines?: 'fit' | number
   parts: Part[]
   measures: MeasureMeta[]
 }
+
+// The most measures that a score can be told to have on every line.
+export const MOST_ON_LINE = 12
 
 export type MeasureRef = { part: number; staff: number; measure: number }
 export type VoiceRef = MeasureRef & { voice: number }

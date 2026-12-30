@@ -326,6 +326,9 @@ function mergeMetas(
     if (said.some((one) => one.pickup)) meta.pickup = true
     if (said.some((one) => one.repeatStart)) meta.repeatStart = true
     if (said.some((one) => one.repeatEnd)) meta.repeatEnd = true
+    const starts = said.map((one) => one.starts)
+    if (starts.includes('page')) meta.starts = 'page'
+    else if (starts.includes('line')) meta.starts = 'line'
     metas.push(meta)
   }
   return metas

@@ -9,8 +9,10 @@ import { describe, test } from 'node:test'
 import {
   importMuseScore,
   importMusicXml,
+  printedLines,
   readMscz,
   readMxl,
+  type Score,
 } from '../src/index.ts'
 
 const FIXTURES = new URL('../../../fixtures/musescore/', import.meta.url)
@@ -43,6 +45,13 @@ function differences(file: unknown, musicXml: unknown, at = ''): Difference[] {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function withoutLines(score: Score): Score {
+  return {
+    ...score,
+    measures: score.measures.map(({ starts: _, ...meta }) => meta),
+  }
 }
 
 const TRILL_ENDING = [
@@ -189,9 +198,17 @@ for (const folder of ['version-3', 'version-4', 'downloaded']) {
       const title = basename(file, extname(file))
       test(title, () => {
         const { score, report } = importFixture(file)
+        const exported = importExport(file).score
         assert.deepEqual(
-          differences(score, importExport(file).score),
+          differences(withoutLines(score), withoutLines(exported)),
           KNOWN[`${folder}/${title}`] ?? KNOWN[title] ?? [],
+        )
+        // The MusicXML says where every line starts, also those that
+        // MuseScore broke by itself, which the file does not.
+        const starts = printedLines(exported)
+        assert.deepEqual(
+          printedLines(score).filter((start) => !starts.includes(start)),
+          [],
         )
         // The report calls things by what they are, and never by a MusicXML
         // name, which the file doesn't have.
@@ -203,6 +220,11 @@ for (const folder of ['version-3', 'version-4', 'downloaded']) {
     }
   })
 }
+
+test('a break in a MuseScore file starts a line after it', () => {
+  const { score } = importFixture('downloaded/hensel-bitte.mscx')
+  assert.deepEqual(printedLines(score), [5, 9, 14])
+})
 
 test('the octave lines of a MuseScore file are read as its own MusicXML export has them', () => {
   const lines = ({ score }: ReturnType<typeof importFixture>) =>

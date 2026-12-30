@@ -42,6 +42,7 @@ const SCORE: Fields<Score> = {
   schemaVersion: true,
   title: true,
   composer: true,
+  lines: true,
   parts: true,
   measures: true,
 }
@@ -61,6 +62,7 @@ const MEASURE_META: Fields<MeasureMeta> = {
   toCoda: true,
   fine: true,
   jump: true,
+  starts: true,
   recognized: true,
 }
 const TIME: Fields<TimeSignature> = { beats: true, beatType: true }
