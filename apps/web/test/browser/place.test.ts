@@ -1105,11 +1105,11 @@ async function setPaid(page: Page, isPaid: boolean): Promise<void> {
   }, isPaid)
 }
 
-test('on a network paid by the megabyte a book waits to be sent, and only the page in sight comes until the book is asked for', async () => {
+test('on a network paid by the megabyte a book waits to be sent, and only the pages in sight and beside them come until the book is asked for', async () => {
   const desk = await device()
   const words = await startKeeping(desk)
   await setPaid(desk, true)
-  await keepBook(desk, coloured(3))
+  await keepBook(desk, coloured(6))
   const waits = bookRow(desk, 'Cover 1').getByText(/^Waits for Wi-Fi: /)
   await waits.waitFor()
   await setPaid(desk, false)
@@ -1123,7 +1123,7 @@ test('on a network paid by the megabyte a book waits to be sent, and only the pa
   await openBook(phone, 'Cover 1')
   await drawn(phone, 1)
   await toLibrary(phone)
-  const some = bookRow(phone, 'Cover 1').getByText(/\d of 3 pages here/)
+  const some = bookRow(phone, 'Cover 1').getByText(/\d of 6 pages here/)
   await some.waitFor()
   await chooseFor(phone, 'Cover 1', 'Keep on this device')
   await some.waitFor({ state: 'detached' })
@@ -1182,6 +1182,7 @@ test('a page that is turned on one device is turned on the other', async () => {
   await desk.keyboard.press('Escape')
   await desk.getByRole('button', { name: 'This score' }).click()
   await desk.getByRole('button', { name: 'Page 1', exact: true }).click()
+  await until(() => isTurned(desk))
   await desk.keyboard.press('Escape')
   await toLibrary(desk)
   await bookSynced(desk, 'Finger book')
@@ -1699,6 +1700,8 @@ test('a copy a page left that the browser has no room for is not tried again and
     desk.evaluate(
       () => (window as unknown as { state: { refused: number } }).state.refused,
     )
+  // What follows the first sync asks for the library too, a few times.
+  await desk.waitForTimeout(1000)
   const before = await refused()
   assert.ok(before > 0)
   await desk.waitForTimeout(1000)
