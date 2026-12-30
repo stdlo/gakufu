@@ -10,7 +10,14 @@ import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { identityOf, newSecret, placeOf, type Identity } from '@gakufu/place'
-import { inviteHash, inviteOf, newInvite } from '@gakufu/place/protocol'
+import {
+  authorization,
+  conditionOf,
+  inviteHash,
+  inviteOf,
+  newInvite,
+  type Asked,
+} from '@gakufu/place/protocol'
 import { startPlace } from '../src/server.ts'
 import { readSettings, type Environment } from '../src/settings.ts'
 
@@ -18,6 +25,8 @@ export type TestPlace = {
   address: string
   // An invite code of the place's that nobody has used, as a person has it.
   invite: () => Promise<string>
+  // Someone who is in, and is an admin of it.
+  admin: Identity
   stop: () => Promise<void>
 }
 
@@ -32,19 +41,73 @@ export async function someoneAt(
   return identity
 }
 
-const newFolder = () => mkdtemp(join(tmpdir(), 'gakufu-place-'))
+// Asks a place with a request signed as `identity`, as written here and not
+// as the client would write it: a new score's, unless `sent` gives other
+// headers. `signedAs` changes what is signed from what is sent.
+export async function askSigned(
+  { address }: TestPlace,
+  identity: Identity,
+  method: string,
+  path: string,
+  options: {
+    body?: Uint8Array<ArrayBuffer>
+    sent?: Record<string, string>
+    signedAs?: Partial<Asked>
+    at?: number
+  } = {},
+): Promise<Response> {
+  const { body = new Uint8Array() } = options
+  const sent = options.sent ?? { 'If-None-Match': '*' }
+  const asked = {
+    address,
+    method,
+    path,
+    condition: conditionOf(new Headers(sent)),
+    body,
+    ...options.signedAs,
+  }
+  const at = options.at ?? Math.floor(Date.now() / 1000)
+  return fetch(address + path, {
+    method,
+    headers: {
+      ...sent,
+      Authorization: await authorization(identity, asked, at),
+    },
+    body: method === 'GET' ? undefined : body,
+  })
+}
 
-// The Node program, with its scores in a SQLite file that goes when it
-// stops, or in the one at `file`.
+export const newFolder = () => mkdtemp(join(tmpdir(), 'gakufu-place-'))
+
+// The statement that lets a person in, without a code.
+const letIn = (key: string) =>
+  `INSERT INTO owners (key, first_seen) VALUES ('${key}', unixepoch())
+   ON CONFLICT DO NOTHING`
+
+// The Node program, with its scores in a SQLite file and its files in a
+// folder, which go when it stops, or in those at `file` and `files`. Given
+// `file` alone it keeps no files.
 export async function startOnNode(
   env: Environment = {},
   file?: string,
+  files?: string,
 ): Promise<TestPlace> {
   const folder = file === undefined ? await newFolder() : undefined
   const path = file ?? join(folder ?? '', 'place.sqlite')
-  const place = await startPlace(readSettings(env), path, 0)
+  const place = await startPlace(
+    readSettings(env),
+    path,
+    0,
+    files ?? (folder && join(folder, 'files')),
+  )
   const database = new DatabaseSync(path)
+  const admin = await identityOf(newSecret())
+  database.exec(letIn(admin.key))
+  database
+    .prepare('UPDATE owners SET is_admin = 1 WHERE key = ?')
+    .run(admin.key)
   return {
+    admin,
     address: `http://localhost:${place.port}`,
     async invite() {
       const code = newInvite()
@@ -59,6 +122,19 @@ export async function startOnNode(
       if (folder) await rm(folder, { recursive: true })
     },
   }
+}
+
+// Runs the command that marks an admin, and gives what it says.
+export async function markAdmin(
+  args: string[],
+  env: Record<string, string> = {},
+): Promise<string> {
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [join(SERVICE, 'src/admin.ts'), ...args],
+    { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', ...env } },
+  )
+  return stdout
 }
 
 // The codes a run of the command that makes them shows, given what comes
@@ -119,6 +195,14 @@ export async function startOnWorker(
   await migrate(state)
   // Made before it starts, which is what then has the database.
   const invites = await madeInvites(['40', '--local', '--persist-to', state])
+  const admin = await identityOf(newSecret())
+  const local = ['--local', '--persist-to', state]
+  const letAdminIn = ['--command', letIn(admin.key)]
+  await wrangler(
+    ['d1', 'execute', 'gakufu-place', ...local, ...letAdminIn],
+    state,
+  )
+  await markAdmin([admin.key, ...local])
   const port = await freePort()
   const vars = Object.entries(env).flatMap(([name, value]) => [
     '--var',
@@ -126,13 +210,27 @@ export async function startOnWorker(
   ])
   const worker = spawn(
     WRANGLER,
-    ['dev', '--port', String(port), '--persist-to', state, ...vars],
+    [
+      'dev',
+      '--port',
+      String(port),
+      // Left to itself, each Worker started at the same moment as another
+      // takes the same one.
+      '--inspector-port',
+      String(await freePort()),
+      '--persist-to',
+      state,
+      ...vars,
+    ],
     {
       cwd: SERVICE,
       env: { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' },
-      stdio: 'ignore',
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
   )
+  let said = ''
+  worker.stdout.on('data', (chunk) => (said += chunk))
+  worker.stderr.on('data', (chunk) => (said += chunk))
   const address = `http://localhost:${port}`
   const invite = async () => {
     const code = invites.pop()
@@ -150,11 +248,11 @@ export async function startOnWorker(
       (response) => response.ok,
       () => false,
     )
-    if (answered) return { address, invite, stop }
+    if (answered) return { address, invite, admin, stop }
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
   await stop()
-  throw new Error('The Worker did not start')
+  throw new Error(`The Worker did not start: ${said}`)
 }
 
 const FIRST = '0001_library.sql'

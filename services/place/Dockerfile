@@ -1,5 +1,5 @@
-# The place as a Node program with its scores in one SQLite file. Built from
-# the repo's root, because the place uses another package of the repo.
+# The place as a Node program with its scores in one SQLite file and
+# people's files in a folder beside it. Built from the repo's root, because the place uses another package of the repo.
 # TODO: This file has never been built; the README says what has run.
 
 FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
@@ -16,7 +16,7 @@ COPY services/place/migrations services/place/migrations
 RUN pnpm install --frozen-lockfile --prod --filter "@gakufu/place-service..."
 RUN install --directory --owner=node /data
 USER node
-ENV PLACE_DB=/data/place.sqlite
+ENV PLACE_DB=/data/place.sqlite PLACE_FILES=/data/files
 VOLUME /data
 EXPOSE 8718
 CMD ["node", "/app/services/place/src/main.ts"]

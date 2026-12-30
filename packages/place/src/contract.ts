@@ -35,6 +35,70 @@ export type Changes = {
 // The most changes one answer lists. An answer of this many has more after it.
 export const MOST_CHANGES = 500
 
+// The most bytes of a file in one of its parts, before it is sealed. A part is
+// a request of its own, so it is small enough for a slow network to send
+// before a request is given up, and large enough that a book takes few.
+export const FILE_PART_BYTES = 4 * 1024 * 1024
+
+// How many bytes sealing adds to what is sealed.
+export const SEAL_BYTES = 28
+
+// The most parts of one file, which is one of about a thousand megabytes.
+export const MOST_PARTS = 250
+
+// The most files one score names. The names stand in the address of a write,
+// which Cloudflare takes 16 KB of.
+export const MOST_NAMED = 400
+
+// `GET /v1/files/<id>`: how much of a file a place has.
+export type FileHeld = {
+  // How many parts the file has.
+  parts: number
+  // Those that are there, each by its number from 1, in order.
+  held: number[]
+}
+
+// `GET /v1/room`: what the key that asks uses of a place.
+export type Room = {
+  // The bytes of its scores and its files, and the most it may use.
+  used: number
+  limit: number
+  // Whether the place keeps files at all.
+  hasFiles: boolean
+  isAdmin: boolean
+}
+
+// One account, as an admin is told of it. Times are seconds of the place's
+// clock, and `seen` is to the hour.
+export type Person = {
+  key: string
+  joined: number
+  seen?: number
+  scores: number
+  // The bytes of the account's scores and files, and the most it may use.
+  used: number
+  limit: number
+  isBlocked: boolean
+  isAdmin: boolean
+  // The hash of the invite code that let it in, and the name that code
+  // carried, sealed, where it had them.
+  invite?: string
+  name?: string
+}
+
+// An invite code that nobody has used, by its hash.
+export type Invited = { hash: string; made: number; name?: string }
+
+// `GET /v1/people`, which only an admin is given.
+export type People = {
+  // The bytes everyone uses together, and the most, for a place that keeps
+  // files.
+  used: number
+  limit?: number
+  people: Person[]
+  invites: Invited[]
+}
+
 // Why a place refused, of the reasons the app says in words of its own.
 export const REASONS = [
   // The request was signed at a time too far from the place's clock.
@@ -43,6 +107,16 @@ export const REASONS = [
   'noNewKeys',
   // The place has blocked the key.
   'blocked',
+  // The place keeps no files: it was given no bucket and no folder.
+  'noFiles',
+  // The key, or the place as a whole, has no more room for files.
+  'roomFull',
+  'serverFull',
+  // As many parts of files were sent as the place takes in a day.
+  'manyFiles',
+  // The place does not have a file that was asked for, or does not have one
+  // whole that a score names.
+  'noFile',
   // No such invite code was made, or it has let someone in already.
   'wrongInvite',
   'usedInvite',

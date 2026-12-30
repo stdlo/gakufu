@@ -16,16 +16,13 @@ import {
   newSecret,
   PlaceError,
   placeOf,
+  roomAt,
   type Identity,
 } from '@gakufu/place'
-import {
-  authorization,
-  conditionOf,
-  type Asked,
-  type Reason,
-} from '@gakufu/place/protocol'
+import type { Asked, Reason } from '@gakufu/place/protocol'
 import { MovedOn } from '../../../packages/place/src/client.ts'
 import {
+  askSigned,
   madeInvites,
   someoneAt,
   startOldOnNode,
@@ -103,40 +100,12 @@ for (const [runtime, start, addressHeader] of [
     after(() => place.stop())
     const someone = () => someoneAt(place)
 
-    // A request signed as `identity`, as written here and not as the
-    // client would write it: a new score's, unless `sent` gives other
-    // headers. `signedAs` changes what is signed from what is sent.
-    async function signed(
+    const signed = (
       identity: Identity,
       method: string,
       path: string,
-      options: {
-        body?: Uint8Array<ArrayBuffer>
-        sent?: Record<string, string>
-        signedAs?: Partial<Asked>
-        at?: number
-      } = {},
-    ): Promise<Response> {
-      const { body = new Uint8Array() } = options
-      const sent = options.sent ?? { 'If-None-Match': '*' }
-      const asked = {
-        address: place.address,
-        method,
-        path,
-        condition: conditionOf(new Headers(sent)),
-        body,
-        ...options.signedAs,
-      }
-      const at = options.at ?? Math.floor(Date.now() / 1000)
-      return fetch(place.address + path, {
-        method,
-        headers: {
-          ...sent,
-          Authorization: await authorization(identity, asked, at),
-        },
-        body: method === 'GET' ? undefined : body,
-      })
-    }
+      options?: Parameters<typeof askSigned>[4],
+    ) => askSigned(place, identity, method, path, options)
 
     test('says what it is and what it takes to a page of any site', async () => {
       const asked = await fetch(`${place.address}/v1/place`)
@@ -544,6 +513,8 @@ for (const runtime of ['Node with SQLite', 'a Worker with D1']) {
     t.after(() => place.stop())
     const hers = placeOf(place.address, identity)
     assert.deepEqual((await hers.read('a'))?.body, bytes(7))
+    // What was there before the place counted it is counted.
+    assert.equal((await roomAt(place.address, identity))?.used, 1)
     await hers.write('a', bytes(8), 1, false)
     await assert.rejects(
       placeOf(place.address, await stranger()).makeKnown(''),
@@ -565,9 +536,14 @@ test('what a place held of passkeys is gone once it is brought up to date', asyn
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
     .all()
   assert.deepEqual(tables.map(({ name }) => name).toSorted(), [
+    'file_parts',
+    'file_puts',
+    'files',
     'invites',
     'library',
+    'library_version_files',
     'library_versions',
+    'migrations',
     'owners',
     'store',
     'tries',

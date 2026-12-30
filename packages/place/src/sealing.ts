@@ -7,7 +7,13 @@
 
 import { utf8 } from './bytes.ts'
 
-export type Bound = { id: string; rev: number; kind: 'score' | 'deleted' }
+// What a sealed text is: a score, the word that one was deleted, or the name
+// of whom an invite code is for, whose id is the code's hash.
+export type Bound = {
+  id: string
+  rev: number
+  kind: 'score' | 'deleted' | 'name'
+}
 
 // Thrown for bytes that were not sealed with this key as what they are
 // handed out as.
@@ -40,7 +46,10 @@ export async function sealBytes(
     key,
     bytes,
   )
-  return Uint8Array.from([...nonce, ...new Uint8Array(sealed)])
+  const whole = new Uint8Array(NONCE_BYTES + sealed.byteLength)
+  whole.set(nonce)
+  whole.set(new Uint8Array(sealed), NONCE_BYTES)
+  return whole
 }
 
 export async function unsealBytes(
