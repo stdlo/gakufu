@@ -261,6 +261,35 @@ test('a song of riffs alone makes no lead sheet, and one of its riffs a score of
   )
 })
 
+// What a riff alone is in a score: each note as "string/fret", counted once
+// where it is tied.
+function riffNotes(...lines: string[]): string[] {
+  const song = songOf(['[Intro]', ...lines, '[Verse]', 'G', 'la'].join('\n'))
+  const { score } = scoreFromRiff(song, { section: 0, line: 0 }, 'riff')
+  return score.measures.flatMap((_, measure) =>
+    eventsAt(score, measure).flatMap(({ notes }) =>
+      notes
+        .filter(({ tieToNext }) => !tieToNext)
+        .map(({ string, fret }) => `${string}/${fret}`),
+    ),
+  )
+}
+
+test('a riff on a few strings is a score of those by their names, and one that names none is refused', () => {
+  assert.deepEqual(
+    riffNotes('Am', 'B|--1-----|', 'G|-----2--|', '', 'G|--0--4--|'),
+    ['2/1', '3/2', '3/0', '3/4'],
+  )
+  assert.deepEqual(riffNotes('E|--0--3--|'), ['6/0', '6/3'])
+  assert.deepEqual(riffNotes('e|--0--3--|'), ['1/0', '1/3'])
+  assert.throws(
+    () => riffNotes('|--0--3--|', '|--1--1--|'),
+    new SongError(
+      'This riff has too few strings, and no names that say which.',
+    ),
+  )
+})
+
 test('the chords over a riff are in the lead sheet, and its tab is told of', () => {
   const song = songOf(
     '[Intro]\nAm    C\ne|--0--3--|\nB|--1--1--|\n[Verse]\nG\nla',
