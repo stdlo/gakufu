@@ -241,8 +241,8 @@ export type Beam = { from: number; to: number }
 
 export type Voice = {
   events: Event[]
-  // The file's beams, kept only in an imported measure that is too long for
-  // its time, where they show which notes are a group. They are none where
+  // The file's beams, kept only in an imported measure that does not add up
+  // to its time, where they show which notes are a group. They are none where
   // the file has beams but not here, and unsaid where it says nothing of
   // beams. How notes are beamed on the page is worked out from their lengths.
   beams?: Beam[]

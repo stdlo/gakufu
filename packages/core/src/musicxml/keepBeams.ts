@@ -1,9 +1,11 @@
-// The beams of a file, kept in the measures that are too long for their time.
-// A page that prints no figure over a group of three or six leaves its beam to
-// say that the notes are one, and with the beam it can be told which they are.
+// The beams of a file, kept in the measures that don't add up to their time. A
+// page that prints no figure over a group of three or six leaves its beam to say
+// that the notes are one, and with the beam it can be told which they are. A
+// measure that is short may be too long once a time signature that was read
+// wrong is put right.
 
-import type { Beam, Staff, TimeSignature } from '../model.ts'
-import { measureTicks, voiceTicks } from '../ticks.ts'
+import type { Beam, Score, Staff } from '../model.ts'
+import { unevenMeasures } from '../ticks.ts'
 import type { RawEvent, RawMeasure, RawPart } from './rawPart.ts'
 
 export function keepBeams(
@@ -17,15 +19,10 @@ export function keepBeams(
     measure.staves.some((events) => events.some(({ beam }) => beam)),
   )
   if (!hasBeams) return
-  let time: TimeSignature = { beats: 4, beatType: 4 }
   part.measures.forEach((measure, index) => {
-    time = measure.meta.time ?? time
-    const whole = measureTicks(time)
-    const written = staves.map((staff) => staff.measures[index]?.voices ?? [])
-    if (written.flat().every((voice) => voiceTicks(voice) <= whole)) return
     const beams = beamsOf(measure)
-    written.forEach((voices, staff) => {
-      voices.forEach((voice, at) => {
+    staves.forEach((held, staff) => {
+      held.measures[index]?.voices.forEach((voice, at) => {
         const raws = staffVoices[staff]?.[index]?.[at] ?? []
         voice.beams = beams
           .filter(({ notes }) => raws.some((raw) => notes.includes(raw)))
@@ -33,6 +30,18 @@ export function keepBeams(
       })
     })
   })
+}
+
+// Takes the beams from the measures that add up, once it is known which are
+// pickups.
+export function dropSpareBeams(score: Score): void {
+  const uneven = new Set(unevenMeasures(score))
+  for (const staff of score.parts.flatMap(({ staves }) => staves)) {
+    staff.measures.forEach(({ voices }, index) => {
+      if (uneven.has(index)) return
+      for (const voice of voices) delete voice.beams
+    })
+  }
 }
 
 // Each beam of a measure with the notes under it, which can be on two staves.

@@ -23,6 +23,7 @@ import {
   voiceTicks,
 } from '../ticks.ts'
 import { assembleStaves, FILLED_GAPS, type RawPedal } from './assembleStaves.ts'
+import { dropSpareBeams } from './keepBeams.ts'
 import { checkMeasureCount, ScoreLength } from './limits.ts'
 import { setUpPart } from './partSetup.ts'
 import type { PartReader, RawMeasure } from './rawPart.ts'
@@ -119,6 +120,7 @@ export function importScoreElement(
     reporter,
   )
   dropLooseBetweenNotes(score, reporter)
+  dropSpareBeams(score)
   return {
     score: withPedals(
       score,

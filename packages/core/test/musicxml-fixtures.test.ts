@@ -20,6 +20,18 @@ function importFixture(name: string) {
   return importMusicXml(readMxl(file), name)
 }
 
+// An export says nothing of a file's beams, which are kept only where a measure
+// does not add up.
+function withoutBeams(score: Score): Score {
+  const copy = structuredClone(score)
+  for (const staff of copy.parts.flatMap(({ staves }) => staves)) {
+    for (const voice of staff.measures.flatMap(({ voices }) => voices)) {
+      delete voice.beams
+    }
+  }
+  return copy
+}
+
 function eventsAt(score: Score, part: number, staff: number, measure: number) {
   const { voices } = staffMeasureAt(score, { part, staff, measure })
   return voices.map((voice) => voice.events)
@@ -62,7 +74,7 @@ describe('every fixture is the same score after export and import', () => {
     test(name, () => {
       const { score } = importFixture(name)
       const again = importMusicXml(exportMusicXml(score), name)
-      assert.deepEqual(again.score, score)
+      assert.deepEqual(again.score, withoutBeams(score))
       assert.deepEqual(
         again.report.items.map(({ what }) => what),
         SAID_AGAIN[name] ?? [],

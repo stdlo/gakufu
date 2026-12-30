@@ -11,6 +11,7 @@ import {
   importMusicXml,
   readMscz,
   readMxl,
+  type Beam,
 } from '../src/index.ts'
 
 const FIXTURES = new URL('../../../fixtures/musescore/', import.meta.url)
@@ -160,26 +161,31 @@ const KNOWN: Record<string, Difference[]> = {
       musicXml: '1 er Couplet Verse 1',
     }),
   ],
-  // Two measures are longer than their time signature says. The
-  // MusicXML says which of their notes are under a beam, and the MuseScore
-  // file leaves that to the program that draws them.
+  // Measures that are not as long as their time signature says: some written
+  // so, and those that a repeat cuts in two. The MusicXML says which of their
+  // notes are under a beam, and the MuseScore file leaves that to the program
+  // that draws them.
   signs: [
-    change('parts.0.staves.0.measures.3.voices.0.beams', {
-      file: undefined,
-      musicXml: [],
-    }),
-    change('parts.0.staves.0.measures.4.voices.0.beams', {
-      file: undefined,
-      musicXml: [{ from: 0, to: 6720 }],
-    }),
-    change('parts.0.staves.1.measures.3.voices.0.beams', {
-      file: undefined,
-      musicXml: [],
-    }),
-    change('parts.0.staves.1.measures.4.voices.0.beams', {
-      file: undefined,
-      musicXml: [],
-    }),
+    beams([0, 0, 3, 0], []),
+    beams([0, 0, 4, 0], [{ from: 0, to: 6720 }]),
+    beams([0, 1, 3, 0], []),
+    beams([0, 1, 4, 0], []),
+  ],
+  'hensel-bitte': [
+    beams([0, 0, 1, 0], []),
+    beams([0, 0, 18, 0], []),
+    beams([1, 0, 1, 0], []),
+    beams([1, 0, 18, 0], []),
+    beams([1, 1, 1, 0], [{ from: 0, to: 10080 }]),
+    beams([1, 1, 18, 0], [{ from: 0, to: 10080 }]),
+  ],
+  'zumsteeg-sehnsucht': [beams([0, 0, 13, 0], []), beams([1, 0, 13, 0], [])],
+  '11h-TimeSignatures-SenzaMisura': [
+    beams([0, 0, 1, 0], []),
+    beams([0, 0, 2, 0], [{ from: 0, to: 13440 }]),
+    beams([0, 0, 2, 1], [{ from: 0, to: 13440 }]),
+    beams([0, 1, 1, 0], []),
+    beams([0, 1, 2, 0], []),
   ],
   // This dynamic stands between two notes at the end of a measure, where the
   // model has no place for it, and the report says so. MuseScore rounds its
@@ -194,6 +200,18 @@ const KNOWN: Record<string, Difference[]> = {
 
 function change(at: string, values: Omit<Difference, 'at'>): Difference {
   return { at, ...values }
+}
+
+// The beams of a voice that only the MusicXML has, by its part, its staff, its
+// measure, and its place there.
+function beams(
+  [part, staff, measure, voice]: [number, number, number, number],
+  musicXml: Beam[],
+): Difference {
+  const at =
+    `parts.${part}.staves.${staff}.measures.${measure}.` +
+    `voices.${voice}.beams`
+  return change(at, { file: undefined, musicXml })
 }
 
 function lateNotes(measure: number, event: number): string {
