@@ -253,6 +253,7 @@ function newPlan(measures: Measures, line: Line, shape: Shape): SystemPlan {
       end === measures.count,
     ),
     warning,
+    lineWidth(shape),
   )
 }
 

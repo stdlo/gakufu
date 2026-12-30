@@ -41,6 +41,7 @@ import { addGraceFrets, addGraceNotes } from './graceNotes.ts'
 import { widthUnder } from './learnerRows.ts'
 import { lyricRows, type Syllable } from './lyrics.ts'
 import { VERSE_STEP } from './rows.ts'
+import { roomOfWords } from './noteWords.ts'
 import { addShortSlides } from './shortSlides.ts'
 import { SpacedText } from './spacedText.ts'
 import { measuresOf, partOf, tabTuning, type StaffSlot } from './staff.ts'
@@ -66,7 +67,8 @@ import { underNotes, type UnderNote } from './underNotes.ts'
 export type TextRows = {
   // A guitar's tuning and capo.
   setup: number
-  // Words at the notes, over the staff and under it.
+  // The rows of words at the notes that are nearest the staff, over it and
+  // under it.
   wordsAbove: number
   wordsBelow: number
   chordSymbols: number
@@ -119,10 +121,15 @@ export type EngravedStaff = {
   // The frets of each event of each voice, for those the tablature has.
   tabNotes: (TabNote | undefined)[][]
   textVoices: Voice[]
+  // What follows the notes and takes no room of its own, as lines of words do.
+  // A measure is no wider for these.
+  roomlessVoices: Voice[]
   // The syllables drawn under each event of each voice.
   syllables: Syllable[][][]
   // The words and chord symbols of the measure, each with its event.
   texts: EngravedText[]
+  // What keeps the room of the words at each event that has any.
+  words: { voice: number; event: number; note: Note }[]
   under: UnderNote[]
   beams: Beam[]
   // The tremolos between two notes, drawn once their notes are.
@@ -240,23 +247,9 @@ function roomVoice(
   return softVoice(meta, notes)
 }
 
-// Words at a note start at its left edge, upright over the staff and in
-// italics under it, as expression is printed.
-function wordsNote(event: Event, text: string, rows: TextRows): Note {
-  const note = new SpacedText({ ...struct(event), text })
-    .setLine(
-      (event.wordsBelow ? rows.wordsBelow : rows.wordsAbove) + TEXT_LINE_OFFSET,
-    )
-    .setJustification(TextNote.Justification.LEFT)
-  if (event.wordsBelow) {
-    const { family, size, weight } = note.fontInfo
-    note.setFont(family, size, weight, 'italic')
-  }
-  return note
-}
-
-// Adds the text over and under one voice: chord symbols, words, dynamics,
-// and lyrics.
+// Adds the text over and under one voice: chord symbols, dynamics, and lyrics.
+// Words at the notes have only their room here, and are drawn once the notes of
+// their system have their places.
 function addText(
   engraved: EngravedStaff,
   measure: StaffMeasure,
@@ -276,9 +269,15 @@ function addText(
     engraved.texts.push({ voice, event: index, note })
     return note
   })
-  const words = textVoice(meta, events, (event) =>
-    event.words === undefined ? undefined : wordsNote(event, event.words, rows),
-  )
+  let haveWordsRoom = false
+  const words = textVoice(meta, events, ({ words: text, ...event }, index) => {
+    if (text === undefined) return undefined
+    const room = roomOfWords(text, event.wordsBelow ? 'below' : 'above')
+    if (room > 0) haveWordsRoom = true
+    const note = new GhostNote(struct(event)).setWidth(room)
+    engraved.words.push({ voice, event: index, note })
+    return note
+  })
   const dynamics = textVoice(meta, events, (event) =>
     event.dynamic
       ? new TextDynamics({ ...struct(event), text: event.dynamic }).setLine(
@@ -323,7 +322,11 @@ function addText(
       }),
     )
   })
-  for (const text of [chordSymbols, words, dynamics, ...lyrics]) {
+  if (words) {
+    const list = haveWordsRoom ? engraved.textVoices : engraved.roomlessVoices
+    list.push(words)
+  }
+  for (const text of [chordSymbols, dynamics, ...lyrics]) {
     if (text) engraved.textVoices.push(text)
   }
 }
@@ -349,8 +352,10 @@ export function engraveStaff(
     tabVoices: [],
     tabNotes: measure.voices.map(() => []),
     textVoices: [],
+    roomlessVoices: [],
     syllables: measure.voices.map(({ events }) => events.map(() => [])),
     texts: [],
+    words: [],
     under: underNotes(score, slot, index),
     beams: [],
     tremolos: [],

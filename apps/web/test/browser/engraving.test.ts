@@ -3251,10 +3251,10 @@ test('words are over the staff at their note or under it, and a rehearsal mark i
 
 test('the words at two notes in a row stand at least a space apart on a page too narrow for more', async () => {
   const over = setWords(written(WORDED), at(0, 0, 0), 'poco a poco')
-  const score = setWords(over, at(0, 0, 1), 'molto cantabile')
+  const score = setWords(over, at(0, 0, 1), 'cantabile')
   const [system = []] = await draw(score, 300)
   const first = system.find(({ text }) => text === 'poco a poco')
-  const second = system.find(({ text }) => text === 'molto cantabile')
+  const second = system.find(({ text }) => text === 'cantabile')
   assert.ok(first && second)
   // A space is 4 wide at the size of the words.
   const gap = second.box.left - first.box.right
@@ -3278,4 +3278,44 @@ test('words and a rehearsal mark typed on a drawn score are drawn as a fresh dra
     lettered,
     await draw(setMeasureMeta(score, 0, { rehearsal: 'A' })),
   )
+})
+
+test('a line of words at a note runs on over the measures after it without parting the notes, ends on the page, and is set in rows on a phone', async () => {
+  const measures = Array.from({ length: 4 }, () => HALVES)
+  const plain = written([measures])
+  const text = 'Right hand two octaves higher, and very slowly at first'
+  const long = setWords(plain, at(0, 1, 0), text)
+  const isWords = (mark: Mark) => /^[A-Za-z ,]{6,}$/.test(mark.text)
+  const heads = (system: Mark[] = []) =>
+    system.filter(({ text }) => isHead(text)).map(({ x }) => Math.round(x))
+  const [without] = await draw(plain, 700)
+  const [wide = []] = await draw(long, 700)
+  assert.deepEqual(heads(wide), heads(without))
+  assert.deepEqual(
+    wide.filter(isWords).map((mark) => mark.text),
+    [text],
+  )
+  // At the last note it is moved back to end with the staff.
+  const [late = []] = await draw(setWords(plain, at(0, 3, 1), text), 700)
+  const edge = Math.max(...late.map(({ box }) => box.right))
+  const [moved] = late.filter(isWords)
+  assert.ok(moved && moved.box.right <= edge && moved.box.left > 26)
+  const onPhone = (await draw(long, 320)).flat().filter(isWords)
+  assert.equal(onPhone.map((mark) => mark.text).join(' '), text)
+  assert.ok(onPhone.length > 1)
+})
+
+test('a line of words under a staff runs on under the stems of the notes after its own', async () => {
+  const score = written([['C5/w', 'G4+D5/q G4+D5/q G4+D5/q G4+D5/q']])
+  const text = 'Right hand one octave higher than it is written here'
+  const [system = []] = await draw(
+    setWords(score, at(0, 0, 0), text, 'below'),
+    600,
+  )
+  const words = system.find((mark) => mark.text === text)
+  const stems = marksIn(system, 'stem')
+  const lowest = Math.max(...stems.map(({ box }) => box.bottom))
+  assert.ok(words && stems.length === 4)
+  assert.ok(words.box.right > (stems[0]?.box.left ?? Infinity))
+  assert.ok(words.box.top > lowest)
 })
