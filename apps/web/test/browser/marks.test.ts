@@ -256,6 +256,15 @@ test(
       all.map((line) => line.getAttribute('stroke')),
     )
     assert.deepEqual(inks, ['#1b1b1b', '#c2181f'])
+    // Also where a finger that would erase becomes two that pinch.
+    await pencil.press('Eraser')
+    await pencil.rest()
+    await pencil.touch([350, 400], FINGER)
+    await pencil.fingers('touchStart', FINGER, [350, 400], [500, 600])
+    await pencil.liftHand()
+    await page.clock.runFor(7000)
+    assert.equal(await tools(page).count(), 0)
+    assert.equal(await lines(page).count(), 2)
   },
 )
 

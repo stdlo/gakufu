@@ -127,6 +127,13 @@ export function useWriting(props: {
     setErased(new Set())
   }
 
+  // Drops what a finger held where it turns out to be no line.
+  function giveUp() {
+    if (!held.current) return
+    drop()
+    props.onEnd(undefined)
+  }
+
   function stepOf(now: Held): Step | undefined {
     const { sheet, places } = now
     const { number: page } = sheet.page
@@ -184,7 +191,7 @@ export function useWriting(props: {
     const isPen = event.pointerType === 'pen'
     // The pencil came down after the hand that holds it, or a second finger to
     // pinch the page.
-    if (held.current) drop()
+    giveUp()
     if (event.button !== 0 || !(isPen || event.isPrimary)) return props.isByHand
     const sheet = sheetUnder(event)
     if (!isPen && !props.isByHand) {
@@ -227,7 +234,7 @@ export function useWriting(props: {
   function onPointerCancel({ nativeEvent: event }: React.PointerEvent) {
     if (held.current?.pointerId !== event.pointerId) return
     if (held.current.isPen) finish()
-    else drop()
+    else giveUp()
   }
 
   // The listener below outlives the drawing it was made in.
