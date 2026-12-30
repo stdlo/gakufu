@@ -605,6 +605,10 @@ test('the text of a frame before the music goes over it, and that of one after t
   )
   assert.equal(score.textAbove, 'Hold the chord down.')
   assert.equal(score.textBelow, 'In all keys.')
+  // Any number of frames is read in the time their number asks.
+  const start = performance.now()
+  importMuseScore({ mscx: mscx('4.70', '', frame('a').repeat(40_000)) }, 'test')
+  assert.ok(performance.now() - start < 4000)
 })
 
 test('a piano’s note in parentheses, the full-sized note of a chord of small ones, and a number in a circle are read', () => {

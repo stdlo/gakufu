@@ -46,6 +46,12 @@ function sideOf(credit: XmlElement, pageHeight: number): Side {
   return up !== undefined && up < pageHeight / 2 ? 'below' : 'above'
 }
 
+// Whether text is a page number: one number, whatever signs stand round it, and
+// no letter of any script.
+function isPageNumber(words: string): boolean {
+  return words.match(/\p{Nd}+/gu)?.length === 1 && !/\p{L}/u.test(words)
+}
+
 // The text of a file's first page over and under its music. `known` is what of
 // the page the score has already, as its title.
 export function readCredits(
@@ -62,9 +68,9 @@ export function readCredits(
     const kinds = childrenNamed(credit, 'credit-type').map(({ text }) =>
       text.trim(),
     )
-    const isNumber = /^\W*\d*\W*$/.test(words)
-    const isKnown = known.includes(words) || isNumber
-    if (isKnown || kinds.some((kind) => NOT_TEXT.includes(kind))) continue
+    const isKnown = known.includes(words) || isPageNumber(words)
+    if (words === '' || isKnown) continue
+    if (kinds.some((kind) => NOT_TEXT.includes(kind))) continue
     if ((credit.attributes['page'] ?? '1') === '1') {
       texts[sideOf(credit, height)].push(words)
     } else {

@@ -29,23 +29,19 @@ export function writeHeader(score: XmlElement): XmlElement[] {
       .find((tag) => tag.attributes['name'] === name)
       ?.text.trim() ?? ''
   const [staff] = childrenNamed(score, 'Staff')
-  const isAfterMusic = (frame: XmlElement) => {
-    const inOrder = staff?.children ?? []
-    return !inOrder
-      .slice(inOrder.indexOf(frame))
-      .some(({ name }) => name === 'Measure')
-  }
+  const inOrder = staff?.children ?? []
+  const lastMeasure = inOrder.findLastIndex(({ name }) => name === 'Measure')
   // The texts of the frames before the first measure, between lines, and after
   // the last.
-  const texts = (staff?.children ?? [])
-    .filter(({ name }) => FRAMES.includes(name))
-    .flatMap((frame) =>
-      childrenNamed(frame, 'Text').map((text) => ({
-        text,
-        style: childText(text, 'style')?.toLowerCase() ?? '',
-        isUnder: isAfterMusic(frame),
-      })),
-    )
+  const texts = inOrder.flatMap((frame, index) =>
+    FRAMES.includes(frame.name)
+      ? childrenNamed(frame, 'Text').map((text) => ({
+          text,
+          style: childText(text, 'style')?.toLowerCase() ?? '',
+          isUnder: index > lastMeasure,
+        }))
+      : [],
+  )
   // A score whose properties were never filled in says its title and
   // composer only on the page.
   const onPage = (style: string) =>

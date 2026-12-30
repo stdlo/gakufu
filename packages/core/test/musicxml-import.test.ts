@@ -3074,8 +3074,22 @@ test('the text of the first page goes over or under the music as it stands on th
       'dropped 1 from measure 0: Text printed on later pages',
     ),
   )
+  for (const words of [
+    '毎日ゆっくり練習すること。',
+    'Играть медленно',
+    'Ἑλληνικά',
+    '1 2 3 4 5',
+    '* * *',
+  ]) {
+    const { textAbove } = withCredits(credit(words)).score
+    assert.equal(textAbove, words)
+  }
   const long = withCredits(credit('a'.repeat(5001)))
   assert.equal(long.score.textAbove, 'a'.repeat(5000))
+  // A text made to be slow to read takes no longer than its length asks.
+  const start = performance.now()
+  withCredits(credit(`${'-'.repeat(80_000)}a`))
+  assert.ok(performance.now() - start < 2000)
   assert.ok(
     reported(long).includes(
       'changed 1 from measure 0: The text above the music, cut: it was too long',
