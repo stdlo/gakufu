@@ -5,20 +5,20 @@
 // what its owner did in between is never written over.
 
 import { sampleScores, scoreToFile, type Score } from '@gakufu/core'
-import type { KeptScore, Local, Sending } from '@gakufu/place'
+import type { Content, KeptContent, Local, Sending } from '@gakufu/place'
 import {
   deletedNow,
   isInStep,
   isToBeTold,
   markHere,
   markOf,
-  storedNew,
+  storedContent,
   type Entry,
   type Gone,
   type Left,
   type Listed,
   type Noted,
-  type Stored,
+  type StoredContent,
 } from '../stored.ts'
 
 let samples: Map<string, string> | undefined
@@ -79,10 +79,10 @@ export function localGone(noted: Gone): Local {
 
 // The music of a record, where the record is as syncing saw it.
 export function readAsSeen(
-  stored: Stored | undefined,
+  stored: StoredContent | undefined,
   seen: Local,
-): Score | undefined {
-  return stored && markOf(stored) === seen.written ? stored.score : undefined
+): Content | undefined {
+  return stored && markOf(stored) === seen.written ? stored : undefined
 }
 
 // Whether what is here of a score, or that there is nothing, is as syncing
@@ -96,14 +96,14 @@ function isAsSeen(entry: Entry, seen: Local | undefined): boolean {
 export function taken(
   entry: Entry,
   id: string,
-  kept: KeptScore | undefined,
+  kept: KeptContent | undefined,
   rev: number,
   seen: Local | undefined,
 ): Left | undefined {
   if (!isAsSeen(entry, seen)) return undefined
   const { stored, noted } = entry
   const theirs = kept
-    ? { ...storedNew(kept.score), updated: kept.updated }
+    ? { ...storedContent(kept, id), updated: kept.updated }
     : stored && (stored.deleted === undefined ? deletedNow(stored) : stored)
   if (theirs) {
     return { stored: theirs, noted: { id, rev, holds: markOf(theirs) } }
@@ -159,10 +159,10 @@ export function waitingNoted({ noted }: Entry, rev: number): Left | undefined {
 export function added(
   { stored, noted }: Entry,
   id: string,
-  { score, updated }: KeptScore,
+  kept: KeptContent,
   spareId: string,
 ): Left | undefined {
   if (stored) return undefined
   const free = noted?.gone ? spareId : id
-  return { stored: { ...storedNew({ ...score, id: free }), updated } }
+  return { stored: { ...storedContent(kept, free), updated: kept.updated } }
 }

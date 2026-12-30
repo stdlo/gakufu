@@ -342,6 +342,7 @@ export function Library(props: {
           key={listed.id}
           listed={listed}
           hasPlace={atPlace.isUsed}
+          isKept={atPlace.kept.get(listed.id) === markOf(listed)}
           onChanged={listAll}
           onDeleted={() => listDeleted(listed.id)}
         />

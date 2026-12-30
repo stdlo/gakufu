@@ -1,0 +1,91 @@
+// The keys of an open song. They are nobody's while something that has the
+// keyboard is open over it, and only a few are the song's while words are
+// typed.
+
+import { useEffect } from 'react'
+import { isCovered } from '../leaving.ts'
+
+// The keys that turn the page. A pedal sends the arrows or the page keys.
+const TURNS: Record<string, 1 | -1> = {
+  PageDown: 1,
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ' ': 1,
+  PageUp: -1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLSelectElement ||
+    target instanceof HTMLTextAreaElement
+  )
+}
+
+export function useSongKeys(on: {
+  undo: () => void
+  redo: () => void
+  turn: (direction: 1 | -1) => void
+  toggleText: () => void
+  toggleReading: () => void
+  // Leaves the text, or else the reading view.
+  leave: () => void
+  openCommands: () => void
+  openLine: () => void
+  openHelp: () => void
+}): void {
+  // What a key does together with Ctrl, or with Command on a Mac.
+  function withControl({ key, shiftKey }: KeyboardEvent) {
+    switch (key.toLowerCase()) {
+      case 'k':
+        return on.openCommands
+      case 'z':
+        return shiftKey ? on.redo : on.undo
+      default:
+        return undefined
+    }
+  }
+
+  function alone({ key, shiftKey, target }: KeyboardEvent) {
+    const isOnButton =
+      target instanceof Element && target.closest('button, a, summary') !== null
+    const direction = key === ' ' && isOnButton ? undefined : TURNS[key]
+    if (direction) return () => on.turn(direction)
+    switch (key.toLowerCase()) {
+      case 'u':
+        return shiftKey ? on.redo : on.undo
+      case 'e':
+        return on.toggleText
+      case 'r':
+        return on.toggleReading
+      case ':':
+        return on.openLine
+      case 'f1':
+      case '?':
+        return on.openHelp
+      default:
+        return undefined
+    }
+  }
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const { key, target } = event
+      if (event.altKey || isCovered()) return
+      if (key === 'Escape') {
+        on.leave()
+        return
+      }
+      if (isTyping(target)) return
+      const run =
+        event.ctrlKey || event.metaKey ? withControl(event) : alone(event)
+      if (!run) return
+      event.preventDefault()
+      run()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+}

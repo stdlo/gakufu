@@ -34,7 +34,7 @@
   bottom: 0;
 }
 
-.song[data-away] :is(.song-head, .song-foot) {
+.song[data-reading] :is(.song-head, .song-foot) {
   visibility: hidden;
 }
 

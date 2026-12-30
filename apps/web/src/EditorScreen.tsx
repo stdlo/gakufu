@@ -486,7 +486,13 @@ export function EditorScreen(props: {
           </button>
         </div>
       )}
-      {props.linked && <LinkedBar {...props.linked} />}
+      {props.linked && (
+        <LinkedBar
+          {...props.linked}
+          id={id}
+          onKeep={() => ({ score: getEditor().score })}
+        />
+      )}
       {sharedAs && (
         <SharedNote
           shared={sharedAs}

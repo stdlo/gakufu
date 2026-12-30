@@ -1,9 +1,9 @@
-// A score sealed in the browser before it goes to a place, which holds what
-// it cannot read: the Gakufu file, compressed, under AES-GCM with a fresh
-// nonce. What is sealed is bound to the score's id, to the revision it is
-// stored as, and to whether it is the score or the word that it was deleted,
-// so a place cannot hand out one score for another, an earlier revision for
-// the latest, or a deletion nobody made.
+// A score or a song sealed in the browser before it goes to a place, which
+// holds what it cannot read: its Gakufu file, compressed, under AES-GCM with a
+// fresh nonce. What is sealed is bound to the score's id, to the revision it is
+// stored as, and to whether it is the score or the word that it was deleted, so
+// a place cannot hand out one score for another, an earlier revision for the
+// latest, or a deletion nobody made.
 
 import { utf8 } from './bytes.ts'
 

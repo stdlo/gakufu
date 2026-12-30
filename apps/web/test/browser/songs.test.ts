@@ -100,6 +100,11 @@ async function toLibrary(page: Page): Promise<void> {
 const row = (page: Page, title: string) =>
   page.getByRole('link', { name: new RegExp(`^${title}`) })
 
+async function openRow(page: Page, title: string): Promise<void> {
+  await row(page, title).click()
+  await sheet(page).waitFor()
+}
+
 test('a pasted song is in the library as a song and by whom, is found by either, and is copied, deleted, and put back as a score is', async () => {
   const { page, errors } = await openApp()
   await paste(page)
@@ -130,7 +135,7 @@ test('a pasted song is in the library as a song and by whom, is found by either,
     .filter({ hasText: 'Deleted “Paper Kites”.' })
     .getByRole('button', { name: 'Undo' })
     .click()
-  await row(page, 'Paper Kites').click()
+  await openRow(page, 'Paper Kites')
   assert.equal((await chords(page)).length, 14)
   assert.deepEqual(errors, [])
 })
@@ -156,7 +161,7 @@ test('“New score” begins an empty song, with its text open to be typed, and 
   await toLibrary(page)
   await row(page, 'Small Hours').getByText('Song by The Attic').waitFor()
   await page.reload()
-  await row(page, 'Small Hours').click()
+  await openRow(page, 'Small Hours')
   assert.deepEqual(await chords(page), ['Am', 'C'])
   assert.deepEqual(errors, [])
 })

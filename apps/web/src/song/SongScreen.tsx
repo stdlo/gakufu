@@ -1,15 +1,21 @@
 import type { Song, Told } from '@gakufu/song'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react'
+import { saveNow, useUnsaved } from '../autosave.ts'
 import { keepAwake } from '../awake.ts'
 import { CommandList } from '../CommandList.tsx'
 import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
-import { isCovered } from '../leaving.ts'
 import { LineBox } from '../LineBox.tsx'
 import { Options } from '../Options.tsx'
 import { pressedBy, usePointer } from '../pointer.ts'
 import { useScoreDress, useSettings } from '../settings.ts'
-import type { StoredSong } from '../stored.ts'
+import { duplicateSong } from './changeSongs.ts'
 import {
   CHORD_POPOVER,
   ChordPopover,
@@ -20,13 +26,14 @@ import { instrumentFor, shapeOf } from './chordShapes.ts'
 import {
   canUndo,
   changed,
-  opened,
   redone,
   typed,
   undone,
   withTextClosed,
   withTextOpen,
+  type SongEditing,
 } from './editing.ts'
+import type { OpenSong } from './openSong.ts'
 import { readSongLine, TRANSPOSE, type Changed } from './songLine.ts'
 import { SongBar } from './SongBar.tsx'
 import { songCommands } from './songCommands.ts'
@@ -36,27 +43,8 @@ import { SongTools } from './SongTools.tsx'
 import { hush, playChord } from './sounding.ts'
 import { THIS_SONG, ThisSong } from './ThisSong.tsx'
 import { ToldBar } from './ToldBar.tsx'
-import { useSaving } from './useSaving.ts'
 import { turnSheet, useSteadyPlace } from './useSheet.ts'
-
-// The keys that turn the page. A pedal sends the arrows or the page keys.
-const TURNS: Record<string, 1 | -1> = {
-  PageDown: 1,
-  ArrowRight: 1,
-  ArrowDown: 1,
-  ' ': 1,
-  PageUp: -1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-}
-
-function isTyping(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLSelectElement ||
-    target instanceof HTMLTextAreaElement
-  )
-}
+import { useSongKeys } from './useSongKeys.ts'
 
 function showPopover(id: string): void {
   document.getElementById(id)?.showPopover()
@@ -65,20 +53,17 @@ function showPopover(id: string): void {
 // A song, open to be played from: its sheet with what is used most over it, and
 // the bars away once they are not wanted.
 export function SongScreen(props: {
-  stored: StoredSong
+  open: OpenSong
   // What the reading of the sheet it was just made of left out or guessed.
   told: Told[]
   onToldClosed: () => void
 }) {
-  const [editing, setEditing] = useState(() => {
-    const begun = opened(props.stored.song)
-    // A song with no words yet is opened to be typed.
-    return begun.song.sections.length === 0 ? withTextOpen(begun) : begun
-  })
+  const { open } = props
+  const editing = useSyncExternalStore(open.onChange, open.now)
   const { song, text } = editing
   const [held, setHeld] = useState<ChordHeld>()
-  const [isAway, setAway] = useState(false)
-  const [open, setOpen] = useState<'commands' | 'line'>()
+  const [isReading, setReading] = useState(false)
+  const [typing, setTyping] = useState<'commands' | 'line'>()
   // What was last said, until the next thing is done.
   const [notice, setNotice] = useState<string>()
   // What the last change could not take along, until it is closed. The same is
@@ -89,7 +74,7 @@ export function SongScreen(props: {
   const { songSize, songShapes } = useSettings()
   const dress = useScoreDress()
   const isByTouch = usePointer() === 'touch'
-  const { isUnsaved, saveAgain } = useSaving(song)
+  const isUnsaved = useUnsaved()
   useSteadyPlace(sheet)
 
   useEffect(() => {
@@ -98,33 +83,35 @@ export function SongScreen(props: {
   useEffect(() => keepAwake(), [])
   useEffect(() => hush, [])
 
+  function edit(how: (editing: SongEditing) => SongEditing): boolean {
+    const refusal = open.change(how)
+    setNotice(refusal)
+    return refusal === undefined
+  }
+
   function change(how: (song: Song) => Changed) {
-    setNotice(undefined)
     // What it leaves is said of the song as it is before the change.
     const { told } = how(song)
+    if (!edit((now) => changed(now, (song) => how(song).song))) return
     const fresh = told.filter(({ what }) => !saidOnce.includes(what))
-    if (fresh.length > 0) {
-      setSaidOnce([...saidOnce, ...fresh.map(({ what }) => what)])
-      setLeft(fresh)
-    }
-    setEditing((now) => changed(now, (song) => how(song).song))
+    if (fresh.length === 0) return
+    setSaidOnce([...saidOnce, ...fresh.map(({ what }) => what)])
+    setLeft(fresh)
   }
 
   function undo() {
-    if (!canUndo(editing)) return setNotice('Nothing to undo.')
-    setNotice(undefined)
-    setEditing(undone(editing))
+    if (canUndo(editing)) edit(undone)
+    else setNotice('Nothing to undo.')
   }
 
   function redo() {
-    if (editing.future.length === 0) return setNotice('Nothing to redo.')
-    setNotice(undefined)
-    setEditing(redone(editing))
+    if (editing.future.length > 0) edit(redone)
+    else setNotice('Nothing to redo.')
   }
 
   function toggleText() {
-    setAway(false)
-    setEditing((now) => (now.text ? withTextClosed(now) : withTextOpen(now)))
+    setReading(false)
+    edit(text ? withTextClosed : withTextOpen)
   }
 
   function play(name: string) {
@@ -141,57 +128,50 @@ export function SongScreen(props: {
     if (name !== undefined) play(name)
   }
 
-  const commands = songCommands({
-    song,
-    songSize,
-    change,
+  function turn(direction: 1 | -1) {
+    if (sheet.current) turnSheet(sheet.current, direction)
+  }
+
+  async function duplicate() {
+    try {
+      const id = await duplicateSong(song)
+      location.hash = `#/score/${encodeURIComponent(id)}`
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const toggleReading = () => setReading((reading) => !reading)
+  const on = {
     undo,
     redo,
     toggleText,
+    openLine() {
+      // The line stands with the bars.
+      setReading(false)
+      setTyping('line')
+    },
+    openHelp: () => showPopover('help'),
+  }
+  const commands = songCommands({
+    ...on,
+    song,
+    songSize,
+    change,
     refuse: setNotice,
-    read: () => setAway((away) => !away),
-    typeLine: () => setOpen('line'),
+    read: toggleReading,
     showSong: () => showPopover(THIS_SONG),
     showOptions: () => showPopover('options'),
-    showHelp: () => showPopover('help'),
   })
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      const { key, target } = event
-      if (event.altKey || isCovered()) return
-      if (key === 'Escape') {
-        if (text) setEditing(withTextClosed)
-        else setAway(false)
-        return
-      }
-      if (isTyping(target)) return
-      const letter = key.toLowerCase()
-      if (event.ctrlKey || event.metaKey) {
-        if (letter === 'k') setOpen('commands')
-        else if (letter === 'z' && event.shiftKey) redo()
-        else if (letter === 'z') undo()
-        else return
-        event.preventDefault()
-        return
-      }
-      const isOnButton =
-        target instanceof Element &&
-        target.closest('button, a, summary') !== null
-      const direction = key === ' ' && isOnButton ? undefined : TURNS[key]
-      if (direction && sheet.current) turnSheet(sheet.current, direction)
-      else if (letter === 'u') {
-        if (event.shiftKey) redo()
-        else undo()
-      } else if (letter === 'e') toggleText()
-      else if (letter === 'r') setAway((away) => !away)
-      else if (key === ':') setOpen('line')
-      else if (key === 'F1' || key === '?') showPopover('help')
-      else return
-      event.preventDefault()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+  useSongKeys({
+    ...on,
+    turn,
+    toggleReading,
+    leave() {
+      if (text) edit(withTextClosed)
+      else setReading(false)
+    },
+    openCommands: () => setTyping('commands'),
   })
 
   // A tap on the sheet takes the bars away, and another brings them back. The
@@ -202,7 +182,7 @@ export function SongScreen(props: {
       target.closest('button, a, summary, form, .bar, .report') !== null
     if (isOnControl || getSelection()?.isCollapsed === false) return
     setNotice(undefined)
-    setAway((away) => !away && pressedBy() === 'touch')
+    setReading((reading) => !reading && pressedBy() === 'touch')
   }
 
   const size: CSSProperties & Record<'--size', string> = { '--size': songSize }
@@ -217,11 +197,11 @@ export function SongScreen(props: {
   )
   return (
     <div className="editor" data-help="song">
-      <div className="song-work" data-text={text ? '' : undefined}>
+      <div className="song-work">
         <div
           className="song"
           ref={sheet}
-          data-away={isAway || undefined}
+          data-reading={isReading || undefined}
           style={size}
           onClick={onTap}
         >
@@ -235,7 +215,7 @@ export function SongScreen(props: {
               onUndo={undo}
               onRedo={redo}
               onText={toggleText}
-              onRead={() => setAway(true)}
+              onRead={() => setReading(true)}
             />
             {!isByTouch && tools}
           </div>
@@ -254,7 +234,9 @@ export function SongScreen(props: {
                 <p className="problem" role="alert">
                   Not saved: the browser refused to store it.
                 </p>
-                <button onClick={saveAgain}>Try again</button>
+                <button onClick={() => void saveNow().catch(() => undefined)}>
+                  Try again
+                </button>
               </div>
             )}
             {props.told.length > 0 && (
@@ -276,14 +258,14 @@ export function SongScreen(props: {
                 {notice}
               </p>
             )}
-            {open === 'line' && (
+            {typing === 'line' && (
               <LineBox
                 read={(line) => {
                   const { says, change: made } = readSongLine(line, song)
                   return { says, run: made && (() => change(made)) }
                 }}
                 onRefused={setNotice}
-                onClose={() => setOpen(undefined)}
+                onClose={() => setTyping(undefined)}
               />
             )}
             {isByTouch && tools}
@@ -299,18 +281,18 @@ export function SongScreen(props: {
                 ? `Chords here are as held over capo ${song.capo}.`
                 : undefined
             }
-            onType={(words) => setEditing((now) => typed(now, words))}
+            onType={(words) => edit((now) => typed(now, words))}
             onClose={toggleText}
           />
         )}
       </div>
-      {open === 'commands' && (
+      {typing === 'commands' && (
         <CommandList
           name="Commands"
           search="Search commands"
           rows={commands.map((command) => ({ command, keys: command.keys }))}
           onRun={(command, answer) => command.run(answer)}
-          onClose={() => setOpen(undefined)}
+          onClose={() => setTyping(undefined)}
         />
       )}
       <ChordPopover
@@ -323,8 +305,11 @@ export function SongScreen(props: {
       />
       <ThisSong
         song={song}
+        notice={notice}
         onChange={change}
-        onCommands={() => setOpen('commands')}
+        onDuplicate={() => void duplicate()}
+        onNotice={setNotice}
+        onCommands={() => setTyping('commands')}
       />
       <Help Entries={HelpEntries} />
       <Options standsUnder={THIS_SONG} />

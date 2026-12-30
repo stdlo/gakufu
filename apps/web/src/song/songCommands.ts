@@ -24,10 +24,10 @@ export function songCommands(on: {
   // Says why nothing was done.
   refuse: (why: string) => void
   read: () => void
-  typeLine: () => void
+  openLine: () => void
   showSong: () => void
   showOptions: () => void
-  showHelp: () => void
+  openHelp: () => void
 }): SongCommand[] {
   const { song } = on
   const move = (semitones: number): SongCommand => ({
@@ -89,7 +89,7 @@ export function songCommands(on: {
       title: 'Type a command',
       words: 'line',
       keys: [':'],
-      run: on.typeLine,
+      run: on.openLine,
     },
     {
       title: 'This song',
@@ -98,6 +98,6 @@ export function songCommands(on: {
       run: on.showSong,
     },
     { title: 'Options', words: 'look dark', keys: [], run: on.showOptions },
-    { title: 'Help', keys: ['?', 'F1'], run: on.showHelp },
+    { title: 'Help', keys: ['?', 'F1'], run: on.openHelp },
   ]
 }

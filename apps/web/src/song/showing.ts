@@ -9,4 +9,5 @@ export {
   saveSong,
   songOfWords,
 } from './changeSongs.ts'
+export { openStoredSong, type OpenSong } from './openSong.ts'
 export { SongScreen } from './SongScreen.tsx'

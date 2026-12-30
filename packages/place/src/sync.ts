@@ -1,8 +1,9 @@
-// Bringing a browser's library and a place's into step, by whole score. A
-// write names the revision it replaces, so of two devices that changed one
-// score while apart only the first is taken. The second then keeps both:
-// its own stays the score, and the other device's becomes a second score
-// beside it. Nothing is merged, and nothing is lost.
+// Bringing a browser's library and a place's into step, by whole score. What is
+// said here of a score goes for a song as well. A write names the revision it
+// replaces, so of two devices that changed one score while apart only the first
+// is taken. The second then keeps both: its own stays the score, and the other
+// device's becomes a second score beside it. Nothing is merged, and nothing is
+// lost.
 //
 // A place is not trusted: what it hands out must open with the person's own
 // key as the score, the revision, and the kind it is said to be, and a
@@ -10,13 +11,6 @@
 // score the place answers wrongly for is left as it is, and the others
 // are synced all the same.
 
-import {
-  NewerFileError,
-  ScoreFileError,
-  scoreFromFile,
-  scoreToFile,
-  type Score,
-} from '@gakufu/core'
 import { sha256, toBase64Url, utf8 } from './bytes.ts'
 import {
   MovedOn,
@@ -25,6 +19,15 @@ import {
   type Held,
   type Place,
 } from './client.ts'
+import {
+  fromAnotherDevice,
+  keptOf,
+  NewerContent,
+  sealedText,
+  written,
+  type Content,
+  type KeptContent,
+} from './content.ts'
 import { MOST_CHANGES, type Changes } from './contract.ts'
 import { seal, SealError, unseal } from './sealing.ts'
 
@@ -52,10 +55,6 @@ export type Local = {
   sending: Sending | undefined
 }
 
-// A score as a place keeps it: the score, and when its owner last changed
-// it.
-export type KeptScore = { score: Score; updated: number }
-
 // The browser's library, as syncing reads and writes it. Each write is made
 // only where the score is still as `seen` had it, and resolves with whether
 // it was: an edit made in between is never written over.
@@ -63,14 +62,14 @@ export type LocalLibrary = {
   list(): Promise<Local[]>
   // The music of a score, or none where the score has been written since it
   // was as `seen` has it, or is deleted.
-  read(seen: Local): Promise<Score | undefined>
+  read(seen: Local): Promise<Content | undefined>
   // Stores what the place has as revision `rev`: a score, or none for one
   // that was deleted, where `seen` is the score it replaces, if there is
   // one. A score that is open in an editor, which saves over what is
   // stored, is left where the editor can't show the change now.
   take(
     id: string,
-    kept: KeptScore | undefined,
+    kept: KeptContent | undefined,
     rev: number,
     seen: Local | undefined,
   ): Promise<boolean>
@@ -85,7 +84,7 @@ export type LocalLibrary = {
   // not be taken yet.
   noteWaiting(id: string, rev: number): Promise<void>
   // Adds a score that is to be sent as a new one, unless its id is there.
-  add(id: string, kept: KeptScore): Promise<void>
+  add(id: string, kept: KeptContent): Promise<void>
   // Unties every score from the place's revisions, so that each is met
   // anew.
   forget(): Promise<void>
@@ -149,17 +148,6 @@ export type Synced = {
 
 const REFUSALS: Record<number, Refusal> = { 413: 'tooLarge', 507: 'full' }
 
-// The title of a score that another device changed while this one did.
-function copyTitle(title: string): string {
-  return `${title} (from another device)`
-}
-
-// A score as its file, with nothing left of how it was built, so that two
-// of the same music are the same text.
-function written(score: Score): string {
-  return scoreToFile(scoreFromFile(scoreToFile(score), score.id))
-}
-
 async function hashOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return toBase64Url(await sha256(bytes))
 }
@@ -167,24 +155,9 @@ async function hashOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 // The id of the second score that another device's version of a score
 // becomes: the same for the same version, so that making it twice makes
 // one, and another for any other, at whichever place it was met.
-async function copyId(id: string, theirs: Score): Promise<string> {
-  const hash = await hashOf(utf8(`${id}\n${written(theirs)}`))
+async function copyId(id: string, theirs: Content): Promise<string> {
+  const hash = await hashOf(utf8(`${id}\n${written(theirs, id)}`))
   return hash.slice(0, 24)
-}
-
-// What is sealed of a score: when it was last changed, on a line of its
-// own, and then its file.
-function sealedText({ score, updated }: KeptScore): string {
-  return `${updated}\n${scoreToFile(score)}`
-}
-
-function keptOf(text: string, id: string): KeptScore {
-  const lineEnd = text.indexOf('\n')
-  const updated = Number(text.slice(0, Math.max(lineEnd, 0)))
-  if (lineEnd < 1 || !Number.isSafeInteger(updated)) {
-    throw new PlaceLies('What was sealed is not a score')
-  }
-  return { updated, score: scoreFromFile(text.slice(lineEnd + 1), id) }
 }
 
 // Brings the two into step. With `isAsking` it takes what the place has and
@@ -205,7 +178,7 @@ export async function sync(
   async function opened(
     id: string,
     held: Held,
-  ): Promise<KeptScore | undefined> {
+  ): Promise<KeptContent | undefined> {
     const kind = held.isDeleted ? 'deleted' : 'score'
     try {
       const text = await unseal(sealing, { id, rev: held.rev, kind }, held.body)
@@ -282,14 +255,10 @@ export async function sync(
     // Written here since, the score is met as it is then.
     const ours = await library.read(local)
     if (!ours) return false
-    if (written(theirs.score) === written(ours)) {
+    if (written(theirs, id) === written(ours, id)) {
       return library.standOn(local, held.rev, true)
     }
-    const { score } = theirs
-    await library.add(await copyId(id, score), {
-      ...theirs,
-      score: { ...score, title: copyTitle(score.title) },
-    })
+    await library.add(await copyId(id, theirs), fromAnotherDevice(theirs))
     found.copies += 1
     return library.standOn(local, held.rev, false)
   }
@@ -304,10 +273,9 @@ export async function sync(
     try {
       return await part()
     } catch (error) {
-      if (error instanceof NewerFileError) newer.add(id)
-      else if (error instanceof PlaceLies || error instanceof ScoreFileError) {
-        wrong.add(id)
-      } else throw error
+      if (error instanceof NewerContent) newer.add(id)
+      else if (error instanceof PlaceLies) wrong.add(id)
+      else throw error
       return false
     }
   }
@@ -318,14 +286,14 @@ export async function sync(
     if (local.sending) return meet(local.id, local)
     const { id, updated } = local
     const rev = (local.rev ?? 0) + 1
-    const score = local.isDeleted ? undefined : await library.read(local)
+    const content = local.isDeleted ? undefined : await library.read(local)
     // Written here since, the score is sent as it is then.
-    if (!score && !local.isDeleted) return false
-    const body = score
+    if (!content && !local.isDeleted) return false
+    const body = content
       ? await seal(
           sealing,
           { id, rev, kind: 'score' },
-          sealedText({ score, updated }),
+          sealedText({ ...content, updated }),
         )
       : await seal(sealing, { id, rev, kind: 'deleted' }, '')
     const sending = { rev, hash: await hashOf(body), written: local.written }

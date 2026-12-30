@@ -34,7 +34,7 @@ export async function openLink(fragment: string): Promise<Linked> {
   const { scoreFromLink } = links ?? (await fetchLinks())
   const score = scoreFromLink(fragment)
   // A library that can't be read keeps nobody from seeing the score.
-  const alreadyThere = await findLike(score).catch(() => undefined)
+  const alreadyThere = await findLike({ score }).catch(() => undefined)
   return { score, alreadyThere }
 }
 

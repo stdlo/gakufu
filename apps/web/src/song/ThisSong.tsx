@@ -8,11 +8,9 @@ import {
   type StrumPattern,
 } from '@gakufu/song'
 import { useState } from 'react'
-import { ON_THIS_DEVICE } from '../book/inWords.ts'
-import { useAtPlace } from '../Place.tsx'
+import { OpenKeptMark } from '../OpenKeptMark.tsx'
 import { Opener, Popover } from '../Popover.tsx'
 import { usePointer } from '../pointer.ts'
-import { duplicateSong, saveSong } from './changeSongs.ts'
 import { commonStrums } from './commonStrums.ts'
 import { TEMPO, type Changed } from './songLine.ts'
 import { StrumArrows } from './StrumArrows.tsx'
@@ -200,25 +198,17 @@ function StrumPatterns({ song, onChange }: { song: Song; onChange: Change }) {
 // it for a score.
 export function ThisSong(props: {
   song: Song
+  // What was last said, which its foot would say behind this.
+  notice: string | undefined
   onChange: Change
+  onDuplicate: () => void
+  // Says why nothing was done, or with nothing that this is over.
+  onNotice: (notice: string | undefined) => void
   onCommands: () => void
 }) {
-  const { song, onChange } = props
-  const [problem, setProblem] = useState<string>()
-  const atPlace = useAtPlace()
+  const { song, notice, onChange, onNotice } = props
+  const [isOpen, setOpen] = useState(false)
   const isByTouch = usePointer() === 'touch'
-
-  // The copy is of the song as it is now, which may not be stored yet.
-  async function duplicate() {
-    setProblem(undefined)
-    try {
-      await saveSong(song)
-      const id = await duplicateSong(song.id)
-      location.hash = `#/score/${encodeURIComponent(id)}`
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
-    }
-  }
 
   return (
     <Popover
@@ -226,28 +216,42 @@ export function ThisSong(props: {
       title="This song"
       about="song"
       refusal={
-        problem && (
+        isOpen &&
+        notice && (
           <div className="refusal">
-            <p className="problem" role="alert">
-              {problem}
+            <p className="notice" role="status">
+              {notice}
             </p>
           </div>
         )
       }
-      onClose={() => setProblem(undefined)}
+      // What was said before it opened is not about what is done here.
+      onOpen={() => {
+        onNotice(undefined)
+        setOpen(true)
+      }}
+      onClose={() => {
+        onNotice(undefined)
+        setOpen(false)
+      }}
     >
-      {atPlace.isUsed && <p className="detail">{ON_THIS_DEVICE}</p>}
+      <p className="detail">
+        <span className="typed">
+          {[song.title, song.artist].filter(Boolean).join(' · ')}
+        </span>
+        <OpenKeptMark id={song.id} />
+      </p>
       <Names song={song} onChange={onChange} />
       <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
       <Tempo
         key={`tempo ${song.tempo}`}
         song={song}
         onChange={onChange}
-        onRefused={setProblem}
+        onRefused={onNotice}
       />
       <StrumPatterns song={song} onChange={onChange} />
       <div className="actions">
-        <button className="tool" onClick={() => void duplicate()}>
+        <button className="tool" onClick={props.onDuplicate}>
           Duplicate
         </button>
         <Opener popover="options" className="tool">

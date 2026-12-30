@@ -16,7 +16,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Delete for good”, beside Undo, takes a deleted score and its pages out of this browser at once.',
   ],
   place: [
-    'Syncing puts your scores on all your devices, and brings them back to a browser that was cleared.',
+    'Syncing puts your scores and songs on all your devices, and brings them back to a browser that was cleared.',
     'Options, “Turn on syncing”, asks a new person for an invite code. Whoever runs the server gives it, for one person.',
     'Then it shows 24 words. Write them down: without them, nobody can bring your scores back.',
     'On your other devices choose “Type the words”. They need no code.',
@@ -24,7 +24,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A ✓ marks a score that is synced. A sample is synced once you change it.',
     'A score changed on two devices while apart is kept as two. Delete the one you don’t want.',
     'A change from another device shows in the open score once you pause. Undo starts again from there.',
-    'Scanned pages, books kept as pages, songs, lists, and soundfonts stay on the device they came to.',
+    'Scanned pages, books kept as pages, lists, and soundfonts stay on the device they came to.',
     '“Stop syncing” keeps the scores here and on the server. Lost your words? Stop, then start with a new code.',
   ],
   files: [
@@ -135,7 +135,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Edit”, or E, opens the words, chords, and riffs as one text. The song follows as you type.',
     'A section’s name goes in brackets on a line of its own, as [Chorus], and a remark after #.',
     'A tap on the sheet takes the bars away, and another brings them back. With keys it is R.',
-    'Songs stay on the device they were made on, and out of the lists.',
+    'Songs stay out of the lists.',
   ],
   playIn: [
     'A MIDI instrument needs Web MIDI: Chrome, Edge, or Firefox on a computer. Safari has none.',

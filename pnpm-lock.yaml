@@ -285,6 +285,9 @@ importers:
       '@gakufu/core':
         specifier: workspace:*
         version: link:../core
+      '@gakufu/song':
+        specifier: workspace:*
+        version: link:../song
 
   packages/playback:
     dependencies:

@@ -19,7 +19,7 @@ import type { ReadIn } from './ListBar.tsx'
 import { ListPage } from './ListPage.tsx'
 import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
 import { Opening } from './Opening.tsx'
-import { askFirst, holdOpen } from './place.ts'
+import { askFirst, holdOpen, type Held } from './place.ts'
 import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
 import type { StoredPiece, StoredSong } from './stored.ts'
@@ -67,7 +67,8 @@ type OpenPages = {
 // A song sheet, open in the screen that shows it.
 type OpenSong = {
   address: string
-  stored: StoredSong
+  id: string
+  open: ReturnType<Songs['openStoredSong']>
   Screen: Songs['SongScreen']
 }
 
@@ -193,9 +194,16 @@ export function App() {
         setOpenPages({ ...open, Screen: PagesScreen })
       })
 
-    const showSong = (from: string, stored: StoredSong) =>
-      showWith(from, stored.title, loadSongs, ({ SongScreen }) => {
-        setOpenSong({ address: from, stored, Screen: SongScreen })
+    const showSong = (from: string, stored: StoredSong, held: Held) =>
+      showWith(from, stored.title, loadSongs, (songs) => {
+        setOpenSong({
+          address: from,
+          id: stored.id,
+          open: songs.openStoredSong(stored, held, closing.signal, (saved) => {
+            lastSave = saved
+          }),
+          Screen: songs.SongScreen,
+        })
       })
 
     // A score read in a list opens for reading, and one alone for viewing.
@@ -222,7 +230,7 @@ export function App() {
       if (!stored) {
         if (closing.signal.aborted) return
         if (piece) await showPages(from, piece, list)
-        else if (song) await showSong(from, song)
+        else if (song) await showSong(from, song, held)
         else location.hash = '#/'
         return
       }
@@ -339,12 +347,12 @@ export function App() {
     )
   }
   if (openSong?.address === address) {
-    const { Screen, stored } = openSong
+    const { Screen, id, open } = openSong
     return (
       <Screen
         key={address}
-        stored={stored}
-        told={readAs?.id === stored.id ? readAs.told : []}
+        open={open}
+        told={readAs?.id === id ? readAs.told : []}
         onToldClosed={() => setReadAs(undefined)}
       />
     )

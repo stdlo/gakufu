@@ -4,8 +4,10 @@ import { Menu, type MenuItem } from './Menu.tsx'
 
 export type RowProps = {
   listed: Listed
-  // Whether a place keeps the library's other scores.
+  // How it stands with a place: whether one is used, and whether that has it as
+  // it is here.
   hasPlace: boolean
+  isKept: boolean
   onChanged: () => Promise<void>
   onDeleted: () => Promise<void>
 }
