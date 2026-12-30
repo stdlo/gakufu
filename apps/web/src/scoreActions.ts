@@ -13,7 +13,7 @@ export type ScoreAction = {
 } & (
   | { does: 'shareLink' }
   // How it makes a file of a score, open or not.
-  | { does: 'save'; save: (score: Score) => void }
+  | { does: 'save'; save: (score: Score) => void | Promise<void> }
   | { does: 'print' }
   | { does: 'changeTo'; instrument: Instrument }
   | { does: 'takePart' }

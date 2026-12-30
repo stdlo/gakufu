@@ -16,6 +16,7 @@ import {
 } from '../model.ts'
 import { clefsIn, endClef } from '../clefs.ts'
 import { legatoSlurs } from '../legato.ts'
+import { partSound } from '../partSound.ts'
 import { tabPositions } from '../neck.ts'
 import { readTempoWords } from '../tempoWords.ts'
 import {
@@ -59,7 +60,7 @@ function partId(index: number): string {
 // baroque or the German way is left out: MusicXML has no place for it, and
 // an import takes a recorder for a baroque one.
 function describePart(part: Part, index: number): XmlElement {
-  const { name, sound, program } = instrumentOf(part)
+  const { name, sound, program } = partSound(part)
   const instrument = { id: `${partId(index)}-I1` }
   return element('score-part', { id: partId(index) }, [
     element('part-name', {}, name),
@@ -71,32 +72,6 @@ function describePart(part: Part, index: number): XmlElement {
       element('midi-program', {}, program),
     ]),
   ])
-}
-
-// The name, MusicXML sound, and General MIDI program (counted from 1) of
-// a part's instrument.
-export function instrumentOf(part: Part): {
-  name: string
-  sound: string
-  program: number
-} {
-  if (part.instrument === 'piano') {
-    return { name: 'Piano', sound: 'keyboard.piano', program: 1 }
-  }
-  if (part.instrument === 'guitar') {
-    return { name: 'Guitar', sound: 'pluck.guitar', program: 25 }
-  }
-  return part.recorder?.size === 'alto'
-    ? {
-        name: 'Alto Recorder',
-        sound: 'wind.flutes.recorder.alto',
-        program: 75,
-      }
-    : {
-        name: 'Soprano Recorder',
-        sound: 'wind.flutes.recorder.soprano',
-        program: 75,
-      }
 }
 
 function writePart(score: Score, part: Part, index: number): XmlElement {

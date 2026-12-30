@@ -6,7 +6,7 @@
 // along with it. MusicXML is the export that keeps the page as it reads.
 
 import type { MeasureMeta, Part, Score } from '../model.ts'
-import { instrumentOf } from '../musicxml/export.ts'
+import { partSound } from '../partSound.ts'
 import { DEFAULT_VELOCITY } from '../loudness.ts'
 import {
   performScore,
@@ -181,7 +181,7 @@ function partTrack(
   pedals: MidiPedal[],
   end: number,
 ): number[] {
-  const { name, program } = instrumentOf(part)
+  const { name, program } = partSound(part)
   // Each part has a channel to itself as far as there are enough, and none
   // has the drums'.
   const own = index % (CHANNELS - 1)

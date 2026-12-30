@@ -117,6 +117,17 @@ export function loadSoundfonts(): Promise<typeof import('./soundfonts.ts')> {
   )
 }
 
+// What writes a score as MusicXML. Most visits export none.
+export async function loadMusicXmlWriter(): Promise<
+  typeof import('@gakufu/core/musicxmlExport').exportMusicXml
+> {
+  const { exportMusicXml } = await fetched(
+    () => import('@gakufu/core/musicxmlExport'),
+    'Exporting didn’t load. Check the network, then try again.',
+  )
+  return exportMusicXml
+}
+
 // What makes a link that holds a score, and reads one. Most visits do
 // neither.
 export function loadLinks(): Promise<typeof import('@gakufu/core/link')> {
