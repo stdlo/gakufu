@@ -1070,7 +1070,7 @@ test('the question whether to delete all the deleted scores for good closes when
 
   for (const title of ['Aria', 'Ode to Joy']) await deleteScore(desk, title)
   const all = desk.getByRole('listitem').filter({ hasText: /^All \d deleted/ })
-  await all.getByText('All 2 deleted scores').waitFor()
+  await all.getByText('All 2 deleted').waitFor()
   await all.getByRole('button', { name: 'Delete for good' }).click()
   const sure = all.getByRole('button', { name: 'Yes, delete all' })
   await sure.waitFor()
@@ -1079,7 +1079,7 @@ test('the question whether to delete all the deleted scores for good closes when
   await until(async () => (await stored(phone, 'Bourrée')).rev === rev + 1)
 
   await askNow(desk)
-  await all.getByText('All 3 deleted scores').waitFor()
+  await all.getByText('All 3 deleted').waitFor()
   assert.equal(await sure.count(), 0)
   assert.equal(await desk.getByText(/^Deleted “/).count(), 3)
 })
