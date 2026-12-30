@@ -163,10 +163,10 @@ function bringScoresUp(upgrade: IDBTransaction): void {
 // version 7 the scores with grace notes and the other marks that came with
 // them, version 8 what syncing with a place has noted of each, version 9 the
 // soundfonts, version 10 the scores with notes in parentheses, version 11 the
-// books and the scores that are pages of them, and version 12 what is written
+// books and the scores that are pages of them, and version 13 what is written
 // on those pages. A new version of the score needs one of the library too,
 // since its scores are brought up to it only here.
-const VERSION = 12
+const VERSION = 13
 
 // Brings a library of any earlier version to this one and loses nothing of
 // it: the pages and the reports stay as they are stored.
