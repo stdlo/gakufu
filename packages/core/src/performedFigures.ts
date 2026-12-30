@@ -213,8 +213,14 @@ export function figured(
       pair.first.event.tremoloToNext,
     )
     const each = (pair.second.end - pair.first.start) / count
-    const from = pair.first.start + (played === pair.first ? 0 : each)
-    return struckAgain(note, from, each, count / 2, 2)
+    const isFirst = played === pair.first
+    const from = pair.first.start + (isFirst ? 0 : each)
+    const strikes = struckAgain(note, from, each, count / 2, 2)
+    // A second note that is tied on sounds on from the last time it is
+    // struck.
+    const last = strikes.at(-1)
+    if (last && !isFirst) last.length = note.start + note.length - last.start
+    return strikes
   }
   const struck = event.arpeggio ? spread(note, place, played, figuring) : note
   if (event.tremolo) {

@@ -1362,6 +1362,24 @@ test('a tremolo between two notes plays the two in turn through the time of both
   ])
 })
 
+test('a tremolo between two notes whose second is tied on ends on it, held through the tie', () => {
+  const score = melody(2, [
+    { ...note('C', 'half'), tremoloToNext: 1 },
+    note('E', 'half', true),
+    note('E', 'whole'),
+  ])
+  assert.deepEqual(heard(performScore(score)), [
+    [60, 0, 0.25],
+    [64, 0.25, 0.25],
+    [60, 0.5, 0.25],
+    [64, 0.75, 0.25],
+    [60, 1, 0.25],
+    [64, 1.25, 0.25],
+    [60, 1.5, 0.25],
+    [64, 1.75, 2.25],
+  ])
+})
+
 test('a glissando holds its note for two thirds of its length, then plays each half step on the way to the next note, up or down', () => {
   const score = melody(1, [
     { ...note('C', 'quarter'), glissando: 'straight' },
