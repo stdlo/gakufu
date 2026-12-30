@@ -54,17 +54,12 @@ export function launch(
       // Playwright's own is else a smaller one with no window, which can't
       // keep the screen on.
       ...(executablePath ? { executablePath } : { channel: 'chromium' }),
-      args: [
-        // Letters are as wide as their font says, whatever the system would
-        // round them to.
-        '--font-render-hinting=none',
-        ...(hasMicrophone
-          ? [
-              '--use-fake-device-for-media-stream',
-              '--use-fake-ui-for-media-stream',
-            ]
-          : []),
-      ],
+      args: hasMicrophone
+        ? [
+            '--use-fake-device-for-media-stream',
+            '--use-fake-ui-for-media-stream',
+          ]
+        : [],
     })
   }
   if (engine === 'firefox') {
