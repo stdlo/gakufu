@@ -69,6 +69,66 @@ test('a slash with no chord named yet, under “N.C.”, or under a name that is
   assert.deepEqual(played(score), [[], [], [], []])
 })
 
+// When each chord is struck and for how long, in seconds, by its lowest note.
+function struck(score: Score, midi: number): number[][] {
+  return performScore(withSlashChords(score))
+    .notes.filter((note) => note.midi === midi)
+    .map(({ start, length }) => [start, length])
+}
+
+test('slashes on both staves of a piano, or in two voices of one, strike each chord once', () => {
+  const four = [slash('C'), slash(), slash(), slash()]
+  const upper = scoreOf('piano', four)
+  const once = [
+    [0, 0.5],
+    [0.5, 0.5],
+    [1, 0.5],
+    [1.5, 0.5],
+  ]
+  const onBoth = writeEvents(upper, { ...START, staff: 1 }, four).score
+  assert.deepEqual(struck(onBoth, 60), once)
+  const inTwoVoices = writeEvents(upper, { ...START, voice: 1 }, four).score
+  assert.deepEqual(struck(inTwoVoices, 60), once)
+})
+
+test('a slash of the lower staff is played where the upper has a rest, and silent while a slash there sounds', () => {
+  const half: Event = {
+    ...slash('C'),
+    duration: { base: 'half', dots: 0 },
+  }
+  const upper = scoreOf('piano', [half])
+  const four = [slash(), slash(), slash(), slash()]
+  const { score } = writeEvents(upper, { ...START, staff: 1 }, four)
+  assert.deepEqual(struck(score, 60), [
+    [0, 1],
+    [1, 0.5],
+    [1.5, 0.5],
+  ])
+})
+
+test('a slash tied from a silent one is silent, in the next measure too, and one tied from one that sounds is held', () => {
+  const rest: Event = { duration: { base: 'quarter', dots: 0 }, notes: [] }
+  const tied: Event = { ...slash(), slashTied: true }
+  const upper = scoreOf('piano', [slash('C'), rest, slash(), slash()])
+  const lower = [tied, slash(), rest, tied, slash()]
+  const { score } = writeEvents(upper, { ...START, staff: 1 }, lower)
+  assert.deepEqual(struck(score, 60), [
+    [0, 0.5],
+    [1, 0.5],
+    [1.5, 0.5],
+  ])
+  const late = scoreOf('piano', [rest, slash('C')])
+  const early = [{ ...tied, chordSymbol: 'C' }, slash()]
+  const held = writeEvents(late, { ...START, staff: 1 }, early).score
+  assert.deepEqual(
+    struck(held, 60).toSorted(([a = 0], [b = 0]) => a - b),
+    [
+      [0, 1],
+      [0.5, 0.5],
+    ],
+  )
+})
+
 test('a slash tied to the next is struck once and held through both', () => {
   const score = scoreOf('piano', [{ ...slash('C'), slashTied: true }, slash()])
   const heard = performScore(withSlashChords(score)).notes.map(

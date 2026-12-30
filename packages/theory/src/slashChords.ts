@@ -10,7 +10,7 @@ import {
   type Part,
   type Score,
   type Staff,
-  type StaffMeasure,
+  type Voice,
 } from '@gakufu/core'
 import { parseChord } from './chord.ts'
 import { pianoShapes } from './piano.ts'
@@ -52,6 +52,11 @@ function played(event: Event, chord: Note[]): Event {
   return { ...marked, notes }
 }
 
+type Span = { start: number; end: number }
+
+// The slashes of a part as the chords they are played as. Where several sound
+// at one time, on two staves or in two voices, the chord is struck once: by
+// the first staff's, and on one staff by the first voice's.
 function withChords(part: Part): Part {
   const chords = new Map<string, Note[]>()
   const chordNamed = (name: string) => {
@@ -67,30 +72,51 @@ function withChords(part: Part): Part {
     last = names.at(-1)?.name ?? last
     return { before, names }
   })
-  const inMeasure = (held: StaffMeasure, measure: number): StaffMeasure => {
+  // When the slashes that are played so far sound in each measure.
+  const sounding = named.map((): Span[] => [])
+  // A slash tied from the one before is played as that one is, or silent as
+  // it is. `tiedIn` says which of a slash tied into the voice's first event,
+  // and `tiedOn` of one tied out of its last.
+  const inVoice = (voice: Voice, measure: number, tiedIn?: boolean) => {
     const { before, names = [] } = named[measure] ?? {}
-    const voices = held.voices.map((voice) => {
-      const starts = eventStarts(voice)
-      const events = voice.events.map((event, index) => {
-        const tick = starts[index] ?? 0
-        const name = names.findLast((one) => one.tick <= tick)?.name ?? before
-        if (!event.slash || !name) return event
-        return played(event, chordNamed(name))
-      })
-      return { ...voice, events }
+    const spans = sounding[measure] ?? []
+    const starts = eventStarts(voice)
+    let tiedOn = tiedIn
+    const events = voice.events.map((event, index) => {
+      const start = starts[index] ?? 0
+      const end = starts[index + 1] ?? 0
+      const name = names.findLast(({ tick }) => tick <= start)?.name ?? before
+      const chord = event.slash && name ? chordNamed(name) : []
+      if (chord.length === 0) {
+        tiedOn = undefined
+        return event
+      }
+      const isPlayed =
+        tiedOn ?? !spans.some((span) => span.start <= start && start < span.end)
+      tiedOn = event.slashTied ? isPlayed : undefined
+      if (!isPlayed) return event
+      spans.push({ start, end })
+      return played(event, chord)
     })
-    return { ...held, voices }
+    return { voice: { ...voice, events }, tiedOn }
   }
-  const staves = part.staves.map((staff): Staff => ({
-    ...staff,
-    measures: staff.measures.map(inMeasure),
-  }))
+  const staves = part.staves.map((staff): Staff => {
+    let tiedIn: (boolean | undefined)[] = []
+    const measures = staff.measures.map((held, measure) => {
+      const lines = held.voices.map((voice, line) =>
+        inVoice(voice, measure, tiedIn[line]),
+      )
+      tiedIn = lines.map(({ tiedOn }) => tiedOn)
+      return { ...held, voices: lines.map(({ voice }) => voice) }
+    })
+    return { ...staff, measures }
+  })
   return { ...part, staves }
 }
 
 // The score with the notes each slash is played as in its place, for playing
-// it. A slash with no chord named for it is silent. Every event stays where it
-// was.
+// it. A slash with no chord named for it is silent, and so is one while
+// another of its part sounds. Every event stays where it was.
 export function withSlashChords(score: Score): Score {
   if (!hasSlashes(score)) return score
   return { ...score, parts: score.parts.map(withChords) }
