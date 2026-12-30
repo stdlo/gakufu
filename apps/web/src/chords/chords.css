@@ -1,106 +1,71 @@
-/* The chord panel. Its instruments stand side by side where they fit and
-   stack where they don't, whatever holds the panel. */
+/* The ways to play a chord or a note, and what draws them. */
 
-.side {
+.side,
+.chord-look-up {
   --key-white: var(--paper);
   --key-black: var(--ink);
 }
 
-.chord-panel {
-  padding: var(--space-12) var(--space-12) 0;
-  background: var(--chrome);
-}
-
 /* Ink is light on a dark page, and a piano's black keys stay black. */
-:root[data-dark] .side {
+:root[data-dark] :is(.side, .chord-look-up) {
   --key-white: var(--ink);
   --key-black: var(--paper);
 }
 
-/* What the panel shows stands first. Looking something else up is folded at
-   its foot, in sight however far the shapes are scrolled. */
-.chord-panel > details {
-  position: sticky;
-  bottom: 0;
-  margin-top: var(--space-12);
-  background: var(--chrome);
-  border-top: var(--line) solid var(--edge);
+/* A chord looked up by its name. */
+.chord-look-up {
+  display: grid;
+  gap: var(--space-12);
 }
 
-.chord-panel > details[open] {
-  padding-bottom: var(--space-12);
-}
-
-.chord-panel .controls,
-.chord-panel .controls > div,
-.chord-panel .names,
-.chord-panel .names > div {
+.chord-look-up .controls,
+.transpose,
+.names {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
 }
 
-.chord-panel .controls {
+.chord-look-up .controls {
   gap: var(--space-8);
 }
 
-.chord-panel input {
+.chord-look-up input {
   flex: 1 1 24ch;
-  max-width: 40ch;
+  min-width: 0;
 }
 
-.chord-panel button:disabled {
+.chord-look-up button:disabled {
   color: var(--soft);
   cursor: default;
 }
 
-.chord-panel .transpose button {
+.transpose button {
   min-width: 44px;
   font-variant-numeric: tabular-nums;
 }
 
-.chord-panel .names {
-  gap: var(--space-12);
-  margin: var(--space-12) 0;
-}
-
-.chord-panel h3 {
+.chord-look-up h4 {
   margin: 0;
   font-size: 1rem;
 }
 
-.chord-panel small {
+.looked-up:empty {
+  display: none;
+}
+
+.ways small,
+.now-and-next small {
   color: var(--soft);
   line-height: 1.4;
 }
 
-.chord-panel small.problem {
+:is(.ways, .now-and-next) small.problem {
   color: var(--warn);
 }
 
-.chord-panel .instruments {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: var(--space-24);
-  align-items: start;
-}
-
-/* The headings line up though only the piano's has a button beside it. */
-.chord-panel section > :first-child {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 32px;
-}
-
-:where(:root[data-pointer='touch']) {
-  .chord-panel section > :first-child {
-    min-height: 44px;
-  }
-}
-
-.chord-panel ul {
+.ways {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
@@ -109,13 +74,13 @@
   list-style: none;
 }
 
-.chord-panel li {
+.ways li {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
-.chord-panel .play {
+.ways .play {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -125,24 +90,24 @@
 }
 
 @media (hover: hover) {
-  .chord-panel .play:hover {
+  .ways .play:hover {
     border-color: var(--accent);
   }
 }
 
-.chord-panel .keyboards li {
+.ways.keyboards li {
   flex: 1 1 240px;
   max-width: 340px;
 }
 
-.chord-panel .fingerings li {
+.ways.fingerings li {
   align-items: center;
   width: 76px;
   text-align: center;
 }
 
-/* The neck and the small shapes over it have rules of their own. */
-.chord-panel svg:where(:not(.fretboard, .small-shape)) text {
+.ways svg text,
+.tab-strip text {
   fill: var(--ink);
   font-size: 11px;
   text-anchor: middle;
@@ -191,7 +156,7 @@
   stroke-width: 9;
 }
 
-.chord-panel .guitar-diagram .finger {
+.ways .guitar-diagram .finger {
   fill: var(--paper);
   font-size: 10px;
 }
@@ -216,18 +181,18 @@
   fill: var(--accent);
 }
 
-.chord-panel .piano-keys .white text {
+.ways .piano-keys .white text {
   fill: var(--key-black);
   font-size: 10px;
 }
 
-.chord-panel .piano-keys .pressed text {
+.ways .piano-keys .pressed text {
   fill: var(--paper);
   font-size: 10px;
   font-weight: 600;
 }
 
-.chord-panel .piano-keys .black text {
+.ways .piano-keys .black text {
   font-size: 8px;
 }
 
@@ -361,8 +326,6 @@
 .hand-keys {
   display: block;
   width: 100%;
-  max-width: 420px;
-  margin-top: var(--space-8);
 }
 
 .hand-keys rect {
@@ -382,6 +345,12 @@
   font-size: 8px;
   text-anchor: middle;
   dominant-baseline: central;
+}
+
+/* A black key's name is written on it. */
+.hand-keys .mark .key-name {
+  fill: var(--key-white);
+  font-size: 7px;
 }
 
 /* A recorder's fingering beside the one after it. */

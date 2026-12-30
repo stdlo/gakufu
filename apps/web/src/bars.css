@@ -527,7 +527,7 @@
 }
 
 @media screen and (min-width: 801px) {
-  .work:has(> .side) ~ .foot > .bar.under {
+  .work:has(> .issues) ~ .foot > .bar.under {
     right: var(--side);
   }
 }

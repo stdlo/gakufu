@@ -401,7 +401,7 @@ export function Library(props: {
         <Opener popover="new-score" className="primary">
           New score
         </Opener>
-        <Opener popover="bring-in">Bring in</Opener>
+        <Opener popover="import">Import</Opener>
         {/* No `accept`: Safari on a phone lets only the endings it knows be
             chosen, and .gakufu is not one. What a file is, is read from
             what is in it. */}
@@ -422,7 +422,7 @@ export function Library(props: {
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={open} />
       </Popover>
-      <Popover id="bring-in" title="Bring in" {...refusing('bring-in')}>
+      <Popover id="import" title="Import" {...refusing('import')}>
         <button onClick={() => filePicker.current?.click()}>Open a file</button>
         <Opener popover="import-pdf">Import PDF</Opener>
         <Opener popover="paste-tab">Paste a tab</Opener>
@@ -439,7 +439,7 @@ export function Library(props: {
         id="import-pdf"
         title="Import PDF"
         isWide
-        standsUnder="bring-in"
+        standsUnder="import"
         about="pdf"
         {...refusing('import-pdf')}
       >
@@ -452,7 +452,7 @@ export function Library(props: {
         id="paste-tab"
         title="Paste a tab"
         isWide
-        standsUnder="bring-in"
+        standsUnder="import"
         about="tab"
         {...refusing('paste-tab')}
       >

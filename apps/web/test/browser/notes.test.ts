@@ -44,6 +44,7 @@ import {
   startFromMicrophone,
   switchPiano,
   takeIsOver,
+  unfoldOptions,
   versesBox,
 } from './editorPage.ts'
 
@@ -571,7 +572,7 @@ test('a note added to a chord goes down through it by the arrow key and leaves i
 test('of one pitch on two strings of a guitar, the note picked is the one deleted', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Study in A minor')
-  await page.keyboard.press('e')
+  for (const key of ['p', 'e']) await page.keyboard.press(key)
   const neck = page.getByRole('img', { name: /^Fretboard/ })
   // The note is on the fifth string. The same pitch is put on the sixth.
   await neck.locator('rect.pick:has(title:text-is("String 6, fret 5"))').click()
@@ -598,6 +599,7 @@ test('the switch in Options has J and K go through a chord’s notes before the 
   for (const key of ['j', 'k', 'j']) await page.keyboard.press(key)
   assert.deepEqual(await shown(), ['Normal'])
   await openOptions(page)
+  await unfoldOptions(page)
   const through = page.getByRole('checkbox', {
     name: /^J K through a chord/,
   })
@@ -620,6 +622,7 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   await page.keyboard.press('ArrowDown')
   assert.equal((await melodyIn(page, 0))[0], 'D4')
   await openOptions(page)
+  await unfoldOptions(page)
   await page
     .getByRole('checkbox', {
       name: /^Arrows as H J K L/,
@@ -2127,6 +2130,7 @@ test('a dark theme, and a score left on its light paper under it, change how the
     Array(count).fill('invert(1) hue-rotate(180deg)'),
   )
   assert.deepEqual(await drawings(page), opened)
+  await unfoldOptions(page)
   const choice = page.getByRole('group', { name: 'Score when dark' })
   await choice.getByLabel('On its paper').check()
   assert.deepEqual(await filters(), Array(count).fill('none'))

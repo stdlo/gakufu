@@ -51,6 +51,8 @@ export function ScoreSurface(props: {
   // Whether the place the page is left at is kept, and opened at again, as
   // for a score read in a list.
   keepsPlace: boolean
+  // Whether the foot of the page is under a panel that lies over it.
+  isFootCovered: boolean
   // A tap on a side of the page while reading: a turn on, or back.
   onTurn: (direction: 1 | -1) => void
   // A finger drawn sideways across the page while reading: on to the next
@@ -63,6 +65,7 @@ export function ScoreSurface(props: {
   const selection = useEditor((editor) => editor.selection)
   const cursor = useEditor((editor) => editor.cursor)
   const mode = useEditor((editor) => editor.mode)
+  const isViewing = mode.name === 'view'
   const reading = useEditor(isReading)
   const id = useEditor((editor) => editor.score.id)
   const issue = useEditor((editor) => editor.issue)
@@ -185,6 +188,20 @@ export function ScoreSurface(props: {
       )
     }
   }, [score, width, look, selection, cursor, mode, issue, reading])
+
+  // What is worked on comes out from under a panel that opens over it, and that
+  // is higher once a finger can put notes on it. What the reader has scrolled
+  // away from stays where it is.
+  useEffect(() => {
+    const scroller = sheet.current
+    const mark = overlay.current?.querySelector('.measure, .selected, .cursor')
+    if (!props.isFootCovered || !scroller || !mark) return
+    const { top, bottom } = mark.getBoundingClientRect()
+    const screen = scroller.getBoundingClientRect()
+    if (bottom > screen.top && top < screen.bottom) {
+      mark.scrollIntoView({ block: 'nearest' })
+    }
+  }, [props.isFootCovered, isViewing, pointer])
 
   // How far down the page something on it starts: the score's lines, whose own
   // coordinates start there, or the text under them.

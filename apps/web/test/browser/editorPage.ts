@@ -115,6 +115,12 @@ export async function openOptions(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Options', exact: true }).click()
 }
 
+// Unfolds what Options has folded at its foot, as it keeps it once it is.
+export async function unfoldOptions(page: Page): Promise<void> {
+  const folded = page.locator('#options details:not([open]) > summary')
+  if (await folded.isVisible()) await folded.click()
+}
+
 // Shows the piano keys under the open score, or puts them away.
 export async function switchPiano(page: Page): Promise<void> {
   await openFrom(page, 'This score')

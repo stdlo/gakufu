@@ -19,7 +19,7 @@ import {
 } from './settings.ts'
 
 const THEME_NAMES: Record<Settings['theme'], string> = {
-  system: 'As the system',
+  system: 'Auto',
   light: 'Light',
   dark: 'Dark',
 }
@@ -53,7 +53,7 @@ const SIZE_NAMES: Record<Settings['scoreSize'], string> = {
 // What is drawn or not, each a switch.
 const SHOWN = [
   { key: 'measureNumbers', label: 'Measure numbers' },
-  { key: 'octaveMarks', label: 'The 8 on an octave clef' },
+  { key: 'octaveMarks', label: 'Small 8 on the clef' },
   { key: 'hints', label: 'Key hints' },
 ] as const
 
@@ -141,13 +141,166 @@ function Miniature(props: { settings: Settings }) {
   )
 }
 
-// Every setting of the app, each choice a picture of what it gives, and at
-// the foot which build this is and the licences of what is in it. It is
-// made when Options is first opened, which is when the pictures of the
-// looks have every look's stylesheet fetched.
+type OfSettings = { settings: Settings }
+
+function ThemePictures({ settings }: OfSettings) {
+  return (
+    <Pictures
+      setting="theme"
+      choices={CHOICES.theme}
+      chosen={settings.theme}
+      label="Light or dark"
+      names={THEME_NAMES}
+      hidden={!hasThemes(settings)}
+      picture={(theme) =>
+        theme === 'system' ? (
+          <span className="ground both">
+            <span {...dressedAs({ ...settings, theme: 'light' })} />
+            <span {...dressedAs({ ...settings, theme: 'dark' })} />
+          </span>
+        ) : (
+          <span className="ground">
+            <span {...dressedAs({ ...settings, theme })} />
+          </span>
+        )
+      }
+    />
+  )
+}
+
+function DarkScorePictures({ settings }: OfSettings) {
+  return (
+    <Pictures
+      setting="darkScore"
+      choices={CHOICES.darkScore}
+      chosen={settings.darkScore}
+      label="Score when dark"
+      names={DARK_SCORE_NAMES}
+      hidden={!hasThemes(settings) || settings.theme === 'light'}
+      picture={(darkScore) => (
+        <span
+          className="desk-of"
+          {...dressedAs({ ...settings, theme: 'dark' })}
+        >
+          <span
+            className="sheet-of"
+            {...dressedAs(
+              ofTheScore({ ...settings, theme: 'dark', darkScore }),
+            )}
+          >
+            <Measure />
+          </span>
+        </span>
+      )}
+    />
+  )
+}
+
+function PaperPictures({ settings }: OfSettings) {
+  return (
+    <Pictures
+      setting="paper"
+      choices={CHOICES.paper}
+      chosen={settings.paper}
+      label="Paper"
+      names={PAPER_NAMES}
+      picture={(paper) => (
+        <span
+          className="sheet-of"
+          {...dressedAs(ofTheScore({ ...settings, paper }))}
+        >
+          <Measure />
+        </span>
+      )}
+    />
+  )
+}
+
+// Whether the look has a light and a dark page to choose from.
+function hasThemes({ look }: Settings): boolean {
+  return LOOKS[look].ground === 'either'
+}
+
+// What is set once and left, folded: the rest of how the score is drawn, how
+// the keys work, which build this is, and the licences of what is in it.
+function SetOnce({ settings }: OfSettings) {
+  return (
+    <details
+      onToggle={({ currentTarget }) =>
+        currentTarget.scrollIntoView({ block: 'nearest' })
+      }
+    >
+      <summary>
+        More <NewsMark />
+      </summary>
+      <div className="set-once">
+        <div className="pair">
+          <PaperPictures settings={settings} />
+          <DarkScorePictures settings={settings} />
+        </div>
+        <fieldset>
+          <legend>Shown</legend>
+          <div className="checks">
+            {SHOWN.map(({ key, label }) => (
+              <label
+                key={key}
+                className={key === 'hints' ? 'check for-keys' : 'check'}
+                data-setting={key}
+              >
+                <input
+                  type="checkbox"
+                  checked={settings[key] === 'shown'}
+                  onChange={(event) =>
+                    chooseSetting(
+                      key,
+                      event.target.checked ? 'shown' : 'hidden',
+                    )
+                  }
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="for-keys">
+          <legend>Keys being tried</legend>
+          <div className="checks">
+            {TRIED.map(({ key, on, off, label }) => (
+              <label key={key} className="check" data-setting={key}>
+                <input
+                  type="checkbox"
+                  checked={settings[key] === on}
+                  onChange={(event) =>
+                    chooseSetting(key, event.target.checked ? on : off)
+                  }
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="detail">
+          <span className="build">
+            Gakufu,{' '}
+            <Opener popover="changelog" title="What changed">
+              build {BUILD_NAME} <NewsMark />
+            </Opener>
+          </span>
+          <a href="licences.txt" target="_blank">
+            Licences
+          </a>
+        </div>
+      </div>
+    </details>
+  )
+}
+
+// How the app looks, each choice a picture of what it gives, then syncing in
+// one line, and all the other settings folded under it. It is made when
+// Options is first opened, which is when the pictures of the looks have every
+// look's stylesheet fetched.
 function Choices() {
   const settings = useSettings()
-  const hasThemes = LOOKS[settings.look].ground === 'either'
   const [hasLooks, setHasLooks] = useState(false)
   useEffect(() => {
     void loadEveryLook().then(
@@ -157,7 +310,6 @@ function Choices() {
   }, [])
   return (
     <>
-      <p>On this device, for every score.</p>
       <Pictures
         setting="look"
         choices={CHOICES.look}
@@ -177,64 +329,33 @@ function Choices() {
           )
         }
       />
-      <div className="by-look">
-        <div className="pair">
-          <Pictures
-            setting="theme"
-            choices={CHOICES.theme}
-            chosen={settings.theme}
-            label="Light or dark"
-            names={THEME_NAMES}
-            hidden={!hasThemes}
-            picture={(theme) =>
-              theme === 'system' ? (
-                <span className="ground both">
-                  <span {...dressedAs({ ...settings, theme: 'light' })} />
-                  <span {...dressedAs({ ...settings, theme: 'dark' })} />
-                </span>
-              ) : (
-                <span className="ground">
-                  <span {...dressedAs({ ...settings, theme })} />
-                </span>
-              )
-            }
-          />
-          <Pictures
-            setting="darkScore"
-            choices={CHOICES.darkScore}
-            chosen={settings.darkScore}
-            label="Score when dark"
-            names={DARK_SCORE_NAMES}
-            hidden={!hasThemes || settings.theme === 'light'}
-            picture={(darkScore) => (
-              <span
-                className="desk-of"
-                {...dressedAs({ ...settings, theme: 'dark' })}
-              >
-                <span
-                  className="sheet-of"
-                  {...dressedAs(
-                    ofTheScore({ ...settings, theme: 'dark', darkScore }),
-                  )}
-                >
-                  <Measure />
-                </span>
-              </span>
-            )}
-          />
+      <div className="pair">
+        <div className="by-look">
+          <ThemePictures settings={settings} />
+          {settings.look === 'riso' && (
+            <label className="check" data-setting="riso">
+              <input
+                type="checkbox"
+                checked={settings.riso === 'simple'}
+                onChange={(event) =>
+                  chooseSetting(
+                    'riso',
+                    event.target.checked ? 'simple' : 'full',
+                  )
+                }
+              />
+              <span>Simpler print</span>
+            </label>
+          )}
         </div>
-        {settings.look === 'riso' && (
-          <label className="check" data-setting="riso">
-            <input
-              type="checkbox"
-              checked={settings.riso === 'simple'}
-              onChange={(event) =>
-                chooseSetting('riso', event.target.checked ? 'simple' : 'full')
-              }
-            />
-            <span>Simpler print</span>
-          </label>
-        )}
+        <Pictures
+          setting="scoreSize"
+          choices={CHOICES.scoreSize}
+          chosen={settings.scoreSize}
+          label="Music size"
+          names={SIZE_NAMES}
+          picture={(size) => <Measure scale={SCORE_SCALE[size]} />}
+        />
       </div>
       <Pictures
         setting="accent"
@@ -246,82 +367,11 @@ function Choices() {
           <span className="swatch" {...dressedAs({ ...settings, accent })} />
         )}
       />
-      <div className="pair">
-        <Pictures
-          setting="paper"
-          choices={CHOICES.paper}
-          chosen={settings.paper}
-          label="Paper"
-          names={PAPER_NAMES}
-          picture={(paper) => (
-            <span
-              className="sheet-of"
-              {...dressedAs(ofTheScore({ ...settings, paper }))}
-            >
-              <Measure />
-            </span>
-          )}
-        />
-        <Pictures
-          setting="scoreSize"
-          choices={CHOICES.scoreSize}
-          chosen={settings.scoreSize}
-          label="Music size"
-          names={SIZE_NAMES}
-          picture={(size) => <Measure scale={SCORE_SCALE[size]} />}
-        />
-      </div>
-      <fieldset>
-        <legend>Shown</legend>
-        <div className="checks">
-          {SHOWN.map(({ key, label }) => (
-            <label
-              key={key}
-              className={key === 'hints' ? 'check for-keys' : 'check'}
-              data-setting={key}
-            >
-              <input
-                type="checkbox"
-                checked={settings[key] === 'shown'}
-                onChange={(event) =>
-                  chooseSetting(key, event.target.checked ? 'shown' : 'hidden')
-                }
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="for-keys">
-        <legend>Keys being tried</legend>
-        <div className="checks">
-          {TRIED.map(({ key, on, off, label }) => (
-            <label key={key} className="check" data-setting={key}>
-              <input
-                type="checkbox"
-                checked={settings[key] === on}
-                onChange={(event) =>
-                  chooseSetting(key, event.target.checked ? on : off)
-                }
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <SyncLine />
-      <div className="detail">
-        <span className="build">
-          Gakufu,{' '}
-          <Opener popover="changelog" title="What changed">
-            build {BUILD_NAME} <NewsMark />
-          </Opener>
-        </span>
-        <a href="licences.txt" target="_blank">
-          Licences
-        </a>
+      <div className="last-line">
+        <SyncLine />
         <RoundLabel />
       </div>
+      <SetOnce settings={settings} />
     </>
   )
 }

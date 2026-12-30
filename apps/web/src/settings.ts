@@ -37,6 +37,19 @@ export const CHOICES = {
   arrows: ['notation', 'letters'],
   // Where the notes of a MIDI take go on a piano part: one staff, or both.
   hands: ['staff', 'hands'],
+  // Where the fingering panel stands on a screen that is wider than high, and
+  // on one that is not. `free` is what nobody has chosen: beside the page
+  // where the desk has room for it there, or else at the bottom. A phone has it
+  // at the bottom alone.
+  widePanel: ['free', 'left', 'bottom', 'right'],
+  uprightPanel: ['bottom', 'left', 'right'],
+  // Whether it lies over the music there, or beside it, where it takes room
+  // from it.
+  widePanelLies: ['over', 'beside'],
+  uprightPanelLies: ['over', 'beside'],
+  phonePanelLies: ['over', 'beside'],
+  // Whether the panel says the names of the notes on the neck and the keys.
+  panelNames: ['hidden', 'shown'],
   // Whether the library has been given its sample scores, which it is
   // once, so that a library emptied later stays empty.
   samples: ['wanted', 'given'],
@@ -63,6 +76,12 @@ const DEFAULTS: Settings = {
   arrows: 'notation',
   wordmark: 'Gakufu',
   hands: 'staff',
+  widePanel: 'free',
+  uprightPanel: 'bottom',
+  widePanelLies: 'over',
+  uprightPanelLies: 'over',
+  phonePanelLies: 'over',
+  panelNames: 'hidden',
   samples: 'wanted',
   pencil: 'none',
 }
@@ -113,6 +132,32 @@ function validated(stored: Record<string, unknown>): Settings {
     arrows: pick(CHOICES.arrows, stored.arrows, DEFAULTS.arrows),
     wordmark: pick(CHOICES.wordmark, stored.wordmark, DEFAULTS.wordmark),
     hands: pick(CHOICES.hands, stored.hands, DEFAULTS.hands),
+    widePanel: pick(CHOICES.widePanel, stored.widePanel, DEFAULTS.widePanel),
+    uprightPanel: pick(
+      CHOICES.uprightPanel,
+      stored.uprightPanel,
+      DEFAULTS.uprightPanel,
+    ),
+    widePanelLies: pick(
+      CHOICES.widePanelLies,
+      stored.widePanelLies,
+      DEFAULTS.widePanelLies,
+    ),
+    uprightPanelLies: pick(
+      CHOICES.uprightPanelLies,
+      stored.uprightPanelLies,
+      DEFAULTS.uprightPanelLies,
+    ),
+    phonePanelLies: pick(
+      CHOICES.phonePanelLies,
+      stored.phonePanelLies,
+      DEFAULTS.phonePanelLies,
+    ),
+    panelNames: pick(
+      CHOICES.panelNames,
+      stored.panelNames,
+      DEFAULTS.panelNames,
+    ),
     samples: pick(CHOICES.samples, stored.samples, DEFAULTS.samples),
     pencil: pick(CHOICES.pencil, stored.pencil, DEFAULTS.pencil),
   }

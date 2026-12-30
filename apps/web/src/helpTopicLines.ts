@@ -5,7 +5,7 @@ import type { Topic } from './helpTopics.ts'
 export const TOPIC_LINES: Record<Topic, string[]> = {
   library: [
     'Every score you have, the last one changed first. A press on one opens it.',
-    '“New score” starts one. “Bring in” makes one of a file, a PDF, or a tab you have.',
+    '“New score” starts one. “Import” makes one of a file, a PDF, or a tab you have.',
     'The button at the end of a score’s row has what is done with it: share, save a copy, export, delete.',
   ],
   keeping: [
@@ -30,7 +30,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   files: [
     'A Gakufu file, MusicXML from another program, a MuseScore file, or a MIDI file.',
     'The .mxl and .omr files the script makes from a PDF, both at once.',
-    'A score from musescore.com: download it there, then “Bring in”, “Open a file”.',
+    'A score from musescore.com: download it there, then “Import”, “Open a file”.',
   ],
   sounds: [
     'A sound with a size is recordings of the instrument.',
@@ -239,11 +239,13 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'The panel shows the whole shape the hand holds around the cursor, with a number for each finger.',
     'Filled: the notes at the cursor. In outline: the rest of the hand. In a broken outline: where it goes next.',
     'A ring is round a finger that stays where it is for the next shape.',
-    'The shapes over the neck are those of eight measures. A press on one goes to it.',
+    'The small shapes by the neck are those of eight measures. A press on one goes to it.',
     'A name in parentheses is worked out from the notes. While editing, “+” writes it over them.',
     'Notes picked in turn are one shape while one hand can hold them all, and a melody while it stays in four frets.',
     '“Not one shape” stands under notes that one hand can’t hold together, which then have no fingers.',
     'The fingers are a suggestion, but for those the score gives.',
     'On a piano the shape is the five keys under the hand. On a recorder, arrows point at the holes that change.',
+    'The list on the panel adds another instrument, for this score alone. “Other ways” has other shapes for the notes.',
+    'The pictures move the panel to a side or the bottom. “Over” covers the music, and “Beside” makes it narrower.',
   ],
 }

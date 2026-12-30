@@ -102,6 +102,7 @@ export function RecorderFingering(props: {
       aria-label={describe(fingering)}
       width={56}
       height={HEIGHT}
+      viewBox={`0 0 56 ${HEIGHT}`}
     >
       <path className="body" d={`M 20 1 V ${HEIGHT - 8} H 46 V 1`} />
       <ThumbHole hole={fingering.thumb} />
