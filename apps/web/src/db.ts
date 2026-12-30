@@ -10,17 +10,21 @@ import {
   type VersionedScore,
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
+import { keepHidden } from './hiddenPages.ts'
 import { askToKeep } from './keeping.ts'
 import { copiesLeft, keepCopy, type CopyLeft } from './leavingCopy.ts'
 import { withoutScore, type ScoreList } from './lists.ts'
 import { withUnsureOfPages } from './pages.ts'
+import { keepPlace } from './places.ts'
 import {
   deletedNow,
+  goneOf,
   isToBeTold,
   listingOf,
   putBack,
   storedNew,
   type Entry,
+  type Gone,
   type Left,
   type Listed,
   type Noted,
@@ -275,11 +279,21 @@ export function listScores(): Promise<Listed[]> {
   return run<Listed[]>('listed', 'readonly', (store) => store.getAll())
 }
 
+// The notes of those scores that are here no longer.
+function goneAmong(notes: Noted[], listed: Listed[]): Gone[] {
+  const there = new Set(listed.map(({ id }) => id))
+  return notes.filter(
+    (noted): noted is Gone => noted.gone !== undefined && !there.has(noted.id),
+  )
+}
+
 // Every score as the library shows it, with what syncing has noted of it,
-// read at one moment. No score is read for it.
-export async function listEntries(): Promise<
-  { listed: Listed; noted: Noted | undefined }[]
-> {
+// and what is noted of those that are here no longer, read at one moment.
+// No score is read for it.
+export async function listEntries(): Promise<{
+  entries: { listed: Listed; noted: Noted | undefined }[]
+  gone: Gone[]
+}> {
   const database = await library()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(['listed', 'noted'], 'readonly')
@@ -289,12 +303,13 @@ export async function listEntries(): Promise<
     const notes: IDBRequest<Noted[]> = transaction.objectStore('noted').getAll()
     transaction.oncomplete = () => {
       const noted = new Map(notes.result.map((one) => [one.id, one]))
-      resolve(
-        scores.result.map((listed) => ({
+      resolve({
+        entries: scores.result.map((listed) => ({
           listed,
           noted: noted.get(listed.id),
         })),
-      )
+        gone: goneAmong(notes.result, scores.result),
+      })
     }
     transaction.onabort = () => reject(transaction.error)
   })
@@ -611,48 +626,68 @@ export async function restoreScore(id: string): Promise<boolean> {
   return isThere
 }
 
-// Clears the scores that were deleted too long ago to be put back, and all
-// that is kept with them: their pages, their reports, what syncing has noted
-// of them, and their places in the lists. One whose deletion a place is
-// still to be told of stays until it has been.
-export async function clearDeleted(): Promise<void> {
+// Clears those deleted scores that `isOver` picks, and all that is kept with
+// them: their pages, their reports, what syncing has noted of them, their
+// places in the lists, and what the browser keeps of how they were shown. Of
+// one whose deletion a place is still to be told of, a note stays until it
+// has been. It resolves with the ids of those it cleared.
+async function clearThose(
+  isOver: (id: string, deleted: number) => boolean,
+): Promise<string[]> {
   const database = await library()
-  return new Promise((resolve, reject) => {
+  const cleared = await new Promise<string[]>((resolve, reject) => {
     const transaction = database.transaction([...STORES, LISTS], 'readwrite')
     // The list says when each was deleted, so no score is read for it.
     const read: IDBRequest<Listed[]> = transaction
       .objectStore('listed')
       .getAll()
-    const notes: IDBRequest<Noted[]> = transaction.objectStore('noted').getAll()
+    const noted = transaction.objectStore('noted')
+    const notes: IDBRequest<Noted[]> = noted.getAll()
+    let ids: string[] = []
     notes.onsuccess = () => {
-      const latest = Date.now() - DELETED_FOR
-      const notedOf = new Map(notes.result.map((one) => [one.id, one]))
-      const cleared = read.result
-        .filter(({ deleted }) => deleted !== undefined && deleted <= latest)
-        .filter(
-          (stored) => !isToBeTold({ stored, noted: notedOf.get(stored.id) }),
-        )
-        .map(({ id }) => id)
-      if (cleared.length === 0) return
-      for (const id of cleared) {
+      // A note of one cleared before goes once the place has been told.
+      for (const gone of goneAmong(notes.result, read.result)) {
+        if (!isToBeTold({ stored: undefined, noted: gone })) {
+          noted.delete(gone.id)
+        }
+      }
+      const over = read.result.filter(
+        ({ id, deleted }) => deleted !== undefined && isOver(id, deleted),
+      )
+      if (over.length === 0) return
+      ids = over.map(({ id }) => id)
+      for (const id of ids) {
         for (const name of STORES) transaction.objectStore(name).delete(id)
+      }
+      const notedOf = new Map(notes.result.map((one) => [one.id, one]))
+      for (const stored of over) {
+        const gone = goneOf({ stored, noted: notedOf.get(stored.id) })
+        if (gone) noted.put(gone)
       }
       const lists = transaction.objectStore(LISTS)
       const all: IDBRequest<ScoreList[]> = lists.getAll()
       all.onsuccess = () => {
         for (const list of all.result) {
-          const left = cleared.reduce(
-            (kept, id) => withoutScore(kept, id),
-            list,
-          )
+          const left = ids.reduce((kept, id) => withoutScore(kept, id), list)
           if (left.scores.length < list.scores.length) lists.put(left)
         }
         transaction.commit()
       }
     }
-    transaction.oncomplete = () => resolve()
+    transaction.oncomplete = () => resolve(ids)
     transaction.onabort = () => reject(transaction.error)
   })
+  for (const id of cleared) {
+    keepHidden(id, false)
+    keepPlace(id, undefined)
+  }
+  return cleared
+}
+
+// Clears the scores that were deleted too long ago to be put back.
+export async function clearDeleted(): Promise<void> {
+  const latest = Date.now() - DELETED_FOR
+  await clearThose((_, deleted) => deleted <= latest)
 }
 
 export async function loadSource(id: string): Promise<Source | undefined> {

@@ -48,6 +48,7 @@ import { seal, unseal } from '../../../packages/place/src/sealing.ts'
 import {
   added,
   isSample,
+  localGone,
   localOf,
   readAsSeen,
   sendingNoted,
@@ -57,6 +58,7 @@ import {
 } from '../src/place/records.ts'
 import {
   deletedNow,
+  goneOf,
   isInStep,
   isKeptAtPlace,
   isToBeTold,
@@ -64,6 +66,7 @@ import {
   putBack,
   storedNew,
   type Entry,
+  type Gone,
   type Left,
   type Noted,
   type Stored,
@@ -108,10 +111,16 @@ function device(
     if (now) stored.set(id, changed(now))
   }
   const library: LocalLibrary = {
-    list: async () =>
-      [...stored.values()].map((one) =>
+    list: async () => [
+      ...[...stored.values()].map((one) =>
         localOf(listingOf(one), noted.get(one.id), isSample(one.score)),
       ),
+      ...[...noted.values()]
+        .filter(
+          (one): one is Gone => one.gone !== undefined && !stored.has(one.id),
+        )
+        .map(localGone),
+    ],
     read: async (seen) => readAsSeen(stored.get(seen.id), seen),
     take: async (id, kept, rev, seen) =>
       !open.has(id) && write(id, (now) => taken(now, id, kept, rev, seen)),
@@ -135,6 +144,14 @@ function device(
     save: (saved: Score) => stored.set(saved.id, storedNew(saved)),
     delete: (id: string) => change(id, deletedNow),
     putBack: (id: string) => change(id, putBack),
+    // Clears a deleted score, as the browser's library does.
+    deleteForGood(id: string): void {
+      const now = stored.get(id)
+      const gone = now && goneOf({ stored: now, noted: noted.get(id) })
+      stored.delete(id)
+      if (gone) noted.set(id, gone)
+      else noted.delete(id)
+    },
     // What leaving a place does here: no score is tied to it any longer.
     async leave(): Promise<void> {
       await library.forget()
@@ -462,6 +479,112 @@ test('a new score whose first write got no answer, deleted before the next sync,
     assert.equal(phone.isToBeTold(id), false)
     assert.deepEqual(phone.scores(), [])
     assert.equal(await held(identity, id), isReached ? 'deleted @2' : 'nothing')
+  }
+})
+
+test('a score deleted for good before the place was told of it is deleted there with the next sync, and does not come back', async () => {
+  const { identity, phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  await desk.sync()
+
+  phone.delete('a')
+  phone.deleteForGood('a')
+  assert.equal(phone.scoreOf('a'), undefined)
+  assert.equal(phone.isToBeTold('a'), true)
+  await phone.sync()
+  assert.equal(phone.isToBeTold('a'), false)
+  assert.equal(await held(identity, 'a'), 'deleted @2')
+  await desk.sync()
+  assert.deepEqual(desk.deleted(), ['Aria'])
+  await phone.sync()
+  assert.deepEqual([phone.scores(), phone.deleted()], [[], []])
+
+  // Put back on the other device and deleted there again, it leaves nothing
+  // waiting here.
+  desk.putBack('a')
+  await desk.sync()
+  desk.delete('a')
+  await desk.sync()
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 4 })
+  assert.deepEqual([phone.scores(), phone.deleted()], [[], []])
+})
+
+test('a score deleted for good whose last write got no answer is deleted at the place, whether that write was the score or its deletion', async () => {
+  for (const isDeletionLost of [false, true]) {
+    const identity = await identityOf(newSecret())
+    let isLosing = !isDeletionLost
+    const phone = device(
+      identity,
+      otherwise(identity, ({ write }) => ({
+        async write(...sent) {
+          await write(...sent)
+          if (isLosing) throw new PlaceError('The place was not reached')
+        },
+      })),
+    )
+    phone.save(score('a', 'Aria'))
+    if (isDeletionLost) {
+      await phone.sync()
+      phone.delete('a')
+      isLosing = true
+    }
+    await assert.rejects(phone.sync(), PlaceError)
+    if (!isDeletionLost) phone.delete('a')
+    phone.deleteForGood('a')
+
+    isLosing = false
+    await phone.sync()
+    assert.equal(phone.isToBeTold('a'), false)
+    assert.deepEqual([phone.scores(), phone.deleted()], [[], []])
+    // The place is not told twice.
+    assert.equal(await held(identity, 'a'), 'deleted @2')
+  }
+})
+
+test('a score deleted for good while it is being sent is deleted at the place too, and one stored again before the place was told is there as it is then', async () => {
+  const identity = await identityOf(newSecret())
+  const phone = device(
+    identity,
+    whileSending(identity, [
+      () => {
+        phone.delete('a')
+        phone.deleteForGood('a')
+      },
+    ]),
+  )
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  assert.equal(await held(identity, 'a'), 'deleted @2')
+
+  phone.save(score('b', 'Bourrée'))
+  await phone.sync()
+  phone.delete('b')
+  phone.deleteForGood('b')
+  // As a tab does that still has it open.
+  phone.save(score('b', 'Bourrée in G'))
+  await phone.sync()
+  assert.deepEqual(phone.scores(), ['Bourrée in G @2'])
+  assert.equal(await held(identity, 'b'), 'Bourrée in G @2')
+})
+
+test('an edit made on another device outlives a deletion for good, whether the place was told of the deletion before or not', async () => {
+  for (const isToldFirst of [true, false]) {
+    const { identity, phone, desk } = await twoDevices()
+    phone.save(score('a', 'Aria'))
+    await phone.sync()
+    await desk.sync()
+
+    phone.delete('a')
+    phone.deleteForGood('a')
+    desk.save(score('a', 'Aria in G'))
+    for (const one of isToldFirst ? [phone, desk] : [desk, phone]) {
+      await one.sync()
+    }
+    await phone.sync()
+    const rev = isToldFirst ? 3 : 2
+    assert.equal(await held(identity, 'a'), `Aria in G @${rev}`)
+    assert.deepEqual(phone.scores(), [`Aria in G @${rev}`])
   }
 })
 

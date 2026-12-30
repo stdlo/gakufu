@@ -57,6 +57,7 @@ import { inTurn, takeTurn, TURN_LASTS } from './turns.ts'
 import {
   added,
   isSample,
+  localGone,
   localOf,
   mayBeSample,
   readAsSeen,
@@ -189,11 +190,12 @@ function goingOn(
   }
 }
 
-// Every score of the library as syncing sees it. None is read for it but
-// the samples: a library is synced after nearly every edit.
+// Every score of the library as syncing sees it, and those that are here no
+// longer. None is read for it but the samples: a library is synced after
+// nearly every edit.
 async function listLocals(): Promise<Local[]> {
-  const entries = await listEntries()
-  return Promise.all(
+  const { entries, gone } = await listEntries()
+  const locals = await Promise.all(
     entries.map(async ({ listed, noted }) => {
       const stored = mayBeSample(listed, noted)
         ? await loadScore(listed.id)
@@ -205,6 +207,7 @@ async function listLocals(): Promise<Local[]> {
       )
     }),
   )
+  return [...locals, ...gone.map(localGone)]
 }
 
 // The library as syncing reads and writes it, each write only where the
