@@ -1429,7 +1429,7 @@ test('a library with lists, and scores from before grace notes, has the same lis
     lists,
     noted: [],
     reports: [],
-    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 4 } }],
+    scores: [{ id, title, updated: 1, score: { ...score, schemaVersion: 5 } }],
     soundfonts: [],
     sources: [],
   })

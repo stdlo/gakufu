@@ -167,7 +167,7 @@ test('a file that is not a Gakufu file is refused in plain words', () => {
 test('a file from a newer Gakufu is refused, not half-read', () => {
   const newer = JSON.stringify({
     format: 'gakufu',
-    score: { ...odeToJoy(), schemaVersion: 5 },
+    score: { ...odeToJoy(), schemaVersion: 6 },
   })
   assert.throws(() => scoreFromFile(newer, 'id'), {
     message: 'This file was saved by a newer Gakufu than this one can open.',
@@ -291,9 +291,10 @@ function savedIn(version: number): string {
 }
 
 test('a file saved in an earlier version opens, and saves the same in this one', () => {
-  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(4))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(4))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(4))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(5))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(5))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(5))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(4), 'old')), savedIn(5))
 })
 
 // Three quarter notes as a file of a version, the first with a word and all

@@ -5,9 +5,10 @@
 // staff. Version 3 added how long a syllable is held: before it, one was held
 // along the notes a slur or tie joined to its own. Version 4 added grace
 // notes, ornaments, arpeggios, tremolos, glissandos, breath marks, and
-// caesuras, the dynamics past pp and ff, words at a note, rehearsal marks,
-// and a guitar's hammer-ons, pull-offs, slides, and bends.
-export const SCHEMA_VERSION = 4
+// caesuras, the dynamics past pp and ff, words at a note, and rehearsal
+// marks. Version 5 added a guitar's hammer-ons, pull-offs, slides, and bends,
+// and the name of an imported sound.
+export const SCHEMA_VERSION = 5
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 export type Alter = -2 | -1 | 0 | 1 | 2
