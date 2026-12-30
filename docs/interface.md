@@ -88,6 +88,11 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - While a score plays, the page moves for a line that is not whole on the screen, which goes to the top, at once, and otherwise stays still. Who scrolls what sounds off the screen has the page to themselves until it is on the screen again, and by touch the scroll bar shows for them alone. A page zoomed into with two fingers goes along a line in steps.
 - Two fingers make larger what is read, the music, a book's pages, and the original pages a score was read from, and never the app around it. A browser's own zoom takes the whole page, so `touch-action` leaves it out everywhere, and `larger.ts` answers the pinch. The words of a song take the sizes their buttons give them instead, and break into lines anew, so that none has to be slid to.
 
+## The edges of the screen
+
+- What is drawn goes on to the edge of the screen, and what is read or pressed stays clear of a phone's round corners and the system's bar, by what the browser says they cover (`env(safe-area-inset-*)`). `edges.css` has that, as `--inset-left` and so on.
+- Room at an edge is the larger of a step of the scale and what is covered, never both, so that a bar at the foot is no higher than it has to be and a screen with square corners has nothing added.
+
 ## Reading
 
 - Reading is a way of viewing, not a mode: the status line's word stays View, and what ends it is Escape, its own key, or a tap in the middle of the page.

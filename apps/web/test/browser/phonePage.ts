@@ -93,6 +93,20 @@ export async function newScore(page: Page, title: string): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
 }
 
+// Makes a song of words with chords over them, which opens it.
+export async function newSong(page: Page): Promise<void> {
+  await press(page, 'Import', 'Paste a tab')
+  await page.locator('[name=tab]').fill(`Paper Kites
+
+[Verse 1]
+G           Em              F
+Paper kites above the lane, tied to a garden chair
+F                   G/B      N.C.
+Hold the string and count to ten, nobody is there`)
+  await press(page, 'Make it')
+  await page.locator('.song > .page').waitFor()
+}
+
 // The first staff's notes in a measure, as the library has them saved:
 // 'G4 quarter', or 'rest half'.
 export async function stored(page: Page, title: string, measure = 0) {
@@ -257,6 +271,16 @@ export function slides(page: Page, id: string) {
     sideways: body.scrollWidth > body.clientWidth,
     upAndDown: body.scrollHeight > body.clientHeight,
   }))
+}
+
+// Has the screen's edges covered as far in as is said, as a phone's round
+// corners and the system's bar cover them.
+export async function coverEdges(
+  page: Page,
+  insets: { left?: number; right?: number; bottom?: number },
+): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setSafeAreaInsetsOverride', { insets })
 }
 
 // How much larger than its own size the browser shows the page, with the bars,

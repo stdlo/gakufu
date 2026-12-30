@@ -40,7 +40,9 @@
 
 /* The paper goes on up to the top of the screen, where the bar was. */
 :root .editor .song[data-reading] > .page {
-  box-shadow: 0 calc(-1 * var(--space-24) - 2 * var(--control)) var(--paper);
+  box-shadow: 0
+    calc(-1 * var(--space-24) - 2 * var(--control) - var(--inset-top))
+    var(--paper);
 }
 
 /* With a mouse the words are laid out anew for reading, so nothing is kept of
@@ -68,8 +70,18 @@
 
 .song-foot > .notice {
   margin: 0;
-  padding: var(--space-4) var(--space-12);
+  padding: var(--space-4) max(var(--space-12), var(--inset-right))
+    var(--space-4) max(var(--space-12), var(--inset-left));
   background: var(--chrome);
+}
+
+/* What stands last at the foot of the screen is clear of a phone's bar there. */
+.song-foot > :last-child {
+  padding-bottom: max(var(--space-6), var(--inset-bottom));
+}
+
+.song-work:has(~ .list-bar) > .song {
+  --inset-bottom: 0px;
 }
 
 /* The tools share the row, and take a second one on the narrowest phone. */
@@ -392,9 +404,16 @@
   flex-direction: column;
   gap: var(--space-8);
   min-width: 0;
-  padding: var(--space-8) var(--space-12);
+  padding: max(var(--space-8), var(--inset-top))
+    max(var(--space-12), var(--inset-right))
+    max(var(--space-8), var(--inset-bottom)) var(--space-12);
   background: var(--chrome);
   border-inline-start: var(--line) solid var(--edge);
+}
+
+/* The song beside it reaches the edge of the screen at one side alone. */
+.song:has(~ .song-text) {
+  --inset-right: 0px;
 }
 
 .song-text > header {
@@ -428,6 +447,7 @@
     position: absolute;
     inset: 0;
     z-index: 2;
+    padding-left: max(var(--space-12), var(--inset-left));
     border: none;
   }
 }
@@ -489,7 +509,8 @@
 :root[data-pointer='touch'] .song > .page {
   width: 100%;
   margin: 0;
-  padding-inline: var(--space-24);
+  padding-inline: max(var(--space-24), var(--inset-left))
+    max(var(--space-24), var(--inset-right));
   border-radius: 0;
   box-shadow: none;
 }
@@ -508,7 +529,8 @@
     --words: clamp(1.3rem, 1rem + 1.5vw, 2.6rem);
     width: 100%;
     margin: 0;
-    padding-inline: var(--space-24);
+    padding-inline: max(var(--space-24), var(--inset-left))
+      max(var(--space-24), var(--inset-right));
     border-radius: 0;
     box-shadow: none;
   }

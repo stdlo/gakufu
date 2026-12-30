@@ -166,7 +166,7 @@
 
     /* Over the bars that are under the score. */
     .update {
-      bottom: calc(var(--control) * 2 + 48px);
+      bottom: calc(var(--control) * 2 + 48px + var(--inset-bottom));
       width: max-content;
       max-width: 94vw;
     }

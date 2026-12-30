@@ -33,11 +33,18 @@ async function strays(
   return found.toSorted()
 }
 
-// A gap, a padding, or a margin that is not made of steps of the scale alone.
+// A gap, a padding, or a margin that is not made of steps of the scale alone,
+// or of what covers the edge of the screen, or of the larger of the two.
 function isOffScale({ property, value }: Declaration): boolean {
+  const steps = value.replaceAll(
+    /max\((var\(--space-\d+\)), var\(--inset-\w+\)\)/g,
+    '$1',
+  )
   return (
     /^((row-|column-)?gap|(padding|margin)(-.*)?)$/.test(property) &&
-    value.split(' ').some((part) => !/^(0|auto|var\(--space-\d+\))$/.test(part))
+    steps
+      .split(' ')
+      .some((part) => !/^(0|auto|var\(--(space-\d+|inset-\w+)\))$/.test(part))
   )
 }
 

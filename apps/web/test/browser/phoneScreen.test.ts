@@ -15,8 +15,10 @@ import {
   type Point,
   UPRIGHT,
   assertUsable,
+  coverEdges,
   moved,
   newScore,
+  newSong,
   notehead,
   openApp,
   openSample,
@@ -320,6 +322,86 @@ test("the kit and the box for words stay over a phone's keyboard", async () => {
   assert.equal((await edgesOf('.cells')).bottom, 844)
   assert.deepEqual(errors, [])
 })
+
+for (const [held, width, height, insets] of [
+  ['upright', 390, 844, { left: 0, right: 0, bottom: 34 }],
+  ['on its side', 844, 390, { left: 59, right: 59, bottom: 21 }],
+] as const) {
+  test(
+    `on a phone ${held} no button is under a round corner or the system's bar, and the bar at the foot goes on to the edge`,
+    chromiumOnly('Only Chromium can be told of round corners'),
+    async () => {
+      const { page, errors } = await openApp(width, height)
+      await coverEdges(page, insets)
+      // The controls that are nearer to an edge than they may be. What slides
+      // under an edge is brought out from under it by sliding on.
+      const covered = () =>
+        page.evaluate(
+          ({ left, right, bottom }) =>
+            [...document.querySelectorAll('button, a, input, select')]
+              .filter((control) => {
+                const box = control.getBoundingClientRect()
+                if (!control.checkVisibility() || box.height === 0) return false
+                const slides = control.closest(
+                  '.entry-piano, .shapes, .neck-slide, .chord-shapes',
+                )
+                const climbs = control.closest(
+                  '.library > :not(header), .popover-body, .plus-sheet, .sheet, .each-hand, .song > .page',
+                )
+                const isAtSide =
+                  box.left < left || box.right > window.innerWidth - right
+                const isAtFoot = box.bottom > window.innerHeight - bottom
+                return (isAtSide && !slides) || (isAtFoot && !climbs)
+              })
+              .map((control) => control.outerHTML.slice(0, 80)),
+          insets,
+        )
+      const footOf = (selector: string) =>
+        page.locator(selector).evaluate((bar) => {
+          const buttons = [
+            ...bar.querySelectorAll('.tool, .segmented, .entry-piano'),
+          ].map((one) => one.getBoundingClientRect().bottom)
+          const { left, right, bottom } = bar.getBoundingClientRect()
+          return {
+            edges: [
+              left,
+              window.innerWidth - right,
+              window.innerHeight - bottom,
+            ],
+            under: window.innerHeight - Math.max(...buttons),
+          }
+        })
+      const toTheEdge = { edges: [0, 0, 0], under: insets.bottom }
+
+      assert.deepEqual(await covered(), [], 'the library')
+      await press(page, 'Options')
+      assert.deepEqual(await covered(), [], 'Options')
+      await press(page, 'Close')
+      await openSample(page, 'Study in A minor')
+      assert.deepEqual(await covered(), [], 'viewing')
+      assert.deepEqual(await footOf('.foot'), toTheEdge)
+      await press(page, 'Fingering')
+      assert.deepEqual(await covered(), [], 'the fingering panel')
+      await press(page, 'Fingering')
+      await change(page)
+      assert.deepEqual(await covered(), [], 'changing')
+      assert.deepEqual(await footOf('.foot'), toTheEdge)
+      await page.getByRole('button', { name: 'More to put on or do' }).tap()
+      assert.deepEqual(await covered(), [], 'the rest of the kit')
+      await page.getByRole('button', { name: 'Piano keys' }).tap()
+      assert.deepEqual(await covered(), [], 'the piano')
+      assert.deepEqual(await footOf('.foot'), toTheEdge)
+
+      await page.goto(address)
+      await newSong(page)
+      assert.deepEqual(await covered(), [], 'a song')
+      assert.deepEqual(await footOf('.song-foot'), toTheEdge)
+      await press(page, 'Edit')
+      assert.deepEqual(await covered(), [], 'the text of a song')
+      assert.deepEqual(errors, [])
+    },
+  )
+}
 
 // The middle of the part of a piano key that is its own: the lower part of a
 // white one, and the upper part of a black one.

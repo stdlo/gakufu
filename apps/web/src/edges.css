@@ -1,0 +1,143 @@
+/* The edges of a screen with round corners, or with a bar of the system's over
+   it, as a phone's. What the app draws goes on to the edge, and its buttons,
+   words, and music stay clear of what covers it. It comes after the other
+   styles, and changes nothing where the screen's corners are square. */
+
+/* How far in from each edge something may be covered, as the browser says. */
+:root {
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-left: env(safe-area-inset-left, 0px);
+  /* What the last row at the foot adds to the room it has under its buttons
+     already, so that it is no higher than it has to be. */
+  --inset-foot: max(0px, var(--inset-bottom) - var(--space-4));
+}
+
+@media screen {
+  .bar.top {
+    padding-top: max(var(--space-6), var(--inset-top));
+  }
+
+  .foot {
+    padding-bottom: var(--inset-foot);
+    background: var(--chrome);
+  }
+
+  .editor > :is(.list-bar, .status) {
+    padding-bottom: max(var(--space-4), var(--inset-bottom));
+  }
+
+  /* With nothing at the foot the music has the screen to its end. */
+  .editor[data-reading] .foot:not(:has(> .list-bar)) {
+    padding-bottom: 0;
+  }
+
+  .editor[data-reading]
+    .work:not(:has(~ .foot > .list-bar))
+    > .hands[data-side='bottom'] {
+    padding-bottom: var(--inset-bottom);
+  }
+
+  .library {
+    padding-top: max(var(--space-24), var(--inset-top));
+    padding-bottom: max(var(--space-24), var(--inset-bottom));
+  }
+
+  /* A bar over the pages or under them is what stands at that edge. */
+  .editor:not([data-reading]) > .pages-and-tools {
+    --inset-top: 0px;
+  }
+
+  .pages-and-tools:has(~ .list-bar) {
+    --inset-bottom: 0px;
+  }
+}
+
+/* A phone on its side. Held upright, nothing is covered at its sides. */
+@media screen and (min-width: 661px) {
+  .bar,
+  .typed-line,
+  .verse-text,
+  .report,
+  .list-bar,
+  .saying,
+  .plus-sheet,
+  .issues header,
+  .issues .lines,
+  .work > .hands > :is(.dock, .more, .each-hand),
+  .editor > .status,
+  .sheet.full .page {
+    padding-right: max(var(--space-12), var(--inset-right));
+    padding-left: max(var(--space-12), var(--inset-left));
+  }
+
+  .status {
+    padding-right: max(var(--space-12), var(--inset-right));
+  }
+
+  .status .mode {
+    padding-left: max(var(--space-12), var(--inset-left));
+  }
+
+  .source {
+    padding-left: max(var(--space-8), var(--inset-left));
+  }
+
+  .cells {
+    padding-right: max(var(--space-4), var(--inset-right));
+    padding-left: max(var(--space-4), var(--inset-left));
+  }
+
+  /* The piano's keys, which have no room under them, stand last there. */
+  .foot:has(.writing) {
+    --inset-foot: var(--inset-bottom);
+  }
+
+  .entry-piano {
+    margin: 0 var(--inset-right) 0 var(--inset-left);
+  }
+
+  .library {
+    padding-right: max(var(--space-16), var(--inset-right));
+    padding-left: max(var(--space-16), var(--inset-left));
+  }
+
+  /* A card stands clear of the edge as a whole. */
+  .work > .hands:is([data-lies='clear'], [data-lies='over']) {
+    &[data-side='right'] {
+      right: max(var(--space-24), var(--inset-right));
+    }
+
+    &[data-side='left'] {
+      left: max(var(--space-24), var(--inset-left));
+    }
+
+    &:not([data-side='bottom']) > * {
+      --inset-right: 0px;
+      --inset-left: 0px;
+    }
+  }
+
+  /* Of two rows of keys side by side the second is at the right. */
+  .writing > .cells ~ .cells {
+    --inset-left: 0px;
+  }
+}
+
+/* What stands beside something else in a row reaches the edge at one side. */
+@media screen and (min-width: 801px) {
+  .work:has(> .source) > .sheet,
+  .work:has(> .hands[data-side='left'][data-lies='beside']) > .sheet,
+  .work > .side:not([data-side='left'], [data-side='bottom']) {
+    --inset-left: 0px;
+  }
+
+  .work:has(
+      > .side:not([data-side='left'], [data-side='bottom'], [data-lies='over'])
+    )
+    > .sheet,
+  .work > .hands[data-side='left'] {
+    --inset-right: 0px;
+  }
+}

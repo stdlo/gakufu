@@ -6,9 +6,15 @@
   display: grid;
   flex: 1;
   min-height: 0;
+  /* The pages may be as wide as the screen, so they are kept from under its
+     round corners, and their paper goes on to its edges. */
+  padding: 0 var(--inset-right) 0 var(--inset-left);
 }
 
 .pages {
+  box-shadow:
+    calc(0px - var(--inset-left)) 0 var(--paper),
+    var(--inset-right) 0 var(--paper);
   position: relative;
   min-height: 0;
   overflow: hidden;
@@ -84,11 +90,11 @@
 }
 
 .writing-tools[data-edge='top'] {
-  top: 0;
+  top: var(--inset-top);
 }
 
 .writing-tools[data-edge='bottom'] {
-  bottom: 0;
+  bottom: var(--inset-bottom);
 }
 
 .writing-tools > .tool {
@@ -113,7 +119,7 @@
 
 .off-the-page {
   position: absolute;
-  bottom: var(--space-8);
+  bottom: max(var(--space-8), var(--inset-bottom));
   left: 50%;
   margin: 0;
   padding: var(--space-4) var(--space-12);
