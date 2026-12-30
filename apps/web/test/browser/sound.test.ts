@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import { breakableSound, type Breakage } from './breakableSound.ts'
 import { savedScore } from './savedScore.ts'
 import {
@@ -11,6 +11,7 @@ import {
   openApp,
   openSample,
   settled,
+  stopClockIn,
 } from './editorPage.ts'
 
 // Opens the sample score in a browser whose sound `standIn` has changed, and
@@ -36,7 +37,7 @@ test('sound the browser keeps off until a touch is told of, and Play can be pres
 // Moves the page's clock on past how long the app waits for sound to
 // start: from the output it has, and then from another one.
 async function waitedOut(page: Page): Promise<void> {
-  await page.clock.runFor(1000)
+  await page.clock.runFor(2200)
   await settled(page)
   await page.clock.runFor(2200)
 }
@@ -301,8 +302,14 @@ const BREAKAGES: [Breakage, string][] = [
 
 for (const [breakage, told] of BREAKAGES) {
   test(`Play goes on where it was paused after an output ${told}`, async (t) => {
-    const { page, errors, play } = await playWith(breakableSound)
+    const { page, errors } = await openApp(breakableSound)
+    await page.clock.install()
+    await openSample(page, 'Ode to Joy')
+    const play = page.getByRole('button', { name: 'Play', exact: true })
+    await play.click()
     await lineMoves(page)
+    // Past the time in which an output may still be waking.
+    await page.clock.fastForward(3000)
     await page.getByRole('button', { name: 'Pause' }).click()
     await page.evaluate((as) => window.sound.breakAs(as), breakage)
     const pressed = performance.now()
@@ -312,6 +319,48 @@ for (const [breakage, told] of BREAKAGES) {
     assert.deepEqual(
       await page.evaluate(() => [window.sound.opened, window.sound.open]),
       [2, 1],
+    )
+    assert.equal(await page.locator('.status .notice').count(), 0)
+    assert.deepEqual(errors, [])
+  })
+}
+
+// Outputs that stand still only because the device behind them is waking,
+// with what brings the page to where Play finds one.
+const WAKING: [string, (page: Page, play: Locator) => Promise<void>][] = [
+  [
+    'has never run and is slow to start',
+    (page) => page.evaluate(() => window.sound.breakAs('unanswering')),
+  ],
+  [
+    'stands still again just after it started',
+    async (page, play) => {
+      await play.click()
+      await lineMoves(page)
+      await page.getByRole('button', { name: 'Pause' }).click()
+      await page.evaluate(() => window.sound.breakAs('still'))
+    },
+  ],
+]
+
+for (const [how, bringTo] of WAKING) {
+  test(`Play waits for an output that ${how}, and opens no other`, async () => {
+    const { page, errors } = await openApp(breakableSound)
+    await page.clock.install()
+    await openSample(page, 'Ode to Joy')
+    const play = page.getByRole('button', { name: 'Play', exact: true })
+    await bringTo(page, play)
+    await stopClockIn(page, 500)
+    const asked = await page.evaluate(() => window.sound.asked)
+    await play.click()
+    await page.waitForFunction((n) => window.sound.asked > n, asked)
+    await page.clock.runFor(1500)
+    await page.evaluate(() => window.sound.giveBack())
+    await page.clock.resume()
+    await lineMoves(page)
+    assert.deepEqual(
+      await page.evaluate(() => [window.sound.opened, window.sound.open]),
+      [1, 1],
     )
     assert.equal(await page.locator('.status .notice').count(), 0)
     assert.deepEqual(errors, [])
