@@ -36,7 +36,7 @@ export function PagesScore(props: {
   const { address } = usePlace()
   const [problem, setProblem] = useState<string>()
   const [isTurning, setTurning] = useState(false)
-  const pdf = usePdfExport()
+  const pdf = usePdfExport(run)
 
   // Its pages in order, each by the first of its parts.
   const pages = [...new Set(parts.map(({ page }) => page))]

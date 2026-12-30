@@ -121,7 +121,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Cut into pieces”, in “This score”, opens the cuts again. The scores change once you press “Keep”.',
     '“Read into notes”, in “This score”, makes a second score of notes, with these pages as its original.',
     'The pages are stored once for all the pieces, and go two days after the last of them is deleted.',
-    'They stay on this device, and a place does not keep them. “Export PDF” makes a file to keep.',
+    'They stay on this device, and a place does not keep them. “Export PDF” makes a file to keep, with the marks or without.',
   ],
   playIn: [
     'A MIDI instrument needs Web MIDI: Chrome, Edge, or Firefox on a computer. Safari has none.',

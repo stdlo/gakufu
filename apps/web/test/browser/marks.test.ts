@@ -507,6 +507,40 @@ test('a score that is read into notes is read from its pages with nothing that i
 })
 
 test(
+  'a PDF is made with the marks or without, as is asked where there are any',
+  PENCIL,
+  async () => {
+    const { page } = await openApp()
+    const printed = printedPdf(1)
+    await keepPages(page, printed)
+    const pencil = await pencilOn(page)
+    await pencil.write([200, 400], [240, 440])
+    await button(page, 'Red').tap()
+    await pencil.write([300, 400])
+    await areStored(page, 2)
+    const menu = await openMenu(page)
+    async function exported(answer: string): Promise<Buffer> {
+      await menu.getByRole('button', { name: 'Export PDF' }).tap()
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        menu.getByRole('button', { name: answer, exact: true }).tap(),
+      ])
+      const chunks: Buffer[] = []
+      for await (const chunk of await download.createReadStream()) {
+        chunks.push(chunk)
+      }
+      return Buffer.concat(chunks)
+    }
+    assert.ok((await exported('Without marks')).equals(printed.buffer))
+    const text = (await exported('With marks')).toString('latin1')
+    const colours = [...text.matchAll(/1 J 1 j ([\d. ]+) RG/g)].map(
+      ([, colour]) => colour,
+    )
+    assert.deepEqual(colours, ['0.106 0.106 0.106', '0.761 0.094 0.122'])
+  },
+)
+
+test(
   'on a page made larger the pencil writes and does not move it, and the tools stand in what is in sight',
   PENCIL,
   async () => {

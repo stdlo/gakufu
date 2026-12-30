@@ -30,7 +30,11 @@ export async function scannedPdf(
         (_, at) => data[at * 4] ?? 0,
       )
       const picture = await sixteenGrays({ width, height, data: gray })
-      return { ...SHEET, pictures: [{ picture, left: 0, top: 0, ...SHEET }] }
+      return {
+        ...SHEET,
+        pictures: [{ picture, left: 0, top: 0, ...SHEET }],
+        lines: [],
+      }
     }),
   )
   return {

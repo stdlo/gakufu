@@ -2,7 +2,7 @@
 // ends it now and then: Safari's engine holds several times the size of every
 // canvas until the thread that drew on it is gone.
 
-import type { Book, BookPage, PagesPiece, Turn } from '@gakufu/pages'
+import type { Book, BookPage, PagesPiece, Turn, Writing } from '@gakufu/pages'
 import type { PagePicture } from '@gakufu/reader/draw'
 import type { BookKey } from './cameAs.ts'
 import type { Answer, Ask, Drawing, Refusal, ToPages } from './pages.worker.ts'
@@ -170,7 +170,18 @@ export class PagesWorker {
     return (await this.#answer(ask, 'pictured', signal)).picture
   }
 
-  async exported(book: Book, piece: PagesPiece) {
-    return (await this.#answer({ kind: 'export', book, piece }, 'exported')).pdf
+  // The score as a PDF, with what is written on its pages if that is given.
+  async exported(
+    book: Book,
+    piece: PagesPiece,
+    strokes?: Writing['strokes'],
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    const ask: Ask = {
+      kind: 'export',
+      book,
+      piece,
+      ...(strokes && { strokes }),
+    }
+    return (await this.#answer(ask, 'exported')).pdf
   }
 }

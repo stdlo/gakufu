@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  curveThrough,
   framedAround,
   isTouched,
   pathThrough,
@@ -16,6 +17,7 @@ import {
   strokesOn,
   takenBack,
 } from '../src/writing.ts'
+import { pdfOf } from '../src/pdf.ts'
 
 const PAGE = {
   number: 4,
@@ -100,4 +102,21 @@ test('a page is shown as large as a note in its cut margin needs, and no larger 
     ...PAGE.frame,
     left: 40,
   })
+})
+
+test('a line written over a page is in its PDF as a line, in its colour and no further than the page’s part', () => {
+  const curve = curveThrough([
+    { x: 10, y: 20 },
+    { x: 40, y: 50 },
+  ])
+  assert.ok(curve)
+  const within = { left: 0, top: 10, right: 100, bottom: 110 }
+  const line = { curve, width: 2, colour: '#ff0033', within }
+  const pdf = pdfOf('', [
+    { width: 100, height: 200, pictures: [], lines: [line] },
+  ])
+  assert.match(
+    Buffer.from(pdf).toString('latin1'),
+    /q 0\.000 90\.000 100\.000 100\.000 re W n\n1 J 1 j 1\.000 0\.000 0\.200 RG 2\.000 w\n10\.000 180\.000 m\n10\.000 180\.000 l\n30\.000 160\.000 40\.000 150\.000 40\.000 150\.000 c\nS Q/,
+  )
 })
