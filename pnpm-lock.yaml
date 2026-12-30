@@ -205,6 +205,9 @@ importers:
       '@gakufu/render':
         specifier: workspace:*
         version: link:../../packages/render
+      '@gakufu/song':
+        specifier: workspace:*
+        version: link:../../packages/song
       '@gakufu/soundfont':
         specifier: workspace:*
         version: link:../../packages/soundfont

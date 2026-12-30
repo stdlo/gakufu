@@ -77,7 +77,10 @@ export function ListPage(props: { id: string }) {
   const scores = scoresOf(list, library)
   const [first] = scores
   const others = library
-    .filter(({ id, deleted }) => !list.scores.includes(id) && !deleted)
+    .filter(
+      ({ id, deleted, song }) =>
+        !list.scores.includes(id) && !deleted && song === undefined,
+    )
     .toSorted((a, b) => b.updated - a.updated)
 
   // The score whose row a pointer is over.

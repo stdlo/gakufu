@@ -1,9 +1,10 @@
-// A score as the library stores it, of notes or of a book's pages, what
-// syncing with a place notes of it, and what each thing its owner does to it
-// makes of the record. Nothing here touches the browser's storage.
+// A score as the library stores it, of notes or of a book's pages, or a song
+// sheet, what syncing with a place notes of it, and what each thing its owner
+// does to it makes of the record. Nothing here touches the browser's storage.
 
 import type { Instrument, Score } from '@gakufu/core'
 import type { PagesPiece } from '@gakufu/pages'
+import type { Song } from '@gakufu/song'
 
 export type Stored = {
   id: string
@@ -28,6 +29,9 @@ export type StoredPiece = Omit<Stored, 'score'> & {
   pages: number
 }
 
+// A song sheet as the library stores it. It stays on this device.
+export type StoredSong = Omit<Stored, 'score'> & { song: Song }
+
 // What the library shows of a stored score. It is kept beside the score
 // and written with it, so the library lists every score without reading
 // any: a long score is megabytes.
@@ -40,29 +44,47 @@ export type Listed = {
   measures: number
   // How many pages it is on, for a score that is pages and has no notes.
   pages?: number
+  // For a song sheet, which has no notes either: whose song it is.
+  song?: { artist?: string }
   // When it was deleted, for one that can still be put back.
   deleted?: number
   // The mark of the record it is of, for a record that has one.
   written?: string
 }
 
+// What the library's list says of what is in a record.
+function heldIn(
+  stored: Kept,
+): Pick<Listed, 'instruments' | 'measures' | 'pages' | 'song'> {
+  if ('piece' in stored) {
+    return { instruments: [], measures: 0, pages: stored.pages }
+  }
+  if ('song' in stored) {
+    const { artist } = stored.song
+    return { instruments: [], measures: 0, song: { ...(artist && { artist }) } }
+  }
+  return {
+    instruments: stored.score.parts.map((part) => part.instrument),
+    measures: stored.score.measures.length,
+  }
+}
+
 export function listingOf(stored: Kept): Listed {
   const { id, title, updated, deleted, written } = stored
-  const held =
-    'piece' in stored
-      ? { instruments: [], measures: 0, pages: stored.pages }
-      : {
-          instruments: stored.score.parts.map((part) => part.instrument),
-          measures: stored.score.measures.length,
-        }
   return {
     id,
     title,
     updated,
-    ...held,
+    ...heldIn(stored),
     ...(deleted === undefined ? {} : { deleted }),
     ...(written === undefined ? {} : { written }),
   }
+}
+
+// Whether something in the library is a score with notes, and neither pages
+// nor a song sheet.
+export function isOfNotes({ pages, song }: Listed): boolean {
+  return pages === undefined && song === undefined
 }
 
 // What syncing with a place has noted of a score, under the score's id. It
@@ -207,8 +229,19 @@ export function storedPiece(piece: PagesPiece, pages: number): StoredPiece {
   }
 }
 
+// A song sheet, as it is stored now.
+export function storedSong(song: Song): StoredSong {
+  return {
+    id: song.id,
+    title: song.title,
+    updated: Date.now(),
+    song,
+    written: newMark(),
+  }
+}
+
 // What the library has under a score's id.
-export type Kept = Stored | StoredPiece
+export type Kept = Stored | StoredPiece | StoredSong
 
 export function deletedNow<Record extends Kept>(record: Record): Record {
   return { ...record, deleted: Date.now(), written: newMark() }

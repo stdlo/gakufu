@@ -1,8 +1,9 @@
 // The library: every score, kept in the browser's IndexedDB with a list of
 // them all, for a score recognized from pages, those pages, what syncing
 // with a place has noted of each, the lists the user puts scores in, the books
-// whose pages are scores as they are, which `book/changeBooks.ts` keeps, and
-// what is written on those pages, which `book/keptMarks.ts` does.
+// whose pages are scores as they are, which `book/changeBooks.ts` keeps, what
+// is written on those pages, which `book/keptMarks.ts` does, and song sheets,
+// which `song/changeSongs.ts` does.
 
 import {
   fromOlderVersion,
@@ -29,6 +30,7 @@ import {
   deletedNow,
   goneOf,
   isNoteOver,
+  isOfNotes,
   isPastUndo,
   isToBeTold,
   listingOf,
@@ -61,12 +63,13 @@ type StoredPage = { type: string; bytes: ArrayBuffer }
 // A library from before pages were stored as bytes has them as Blobs.
 type StoredSource = Omit<Source, 'pages'> & { pages: (StoredPage | Blob)[] }
 
-// What is kept under a score's id: the score, or which pages of a book it is,
-// what the library shows of it, the pages it was read from, its import's
-// report, and what syncing with a place has noted of it.
+// What is kept under a score's id: the score, which pages of a book it is, or
+// the song sheet, what the library shows of it, the pages it was read from, its
+// import's report, and what syncing with a place has noted of it.
 const STORES = [
   'scores',
   'pieces',
+  'songs',
   'listed',
   'sources',
   'reports',
@@ -171,10 +174,10 @@ function bringScoresUp(upgrade: IDBTransaction): void {
 // them, version 8 what syncing with a place has noted of each, version 9 the
 // soundfonts, version 10 the scores with notes in parentheses, version 11 the
 // books and the scores that are pages of them, version 13 what is written on
-// those pages, and version 14 the scores with slashes. A new version of the
-// score needs one of the library too, since its scores are brought up to it
-// only here.
-const VERSION = 14
+// those pages, version 14 the scores with slashes, and version 15 the song
+// sheets. A new version of the score needs one of the library too, since its
+// scores are brought up to it only here.
+const VERSION = 15
 
 // Brings a library of any earlier version to this one and loses nothing of
 // it: the pages and the reports stay as they are stored.
@@ -242,10 +245,16 @@ function open(): Promise<IDBDatabase> {
 const RECORD = ['scores', 'listed'] as const
 // And those of a score that is pages.
 export const PIECE = ['pieces', 'listed'] as const
+// And those of a song sheet.
+export const SONG = ['songs', 'listed'] as const
+
+function storeOf(stored: Kept): 'scores' | 'pieces' | 'songs' {
+  if ('piece' in stored) return 'pieces'
+  return 'song' in stored ? 'songs' : 'scores'
+}
 
 export function putRecord(transaction: IDBTransaction, stored: Kept): void {
-  const store = 'piece' in stored ? 'pieces' : 'scores'
-  transaction.objectStore(store).put(stored)
+  transaction.objectStore(storeOf(stored)).put(stored)
   transaction.objectStore('listed').put(listingOf(stored))
 }
 
@@ -510,7 +519,7 @@ export type Named = Pick<Stored, 'id' | 'title' | 'deleted'>
 // id, or else with its title.
 function likeOf(library: Listed[], score: Score): Named | undefined {
   const there = library.filter(
-    ({ deleted, pages }) => deleted === undefined && pages === undefined,
+    (listed) => listed.deleted === undefined && isOfNotes(listed),
   )
   return (
     there.find(({ id }) => id === score.id) ??
@@ -666,17 +675,20 @@ export async function changeScore(
   return made
 }
 
-// Changes the record of a score, of notes or of pages, in one transaction, and
-// resolves with whether there was one.
-async function changeEither(
+// Changes the record that is kept under an id, of notes, of pages, or of a song
+// sheet, in one transaction, and resolves with whether there was one.
+async function changeAny(
   id: string,
   change: <Record extends Kept>(record: Record) => Record,
 ): Promise<boolean> {
   const database = await library()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction([...RECORD, 'pieces'], 'readwrite')
+    const transaction = database.transaction(
+      [...RECORD, 'pieces', 'songs'],
+      'readwrite',
+    )
     let isChanged = false
-    for (const name of ['scores', 'pieces']) {
+    for (const name of ['scores', 'pieces', 'songs']) {
       const read: IDBRequest<Kept | undefined> = transaction
         .objectStore(name)
         .get(id)
@@ -695,14 +707,14 @@ async function changeEither(
 // back, until it is deleted for good or `clearDeleted` finds it was deleted
 // long enough ago.
 export async function deleteScore(id: string): Promise<void> {
-  await changeEither(id, deletedNow)
+  await changeAny(id, deletedNow)
   tellOfChange()
 }
 
 // Puts a deleted score back as it is stored, which is how another tab may
 // have saved it since. It resolves with whether it was still there.
 export async function restoreScore(id: string): Promise<boolean> {
-  const isThere = await changeEither(id, putBack)
+  const isThere = await changeAny(id, putBack)
   tellOfChange()
   return isThere
 }
