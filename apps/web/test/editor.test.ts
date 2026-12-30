@@ -5667,19 +5667,19 @@ test('groups printed with no figure are played as groups in every measure that t
       fixesFor(check, score).map(({ label }) => label),
     ]),
     [
-      [2, ['Six to a beat and 2 more', 'Right as written']],
-      [3, ['Six to a beat and 2 more', 'Right as written']],
-      [3, ['Six to a beat and 2 more', 'Right as written']],
+      [2, ['Six to a beat, 3 measures', 'Right as written']],
+      [3, ['Six to a beat, 3 measures', 'Right as written']],
+      [3, ['Six to a beat, 3 measures', 'Right as written']],
       [4, ['Three to a beat', 'Right as written']],
-      [5, ['Six to a beat and 2 more', 'Right as written']],
-      [6, ['3 and 6 to a beat', 'Right as written']],
+      [5, ['Six to a beat, 3 measures', 'Right as written']],
+      [6, ['3 and 6 a beat', 'Right as written']],
       [7, ['Right as written']],
     ],
   )
   const editor = stepTo(score, sixes[0] ?? '')
-  const played = pressed(editor, 'Six to a beat and 2 more')
+  const played = pressed(editor, 'Six to a beat, 3 measures')
   assert.deepEqual(lines(played.score), others)
-  assert.equal(played.notice, '3 left to check.')
+  assert.equal(played.notice, '3 measures changed. 3 left to check.')
   assert.deepEqual(writtenIn(played.score, 2), ['rq 18×s6', '4×q'])
   assert.deepEqual(undo(played).score, score)
 })
