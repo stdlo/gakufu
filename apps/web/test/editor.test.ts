@@ -2333,11 +2333,9 @@ test('a part made a recorder part says how many notes the recorder cannot play',
   )
 })
 
-test('a piano part with notes in its lower staff says why it stays a piano part', () => {
+test('a piano part with notes in its lower staff stays a piano part', () => {
   const editor = setEditing(openScore(odeToJoy()), true)
-  const refused = changeInstrument(editor, 'guitar')
-  assert.equal(refused.score, editor.score)
-  assert.equal(refused.notice, 'The lower staff is in use. Empty it first.')
+  assert.equal(changeInstrument(editor, 'guitar'), editor)
 })
 
 test('a recorder command on another instrument says why it does nothing', () => {

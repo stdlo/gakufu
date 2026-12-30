@@ -29,6 +29,7 @@ import {
 import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
+import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
 import { DeletedRow, ScoreRow } from './ScoreRow.tsx'
 import { chooseSetting, getSettings, useSettings } from './settings.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
@@ -63,6 +64,7 @@ export function Library(props: {
   // What Help holds, once it is fetched.
   const [HelpEntries, setHelpEntries] =
     useState<ComponentType<HelpEntriesProps>>()
+  const partAsScore = usePartAsScore()
   const filePicker = useRef<HTMLInputElement>(null)
   const { wordmark } = useSettings()
   // A score that was to be printed and never opened is not printed the
@@ -293,10 +295,12 @@ export function Library(props: {
             Open a file
           </button>
           <HelpAt topic="files" />
+          {/* No `accept`: Safari on a phone lets only the endings it knows be
+              chosen, and .gakufu is not one. What a file is, is read from
+              what is in it. */}
           <input
             ref={filePicker}
             type="file"
-            accept=".gakufu,.musicxml,.xml,.mxl,.mscz,.mscx,.mid,.midi,.omr"
             multiple
             hidden
             onChange={(event) => {
@@ -335,6 +339,7 @@ export function Library(props: {
       >
         <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
       </Popover>
+      <PartAsScore asked={partAsScore.asked} onMade={open} />
       <Options {...refusing('options')} />
       <Help
         Entries={HelpEntries}
@@ -363,6 +368,13 @@ export function Library(props: {
               listed={listed}
               onChanged={() => listScores().then(setScores)}
               onRead={(stored) => listAgain(listed.id, stored)}
+              onTakePart={(score, instrument) =>
+                partAsScore.ask({
+                  score,
+                  part: 0,
+                  ...(instrument && { instrument }),
+                })
+              }
               onDeleted={async () => {
                 forgetProblem()
                 setJustDeleted((all) => [...all, listed.id])

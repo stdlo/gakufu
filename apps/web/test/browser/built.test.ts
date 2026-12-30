@@ -912,6 +912,20 @@ test('a first visit fetches the script it starts with once, and the page again f
   await page.context().close()
 })
 
+test('the pictures a device takes when the app is installed are served, and not kept in every visitor’s browser', async () => {
+  const page = await openControlled()
+  const icon = 'icons/apple-touch.png'
+  assert.equal(
+    await page.evaluate(async (icon) => (await fetch(icon)).status, icon),
+    200,
+  )
+  assert.equal(
+    await page.evaluate(async (icon) => !!(await caches.match(icon)), icon),
+    false,
+  )
+  await page.context().close()
+})
+
 test('what changed is the changelog, fetched when it is first opened, and opens again with no network', async () => {
   asked.length = 0
   const page = await openControlled()
