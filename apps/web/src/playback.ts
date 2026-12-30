@@ -245,7 +245,11 @@ export function soundingEvents(): NoteGroup[] | undefined {
       clef: clefs[event] ?? staffMeasure.clef,
       notes: [],
     }
-    entry.notes.push(...written.filter((n) => midiNumber(n) === note.midi))
+    // The upper note of a trill, and what a glissando goes through, are the
+    // top note's, and are written nowhere.
+    const top = written.slice(-1)
+    const own = written.filter((n) => midiNumber(n) === note.midi)
+    entry.notes.push(...(own.length > 0 ? own : top))
     events.set(key, entry)
   }
   return [...events.values()]

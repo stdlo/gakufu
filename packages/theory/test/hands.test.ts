@@ -10,6 +10,7 @@ import {
   type DurationBase,
   type Event,
   type Finger,
+  type Legato,
   type Note,
   type Score,
   type Step,
@@ -353,4 +354,80 @@ test('grace notes, ornaments, tremolos, arpeggios, and glissandos leave a pianoâ
     '1: C4(1) E4(2) G4(3) C5(5)',
     '2: A4(1) C5(2) E5(3) A5(5)',
   ])
+})
+
+// Gives the first note of an event how a finger goes on from it.
+function leading(events: Event[], ways: (Legato | undefined)[]): Event[] {
+  return events.map((event, index) => {
+    const legato = ways[index]
+    return {
+      ...event,
+      notes: event.notes.map((note) => ({
+        ...note,
+        ...(legato && { legato }),
+      })),
+    }
+  })
+}
+
+test('a note that is hammered on, pulled off, or slid to belongs to the shape it is reached from, where one hand holds both', () => {
+  // A C chord whose fourth string is hammered on, and an A minor whose second
+  // string is hammered off its chord and back.
+  const chords = scoreOf('guitar', [
+    [
+      under(
+        'C',
+        leading(picked('5:3 4:0 4:2 3:0 2:1 1:0 2:1 3:0'), [
+          undefined,
+          'hammerOn',
+        ]),
+      ),
+    ],
+    [
+      under(
+        'Am',
+        leading(picked('5:0 4:2 3:2 2:1 2:3 2:1 3:2 4:2'), [
+          undefined,
+          undefined,
+          undefined,
+          'hammerOn',
+          'pullOff',
+        ]),
+      ),
+    ],
+  ])
+  assert.deepEqual(shapes(chords), [
+    '1: x 3 0-2 0 1 0 C',
+    '2: x 0 2 2 1-3 0 Am',
+  ])
+  // Two strings with two frets each, and a finger for each fret.
+  const run = scoreOf('guitar', [
+    [leading(picked('3:5 3:7 2:5 2:7'), ['hammerOn', undefined, 'slide'])],
+  ])
+  assert.deepEqual(shapes(run), ['1: x x x 5-7 5-7 x'])
+  assert.equal(fingers(handsIn(run)[0]?.places ?? []), '1 3 1 3')
+  // A finger that goes on over the barline is still in the shape before it.
+  const over = scoreOf('guitar', [
+    [leading(picked('3:5', 'whole'), ['hammerOn'])],
+    [picked('3:7 2:12', 'half')],
+  ])
+  assert.deepEqual(shapes(over), ['1: x x x 5-7 x x', '2: x x x x 12 x'])
+})
+
+test('a slide farther than a hand reaches goes to another shape', () => {
+  const score = scoreOf('guitar', [
+    [leading(picked('3:2 3:9', 'half'), ['slide'])],
+  ])
+  assert.deepEqual(shapes(score), ['1: x x x 2 x x', '1: x x x 9 x x'])
+})
+
+test('the two notes of a tremolo between them are one shape of a guitar and one position of a piano, however far apart', () => {
+  const between = (events: Event[]) => withMarks(events, [{ tremoloToNext: 3 }])
+  const onGuitar = scoreOf('guitar', [
+    [between(picked('6:1 1:9 1:9 1:9', 'quarter'))],
+  ])
+  assert.equal(shapes(onGuitar)[0], '1: 1 x x x x 9')
+  assert.equal(shapes(onGuitar).length, 1)
+  const onPiano = scoreOf('piano', [[between(played('C4 E5'))]])
+  assert.equal(keys(onPiano, 0).length, 1)
 })
