@@ -137,25 +137,18 @@ async function toLibrary(page: Page): Promise<void> {
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
 }
 
+// The row of a score or a song by its whole title, right after which the row
+// says what it is.
 const row = (page: Page, title: string) =>
   page.getByRole('listitem').filter({
-    has: page.getByRole('link', { name: new RegExp(`^${title} ?Recorder`) }),
+    has: page.getByRole('link', {
+      name: new RegExp(`^${title} ?(Recorder|Piano|Song)`),
+    }),
   })
 
-// Waits until the place has the score as the device has it.
+// Waits until the place has the score or the song as the device has it.
 async function kept(page: Page, title: string): Promise<void> {
   await row(page, title).getByRole('img', { name: 'Synced' }).waitFor()
-}
-
-// Waits until the place has the song as the device has it.
-async function songKept(page: Page, title: string): Promise<void> {
-  await page
-    .getByRole('listitem')
-    .filter({
-      has: page.getByRole('link', { name: new RegExp(`^${title}`) }),
-    })
-    .getByRole('img', { name: 'Synced' })
-    .waitFor()
 }
 
 // The first note of an event of the first measure, the first unless another
@@ -805,18 +798,18 @@ test('a song is on the other device with its mark, and open there it takes a cha
     .getByLabel('Words, chords, and riffs')
     .fill('[Verse]\nG\nPaper kites')
   await toLibrary(desk)
-  await songKept(desk, 'Paper Kites')
+  await kept(desk, 'Paper Kites')
 
   const phone = await device()
   await getBack(phone, words)
-  await songKept(phone, 'Paper Kites')
+  await kept(phone, 'Paper Kites')
   await phone.getByRole('link', { name: /^Paper Kites/ }).click()
   await phone.locator('.song .words').getByText('Paper kites').waitFor()
 
   await desk.getByRole('link', { name: /^Paper Kites/ }).click()
   await desk.getByRole('button', { name: 'Up a semitone' }).click()
   await toLibrary(desk)
-  await songKept(desk, 'Paper Kites')
+  await kept(desk, 'Paper Kites')
   await askNow(phone)
   await phone.locator('.song .chord').getByText('Ab').first().waitFor()
 })
