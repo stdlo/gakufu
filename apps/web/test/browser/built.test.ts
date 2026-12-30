@@ -840,11 +840,8 @@ test('what keeps scores at a place is fetched when its panel is first opened, no
 
   await page.getByRole('button', { name: 'Place', exact: true }).click()
   await page.getByLabel('Address').waitFor()
-  // The build makes two files of what syncs: one only hands on what the
-  // other holds.
   assert.deepEqual(askedLater(), [
     'later/place/PlacePanel.js',
-    'later/place/syncing.js',
     'later/place/syncing.js',
   ])
 
