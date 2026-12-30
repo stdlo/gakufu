@@ -9,8 +9,11 @@ import {
   passageWithin,
   performPassage,
   setDynamic,
+  setGlissando,
+  setGraceNotes,
   setMeasureMeta,
   setPickup,
+  setTremoloToNext,
   TICKS_PER_QUARTER,
   toggleSlur,
   wholeMeasures,
@@ -134,6 +137,75 @@ test('a note of the other hand that is under way where a passage starts is struc
     [65, 0, 0.5],
     [67, 0.5, 0.5],
   ])
+})
+
+const D_BEFORE = {
+  pitches: [{ step: 'D' as const, alter: 0 as const, octave: 4 }],
+  slashed: true as const,
+}
+
+test('small notes before the first note of a passage come before its start, the first of the score too, and those of the note after its end are left out', () => {
+  let score = setGraceNotes(TWO, at(0, 0), D_BEFORE)
+  score = setGraceNotes(score, at(0, 2), D_BEFORE)
+  score = setGraceNotes(score, at(1, 0), D_BEFORE)
+  const from = (first: EventRef, last: EventRef) =>
+    heard(performPassage(score, passageBetween(score, first, last)))
+  assert.deepEqual(from(at(0, 0), at(0, 1)), [
+    [62, -0.0625, 0.0625],
+    [60, 0, 0.5],
+    [62, 0.5, 0.5],
+  ])
+  assert.deepEqual(from(at(0, 2), at(0, 3)), [
+    [62, -0.0625, 0.0625],
+    [64, 0, 0.5],
+    [65, 0.5, 0.5],
+  ])
+})
+
+test('small notes before the first note of a passage come before a note that is under way there', () => {
+  const ode = odeToJoy()
+  delete ode.measures[0]?.tempo
+  const score = setGraceNotes(ode, at(0, 2), D_BEFORE)
+  const passage = passageBetween(score, at(0, 2), at(0, 2))
+  assert.deepEqual(heard(performPassage(score, passage)), [
+    [62, -0.0625, 0.0625],
+    [48, 0, 0.5],
+    [52, 0, 0.5],
+    [55, 0, 0.5],
+    [65, 0, 0.5],
+  ])
+})
+
+test('a passage that starts or ends in the middle of a tremolo between two notes has the strikes of both that fall in it', () => {
+  const halves = melody(1, [note('C', 'half'), note('G', 'half')])
+  const score = setTremoloToNext(halves, at(0, 0), 1)
+  for (const event of [0, 1]) {
+    const passage = passageBetween(score, at(0, event), at(0, event))
+    const performance = performPassage(score, passage)
+    assert.deepEqual(heard(performance), [
+      [60, 0, 0.25],
+      [67, 0.25, 0.25],
+      [60, 0.5, 0.25],
+      [67, 0.75, 0.25],
+    ])
+    assert.equal(performance.length, 1)
+  }
+})
+
+test('a passage that ends on a glissando has all of its half steps, and one that starts where it leads has none', () => {
+  const halves = melody(1, [note('C', 'half'), note('E', 'half')])
+  const score = setGlissando(halves, at(0, 0), 'straight')
+  const played = (event: number) =>
+    heard(
+      performPassage(score, passageBetween(score, at(0, event), at(0, event))),
+    ).map((one) => one.map((value) => Number(value.toFixed(6))))
+  assert.deepEqual(played(0), [
+    [60, 0, 0.666667],
+    [61, 0.666667, 0.111111],
+    [62, 0.777778, 0.111111],
+    [63, 0.888889, 0.111111],
+  ])
+  assert.deepEqual(played(1), [[64, 0, 1]])
 })
 
 test('a passage is as loud and as fast as the marks before it make it', () => {

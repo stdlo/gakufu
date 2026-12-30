@@ -5,9 +5,13 @@ import { beforeEach, test } from 'node:test'
 import {
   newScore,
   performPassage,
+  setGlissando,
+  setGraceNotes,
   setMeasureMeta,
   setPickup,
   setTime,
+  setTremoloToNext,
+  TICKS_PER_QUARTER,
   wholeMeasures,
   writeEvents,
   type DurationBase,
@@ -59,6 +63,19 @@ const BOTH = wholeMeasures(0, 1)
 const HALVES = twoMeasures(
   [note('C', 'half'), note('D', 'half')],
   [note('E', 'half'), note('F', 'half')],
+)
+
+const FIRST = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
+// The first note of each measure has a small G before it, which is played in
+// the last sixteenth of a second before its beat.
+const G_BEFORE = {
+  pitches: [{ step: 'G' as const, alter: 0 as const, octave: 4 }],
+  slashed: true as const,
+}
+const GRACED = setGraceNotes(
+  setGraceNotes(HALVES, FIRST, G_BEFORE),
+  { ...FIRST, measure: 1 },
+  G_BEFORE,
 )
 
 let player: Player
@@ -155,6 +172,39 @@ const PASSAGES: [
       [65, 4, 6],
     ],
     6,
+  ],
+  [
+    'whose first note has a small note before it',
+    GRACED,
+    wholeMeasures(0, 0),
+    [
+      [67, 0, 0.0625],
+      [60, 0.0625, 1.0625],
+      [62, 1.0625, 2.0625],
+    ],
+    2,
+  ],
+  [
+    'that starts in the middle of a tremolo between two notes',
+    setTremoloToNext(HALVES, FIRST, 1),
+    { first: 0, from: 2 * TICKS_PER_QUARTER, last: 0, to: 'end' },
+    [
+      [60, 0, 0.25],
+      [62, 0.25, 0.5],
+      [60, 0.5, 0.75],
+      [62, 0.75, 1],
+    ],
+    1,
+  ],
+  [
+    'that ends on a glissando',
+    setGlissando(HALVES, FIRST, 'straight'),
+    { first: 0, from: 0, last: 0, to: 2 * TICKS_PER_QUARTER },
+    [
+      [60, 0, 2 / 3],
+      [61, 2 / 3, 1],
+    ],
+    1,
   ],
 ]
 
@@ -292,6 +342,28 @@ test('a passage whose sound was paused goes on from its place, round and round',
   player.stop()
 })
 
+test('a passage changed after the small notes of its next round were given to the clock has those of the changed one alone', async () => {
+  player.loadPassage(performPassage(GRACED, wholeMeasures(0, 0)))
+  void player.play()
+  await clockGoesOn(1.6)
+  const higher = setGraceNotes(
+    GRACED,
+    { ...FIRST, measure: 1 },
+    { ...G_BEFORE, pitches: [{ step: 'A', alter: 0, octave: 4 }] },
+  )
+  player.changePassage(performPassage(higher, wholeMeasures(1, 1)))
+  await clockGoesOn(1.6)
+  assert.deepEqual(rounded(heard()), [
+    [67, 0, 0.0625],
+    [60, 0.0625, 1.0625],
+    [62, 1.0625, 2.0625],
+    [69, 2, 2.0625],
+    [64, 2.0625, 3.0625],
+    [65, 3.0625, 4.0625],
+  ])
+  player.stop()
+})
+
 const FOUR_BEATS = [-2, -1.5, -1, -0.5].map((time) => ({
   time,
   isDownbeat: time === -2,
@@ -324,6 +396,27 @@ test('beats count in to the first round alone, and a new speed is counted at too
       [60, 3],
       [62, 5],
       [60, 7],
+    ],
+  )
+})
+
+test('the small notes before the first round sound in the last beat that counts in to it', async () => {
+  player.loadPassage(performPassage(GRACED, wholeMeasures(0, 0)))
+  void player.play(0, FOUR_BEATS)
+  await clockGoesOn(2.5)
+  player.stop()
+  const [firstClick] = clicksFrom(pressed)
+  assert.ok(firstClick)
+  assert.deepEqual(
+    rounded(
+      notesFrom(pressed).map(({ midi, start }) => [
+        midi,
+        start - firstClick.start,
+      ]),
+    ),
+    [
+      [67, 1.9375],
+      [60, 2],
     ],
   )
 })

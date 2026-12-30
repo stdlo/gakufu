@@ -50,6 +50,12 @@ export function timeAt(anchor: Anchor, position: number): number {
   return anchor.time + (position - anchor.position) / anchor.tempoScale
 }
 
+// Where a performance's first sound is: at its start, or before that where
+// small notes lead to it.
+export function firstSound({ notes }: Performance): number {
+  return Math.min(0, notes[0]?.start ?? 0)
+}
+
 export type Round = { performance: Performance; start: number }
 
 export function roundEnd({ performance, start }: Round): number {

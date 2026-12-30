@@ -6,6 +6,7 @@ import {
   performAsPrinted,
   playedTicks,
   secondsAt,
+  timeOfEvent,
   type PerformedNote,
   type Performance,
 } from './performance.ts'
@@ -64,7 +65,9 @@ const SAME_TIME = 1e-6
 
 // The passage as it sounds, from its own start. Every part is heard in it. A
 // note that is under way where it starts is struck there, and one that goes
-// on past its end, by its length, a tie, or the pedal, ends with it.
+// on past its end, by its length, a tie, or the pedal, ends with it. Small
+// notes go with the note they stand before: those of its first note may start
+// before zero, and those of the note after it are left out.
 export function performPassage(score: Score, passage: Passage): Performance {
   const whole = performAsPrinted(score)
   const { first, from, last, to } = passage
@@ -79,7 +82,13 @@ export function performPassage(score: Score, passage: Passage): Performance {
   const length = end - start
 
   function cut(note: PerformedNote): PerformedNote[] {
-    const begins = Math.max(0, note.start - start)
+    const leadsTo = note.isGrace
+      ? timeOfEvent(score, whole, note.source)
+      : undefined
+    if (leadsTo !== undefined && leadsTo > end - SAME_TIME) return []
+    const leadsIn = leadsTo !== undefined && leadsTo > start - SAME_TIME
+    const earliest = leadsIn ? -Infinity : 0
+    const begins = Math.max(earliest, note.start - start)
     const ends = Math.min(length, note.start + note.length - start)
     if (ends - begins < SAME_TIME) return []
     const { sounds, slur, ...rest } = note
@@ -106,7 +115,8 @@ export function performPassage(score: Score, passage: Passage): Performance {
   }
 
   return {
-    notes: whole.notes.flatMap(cut),
+    // One struck at the start began before the small notes that lead to it.
+    notes: whole.notes.flatMap(cut).toSorted((a, b) => a.start - b.start),
     measures: whole.measures
       .slice(first, last + 1)
       .map((measure) => ({ ...measure, start: measure.start - start })),
