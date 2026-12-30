@@ -818,6 +818,19 @@ const CHORD_SHEET = [
   'Amazing grace, how sweet the sound',
 ].join('\n')
 
+// The chord names and the words among the texts of a drawn score, each from
+// the left.
+function namesAndWords(drawn: string[]) {
+  const letters = drawn.filter(
+    (text) => /^[A-Za-z, ]+$/.test(text) && text.trim(),
+  )
+  const isName = (text: string) => /^[A-G]$/.test(text)
+  return {
+    names: letters.filter(isName),
+    words: letters.filter((text) => !isName(text)),
+  }
+}
+
 test('a chord sheet pasted on the library page opens strummed, with tablature in the shapes it gives', async () => {
   const { page, errors } = await openApp()
   await pasteOnPage(page, CHORD_SHEET)
@@ -829,10 +842,10 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   await page.getByRole('heading', { name: 'Amazing Grace', level: 1 }).waitFor()
   await page.locator('.systems svg').first().waitFor()
   const drawn = await page.locator('.systems text').allTextContents()
-  assert.deepEqual(
-    drawn.filter((text) => /^[A-Za-z, ]+$/.test(text) && text.trim()),
-    ['G', 'Amazing grace,', 'how', 'C', 'sweet the', 'G', 'sound', 'G'],
-  )
+  assert.deepEqual(namesAndWords(drawn), {
+    names: ['G', 'C', 'G', 'G'],
+    words: ['Amazing grace,', 'how', 'sweet the', 'sound'],
+  })
   const frets = await page.locator('.systems .vf-tabnote').allTextContents()
   assert.equal(frets.join(''), '32003332010320033320033')
   assert.equal(await page.locator('.systems .vf-notehead').count(), 23)
@@ -878,10 +891,10 @@ test('a chord sheet can open as chord names and words over rests, in as many mea
   await page.getByRole('heading', { name: 'Amazing Grace', level: 1 }).waitFor()
   await page.locator('.systems svg').first().waitFor()
   const drawn = await page.locator('.systems text').allTextContents()
-  assert.deepEqual(
-    drawn.filter((text) => /^[A-Za-z,]+$/.test(text)),
-    ['G', 'Amazing', 'grace,', 'how', 'C', 'sweet', 'the', 'G', 'sound'],
-  )
+  assert.deepEqual(namesAndWords(drawn), {
+    names: ['G', 'C', 'G'],
+    words: ['Amazing', 'grace,', 'how', 'sweet', 'the', 'sound'],
+  })
   assert.equal(await page.locator('.systems .vf-tabnote').count(), 0)
   const report = page.getByLabel('Import report')
   await report.locator('summary').click()

@@ -683,7 +683,8 @@ async function overNote(page: Page, index: number) {
     .nth(index)
     .boundingBox()
   assert.ok(box)
-  return { x: box.x + box.width / 2, y: box.y - 12 }
+  // A head's letter is as high over its middle as under it.
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 - 25 }
 }
 
 test('a press on the music that closes something open over it changes nothing', async () => {
