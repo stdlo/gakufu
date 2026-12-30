@@ -278,3 +278,12 @@ test('the groups are still found in a score saved to a file and opened again', (
   assert.deepEqual(opened, score)
   assert.equal(unsaidGroupsIn(structuredClone(opened), 1), 'six')
 })
+
+test('nothing is offered where a group of one hand has no room for the notes of the other, which have none of their own', () => {
+  const score = pageAsRead(
+    { time: '2/4', right: 'rs (sssss)(ess)', left: 'q (eee)' },
+    { right: 'q e q', left: 'q (eee)' },
+    { right: '(ee) xx q', left: '(eee) q' },
+  )
+  assert.deepEqual(offered(score), [undefined, undefined, undefined])
+})
