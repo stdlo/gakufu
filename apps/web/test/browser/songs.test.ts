@@ -326,6 +326,19 @@ test('a press on a chord shows its shape there and plays it, and a new name goes
   assert.deepEqual(errors, [])
 })
 
+test('a chord of a section that is named again says that its new name goes to the repeats too', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  const popover = page.getByRole('dialog', { name: 'Chord' })
+  await button(sheet(page).locator('section').nth(2), 'F').click()
+  await popover.getByLabel('Make it').fill('Dm')
+  await button(popover, 'Here and in the repeats').click()
+  assert.deepEqual((await chords(page)).slice(8), [
+    ...['Dm', 'G', 'G', 'Em', 'Dm', 'G'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('a song moves by half steps and by a capo from the sheet, the typed line, and the command list, and each change is undone and done again', async () => {
   const { page, errors } = await openApp()
   await paste(page)

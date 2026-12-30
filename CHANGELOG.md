@@ -13,7 +13,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A song is printed, or saved as a PDF, in one column or two, with the shapes of its chords at the top and no section broken where it fits on one page or column.
 - Words with chords over them are a song: pasted in “Paste a tab”, sent with “Send to Gakufu”, or begun empty from “New score”, it is in the library with whose it is, to be found, renamed, duplicated, deleted, and put back. A tab of strings alone is a guitar score as before, and so is every score an earlier chord sheet became.
 - A song opens to be played from, with each chord over its syllable however a line breaks, riffs that never break, large words whose size is chosen on the sheet, and the shapes of its chords at the top for guitar, for piano, or not at all, those the sheet came with first.
-- A press on a chord plays it and shows its shape, and makes it another chord, there or everywhere it stands.
+- A press on a chord plays it and shows its shape, and makes it another chord, there, with the repeats of its section, or everywhere it stands.
 - A song moves up or down by a semitone from its sheet, takes a capo in the same key or with the same chords, and is undone and done again; `:` takes `transpose`, `capo`, and `tempo`.
 - “Edit”, or `E`, opens the words, chords, and riffs of a song as one text, beside it or over it.
 - The strum pattern of a song is drawn as arrows with the count under them, by section where there are several, and one is added from a few common ones in “This song”.

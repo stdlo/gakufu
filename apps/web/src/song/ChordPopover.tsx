@@ -4,6 +4,7 @@ import {
   isChordName,
   renameChord,
   renameChordAt,
+  sectionPlayed,
   type ChordPlace,
   type Song,
 } from '@gakufu/song'
@@ -30,6 +31,16 @@ function timesOf(song: Song, name: string): number {
     .filter((chord) => chord.name === name).length
 }
 
+// Whether the lines of a chord are shown more than once: where they are written
+// out, and where their section is only named again.
+function isRepeated(song: Song, { place }: ChordHeld): boolean {
+  const written = song.sections[place.section]
+  const shown = song.sections.filter(
+    (_, at) => sectionPlayed(song, at) === written,
+  )
+  return shown.length > 1
+}
+
 function Rename(props: {
   song: Song
   held: ChordHeld
@@ -41,6 +52,7 @@ function Rename(props: {
   const [problem, setProblem] = useState<string>()
   const input = useRef<HTMLInputElement>(null)
   const times = timesOf(song, name)
+  const only = times > 1 ? 'Here' : 'Change'
 
   function rename(isEverywhere: boolean) {
     const typed = input.current?.value.trim() ?? ''
@@ -88,7 +100,7 @@ function Rename(props: {
       )}
       <div className="actions">
         <button type="submit" className="tool">
-          {times > 1 ? 'Here' : 'Change'}
+          {isRepeated(song, held) ? 'Here and in the repeats' : only}
         </button>
         {times > 1 && (
           <button type="button" className="tool" onClick={() => rename(true)}>
