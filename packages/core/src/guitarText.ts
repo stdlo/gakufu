@@ -19,11 +19,13 @@ import {
   type ChordShapes,
   type Strums,
 } from './chordsheet/strums.ts'
+import { placeLegatos } from './legato.ts'
 import { newScore } from './measures.ts'
 import type { KeySignature, Score, TimeSignature } from './model.ts'
 import { namesThatFit } from './names.ts'
 import {
   createReporter,
+  LEGATO_LOST,
   LETTERS_PAST_LONGEST,
   type ImportReport,
   type Reporter,
@@ -306,7 +308,11 @@ export function importGuitarText(
     measures,
   })
   if (titled.composer) empty.composer = titled.composer
-  const written = writeMusic(empty, music, guitar, key, time, strums, reporter)
+  const played = writeMusic(empty, music, guitar, key, time, strums, reporter)
+  const { score: written, lost } = placeLegatos(played)
+  for (const { ref, legato } of lost) {
+    details.dropped(LEGATO_LOST[legato], ref.measure)
+  }
   // Each measure added for a held chord is a guess to be looked at.
   const added = sheets.flatMap(({ first, held }) =>
     held.map((measure) => ({ part: 0, staff: 0, measure: first + measure })),

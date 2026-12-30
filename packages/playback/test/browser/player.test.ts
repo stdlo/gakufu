@@ -289,6 +289,20 @@ for (const [sound, midi] of BETWEEN_RECORDINGS) {
   })
 }
 
+for (const sound of ['guitar', 'nylon-guitar', 'steel-guitar'] as const) {
+  test(`a ${sound} note a finger goes on from sounds at the pitch it goes to, and is not struck again`, async (t) => {
+    const { page } = await openPage()
+    const [before, after] = await page.evaluate(
+      (name) => window.playback.renderBent(name, 60, 2),
+      sound,
+    )
+    t.diagnostic(JSON.stringify([before, after]))
+    assert.ok(before && after)
+    assert.deepEqual([before.pitch, after.pitch], [60, 62])
+    assert.ok(after.loudness < before.loudness)
+  })
+}
+
 test('a sampled sound whose recordings have not been fetched plays as the sound made here', async () => {
   const { page } = await openPage()
   const [made, unfetched, fetched] = await page.evaluate(async () => [

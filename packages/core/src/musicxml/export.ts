@@ -15,6 +15,7 @@ import {
   type TimeSignature,
 } from '../model.ts'
 import { clefsIn, endClef } from '../clefs.ts'
+import { legatoSlurs } from '../legato.ts'
 import { tabPositions } from '../staff.ts'
 import { readTempoWords } from '../tempoWords.ts'
 import {
@@ -103,6 +104,7 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
   const lines = staves.map(() =>
     Array.from({ length: MAX_VOICES }, newVoiceLine),
   )
+  const slurs = staves.map(legatoSlursOf)
   const firstNumber = score.measures[0]?.pickup ? 0 : 1
   return element(
     'part',
@@ -119,12 +121,40 @@ function writePart(score: Score, part: Part, index: number): XmlElement {
         ...(index === 0
           ? [...rehearsalMark(meta), ...signs(meta), ...tempoMark(meta)]
           : []),
-        ...writeStaves(part, staves, measure, lines),
+        ...writeStaves(part, staves, measure, lines, slurs),
         ...(index === 0 ? jumpWords(meta) : []),
         ...endBarline(score, measure),
       ])
     }),
   )
+}
+
+type LegatoSlurs = { starts: Set<number>; stops: Set<number> }
+
+const NO_SLURS: LegatoSlurs = { starts: new Set(), stops: new Set() }
+
+// For each voice of a staff, the events of each measure that start and end a
+// slur over a guitar's hammer-ons, pull-offs, and slides.
+function legatoSlursOf({ measures }: Staff): LegatoSlurs[][] {
+  return Array.from({ length: MAX_VOICES }, (_, voice) => {
+    const places = measures.flatMap(({ voices }, measure) =>
+      (voices[voice]?.events ?? []).map((event, index) => ({
+        event,
+        measure,
+        index,
+      })),
+    )
+    const ends = measures.map((): LegatoSlurs => ({
+      starts: new Set(),
+      stops: new Set(),
+    }))
+    for (const { from, to } of legatoSlurs(places.map(({ event }) => event))) {
+      const [first, last] = [places[from], places[to]]
+      if (first) ends[first.measure]?.starts.add(first.index)
+      if (last) ends[last.measure]?.stops.add(last.index)
+    }
+    return ends
+  })
 }
 
 // The staves of a measure one after another, voice by voice, going back
@@ -134,6 +164,7 @@ function writeStaves(
   staves: Staff[],
   measure: number,
   lines: VoiceLine[][],
+  slurs: LegatoSlurs[][][],
 ): XmlElement[] {
   const written: XmlElement[] = []
   let position = 0
@@ -168,6 +199,7 @@ function writeStaves(
           isPedalledNext:
             staff.measures[measure + 1]?.voices[voiceIndex]?.events[0]
               ?.pedalStart === true,
+          legatoSlurs: slurs[staffIndex]?.[voiceIndex]?.[measure] ?? NO_SLURS,
         }),
       )
       position += voiceTicks(voice)
@@ -268,7 +300,8 @@ function hasTabStaff(part: Part): boolean {
 // A guitar's tablature as one more staff, with the same notes and where
 // each is played: MusicXML has no setting for it, and other programs show
 // it so. What is written around the notes stays on the staff above, and so
-// do their fingers, fermatas, hairpins, and pedals, which are said once.
+// do their fingers, fermatas, hairpins, and pedals, which are said once. How
+// a string is played is said on both, since each draws it.
 // An octave line is for notes on a staff, so the tablature has none.
 function tabStaves(part: Part): Staff[] {
   if (!hasTabStaff(part)) return []

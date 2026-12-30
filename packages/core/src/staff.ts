@@ -47,7 +47,7 @@ export const CLEF_SOUNDS: Record<Clef, number> = {
 export type TabPosition = { string: number; fret: number }
 
 // The highest fret a guitar has, counted from the nut.
-const HIGHEST_FRET = 24
+export const HIGHEST_FRET = 24
 
 // Where each note of an event is played on the neck: the place the note
 // carries, or else the free string that gives it the lowest fret. String

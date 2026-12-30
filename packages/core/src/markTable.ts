@@ -22,15 +22,18 @@ import {
 import {
   ARPEGGIOS,
   ARTICULATIONS,
+  BENT_BY,
   BREAKS,
   DYNAMICS,
   fingersOf,
   GLISSANDOS,
   HAIRPINS,
+  LEGATOS,
   MOST_GRACE_NOTES,
   ORNAMENTS,
   PLUCKING_FINGERS,
   SIDES,
+  SLIDE_WAYS,
   TREMOLO_STROKES,
   type Event,
   type Instrument,
@@ -244,6 +247,38 @@ export const NOTE_MARKS: Record<NoteMarkField, Mark> = {
   pluckSide: {
     fits: (value, note) => note.pluck !== undefined && isOneOf(value, SIDES),
     piece: 'first',
+    ofItsInstrument: true,
+  },
+  // What leads to the next note of the string leaves from where this one
+  // ends.
+  legato: {
+    fits: (value) => isOneOf(value, LEGATOS),
+    piece: 'last',
+    only: 'guitar',
+    ofItsInstrument: true,
+  },
+  // A string is bent from where its note is struck.
+  bend: {
+    fits: (value) =>
+      isObject(value) &&
+      isOneOf(value.by, BENT_BY) &&
+      isOptional(value.before, 'boolean') &&
+      isOptional(value.released, 'boolean'),
+    piece: 'first',
+    only: 'guitar',
+    ofItsInstrument: true,
+  },
+  slideIn: {
+    fits: (value) => isOneOf(value, SLIDE_WAYS),
+    piece: 'first',
+    only: 'guitar',
+    ofItsInstrument: true,
+  },
+  slideOut: {
+    fits: (value, note) =>
+      note.legato === undefined && isOneOf(value, SLIDE_WAYS),
+    piece: 'last',
+    only: 'guitar',
     ofItsInstrument: true,
   },
 }

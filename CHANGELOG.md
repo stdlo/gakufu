@@ -72,6 +72,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Marks and fingers
 
+- A guitar’s bends: `bend full`, `bend 1/2`, or `bend 1/4`, with `release` for one let back and `pre` for one made before the note is plucked, drawn as an arrow with how far it goes on the staff and the tablature, played, and kept by MusicXML and MuseScore files.
+- A guitar’s hammer-ons, pull-offs, and slides from one note to the next: `hammer`, `pull`, and `slide` put them on the selected notes, both notes on one string, with a slur on the staff and an arc, a letter, or a line on the tablature, they are played with no new stroke, and MusicXML and MuseScore files keep theirs.
+- A guitar’s slides into a note from no other and off it to none: `slide in up`, `slide in down`, `slide out up`, and `slide out down`, by the way the pitch goes, drawn as a short line by the head and the fret, played, and kept by MusicXML and MuseScore files.
 - The dynamics `ppp`, `fff`, `fp`, `sf`, `sfz`, `fz`, and `rfz`, each played as it is meant, and `staccatissimo`, `breath`, and `caesura`, typed on the `:` line or chosen in Marks: drawn and kept through MusicXML and MuseScore files, where an import left them out.
 - An arpeggio sign before a chord (`arpeggio`, `arpeggio down`), a tremolo's strokes through a stem (`tremolo 3`) or between two notes (`between 3`), and a glissando's line to the next note (`glissando`, `wavy glissando`), typed on the `:` line or chosen in Marks: drawn, played, and kept through MusicXML and MuseScore files, where an import left them out.
 - Trills, mordents, inverted mordents, turns, and inverted turns, typed by name on the `:` line or chosen in Marks, with `wavy` for a trill's line and `ornament b` for the accidental over the sign: drawn, played from the tempo, and kept through MusicXML and MuseScore files, where an import left them out.
@@ -95,6 +98,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### How the page is drawn
 
+- A glissando is drawn on a guitar’s tablature too.
 - A long score opens at once, and transposing one, changing its key, showing or hiding tablature, fingerings, or note names under its staves, changing every measure at once, undoing that, or changing the music's size no longer holds the page: the lines on the screen are laid out and drawn first, and the rest while nothing else is going on. Until then the score ends where it is laid out, and it grows to its full length within seconds.
 - The words under a note, and a chord's name, stand at least a space clear of the next note's, where on a phone the words of two chords in one measure of rests were drawn over each other.
 - The words of a measure before a change of key or time are set in rows that end before the warning of it at the end of their line.
@@ -151,6 +155,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- A pasted tab keeps its hammer-ons (`5h7`), pull-offs (`7p5`), slides (`5/7`, `/7`, `7\`), and bends (`7b9`, `7b9r7`): the fret a bend goes to was a note of its own before.
 - A chord sheet’s syllable that is longer than a score keeps is told of in what the import changed, as MusicXML’s is, where it was cut without a word.
 - A title or a composer’s name longer than 1,000 characters is refused where it is typed, and cut by an import, which says so: a score with one saved a copy and shared a link that could not be opened.
 - In Firefox, “Cancel” ends the fetch of the file that was arriving for reading a PDF, which went on to its end, up to 53 MB.
@@ -199,6 +204,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
+- A note hammered on, pulled off, or slid to is in the shape of the hand it is reached from, the two notes of a tremolo between them are in one shape or one position, and the filled mark on the neck or the keys stays through a trill and a glissando.
 - The fingering panel shows the whole shape the hand holds around a picked note, each finger numbered, and the shape it goes to next in a broken outline, while the score plays too.
 - Over the neck are the shapes of the measures around the cursor with their chords' names; a press on one goes to it, and a name worked out from the notes is written in the score with one press.
 - A piano staff is shown on a guitar's neck too, as the shapes of eight measures, under Guitar in the fingering panel.

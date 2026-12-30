@@ -32,6 +32,7 @@ import {
 import { accidentalsOf } from './accidentals.ts'
 import { withAccidentalSigns } from './accidentalSigns.ts'
 import { beamOver, beamRuns } from './beams.ts'
+import { addBend } from './bends.ts'
 import { addClefChanges } from './clefs.ts'
 import { addArpeggio, tremolosBetween, type Struck } from './figures.ts'
 import { addFrettingFingers } from './frettingFingers.ts'
@@ -39,11 +40,13 @@ import { addGraceFrets, addGraceNotes } from './graceNotes.ts'
 import { widthUnder } from './learnerRows.ts'
 import { lyricRows, type Syllable } from './lyrics.ts'
 import { VERSE_STEP } from './rows.ts'
+import { addShortSlides } from './shortSlides.ts'
 import { SpacedText } from './spacedText.ts'
 import { measuresOf, partOf, tabTuning, type StaffSlot } from './staff.ts'
 import {
   addAccidentals,
   addArticulations,
+  headIndexes,
   measureRest,
   staveNote,
   struct,
@@ -104,6 +107,8 @@ export type EngravedStaff = {
   // That one centred rest.
   measureRest: StaveNote | undefined
   tabVoices: Voice[]
+  // The frets of each event of each voice, for those the tablature has.
+  tabNotes: (TabNote | undefined)[][]
   textVoices: Voice[]
   // The syllables drawn under each event of each voice.
   syllables: Syllable[][][]
@@ -171,26 +176,46 @@ function isMeasureRest(measure: StaffMeasure): boolean {
   )
 }
 
-function tabVoice(
-  meta: MeasureMeta,
+function tabNotes(
   voice: ScoreVoice,
-  runs: TupletRun[],
   tuning: number[],
   capo: number | undefined,
-): Voice {
-  const notes = voice.events.map((event) => {
-    const positions = tabPositions(event.notes, tuning, capo)
-      .filter((position) => position !== undefined)
-      .map((position) => ({ str: position.string, fret: position.fret }))
-    if (positions.length === 0) return new GhostNote(struct(event))
+): (TabNote | undefined)[] {
+  return voice.events.map((event) => {
+    const placed = tabPositions(event.notes, tuning, capo).flatMap(
+      (position, index) => {
+        const written = event.notes[index]
+        return position && written ? [{ position, written }] : []
+      },
+    )
+    const positions = placed.map(({ position }) => ({
+      str: position.string,
+      fret: position.fret,
+    }))
+    if (positions.length === 0) return undefined
     const note = new TabNote({ ...struct(event), positions })
     const top = positions.at(-1)
     if (event.grace && top) {
       addGraceFrets(note, event.grace, top.str, tuning, capo)
     }
     addArpeggio(note, event)
+    placed.forEach(({ written }, place) => {
+      addShortSlides(note, written, place)
+      addBend(note, written.bend, place)
+    })
     return note
   })
+}
+
+function tabVoice(
+  meta: MeasureMeta,
+  { events }: ScoreVoice,
+  runs: TupletRun[],
+  frets: (TabNote | undefined)[],
+): Voice {
+  const notes = events.map(
+    (event, index) => frets[index] ?? new GhostNote(struct(event)),
+  )
   tuplets(notes, runs)
   return softVoice(meta, notes)
 }
@@ -316,6 +341,7 @@ export function engraveStaff(
     notes: measure.voices.map(() => []),
     measureRest: undefined,
     tabVoices: [],
+    tabNotes: measure.voices.map(() => []),
     textVoices: [],
     syllables: measure.voices.map(({ events }) => events.map(() => [])),
     under: underNotes(score, slot, index),
@@ -352,7 +378,14 @@ export function engraveStaff(
         const isLower = voices > 1 && voiceIndex > 0
         addGraceNotes(note, event.grace, clef, isLower, signs)
       }
-      if (instrument === 'guitar') addFrettingFingers(note, event, clef)
+      if (instrument === 'guitar') {
+        addFrettingFingers(note, event, clef)
+        const heads = headIndexes(event)
+        event.notes.forEach((written, index) => {
+          addShortSlides(note, written, heads[index] ?? 0)
+          addBend(note, written.bend, heads[index] ?? 0)
+        })
+      }
       addArpeggio(note, event)
       if (event.tremolo) {
         const beams = BEAMS[event.duration.base] ?? 0
@@ -387,7 +420,9 @@ export function engraveStaff(
     engraved.notes[voiceIndex] = notes
     if (tuning) {
       const heard = sounding.voices[voiceIndex] ?? scoreVoice
-      engraved.tabVoices.push(tabVoice(meta, heard, runs, tuning, capo))
+      const frets = tabNotes(heard, tuning, capo)
+      engraved.tabNotes[voiceIndex] = frets
+      engraved.tabVoices.push(tabVoice(meta, heard, runs, frets))
     }
     const under = engraved.under.filter(({ voice }) => voice === voiceIndex)
     if (under.length > 0) {

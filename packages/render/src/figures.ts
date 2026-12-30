@@ -1,8 +1,15 @@
-// What a spread chord, a tremolo, and a glissando add to the drawn notes:
-// VexFlow's arpeggio sign and its strokes between two notes, and the
-// strokes through a stem and a glissando's line, which are drawn here.
+// What a spread chord, a tremolo, a glissando, and a guitarist's slide add to
+// the drawn notes: VexFlow's arpeggio sign and its strokes between two notes,
+// and the strokes through a stem and the line of a glissando or a slide,
+// which are drawn here.
 
-import { tremoloEnds, type Event, type TremoloStrokes } from '@gakufu/core'
+import {
+  legatoPairs,
+  tremoloEnds,
+  type Event,
+  type Neck,
+  type TremoloStrokes,
+} from '@gakufu/core'
 import {
   AlternatingTremolo,
   Element,
@@ -14,6 +21,7 @@ import {
 } from 'vexflow/bravura'
 import type { SungOver } from './lyrics.ts'
 import { SPACE } from './rows.ts'
+import { headIndexes } from './staveNote.ts'
 
 // The sign before a spread chord, as long as the chord is tall. VexFlow
 // names its signs for the hand's stroke across a guitar's strings, so the
@@ -109,19 +117,23 @@ export function tremolosBetween(
 // One wave of a glissando's wavy line in the music font.
 const WAVE = '\uEAAF'
 // A glissando's line starts and ends this far from its notes.
-const LINE_GAP = 0.4 * SPACE
+export const LINE_GAP = 0.4 * SPACE
 const LINE_WIDTH = 1.2
 // How far a line that leaves or enters the system rises or falls: it has
 // no second note there to lead to.
-const OPEN_END = SPACE
+export const OPEN_END = SPACE
 
 type Point = { x: number; y: number }
+
+// Where a system's notes start and end.
+export type Edges = { left: number; right: number }
 
 function topHead(note: StaveNote): number {
   return Math.min(...note.getYs())
 }
 
-function drawLine(
+// Draws the line of a glissando or of a guitarist's slide.
+export function drawLine(
   ctx: RenderContext,
   from: Point,
   to: Point,
@@ -164,7 +176,7 @@ function follows(before: SungOver, after: SungOver): boolean {
 export function drawGlissandos(
   ctx: RenderContext,
   played: SungOver[],
-  edges: { left: number; right: number },
+  edges: Edges,
   entering: Event['glissando'],
 ): void {
   const [first] = played
@@ -196,4 +208,55 @@ export function drawGlissandos(
       if (to.x > from.x) drawLine(ctx, from, to, isWavy)
     }
   })
+}
+
+// The slides along one voice of one staff, each a line from the head of a
+// note to the head of the one it leads to. `beside` are the voice's events
+// before and after the system: a slide from the one comes in from the
+// system's left edge, and one to the other goes out to its right.
+export function drawSlides(
+  ctx: RenderContext,
+  played: SungOver[],
+  beside: { before: Event | undefined; after: Event | undefined },
+  neck: Neck,
+  edges: Edges,
+): void {
+  const events = [beside.before, ...played.map(({ event }) => event)]
+  events.forEach((event, at) => {
+    // The event at a place of `events` is drawn at the one before it.
+    const [from, to] = [played[at - 1], played[at]]
+    const next = to?.event ?? beside.after
+    if (!event || !next) return
+    for (const pair of legatoPairs(event, next, neck)) {
+      if (pair.legato !== 'slide') continue
+      const start = from && headAt(from, pair.from)
+      const end = to && headAt(to, pair.to)
+      const rise = pair.frets.to > pair.frets.from ? OPEN_END : -OPEN_END
+      if (start && end) {
+        const line = {
+          from: { x: start.right + LINE_GAP, y: start.y },
+          to: { x: end.left - LINE_GAP, y: end.y },
+        }
+        if (line.to.x > line.from.x) drawLine(ctx, line.from, line.to, false)
+      } else if (start) {
+        const right = { x: edges.right, y: start.y - rise }
+        drawLine(ctx, { x: start.right + LINE_GAP, y: start.y }, right, false)
+      } else if (end) {
+        const left = { x: edges.left, y: end.y + rise }
+        drawLine(ctx, left, { x: end.left - LINE_GAP, y: end.y }, false)
+      }
+    }
+  })
+}
+
+// The height of a head or a fret, and how far its event reaches on either
+// side of it.
+export type Head = { y: number; left: number; right: number }
+
+// A head of a drawn event, by its note's place in the event: its height, and
+// how far the event reaches on either side of it.
+function headAt({ event, note }: SungOver, place: number): Head | undefined {
+  const y = note?.getYs()[headIndexes(event)[place] ?? 0]
+  if (!note || y === undefined) return undefined
+  return { y, left: note.getTieLeftX(), right: note.getTieRightX() }
 }

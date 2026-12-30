@@ -17,6 +17,7 @@ import type { Interval } from '../pitch.ts'
 import type { TabPosition } from '../staff.ts'
 import { checkMeasureLength, type ScoreLength } from './limits.ts'
 import type { WaitingGrace } from './readGrace.ts'
+import type { RawLegato } from './readLegato.ts'
 import type { Reporter } from './report.ts'
 
 // One note, chord, or rest of the file. Ticks are counted from the start
@@ -105,6 +106,8 @@ export type RawHold = {
 export type RawPart = {
   measures: RawMeasure[]
   slurs: RawSlur[]
+  // The hammer-ons, pull-offs, and slides of a guitar.
+  legatos: RawLegato[]
   holds: RawHold[]
   // Whether the file is from a program that stops an octave line before the
   // last note under it and not after it.
@@ -124,6 +127,7 @@ export type PartReader = RawPart & {
   transposition: Interval
   ticksPerDivision: number
   openSlurs: Map<string, RawSlur>
+  openLegatos: Map<string, RawLegato>
   // The held syllable of each voice and verse that no line's end or later
   // syllable has followed yet.
   openHolds: Map<string, RawHold>

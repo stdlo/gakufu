@@ -5,8 +5,8 @@
 // staff. Version 3 added how long a syllable is held: before it, one was held
 // along the notes a slur or tie joined to its own. Version 4 added grace
 // notes, ornaments, arpeggios, tremolos, glissandos, breath marks, and
-// caesuras, the dynamics past pp and ff, words at a note, and rehearsal
-// marks.
+// caesuras, the dynamics past pp and ff, words at a note, rehearsal marks,
+// and a guitar's hammer-ons, pull-offs, slides, and bends.
 export const SCHEMA_VERSION = 4
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
@@ -39,6 +39,31 @@ export const FRETTING_FINGERS: readonly Finger[] = [0, 1, 2, 3, 4]
 export type PluckingFinger = 'p' | 'i' | 'm' | 'a'
 export const PLUCKING_FINGERS: readonly PluckingFinger[] = ['p', 'i', 'm', 'a']
 
+// How a guitarist's fretting hand goes on to another note of a string that
+// rings already: a finger hammers onto a higher fret, pulls off to a lower
+// one, or slides along the string to either.
+export const LEGATOS = ['hammerOn', 'pullOff', 'slide'] as const
+export type Legato = (typeof LEGATOS)[number]
+
+// Which way the pitch goes in a slide that starts or ends at no fret in
+// particular.
+export const SLIDE_WAYS = ['up', 'down'] as const
+export type SlideWay = (typeof SLIDE_WAYS)[number]
+
+// How far a bend raises its note, in half steps: a quarter tone, a half tone,
+// a whole tone, one and a half, or two.
+export const BENT_BY = [0.5, 1, 2, 3, 4] as const
+export type BentBy = (typeof BENT_BY)[number]
+
+export type Bend = {
+  by: BentBy
+  // The string is bent before it is plucked, so the note starts at the pitch
+  // it is bent to.
+  before?: boolean
+  // It is let back to the written pitch while the note sounds.
+  released?: boolean
+}
+
 // Over or under the staff.
 export type Side = 'above' | 'below'
 export const SIDES: readonly Side[] = ['above', 'below']
@@ -58,6 +83,16 @@ export type Note = Pitch & {
   // The side its plucking finger's letter is printed on when that is not its
   // voice's own.
   pluckSide?: Side
+  // Guitar only: how the note after it on its string is sounded without
+  // being plucked. That note is one of the event that follows in its voice.
+  legato?: Legato
+  // Guitar only: a slide into the note from no written one, or off it to none,
+  // the way the pitch goes. A note that leads to the next slides off to none.
+  slideIn?: SlideWay
+  slideOut?: SlideWay
+  // Guitar only: the finger pushes the string aside, which raises its pitch
+  // from the one that is written.
+  bend?: Bend
 }
 
 export type Articulation =

@@ -1,5 +1,7 @@
 // A note in the Web Audio graph once it has been started: how it is let go,
-// or dropped, whatever makes its sound.
+// or dropped, and how its pitch moves, whatever makes its sound.
+
+import { bentAt, type Bent } from './schedule.ts'
 
 // A note given to the audio graph.
 export type Voice = {
@@ -7,12 +9,17 @@ export type Voice = {
   // note is let go a breath before it. It has no effect on a note that
   // has already been let go.
   releaseAt: (time: number) => void
+  // Gives the note's pitch new moves, in place of those it had.
+  bend: (bends: Bent[]) => void
   // Drops a note that hasn't started.
   cancel: () => void
 }
 
 // A note that has been started, and is still to be let go.
-export type Tone = { sources: AudioScheduledSourceNode[]; output: AudioNode }
+export type Tone = {
+  sources: (OscillatorNode | AudioBufferSourceNode)[]
+  output: AudioNode
+}
 
 // How a note's sound ends once it is let go.
 export type Release = {
@@ -42,6 +49,37 @@ export function gainNode(context: BaseAudioContext, value: number): GainNode {
   return new GainNode(context, { gain: value })
 }
 
+// What sets a source's pitch, with the value of the pitch it starts at. Every
+// browser has these, where not every one has a recording's `detune`.
+function pitchOf(source: Tone['sources'][number]): {
+  param: AudioParam
+  start: number
+} {
+  const param =
+    source instanceof OscillatorNode ? source.frequency : source.playbackRate
+  return { param, start: param.value }
+}
+
+// Has a pitch follow its moves from a time on.
+function follow(
+  { param, start }: { param: AudioParam; start: number },
+  bends: Bent[],
+  time: number,
+): void {
+  const at = (by: number) => start * 2 ** (by / 12)
+  param.cancelScheduledValues(0)
+  let by = bentAt(bends, time)
+  param.setValueAtTime(at(by), time)
+  for (const bend of bends) {
+    if (bend.to <= time) continue
+    const from = Math.max(bend.from, time)
+    param.setValueAtTime(at(by), from)
+    by = bend.by
+    if (bend.to > from) param.exponentialRampToValueAtTime(at(by), bend.to)
+    else param.setValueAtTime(at(by), from)
+  }
+}
+
 // Sends a note that was started on its way, to ring until its end.
 export function ringing(
   context: BaseAudioContext,
@@ -54,6 +92,8 @@ export function ringing(
     level: number
     // How a slur joins the note to its neighbours, when one does.
     slur?: { fromBefore: boolean; toNext: boolean }
+    // How its pitch moves while it sounds, when it does.
+    bends?: Bent[]
   },
   { seconds, breathSeconds, isByDecibels = false }: Release,
 ): Voice {
@@ -89,8 +129,18 @@ export function ringing(
   }
   releaseAt(note.end)
 
+  const pitches = sources.map(pitchOf)
+  const bend = (bends: Bent[]) => {
+    const time = Math.max(note.start, context.currentTime + SOONEST)
+    for (const pitch of pitches) follow(pitch, bends, time)
+  }
+  if (note.bends) {
+    for (const pitch of pitches) follow(pitch, note.bends, note.start)
+  }
+
   return {
     releaseAt,
+    bend,
     cancel: () => {
       for (const source of sources) source.stop()
       release.disconnect()

@@ -13,6 +13,7 @@ import {
   setOrnament,
   setTremolo,
   setTremoloToNext,
+  writeEvents,
   type Event,
   type Score,
   type Step,
@@ -177,6 +178,53 @@ test('while the score plays the shapes go on with the music', async () => {
   // Stopped, the panel is at the selected note again.
   await page.keyboard.press('Escape')
   await page.locator('.shapes li:nth-child(1)[aria-current]').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('through the upper notes of a trill the neck keeps the note it is over', async () => {
+  const { page, errors } = await openApp()
+  const whole = (fret: number, trilled: Partial<Event> = {}): Event => ({
+    duration: { base: 'whole', dots: 0 },
+    notes: [{ step: 'D', alter: 0, octave: 4, string: 2, fret }],
+    ...trilled,
+  })
+  const empty = newScore({
+    id: 'trill',
+    title: 'Trill',
+    instrument: 'guitar',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 2,
+  })
+  const { score } = writeEvents(
+    empty,
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [
+      whole(3, { ornament: { kind: 'trill' }, chordSymbol: 'D' }),
+      whole(3, { chordSymbol: 'G' }),
+    ],
+  )
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'trill.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  await page.locator('.fretboard .mark.now').waitFor()
+  // The fewest filled marks the neck has had since.
+  await page.locator('.fretboard').evaluate((neck) => {
+    const filled = () => neck.querySelectorAll('.mark.now').length
+    neck.setAttribute('data-fewest', String(filled()))
+    new MutationObserver(() => {
+      const before = Number(neck.getAttribute('data-fewest'))
+      if (filled() < before) neck.setAttribute('data-fewest', String(filled()))
+    }).observe(neck, { childList: true, subtree: true })
+  })
+  await page.keyboard.press('Space')
+  await page.locator('.shapes li:nth-child(2)[aria-current]').waitFor()
+  assert.equal(
+    await page.locator('.fretboard').getAttribute('data-fewest'),
+    '1',
+  )
   assert.deepEqual(errors, [])
 })
 

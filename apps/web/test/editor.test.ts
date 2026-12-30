@@ -88,12 +88,14 @@ import {
   selectTowards,
   setVoice,
 } from '../src/selection.ts'
+import { bendTyped } from '../src/guitarChanges.ts'
 import {
   addAbove,
   pick,
   pickStep,
   pressOn,
   stepThroughChord,
+  removePicked,
 } from '../src/chordNotes.ts'
 import { statusOf } from '../src/statusWords.ts'
 import { getEditor, setEditor, update } from '../src/store.ts'
@@ -5790,6 +5792,177 @@ test('a copied note is pasted with its arpeggio sign and its tremolo, and keeps 
     eventAt(pasted.score, eventOf(0, 1)).notes,
   )
   assert.deepEqual(figuresOf(moved, 1), ['down', 2, undefined, undefined])
+})
+
+// A guitar's quarter notes with the first selected, in Normal.
+function picking(...steps: Step[]): Editor {
+  const typed = type(toggleNotes(guitar()), ...steps)
+  return select(keyed(typed, 'Escape'), eventOf(0, 0))
+}
+
+function legatoOf(editor: Editor, event: number) {
+  return eventAt(editor.score, eventOf(0, event)).notes[0]?.legato
+}
+
+test('a hammer-on, a pull-off, and a slide are typed by name on a guitar, each in place of the one there, and go when typed again', () => {
+  const up = typedLine(picking('C', 'D', 'C'), 'hammer')
+  assert.equal(legatoOf(up, 0), 'hammerOn')
+  const slid = typedLine(up, 'slide')
+  assert.equal(legatoOf(slid, 0), 'slide')
+  assert.equal(legatoOf(typedLine(slid, 'slide'), 0), undefined)
+  const down = typedLine(select(up, eventOf(0, 1)), 'pull')
+  assert.deepEqual(
+    [legatoOf(down, 0), legatoOf(down, 1)],
+    ['hammerOn', 'pullOff'],
+  )
+  // Over a selection, each goes on the notes it can go from.
+  const all = typedLine(
+    { ...slid, selection: { anchor: eventOf(0, 0), head: eventOf(0, 2) } },
+    'hammer',
+  )
+  assert.deepEqual(
+    [legatoOf(all, 0), legatoOf(all, 1)],
+    ['hammerOn', undefined],
+  )
+})
+
+test('a hammer-on, a pull-off, or a slide that cannot be made says why, and changes nothing', () => {
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  const falling = picking('D', 'C')
+  assert.equal(
+    said(falling, 'hammer'),
+    'The next note is no higher. Try “pull”.',
+  )
+  const rising = picking('C', 'D')
+  assert.equal(said(rising, 'pull'), 'The next note is no lower. Try “hammer”.')
+  const last = select(rising, eventOf(0, 1))
+  assert.equal(said(last, 'slide'), 'A slide leads to the next note.')
+  const twoStrings = pickOnNeck(
+    select(
+      pickOnNeck(picking('A', 'D'), A3_ON_THIRD, (note) => !note.string),
+      eventOf(0, 1),
+    ),
+    D4_ON_SECOND,
+    (note) => !note.string,
+  )
+  assert.equal(
+    said(select(twoStrings, eventOf(0, 0)), 'hammer'),
+    'A hammer-on needs both notes on one string.',
+  )
+  const onPiano = select(
+    keyed(type(toggleNotes(blank()), 'C', 'D'), 'Escape'),
+    eventOf(0, 0),
+  )
+  assert.equal(said(onPiano, 'hammer'), 'A hammer-on is for a guitar part.')
+})
+
+test('a slide into a note or off it is typed with the way the pitch goes, goes when typed again, and an open string has none', () => {
+  const note = picking('D', 'E')
+  const into = typedLine(note, 'slide in up')
+  const both = typedLine(into, 'slide out down')
+  const [slid] = eventAt(both.score, eventOf(0, 0)).notes
+  assert.deepEqual([slid?.slideIn, slid?.slideOut], ['up', 'down'])
+  const from = typedLine(both, 'slide in down')
+  assert.equal(eventAt(from.score, eventOf(0, 0)).notes[0]?.slideIn, 'down')
+  const off = typedLine(from, 'slide in down')
+  assert.equal(eventAt(off.score, eventOf(0, 0)).notes[0]?.slideIn, undefined)
+  // E is the open first string.
+  assert.equal(
+    readLine('slide in up', select(note, eventOf(0, 1))).says,
+    'An open string has no slide.',
+  )
+})
+
+test('a bend is typed by how far it goes, with a release or before its note, shows how it was typed, and goes with nothing after the word', () => {
+  const note = picking('D', 'E')
+  const bendOf = (editor: Editor) =>
+    eventAt(editor.score, eventOf(0, 0)).notes[0]?.bend
+  const typed = [
+    'full',
+    '1/2 release',
+    'pre quarter',
+    'Pre 1 1/2 Release',
+    'pre',
+  ]
+  assert.deepEqual(
+    typed.map((answer) => bendOf(typedLine(note, `bend ${answer}`))),
+    [
+      { by: 2 },
+      { by: 1, released: true },
+      { by: 0.5, before: true },
+      { by: 3, before: true, released: true },
+      { by: 2, before: true },
+    ],
+  )
+  const bent = typedLine(note, 'bend pre half release')
+  assert.equal(bendTyped(bent), 'pre 1/2 release')
+  assert.equal(bendOf(typedLine(bent, 'bend')), undefined)
+  const said = (editor: Editor, text: string) => readLine(text, editor).says
+  assert.equal(said(note, 'bend up'), 'A bend is “full”, “1/2”, or “1/4”.')
+  assert.equal(
+    said(select(note, eventOf(0, 1)), 'bend full'),
+    'An open string is not bent.',
+  )
+  // It is copied with its note, and moved with it.
+  const pasted = keyed(paste(select(copy(bent), eventOf(0, 2))), 'Shift+K')
+  assert.deepEqual(eventAt(pasted.score, eventOf(0, 2)).notes[0]?.bend, {
+    by: 1,
+    before: true,
+    released: true,
+  })
+})
+
+test('a hammer-on is copied with both its notes and moved with them, and goes, with a word, when its next note is put on another string or deleted', () => {
+  const up = typedLine(picking('C', 'D'), 'hammer')
+  const both = {
+    ...up,
+    selection: { anchor: eventOf(0, 0), head: eventOf(0, 1) },
+  }
+  const pasted = paste(select(copy(both), eventOf(0, 2)))
+  assert.equal(legatoOf(pasted, 2), 'hammerOn')
+  assert.equal(pasted.notice, undefined)
+  const moved = keyed(both, 'Shift+K')
+  assert.equal(legatoOf(moved, 0), 'hammerOn')
+  assert.equal(moved.notice, undefined)
+
+  const gone = 'A hammer-on with no note to reach was removed.'
+  const second = select(up, eventOf(0, 1))
+  const onThird = { ...D4_ON_SECOND, string: 3, fret: 7 }
+  // The note is put on the third string beside itself, and deleted where it
+  // was, as a note is moved to another string.
+  const onBoth = pickOnNeck(second, onThird, (note) => note.string === 3)
+  assert.equal(legatoOf(onBoth, 0), 'hammerOn')
+  const across = removePicked(onBoth, {
+    at: eventOf(0, 1),
+    place: 0,
+    note: { ...D4_ON_SECOND },
+  })
+  assert.deepEqual(eventAt(across.score, eventOf(0, 1)).notes, [onThird])
+  assert.equal(legatoOf(across, 0), undefined)
+  assert.equal(across.notice, gone)
+  const deleted = keyed(second, 'Backspace')
+  assert.equal(legatoOf(deleted, 0), undefined)
+  assert.equal(deleted.notice, gone)
+})
+
+test('a guitar’s note pressed at its pitch on another string too is plucked and bent there as it was, with no finger', () => {
+  const picked = {
+    ...D4_ON_SECOND,
+    finger: 3,
+    pluck: 'i',
+    bend: { by: 2 },
+  } as const
+  const editor = insertNotes(guitar(), [picked], 'guitar')
+  const onThird = { ...D4_ON_SECOND, string: 3, fret: 7 }
+  const both = pickOnNeck(
+    select(editor, eventOf(0, 0)),
+    onThird,
+    (note) => note.string === 3,
+  )
+  assert.deepEqual(eventAt(both.score, eventOf(0, 0)).notes, [
+    picked,
+    { ...onThird, pluck: 'i', bend: { by: 2 } },
+  ])
 })
 
 test('a staccatissimo, a breath mark, and a caesura are typed by name, go when typed again, and a breath mark goes after no rest', () => {

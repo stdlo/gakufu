@@ -145,6 +145,9 @@ export function startLayers(
     releaseAt: (time) => {
       for (const voice of voices) voice.releaseAt(time)
     },
+    bend: (bends) => {
+      for (const voice of voices) voice.bend(bends)
+    },
     cancel: () => {
       for (const voice of voices) voice.cancel()
     },

@@ -38,7 +38,12 @@ export type GuitarHand = StaffTime & {
   }
 }
 
-type PlacedNote = { place: TabPosition; note: Note }
+type PlacedNote = {
+  place: TabPosition
+  note: Note
+  // A finger goes on to it along a string that rings.
+  isLed?: true
+}
 type PlacedMoment = Moment & {
   placed: PlacedNote[]
   // Whether notes that began before it are held on through it.
@@ -64,12 +69,45 @@ function withPlaces<T extends TabPosition>(places: T[], more: T[]): T[] {
   )
 }
 
-// Every place once, from the lowest string and its lowest fret.
+// From the lowest string and its lowest fret.
+function inOrder<T extends TabPosition>(places: T[]): T[] {
+  return places.toSorted((a, b) => b.string - a.string || a.fret - b.fret)
+}
+
+// Every place once, in order.
 function placesOf(placed: PlacedNote[]): TabPosition[] {
-  return withPlaces(
-    [],
-    placed.map(({ place }) => place),
-  ).toSorted((a, b) => b.string - a.string || a.fret - b.fret)
+  return inOrder(
+    withPlaces(
+      [],
+      placed.map(({ place }) => place),
+    ),
+  )
+}
+
+// Of the notes a finger goes through along a string, those behind the highest:
+// the finger that presses that one leaves them under other fingers, or open.
+function behind(placed: PlacedNote[]): TabPosition[] {
+  const strings = new Set(
+    placed.filter(({ isLed }) => isLed).map(({ place }) => place.string),
+  )
+  return placesOf(placed).filter(
+    ({ string, fret }) =>
+      strings.has(string) &&
+      placed.some(({ place }) => place.string === string && place.fret > fret),
+  )
+}
+
+// The notes of a run as one shape may hold them, a fret for each string: with
+// the highest that a finger goes to along a string, or with the one it goes
+// from.
+function waysToHold(run: PlacedMoment[]): PlacedNote[][] {
+  const placed = run.flatMap((moment) => moment.placed)
+  if (!placed.some(({ isLed }) => isLed)) return [placed]
+  const lower = run.flatMap((moment) => behind(moment.placed))
+  return [
+    placed.filter(({ place }) => !has(lower, place)),
+    placed.filter(({ isLed }) => !isLed),
+  ]
 }
 
 function placeNotes(notes: Note[], guitar: Guitar): PlacedNote[] {
@@ -85,8 +123,11 @@ function placeMoments(moments: Moment[], guitar: Guitar): PlacedMoment[] {
   return moments.map((moment, index) => {
     const startsChord = moment.symbol !== undefined && moment.symbol !== inForce
     inForce = moment.symbol ?? inForce
-    const struck = moment.events.flatMap(({ notes }) =>
-      placeNotes(notes, guitar),
+    const struck = moment.events.flatMap(({ notes, isLed }) =>
+      placeNotes(notes, guitar).map((one) => ({
+        ...one,
+        ...(isLed && { isLed }),
+      })),
     )
     // A string that is picked again rings no more as it did.
     const ringing = placeNotes(ringingAt(moments, index), guitar).filter(
@@ -187,7 +228,9 @@ function isPosition(run: PlacedMoment[], places: TabPosition[]): boolean {
   return (
     run.every(
       ({ placed, hasRinging, measure }) =>
-        placed.length === 1 && !hasRinging && measure === run[0]?.measure,
+        placed.filter(({ isLed }) => !isLed).length === 1 &&
+        !hasRinging &&
+        measure === run[0]?.measure,
     ) &&
     isInReach(places) &&
     isWalked(run)
@@ -225,14 +268,16 @@ function* shapeEnds(
     places = withPlaces(places, placesOf(moment.placed))
     // What is struck at once is held, however far it stretches.
     if (end > start && places.length > before.length) {
-      isHeld &&= canHold(places, guitar)
+      const [held = []] = waysToHold(run)
+      isHeld &&= canHold(placesOf(held), guitar) && isInReach(places)
     }
     if (!isHeld && !isPosition(run, places)) return
-    const isOneChord = () => {
-      const notes = run.flatMap(({ placed }) => placed.map(({ note }) => note))
-      const chord = chordNamed(moment.inForce, notes, guitar)
-      return chord && shapeWith(chord, places, guitar) !== undefined
-    }
+    const isOneChord = () =>
+      waysToHold(run).some((held) => {
+        const notes = held.map(({ note }) => note)
+        const chord = chordNamed(moment.inForce, notes, guitar)
+        return chord && shapeWith(chord, placesOf(held), guitar) !== undefined
+      })
     if (
       moment.measure === run[0]?.measure ||
       isWholeInOneMeasure(run, places) ||
@@ -287,15 +332,26 @@ function handOf(run: PlacedMoment[], guitar: Guitar): GuitarHand | undefined {
   const at = first?.events[0]?.at
   if (!first || !at) return undefined
   const placed = run.flatMap((moment) => moment.placed)
-  const notes = placed.map(({ note }) => note)
-  const own = placesOf(placed)
+  const all = placesOf(placed)
   const start = { at, measure: first.measure, tick: first.tick }
 
   const symbol = first.inForce
-  const named = chordNamed(symbol, notes, guitar)
-  const ofSymbol = named && shapeWith(named, own, guitar)
+  const ways = waysToHold(run)
+  const ofSymbol = ways
+    .map((held) => {
+      const chord = chordNamed(
+        symbol,
+        held.map(({ note }) => note),
+        guitar,
+      )
+      return chord && shapeWith(chord, placesOf(held), guitar)
+    })
+    .find((shape) => shape !== undefined)
   if (symbol && ofSymbol) {
-    const places = withWrittenFingers(ofSymbol, placed)
+    const places = withWrittenFingers(
+      inOrder(withPlaces(ofSymbol, all)),
+      placed,
+    )
     return {
       ...start,
       places,
@@ -303,14 +359,23 @@ function handOf(run: PlacedMoment[], guitar: Guitar): GuitarHand | undefined {
     }
   }
 
+  const [held = []] = ways
+  const notes = held.map(({ note }) => note)
+  const own = placesOf(held)
   const frets = fretsOf(own, guitar)
   const made = frets && chordMade(run, notes)
-  const fingered = frets
-    ? ((made && shapeWith(made, own, guitar)?.filter((p) => has(own, p))) ??
-      placesHeld(withFingers(frets) ?? { frets, fingers: [] }))
-    : fingersByFret(own)
-  const places = withWrittenFingers(fingered, placed)
+  const ofChord =
+    made && shapeWith(made, own, guitar)?.filter((place) => has(own, place))
+  // Where a finger is hammered on over another, each fret has its own.
+  const isOneEach = all.some((place) => place.fret > 0 && !has(own, place))
+  const fingered =
+    ofChord ??
+    (frets && !isOneEach
+      ? placesHeld(withFingers(frets) ?? { frets, fingers: [] })
+      : fingersByFret(all))
+  const places = withWrittenFingers(inOrder(withPlaces(fingered, all)), placed)
   if (symbol && first.symbol) {
+    const named = chordNamed(symbol, notes, guitar)
     const [usual] = named ? voicingsOf(named, guitar) : []
     const shape = usual ? placesHeld(usual) : places
     return {

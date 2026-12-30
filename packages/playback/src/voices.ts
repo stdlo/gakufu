@@ -3,6 +3,7 @@
 // offline; the others are played from recordings of the instrument.
 
 import type { Instrument, Sound } from '@gakufu/core'
+import type { Bent } from './schedule.ts'
 import { samplesOf, type Sample } from './samples.ts'
 import { isSampled, OWN_SOUND, type SampledSound } from './sounds.ts'
 import { gainNode, ringing, type Tone, type Voice } from './voice.ts'
@@ -256,6 +257,8 @@ export function startVoice(
     level?: number
     // How a slur joins the note to its neighbours, when one does.
     slur?: { fromBefore: boolean; toNext: boolean }
+    // How its pitch moves while it sounds, when it does.
+    bends?: Bent[]
   },
 ): Voice {
   const { tone, releaseSeconds, breathSeconds } = timbreOf(note.sound)

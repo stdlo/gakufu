@@ -3,6 +3,7 @@
 import {
   clefsOfEvents,
   measureTicks,
+  soundedNotes,
   midiNumber,
   performScore,
   ticksPlayed,
@@ -224,8 +225,13 @@ export function soundingEvents(): NoteGroup[] | undefined {
   const position = player.position
   const { score } = getEditor()
   const events = new Map<string, NoteGroup>()
-  for (const note of performance.notes) {
-    if (note.start > position || position >= note.start + note.length) continue
+  const heard = performance.notes
+    .filter(
+      ({ start, length }) => start <= position && position < start + length,
+    )
+    .flatMap(soundedNotes)
+    .filter(({ start, end }) => start <= position && position < end)
+  for (const note of heard) {
     const { part, staff, measure, voice, event } = note.source
     const staffMeasure = score.parts[part]?.staves[staff]?.measures[measure]
     const inVoice = staffMeasure?.voices[voice]
@@ -239,7 +245,11 @@ export function soundingEvents(): NoteGroup[] | undefined {
       clef: clefs[event] ?? staffMeasure.clef,
       notes: [],
     }
-    entry.notes.push(...written.filter((n) => midiNumber(n) === note.midi))
+    // The upper note of a trill, and what a glissando goes through, are the
+    // top note's, and are written nowhere.
+    const top = written.slice(-1)
+    const own = written.filter((n) => midiNumber(n) === note.midi)
+    entry.notes.push(...(own.length > 0 ? own : top))
     events.set(key, entry)
   }
   return [...events.values()]

@@ -1679,6 +1679,14 @@ async function drawnAnew(page: Page, title: string): Promise<string[]> {
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await openSample(page, title)
   await laidOut(page)
+  // A guitar's score opens with its neck beside it, which leaves the lines
+  // less room.
+  const neck = page.getByRole('img', { name: /^Fretboard/ })
+  if ((await neck.count()) > 0) {
+    await page.keyboard.press('p')
+    await neck.waitFor({ state: 'detached' })
+    await laidOut(page)
+  }
   return drawings(page)
 }
 
@@ -1956,6 +1964,9 @@ const MARKS: {
   off: string
   at: 'inside' | 'last'
   changes: number[]
+  // For a guitar's marks, the notes of each measure of the score they are put
+  // on, which has its tablature shown.
+  guitar?: Step[]
 }[] = [
   {
     name: 'small notes',
@@ -2064,26 +2075,146 @@ const MARKS: {
     at: 'last',
     changes: [0],
   },
+  {
+    name: 'a glissando on a tablature',
+    on: ['glissando'],
+    off: 'glissando',
+    at: 'last',
+    changes: [0, 1],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
+    name: 'a hammer-on',
+    on: ['hammer'],
+    off: 'hammer',
+    at: 'inside',
+    changes: [0],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
+    name: 'a hammer-on to the next line',
+    on: ['hammer'],
+    off: 'hammer',
+    at: 'last',
+    changes: [0, 1],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
+    name: 'a pull-off to the next line',
+    on: ['pull'],
+    off: 'pull',
+    at: 'last',
+    changes: [0, 1],
+    guitar: ['C', 'D', 'C', 'D'],
+  },
+  {
+    name: 'a slide',
+    on: ['slide'],
+    off: 'slide',
+    at: 'inside',
+    changes: [0],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
+    name: 'a slide to the next line',
+    on: ['slide'],
+    off: 'slide',
+    at: 'last',
+    changes: [0, 1],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
+    name: 'a bend',
+    on: ['bend full'],
+    off: 'bend',
+    at: 'inside',
+    changes: [0],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
+    name: 'a bend before its note, at the end of a line',
+    on: ['bend pre 1/2'],
+    off: 'bend',
+    at: 'last',
+    changes: [0],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
+    name: 'a slide into a note from none',
+    on: ['slide in up'],
+    off: 'slide in up',
+    at: 'inside',
+    changes: [0],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
+  {
+    name: 'a slide off a note to none',
+    on: ['slide out down'],
+    off: 'slide out down',
+    at: 'last',
+    changes: [0],
+    guitar: ['D', 'C', 'D', 'C'],
+  },
 ]
+
+// A guitar's score of so many measures of these quarter notes, with its
+// tablature.
+function onGuitar(title: string, count: number, steps: Step[]): Score {
+  const empty = newScore({
+    id: title.toLowerCase(),
+    title,
+    instrument: 'guitar',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: count,
+  })
+  const events = steps.map((step): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step, alter: 0, octave: 4 }],
+  }))
+  return {
+    ...empty,
+    parts: empty.parts.map((part) => ({
+      ...part,
+      showTab: true,
+      staves: part.staves.map(({ measures }) => ({
+        measures: measures.map((measure) => ({
+          ...measure,
+          voices: [{ events }],
+        })),
+      })),
+    })),
+  }
+}
 
 // Opens a score of three lines of four measures of chords, wide enough that
 // the room a mark takes moves no measure to the next line.
-async function openThreeLines(page: Page, title: string): Promise<void> {
-  await openQuarters(page, quarters(title, 12, ['C', 'E']))
+async function openThreeLines(
+  page: Page,
+  title: string,
+  guitar?: Step[],
+): Promise<void> {
+  await openQuarters(
+    page,
+    guitar ? onGuitar(title, 12, guitar) : quarters(title, 12, ['C', 'E']),
+  )
   await page.setViewportSize({ width: 820, height: 1000 })
   await laidOut(page)
   assert.equal(await page.locator('.systems .system').count(), 3)
 }
 
 // Selects the first chord of the open score, to be edited, or the last one
-// on its first line, after which that line has the left hand's rest.
+// on its first line, after which that line has the left hand's rest. A guitar
+// has no left hand, and its second note is selected.
 async function selectOnFirstLine(
   page: Page,
   at: 'inside' | 'last',
+  isGuitar = false,
 ): Promise<void> {
   await page.keyboard.press('e')
   const heads = page.locator('.systems .system').first().locator('.vf-notehead')
-  const index = at === 'last' ? (await heads.count()) - 2 : 1
+  const after = isGuitar ? 1 : 2
+  const index = at === 'last' ? (await heads.count()) - after : 1
   await heads.nth(index).click({ force: true })
 }
 
@@ -2092,19 +2223,19 @@ function changedLines(before: string[], after: string[]): number[] {
   return after.flatMap((line, index) => (line === before[index] ? [] : [index]))
 }
 
-for (const { name, on, off, at, changes } of MARKS) {
+for (const { name, on, off, at, changes, guitar } of MARKS) {
   test(`${name} put on a drawn score, and taken off, changes the lines it is drawn on and no other, and leaves every line as the score opened anew shows it`, async () => {
     const { page, errors } = await openApp()
-    await openThreeLines(page, 'Marks')
+    await openThreeLines(page, 'Marks', guitar)
     const opened = await drawings(page)
 
-    await selectOnFirstLine(page, at)
+    await selectOnFirstLine(page, at, guitar !== undefined)
     for (const line of on) await typeLine(page, line)
     const marked = await drawings(page)
     assert.deepEqual(changedLines(opened, marked), changes)
     assert.deepEqual(await drawnAnew(page, 'Marks'), marked)
 
-    await selectOnFirstLine(page, at)
+    await selectOnFirstLine(page, at, guitar !== undefined)
     await typeLine(page, off)
     assert.deepEqual(await drawings(page), opened)
     await page.keyboard.press('u')
