@@ -114,6 +114,25 @@ export function pressOn(
   return head === undefined ? select(editor, ref) : pick(editor, ref, head)
 }
 
+// Selects what a finger's tap on the music is on, as a press does, but for a
+// second tap on the note of a chord that is picked, which takes the chord
+// whole: on a phone the heads are too close together to tap beside them.
+export function tapOn(
+  editor: Editor,
+  ref: EventRef,
+  lines: number[],
+  staffLine: number,
+): Editor {
+  const tapped = pressOn(editor, ref, lines, staffLine)
+  const before = pickedNote(editor)
+  const now = pickedNote(tapped)
+  const isAgain =
+    before !== undefined &&
+    now?.place === before.place &&
+    sameEvent(before.at, now.at)
+  return isAgain ? select(editor, ref) : tapped
+}
+
 const PICK_NEEDS_CHORD = 'Select one chord first.'
 
 const PICK_ENDS_SELECTING: Told = {

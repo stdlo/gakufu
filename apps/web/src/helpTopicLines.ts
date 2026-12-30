@@ -62,6 +62,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“+” has what else goes on the note, and what is done around it. “Everything else” there searches every command.',
     'A word, a chord name, or a finger number is changed the same way: tap it where it stands.',
     'Draw a finger sideways across notes to select them.',
+    'While something is changed, a tap on a note’s head goes on to that note, and a second one takes its chord whole.',
     'With the piano’s keys up, a tap on the page writes nothing: it says where the next key writes.',
     'The arrow beside “+” plays from the note, and stops.',
     '“Done” ends. Nothing on the page changes until “Change” is pressed again.',

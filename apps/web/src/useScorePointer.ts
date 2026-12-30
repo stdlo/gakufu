@@ -6,7 +6,14 @@ import { cursorAt, type EventRef } from '@gakufu/core'
 import type { Hit, ScoreView, Written } from '@gakufu/render'
 import { useEffect, useRef, type RefObject } from 'react'
 import { pitchSteps } from './changes.ts'
-import { goToWrite, headAt, pickToWriteOver, pressOn } from './chordNotes.ts'
+import {
+  goToWrite,
+  headAt,
+  pick,
+  pickToWriteOver,
+  pressOn,
+  tapOn,
+} from './chordNotes.ts'
 import {
   holdsSelecting,
   isPrinted,
@@ -26,6 +33,7 @@ import {
   selectTowards,
 } from './selection.ts'
 import { getEditor, update, useEditor } from './store.ts'
+import { openText } from './verseText.ts'
 
 // A place on the screen, as a mouse or pointer event gives it.
 type Point = { clientX: number; clientY: number }
@@ -166,9 +174,9 @@ export function useScorePointer(props: {
     return at && view.current?.hit(at.x, at.y)
   }
 
-  // The note whose head a press while writing is on. A mouse is on it nearly
-  // as far as it is drawn, so that a click on the next line or space writes
-  // there. A finger, which writes nothing there, has more.
+  // The note whose head a press is on. A mouse is on it nearly as far as it is
+  // drawn, so that a click on the next line or space writes there. A finger,
+  // which writes nothing there, has more.
   function headUnder(
     event: React.MouseEvent,
     hit: Hit,
@@ -248,8 +256,9 @@ export function useScorePointer(props: {
     if (event.shiftKey || holdsSelecting(editor)) {
       return update((current) => selectTowards(current, ref))
     }
+    const pressing = contact.current ? tapOn : pressOn
     update((current) =>
-      pressOn(current, ref, linesOf(current, ref), hit.staffLine),
+      pressing(current, ref, linesOf(current, ref), hit.staffLine),
     )
   }
 
@@ -456,31 +465,52 @@ export function useScorePointer(props: {
     return ref && awayFrom(ref, at) < found.distance ? undefined : found
   }
 
-  // Changes what a tap is on with a finger, whatever was being changed: what
-  // is written at a note says the mode, and what is typed is kept first.
-  function changeWritten(written: Written): void {
+  // Goes on to change something else with a finger, with what is typed kept
+  // first.
+  function goOnTo(change: (editor: Editor) => Editor): void {
     const typing = document.activeElement
     if (typing instanceof HTMLInputElement) typing.blur()
-    update((editor) =>
-      select({ ...editor, mode: modeOf(written) }, written.ref),
-    )
+    update(change)
+  }
+
+  // While something is changed, a tap on what is written at a note changes
+  // that, and one on a note's head the note, whatever was being changed. It
+  // stays with what is being changed while notes are written, while selecting
+  // is held on, and while the verses are typed as text, where a tap finds a
+  // note's place in it. Says whether it went on.
+  function goesOn(event: React.MouseEvent): boolean {
+    const editor = getEditor()
+    const { name } = editor.mode
+    const stays =
+      name === 'view' ||
+      name === 'notes' ||
+      holdsSelecting(editor) ||
+      openText(editor) !== undefined
+    if (stays) return false
+    const written = writtenAt(event)
+    if (written) {
+      goOnTo((current) =>
+        select({ ...current, mode: modeOf(written) }, written.ref),
+      )
+      return true
+    }
+    const hit = hitAt(event)
+    const head = hit && headUnder(event, hit)
+    if (!head || name === 'normal') return false
+    goOnTo((current) => pick({ ...current, mode: NORMAL }, head.ref, head.note))
+    return true
   }
 
   function onClick(event: React.MouseEvent) {
     // A mouse has already pressed, and a drag has selected.
     if (!contact.current || contact.current.isSelecting) return
-    const { mode } = getEditor()
-    const written =
-      mode.name === 'notes' || holdsSelecting(getEditor())
-        ? undefined
-        : writtenAt(event)
-    if (written && mode.name !== 'view') return changeWritten(written)
-    if (written) {
-      event.stopPropagation()
-      update((editor) => touch(select(editor, written.ref), modeOf(written)))
-      return
-    }
-    if (mode.name === 'view') {
+    if (getEditor().mode.name === 'view') {
+      const written = writtenAt(event)
+      if (written) {
+        event.stopPropagation()
+        update((editor) => touch(select(editor, written.ref), modeOf(written)))
+        return
+      }
       if (!isOnMusic(event)) return
       // What the page round the music does at a tap is not done as well.
       event.stopPropagation()
@@ -496,6 +526,7 @@ export function useScorePointer(props: {
       return
     }
     const isTwice = isSecondTap(event)
+    if (goesOn(event)) return
     if (isTwice && getEditor().mode.name !== 'notes') pressTwice(event)
     else press(event)
   }

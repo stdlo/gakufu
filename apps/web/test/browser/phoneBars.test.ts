@@ -21,6 +21,7 @@ import {
   change,
   modeNow,
   press,
+  selectedCount,
   slides,
   sliding,
   stored,
@@ -384,6 +385,35 @@ for (const [width, height] of UPRIGHT) {
     assert.equal(events?.[0]?.lyrics?.[0]?.text, 'Sing')
     assert.equal(events?.[1]?.chordSymbol, 'Dm')
     assert.equal(events?.[2]?.notes[0]?.finger, 4)
+    assert.deepEqual(errors, [])
+  })
+}
+
+for (const [width, height] of UPRIGHT) {
+  test(`from the kit of a word, a chord name, a finger, or a measure a tap on a note’s head goes to the note’s, and from the piano’s it does not, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openWritten(page)
+    const third = await notehead(page, 2)
+    for (const [what, mode] of [
+      ['Word', 'lyrics'],
+      ['Chord name', 'chords'],
+      ['Finger', 'fingers'],
+      ['Whole measure', 'measures'],
+    ] as const) {
+      await change(page, what)
+      assert.equal(await modeNow(page), mode)
+      await page.touchscreen.tap(third.x, third.y)
+      assert.equal(await modeNow(page), 'normal')
+      assert.equal(await selectedCount(page), 1)
+    }
+    // A tap on the staff clear of a head stays, to go on to another note.
+    await change(page, 'Finger')
+    const first = await notehead(page, 0)
+    await page.touchscreen.tap(first.x, first.y + 40)
+    assert.equal(await modeNow(page), 'fingers')
+    await change(page, 'Piano keys')
+    await page.touchscreen.tap(third.x, third.y)
+    assert.equal(await modeNow(page), 'notes')
     assert.deepEqual(errors, [])
   })
 }
@@ -757,6 +787,14 @@ test('the verses are typed as text with a button for each mark, which leaves the
   await press(page, 'Underscore: hold a note')
   assert.equal(await focused(page), 'Words as text')
   await page.keyboard.insertText(' sing')
+  // A tap on a note, on a word that is drawn there too, finds its place in the
+  // text and leaves what is typed.
+  const { x, y } = await notehead(page, 1)
+  await page.touchscreen.tap(x, y)
+  await page
+    .locator('.systems')
+    .getByText('ful', { exact: true })
+    .tap({ force: true })
   assert.equal(await page.getByRole('textbox').inputValue(), 'Joy-ful_ sing')
   assert.deepEqual(await troubles(page), [])
   assert.deepEqual(await sliding(page), [])

@@ -219,6 +219,30 @@ test('two quick taps on two heads of one chord pick one and then the other, and 
   assert.deepEqual(errors, [])
 })
 
+test('a second tap on the picked note of a chord takes the chord whole, and a third picks it again', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await change(page)
+  const middle = await notehead(page, 5)
+  const picked = page.locator('.overlay .picked')
+  for (const count of [1, 0, 1, 0]) {
+    // Two quick taps would take the measure.
+    await page.waitForTimeout(400)
+    await page.touchscreen.tap(middle.x, middle.y)
+    assert.equal(await picked.count(), count)
+    assert.equal(await selectedCount(page), 1)
+  }
+  await press(page, 'Up a step')
+  const { parts } = await savedScore(page, 'Ode to Joy')
+  assert.deepEqual(
+    parts[0]?.staves[1]?.measures[0]?.voices[0]?.events[0]?.notes.map(
+      ({ step, octave }) => `${step}${octave}`,
+    ),
+    ['D3', 'F3', 'A3'],
+  )
+  assert.deepEqual(errors, [])
+})
+
 test(
   'two fingers spread on the music zoom it and select nothing',
   chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
