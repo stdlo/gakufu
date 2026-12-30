@@ -90,13 +90,23 @@ function arcsOf(
   })
 }
 
+// Whether a string has a fret in an event, or the event is on another system.
+function isOn(note: TabNote | undefined, string: number): boolean {
+  return note === undefined || fretOn(note, string) >= 0
+}
+
 function drawLegatos(
   ctx: RenderContext,
-  pairs: LegatoPair[],
+  all: LegatoPair[],
   from: TabNote | undefined,
   to: TabNote | undefined,
   edges: Edges,
 ): TabTie[] {
+  // A file can have a note that says no string of its own, which is then on
+  // another string here for what the other voice strikes with it.
+  const pairs = all.filter(
+    ({ string }) => isOn(from, string) && isOn(to, string),
+  )
   for (const { legato, string, frets } of pairs) {
     if (legato !== 'slide') continue
     drawSlide(

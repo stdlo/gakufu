@@ -3057,6 +3057,22 @@ test('a guitar’s hammer-on and pull-off have one slur over the staff and their
   assert.ok(h.y < first.box.top - 10)
 })
 
+test('a hammer-on in a file whose notes say no string is drawn with no arc where the other voice puts the two on different strings', async () => {
+  const score = structuredClone(
+    showing(written([['D3/h E3/h']], { instrument: 'guitar' }), {
+      showTab: true,
+    }),
+  )
+  const [measure] = score.parts[0]?.staves[0]?.measures ?? []
+  const [first] = measure?.voices[0]?.events ?? []
+  assert.ok(measure && first?.notes[0])
+  first.notes[0].legato = 'hammerOn'
+  measure.voices.push({ events: [event('E3/w')] })
+  const [system = []] = await draw(score)
+  assert.equal(fretsOf(system).length, 3)
+  assert.deepEqual(marksIn(system, 'legato'), [])
+})
+
 test('a guitar’s slide is a line from head to head and from fret to fret, slanted the way the pitch goes, under a slur, and a glissando is the same line with none', async () => {
   const [slid = []] = await draw(joined('slide', 'slide'))
   const lines = stacked(slid, 'glissando').map(({ path }) => path)
