@@ -139,7 +139,7 @@ export function AllDeletedRow(props: {
 }) {
   return (
     <Row
-      says={`All ${props.count} deleted scores`}
+      says={`All ${props.count} deleted`}
       forGood={{ ...props.forGood, answer: 'Yes, delete all' }}
     />
   )

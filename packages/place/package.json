@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@gakufu/core": "workspace:*"
+    "@gakufu/core": "workspace:*",
+    "@gakufu/song": "workspace:*"
   }
 }

@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { isUnkept } from './store.ts'
+import { isUnkept } from './unkept.ts'
 
 // What stands in for the app when drawing it fails, in place of a blank page.
 // The app is gone by then, and leaving it has saved the open score, or has

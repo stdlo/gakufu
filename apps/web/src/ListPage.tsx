@@ -93,6 +93,8 @@ export function ListPage(props: { id: string }) {
   const [first] = scores
   const others = library
     .filter(({ id, deleted }) => !list.scores.includes(id) && !deleted)
+    // A song is no piece of a book.
+    .filter(({ song }) => !list.book || !song)
     .toSorted((a, b) => b.updated - a.updated)
 
   // The score whose row a pointer is over.
@@ -205,7 +207,7 @@ export function ListPage(props: { id: string }) {
           </li>
         ))}
       </ol>
-      {scores.length === 0 && <p className="empty">No scores yet.</p>}
+      {scores.length === 0 && <p className="empty">Nothing here yet.</p>}
       {others.length > 0 && (
         <section aria-labelledby="add-to-list">
           <h2 id="add-to-list">Add</h2>

@@ -45,9 +45,8 @@ export type BookShown = {
 export type ListShown = {
   kind: 'list'
   list: ScoreList
-  count: number
-  // The one it opens at.
-  first?: Listed
+  // What is in it, in its order. It opens at the first.
+  scores: Listed[]
 }
 
 export type Row = (ScoreShown | Deleted | BookShown | ListShown) & {
@@ -78,6 +77,12 @@ function finder(search: string): (text: string) => boolean {
     const within = plain(text)
     return words.every((word) => within.includes(word))
   }
+}
+
+// What a row is found by: its name, and for a song its artist too, whom its row
+// names.
+function soughtOf(name: string, scores: Listed[]): string {
+  return [name, ...scores.map(({ song }) => song?.artist ?? '')].join(' ')
 }
 
 // Puts names in order as a person does, in the browser's own language: No. 2
@@ -172,11 +177,6 @@ function foundIn(
     })
 }
 
-function listShown(list: ScoreList, inList: Listed[]): ListShown {
-  const [first] = inList
-  return { kind: 'list', list, count: inList.length, ...(first && { first }) }
-}
-
 export function shelfOf(
   held: Held,
   order: Settings['libraryOrder'],
@@ -211,7 +211,9 @@ export function shelfOf(
       const isOwn = ({ id }: Listed) => list.book?.pieces.includes(id)
       // What a person put in a book stays a list where the book is gone.
       const isList = !list.book || !inList.every(isOwn)
-      if (isList && has(name)) add(listShown(list, inList), name, inList)
+      if (isList && has(name)) {
+        add({ kind: 'list', list, scores: inList }, name, inList)
+      }
       continue
     }
     for (const { id } of book.own) inBooks.add(id)
@@ -224,13 +226,15 @@ export function shelfOf(
   }
   for (const listed of scores) {
     const { id, title } = listed
-    if (!isThere(listed) || inBooks.has(id) || !has(title)) continue
+    if (!isThere(listed) || inBooks.has(id)) continue
+    if (!has(soughtOf(title, [listed]))) continue
     add({ kind: 'score', listed, name: title }, title, [listed])
   }
   const deleted = deletedOf(held)
   for (const row of deleted) {
     const { id, title, scores } = row
-    if (!justDeleted.includes(id) || inBooks.has(id) || !has(title)) continue
+    if (!justDeleted.includes(id) || inBooks.has(id)) continue
+    if (!has(soughtOf(title, scores))) continue
     add(row, title, scores)
   }
 

@@ -33,7 +33,8 @@ import {
   type Row,
   type ScoreShown,
 } from './shelf.ts'
-import { markOf } from './stored.ts'
+import { SongRow } from './song/SongRow.tsx'
+import { isOfNotes, markOf } from './stored.ts'
 
 // All that the library holds, or what of it is looked for: one list, how it is
 // ordered, and what was deleted, which can be put back.
@@ -189,13 +190,16 @@ export function Shelf(props: {
 
   function scoreRow(shown: ScoreShown, face: Face, saysPlace: boolean) {
     const { listed } = shown
-    if (listed.pages !== undefined) {
+    const isKept = atPlace.kept.get(listed.id) === markOf(listed)
+    if (!isOfNotes(listed)) {
+      const Row = listed.song ? SongRow : PagesRow
       return (
-        <PagesRow
+        <Row
           key={listed.id}
           listed={listed}
           face={face}
           hasPlace={saysPlace}
+          isKept={isKept}
           onChanged={listAll}
           onDeleted={listDeleted}
         />
@@ -206,7 +210,7 @@ export function Shelf(props: {
         key={listed.id}
         listed={listed}
         face={face}
-        isKept={atPlace.kept.get(listed.id) === markOf(listed)}
+        isKept={isKept}
         onChanged={listAll}
         onRead={listAgain}
         onTakePart={props.onTakePart}
@@ -296,7 +300,7 @@ export function Shelf(props: {
       </ul>
       {shown.length === 0 && (
         <p className="empty">
-          {search.trim() ? 'No score matches.' : 'No scores yet.'}
+          {search.trim() ? 'Nothing matches.' : 'Nothing here yet.'}
         </p>
       )}
       {(deletedBefore.length > 0 || deletedShown.length > 1) && (

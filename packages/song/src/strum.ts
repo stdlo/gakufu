@@ -86,6 +86,34 @@ export function stepsInQuarter({
   return (division / 4) * (triplets ? 1.5 : 1)
 }
 
+// What is said between two beats, by the twelfths of a beat after the first,
+// which has its number: "1 e & a", and in triplets "1 & a".
+const IN_FOURTHS = new Map([
+  [3, 'e'],
+  [6, '&'],
+  [9, 'a'],
+])
+const IN_THIRDS = new Map([
+  [4, '&'],
+  [8, 'a'],
+])
+
+// How a player counts the steps of a pattern in a time, one count a step. It is
+// empty for a step that falls where nothing is said.
+export function countsOf(
+  pattern: Pick<StrumPattern, 'division' | 'triplets' | 'strokes'>,
+  { beats, beatType }: TimeSignature,
+): string[] {
+  const stepsInBeat = (stepsInQuarter(pattern) * 4) / beatType
+  const between = pattern.triplets ? IN_THIRDS : IN_FOURTHS
+  return pattern.strokes.map((_, step) => {
+    const twelfths = Math.round((step * 12) / stepsInBeat)
+    const part = twelfths % 12
+    const beat = (Math.floor(twelfths / 12) % beats) + 1
+    return part === 0 ? String(beat) : (between.get(part) ?? '')
+  })
+}
+
 const WHOLE_SONG = /\b(?:whole|all|entire|main|every)\b/i
 
 // The words of a name in small letters, with a space round each. "Pre-Chorus"

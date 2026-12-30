@@ -108,7 +108,7 @@ export function LibraryHeader(props: {
         <input
           ref={box}
           type="search"
-          aria-label="Search scores"
+          aria-label="Search the library"
           aria-keyshortcuts="/"
           placeholder="Search"
           value={search}

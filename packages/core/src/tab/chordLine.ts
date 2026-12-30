@@ -127,7 +127,9 @@ export function hasChordInBrackets(
 // A bar line, single or double, or one that makes a repeat.
 export const BAR_LINE = /:?\|[|:.]*/
 
-const REMARK = /(?<!\S)\([^()]*\)/g
+// Words in parentheses beside the chords. Those a bracket touches are sung to
+// the chord in it: "(oh)[G]".
+const REMARK = /(?<!\S)\([^()]*\)(?!\[)/g
 const TOKEN = /:?\|[|:.]*|\[?[^\s|[\]]+\]?/g
 
 // The chords of a line that has more of them than other words, or undefined
@@ -140,7 +142,9 @@ export function chordLineIn(
 ): ChordLine | undefined {
   const holdsChords = (bracket: string) =>
     chordsInBracket(bracket, isChordName).length > 0
-  const remarks = blanked(text, REMARK, (found) => !holdsChords(found))
+  const isRemark = (found: string) =>
+    !holdsChords(found) && !hasChordInBrackets(found, isChordName)
+  const remarks = blanked(text, REMARK, isRemark)
   if (hasChordInBrackets(remarks.text, isChordName)) {
     const outside = blanked(remarks.text, BRACKET, holdsChords)
     if (hasWord(outside.text)) return undefined

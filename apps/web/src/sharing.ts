@@ -1,24 +1,29 @@
-// Giving a score to someone as a link that holds it, and opening such a link.
-// What makes and reads links is fetched when it is first wanted.
+// Giving a score or a song to someone as a link that holds it, and opening
+// such a link. What makes and reads links is fetched when it is first wanted.
 
-import { LinkError, type Score } from '@gakufu/core'
+import { isSongLink, LinkError, type Score } from '@gakufu/core'
+import type { Content } from '@gakufu/place'
 import { findLike, type Named } from './db.ts'
 import { fileName } from './download.ts'
-import { loadLinks, NotFetched } from './lazy.ts'
+import { loadLinks, loadSongs, NotFetched } from './lazy.ts'
 
 type Links = Awaited<ReturnType<typeof loadLinks>>
 
 let links: Links | undefined
 
-// What makes and reads links, fetched, or why there is no link.
-async function fetchLinks(): Promise<Links> {
+// A part of the app that a link needs, fetched, or why there is no link.
+async function fetchedForLink<Part>(load: () => Promise<Part>): Promise<Part> {
   try {
-    links = await loadLinks()
-    return links
+    return await load()
   } catch (error) {
     if (!(error instanceof NotFetched)) throw error
     throw new LinkError(error.message, { cause: error })
   }
+}
+
+async function fetchLinks(): Promise<Links> {
+  links = await fetchedForLink(loadLinks)
+  return links
 }
 
 // Fetches what makes links before it is wanted, since a phone shares only
@@ -27,15 +32,23 @@ export function prepareToShare(): void {
   fetchLinks().catch(() => undefined)
 }
 
-// A score from a link, and the one of the library that it seems to be.
-export type Linked = { score: Score; alreadyThere: Named | undefined }
-
-export async function openLink(fragment: string): Promise<Linked> {
+async function contentOf(fragment: string): Promise<Content> {
+  if (isSongLink(fragment)) {
+    const { songFromLink } = await fetchedForLink(loadSongs)
+    return { song: songFromLink(fragment) }
+  }
   const { scoreFromLink } = links ?? (await fetchLinks())
-  const score = scoreFromLink(fragment)
-  // A library that can't be read keeps nobody from seeing the score.
-  const alreadyThere = await findLike(score).catch(() => undefined)
-  return { score, alreadyThere }
+  return { score: scoreFromLink(fragment) }
+}
+
+// What a link holds, and the one of the library that it seems to be.
+export async function openLink(
+  fragment: string,
+): Promise<{ content: Content; alreadyThere: Named | undefined }> {
+  const content = await contentOf(fragment)
+  // A library that can't be read keeps nobody from seeing it.
+  const alreadyThere = await findLike(content).catch(() => undefined)
+  return { content, alreadyThere }
 }
 
 // What came of sharing a score.
@@ -84,23 +97,26 @@ export function aboutLink(link: string): string {
   )
 }
 
-// Hands a link that holds the score to the system's share sheet, or where
-// there is none copies it. Where the browser allows neither, as it does to a
-// page without HTTPS, the link is given to be copied by hand. It resolves with
-// nothing when the sheet was closed without a choice. It is called within the
-// press that asks for it, and once `prepareToShare` is done it waits for
-// nothing: a phone refuses both the sheet and the clipboard later.
-export async function shareLink(score: Score): Promise<SharedAs | undefined> {
+// Hands a link that holds a score or a song to the system's share sheet, or
+// where there is none copies it. Where the browser allows neither, as it does
+// to a page without HTTPS, the link is given to be copied by hand. It resolves
+// with nothing when the sheet was closed without a choice. It is called within
+// the press that asks for it, and waits for nothing but `toLink`, which gives
+// the link on a page's address: a phone refuses both the sheet and the
+// clipboard later.
+export async function shareAs(
+  title: string,
+  toLink: (page: string) => string | Promise<string>,
+): Promise<SharedAs | undefined> {
   let link: string
   try {
-    const { scoreToLink } = links ?? (await fetchLinks())
-    link = scoreToLink(score, location.origin + location.pathname)
+    link = await toLink(location.origin + location.pathname)
   } catch (error) {
     if (!(error instanceof LinkError)) throw error
     return { text: error.message, isRefused: true }
   }
   const about = aboutLink(link)
-  const shared = { title: fileName(score.title), url: link }
+  const shared = { title: fileName(title), url: link }
   try {
     if ('canShare' in navigator && navigator.canShare(shared)) {
       await navigator.share(shared)
@@ -114,4 +130,12 @@ export async function shareLink(score: Score): Promise<SharedAs | undefined> {
     }
     return { text: `Copy this link: ${about}`, link }
   }
+}
+
+// Shares a score. Once `prepareToShare` is done it waits for nothing.
+export function shareLink(score: Score): Promise<SharedAs | undefined> {
+  return shareAs(score.title, async (page) => {
+    const { scoreToLink } = links ?? (await fetchLinks())
+    return scoreToLink(score, page)
+  })
 }

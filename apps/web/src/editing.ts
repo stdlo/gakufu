@@ -10,6 +10,7 @@ import { loadMusicXmlWriter, loadSlashChords } from './lazy.ts'
 import { setReading } from './modes.ts'
 import { keepInStep } from './newer.ts'
 import type { Held } from './place.ts'
+import { OPEN_SCORE } from './openScore.ts'
 import { closePlayback } from './playback.ts'
 import { closeSource, openSource } from './source.ts'
 import { openEditor, setEditor, setUnkeptEditor } from './store.ts'
@@ -37,7 +38,7 @@ export async function edit(
   await openSource(stored.id, issuesOf(stored.score).length > 0)
   if (closing.aborted) return
   openEditor(setReading(openScore(stored.score), isRead))
-  const stopSaving = keepInStep(stored.id, held)
+  const stopSaving = keepInStep(stored.id, held, OPEN_SCORE)
   closing.addEventListener('abort', () => {
     closePlayback()
     onClosed(stopSaving())

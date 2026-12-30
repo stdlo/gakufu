@@ -1,11 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { deleteScores, type Listed } from './db.ts'
-import { RowLink, type Face } from './LibraryRow.tsx'
 import type { IconName } from './icons.tsx'
+import { RowLink, type Face } from './LibraryRow.tsx'
 import { Menu, type MenuItem } from './Menu.tsx'
-
-// Said of what syncing passes over, where the library's scores are synced.
-export const ON_THIS_DEVICE = 'On this device only'
 
 type Changes = {
   onChanged: () => Promise<void>
@@ -15,8 +12,10 @@ type Changes = {
 export type RowProps = Changes & {
   listed: Listed
   face: Face
-  // Whether a place keeps the library's other scores, and that is to be said.
+  // How it stands with a place: whether one keeps the library's other scores,
+  // and that is to be said, and whether it has this one as it is here.
   hasPlace: boolean
+  isKept: boolean
 }
 
 // What the menu of a row of several scores does with them all, and what is said
@@ -95,27 +94,25 @@ export function useRowActions(
 // The row of something in the library that is no score of notes, as any
 // score's is: a link that opens it, and a menu of what else is done with it
 // from here. What was done is said under it.
-export function RowOnDevice(props: {
+export function PlainRow(props: {
   face: Face
   sign: IconName
-  hasPlace: boolean
-  // What it is.
-  kind: string
+  facts: (string | false)[]
+  // Whether a place has it as it is here.
+  isKept?: boolean
   items: MenuItem[]
+  // The menu was opened, which some of its items make ready for.
+  onOpen?: () => void
   children: ReactNode
 }) {
-  const { face, sign, kind, items } = props
+  const { face, sign, facts, isKept, items } = props
   return (
     <li>
-      <RowLink
-        face={face}
-        sign={sign}
-        facts={[kind, props.hasPlace && ON_THIS_DEVICE]}
-      />
+      <RowLink face={face} sign={sign} facts={facts} isKept={isKept} />
       <Menu
         label={`More for ${face.name}`}
         items={items}
-        onOpen={() => undefined}
+        onOpen={() => props.onOpen?.()}
       />
       {props.children}
     </li>

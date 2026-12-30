@@ -2,6 +2,7 @@
 // was drawn. What is expected is written out from the rule.
 
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import {
   eventAt,
@@ -10,6 +11,7 @@ import {
   newScore,
   odeToJoy,
   readVerses,
+  scoreFromFile,
   scoreToFile,
   setChordSymbol,
   setClef,
@@ -58,7 +60,7 @@ import {
   type Slash,
   type Step,
 } from '@gakufu/core'
-import { chordShapes, chordTones } from '@gakufu/theory'
+import { chordTones } from '@gakufu/theory'
 import { engine } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
 import { address, newContext } from './app.ts'
@@ -2298,18 +2300,20 @@ async function narrowWidthsWithWordsOutOfPlace(
 
 test('the words of a chord sheet stay on the page and clear of each other at every second width from 300 to 480 pixels, strummed and over rests, with one chord to a measure and with two', async () => {
   const sheet = [
-    'Tom Dooley',
+    'Harbour',
     'Key: E',
     '',
     'E',
-    'Met her on the mountain and there I took her life',
+    'Ran down to the harbour and there I saw her sail',
     '| B                      A          |',
-    'Met her on the hillside, stabbed her there',
+    'Ran down to the hillside, waved her there',
   ]
-  for (const shapes of [chordShapes, undefined]) {
-    const { score } = importGuitarText(sheet.join('\n'), 'sheet', chordTones, {
-      shapes,
-    })
+  const overRests = importGuitarText(sheet.join('\n'), 'sheet', chordTones)
+  const strummed = await readFile(
+    new URL('../../../../fixtures/strummed/harbour.gakufu', import.meta.url),
+    'utf8',
+  )
+  for (const score of [scoreFromFile(strummed, 'sheet'), overRests.score]) {
     assert.equal(score.measures.length, 2)
     assert.deepEqual(await narrowWidthsWithWordsOutOfPlace(score), [])
   }

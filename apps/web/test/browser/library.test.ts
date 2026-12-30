@@ -190,13 +190,44 @@ test('a piece in a closed book is found, and shown with the name of its book', a
   await page.getByRole('searchbox').fill('etudes')
   assert.deepEqual(await rows(page), ['Études'])
   await page.getByRole('searchbox').fill('no such score')
-  await page.getByText('No score matches.').waitFor()
+  await page.getByText('Nothing matches.').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a song comes first once it is opened, and goes in a list but not in a book', async () => {
+  const { page, errors } = await openLibrary()
+  await putBook(page, 'Studies', 2)
+  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByLabel('Title').fill('Paper Kites')
+  await page.getByText('Song', { exact: true }).click()
+  await page.getByRole('button', { name: 'Make a song' }).click()
+  await page.locator('.song').waitFor()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  const song = page.getByRole('link', { name: /^Paper Kites\s*Song · Today/ })
+  await song.waitFor()
+  assert.equal((await rows(page))[0], 'Paper Kites')
+
+  const add = page.getByRole('button', { name: 'Add Paper Kites' })
+  await page.getByRole('button', { name: 'More for Studies' }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Add Ode to Joy' }).waitFor()
+  assert.equal(await add.count(), 0)
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+
+  await page.getByRole('button', { name: 'New list' }).click()
+  await page.getByLabel('Name of a new list').fill('Evening')
+  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  await add.click()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  const list = page.getByRole('link', { name: /^Evening/ })
+  await list.getByText(/^1 song/).waitFor()
+  await song.waitFor()
   assert.deepEqual(errors, [])
 })
 
 test('on a phone the search opens under the buttons with the keyboard in it, and each way to close it clears it', async () => {
   const { page, errors } = await openLibrary(PHONE)
-  const box = page.getByRole('searchbox', { name: 'Search scores' })
+  const box = page.getByRole('searchbox', { name: 'Search the library' })
   const search = page.getByRole('button', { name: 'Search', exact: true })
   const close = page.getByRole('button', { name: 'Close search' })
   const isInBox = () =>
@@ -228,7 +259,7 @@ test('on a phone the search opens under the buttons with the keyboard in it, and
 
 test('“/” goes to the search from anywhere in the library, but not from where something is typed', async () => {
   const { page, errors } = await openLibrary()
-  const box = page.getByRole('searchbox', { name: 'Search scores' })
+  const box = page.getByRole('searchbox', { name: 'Search the library' })
   await page.keyboard.press('/')
   await page.keyboard.type('ode/')
   assert.equal(await box.inputValue(), 'ode/')

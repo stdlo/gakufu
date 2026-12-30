@@ -21,6 +21,14 @@ const deletedAt = (listed: Listed, deleted: number): Listed => ({
 const MINUET = score('minuet', 'Minuet', 30)
 const WALTZ = score('waltz', 'Waltz', 20)
 const ETUDE = score('etude', 'Étude', 10)
+const KITES: Listed = {
+  id: 'kites',
+  title: 'Paper Kites',
+  updated: 25,
+  instruments: [],
+  measures: 0,
+  song: { artist: 'The Attic' },
+}
 
 // A book of three pieces, with all of its pages besides.
 const STUDIES: ScoreList = {
@@ -146,8 +154,7 @@ test('a list of a person’s own is a row, and its scores stay rows', () => {
   const { rows } = shelf({ scores: [MINUET, WALTZ], lists: [lesson] })
   assert.deepEqual(names(rows), ['Minuet', 'Lesson', 'Waltz'])
   const [list] = rows.filter((row) => row.kind === 'list')
-  assert.equal(list?.count, 1)
-  assert.equal(list?.first?.id, 'waltz')
+  assert.deepEqual(list?.scores, [WALTZ])
 })
 
 test('a list with nothing in it, which was just made, is first', () => {
@@ -180,6 +187,27 @@ test('a search needs every word, with case and accents apart', () => {
     'Étude in C',
   ])
   assert.deepEqual(names(shelf({ scores }, 'opened', 'étude waltz').rows), [])
+})
+
+test('a song is a row among the scores, and is found by its name and its artist together', () => {
+  const scores = [MINUET, KITES, WALTZ]
+  const found = (search: string) =>
+    names(shelf({ scores }, 'opened', search).rows)
+  assert.deepEqual(found(''), ['Minuet', 'Paper Kites', 'Waltz'])
+  assert.deepEqual(found('attic kites'), ['Paper Kites'])
+  assert.deepEqual(found('cellar'), [])
+})
+
+test('a song deleted just now keeps its row in what its artist was looked for by', () => {
+  const { rows } = shelf(
+    { scores: [MINUET, deletedAt(KITES, 50)], justDeleted: ['kites'] },
+    'opened',
+    'attic',
+  )
+  assert.deepEqual(
+    rows.map((row) => [row.kind, nameOf(row)]),
+    [['deleted', 'Paper Kites']],
+  )
 })
 
 test('a book that was deleted has one row where it was, and one after the rows once the library is opened again', () => {

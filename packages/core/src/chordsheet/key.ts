@@ -2,14 +2,11 @@
 
 import { likelyKey } from '../midi/bars.ts'
 import type { KeySignature } from '../model.ts'
-import type { Reporter } from '../musicxml/report.ts'
 import {
-  intervalForSemitones,
   keyAlter,
   parsePitchClass,
   pitchFromMidi,
   SHARP_ORDER,
-  transposeKey,
 } from '../pitch.ts'
 
 // Looked up with words of the text, so these are maps: a plain object
@@ -92,16 +89,4 @@ export function isKeyOfNames(
     outsideKey(raisedBy(named, 0), given) <
     outsideKey(raisedBy(named, semitonesUp), given)
   )
-}
-
-// The key a text gives, as it sounds, for the notes are written as they sound.
-export function soundingKey(
-  given: KeySignature,
-  named: number[],
-  semitonesUp: number,
-  reporter: Reporter,
-): KeySignature {
-  if (!isKeyOfNames(given, named, semitonesUp)) return given
-  reporter.changed('Key signature, given as named, written as it sounds', 0)
-  return transposeKey(given, intervalForSemitones(semitonesUp, given)).key
 }

@@ -137,12 +137,16 @@ async function toLibrary(page: Page): Promise<void> {
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
 }
 
+// The row of a score or a song by its whole title, right after which the row
+// says what it is.
 const row = (page: Page, title: string) =>
   page.getByRole('listitem').filter({
-    has: page.getByRole('link', { name: new RegExp(`^${title} ?Recorder`) }),
+    has: page.getByRole('link', {
+      name: new RegExp(`^${title} ?(Recorder|Piano|Song)`),
+    }),
   })
 
-// Waits until the place has the score as the device has it.
+// Waits until the place has the score or the song as the device has it.
 async function kept(page: Page, title: string): Promise<void> {
   await row(page, title).getByRole('img', { name: 'Synced' }).waitFor()
 }
@@ -783,6 +787,37 @@ test('a book kept as its pages stays on its device: nothing of it is sent, also 
   assert.deepEqual(await keptOf(desk, id), [])
 })
 
+test('a song is on the other device with its mark, and open there it takes a change as it is made, which closes a chord that is pressed', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await desk.getByRole('button', { name: 'New score' }).click()
+  await desk.getByLabel('Title').fill('Paper Kites')
+  await desk.getByText('Song', { exact: true }).click()
+  await desk.getByRole('button', { name: 'Make a song' }).click()
+  await desk
+    .getByLabel('Words, chords, and riffs')
+    .fill('[Verse]\nG\nPaper kites')
+  await toLibrary(desk)
+  await kept(desk, 'Paper Kites')
+
+  const phone = await device()
+  await getBack(phone, words)
+  await kept(phone, 'Paper Kites')
+  await phone.getByRole('link', { name: /^Paper Kites/ }).click()
+  await phone.locator('.song .words').getByText('Paper kites').waitFor()
+  await phone.locator('.song .chord').getByText('G').click()
+  const pressed = phone.getByRole('dialog', { name: 'Chord' })
+  await pressed.waitFor()
+
+  await desk.getByRole('link', { name: /^Paper Kites/ }).click()
+  await desk.getByRole('button', { name: 'Up a semitone' }).click()
+  await toLibrary(desk)
+  await kept(desk, 'Paper Kites')
+  await askNow(phone)
+  await phone.locator('.song .chord').getByText('Ab').first().waitFor()
+  await pressed.waitFor({ state: 'hidden' })
+})
+
 test('a deleted score that is put back is not marked as kept before the place has it again', async () => {
   const desk = await device()
   await startKeeping(desk)
@@ -1000,7 +1035,7 @@ test('a sample or a linked score stored again after it was deleted for good is a
   await kept(desk, 'Jingle Bells')
   await desk.reload()
   await keepLinked('Aria, a sketch')
-  await synced(desk)
+  await kept(desk, 'Aria, a sketch')
 
   await askNow(phone)
   const deleted = phone.getByRole('region', { name: 'Deleted' })
@@ -1033,7 +1068,7 @@ test('the question whether to delete all the deleted scores for good closes when
 
   for (const title of ['Aria', 'Ode to Joy']) await deleteScore(desk, title)
   const all = desk.getByRole('listitem').filter({ hasText: /^All \d deleted/ })
-  await all.getByText('All 2 deleted scores').waitFor()
+  await all.getByText('All 2 deleted').waitFor()
   await all.getByRole('button', { name: 'Delete for good' }).click()
   const sure = all.getByRole('button', { name: 'Yes, delete all' })
   await sure.waitFor()
@@ -1042,7 +1077,7 @@ test('the question whether to delete all the deleted scores for good closes when
   await until(async () => (await stored(phone, 'Bourrée')).rev === rev + 1)
 
   await askNow(desk)
-  await all.getByText('All 3 deleted scores').waitFor()
+  await all.getByText('All 3 deleted').waitFor()
   assert.equal(await sure.count(), 0)
   assert.equal(await desk.getByText(/^Deleted “/).count(), 3)
 })

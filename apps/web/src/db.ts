@@ -1,8 +1,9 @@
 // The library: every score, kept in the browser's IndexedDB with a list of
 // them all, for a score recognized from pages, those pages, what syncing
 // with a place has noted of each, the lists the user puts scores in, the books
-// whose pages are scores as they are, which `book/changeBooks.ts` keeps, and
-// what is written on those pages, which `book/keptMarks.ts` does.
+// whose pages are scores as they are, which `book/changeBooks.ts` keeps, what
+// is written on those pages, which `book/keptMarks.ts` does, and song sheets,
+// which `song/changeSongs.ts` does.
 
 import {
   fromOlderVersion,
@@ -13,6 +14,7 @@ import {
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import type { Book } from '@gakufu/pages'
+import type { Content } from '@gakufu/place'
 import { BOOK_BYTES, keysOf } from './book/bookBytes.ts'
 import { keepHidden } from './hiddenPages.ts'
 import { askToKeep } from './keeping.ts'
@@ -32,10 +34,12 @@ import {
   goneOf,
   isNoteOver,
   isPastUndo,
+  isSynced,
   isToBeTold,
   listingOf,
   markOf,
   putBack,
+  storedContent,
   storedNew,
   type Entry,
   type Gone,
@@ -44,7 +48,9 @@ import {
   type Listed,
   type Noted,
   type Stored,
+  type StoredContent,
   type StoredPiece,
+  type StoredSong,
 } from './stored.ts'
 
 export type { Listed, Stored }
@@ -63,12 +69,13 @@ type StoredPage = { type: string; bytes: ArrayBuffer }
 // A library from before pages were stored as bytes has them as Blobs.
 type StoredSource = Omit<Source, 'pages'> & { pages: (StoredPage | Blob)[] }
 
-// What is kept under a score's id: the score, or which pages of a book it is,
-// what the library shows of it, the pages it was read from, its import's
-// report, and what syncing with a place has noted of it.
+// What is kept under a score's id: the score, which pages of a book it is, or
+// the song sheet, what the library shows of it, the pages it was read from, its
+// import's report, and what syncing with a place has noted of it.
 const STORES = [
   'scores',
   'pieces',
+  'songs',
   'listed',
   'sources',
   'reports',
@@ -173,10 +180,13 @@ function bringScoresUp(upgrade: IDBTransaction): void {
 // them, version 8 what syncing with a place has noted of each, version 9 the
 // soundfonts, version 10 the scores with notes in parentheses, version 11 the
 // books and the scores that are pages of them, version 13 what is written on
-// those pages, and version 14 the scores with slashes. A new version of the
-// score needs one of the library too, since its scores are brought up to it
-// only here.
-const VERSION = 14
+// those pages, version 14 the scores with slashes, and version 15 the song
+// sheets. Version 16 stores nothing in another way: it ends the use of the
+// library by a tab of the Gakufu before it, which would save an open song over
+// what syncing had put there from another device. A new version of the score
+// needs one of the library too, since its scores are brought up to it only
+// here.
+const VERSION = 16
 
 // Brings a library of any earlier version to this one and loses nothing of
 // it: the pages and the reports stay as they are stored.
@@ -238,16 +248,20 @@ function open(): Promise<IDBDatabase> {
   return opened
 }
 
-// The stores a score's record is written to. Each write of one writes both in
-// one transaction, so the library's list never says other than what is
-// stored.
-const RECORD = ['scores', 'listed'] as const
+// The stores a score's record is written to, or a song's. Each write of one
+// writes it and the list in one transaction, so the library's list never says
+// other than what is stored.
+const RECORD = ['scores', 'songs', 'listed'] as const
 // And those of a score that is pages.
 export const PIECE = ['pieces', 'listed'] as const
 
+function storeOf(stored: Kept): 'scores' | 'pieces' | 'songs' {
+  if ('piece' in stored) return 'pieces'
+  return 'song' in stored ? 'songs' : 'scores'
+}
+
 export function putRecord(transaction: IDBTransaction, stored: Kept): void {
-  const store = 'piece' in stored ? 'pieces' : 'scores'
-  transaction.objectStore(store).put(stored)
+  transaction.objectStore(storeOf(stored)).put(stored)
   transaction.objectStore('listed').put(listingOf(stored))
 }
 
@@ -392,7 +406,7 @@ function writing(database: IDBDatabase): {
   scores: IDBObjectStore
   listed: IDBObjectStore
   noted: IDBObjectStore
-  put: (stored: Stored) => void
+  put: (stored: StoredContent) => void
 } {
   const transaction = database.transaction([...RECORD, 'noted'], 'readwrite')
   return {
@@ -409,7 +423,7 @@ function writing(database: IDBDatabase): {
 
 // Stores a record over whatever is there. It reads nothing first, with or
 // without a place: a page that is going away gets no second step.
-async function storeRecord(record: Stored): Promise<void> {
+async function storeRecord(record: StoredContent): Promise<void> {
   const database = await library()
   return new Promise((resolve, reject) => {
     const { transaction, put } = writing(database)
@@ -451,9 +465,9 @@ export async function storeLacking(score: Score): Promise<string> {
   return keptAs
 }
 
-// Stores the record of a score of the user's own, which makes the library
-// worth keeping.
-async function saveRecord(record: Stored): Promise<void> {
+// Stores the record of a score or a song of the user's own, which makes the
+// library worth keeping.
+export async function saveRecord(record: StoredContent): Promise<void> {
   await storeRecord(record)
   tellOfChange()
   // The score is stored whatever the browser answers.
@@ -464,11 +478,10 @@ export function saveScore(score: Score): Promise<void> {
   return saveRecord(storedNew(score))
 }
 
-// Saves the open score for the last time, as it is left or its page goes
-// away. A copy of the same record is there until it is stored, since the
+// Saves the open score or song for the last time, as it is left or its page
+// goes away. A copy of the same record is there until it is stored, since the
 // page may be gone before that.
-export async function saveLeaving(score: Score): Promise<void> {
-  const record = storedNew(score)
+export async function saveLeaving(record: StoredContent): Promise<void> {
   const saved = saveRecord(record)
   const dropCopy = keepCopy(record)
   await saved
@@ -508,55 +521,61 @@ export async function saveCopyOf(id: string, copy: Score): Promise<void> {
 // What tells one score of the library from another.
 export type Named = Pick<Stored, 'id' | 'title' | 'deleted'>
 
-// The library's own score that one from a link seems to be: the one with its
-// id, or else with its title.
-function likeOf(library: Listed[], score: Score): Named | undefined {
+// The library's own score that one from a link seems to be, or its own song:
+// the one with its id, or else with its title.
+function likeOf(library: Listed[], content: Content): Named | undefined {
+  const isSong = 'song' in content
+  const linked = isSong ? content.song : content.score
   const there = library.filter(
-    ({ deleted, pages }) => deleted === undefined && pages === undefined,
+    (listed) =>
+      listed.deleted === undefined &&
+      isSynced(listed) &&
+      (listed.song !== undefined) === isSong,
   )
   return (
-    there.find(({ id }) => id === score.id) ??
-    there.find(({ title }) => title === score.title)
+    there.find(({ id }) => id === linked.id) ??
+    there.find(({ title }) => title === linked.title)
   )
 }
 
-export async function findLike(score: Score): Promise<Named | undefined> {
-  return likeOf(await listScores(), score)
+export async function findLike(content: Content): Promise<Named | undefined> {
+  return likeOf(await listScores(), content)
 }
 
-// Stores a score from a link, and resolves with the id it is kept as. That is
-// its own unless a score here has it, a deleted one included, or one deleted
-// for good still does, so that nothing is ever replaced, here or on another
-// device. `known` is the score like it that whoever
-// keeps it has been told of. When another is found, it resolves with that and
-// stores nothing. The library is read and written in one transaction, so
-// another tab can't add the same score in between.
-export async function keepScore(
-  score: Score,
+// Stores a score or a song from a link, and resolves with the id it is kept as.
+// That is its own unless a score here has it, a deleted one included, or one
+// deleted for good still does, so that nothing is ever replaced, here or on
+// another device. `known` is the score like it that whoever keeps it has been
+// told of. When another is found, it resolves with that and stores nothing. The
+// library is read and written in one transaction, so another tab can't add the
+// same score in between.
+export async function keepLinked(
+  content: Content,
   known: string | undefined,
 ): Promise<{ keptAs?: string; found?: Named }> {
+  const { id: ownId } = 'song' in content ? content.song : content.score
   const database = await library()
   const kept = await new Promise<{ keptAs?: string; found?: Named }>(
     (resolve, reject) => {
-      const { transaction, scores, listed, noted } = writing(database)
+      const { transaction, listed, noted } = writing(database)
       // The list names every score, so none is read to look for one like it.
       const read: IDBRequest<Listed[]> = listed.getAll()
-      const note: IDBRequest<Noted | undefined> = noted.get(score.id)
+      const note: IDBRequest<Noted | undefined> = noted.get(ownId)
       let result = {}
       note.onsuccess = () => {
-        const found = likeOf(read.result, score)
+        const found = likeOf(read.result, content)
         if (found && found.id !== known) {
           result = { found }
           return
         }
         const isTaken =
           note.result?.gone !== undefined ||
-          read.result.some(({ id }) => id === score.id)
-        const id = isTaken ? newId() : score.id
-        const stored = storedNew({ ...score, id })
+          read.result.some(({ id }) => id === ownId)
+        const id = isTaken ? newId() : ownId
+        const stored = storedContent(content, id)
         // Added, and never put in the place of another, whatever the list
         // says.
-        scores.add(stored)
+        transaction.objectStore(storeOf(stored)).add(stored)
         listed.put(listingOf(stored))
         transaction.commit()
         result = { keptAs: id }
@@ -619,14 +638,18 @@ export async function writeEntry(
   return new Promise((resolve, reject) => {
     const transaction = database.transaction([...RECORD, 'noted'], 'readwrite')
     const notes = transaction.objectStore('noted')
-    const stored: IDBRequest<Stored | undefined> = transaction
+    const score: IDBRequest<Stored | undefined> = transaction
       .objectStore('scores')
+      .get(id)
+    const song: IDBRequest<StoredSong | undefined> = transaction
+      .objectStore('songs')
       .get(id)
     const noted: IDBRequest<Noted | undefined> = notes.get(id)
     let isWritten = false
     noted.onsuccess = () => {
       try {
-        const left = change({ stored: stored.result, noted: noted.result })
+        const stored = score.result ?? song.result
+        const left = change({ stored, noted: noted.result })
         if (!left) return
         if (left.stored) putRecord(transaction, left.stored)
         if (left.noted) notes.put(left.noted)
@@ -668,9 +691,10 @@ export async function changeScore(
   return made
 }
 
-// Changes the records of scores, of notes or of pages, in one transaction, and
-// resolves with whether there was one of each.
-async function changeEither(
+// Changes the records that are kept under some ids, of notes, of pages, or of
+// song sheets, in one transaction, and resolves with whether there was one of
+// each.
+async function changeAny(
   ids: string[],
   change: <Record extends Kept>(record: Record) => Record,
 ): Promise<boolean> {
@@ -678,7 +702,7 @@ async function changeEither(
   return new Promise((resolve, reject) => {
     const transaction = database.transaction([...RECORD, 'pieces'], 'readwrite')
     let changed = 0
-    for (const name of ['scores', 'pieces']) {
+    for (const name of ['scores', 'pieces', 'songs']) {
       for (const id of ids) {
         const read: IDBRequest<Kept | undefined> = transaction
           .objectStore(name)
@@ -701,7 +725,7 @@ async function changeEither(
 // deleted long enough ago.
 export async function deleteScores(ids: string[]): Promise<void> {
   const now = Date.now()
-  await changeEither(ids, (record) => deletedNow(record, now))
+  await changeAny(ids, (record) => deletedNow(record, now))
   tellOfChange()
 }
 
@@ -712,7 +736,7 @@ export function deleteScore(id: string): Promise<void> {
 // Puts deleted scores back as they are stored, which is how another tab may
 // have saved them since. It resolves with whether all were still there.
 export async function restoreScores(ids: string[]): Promise<boolean> {
-  const areThere = await changeEither(ids, putBack)
+  const areThere = await changeAny(ids, putBack)
   tellOfChange()
   return areThere
 }

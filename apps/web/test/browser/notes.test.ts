@@ -1346,6 +1346,7 @@ test('a score read from pages before its unsure measures were kept in it has the
     'pieces',
     'reports',
     'scores',
+    'songs',
     'soundfonts',
     'sources',
   ])
@@ -1394,8 +1395,14 @@ async function pageWithLibrary(
   return { page, errors }
 }
 
-// What of the library is empty where no book was ever kept.
-const NO_BOOKS = { books: [], bookBytes: [], marks: [], pieces: [] }
+// What of the library is empty where no book and no song was ever kept.
+const NO_BOOKS_OR_SONGS = {
+  books: [],
+  bookBytes: [],
+  marks: [],
+  pieces: [],
+  songs: [],
+}
 
 // What the library holds now, with each page of `sources` as how many bytes
 // it has.
@@ -1464,7 +1471,7 @@ test('a library that kept what an import left out, and no list of its scores, is
     .getByText('Deleted “Gone”.')
     .waitFor()
   assert.deepEqual(await libraryNow(page), {
-    ...NO_BOOKS,
+    ...NO_BOOKS_OR_SONGS,
     listed: [
       {
         id: 'gone',
@@ -1527,7 +1534,7 @@ test('a library with its syllables held as they are now, and no list of its scor
     .waitFor()
   const listing = { instruments: ['piano'], measures: 16 }
   assert.deepEqual(await libraryNow(page), {
-    ...NO_BOOKS,
+    ...NO_BOOKS_OR_SONGS,
     listed: [
       { id: 'gone', title: 'Gone', updated: 0, ...listing, deleted },
       { id, title, updated: 1, ...listing },
@@ -1559,7 +1566,7 @@ test('a library with lists, and scores from before grace notes, has the same lis
   await page.goto(address)
   await page.getByRole('link', { name: /Evening/ }).waitFor()
   assert.deepEqual(await libraryNow(page), {
-    ...NO_BOOKS,
+    ...NO_BOOKS_OR_SONGS,
     listed,
     lists,
     noted: [],
@@ -1599,7 +1606,7 @@ test('a library with lists, from before it noted what a place has of its scores,
     .getByText('1 score')
     .waitFor()
   assert.deepEqual(await libraryNow(page), {
-    ...NO_BOOKS,
+    ...NO_BOOKS_OR_SONGS,
     ...before,
     noted: [],
     soundfonts: [],
@@ -1637,7 +1644,7 @@ test('a library with what a place has of its scores, from before soundfonts were
     .getByText('1 score')
     .waitFor()
   assert.deepEqual(await libraryNow(page), {
-    ...NO_BOOKS,
+    ...NO_BOOKS_OR_SONGS,
     ...before,
     soundfonts: [],
     sources: [{ id, layout, pages: [3] }],
@@ -1684,7 +1691,7 @@ test('a library with soundfonts, and a score from before notes in parentheses or
     await page.getByRole('link', { name: new RegExp(title) }).click()
     await page.locator('.systems svg').first().waitFor()
     assert.deepEqual(await libraryNow(page), {
-      ...NO_BOOKS,
+      ...NO_BOOKS_OR_SONGS,
       ...others,
       scores: scoresIn(7),
     })
@@ -1718,7 +1725,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
   await row.getByText('piano · 16 measures').waitFor()
   const sources = [{ id, layout, pages: [3] }]
   assert.deepEqual(await libraryNow(page), {
-    ...NO_BOOKS,
+    ...NO_BOOKS_OR_SONGS,
     ...before,
     lists: [],
     noted: [],
@@ -1739,7 +1746,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
     [{ name: 'Evening', scores: [id] }],
   )
   assert.deepEqual(others, {
-    ...NO_BOOKS,
+    ...NO_BOOKS_OR_SONGS,
     ...before,
     noted: [],
     soundfonts: [],
@@ -1765,7 +1772,7 @@ test('a library that kept a list of its scores, and the measures passed as right
   await row.getByText('piano · 16 measures').waitFor()
   const { scores, ...others } = await libraryNow(page)
   assert.deepEqual(others, {
-    ...NO_BOOKS,
+    ...NO_BOOKS_OR_SONGS,
     listed,
     lists: [],
     noted: [],
@@ -1802,7 +1809,7 @@ test('a library with no room for soundfonts gains it, and its scores, its lists,
   await page.goto(address)
   await page.getByRole('link', { name: new RegExp(title) }).waitFor()
   assert.deepEqual(await libraryNow(page), {
-    ...NO_BOOKS,
+    ...NO_BOOKS_OR_SONGS,
     ...library,
     soundfonts: [],
   })

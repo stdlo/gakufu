@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { bookAddress } from './book/address.ts'
+import { ON_THIS_DEVICE } from './book/inWords.ts'
 import { loadPages } from './lazy.ts'
 import { addressIn, RowText } from './LibraryRow.tsx'
 import { Icon } from './icons.tsx'
 import { listAddress } from './lists.ts'
 import { Menu } from './Menu.tsx'
-import { ON_THIS_DEVICE, useActionsOn } from './RowOnDevice.tsx'
+import { useActionsOn } from './PlainRow.tsx'
 import type { BookShown } from './shelf.ts'
 
 // A book of the library, with its pieces under it while it is open. A press on

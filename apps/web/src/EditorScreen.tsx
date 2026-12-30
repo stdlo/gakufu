@@ -92,7 +92,8 @@ import {
   shownScore,
 } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
-import { getEditor, isUnkept, update, useEditor } from './store.ts'
+import { getEditor, update, useEditor } from './store.ts'
+import { isUnkept } from './unkept.ts'
 import { usePointer } from './pointer.ts'
 import { TouchBar } from './TouchBar.tsx'
 
@@ -191,6 +192,10 @@ function belongsToControl(event: KeyboardEvent): boolean {
   )
 }
 
+function sayRefused(why: string): void {
+  update((editor) => refuse(editor, why))
+}
+
 export function EditorScreen(props: {
   // Given for a score from a link that is not in the library.
   linked: { alreadyThere: Named | undefined } | undefined
@@ -240,7 +245,7 @@ export function EditorScreen(props: {
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
-  const print = usePrint()
+  const print = usePrint(sayRefused)
   // What came of the last “Share a link”, until something else is done.
   const [sharedAs, setSharedAs] = useState<SharedAs>()
   const partAsScore = usePartAsScore()
@@ -476,11 +481,17 @@ export function EditorScreen(props: {
           </button>
         </div>
       )}
-      {props.linked && <LinkedBar {...props.linked} />}
+      {props.linked && (
+        <LinkedBar
+          {...props.linked}
+          id={id}
+          onKeep={() => ({ score: getEditor().score })}
+        />
+      )}
       {sharedAs && (
         <SharedNote
           shared={sharedAs}
-          score={getEditor().score}
+          onSaveCopy={() => saveCopy(getEditor().score)}
           onClose={() => setSharedAs(undefined)}
         />
       )}

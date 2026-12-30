@@ -1,4 +1,5 @@
 import { sampleScores, type ImportReport } from '@gakufu/core'
+import type { Told } from '@gakufu/song'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { CUT_SHORT, wasCutShort } from './cutShort.ts'
 import { clearDeleted, storeScore } from './db.ts'
@@ -35,6 +36,8 @@ export function Library(props: {
   // Why the last score was not opened, when the library stands in for it.
   refusal: string | undefined
   onImported: (id: string, report: ImportReport) => void
+  // A song was read from a sheet, and what that left out of it.
+  onSongRead: (id: string, told: Told[]) => void
 }) {
   const [held, setHeld] = useState<Held>()
   const [search, setSearch] = useState('')
@@ -160,9 +163,10 @@ export function Library(props: {
       return refuse('One score at a time: a file, or an .mxl with its .omr.')
     }
     try {
-      const { id, report } = await saveOpened(file, projects[0])
-      if (report) props.onImported(id, report)
-      else openScore(id)
+      const opened = await saveOpened(file, projects[0])
+      if ('told' in opened) props.onSongRead(opened.id, opened.told)
+      else if (opened.report) props.onImported(opened.id, opened.report)
+      else openScore(opened.id)
     } catch (error) {
       refuse(
         `${file.name} could not be opened. ` +
@@ -262,7 +266,12 @@ export function Library(props: {
         about="tab"
         {...refusing('paste-tab')}
       >
-        <PasteTab key={number} pasted={pasted} onImported={props.onImported} />
+        <PasteTab
+          key={number}
+          pasted={pasted}
+          onImported={props.onImported}
+          onSongRead={props.onSongRead}
+        />
       </Popover>
       <PartAsScore open={partAsScore.open} onMade={openScore} />
       <Options {...refusing('options')} />

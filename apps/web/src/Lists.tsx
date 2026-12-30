@@ -4,6 +4,7 @@ import { listAddress, newList } from './lists.ts'
 import { Menu } from './Menu.tsx'
 import { Opener } from './Popover.tsx'
 import type { ListShown } from './shelf.ts'
+import type { Listed } from './stored.ts'
 
 // Opens the box a new list is named in.
 export function NewListOpener() {
@@ -53,6 +54,18 @@ export function notStored(error: unknown): string {
   )
 }
 
+// How many scores there are and how many songs, as “2 scores · 1 song”.
+function countInWords(listed: Listed[]): string {
+  const songs = listed.filter(({ song }) => song !== undefined).length
+  const scores = listed.length - songs
+  return [
+    ...(scores > 0 || songs === 0
+      ? [`${scores} ${scores === 1 ? 'score' : 'scores'}`]
+      : []),
+    ...(songs > 0 ? [`${songs} ${songs === 1 ? 'song' : 'songs'}`] : []),
+  ].join(' · ')
+}
+
 // A list in the library: a link that opens its first score to be read through,
 // with its own page and deleting it in a menu.
 export function ListRow(props: {
@@ -62,14 +75,14 @@ export function ListRow(props: {
   onRefused: (why: string) => void
 }) {
   const { shown, time } = props
-  const { list, count, first } = shown
+  const { list, scores } = shown
   const { id, name } = list
   return (
     <li>
       <RowLink
-        face={{ name, address: listAddress(id, first?.id), time }}
+        face={{ name, address: listAddress(id, scores[0]?.id), time }}
         sign="list"
-        facts={[`${count} ${count === 1 ? 'score' : 'scores'}`]}
+        facts={[countInWords(scores)]}
       />
       <Menu
         label={`More for ${name}`}

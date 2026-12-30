@@ -9,6 +9,7 @@ import {
   type Stored,
 } from './db.ts'
 import { INSTRUMENT_NAMES, rangeNotice } from './instrument.ts'
+import { saveCopy } from './download.ts'
 import { RowLink, type Face } from './LibraryRow.tsx'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { duplicate } from './newScores.ts'
@@ -217,7 +218,7 @@ export function ScoreRow(props: {
       {shared && (
         <SharedNote
           shared={shared.as}
-          score={shared.score}
+          onSaveCopy={() => saveCopy(shared.score)}
           onClose={() => setShared(undefined)}
         />
       )}

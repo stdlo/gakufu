@@ -341,9 +341,15 @@ test('the bars go while a score is read, and a tap in the middle brings them bac
   assert.equal(await isReading(page), false)
   // The line that was read is the one selected, in sight: Play and Change go
   // on from there.
-  const selected = page.locator('.overlay .selected')
-  await selected.waitFor()
-  const mark = await selected.boundingBox()
+  // The mark is made anew as the page is drawn again, and has no box in that
+  // instant.
+  const found = await page.waitForFunction(() => {
+    const box = document
+      .querySelector('.overlay .selected')
+      ?.getBoundingClientRect()
+    return box?.height ? { y: box.y, height: box.height } : false
+  })
+  const mark = await found.jsonValue()
   const sheet = await page.locator('.sheet').boundingBox()
   assert.ok(mark && sheet)
   assert.ok(mark.y >= sheet.y && mark.y + mark.height <= sheet.y + sheet.height)
@@ -567,7 +573,7 @@ test('a list opened at a score that was deleted, or with no score left, shows it
   await page.getByText('Deleted “Ode to Joy”.').waitFor()
 
   const isEmpty = async () => {
-    await page.getByText('No scores yet.').waitFor()
+    await page.getByText('Nothing here yet.').waitFor()
     assert.equal(
       await page.getByLabel('Name', { exact: true }).inputValue(),
       'Evening',
