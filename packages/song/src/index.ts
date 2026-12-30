@@ -26,6 +26,7 @@ export {
   withCapo,
 } from './change.ts'
 export { isChordName } from './chordNames.ts'
+export { songToChordPro } from './chordPro.ts'
 export {
   LARGEST_SONG_FILE,
   NewerSongError,
