@@ -1,21 +1,15 @@
-import {
-  unevenMeasures,
-  type ImportReport,
-  type ImportReportItem,
-  type Score,
-} from '@gakufu/core'
-import { layoutOf, measuresIn } from '@gakufu/reader/layout'
-import type { ReadPages, ReadProgress } from '@gakufu/reader/page'
-import { placeWords } from '@gakufu/reader/words'
+import type { ImportReport } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
-import { deleteScore, newId, saveScore, saveSource } from './db.ts'
-import { loadReaders, NotFetched } from './lazy.ts'
-import { ReadFailed, readInPage } from './pageReader.ts'
-import { tiedToPages, withUnsureOfPages } from './pages.ts'
+import type { ImportProgress } from './importPages.ts'
+import { loadImportPages } from './lazy.ts'
 
-function statusOf(progress: ReadProgress): string {
+type Progress = ImportProgress | { kind: 'opening' }
+
+function statusOf(progress: Progress): string {
+  if (progress.kind === 'opening') return 'Opening it…'
   if (progress.kind === 'fetching') return 'Fetching the reader…'
   const page = `page ${progress.page} of ${progress.of}…`
+  if (progress.kind === 'drawing') return `Looking at ${page}`
   if (progress.kind === 'finding') return `Finding the staves: ${page}`
   const { staves } = progress
   const read =
@@ -25,47 +19,12 @@ function statusOf(progress: ReadProgress): string {
   return `Reading ${page}${read}`
 }
 
-const NOT_MATCHED = 'Pages and their words: measures couldn’t be matched'
-const NO_ROOM = 'Pages: the browser had no room to keep them'
-
-function left(what: string): ImportReportItem {
-  return { what, outcome: 'dropped', count: 1, firstMeasure: 0 }
-}
-
-// Saves a score that was read, with the words its pages hold and with the
-// pages beside it, when each of its measures has its place on them. Gives
-// what to add to the import report.
-async function saveRead(
-  score: Score,
-  pages: ReadPages['pages'],
-): Promise<ImportReportItem[]> {
-  if (measuresIn(pages) !== score.measures.length) {
-    await saveScore(score)
-    return [left(NOT_MATCHED)]
-  }
-  const layout = layoutOf(pages, new Set(unevenMeasures(score)))
-  const worded = placeWords(score, pages, layout)
-  try {
-    // The pages first: they are what may not fit in the browser's storage.
-    await saveSource({
-      id: score.id,
-      pages: pages.map((page) => page.picture),
-      layout,
-    })
-  } catch {
-    await saveScore(worded.score)
-    return [...worded.items, left(NO_ROOM)]
-  }
-  await saveScore(withUnsureOfPages(tiedToPages(worded.score), layout))
-  return worded.items
-}
-
 // Reads the music of a PDF, or of photos of its pages, in the page itself,
 // and saves it as a score.
 export function ReadInPage(props: {
   onImported: (id: string, report: ImportReport) => void
 }) {
-  const [progress, setProgress] = useState<ReadProgress>()
+  const [progress, setProgress] = useState<Progress>()
   const [problem, setProblem] = useState<string>()
   const reading = useRef<AbortController>(undefined)
 
@@ -73,35 +32,24 @@ export function ReadInPage(props: {
   // otherwise open over whatever she has gone on to.
   useEffect(() => cancel, [])
 
-  async function read(files: File[], pages: string) {
-    const [first] = files
-    if (!first) return
+  async function read(files: File[], typed: string) {
     const stopped = new AbortController()
+    const { signal } = stopped
     reading.current = stopped
     setProblem(undefined)
+    setProgress({ kind: 'opening' })
     try {
-      // Before the pages, which take long to read.
-      const { importMusicXml } = await loadReaders()
-      const read = await readInPage(files, pages, stopped.signal, setProgress)
-      const { score, report } = importMusicXml(read.musicXml, newId())
-      // The score has its file's name where its pages give no title.
-      const title = first.name.replace(/\.[^.]+$/, '')
-      const more = await saveRead({ ...score, title }, read.pages)
-      // Cancelled while it was being saved, it is not to be in the library.
-      if (stopped.signal.aborted) return await deleteScore(score.id)
-      props.onImported(score.id, { items: [...report.items, ...more] })
+      const importPages = await loadImportPages()
+      signal.throwIfAborted()
+      const imported = await importPages(files, typed, signal, setProgress)
+      if (signal.aborted) return
+      if (imported.kind === 'refused') setProblem(imported.why)
+      else props.onImported(imported.id, imported.report)
     } catch (error) {
-      if (stopped.signal.aborted) return
-      setProblem(
-        error instanceof ReadFailed || error instanceof NotFetched
-          ? error.message
-          : `What was read couldn’t be made a score. ${String(error)}`,
-      )
+      if (signal.aborted) return
+      setProblem(error instanceof Error ? error.message : String(error))
     } finally {
-      if (reading.current === stopped) {
-        reading.current = undefined
-        setProgress(undefined)
-      }
+      if (reading.current === stopped) cancel()
     }
   }
 

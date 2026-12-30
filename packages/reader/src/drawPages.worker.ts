@@ -1,7 +1,9 @@
-// Draws the pages that are to be read, once, and is then ended. It is a
-// worker of its own for that end: Safari's engine holds several times the
-// size of a page for each canvas until the thread that drew on it is gone.
+// Draws pages, a few at a time, or cuts parts out of drawn ones, once, and is
+// then ended. It is a worker of its own for that end: Safari's engine holds
+// several times the size of a page for each canvas until the thread that drew
+// on it is gone.
 
+import { inkOf } from './ink.ts'
 import { isPdf } from './isPdf.ts'
 import { pagesIn } from './pageRange.ts'
 import {
@@ -13,9 +15,12 @@ import {
   type PagePicture,
   pictureOf,
 } from './pdf.ts'
+import { printedPage, type PrintedLine } from './printedLines.ts'
 import { ReadRefused, type Refusal } from './refused.ts'
+import type { Word } from './words.ts'
 
-export type ToDrawing = {
+// Files whose pages are to be drawn.
+export type Chosen = {
   // One PDF, or photos of the pages in their order.
   files: File[]
   // Which pages, as typed.
@@ -24,14 +29,37 @@ export type ToDrawing = {
   base: string
 }
 
+// A page with the lines of music found on it.
+export type DrawnPage = PagePicture & { lines: PrintedLine[] }
+
+// The part of a page between two heights, in the pixels of its picture.
+export type PagePart = { page: PagePicture; top: number; bottom: number }
+
+export type ToDrawing =
+  // `from` and `to` count among the pages that were typed.
+  | { kind: 'draw'; chosen: Chosen; from: number; to: number }
+  | { kind: 'cut'; parts: PagePart[] }
+
 export type FromDrawing =
-  | { kind: 'drawn'; pages: PagePicture[] }
+  // A page is drawn, of so many that were typed.
+  | { kind: 'page'; page: DrawnPage; of: number }
+  | { kind: 'part'; page: PagePicture }
+  | { kind: 'finished' }
   | { kind: 'refused'; refusal: Refusal }
   | { kind: 'failed'; why: string }
 
+type Drawn = {
+  canvas: OffscreenCanvas
+  toFile: ImageEncodeOptions
+  words?: Word[]
+}
+
+const AS_PNG: ImageEncodeOptions = { type: 'image/png' }
+const AS_JPEG: ImageEncodeOptions = { type: 'image/jpeg', quality: 0.92 }
+
 // A photo as the reader takes it: upright, and no larger than a canvas
 // may be.
-async function photoPage(file: File): Promise<PagePicture> {
+async function photoPage(file: File): Promise<Drawn> {
   const photo = await createImageBitmap(file).catch(() => {
     throw new ReadRefused({ kind: 'no picture', name: file.name })
   })
@@ -45,7 +73,7 @@ async function photoPage(file: File): Promise<PagePicture> {
   )
   contextOf(canvas).drawImage(photo, 0, 0, canvas.width, canvas.height)
   photo.close()
-  return pictureOf(canvas, { type: 'image/jpeg', quality: 0.92 })
+  return { canvas, toFile: AS_JPEG }
 }
 
 async function pdfIn(file: File, base: string): Promise<Pdf> {
@@ -57,12 +85,21 @@ async function pdfIn(file: File, base: string): Promise<Pdf> {
 }
 
 // The pages of what was chosen, one PDF or photos in their order: how
-// many there are, and each as a picture.
-async function pagesOf(files: File[], base: string): Promise<Pdf> {
+// many there are, and what draws each.
+async function pagesOf(
+  files: File[],
+  base: string,
+): Promise<{ count: number; draw: (page: number) => Promise<Drawn> }> {
   const [first] = files
-  if (first && isPdf(first)) return pdfIn(first, base)
+  if (first && isPdf(first)) {
+    const pdf = await pdfIn(first, base)
+    return {
+      count: pdf.pages,
+      draw: async (page) => ({ ...(await pdf.draw(page)), toFile: AS_PNG }),
+    }
+  }
   return {
-    pages: files.length,
+    count: files.length,
     draw: (page) => {
       const file = files[page - 1]
       if (!file) throw new Error(`There is no photo ${page}`)
@@ -71,16 +108,43 @@ async function pagesOf(files: File[], base: string): Promise<Pdf> {
   }
 }
 
-async function draw({ files, typed, base }: ToDrawing): Promise<PagePicture[]> {
+function linesOn(canvas: OffscreenCanvas): PrintedLine[] {
+  const { width, height } = canvas
+  const { data } = contextOf(canvas).getImageData(0, 0, width, height)
+  return printedPage(inkOf(data, width, height)).lines
+}
+
+async function draw({ files, typed, base }: Chosen, from: number, to: number) {
   const source = await pagesOf(files, base)
-  const numbers = pagesIn(typed, source.pages)
+  const numbers = pagesIn(typed, source.count)
   if (!numbers) {
-    throw new ReadRefused({ kind: 'no such pages', count: source.pages })
+    throw new ReadRefused({ kind: 'no such pages', count: source.count })
   }
-  const pages: PagePicture[] = []
   // One after another: a phone has no room for several canvases.
-  for (const number of numbers) pages.push(await source.draw(number))
-  return pages
+  for (const number of numbers.slice(from, to)) {
+    const { canvas, toFile, words } = await source.draw(number)
+    const lines = linesOn(canvas)
+    const page = { ...(await pictureOf(canvas, toFile)), words, lines }
+    tell({ kind: 'page', page, of: numbers.length })
+  }
+}
+
+async function cut(parts: PagePart[]) {
+  for (const { page, top, bottom } of parts) {
+    const picture = await createImageBitmap(page.picture)
+    const canvas = new OffscreenCanvas(page.width, bottom - top)
+    contextOf(canvas).drawImage(picture, 0, -top)
+    picture.close()
+    const words = page.words
+      ?.filter(({ baseline }) => baseline >= top && baseline < bottom)
+      .map((word) => ({ ...word, baseline: word.baseline - top }))
+    const isPhoto = page.picture.type === 'image/jpeg'
+    const toFile = isPhoto ? AS_JPEG : AS_PNG
+    tell({
+      kind: 'part',
+      page: { ...(await pictureOf(canvas, toFile)), words },
+    })
+  }
 }
 
 function tell(message: FromDrawing): void {
@@ -88,8 +152,12 @@ function tell(message: FromDrawing): void {
 }
 
 addEventListener('message', ({ data }: MessageEvent<ToDrawing>) => {
-  draw(data).then(
-    (pages) => tell({ kind: 'drawn', pages }),
+  const work =
+    data.kind === 'draw'
+      ? draw(data.chosen, data.from, data.to)
+      : cut(data.parts)
+  work.then(
+    () => tell({ kind: 'finished' }),
     (error: unknown) =>
       tell(
         error instanceof ReadRefused

@@ -34,8 +34,8 @@ export type PagePicture = {
 
 export type Pdf = {
   pages: number
-  // The page with this number, from 1, as a PNG.
-  draw: (page: number) => Promise<PagePicture>
+  // The page with this number, from 1, and the words it holds as text.
+  draw: (page: number) => Promise<{ canvas: OffscreenCanvas; words: Word[] }>
 }
 
 // The canvases pdf.js asks for while it draws.
@@ -154,7 +154,7 @@ export async function openPdf(file: Uint8Array, base: string): Promise<Pdf> {
         ]
       })
       page.cleanup()
-      return { ...(await pictureOf(canvas, { type: 'image/png' })), words }
+      return { canvas, words }
     },
   }
 }

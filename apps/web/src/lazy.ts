@@ -83,6 +83,18 @@ export function loadReaders(): Promise<typeof import('./readers.ts')> {
   )
 }
 
+// What reads the pages of a PDF or of photos, but for the reader itself, which
+// it fetches in its turn. Most visits read none.
+export async function loadImportPages(): Promise<
+  typeof import('./importPages.ts').importPages
+> {
+  const { importPages } = await fetched(
+    () => import('./importPages.ts'),
+    'The reader didn’t load. Check the network, then “Read”.',
+  )
+  return importPages
+}
+
 // What makes a score of a pasted tab or chord sheet. Most visits paste
 // neither. It is asked of its own file, as the chord shapes below are.
 export async function loadGuitarText(): Promise<

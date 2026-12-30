@@ -1,19 +1,14 @@
-import {
-  isScoreLink,
-  LinkError,
-  measureNumbers,
-  type ImportReport,
-} from '@gakufu/core'
+import { isScoreLink, LinkError, type ImportReport } from '@gakufu/core'
 import { useEffect, useState } from 'react'
 import {
   listScores,
   loadList,
   loadReport,
   loadScore,
-  saveReport,
   type KeptReport,
   type Named,
 } from './db.ts'
+import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
 import { loadEditing } from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
@@ -62,14 +57,6 @@ async function readIn(
   const [stored, library] = await Promise.all([loadList(list), listScores()])
   const place = stored && placeOf(scoresOf(stored, library), score)
   return place && { id: list, name: stored.name, place }
-}
-
-// Keeps what an import left out or changed with the score it made.
-async function keepReport(id: string, report: ImportReport): Promise<void> {
-  const stored = await loadScore(id)
-  if (!stored || report.items.length === 0) return
-  const numbers = measureNumbers(stored.score.measures)
-  await saveReport({ ...report, id, numbers })
 }
 
 export function App() {

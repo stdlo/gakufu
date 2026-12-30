@@ -1,48 +1,33 @@
-// Runs off the page's thread, so the page stays usable: reads the music
-// of the files it is sent, once, and says how far it is. The page ends it,
-// and with it all it holds, by ending the worker.
+// Runs off the page's thread, so the page stays usable: reads the music of
+// the pieces it is sent, once, and says how far it is. The page ends it, and
+// with it all it holds, by ending the worker.
 
 import {
-  readFiles,
-  ReadRefused,
+  readPieces,
   type ReadPages,
   type ReadProgress,
-  type Refusal,
+  type ToRead,
 } from '@gakufu/reader/page'
-
-export type ToReader = {
-  // One PDF, or photos of the pages in their order.
-  files: File[]
-  // Which pages, as typed.
-  pages: string
-  // The address of the app's `reader/`, which a worker can't tell.
-  base: string
-}
 
 export type FromReader =
   | ReadProgress
-  | { kind: 'read'; read: ReadPages }
-  | { kind: 'refused'; refusal: Refusal }
+  // A piece is read, or with nothing read, no music was found in it.
+  | { kind: 'read'; piece: number; read?: ReadPages }
+  | { kind: 'finished' }
   // What reads music could not be fetched or started, or it broke while
   // it read.
-  | { kind: 'failed'; while: 'fetching' | 'reading' }
+  | { kind: 'failed' }
 
 function tell(message: FromReader): void {
   postMessage(message)
 }
 
-addEventListener('message', ({ data }: MessageEvent<ToReader>) => {
-  let doing: 'fetching' | 'reading' = 'fetching'
-  readFiles(data.files, data.pages, data.base, (progress) => {
-    doing = progress.kind === 'fetching' ? 'fetching' : 'reading'
-    tell(progress)
+addEventListener('message', ({ data }: MessageEvent<ToRead>) => {
+  readPieces(data, {
+    onProgress: tell,
+    onRead: (piece, read) => tell({ kind: 'read', piece, read }),
   }).then(
-    (read) => tell({ kind: 'read', read }),
-    (error: unknown) =>
-      tell(
-        error instanceof ReadRefused
-          ? { kind: 'refused', refusal: error.refusal }
-          : { kind: 'failed', while: doing },
-      ),
+    () => tell({ kind: 'finished' }),
+    () => tell({ kind: 'failed' }),
   )
 })
