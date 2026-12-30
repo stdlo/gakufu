@@ -67,7 +67,8 @@ async function touchAndChange(page: Page): Promise<void> {
 }
 
 // Goes to changing the score with a finger, and to the kit of something else
-// by its name in “+”: 'Piano keys', 'Word'.
+// by its name in “+”: 'Piano keys', 'Word'. A note with no word has the verses
+// as text at “Word”, which is left here for the box for one word.
 export async function change(page: Page, what?: string): Promise<void> {
   const kit = page.getByRole('toolbar', { name: 'Changing the score' })
   if (what === 'Piano keys' && (await modeNow(page)) === 'notes') return
@@ -78,6 +79,10 @@ export async function change(page: Page, what?: string): Promise<void> {
     .getByRole('dialog', { name: 'More' })
     .getByRole('button', { name: what, exact: true })
     .tap()
+  if (what !== 'Word') return
+  await page.locator('.verse-text, .text-entry').waitFor()
+  const cancel = page.getByRole('button', { name: 'Cancel' })
+  if (await cancel.isVisible()) await cancel.tap()
 }
 
 // The mode the editor is in, which a finger is shown no word for.

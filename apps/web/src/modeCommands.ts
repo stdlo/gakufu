@@ -5,10 +5,10 @@ import type { Command } from './command.ts'
 import { FINGER_COMMANDS } from './fingerCommands.ts'
 import {
   enterChords,
-  enterLyrics,
   isReading,
   setEditing,
   setReading,
+  startWords,
   toggleNotes,
   toggleStacking,
 } from './modes.ts'
@@ -87,7 +87,7 @@ export const MODE_COMMANDS: Command[] = [
     words: 'words under the notes',
     key: 'W',
     hint: 'lyrics',
-    edit: enterLyrics,
+    edit: startWords,
   },
   {
     kind: 'lyrics',

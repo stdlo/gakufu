@@ -11,7 +11,8 @@ import {
   type EditingMode,
   type Editor,
 } from './editor.ts'
-import { selectedRange } from './verseText.ts'
+import { pressedBy } from './pointer.ts'
+import { openVerseText, selectedRange } from './verseText.ts'
 
 // Goes between viewing and editing, which starts in the mode for what a
 // finger has touched. The selection stays.
@@ -108,6 +109,19 @@ export function enterLyrics(editor: Editor): Editor {
     ...(range && { selection: { anchor: range.to, head: range.from } }),
     mode: { name: 'lyrics', verse: 1 },
   }
+}
+
+// Starts typing words. A finger has the verses as text at a note with no word,
+// since a verse is begun there, and the box for one word at a note that has
+// one, to mend it.
+export function startWords(editor: Editor): Editor {
+  const { selection, score } = withSelection(editor)
+  const hasWord =
+    selection !== undefined &&
+    eventAt(score, selection.head).lyrics !== undefined
+  return pressedBy() === 'touch' && !hasWord
+    ? openVerseText(editor)
+    : enterLyrics(editor)
 }
 
 // Starts typing the chord symbol over the selected note.

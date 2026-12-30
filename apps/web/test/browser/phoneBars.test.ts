@@ -389,6 +389,21 @@ for (const [width, height] of UPRIGHT) {
   })
 }
 
+test('“Word” opens the box for one word at a note that has one, and its verse as text at one that has none', async () => {
+  const { page, errors } = await openApp()
+  await openWritten(page)
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  await change(page)
+  await press(page, 'More to put on or do', 'Word')
+  assert.equal(await box.inputValue(), 'Joy')
+  const { x, y } = await notehead(page, 1)
+  await page.touchscreen.tap(x, y)
+  await press(page, 'More to put on or do', 'Word')
+  const text = page.getByRole('textbox', { name: 'Words as text' })
+  assert.equal(await text.inputValue(), 'Joy')
+  assert.deepEqual(errors, [])
+})
+
 for (const [width, height] of UPRIGHT) {
   test(`from the kit of a word, a chord name, a finger, or a measure a tap on a note’s head goes to the note’s, and from the piano’s it does not, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
@@ -778,8 +793,9 @@ test('the keys under the score carry a word on and change the verse, and the lyr
 test('the verses are typed as text with a button for each mark, which leaves the keyboard up, and Keep puts them under the notes', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Word')
-  await press(page, 'As text')
+  await change(page)
+  // Two taps from the kit, and Keep.
+  await press(page, 'More to put on or do', 'Word')
   assert.equal(await focused(page), 'Words as text')
   await page.keyboard.insertText('Joy')
   await press(page, 'Hyphen: next syllable')
