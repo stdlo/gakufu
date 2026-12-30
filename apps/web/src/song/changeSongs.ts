@@ -1,10 +1,11 @@
 // Makes the songs of the library and stores what is changed in them.
 
-import { textThatFits, type SentSheet } from '@gakufu/core'
+import { textThatFits } from '@gakufu/core'
 import {
-  isTabAlone,
+  isTab,
   newSong,
   readSentSheet,
+  type SheetToRead,
   withFields,
   type Song,
   type Told,
@@ -46,9 +47,8 @@ export async function beginSong(
 // The song in a sheet that was pasted or sent, or nothing for a tab, whose
 // chords stand over its strings alone.
 export function songOfWords(
-  sheet: SentSheet,
+  sheet: SheetToRead,
   id: string,
 ): { song: Song; told: Told[] } | undefined {
-  const read = readSentSheet(sheet, id)
-  return isTabAlone(read.song) ? undefined : read
+  return isTab(sheet.text) ? undefined : readSentSheet(sheet, id)
 }

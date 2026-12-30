@@ -2278,7 +2278,7 @@ test('a deleted score can be put back after a reload for two days, and is then g
   await deleted.getByText(`Deleted “${title}”.`).waitFor()
   assert.equal(await listed.count(), 0)
   await page.getByRole('searchbox').fill(title)
-  await page.getByText('No score matches.').waitFor()
+  await page.getByText('Nothing matches.').waitFor()
   // Its address opens nothing, and leads back here.
   await page.goto(address)
   await deleted.waitFor()
@@ -2481,15 +2481,15 @@ test('one row counts and deletes all the deleted scores on the screen, those del
   const { page, errors } = await openApp()
   const all = page.getByRole('listitem').filter({ hasText: /^All \d deleted/ })
   await deleteScores(page, SAMPLES.slice(0, 2))
-  await all.getByText('All 2 deleted scores').waitFor()
+  await all.getByText('All 2 deleted').waitFor()
   await page.reload()
-  await all.getByText('All 2 deleted scores').waitFor()
+  await all.getByText('All 2 deleted').waitFor()
   await deleteScores(page, SAMPLES.slice(2))
-  await all.getByText('All 3 deleted scores').waitFor()
+  await all.getByText('All 3 deleted').waitFor()
 
   // One that the search leaves out is neither counted nor taken.
   await page.getByRole('searchbox').fill('Joy')
-  await all.getByText('All 2 deleted scores').waitFor()
+  await all.getByText('All 2 deleted').waitFor()
   await all.getByRole('button', { name: 'Delete for good' }).click()
   await all.getByRole('button', { name: 'Yes, delete all' }).click()
   await all.waitFor({ state: 'detached' })
@@ -2648,7 +2648,7 @@ test('“New score” has each sample score the library lacks, and leaves the sc
 test('a library that was emptied stays empty, and says how to start', async () => {
   const { page, errors } = await openApp()
   await page.getByRole('searchbox').fill('no such score')
-  await page.getByText('No score matches.').waitFor()
+  await page.getByText('Nothing matches.').waitFor()
   await page.getByRole('searchbox').fill('')
   for (const title of ['Study in A minor', 'Jingle Bells', 'Ode to Joy']) {
     await page.getByRole('button', { name: `More for ${title}` }).click()

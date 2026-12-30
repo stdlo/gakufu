@@ -18,8 +18,11 @@ export function SongText(props: {
   text: NonNullable<SongEditing['text']>
   // What is to be known of the names of its chords, if anything is.
   note: string | undefined
+  // Whether to ask if it is closed with some of it not in the song.
+  asksToClose: boolean
   onType: (text: string) => void
   onClose: () => void
+  onCloseAnyway: () => void
 }) {
   const { typed, problem, told } = props.text
   const box = useRef<HTMLTextAreaElement>(null)
@@ -52,6 +55,12 @@ export function SongText(props: {
       {problem && (
         <p className="problem" role="alert">
           {problem}
+        </p>
+      )}
+      {props.asksToClose && (
+        <p className="asks" role="alert">
+          What was typed since would be lost.{' '}
+          <button onClick={props.onCloseAnyway}>Close anyway</button>
         </p>
       )}
       {told.length > 0 && (

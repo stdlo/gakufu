@@ -252,7 +252,6 @@ export function leadSheetFromSong(
       },
       chordTones,
       chordShapes,
-      false,
     ),
   )
   const left = teller.told.map(({ what, count }) => ({

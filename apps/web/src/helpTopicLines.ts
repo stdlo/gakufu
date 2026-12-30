@@ -144,6 +144,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'For piano the names are what sounds, so no capo is said.',
     '“Edit”, or E, opens the words, chords, and riffs as one text. The song follows as you type.',
     'A section’s name goes in brackets on a line of its own, as [Chorus], and a remark after #.',
+    'A section named again has the lines of the first, so a chord changed in one is changed in both.',
     'A tap on the sheet takes the bars away. With keys it is R.',
     'While they are away, a tap on a side turns, and one in the middle brings them back.',
     'In a list a song stands among the scores, and a turn past its end goes on to the next.',

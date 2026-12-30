@@ -142,6 +142,36 @@ test('a pasted song is in the library as a song and by whom, is found by either,
   assert.deepEqual(errors, [])
 })
 
+test('a capo typed as 0 with a pasted song is none, whatever the sheet says', async () => {
+  const { page, errors } = await openApp()
+  await button(page, 'Import').click()
+  await button(page, 'Paste a tab').click()
+  await page.getByLabel('Tab or chord sheet').fill(PAPER_KITES)
+  await page.getByLabel('Capo').fill('0')
+  await button(page, 'Make it').click()
+  await sheet(page).waitFor()
+  assert.equal(await facts(page), '96 bpm')
+  assert.deepEqual(errors, [])
+})
+
+test('a tab under the names of its strings is a score, one longer than any song too', async () => {
+  const { page, errors } = await openApp()
+  const row = `|${'-'.repeat(32)}|${'-'.repeat(31)}|`
+  const system = ['e', 'B', 'G', 'D', 'A', 'E']
+    .map((name) => `${name}${name === 'e' ? row.replace('-', '3') : row}`)
+    .join('\n')
+  const systems = Array.from({ length: 130 }, () => system)
+  await button(page, 'Import').click()
+  await button(page, 'Paste a tab').click()
+  await page
+    .getByLabel('Tab or chord sheet')
+    .fill(['E A D G B E', ...systems].join('\n\n'))
+  await page.getByLabel('Title').fill('Ladder')
+  await button(page, 'Make it').click()
+  await page.locator('.systems svg').first().waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('“New score” begins an empty song, with its text open to be typed, and what is typed is kept', async () => {
   const { page, errors } = await openApp()
   await button(page, 'New score').click()
@@ -217,6 +247,34 @@ test('on a phone each chord stands over its syllable however its line breaks, an
   assert.deepEqual({ inner, whole, rows }, { inner: true, whole: 390, rows: 3 })
   assert.deepEqual(errors, [])
 })
+
+for (const [where, viewport] of [
+  ['a phone', PHONE],
+  ['a computer', COMPUTER],
+] as const) {
+  test(`on ${where} two chords close together stand apart, over words and alone`, async () => {
+    const { page, errors } = await openApp(viewport)
+    const text = '[Verse]\n  G D\nhello there\n\n[Chorus]\n[G][D]'
+    await paste(page, `Small Hours\n\n${text}`)
+    assert.deepEqual(await chords(page), ['G', 'D', 'G', 'D'])
+    const places = await sheet(page)
+      .locator('section .chord')
+      .evaluateAll((all) =>
+        all.map((chord) => {
+          const { left, right } = chord.getBoundingClientRect()
+          return { left, right }
+        }),
+      )
+    for (const [index, isOver] of [
+      [0, 'over words'],
+      [2, 'alone'],
+    ] as const) {
+      const gap = (places[index + 1]?.left ?? 0) - (places[index]?.right ?? 0)
+      assert.ok(gap >= 6, `${gap} px between two ${isOver}`)
+    }
+    assert.deepEqual(errors, [])
+  })
+}
 
 test('the size of the words and whose shapes are shown are chosen on the sheet, and stay as chosen', async () => {
   const { page, errors } = await openApp()
@@ -298,6 +356,79 @@ test('a press on a chord shows its shape there and plays it, and a new name goes
   assert.deepEqual(errors, [])
 })
 
+test('a chord of a section that is named again says that its new name goes to the repeats too', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  const popover = page.getByRole('dialog', { name: 'Chord' })
+  await button(sheet(page).locator('section').nth(2), 'F').click()
+  await popover.getByLabel('Make it').fill('Dm')
+  await button(popover, 'Here and in the repeats').click()
+  assert.deepEqual((await chords(page)).slice(8), [
+    ...['Dm', 'G', 'G', 'Em', 'Dm', 'G'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a shape for four strings that a sheet gives is not shown as a guitar’s', async () => {
+  const { page, errors } = await openApp()
+  await paste(page, 'Small Hours\n\n{define: C frets 0 0 0 3}\n\nC\nla la')
+  await button(sheet(page).locator('section'), 'C').click()
+  assert.equal(
+    await page
+      .getByRole('dialog', { name: 'Chord' })
+      .getByRole('img')
+      .getAttribute('aria-label'),
+    'Frets x 3 2 0 1 0',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a song for twelve strings opens with every chord and no shape looked for', async () => {
+  const { page, errors } = await openApp()
+  const song = {
+    id: '',
+    schemaVersion: 1,
+    title: 'Small Hours',
+    tuning: [28, 33, 38, 43, 47, 52, 40, 45, 50, 55, 59, 64],
+    sections: [
+      {
+        lines: [
+          { kind: 'words', text: 'la la', chords: [{ at: 0, name: 'C' }] },
+        ],
+      },
+    ],
+  }
+  await openFile(
+    page,
+    'Small Hours.gakufu',
+    Buffer.from(JSON.stringify({ format: 'gakufu-song', song })),
+  )
+  await sheet(page).waitFor()
+  assert.deepEqual(await chords(page), ['C'])
+  assert.deepEqual(await shapes(page), [])
+  await button(sheet(page), 'C').click()
+  await page
+    .getByRole('dialog', { name: 'Chord' })
+    .getByText('No shape is known for it.')
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a song of very many chords has the shapes of the first fifty at its top, and every chord over its words', async () => {
+  const { page, errors } = await openApp()
+  const names = ['', 'm', '7', 'm7', 'maj7', 'sus4', 'dim', 'aug'].flatMap(
+    (kind) => ['C', 'D', 'E', 'F', 'G', 'A', 'B'].map((root) => root + kind),
+  )
+  assert.equal(names.length, 56)
+  const lines = names.map((name) => `[${name}]la`)
+  await paste(page, ['Small Hours', '', '[Verse]', ...lines].join('\n'))
+  assert.deepEqual(await chords(page), names)
+  assert.deepEqual(await shapes(page), names.slice(0, 50))
+  await button(sheet(page).locator('section'), 'Baug').click()
+  await page.getByRole('dialog', { name: 'Chord' }).getByRole('img').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('a song moves by half steps and by a capo from the sheet, the typed line, and the command list, and each change is undone and done again', async () => {
   const { page, errors } = await openApp()
   await paste(page)
@@ -364,6 +495,68 @@ test('the text of a song is changed with the song beside it, and undone as one c
   await page.keyboard.press('u')
   await sheet(page).getByText('Autumn').waitFor()
   assert.equal(await sheet(page).getByText('Winter').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a text that can’t be read is not closed or left with what was typed since, unless that is asked for', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  await page.keyboard.press('e')
+  const text = page.getByLabel('Words, chords, and riffs')
+  const before = await text.inputValue()
+  const bridge = '[Bridge]\nHold the lane'
+  const unread = `${before}\n${'la '.repeat(1000)}\n${bridge}`
+  await text.fill(unread)
+  await page.getByText(/is too long/).waitFor()
+  const asks = page.getByText('What was typed since would be lost.')
+  const isKept = async (how: string) => {
+    await asks.waitFor()
+    assert.equal(await text.inputValue(), unread, how)
+    // Typing on takes the question away.
+    await text.press('End')
+    await text.press('x')
+    await asks.waitFor({ state: 'detached' })
+    await text.fill(unread)
+  }
+  await text.press('Escape')
+  await isKept('Escape')
+  await button(
+    page.getByRole('region', { name: 'Text of the song' }),
+    'Close',
+  ).click()
+  await isKept('Close')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await isKept('the way to the library')
+  await page.evaluate(() => history.back())
+  await isKept('Back')
+
+  // What would write the text anew is refused.
+  await button(page, 'Up a semitone').click()
+  await page
+    .getByText('The text can’t be read yet. Mend it or close it first.')
+    .waitFor()
+  assert.equal(await text.inputValue(), unread)
+  assert.equal((await chords(page))[0], 'G')
+
+  // The browser asks before the page is closed.
+  const asked = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  const dialog = await asked
+  assert.equal(dialog.type(), 'beforeunload')
+  await dialog.dismiss()
+
+  // Mended, it closes as any text does.
+  await text.fill(`${before}\n${bridge}`)
+  await text.press('Escape')
+  await text.waitFor({ state: 'detached' })
+  await sheet(page).getByRole('heading', { name: 'Bridge' }).waitFor()
+
+  await page.keyboard.press('e')
+  await text.fill(unread.replace('Hold', 'Leave'))
+  await text.press('Escape')
+  await button(page, 'Close anyway').click()
+  await text.waitFor({ state: 'detached' })
+  await sheet(page).getByText('Hold the lane').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -462,6 +655,19 @@ async function readList(page: Page, titles: string[]): Promise<void> {
   }
   await press(button(page, 'Read'))
 }
+
+test('a line typed at a song brings its bars back, and is where the letters go', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  await page.keyboard.press('r')
+  await button(page, 'Undo').waitFor({ state: 'hidden' })
+  await page.keyboard.press(':')
+  await page.keyboard.type('capo 3')
+  await page.getByText('Capo 3, in the same key').waitFor()
+  await page.keyboard.press('Enter')
+  assert.match((await facts(page)) ?? '', /^Capo 3/)
+  assert.deepEqual(errors, [])
+})
 
 test('in a list a song opens with the bars away, turns by a tap on a side, goes on to the next at its end, and is where it was left when it is gone back to', async () => {
   const { page, errors } = await openApp(PHONE)
@@ -616,7 +822,7 @@ test('a song is saved as a file of its own and as ChordPro from its row, and eit
   assert.deepEqual(errors, [])
 })
 
-test('“Open a file” takes words with chords from an older program and names them after the file, and refuses a tab alone and what is no text', async () => {
+test('“Open a file” takes words with chords from an older program and names them after the file, and a tab with words, and refuses a tab alone and what is no text', async () => {
   const { page, errors } = await openApp()
   await openFile(
     page,
@@ -626,11 +832,21 @@ test('“Open a file” takes words with chords from an older program and names 
   await sheet(page).locator('.words').getByText('café').waitFor()
   assert.equal(await page.title(), 'Café · Gakufu')
   await toLibrary(page)
+  const riff = 'e|---0---|\nB|---1---|\nG|---0---|\n'
+  await openFile(
+    page,
+    'Kites.cho',
+    Buffer.from(
+      `{title: Kites}\n{sot}\n${riff}{eot}\n\n{sov}\nPaper kites\n{eov}\n`,
+    ),
+  )
+  await sheet(page).locator('.words').getByText('Paper kites').waitFor()
+  await toLibrary(page)
 
   for (const [name, bytes, why] of [
     [
       'riff.txt',
-      Buffer.from('e|---0---|\nB|---1---|\nG|---0---|\n'),
+      Buffer.from(riff),
       'It is a tab with no words. Paste it in “Paste a tab”.',
     ],
     [

@@ -7,7 +7,7 @@ import {
   type ImportReport,
   type SentSheet,
 } from '@gakufu/core'
-import type { Told } from '@gakufu/song'
+import type { SheetToRead, Told } from '@gakufu/song'
 import { chordTones } from '@gakufu/theory'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BringTab } from './BringTab.tsx'
@@ -93,11 +93,13 @@ export function PasteTab(props: {
     title.current?.focus()
   }
 
-  async function makeScore(sheet: SentSheet, capo: number | undefined) {
-    const { text, title, artist, tuning, key } = sheet
+  async function makeScore(sheet: SheetToRead) {
+    const { text, title, artist, capo, tuning, key } = sheet
     const importGuitarText = await loadGuitarText()
     const { score, report } = importGuitarText(text, newId(), chordTones, {
-      known: { capo, tuning, key },
+      capo,
+      tuning,
+      key,
     })
     const titled = {
       ...score,
@@ -109,9 +111,7 @@ export function PasteTab(props: {
     props.onImported(titled.id, report)
   }
 
-  // The capo is given apart as well: a sheet has 0 where nothing is said of
-  // it, and a 0 that was typed is none, whatever the text says.
-  async function make(sheet: SentSheet, capo: number | undefined) {
+  async function make(sheet: SheetToRead) {
     const tooLong =
       tooLongFor('title', sheet.title) ?? tooLongFor('composer', sheet.artist)
     setProblem(tooLong)
@@ -119,7 +119,7 @@ export function PasteTab(props: {
     try {
       const { saveSong, songOfWords } = await loadSongs()
       const read = songOfWords(sheet, newId())
-      if (!read) return await makeScore(sheet, capo)
+      if (!read) return await makeScore(sheet)
       const { song, told } = read
       if (!song.title) return askForTitle()
       await saveSong(song)
@@ -137,17 +137,16 @@ export function PasteTab(props: {
         event.preventDefault()
         const form = new FormData(event.currentTarget)
         const capo = typedIn(form, 'capo')
-        const sheet = {
+        void make({
           text: String(form.get('tab')),
           title: typedIn(form, 'title'),
           artist: typedIn(form, 'artist'),
-          capo: Number(capo),
+          capo: capo ? Number(capo) : undefined,
           tuning: typedIn(form, 'tuning'),
           key: typedIn(form, 'key'),
           shapes,
           strums: pasted.strums ?? [],
-        }
-        void make(sheet, capo ? Number(capo) : undefined)
+        })
       }}
     >
       <p>Words with chords make a song, and strings alone a score.</p>

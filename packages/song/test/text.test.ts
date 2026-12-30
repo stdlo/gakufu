@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  newSong,
   SongError,
   songText,
   withText,
@@ -165,4 +166,41 @@ test('a line longer than any of a song is refused, and named', () => {
     () => sectionsRead(`G\n${'la '.repeat(700)}la`),
     new SongError('Line 2 is too long to be a song’s.'),
   )
+})
+
+test('the first text of a song is read as a sheet, and what the song has already stays', () => {
+  const begun = { ...newSong('begun'), title: 'Small Hours' }
+  const { song, told } = withText(
+    begun,
+    [
+      '{title: Late Hours}',
+      '{artist: The Attic}',
+      'Capo 3',
+      '{define: G frets 3 2 0 0 0 3}',
+      '',
+      '[Verse]',
+      'G',
+      'The clock is slow',
+    ].join('\n'),
+  )
+  assert.deepEqual(song, {
+    ...begun,
+    artist: 'The Attic',
+    capo: 3,
+    shapes: [{ name: 'G', frets: [3, 2, 0, 0, 0, 3] }],
+    sections: [
+      { lines: [{ kind: 'remark', text: 'Title: Late Hours' }] },
+      {
+        name: 'Verse',
+        lines: [
+          {
+            kind: 'words',
+            text: 'The clock is slow',
+            chords: [{ at: 0, name: 'G' }],
+          },
+        ],
+      },
+    ],
+  })
+  assert.deepEqual(told, [])
 })

@@ -504,7 +504,7 @@ export function Library(props: {
       </ul>
       {scores && shown.length === 0 && (
         <p className="empty">
-          {wanted ? 'No score matches.' : 'No scores yet.'}
+          {wanted ? 'Nothing matches.' : 'No scores yet.'}
         </p>
       )}
       {(deletedBefore.length > 0 || deletedShown.length > 1) && (

@@ -439,7 +439,7 @@ test('a score that is pages is deleted for good from its row, and the pages of i
   await deleteRow(page, 'Copy of Printed')
   await deleteRow(page, 'Printed')
   const all = page.getByRole('listitem').filter({ hasText: /^All \d deleted/ })
-  await all.getByText('All 2 deleted scores').waitFor()
+  await all.getByText('All 2 deleted').waitFor()
 
   const copy = deletedRow(page, 'Copy of Printed')
   await copy.getByRole('button', { name: 'Delete for good' }).tap()

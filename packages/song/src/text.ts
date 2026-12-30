@@ -13,6 +13,7 @@ import {
   writtenRemark,
   writtenSection,
 } from './read/explicit.ts'
+import { songBegun } from './read/index.ts'
 import { linesOfText } from './read/line.ts'
 import { withRiffs } from './read/riffs.ts'
 import { orSongError } from './refusals.ts'
@@ -27,11 +28,15 @@ function read(text: string): { sections: Section[]; told: Told[] } {
 }
 
 // A song with the sections of an edited text. What the text has that no song
-// can have is told of. Throws `SongError` for one that no file can hold.
+// can have is told of. Throws `SongError` for one that no file can hold. The
+// first text of a song may be a whole sheet, so it is read as one.
 export function withText(
   song: Song,
   text: string,
 ): { song: Song; told: Told[] } {
+  if (song.sections.length === 0) {
+    return orSongError(() => songBegun(song, text))
+  }
   const { sections, told } = orSongError(() => read(text))
   return { song: checkedSong({ ...song, sections }, song.id), told }
 }

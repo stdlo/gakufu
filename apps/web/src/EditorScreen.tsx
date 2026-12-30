@@ -92,7 +92,8 @@ import {
   shownScore,
 } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
-import { getEditor, isUnkept, update, useEditor } from './store.ts'
+import { getEditor, update, useEditor } from './store.ts'
+import { isUnkept } from './unkept.ts'
 import { usePointer } from './pointer.ts'
 import { TouchBar } from './TouchBar.tsx'
 

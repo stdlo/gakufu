@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  chordNames,
+  isTab,
+  isTabAlone,
   readSentSheet,
   readSong,
   SongError,
@@ -231,6 +234,21 @@ test('a chord past the last word stands past it, and signs round chords and over
         { at: 22, name: 'D' },
       ],
       over: [{ at: 14, text: '(hold)' }],
+    },
+  ])
+})
+
+test('words in parentheses that a bracket touches are sung to its chord, and others are over the words of the next line', () => {
+  assert.deepEqual(linesOf('(oh)[G]\nwalking home'), [
+    { kind: 'words', text: '(oh)', chords: [{ at: 4, name: 'G' }] },
+    { kind: 'words', text: 'walking home', chords: [] },
+  ])
+  assert.deepEqual(linesOf('[G]  (hold)\nwalking home'), [
+    {
+      kind: 'words',
+      text: 'walking home',
+      chords: [{ at: 0, name: 'G' }],
+      over: [{ at: 5, text: '(hold)' }],
     },
   ])
 })
@@ -588,4 +606,62 @@ test('a strum pattern a page has that can’t be read is told of, and the others
   assert.deepEqual(told, [
     { what: 'Strum patterns that can’t be read', count: 2 },
   ])
+})
+
+test('a capo of 0 that is known of a sheet is none, whatever its text says', () => {
+  const text = 'Capo 2\n\nG\nla la'
+  const sheet = { ...SENT, text, tuning: '', key: '', strums: [] }
+  const capoOf = (capo: number | undefined) =>
+    readSentSheet({ ...sheet, capo }, 'sent').song.capo
+  assert.equal(capoOf(undefined), 2)
+  assert.equal(capoOf(5), 5)
+  assert.equal(capoOf(0), undefined)
+})
+
+const TAB = [
+  'e|---0---1---|',
+  'B|---1---3---|',
+  'G|---0---2---|',
+  'D|---2---0---|',
+  'A|---3-------|',
+  'E|-----------|',
+].join('\n')
+
+test('a tab under a line that names its strings is a tab with no words', () => {
+  for (const strings of [
+    'E A D G B E',
+    'Eb Ab Db Gb Bb Eb',
+    'Tuning: D A D G B E',
+    'Tuning D A D G B E',
+    'Tune to D A D G B E',
+    'Tune down half step: Eb Ab Db Gb Bb Eb',
+  ]) {
+    assert.equal(isTabAlone(`${strings}\n\n${TAB}`), true, strings)
+  }
+})
+
+test('a tab with words, but no chords over them, is a tab and not one alone', () => {
+  const text = `[Intro]\n${TAB}\n\n[Verse]\nPaper kites above the lane`
+  assert.equal(isTab(text), true)
+  assert.equal(isTabAlone(text), false)
+  assert.equal(isTabAlone(`Paper Kites tab\n\n${TAB}`), true)
+})
+
+test('a tab in ChordPro is a song’s, with words or without', () => {
+  assert.equal(isTabAlone(`{title: Paper Kites}\n{sot}\n${TAB}\n{eot}`), false)
+})
+
+test('the names of the strings over words are chords, so a tab under them is part of a song', () => {
+  const text = `[Verse]\nE A D G B E\nla la la la la la\n\n${TAB}`
+  assert.equal(isTab(text), false)
+  assert.deepEqual(chordNames(readSong(text, 'song').song), [
+    ...['E', 'A', 'D', 'G', 'B'],
+  ])
+})
+
+test('a tab longer than any song is still told from one', () => {
+  const system = TAB.replaceAll('|\n', `|${'-'.repeat(65)}|\n`)
+  const long = Array.from({ length: 130 }, () => system).join('\n\n')
+  assert.equal(isTabAlone(long), true)
+  assert.throws(() => readSong(long, 'long'), SongError)
 })

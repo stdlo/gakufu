@@ -11,7 +11,7 @@ import {
   shapesIn,
   timeIn,
   titleIn,
-  tuningIn,
+  tuningGiven,
   withPlainSigns,
   type KeySignature,
 } from '@gakufu/core/chordText'
@@ -58,18 +58,6 @@ function tempoIn(text: string): number | undefined {
 
 const STRING_NAMES = String.raw`(?:[A-Ga-g][#b]?[\s,-]*){4,8}`
 
-// How many strings a line names, or six where it names none.
-function stringsNamed(text: string): number {
-  const [names = ''] =
-    new RegExp(`(?<![A-Za-z])${STRING_NAMES}(?![A-Za-z])`).exec(text) ?? []
-  return names.match(/[A-Ga-g][#b]?/g)?.length ?? 6
-}
-
-export function tuningGiven(text: string): number[] | undefined {
-  const plain = withPlainSigns(text)
-  return tuningIn(plain, stringsNamed(plain))
-}
-
 // The lines that say one thing of the song and no more.
 const WHOLE = {
   capo: /^\W*capo\W{0,3}(?:(?:on|at) )?(?:the )?\d{1,2}(?:st|nd|rd|th)?(?: fret)?\W*$|^\W*\d{1,2}(?:st|nd|rd|th) fret capo\W*$/i,
@@ -77,7 +65,8 @@ const WHOLE = {
   key: /^\W*key\W*(?:of )?[A-G][#b]?\s*(?:m|maj|min|major|minor)?\W*$/i,
   tempo: /^\W*(?:tempo|bpm)\W*\d{2,3}(?: ?bpm)?\W*$|^\W*\d{2,3} ?bpm\W*$/i,
   tuning: new RegExp(
-    String.raw`^\W*(?:(?:standard|guitar) )?tun(?:ing|ed)(?: to)?\W*` +
+    String.raw`^\s*${STRING_NAMES}$|` +
+      String.raw`^\W*(?:(?:standard|guitar) )?tun(?:e|ed|ing)(?: to)?\W*` +
       String.raw`(?:standard\W*)?(?:drop(?:ped)?[ -]?[cd]|open[ -]?[deg]|` +
       String.raw`double drop[ -]?d|dadgad|${STRING_NAMES})?` +
       String.raw`(?:\W*standard)?\W*$`,
@@ -161,7 +150,8 @@ const DIRECTIVES = new Map<string, (facts: Facts, value: string) => boolean>([
   ],
   [
     'tuning',
-    (facts, value) => settle(facts, 'tuning', tuningGiven(`Tuning: ${value}`)),
+    (facts, value) =>
+      settle(facts, 'tuning', tuningGiven(`Tuning: ${withPlainSigns(value)}`)),
   ],
 ])
 

@@ -95,8 +95,58 @@ function isUsual(tuning: number[]): boolean {
   return tuning.join() === usualTuning(tuning.length).join()
 }
 
+const NAMES = String.raw`(?:[A-Ga-g][#b]?[\s,-]*)`
+
+// The names of strings written one after another in a line, if there are any.
+function namesIn(line: string): string[] {
+  const [names = ''] =
+    new RegExp(`(?<![A-Za-z])${NAMES}{4,8}(?![A-Za-z])`).exec(line) ?? []
+  return names.match(/[A-Ga-g][#b]?/g) ?? []
+}
+
+// The names of strings with the lowest first. A small e is the high string, so
+// a tuning that starts with it is written from the top.
+function lowestFirst(names: string[]): string[] {
+  const isFromTop = names[0] === 'e' && names.at(-1) === 'E'
+  return isFromTop ? names.toReversed() : names
+}
+
+const COMMON_TUNINGS = new Set(NAMED_TUNINGS.map(([, names]) => names))
+
+// Whether a line is the names of a guitar's strings and nothing else, close
+// together, as "E A D G B E". They are as well the names of chords, so that the
+// guitar has to be tuned as many are: the usual way, or that much higher or
+// lower on every string, or in a way with a name.
+export function isListOfStrings(line: string): boolean {
+  if (!new RegExp(String.raw`^\s*${NAMES}{6}$`).test(line)) return false
+  if (/\S\s{3,}\S/.test(line)) return false
+  const names = lowestFirst(namesIn(line))
+  const tuning = tuningNamed(names)
+  return (
+    tuning !== undefined &&
+    (semitonesAboveStandard(tuning) !== undefined ||
+      COMMON_TUNINGS.has(names.join(' ')))
+  )
+}
+
+// The tuning a line gives for as many strings as it names, or for a guitar's
+// six where it names none.
+export function tuningGiven(line: string): number[] | undefined {
+  return tuningIn(line, namesIn(line).length || 6)
+}
+
+// Whether a line names the strings and says that it does, as "Tune down half a
+// step: Eb Ab Db Gb Bb Eb".
+export function namesStrings(line: string): boolean {
+  return (
+    namesIn(line).length > 0 &&
+    !isListOfStrings(line) &&
+    tuningGiven(line) !== undefined
+  )
+}
+
 // The tuning a line of words gives, such as "Tuning: D A D G B E", "Drop D",
-// or "Tune down half a step".
+// or "Tune down half a step", or a line of the strings' names alone.
 export function tuningIn(line: string, strings: number): number[] | undefined {
   if (strings === 6) {
     const known = NAMED_TUNINGS.find(([pattern]) => pattern.test(line))
@@ -108,17 +158,13 @@ export function tuningIn(line: string, strings: number): number[] | undefined {
       return usualTuning(strings).map((midi) => midi - (isHalf ? 1 : 2))
     }
   }
-  if (!/\btun(ed|ing)\b/i.test(line)) return undefined
+  if (!/\btun(e|ed|ing)\b/i.test(line) && !isListOfStrings(line)) {
+    return undefined
+  }
   const names = new RegExp(
     `(?<![A-Za-z])${'([A-Ga-g][#b]?)[\\s,-]*'.repeat(strings)}(?![A-Za-z])`,
   ).exec(line)
-  if (names) {
-    const written = names.slice(1)
-    // A small e is the high string, so a tuning that starts with it is
-    // written from the top.
-    const fromTop = written[0] === 'e' && written.at(-1) === 'E'
-    return tuningNamed(fromTop ? written.toReversed() : written)
-  }
+  if (names) return tuningNamed(lowestFirst(names.slice(1)))
   return /\bstandard\b/i.test(line) ? usualTuning(strings) : undefined
 }
 

@@ -12,15 +12,13 @@ import {
 } from './editor.ts'
 import { withPassageKept } from './passage.ts'
 import { inWords } from './pointer.ts'
+import { isUnkept, setUnkept } from './unkept.ts'
 import { overText } from './verseText.ts'
 
 let current: Editor | undefined
 // Why `update` changes nothing now, while a take is played into the score
 // or another device's change takes its place.
 let held: string | undefined
-// Whether the open score is from a link and not in the library, so that no
-// change of it is saved.
-let unkept = false
 // The score another device's change put in the place of the open one.
 let brought: Score | undefined
 // What was last copied, which goes from one score to the next.
@@ -47,7 +45,7 @@ export function setEditor(editor: Editor | undefined): void {
     copied = { clipboard: editor.clipboard, copiedFrom: editor.copiedFrom }
   }
   if (!editor) {
-    unkept = false
+    setUnkept(false)
     brought = undefined
   }
   for (const listener of listeners) listener()
@@ -62,12 +60,8 @@ export function openEditor(editor: Editor): void {
 // changed while viewing, such as the rows shown under a staff, can be here
 // too: it is kept if the score is, and gone with it if not.
 export function setUnkeptEditor(editor: Editor): void {
-  unkept = true
+  setUnkept(true)
   openEditor({ ...editor, mode: VIEW })
-}
-
-export function isUnkept(): boolean {
-  return unkept
 }
 
 // Puts the open score as another device left it in the place of the one
@@ -114,7 +108,7 @@ export function update(change: (editor: Editor) => Editor): void {
   const wouldEdit =
     next.mode.name !== 'view' || next.notice === inWords(VIEW_ONLY)
   setEditor(
-    unkept && wouldEdit
+    isUnkept() && wouldEdit
       ? refuse(editor, KEEP_FIRST)
       : withPassageKept(editor, next),
   )

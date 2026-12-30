@@ -41,6 +41,11 @@ function namesInOrder(song: Song): string[] {
   return [...new Set([...given, ...names])]
 }
 
+// The most chords whose shapes stand over a song. Each takes a while to find
+// and to draw, and a file or a link may name thousands. The rest are over the
+// words as ever, and show their shapes when they are pressed.
+const MOST_SHAPES = 50
+
 function ChordShapes(props: {
   song: Song
   on: 'guitar' | 'piano'
@@ -51,10 +56,12 @@ function ChordShapes(props: {
   // A shape is looked for all over the neck, which takes a while.
   const shapes = useMemo(
     () =>
-      namesInOrder(song).flatMap((name) => {
-        const shown = shapeOf(song, name, on)
-        return shown ? [{ name, shown }] : []
-      }),
+      namesInOrder(song)
+        .slice(0, MOST_SHAPES)
+        .flatMap((name) => {
+          const shown = shapeOf(song, name, on)
+          return shown ? [{ name, shown }] : []
+        }),
     [song, on],
   )
   if (shapes.length === 0) return null

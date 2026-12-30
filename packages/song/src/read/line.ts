@@ -57,15 +57,26 @@ export function typedLine(text: string, number: number): TypedLine {
 // In characters: longer than any line of a song.
 export const LONGEST_LINE = 2000
 
+function plainLinesOf(text: string): string[] {
+  return typedLines(withoutSiteMarks(text)).map(plainLine)
+}
+
 // The lines of a text, told apart. One with a line that no song has is refused
 // before any of it is read, which could take long.
 export function linesOfText(text: string): TypedLine[] {
-  const lines = typedLines(withoutSiteMarks(text)).map(plainLine)
+  const lines = plainLinesOf(text)
   const longest = lines.findIndex(({ length }) => length > LONGEST_LINE)
   if (longest !== -1) {
     throw new SongError(`Line ${longest + 1} is too long to be a song’s.`)
   }
   return lines.map((line, index) => typedLine(line, index + 1))
+}
+
+// The same with any longer line cut, to tell what a text is that may be no song.
+export function linesCut(text: string): TypedLine[] {
+  return plainLinesOf(text).map((line, index) =>
+    typedLine(line.slice(0, LONGEST_LINE), index + 1),
+  )
 }
 
 export function hasWord(text: string): boolean {

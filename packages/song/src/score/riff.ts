@@ -39,11 +39,9 @@ export function scoreFromRiff(
   const isOfAllStrings = stringsIn(line.text) === tuning.length
   const { score, report } = orSongError(() =>
     importGuitarText(line.text, id, chordTones, {
-      known: {
-        capo,
-        key: key && nameOfKey(key),
-        tuning: isOfAllStrings ? stringNames(tuning) : undefined,
-      },
+      capo,
+      key: key && nameOfKey(key),
+      tuning: isOfAllStrings ? stringNames(tuning) : undefined,
     }),
   )
   return {

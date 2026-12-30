@@ -28,6 +28,7 @@ import {
   type TimeSignature,
   type TranscribedNote,
 } from '../src/index.ts'
+import { markUnsure } from '../src/take/unsure.ts'
 
 function describeEvent({ duration, notes }: Event): string {
   const names = notes.map(
@@ -565,6 +566,15 @@ describe('a take marks the measures it was unsure of', () => {
       unsureOfTakes(clearUnsure(score, [{ part: 0, staff: 0, measure: 1 }])),
       [{ part: 0, staff: 0, measure: 0 }],
     )
+  })
+
+  test('with a chord guessed over rests, until the chord is another', () => {
+    const named = setChordSymbol(altoScore(2), { ...FIRST, event: 0 }, 'A')
+    const first = [{ part: 0, staff: 0, measure: 0 }]
+    const guessed = markUnsure(named, first, 'guess')
+    assert.deepEqual(unsureOfTakes(guessed), first)
+    const renamed = setChordSymbol(guessed, { ...FIRST, event: 0 }, 'D')
+    assert.deepEqual(unsureOfTakes(renamed), [])
   })
 })
 

@@ -107,7 +107,8 @@ export function typed(editing: SongEditing, text: string): SongEditing {
   const { before } = editing.text
   try {
     const { song, told } = withText(before, text)
-    return { ...editing, song, text: { typed: text, before, told } }
+    const read = { typed: text, before, told }
+    return { ...editing, song, future: [], text: read }
   } catch (error) {
     if (!(error instanceof SongError)) throw error
     const problem = error.message

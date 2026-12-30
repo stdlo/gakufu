@@ -16,6 +16,7 @@ import {
   timeIn,
   type IsChordName,
 } from '../tab/words.ts'
+import { namesStrings } from '../tab/tuning.ts'
 import { isAboutShapes } from './shapes.ts'
 
 export type SheetLine = {
@@ -113,7 +114,11 @@ export function readLine(raw: string, isChordName: IsChordName): SheetLine {
   }
   if (!line.text.trim()) return line
   line.chords = chordLineIn(line.text, isChordName)
-  if (line.chords) return { ...line, kind: 'chords' }
+  if (line.chords) {
+    return namesStrings(raw)
+      ? { ...line, kind: 'fact', chords: undefined }
+      : { ...line, kind: 'chords' }
+  }
   const isInline = hasChordInBrackets(line.text, isChordName)
   return { ...line, kind: isInline ? 'inline' : 'words' }
 }

@@ -45,6 +45,12 @@ test('a change after an undo leaves nothing to do again', () => {
   assert.equal(redone(other), other)
 })
 
+test('typing after an undo leaves nothing to do again', () => {
+  const back = undone(typed(withTextOpen(up(kites())), 'A\nPaper boats'))
+  assert.equal(songText(redone(back).song), 'A\nPaper boats')
+  assert.deepEqual(typed(back, 'A\nPaper planes').future, [])
+})
+
 test('a change that changes nothing is no step', () => {
   const editing = kites()
   assert.equal(
@@ -88,6 +94,19 @@ test('a text that no song can hold leaves the song as it was and says why', () =
   assert.equal(refused.text?.typed, long)
   assert.match(refused.text?.problem ?? '', /song/)
   assert.equal(typed(refused, 'G\nPaper').text?.problem, undefined)
+})
+
+test('a sheet that is the first text of a song tells its capo and shapes as a pasted one does, and undo takes them back', () => {
+  const sheet = '{capo: 2}\n{define: G frets 3 2 0 0 0 3}\n[Verse]\nG\nla'
+  const pasted = withTextClosed(
+    typed(withTextOpen(opened(newSong('kites'))), sheet),
+  )
+  assert.equal(pasted.song.capo, 2)
+  assert.deepEqual(pasted.song.shapes, [
+    { name: 'G', frets: [3, 2, 0, 0, 0, 3] },
+  ])
+  assert.equal(songText(pasted.song), '[Verse]\nG\nla')
+  assert.deepEqual(undone(pasted).song, newSong('kites'))
 })
 
 test('a typed line says what it does to a song, or why it does nothing', () => {
