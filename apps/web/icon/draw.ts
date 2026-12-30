@@ -10,10 +10,10 @@ const APP = new URL('icon.svg', import.meta.url)
 const TAB = new URL('../public/icon.svg', import.meta.url)
 const DRAWN = new URL('../public/icons/', import.meta.url)
 
-// The part of the app's icon that is the label, in shares of its width: a
-// desktop shows an icon as it is, so there the label is alone and as large
-// as it can be.
-const LABEL = { from: 52 / 512, width: 408 / 512 }
+// The part of the app's icon that is the label and the ring round it, in
+// shares of its width: a desktop shows an icon as it is, so there the label
+// is alone and as large as it can be.
+const LABEL = { from: 24 / 512, width: 464 / 512 }
 
 type Icon = { name: string; from: URL; size: number; isLabelAlone?: boolean }
 
