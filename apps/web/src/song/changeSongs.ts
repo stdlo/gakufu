@@ -2,7 +2,7 @@
 
 import { textThatFits, type SentSheet } from '@gakufu/core'
 import {
-  chordsOf,
+  isTabAlone,
   newSong,
   readSentSheet,
   withFields,
@@ -50,8 +50,5 @@ export function songOfWords(
   id: string,
 ): { song: Song; told: Told[] } | undefined {
   const read = readSentSheet(sheet, id)
-  const isOfWords = read.song.sections.some(({ lines }) =>
-    lines.some((line) => line.kind !== 'riff' && chordsOf(line).length > 0),
-  )
-  return isOfWords ? read : undefined
+  return isTabAlone(read.song) ? undefined : read
 }

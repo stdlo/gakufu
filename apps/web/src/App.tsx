@@ -69,6 +69,7 @@ type OpenSong = {
   address: string
   id: string
   open: ReturnType<Songs['openStoredSong']>
+  linked?: { alreadyThere: Named | undefined }
   list?: ReadIn
   Screen: Songs['SongScreen']
 }
@@ -267,7 +268,7 @@ export function App() {
       else location.replace(listAddress(list))
     }
 
-    // A score from a link has no pages, and nothing of it is saved.
+    // A score or a song from a link has no pages, and nothing of it is saved.
     async function openFromLink(link: string) {
       const linked = await openLink(link).catch((error: unknown) => {
         if (!(error instanceof LinkError)) throw error
@@ -279,7 +280,21 @@ export function App() {
         location.replace('#/')
         return
       }
-      const { score, alreadyThere } = linked
+      const { content, alreadyThere } = linked
+      if ('song' in content) {
+        const { song } = content
+        await showWith(link, song.title, loadSongs, (songs) => {
+          setOpenSong({
+            address: link,
+            id: song.id,
+            open: songs.openLinkedSong(song),
+            linked: { alreadyThere },
+            Screen: songs.SongScreen,
+          })
+        })
+        return
+      }
+      const { score } = content
       await show(
         score.title,
         (editing) => editing.view(score, closing.signal),
@@ -354,11 +369,12 @@ export function App() {
     )
   }
   if (openSong?.address === address) {
-    const { Screen, id, open, list } = openSong
+    const { Screen, id, open, linked, list } = openSong
     return (
       <Screen
         key={address}
         open={open}
+        linked={linked}
         list={list}
         told={readAs?.id === id ? readAs.told : []}
         onToldClosed={() => setReadAs(undefined)}

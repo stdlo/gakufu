@@ -12,6 +12,7 @@ import { OpenKeptMark } from '../OpenKeptMark.tsx'
 import { Opener, Popover } from '../Popover.tsx'
 import { usePointer } from '../pointer.ts'
 import { commonStrums } from './commonStrums.ts'
+import { SONG_ACTIONS, type SongAction } from './songActions.ts'
 import { TEMPO, type Changed } from './songLine.ts'
 import { StrumArrows } from './StrumArrows.tsx'
 
@@ -194,19 +195,42 @@ function StrumPatterns({ song, onChange }: { song: Song; onChange: Change }) {
   )
 }
 
+// The files for other programs.
+function Export(props: { onDo: (action: SongAction) => void }) {
+  return (
+    <details>
+      <summary>Export</summary>
+      <div className="actions">
+        {SONG_ACTIONS.filter(({ format }) => format).map((action) => (
+          <button
+            key={action.does}
+            className="tool"
+            aria-label={action.label}
+            onClick={() => props.onDo(action)}
+          >
+            {action.format}
+          </button>
+        ))}
+      </div>
+    </details>
+  )
+}
+
 // Everything about the open song that is not on its sheet, as “This score” has
-// it for a score.
+// it for a score. A song from a link has only what works while it is not kept.
 export function ThisSong(props: {
   song: Song
+  isLinked: boolean
   // What was last said, which its foot would say behind this.
   notice: string | undefined
   onChange: Change
+  onDo: (action: SongAction) => void
   onDuplicate: () => void
   // Says why nothing was done, or with nothing that this is over.
   onNotice: (notice: string | undefined) => void
   onCommands: () => void
 }) {
-  const { song, notice, onChange, onNotice } = props
+  const { song, isLinked, notice, onChange, onDo, onNotice } = props
   const [isOpen, setOpen] = useState(false)
   const isByTouch = usePointer() === 'touch'
 
@@ -241,7 +265,24 @@ export function ThisSong(props: {
         </span>
         <OpenKeptMark id={song.id} />
       </p>
-      <Names song={song} onChange={onChange} />
+      <div className="actions">
+        {SONG_ACTIONS.filter(({ format }) => !format).map((action) => (
+          <button
+            key={action.does}
+            className="tool"
+            onClick={() => onDo(action)}
+          >
+            {action.label}
+          </button>
+        ))}
+        {!isLinked && (
+          <button className="tool" onClick={props.onDuplicate}>
+            Duplicate
+          </button>
+        )}
+      </div>
+      <Export onDo={onDo} />
+      {!isLinked && <Names song={song} onChange={onChange} />}
       <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
       <Tempo
         key={`tempo ${song.tempo}`}
@@ -249,11 +290,8 @@ export function ThisSong(props: {
         onChange={onChange}
         onRefused={onNotice}
       />
-      <StrumPatterns song={song} onChange={onChange} />
+      {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
       <div className="actions">
-        <button className="tool" onClick={props.onDuplicate}>
-          Duplicate
-        </button>
         <Opener popover="options" className="tool">
           Options
         </Opener>

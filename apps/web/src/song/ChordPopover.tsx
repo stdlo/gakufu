@@ -107,7 +107,8 @@ export function ChordPopover(props: {
   shapes: Shapes
   held: ChordHeld | undefined
   onPlay: (name: string) => void
-  onChange: (change: (song: Song) => Song) => void
+  // Not given for a song from a link, whose chords stay as they are.
+  onChange: ((change: (song: Song) => Song) => void) | undefined
   onClose: () => void
 }) {
   const { song, shapes, held } = props
@@ -135,13 +136,15 @@ export function ChordPopover(props: {
           ) : (
             <p>No shape is known for it.</p>
           )}
-          <Rename
-            song={song}
-            held={held}
-            name={name}
-            shapes={shapes}
-            onChange={props.onChange}
-          />
+          {props.onChange && (
+            <Rename
+              song={song}
+              held={held}
+              name={name}
+              shapes={shapes}
+              onChange={props.onChange}
+            />
+          )}
         </div>
       )}
     </Popover>

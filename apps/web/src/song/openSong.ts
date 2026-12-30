@@ -1,5 +1,6 @@
 // The song that is open: how it is changed, who is told of it, how it is saved
-// as it changes, and how another device's change to it takes its place.
+// as it changes, and how another device's change to it takes its place. A song
+// from a link is held in the same way and saved nowhere.
 
 import type { Song } from '@gakufu/song'
 import { keepInStep } from '../newer.ts'
@@ -71,4 +72,8 @@ export function openStoredSong(
   })
   closing.addEventListener('abort', () => onClosed(stopSaving()))
   return open
+}
+
+export function openLinkedSong(song: Song): OpenSong {
+  return begin(song).open
 }

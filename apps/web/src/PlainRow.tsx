@@ -85,6 +85,8 @@ export function PlainRow(props: {
   // How it stands with a place, after that.
   standing?: ReactNode
   items: MenuItem[]
+  // The menu was opened, which some of its items make ready for.
+  onOpen?: () => void
   children: ReactNode
 }) {
   const { id, title, updated } = props.listed
@@ -109,7 +111,7 @@ export function PlainRow(props: {
       <Menu
         label={`More for ${title}`}
         items={props.items}
-        onOpen={() => undefined}
+        onOpen={() => props.onOpen?.()}
       />
       {props.children}
     </li>

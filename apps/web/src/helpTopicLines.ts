@@ -29,6 +29,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   ],
   files: [
     'A Gakufu file, MusicXML from another program, a MuseScore file, or a MIDI file.',
+    'A song: a ChordPro file, or any text with chords over the words.',
     'The .mxl and .omr files the script makes from a PDF, both at once.',
     'A score from musescore.com: download it there, then “Bring in”, “Open a file”.',
   ],
@@ -137,6 +138,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A tap on the sheet takes the bars away. With keys it is R.',
     'While they are away, a tap on a side turns, and one in the middle brings them back.',
     'In a list a song stands among the scores, and a turn past its end goes on to the next.',
+    '“This song” has “Share a link” and “Save a copy”, and under Export a ChordPro file for other apps.',
   ],
   playIn: [
     'A MIDI instrument needs Web MIDI: Chrome, Edge, or Firefox on a computer. Safari has none.',

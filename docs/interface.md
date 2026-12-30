@@ -101,7 +101,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Songs
 
-- A song is a full member of the library: whatever is done with any score, in a list or by syncing, is done with a song, under the same names.
+- A song is a full member of the library: whatever is done with any score, in a list, in a link, a file, or syncing, is done with a song, under the same names.
 - A song is a sheet to play from, read and changed on one screen: it has no modes. A plain letter does not change it, but for `U`.
 - What is used most while it is played stands in sight in one row, over the sheet with a mouse and at the foot under a finger: the size of the words, the key, and whose shapes are shown. Everything else is in “This song”, the command list, or the typed line.
 - The words are at least 1.3rem, and grow with the window and with the size chosen. The size is of the words, the chords, and the riffs, and not of the bars.

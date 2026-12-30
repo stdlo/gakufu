@@ -2,7 +2,9 @@
 // is played from, and what changes one.
 
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { clipboardPermissions } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 
@@ -536,5 +538,109 @@ test('while it is read a song has the whole width of the screen in larger words'
   assert.ok(read.size > before.size * 1.1, `${before.size} to ${read.size}`)
   await page.keyboard.press('Escape')
   assert.deepEqual(await drawn(), before)
+  assert.deepEqual(errors, [])
+})
+
+test('a link that holds a song opens it to be read and moved, and to be edited once it is kept', async () => {
+  const { page, errors } = await openApp()
+  await page
+    .context()
+    .grantPermissions(clipboardPermissions, { origin: address })
+  await paste(page)
+  await button(page, 'This song').click()
+  await button(page, 'Share a link').click()
+  await page.getByText(/^Link copied: /).waitFor()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+
+  const { page: friend, errors: theirs } = await openApp()
+  await friend.goto(link)
+  await friend.getByText('From a link. Not saved here.').waitFor()
+  assert.deepEqual(await shapes(friend), ['F', 'G', 'Em', 'G/B'])
+  assert.equal(await button(friend, 'Edit').count(), 0)
+  await friend.keyboard.press('e')
+  await friend.getByText('Viewing. Keep the song to edit.').waitFor()
+  await button(friend, 'Up a semitone').click()
+  await button(friend, 'Keep in my library').click()
+  await button(friend, 'Edit').waitFor()
+  assert.deepEqual((await chords(friend)).slice(2, 5), ['Ab', 'Fm', 'Gb'])
+  await toLibrary(friend)
+  await row(friend, 'Paper Kites').getByText('Song by The Attic').waitFor()
+  assert.deepEqual([...errors, ...theirs], [])
+})
+
+// Does what gives a file to save, and gives its name and what is in it.
+async function saved(
+  page: Page,
+  save: () => Promise<void>,
+): Promise<{ name: string; text: string }> {
+  const [download] = await Promise.all([page.waitForEvent('download'), save()])
+  return {
+    name: download.suggestedFilename(),
+    text: await readFile(await download.path(), 'utf8'),
+  }
+}
+
+function openFile(page: Page, name: string, buffer: Buffer): Promise<void> {
+  return page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name, mimeType: 'application/octet-stream', buffer })
+}
+
+test('a song is saved as a file of its own and as ChordPro from its row, and either opens again as a second song', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  const all = await chords(page)
+  await toLibrary(page)
+  const more = page.getByRole('button', { name: 'More for Paper Kites' })
+  const choose = (item: string) =>
+    saved(page, async () => {
+      await more.click()
+      await page.getByRole('menuitem', { name: item }).click()
+    })
+  const copy = await choose('Save a copy')
+  assert.equal(copy.name, 'Paper Kites.gakufu')
+  const chordPro = await choose('Export ChordPro')
+  assert.equal(chordPro.name, 'Paper Kites.cho')
+  assert.match(chordPro.text, /^\{title: Paper Kites\}\n\{artist: The Attic\}/)
+  assert.match(chordPro.text, /\[G\]Paper kites \[Em\]above the lane/)
+
+  for (const { name, text } of [copy, chordPro]) {
+    await openFile(page, name, Buffer.from(text))
+    await sheet(page).waitFor()
+    assert.deepEqual(await chords(page), all, name)
+    assert.equal(await facts(page), 'Capo 2 · 96 bpm', name)
+    await toLibrary(page)
+  }
+  assert.equal(await row(page, 'Paper Kites').count(), 3)
+  assert.deepEqual(errors, [])
+})
+
+test('“Open a file” takes words with chords from an older program and names them after the file, and refuses a tab alone and what is no text', async () => {
+  const { page, errors } = await openApp()
+  await openFile(
+    page,
+    'Café.txt',
+    Buffer.from('[Verse]\nG       Em\nUn café noir\n', 'latin1'),
+  )
+  await sheet(page).locator('.words').getByText('café').waitFor()
+  assert.equal(await page.title(), 'Café · Gakufu')
+  await toLibrary(page)
+
+  for (const [name, bytes, why] of [
+    [
+      'riff.txt',
+      Buffer.from('e|---0---|\nB|---1---|\nG|---0---|\n'),
+      'It is a tab with no words. Paste it in “Paste a tab”.',
+    ],
+    [
+      'photo.jpg',
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
+      'It is not a Gakufu, MusicXML, MuseScore, MIDI, or ChordPro file.',
+    ],
+  ] as const) {
+    await openFile(page, name, bytes)
+    await page.getByText(`${name} could not be opened. ${why}`).waitFor()
+  }
   assert.deepEqual(errors, [])
 })

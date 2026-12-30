@@ -3,6 +3,7 @@
 
 import type { Song } from '@gakufu/song'
 import { CHOICES, chooseSetting } from '../settings.ts'
+import { SONG_ACTIONS, type SongAction } from './songActions.ts'
 import { ASKED, inSemitones, TRANSPOSE, type Changed } from './songLine.ts'
 import { changeSize, SHAPE_NAMES } from './SongTools.tsx'
 
@@ -16,6 +17,8 @@ export type SongCommand = {
 
 export function songCommands(on: {
   song: Song
+  // Whether it is from a link and not kept: only how it is read then changes.
+  isLinked: boolean
   songSize: string
   change: (how: (song: Song) => Changed) => void
   undo: () => void
@@ -24,6 +27,8 @@ export function songCommands(on: {
   // Says why nothing was done.
   refuse: (why: string) => void
   read: () => void
+  give: (action: SongAction) => void
+  duplicate: () => void
   openNeighbour: (direction: 1 | -1) => void
   openLine: () => void
   showSong: () => void
@@ -40,6 +45,15 @@ export function songCommands(on: {
       if (change) on.change(change)
     },
   })
+  const changing: SongCommand[] = [
+    {
+      title: 'Edit the text',
+      words: 'words lyrics chords riffs type',
+      keys: ['e'],
+      run: on.toggleText,
+    },
+    { title: 'Duplicate', words: 'copy', keys: [], run: on.duplicate },
+  ]
   return [
     { title: 'Undo', keys: ['u', 'Ctrl+z'], run: on.undo },
     { title: 'Redo', keys: ['Shift+U', 'Ctrl+Shift+z'], run: on.redo },
@@ -74,12 +88,7 @@ export function songCommands(on: {
       keys: [],
       run: () => chooseSetting('songShapes', shapes),
     })),
-    {
-      title: 'Edit the text',
-      words: 'words lyrics chords riffs type',
-      keys: ['e'],
-      run: on.toggleText,
-    },
+    ...(on.isLinked ? [] : changing),
     {
       title: 'Read',
       words: 'full screen stand bars hide show',
@@ -98,6 +107,12 @@ export function songCommands(on: {
       keys: ['Shift+PageUp'],
       run: () => on.openNeighbour(-1),
     },
+    ...SONG_ACTIONS.map((action) => ({
+      title: action.label,
+      words: action.words,
+      keys: action.keys,
+      run: () => on.give(action),
+    })),
     {
       title: 'Type a command',
       words: 'line',
@@ -106,7 +121,7 @@ export function songCommands(on: {
     },
     {
       title: 'This song',
-      words: 'title artist strum duplicate',
+      words: 'title artist strum',
       keys: [],
       run: on.showSong,
     },

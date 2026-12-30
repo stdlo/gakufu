@@ -8,6 +8,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - A song stands in a list among scores and pages, and in the reading view it has the whole screen in larger words, turns by a tap, a key, or a pedal, and goes on to the list’s next.
 - Songs are synced to every device as scores are, sealed. A device with an older Gakufu leaves them as they are and says to reload, while its scores go on syncing.
+- “Share a link” holds a song in the link, and “Save a copy” makes a file of one, which “Open a file” opens again.
+- “Open a file” takes ChordPro and any text with chords over the words, and “Export ChordPro” makes a `.cho` file for other programs.
 - Words with chords over them are a song: pasted in “Paste a tab”, sent with “Send to Gakufu”, or begun empty from “New score”, it is in the library with whose it is, to be found, renamed, duplicated, deleted, and put back. A tab of strings alone is a guitar score as before, and so is every score an earlier chord sheet became.
 - A song opens to be played from, with each chord over its syllable however a line breaks, riffs that never break, large words whose size is chosen on the sheet, and the shapes of its chords at the top for guitar, for piano, or not at all, those the sheet came with first.
 - A press on a chord plays it and shows its shape, and makes it another chord, there or everywhere it stands.

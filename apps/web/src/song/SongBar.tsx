@@ -25,6 +25,8 @@ export function SongBar(props: {
   back: { to: string; name: string } | undefined
   canUndo: boolean
   canRedo: boolean
+  // Whether its text can be opened, which that of a song from a link can't.
+  hasText: boolean
   isTextOpen: boolean
   onUndo: () => void
   onRedo: () => void
@@ -79,16 +81,18 @@ export function SongBar(props: {
           <span>Read</span>
         </button>
       </div>
-      <button
-        className="tool edit-text"
-        title="Edit the text (E)"
-        aria-pressed={props.isTextOpen}
-        onPointerDown={keepFocus}
-        onClick={props.onText}
-      >
-        <Icon name="pencil" />
-        <span>Edit</span>
-      </button>
+      {props.hasText && (
+        <button
+          className="tool edit-text"
+          title="Edit the text (E)"
+          aria-pressed={props.isTextOpen}
+          onPointerDown={keepFocus}
+          onClick={props.onText}
+        >
+          <Icon name="pencil" />
+          <span>Edit</span>
+        </button>
+      )}
       <Opener
         popover={THIS_SONG}
         className="tool this-song"

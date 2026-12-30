@@ -33,6 +33,7 @@ export function useSongKeys(on: {
   toggleReading: () => void
   // Leaves the text, or else the reading view.
   leave: () => void
+  saveCopy: () => void
   openCommands: () => void
   openLine: () => void
   openHelp: () => void
@@ -77,14 +78,21 @@ export function useSongKeys(on: {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const { key, target } = event
+      const isWithControl = event.ctrlKey || event.metaKey
+      // It works wherever the keys are going, in place of the browser saving
+      // the page.
+      if (isWithControl && key.toLowerCase() === 's') {
+        event.preventDefault()
+        on.saveCopy()
+        return
+      }
       if (event.altKey || isCovered()) return
       if (key === 'Escape') {
         on.leave()
         return
       }
       if (isTyping(target)) return
-      const run =
-        event.ctrlKey || event.metaKey ? withControl(event) : alone(event)
+      const run = isWithControl ? withControl(event) : alone(event)
       if (!run) return
       event.preventDefault()
       run()

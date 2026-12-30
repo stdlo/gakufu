@@ -9,14 +9,18 @@ import {
 import { saveNow, useUnsaved } from '../autosave.ts'
 import { keepAwake } from '../awake.ts'
 import { CommandList } from '../CommandList.tsx'
+import type { Named } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
 import { LineBox } from '../LineBox.tsx'
+import { LinkedBar } from '../LinkedBar.tsx'
 import { ListBar, type ReadIn } from '../ListBar.tsx'
 import { listAddress } from '../lists.ts'
 import { Options } from '../Options.tsx'
 import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
 import { useScoreDress, useSettings } from '../settings.ts'
+import { SharedNote } from '../SharedNote.tsx'
+import type { SharedAs } from '../sharing.ts'
 import { useSwipe } from '../swiping.ts'
 import { duplicateSong } from './changeSongs.ts'
 import {
@@ -37,6 +41,8 @@ import {
   type SongEditing,
 } from './editing.ts'
 import type { OpenSong } from './openSong.ts'
+import type { SongAction } from './songActions.ts'
+import { saveChordPro, saveSongCopy, shareSong } from './songFiles.ts'
 import { readSongLine, TRANSPOSE, type Changed } from './songLine.ts'
 import { SongBar } from './SongBar.tsx'
 import { songCommands } from './songCommands.ts'
@@ -49,6 +55,8 @@ import { ToldBar } from './ToldBar.tsx'
 import { turnSheet, useSteadyPlace } from './useSheet.ts'
 import { useSongKeys } from './useSongKeys.ts'
 
+const KEEP_FIRST = 'Viewing. Keep the song to edit.'
+
 function showPopover(id: string): void {
   document.getElementById(id)?.showPopover()
 }
@@ -58,23 +66,28 @@ function showPopover(id: string): void {
 // away.
 export function SongScreen(props: {
   open: OpenSong
+  // Given for a song from a link that is not in the library.
+  linked: { alreadyThere: Named | undefined } | undefined
   // Given for a song read in a list: the list, and where the song is in it.
   list: ReadIn | undefined
   // What the reading of the sheet it was just made of left out or guessed.
   told: Told[]
   onToldClosed: () => void
 }) {
-  const { open, list } = props
+  const { open, linked, list } = props
   const editing = useSyncExternalStore(open.onChange, open.now)
   const { song, text } = editing
+  const isLinked = linked !== undefined
   const [held, setHeld] = useState<ChordHeld>()
   const [isReading, setReading] = useState(list !== undefined)
   const [typing, setTyping] = useState<'commands' | 'line'>()
   // What was last said, until the next thing is done.
   const [notice, setNotice] = useState<string>()
-  // What the last change could not take along, until it is closed. The same is
-  // said once.
-  const [left, setLeft] = useState<Told[]>([])
+  // What came of the last “Share a link”, until something else is done.
+  const [sharedAs, setSharedAs] = useState<SharedAs>()
+  // What the last change could not take along, or the last file, until it is
+  // closed. The same is said of a change once.
+  const [left, setLeft] = useState<{ about: string; told: Told[] }>()
   const [saidOnce, setSaidOnce] = useState<string[]>([])
   const sheet = useRef<HTMLDivElement>(null)
   const { songSize, songShapes } = useSettings()
@@ -93,6 +106,7 @@ export function SongScreen(props: {
   useEffect(() => hush, [])
 
   function edit(how: (editing: SongEditing) => SongEditing): boolean {
+    setSharedAs(undefined)
     const refusal = open.change(how)
     setNotice(refusal)
     return refusal === undefined
@@ -105,7 +119,7 @@ export function SongScreen(props: {
     const fresh = told.filter(({ what }) => !saidOnce.includes(what))
     if (fresh.length === 0) return
     setSaidOnce([...saidOnce, ...fresh.map(({ what }) => what)])
-    setLeft(fresh)
+    setLeft({ about: 'left alone.', told: fresh })
   }
 
   function undo() {
@@ -120,7 +134,8 @@ export function SongScreen(props: {
 
   function toggleText() {
     setReading(false)
-    edit(text ? withTextClosed : withTextOpen)
+    if (isLinked) setNotice(KEEP_FIRST)
+    else edit(text ? withTextClosed : withTextOpen)
   }
 
   function play(name: string) {
@@ -156,6 +171,24 @@ export function SongScreen(props: {
     if (!hasTurned && list && !text) openNeighbour(direction)
   }
 
+  // Gives the song away as it is now. What came of it is said over the sheet,
+  // where the menu would cover it.
+  function give({ does }: SongAction) {
+    document.getElementById(THIS_SONG)?.hidePopover()
+    setNotice(undefined)
+    setSharedAs(undefined)
+    if (does === 'saveCopy') saveSongCopy(song)
+    else if (does === 'shareLink') void shareSong(song).then(setSharedAs)
+    else {
+      const told = saveChordPro(song)
+      setLeft(
+        told.length > 0
+          ? { about: 'exported in another way.', told }
+          : undefined,
+      )
+    }
+  }
+
   async function duplicate() {
     try {
       const id = await duplicateSong(song)
@@ -181,10 +214,13 @@ export function SongScreen(props: {
   const commands = songCommands({
     ...on,
     song,
+    isLinked,
     songSize,
     change,
     refuse: setNotice,
     read: toggleReading,
+    give,
+    duplicate: () => void duplicate(),
     showSong: () => showPopover(THIS_SONG),
     showOptions: () => showPopover('options'),
   })
@@ -196,6 +232,7 @@ export function SongScreen(props: {
       if (text) edit(withTextClosed)
       else setReading(false)
     },
+    saveCopy: () => saveSongCopy(song),
     openCommands: () => setTyping('commands'),
   })
 
@@ -251,12 +288,20 @@ export function SongScreen(props: {
               back={list && { to: listAddress(list.id), name: list.name }}
               canUndo={canUndo(editing)}
               canRedo={editing.future.length > 0}
+              hasText={!isLinked}
               isTextOpen={text !== undefined}
               onUndo={undo}
               onRedo={redo}
               onText={toggleText}
               onRead={() => setReading(true)}
             />
+            {linked && (
+              <LinkedBar
+                {...linked}
+                id={song.id}
+                onKeep={() => ({ song: open.now().song })}
+              />
+            )}
             {!isByTouch && tools}
           </div>
           <div className="page" {...dress}>
@@ -286,11 +331,12 @@ export function SongScreen(props: {
                 onClose={props.onToldClosed}
               />
             )}
-            {left.length > 0 && (
-              <ToldBar
-                about="left alone."
-                told={left}
-                onClose={() => setLeft([])}
+            {left && <ToldBar {...left} onClose={() => setLeft(undefined)} />}
+            {sharedAs && (
+              <SharedNote
+                shared={sharedAs}
+                onSaveCopy={() => saveSongCopy(song)}
+                onClose={() => setSharedAs(undefined)}
               />
             )}
             {notice && (
@@ -343,13 +389,19 @@ export function SongScreen(props: {
         shapes={songShapes}
         held={held}
         onPlay={play}
-        onChange={(how) => change((song) => ({ song: how(song), told: [] }))}
+        onChange={
+          isLinked
+            ? undefined
+            : (how) => change((song) => ({ song: how(song), told: [] }))
+        }
         onClose={() => setHeld(undefined)}
       />
       <ThisSong
         song={song}
+        isLinked={isLinked}
         notice={notice}
         onChange={change}
+        onDo={give}
         onDuplicate={() => void duplicate()}
         onNotice={setNotice}
         onCommands={() => setTyping('commands')}
