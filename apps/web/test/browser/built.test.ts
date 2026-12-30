@@ -619,6 +619,9 @@ test(
     await page.context().setOffline(false)
     await flute.click()
     await refusal.waitFor({ state: 'hidden' })
+    // Every recording, so that none is still asked for in the next test.
+    const recordings = await readdir(join(dist, 'later/sounds/flute'))
+    await keptFiles(page, '/sounds/flute/', recordings.length)
     await page.context().close()
   },
 )
