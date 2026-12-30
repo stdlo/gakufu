@@ -1,0 +1,48 @@
+name: Browser tests
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+# A newer push to a branch replaces the run for the one before it.
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chromium:
+    name: Chromium, part ${{ matrix.part }} of 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # Every part runs to its end, so that one run says all that fails.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      # With all of its history, which the build dates each change by.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      # What reads a PDF, 171 MB, which the build would download each time.
+      - uses: actions/cache@v5
+        with:
+          path: node_modules/.cache/gakufu-reader
+          key: reader-${{ hashFiles('packages/reader/src/files.ts') }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @gakufu/test-browser exec playwright install --with-deps chromium
+      # `pnpm test:browser`, but one part of its files.
+      - run: >-
+          node --test
+          --test-shard=${{ matrix.part }}/8
+          --test-global-setup=apps/web/test/browser/builtApp.ts
+          --test-timeout=120000
+          --test-concurrency=3
+          "{packages,apps}/*/test/browser/*.test.ts"
