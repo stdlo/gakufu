@@ -14,9 +14,34 @@ export type Packed = {
   data: Uint8Array<ArrayBuffer>
 }
 
-// A row is given as what differs from the row above it: a stem and a barline
-// then cost next to nothing.
+// How a row can be given, by the numbers a PNG has for each: as it is, as what
+// differs from the byte to the left, or as what differs from the row above. The
+// last makes a stem and a barline cost next to nothing, and the others white
+// paper under a line of the staff.
+const AS_IT_IS = 0
+const FROM_LEFT = 1
 const FROM_ABOVE = 2
+
+// How much a byte of a row says. The way that says the least for a whole row
+// deflates to the fewest bytes, near enough.
+function said(given: number): number {
+  const byte = given & 255
+  return Math.min(byte, 256 - byte)
+}
+
+// The way of a row that says the least.
+function shortestWay(row: Uint8Array, above: Uint8Array): number {
+  let [asItIs, fromLeft, fromAbove, left] = [0, 0, 0, 0]
+  for (let at = 0; at < row.length; at += 1) {
+    const value = row[at] ?? 0
+    asItIs += said(value)
+    fromLeft += said(value - left)
+    fromAbove += said(value - (above[at] ?? 0))
+    left = value
+  }
+  if (fromAbove <= Math.min(asItIs, fromLeft)) return FROM_ABOVE
+  return fromLeft <= asItIs ? FROM_LEFT : AS_IT_IS
+}
 
 async function deflated(
   bytes: Uint8Array<ArrayBuffer>,
@@ -31,20 +56,26 @@ export async function sixteenGrays(page: Gray): Promise<Packed> {
   const { width, height, data } = page
   const rowBytes = Math.ceil(width / 2)
   const rows = new Uint8Array((rowBytes + 1) * height)
-  const above = new Uint8Array(rowBytes)
+  let above = new Uint8Array(rowBytes)
+  let row = new Uint8Array(rowBytes)
   for (let y = 0; y < height; y += 1) {
-    const start = y * (rowBytes + 1)
-    rows[start] = FROM_ABOVE
     // Two pixels to a byte. Only white is white: the faintest line stays.
     const grayAt = (x: number) => {
       const light = x < width ? (data[y * width + x] ?? 0) : 0
       return light === 255 ? 15 : Math.min(14, Math.round(light / 17))
     }
     for (let at = 0; at < rowBytes; at += 1) {
-      const value = (grayAt(at * 2) << 4) | grayAt(at * 2 + 1)
-      rows[start + 1 + at] = value - (above[at] ?? 0)
-      above[at] = value
+      row[at] = (grayAt(at * 2) << 4) | grayAt(at * 2 + 1)
     }
+    const start = y * (rowBytes + 1)
+    const way = shortestWay(row, above)
+    rows[start] = way
+    for (let at = 0; at < rowBytes; at += 1) {
+      const before =
+        way === AS_IT_IS ? 0 : way === FROM_LEFT ? row[at - 1] : above[at]
+      rows[start + 1 + at] = (row[at] ?? 0) - (before ?? 0)
+    }
+    ;[above, row] = [row, above]
   }
   return { width, height, bits: 4, data: await deflated(rows) }
 }

@@ -4,6 +4,11 @@ import { test } from 'node:test'
 import { pngOf, sixteenGrays } from '../src/files.ts'
 import { pdfOf } from '../src/pdf.ts'
 
+function rowsOf(png: Uint8Array<ArrayBuffer>): number[] {
+  const length = new DataView(png.buffer).getUint32(33)
+  return [...inflateSync(png.subarray(41, 41 + length))]
+}
+
 test('a page is written as a PNG of sixteen grays, of which only white is white', async () => {
   const png = pngOf(
     await sixteenGrays({
@@ -15,11 +20,32 @@ test('a page is written as a PNG of sixteen grays, of which only white is white'
   const view = new DataView(png.buffer)
   assert.deepEqual([view.getUint32(16), view.getUint32(20)], [3, 2])
   assert.deepEqual([...png.subarray(24, 26)], [4, 0])
-  const data = png.subarray(41, 41 + view.getUint32(33))
-  // Each row starts with 2, for what differs from the row above.
+  // The first row starts with 1, for what differs from the byte to the left,
+  // and the second with 0, as it is.
+  assert.deepEqual(rowsOf(png), [1, 0x0f, 0x80 - 0x0f, 0, 0x01, 0xe0])
+})
+
+test('each row of a page is given in the way that says the least', async () => {
+  const [white, black] = [255, 0]
+  const line = Array<number>(8).fill(black)
+  const stem = [white, black, white, white, white, white, white, white]
+  const paper = Array<number>(8).fill(white)
+  const png = pngOf(
+    await sixteenGrays({
+      width: 8,
+      height: 4,
+      data: Uint8Array.from([line, stem, stem, paper].flat()),
+    }),
+  )
   assert.deepEqual(
-    [...inflateSync(data)],
-    [2, 0x0f, 0x80, 2, 0x01 - 0x0f + 256, 0xe0 - 0x80],
+    rowsOf(png),
+    [
+      [2, 0, 0, 0, 0],
+      [2, 0xf0, 0xff, 0xff, 0xff],
+      // A stem is told from the stem above, and white paper from its left.
+      [2, 0, 0, 0, 0],
+      [1, 0xff, 0, 0, 0],
+    ].flat(),
   )
 })
 
