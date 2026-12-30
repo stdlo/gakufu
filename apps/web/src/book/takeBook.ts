@@ -40,7 +40,12 @@ export async function takeBook(
       onPage(index + 1, numbers.length)
       pages.push(await worker.take({ id, from, original }, number, { signal }))
     }
-    const taken = { ...begun, from, original, pages: framed(pages) }
+    const taken = {
+      ...begun,
+      from,
+      original,
+      pages: framed(pages, from),
+    }
     await beginBook(taken)
     return taken
   } catch (error) {

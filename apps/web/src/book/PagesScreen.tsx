@@ -171,8 +171,11 @@ export function PagesScreen(props: {
   async function showAsItWas(pages: number[], asItWas: boolean) {
     const changed = await changeBook(piece.book, (stored) => ({
       ...stored,
-      pages: stored.pages.map((page, index) =>
-        pages.includes(index) ? { ...page, asItWas } : page,
+      pages: framed(
+        stored.pages.map((page, index) =>
+          pages.includes(index) ? { ...page, asItWas } : page,
+        ),
+        stored.from,
       ),
     }))
     if (changed) setBook(changed)
@@ -190,6 +193,7 @@ export function PagesScreen(props: {
         stored.pages.map((one, at) =>
           at === index ? { ...taken, asItWas: one.asItWas === true } : one,
         ),
+        stored.from,
       ),
     }))
     if (changed) setBook(changed)

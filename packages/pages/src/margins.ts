@@ -1,7 +1,7 @@
 // The margins of cleaned pages: where the music and the words of a page are,
-// and how much paper is left round them, alike on every page of a book.
+// and how much paper is left round them, alike on every page of a scanned book.
 
-import type { BookPage, Box } from './book.ts'
+import type { Book, BookPage, Box } from './book.ts'
 import { newGray, type Gray } from './picture.ts'
 
 // Darker than this is something on the paper.
@@ -171,9 +171,12 @@ const MARGIN = 0.025
 // A page whose music is this much wider or higher than most pages' does not
 // set how large the others are shown, and is as large as it needs.
 const LARGER = 1.1
-// A page with something narrower than this share of the usual, as a title
-// alone, has it in the middle.
+// What is on a page is shown in the middle of at least this share of its width:
+// a title alone fills no screen.
 const NARROW = 0.6
+// Two scans are of the same kind of sheet, and made alike, where one is no more
+// than this much wider or higher than the other.
+const AS_LARGE = 1.05
 
 function usual(sizes: number[]): number {
   const middle =
@@ -181,42 +184,56 @@ function usual(sizes: number[]): number {
   return Math.max(0, ...sizes.filter((size) => size <= middle * LARGER))
 }
 
-// The part of each page that is shown: as large on every page, with the music
-// starting at the same place, and never less than all that is on the page. A
-// page with nothing on it is shown as large as the rest.
-export function framesOf(contents: (Box | undefined)[]): Box[] {
-  const boxes = contents.filter((box) => box !== undefined)
-  const width = usual(boxes.map(({ left, right }) => right - left))
-  const height = usual(boxes.map(({ top, bottom }) => bottom - top))
-  const margin = Math.round(width * MARGIN)
-  return contents.map((box) => {
-    const { left, top, right, bottom } = box ?? {
-      left: 0,
-      top: 0,
-      right: width,
-      bottom: height,
-    }
-    const wide = Math.max(width, right - left)
-    const isNarrow = right - left < width * NARROW
-    const from = isNarrow ? (left + right - wide) / 2 : left
-    return {
-      left: Math.round(from) - margin,
-      top: top - margin,
-      right: Math.round(from + wide) + margin,
-      bottom: top + Math.max(height, bottom - top) + margin,
-    }
-  })
+function isAsLarge(one: BookPage, other: BookPage): boolean {
+  const isNear = (a: number, b: number) =>
+    Math.max(a, b) <= Math.min(a, b) * AS_LARGE
+  return isNear(one.width, other.width) && isNear(one.height, other.height)
 }
 
-// The pages of a book, each cleaned one with the part of it that is shown.
-export function framed(pages: BookPage[]): BookPage[] {
-  const frames = framesOf(
-    pages
-      .filter(({ cleaned }) => cleaned)
-      .map(({ cleaned }) => cleaned?.content),
+// The part of a page that is shown among those that are `alike`: as large as
+// theirs, with the music starting at the same place, and never less than all
+// that was found on the page. One with nothing on it is as large as the rest.
+function frameAmong(alike: BookPage[], page: BookPage): Box {
+  const boxes = alike.flatMap(({ cleaned }) => cleaned?.content ?? [])
+  const whole = { left: 0, top: 0, right: page.width, bottom: page.height }
+  if (boxes.length === 0) return whole
+  const width = Math.max(
+    usual(boxes.map(({ left, right }) => right - left)),
+    page.width * NARROW,
   )
+  const height = usual(boxes.map(({ top, bottom }) => bottom - top))
+  const margin = Math.round(width * MARGIN)
+  const { left, top, right, bottom } = page.cleaned?.content ?? {
+    ...whole,
+    right: width,
+    bottom: height,
+  }
+  const wide = Math.max(width, right - left)
+  const isNarrow = right - left < page.width * NARROW
+  const from = isNarrow ? (left + right - wide) / 2 : left
+  return {
+    left: Math.round(from) - margin,
+    top: top - margin,
+    right: Math.round(from + wide) + margin,
+    bottom: top + Math.max(height, bottom - top) + margin,
+  }
+}
+
+// The pages of a book, each cleaned one with the part of it that is shown. The
+// pixels of a photo do not say how large its page is, so each is shown by what
+// is on it alone. A page that is shown as it was is shown whole.
+export function framed(pages: BookPage[], from: Book['from']): BookPage[] {
   return pages.map((page) => {
-    const frame = page.cleaned && frames.shift()
-    return frame ? { ...page, frame } : page
+    if (!page.cleaned) return page
+    const { width, height } = page
+    if (page.asItWas) {
+      return {
+        ...page,
+        frame: { left: 0, top: 0, right: width, bottom: height },
+      }
+    }
+    const alike =
+      from === 'photos' ? [page] : pages.filter((one) => isAsLarge(one, page))
+    return { ...page, frame: frameAmong(alike, page) }
   })
 }

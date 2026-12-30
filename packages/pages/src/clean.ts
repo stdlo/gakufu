@@ -23,7 +23,6 @@ import {
 } from './straighten.ts'
 import { toned, tonesOf } from './tone.ts'
 
-export { framesOf } from './margins.ts'
 export { sixteenGrays, type Packed } from './files.ts'
 export type { Colours, Gray, Turn } from './picture.ts'
 

@@ -119,8 +119,8 @@ async function until(isSo: () => Promise<boolean>): Promise<void> {
   while (!(await isSo())) await new Promise((next) => setTimeout(next, 50))
 }
 
-// How dark the page in sight is on average, from 0 for white to 1, and how
-// light the paper at its edge is, from 0 to 255.
+// How light the paper of the page in sight is, from 0 to 255: most of a page is
+// paper.
 function paperOf(page: Page): Promise<number> {
   return page.evaluate(() => {
     const canvases = document.querySelectorAll<HTMLCanvasElement>(
@@ -128,12 +128,13 @@ function paperOf(page: Page): Promise<number> {
     )
     const canvas = [...canvases].at(-1)
     if (!canvas) throw new Error('No page')
-    const small = new OffscreenCanvas(canvas.width, canvas.height)
-    const context = small.getContext('2d')
+    const { width, height } = canvas
+    const context = new OffscreenCanvas(width, height).getContext('2d')
     if (!context) throw new Error('No context')
     context.drawImage(canvas, 0, 0)
-    const { data } = context.getImageData(4, 4, 8, 8)
-    return data.reduce((sum, light) => sum + light, 0) / data.length
+    const { data } = context.getImageData(0, 0, width, height)
+    const light = data.filter((_, at) => at % 4 === 1).toSorted()
+    return light[Math.floor(light.length / 2)] ?? 0
   })
 }
 
