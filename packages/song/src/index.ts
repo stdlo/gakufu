@@ -29,4 +29,5 @@ export {
   type Stroke,
   type StrumPattern,
 } from './strum.ts'
+export { songText, withText } from './text.ts'
 export type { Told } from './told.ts'
