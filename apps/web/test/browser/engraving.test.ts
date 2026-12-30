@@ -3773,20 +3773,31 @@ test('a slash on each beat is filled in, on the middle line, with no stem and no
   }
 })
 
-test('slashes in a rhythm have its stems, beam, dot, rest, and tie, and their articulations clear of them', async () => {
+test('slashes in a rhythm have its stems, beam, dot, rest, and tie, and their articulations and their slur clear of them', async () => {
   const plain = written([
-    ['strum/q. strum/e strum/e strum/e~ strum/q', 'strum/h r/h'],
+    ['(strum/q. strum/e strum/e strum/e~ strum/q)', 'strum/h r/h'],
   ])
-  const score = toggleArticulation(plain, [at(0, 0, 0)], 'accent')
+  const score = toggleArticulation(
+    toggleArticulation(plain, [at(0, 0, 0)], 'accent'),
+    [at(0, 0, 1), at(0, 1, 0)],
+    'staccatissimo',
+  )
   const [system = []] = await draw(score)
   const slashes = system.filter(({ text }) => text === SLASH)
   const halves = system.filter(({ text }) => text === HALF_SLASH)
   assert.deepEqual([slashes.length, halves.length], [5, 1])
   assert.equal(marksIn(system, 'stem').length, 6)
   assert.equal(marksIn(system, 'stavetie').length, 1)
-  // The top of a slash is one space over its middle.
-  const accent = system.find(({ text }) => text === 'e4a0')
-  assert.ok(accent && slashes[0] && accent.y <= slashes[0].y - 10)
+  const articulations = system.filter(({ text }) =>
+    ['e4a0', 'e4a6'].includes(text),
+  )
+  const slur = marksIn(system, 'slur')
+  assert.equal(articulations.length, 3)
+  assert.ok(slur.length > 0)
+  const touching = [...articulations, ...slur].filter((mark) =>
+    [...slashes, ...halves].some((slash) => meet(mark, slash)),
+  )
+  assert.deepEqual(touching, [])
 })
 
 test('the slashes of two voices are just over and just under the staff, away from the notes of the other, and a chord’s name is over their stems', async () => {
