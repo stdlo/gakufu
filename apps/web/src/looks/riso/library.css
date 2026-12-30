@@ -83,7 +83,6 @@
      the first ink, clear of where the second crosses it. The simpler print
      has the first disc alone, with its print level in the middle. */
   [data-look='riso'] .sticker {
-    --sticker-most: 164px;
     background: var(--riso-first);
     /* The second disc crosses the first and not the page. */
     isolation: isolate;

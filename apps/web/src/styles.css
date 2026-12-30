@@ -40,6 +40,12 @@
   --unsure: rgb(230 150 0 / 0.22);
   --side: 360px;
   --control: max(28px, 2rem);
+  /* The thin line round a control and between what stands side by side. */
+  --line: 1px;
+  /* How wide the round label is where the window has room for all of its
+     print, and how large its print is where it has not. */
+  --sticker-most: 148px;
+  --sticker-print: 0.6rem;
   /* The letters of the app's name and of titles. The music's scripts bring
      them as Academico, after the library is shown, so until then the page
      has them from a file. */
@@ -150,7 +156,7 @@ textarea,
   font: inherit;
   color: inherit;
   background: var(--paper);
-  border: 1px solid var(--edge);
+  border: var(--line) solid var(--edge);
   border-radius: var(--round);
   padding: 0 var(--space-12);
   min-height: var(--control);
@@ -265,7 +271,7 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 /* Two or more choices joined into one control. */
 .segmented {
   display: inline-flex;
-  border: 1px solid var(--edge);
+  border: var(--line) solid var(--edge);
   border-radius: var(--round);
   /* Not hidden, which could still be scrolled by the focus in it. */
   overflow: clip;
@@ -278,7 +284,7 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
   align-items: center;
   justify-content: center;
   gap: var(--space-6);
-  min-height: calc(var(--control) - 2px);
+  min-height: calc(var(--control) - 2 * var(--line));
   padding: 0 var(--space-12);
   border: none;
   border-radius: 0;
@@ -289,7 +295,7 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 /* The second selector wins over a joined button's own "border: none". */
 .segmented > * + *,
 .segmented > button + button {
-  border-left: 1px solid var(--edge);
+  border-left: var(--line) solid var(--edge);
 }
 
 /* A choice's radio button is not shown. It covers the choice's name, so

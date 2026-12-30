@@ -23,7 +23,7 @@
 
 /* What stands under the score has one line over it, whatever it is. */
 .under-score:not(:empty) {
-  border-top: 1px solid var(--edge);
+  border-top: var(--line) solid var(--edge);
 }
 
 /* A kit that is more than one row on a phone is one row where it fits. */
@@ -115,7 +115,7 @@
   padding: var(--space-6) var(--space-12);
   background: var(--chrome);
   color: var(--ink);
-  border-top: 1px solid var(--edge);
+  border-top: var(--line) solid var(--edge);
 }
 
 /* What the kit has no room for. It lies over the page from the top of the
@@ -131,7 +131,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--chrome);
-  border-top: 1px solid var(--edge);
+  border-top: var(--line) solid var(--edge);
 }
 
 .plus-sheet h2 {

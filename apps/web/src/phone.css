@@ -40,13 +40,13 @@
   .source {
     flex: 0 0 38%;
     border-right: none;
-    border-bottom: 1px solid var(--edge);
+    border-bottom: var(--line) solid var(--edge);
   }
 
   .side {
     flex: 0 0 42%;
     border-left: none;
-    border-top: 1px solid var(--edge);
+    border-top: var(--line) solid var(--edge);
   }
 }
 
