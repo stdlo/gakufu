@@ -168,6 +168,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### Opening, importing, exporting, and printing
 
 - “Send to Gakufu” brings a tab’s strum patterns and their tempo along with it, which nothing in the app shows yet; a tab sent by an older script still opens. A script manager brings the new script by itself; a bookmark or a shortcut made before is to be made again.
+- A PDF or photos of a book are cut into its pieces before they are read: a cut is proposed before each line that begins a piece and can be added, moved, or taken away, a piece can end before the next begins, and the pieces you tick are read one by one, each a named and numbered score of its own with its part of the page, straightened and on white paper, in a list for the book.
 - A piano piece printed on one staff opens on one staff, with its fingerings, where it became a recorder part. A part is a piano’s when its name or its instrument is a keyboard’s, when it has no name and a piano’s MIDI program, or when it has no name but has a chord, which no recorder plays.
 - A time signature that was read wrong is one line in “Issues”, where most measures up to the next one agree on another, and one press corrects it: "Make it 3/4".
 - Groups of six sixteenths or three eighths printed with no figure are played six or three to a beat with one press in “Issues”, in every measure that comes right by it.
@@ -251,6 +252,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - “What changed” starts with what is new since the build you had before, and has the rest by day. “New” beside the build’s name says that there is something, until you open the list, and the build’s date stands beside its name.
 - A deleted score can be deleted for good without waiting for its two days: “Delete for good”, beside Undo, asks once, and where there are several, one row does all.
+- “Read into notes”, in “This score”, reads a score that is pages into a second score of notes, with the pages as its original.
+- A book that is kept as pages opens cut into the pieces found in it: “Keep” makes each one you tick a score under the book’s name and a number, or the name you type, in a list in their order, and “Cut into pieces” opens the cuts again.
+- “Keep as pages”, in “Import PDF”, keeps a book, a printout, or photos of one as its own pages beside the scores: no notes are read, scans and photos are straightened on white paper with the page as it was one press away, and they open to be read, in lists too, with no network.
 - Help opens at what is on the screen: the popover, the panel, or the mode, or the library. The “?” beside headings and controls is gone.
 - The round label keeps its colour under the pointer, where its print could not be read.
 - Buttons have one size, the smaller of the two there were, and Options has one choice less. Under a finger they are as large as before.

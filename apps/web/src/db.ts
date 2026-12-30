@@ -1,6 +1,7 @@
 // The library: every score, kept in the browser's IndexedDB with a list of
 // them all, for a score recognized from pages, those pages, what syncing
-// with a place has noted of each, and the lists the user puts scores in.
+// with a place has noted of each, the lists the user puts scores in, and the
+// books whose pages are scores as they are, which `book/changeBooks.ts` keeps.
 
 import {
   fromOlderVersion,
@@ -10,6 +11,8 @@ import {
   type VersionedScore,
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
+import type { Book } from '@gakufu/pages'
+import { BOOK_BYTES, bytesOf } from './book/bookBytes.ts'
 import { keepHidden } from './hiddenPages.ts'
 import { askToKeep } from './keeping.ts'
 import {
@@ -33,10 +36,12 @@ import {
   storedNew,
   type Entry,
   type Gone,
+  type Kept,
   type Left,
   type Listed,
   type Noted,
   type Stored,
+  type StoredPiece,
 } from './stored.ts'
 
 export type { Listed, Stored }
@@ -55,20 +60,37 @@ type StoredPage = { type: string; bytes: ArrayBuffer }
 // A library from before pages were stored as bytes has them as Blobs.
 type StoredSource = Omit<Source, 'pages'> & { pages: (StoredPage | Blob)[] }
 
+// What is kept under a score's id: the score, or which pages of a book it is,
+// what the library shows of it, the pages it was read from, its import's
+// report, and what syncing with a place has noted of it.
+const STORES = [
+  'scores',
+  'pieces',
+  'listed',
+  'sources',
+  'reports',
+  'noted',
+] as const
+// The lists the user makes, each under an id of its own.
+export const LISTS = 'lists'
+// The books that scores are pages of, each under an id of its own.
+export const BOOKS = 'books'
+// The soundfonts the user imports, each under its own id.
+const SOUNDFONTS = 'soundfonts'
+type StoreName =
+  | (typeof STORES)[number]
+  | typeof LISTS
+  | typeof BOOKS
+  | typeof SOUNDFONTS
+
+// A book as it is stored. One that is not in the library has `begun`, when its
+// pages were taken: it may be kept yet, or its pieces read into notes.
+export type StoredBook = Book & { begun?: number }
+
 // A soundfont that the user imported: its own name, and its file. It is kept as
 // it is, which a browser leaves on the disk until some of it is read. Safari
 // keeps no file in a private window, and refuses.
 export type KeptSoundfont = { id: string; name: string; file: File }
-
-// What is kept under a score's id: the score, what the library shows of it,
-// its pages, its import's report, and what syncing with a place has noted
-// of it.
-const STORES = ['scores', 'listed', 'sources', 'reports', 'noted'] as const
-// The lists the user makes, each under an id of its own.
-const LISTS = 'lists'
-// The soundfonts the user imports, each under its own id.
-const SOUNDFONTS = 'soundfonts'
-type StoreName = (typeof STORES)[number] | typeof LISTS | typeof SOUNDFONTS
 
 // Where, before the unsure measures were marked in the score itself, the
 // recognized measures were kept that the user had passed as right.
@@ -142,20 +164,23 @@ function bringScoresUp(upgrade: IDBTransaction): void {
 // Version 5 kept all of that, version 6 the lists that scores are put in,
 // version 7 the scores with grace notes and the other marks that came with
 // them, version 8 what syncing with a place has noted of each, version 9 the
-// soundfonts, version 10 the scores with notes in parentheses, and version 14
-// the scores with slashes. A new version of the score needs one of the
-// library too, since its scores are brought up to it only here.
+// soundfonts, version 10 the scores with notes in parentheses, version 11 the
+// books and the scores that are pages of them, and version 14 the scores with
+// slashes. Versions 12 and 13 are other work's: 13 has the lines written on
+// those pages, in a store named `marks`. A new version of the score needs one
+// of the library too, since its scores are brought up to it only here.
 const VERSION = 14
 
 // Brings a library of any earlier version to this one and loses nothing of
 // it: the pages and the reports stay as they are stored.
 function upgrade(database: IDBDatabase, transaction: IDBTransaction): void {
   const names = database.objectStoreNames
-  for (const name of [...STORES, LISTS, SOUNDFONTS]) {
+  for (const name of [...STORES, LISTS, BOOKS, SOUNDFONTS]) {
     if (!names.contains(name)) {
       database.createObjectStore(name, { keyPath: 'id' })
     }
   }
+  if (!names.contains(BOOK_BYTES)) database.createObjectStore(BOOK_BYTES)
   // One after the other, since both rewrite the stored scores.
   const bringUp = () => bringScoresUp(transaction)
   if (names.contains(CHECKED)) markUnsureOfPages(database, transaction, bringUp)
@@ -171,7 +196,7 @@ export function onLibraryChange(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-function tellOfChange(): void {
+export function tellOfChange(): void {
   for (const listener of listeners) listener()
 }
 
@@ -208,9 +233,12 @@ function open(): Promise<IDBDatabase> {
 // one transaction, so the library's list never says other than what is
 // stored.
 const RECORD = ['scores', 'listed'] as const
+// And those of a score that is pages.
+export const PIECE = ['pieces', 'listed'] as const
 
-function putRecord(transaction: IDBTransaction, stored: Stored): void {
-  transaction.objectStore('scores').put(stored)
+export function putRecord(transaction: IDBTransaction, stored: Kept): void {
+  const store = 'piece' in stored ? 'pieces' : 'scores'
+  transaction.objectStore(store).put(stored)
   transaction.objectStore('listed').put(listingOf(stored))
 }
 
@@ -242,7 +270,7 @@ function putCopy(database: IDBDatabase, copy: CopyLeft): Promise<boolean> {
 // page that is going away does not come upon the copy it is about to make.
 // One the browser has no room for is tried again whenever the library is
 // asked for, and nothing is told of it until it is there.
-async function library(): Promise<IDBDatabase> {
+export async function library(): Promise<IDBDatabase> {
   const copies = copiesLeft()
   const database = await open().catch((error: unknown) => {
     for (const { settle } of copies) settle(false)
@@ -262,7 +290,7 @@ async function library(): Promise<IDBDatabase> {
 // asked for at once: left to itself it waits for the page to be told of the
 // request's success, which a page that is going away never is, and the write
 // is then dropped.
-async function run<T>(
+export async function run<T>(
   name: StoreName,
   mode: IDBTransactionMode,
   action: (store: IDBObjectStore) => IDBRequest<T>,
@@ -473,8 +501,10 @@ export type Named = Pick<Stored, 'id' | 'title' | 'deleted'>
 
 // The library's own score that one from a link seems to be: the one with its
 // id, or else with its title.
-function likeOf(library: Named[], score: Score): Named | undefined {
-  const there = library.filter(({ deleted }) => deleted === undefined)
+function likeOf(library: Listed[], score: Score): Named | undefined {
+  const there = library.filter(
+    ({ deleted, pages }) => deleted === undefined && pages === undefined,
+  )
   return (
     there.find(({ id }) => id === score.id) ??
     there.find(({ title }) => title === score.title)
@@ -629,20 +659,73 @@ export async function changeScore(
   return made
 }
 
+// Changes the record of a score, of notes or of pages, in one transaction, and
+// resolves with whether there was one.
+async function changeEither(
+  id: string,
+  change: <Record extends Kept>(record: Record) => Record,
+): Promise<boolean> {
+  const database = await library()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction([...RECORD, 'pieces'], 'readwrite')
+    let isChanged = false
+    for (const name of ['scores', 'pieces']) {
+      const read: IDBRequest<Kept | undefined> = transaction
+        .objectStore(name)
+        .get(id)
+      read.onsuccess = () => {
+        if (!read.result) return
+        putRecord(transaction, change(read.result))
+        isChanged = true
+      }
+    }
+    transaction.oncomplete = () => resolve(isChanged)
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+
 // Takes a score out of the library. It is kept with its pages, to be put
 // back, until it is deleted for good or `clearDeleted` finds it was deleted
 // long enough ago.
 export async function deleteScore(id: string): Promise<void> {
-  await changeStored(id, deletedNow)
+  await changeEither(id, deletedNow)
   tellOfChange()
 }
 
 // Puts a deleted score back as it is stored, which is how another tab may
 // have saved it since. It resolves with whether it was still there.
 export async function restoreScore(id: string): Promise<boolean> {
-  const isThere = await changeStored(id, putBack)
+  const isThere = await changeEither(id, putBack)
   tellOfChange()
   return isThere
+}
+
+// How long the pages of a book are kept that were taken and neither kept nor
+// done with, as when the tab was closed: another tab may still be at it.
+const BEGUN_FOR = 24 * 60 * 60 * 1000
+
+// Clears the books that no score is pages of any longer, once `cleared` are
+// gone, with every page of them. A deleted score that can still be put back
+// keeps its book.
+function clearBooks(transaction: IDBTransaction, cleared: Set<string>): void {
+  const store = transaction.objectStore(BOOKS)
+  const pieces: IDBRequest<StoredPiece[]> = transaction
+    .objectStore('pieces')
+    .getAll()
+  const books: IDBRequest<StoredBook[]> = store.getAll()
+  books.onsuccess = () => {
+    const used = new Set(
+      pieces.result
+        .filter(({ id }) => !cleared.has(id))
+        .map(({ piece }) => piece.book),
+    )
+    const latest = Date.now() - BEGUN_FOR
+    for (const { id, begun = 0 } of books.result) {
+      if (used.has(id) || begun > latest) continue
+      store.delete(id)
+      transaction.objectStore(BOOK_BYTES).delete(bytesOf(id))
+    }
+  }
 }
 
 // A deleted score as the library's list has it.
@@ -654,14 +737,18 @@ const isDeleted = (listed: Listed): listed is Deleted =>
 // Clears those deleted scores that `isOver` picks, and all that is kept with
 // them: their pages, their reports, what syncing has noted of them, their
 // places in the lists, and what the browser keeps of how they were shown. Of
-// one that a place has had, a note stays for as long as `isNoteOver` says. It
-// resolves with the ids of those it cleared.
+// one that a place has had, a note stays for as long as `isNoteOver` says. The
+// books that no score is pages of go too, and those that were begun and never
+// kept. It resolves with the ids of the scores it cleared.
 async function clearThose(
   isOver: (stored: Deleted, noted: Noted | undefined) => boolean,
 ): Promise<string[]> {
   const database = await library()
   const cleared = await new Promise<string[]>((resolve, reject) => {
-    const transaction = database.transaction([...STORES, LISTS], 'readwrite')
+    const transaction = database.transaction(
+      [...STORES, LISTS, BOOKS, BOOK_BYTES],
+      'readwrite',
+    )
     // The list says when each was deleted, so no score is read for it.
     const read: IDBRequest<Listed[]> = transaction
       .objectStore('listed')
@@ -677,8 +764,9 @@ async function clearThose(
       const over = read.result
         .filter(isDeleted)
         .filter((stored) => isOver(stored, notedOf.get(stored.id)))
-      if (over.length === 0) return
       ids = over.map(({ id }) => id)
+      clearBooks(transaction, new Set(ids))
+      if (over.length === 0) return
       for (const stored of over) {
         const { id } = stored
         for (const name of STORES) transaction.objectStore(name).delete(id)
@@ -692,7 +780,6 @@ async function clearThose(
           const left = ids.reduce((kept, id) => withoutScore(kept, id), list)
           if (left.scores.length < list.scores.length) lists.put(left)
         }
-        transaction.commit()
       }
     }
     transaction.oncomplete = () => resolve(ids)

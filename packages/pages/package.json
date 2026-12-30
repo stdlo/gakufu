@@ -1,0 +1,16 @@
+{
+  "name": "@gakufu/pages",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./clean": "./src/clean.ts",
+    "./files": "./src/files.ts",
+    "./lines": "./src/printedLines.ts",
+    "./pdf": "./src/pdf.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

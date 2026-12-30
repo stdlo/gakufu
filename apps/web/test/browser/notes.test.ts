@@ -1334,9 +1334,12 @@ test('a score read from pages before its unsure measures were kept in it has the
       }),
   )
   assert.deepEqual(stores, [
+    'bookBytes',
+    'books',
     'listed',
     'lists',
     'noted',
+    'pieces',
     'reports',
     'scores',
     'soundfonts',
@@ -1386,6 +1389,9 @@ async function pageWithLibrary(
   )
   return { page, errors }
 }
+
+// What of the library is empty where no book was ever kept.
+const NO_BOOKS = { books: [], bookBytes: [], pieces: [] }
 
 // What the library holds now, with each page of `sources` as how many bytes
 // it has.
@@ -1454,6 +1460,7 @@ test('a library that kept what an import left out, and no list of its scores, is
     .getByText('Deleted “Gone”.')
     .waitFor()
   assert.deepEqual(await libraryNow(page), {
+    ...NO_BOOKS,
     listed: [
       {
         id: 'gone',
@@ -1516,6 +1523,7 @@ test('a library with its syllables held as they are now, and no list of its scor
     .waitFor()
   const listing = { instruments: ['piano'], measures: 16 }
   assert.deepEqual(await libraryNow(page), {
+    ...NO_BOOKS,
     listed: [
       { id: 'gone', title: 'Gone', updated: 0, ...listing, deleted },
       { id, title, updated: 1, ...listing },
@@ -1547,6 +1555,7 @@ test('a library with lists, and scores from before grace notes, has the same lis
   await page.goto(address)
   await page.getByRole('link', { name: /Evening/ }).waitFor()
   assert.deepEqual(await libraryNow(page), {
+    ...NO_BOOKS,
     listed,
     lists,
     noted: [],
@@ -1586,6 +1595,7 @@ test('a library with lists, from before it noted what a place has of its scores,
     .getByText('1 score')
     .waitFor()
   assert.deepEqual(await libraryNow(page), {
+    ...NO_BOOKS,
     ...before,
     noted: [],
     soundfonts: [],
@@ -1623,6 +1633,7 @@ test('a library with what a place has of its scores, from before soundfonts were
     .getByText('1 score')
     .waitFor()
   assert.deepEqual(await libraryNow(page), {
+    ...NO_BOOKS,
     ...before,
     soundfonts: [],
     sources: [{ id, layout, pages: [3] }],
@@ -1668,7 +1679,11 @@ test('a library with soundfonts, and a score from before notes in parentheses or
     await page.goto(address)
     await page.getByRole('link', { name: new RegExp(title) }).click()
     await page.locator('.systems svg').first().waitFor()
-    assert.deepEqual(await libraryNow(page), { ...others, scores: scoresIn(7) })
+    assert.deepEqual(await libraryNow(page), {
+      ...NO_BOOKS,
+      ...others,
+      scores: scoresIn(7),
+    })
     assert.deepEqual(errors, [])
   }
 })
@@ -1699,6 +1714,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
   await row.getByText('piano · 16 measures').waitFor()
   const sources = [{ id, layout, pages: [3] }]
   assert.deepEqual(await libraryNow(page), {
+    ...NO_BOOKS,
     ...before,
     lists: [],
     noted: [],
@@ -1718,7 +1734,13 @@ test('a library that lists its scores, from before scores were put in lists, is 
     lists?.map(({ name, scores }) => ({ name, scores })),
     [{ name: 'Evening', scores: [id] }],
   )
-  assert.deepEqual(others, { ...before, noted: [], soundfonts: [], sources })
+  assert.deepEqual(others, {
+    ...NO_BOOKS,
+    ...before,
+    noted: [],
+    soundfonts: [],
+    sources,
+  })
   assert.deepEqual(errors, [])
 })
 
@@ -1739,6 +1761,7 @@ test('a library that kept a list of its scores, and the measures passed as right
   await row.getByText('piano · 16 measures').waitFor()
   const { scores, ...others } = await libraryNow(page)
   assert.deepEqual(others, {
+    ...NO_BOOKS,
     listed,
     lists: [],
     noted: [],
@@ -1774,7 +1797,11 @@ test('a library with no room for soundfonts gains it, and its scores, its lists,
   const { page, errors } = await pageWithLibrary(8, library)
   await page.goto(address)
   await page.getByRole('link', { name: new RegExp(title) }).waitFor()
-  assert.deepEqual(await libraryNow(page), { ...library, soundfonts: [] })
+  assert.deepEqual(await libraryNow(page), {
+    ...NO_BOOKS,
+    ...library,
+    soundfonts: [],
+  })
   assert.deepEqual(errors, [])
 })
 

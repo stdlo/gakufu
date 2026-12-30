@@ -18,6 +18,7 @@ import {
 } from '../../../../services/place/test/testPlace.ts'
 import { address, newContext } from './app.ts'
 import { linkTo, openSample, openSounds, stopClockIn } from './editorPage.ts'
+import { printedPdf } from './madeBook.ts'
 import { keptOf, savedScore, storedScore } from './savedScore.ts'
 
 let place: TestPlace
@@ -747,6 +748,39 @@ test('a list keeps its scores when another device deletes one: it is out of the 
     .getByText('1 score')
     .waitFor()
   await assertListed(desk)
+})
+
+test('a book kept as its pages stays on its device: nothing of it is sent, also once it is deleted for good, and its row says so while the other scores have their mark', async () => {
+  const desk = await device()
+  const onThisDevice = desk.getByText('On this device only')
+  await desk.getByRole('button', { name: 'Bring in' }).click()
+  await desk.getByRole('button', { name: 'Import PDF' }).click()
+  await desk.getByLabel('PDF or photos').setInputFiles(printedPdf(2))
+  await desk.getByRole('button', { name: 'Keep as pages' }).click()
+  await desk.getByRole('button', { name: 'Keep', exact: true }).click()
+  await desk.getByRole('img', { name: /^Pages? 1/ }).waitFor()
+  const id = decodeURIComponent(desk.url().split('/').at(-1) ?? '')
+  await toLibrary(desk)
+  await desk.getByRole('link', { name: /^Printed/ }).waitFor()
+  assert.equal(await onThisDevice.count(), 0)
+
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  assert.equal(await onThisDevice.count(), 1)
+
+  const phone = await device()
+  await getBack(phone, words)
+  await row(phone, 'Aria').waitFor()
+  assert.equal(await phone.getByRole('link', { name: /^Printed/ }).count(), 0)
+
+  // Deleted for good, it leaves no word for the server either.
+  await deleteScore(desk, 'Printed')
+  await desk.getByRole('button', { name: 'Delete for good' }).click()
+  await desk.getByRole('button', { name: 'Yes, delete' }).click()
+  await desk.getByText('Deleted “Printed”.').waitFor({ state: 'detached' })
+  assert.deepEqual(await keptOf(desk, id), [])
 })
 
 test('a deleted score that is put back is not marked as kept before the place has it again', async () => {

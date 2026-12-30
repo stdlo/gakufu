@@ -1,0 +1,176 @@
+// Asks the worker that has the books' pages for one thing after another, and
+// ends it now and then: Safari's engine holds several times the size of every
+// canvas until the thread that drew on it is gone.
+
+import type { Book, BookPage, PagesPiece, Turn } from '@gakufu/pages'
+import type { PagePicture } from '@gakufu/reader/draw'
+import type { BookKey } from './cameAs.ts'
+import type { Answer, Ask, Drawing, Refusal, ToPages } from './pages.worker.ts'
+
+// How many answers one worker gives.
+const LASTS = 10
+
+// Why a book could not be stored or a page not be taken, in words to show.
+export class PagesFailed extends Error {}
+
+const TOO_OLD = 'Needs Safari 16.4, Chrome 80, Firefox 114, or newer.'
+const STOPPED = 'The pages stopped. Close other tabs, then try again.'
+
+function inWords(refusal: Refusal): string {
+  if (refusal.kind === 'no room') {
+    return 'No room for it here. Delete a book, or take fewer pages.'
+  }
+  const { kind, name } = refusal
+  if (kind === 'no picture') {
+    return `${name} isn’t a picture. Choose a PDF, JPEG, or PNG.`
+  }
+  if (kind === 'locked') {
+    return `${name} has a password. Save a copy without one.`
+  }
+  return `${name} couldn’t be opened as a PDF. Try another copy.`
+}
+
+type Asked = {
+  ask: Ask
+  signal?: AbortSignal | undefined
+  resolve: (answer: Answer) => void
+  reject: (error: unknown) => void
+}
+
+function isOf<Kind extends Answer['kind']>(
+  answer: Answer,
+  kind: Kind,
+): answer is Extract<Answer, { kind: Kind }> {
+  return answer.kind === kind
+}
+
+export class PagesWorker {
+  #worker: Worker | undefined
+  #answered = 0
+  #asked: Asked[] = []
+  #now: Asked | undefined
+
+  // Ends it for good. Nothing that was asked for is answered any more.
+  end(): void {
+    this.#stop()
+    const left = [...(this.#now ? [this.#now] : []), ...this.#asked]
+    this.#now = undefined
+    this.#asked = []
+    const ended = new DOMException('Ended', 'AbortError')
+    for (const { reject } of left) reject(ended)
+  }
+
+  // What the worker holds goes with it.
+  #stop(): void {
+    this.#worker?.terminate()
+    this.#worker = undefined
+    this.#answered = 0
+  }
+
+  #start(): Worker {
+    const worker = new Worker(new URL('./pages.worker.ts', import.meta.url), {
+      type: 'module',
+    })
+    worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => {
+      this.#answered += 1
+      this.#settle(({ resolve, reject }) => {
+        if (data.kind === 'refused') {
+          reject(new PagesFailed(inWords(data.refusal)))
+        } else if (data.kind === 'failed') {
+          reject(new PagesFailed(STOPPED, { cause: data.why }))
+        } else resolve(data)
+      })
+    })
+    // Its script could not be fetched, or it ran out of memory.
+    worker.addEventListener('error', () => {
+      this.#stop()
+      this.#settle(({ reject }) => reject(new PagesFailed(STOPPED)))
+    })
+    return worker
+  }
+
+  #settle(how: (asked: Asked) => void): void {
+    const asked = this.#now
+    this.#now = undefined
+    if (asked) how(asked)
+    this.#next()
+  }
+
+  #next(): void {
+    if (this.#now) return
+    const next = this.#asked.shift()
+    if (!next) return
+    if (next.signal?.aborted) {
+      next.reject(next.signal.reason)
+      this.#next()
+      return
+    }
+    this.#now = next
+    if (this.#answered >= LASTS) this.#stop()
+    this.#worker ??= this.#start()
+    const message: ToPages = {
+      ask: next.ask,
+      base: new URL('reader/', document.baseURI).href,
+    }
+    this.#worker.postMessage(message)
+  }
+
+  async #answer<Kind extends Answer['kind']>(
+    ask: Ask,
+    kind: Kind,
+    signal?: AbortSignal,
+  ): Promise<Extract<Answer, { kind: Kind }>> {
+    if (!('OffscreenCanvas' in window)) throw new PagesFailed(TOO_OLD)
+    const answer = await new Promise<Answer>((resolve, reject) => {
+      this.#asked.push({ ask, signal, resolve, reject })
+      this.#next()
+    })
+    if (signal?.aborted && answer.kind === 'drawn') answer.picture.close()
+    signal?.throwIfAborted()
+    if (!isOf(answer, kind)) throw new Error(`Asked to ${ask.kind}`)
+    return answer
+  }
+
+  store(book: string, files: File[], signal: AbortSignal) {
+    return this.#answer({ kind: 'store', book, files }, 'stored', signal)
+  }
+
+  async take(
+    { id, from, original }: BookKey,
+    number: number,
+    options: { turn?: Turn; signal?: AbortSignal } = {},
+  ): Promise<BookPage> {
+    const { turn, signal } = options
+    const book = { id, from, original }
+    const ask: Ask = {
+      kind: 'take',
+      book,
+      number,
+      ...(turn !== undefined && { turn }),
+    }
+    return (await this.#answer(ask, 'taken', signal)).page
+  }
+
+  async draw(
+    { id, from, original }: BookKey,
+    drawing: Drawing,
+    signal: AbortSignal,
+  ): Promise<ImageBitmap> {
+    const ask: Ask = { kind: 'draw', book: { id, from, original }, drawing }
+    return (await this.#answer(ask, 'drawn', signal)).picture
+  }
+
+  // Some of a page as a file, with the words on it.
+  async picture(
+    { id, from, original }: BookKey,
+    drawing: Drawing,
+    signal?: AbortSignal,
+  ): Promise<PagePicture> {
+    const ask: Ask = { kind: 'picture', book: { id, from, original }, drawing }
+    return (await this.#answer(ask, 'pictured', signal)).picture
+  }
+
+  async exported(book: Book, piece: PagesPiece) {
+    return (await this.#answer({ kind: 'export', book, piece }, 'exported')).pdf
+  }
+}

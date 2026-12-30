@@ -122,9 +122,9 @@
 
   /* A tool of the bars has no line until it is pressed, nor has the quiet
      button at the end of a score's row, nor an issue, in the list or
-     on the page. */
+     on the page, nor a place to cut a page, which has a line of its own. */
   [data-look='treatise']
-    :is(.tool, .menu > button, .wordmark, .issue-line, .issue-mark) {
+    :is(.tool, .menu > button, .wordmark, .issue-line, .issue-mark, .cut) {
     border-bottom-color: transparent;
   }
 
@@ -167,6 +167,7 @@
         :disabled,
         .primary,
         .wordmark,
+        .cut,
         .entry-piano *,
         [aria-pressed='true'],
         [aria-expanded='true']

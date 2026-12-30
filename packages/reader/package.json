@@ -7,6 +7,8 @@
     ".": "./src/index.ts",
     "./files": "./src/files.ts",
     "./fetch": "./src/fetchFiles.ts",
+    "./draw": "./src/draw.ts",
+    "./pdf": "./src/pdf.ts",
     "./page": "./src/page.ts",
     "./layout": "./src/layout.ts",
     "./words": "./src/words.ts"
@@ -17,6 +19,7 @@
   "dependencies": {
     "@gakufu/core": "workspace:*",
     "@gakufu/omr-client": "workspace:*",
+    "@gakufu/pages": "workspace:*",
     "@gakufu/theory": "workspace:*",
     "fflate": "^0.8.4",
     "onnxruntime-web": "1.31.1",
