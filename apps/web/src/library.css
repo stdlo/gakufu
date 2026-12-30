@@ -155,6 +155,12 @@
   border-radius: 50%;
 }
 
+/* The ground of a button under the pointer would lie over the disc, with the
+   print in the page's own colour on it. */
+.sticker button:hover {
+  background: none;
+}
+
 .sticker svg {
   width: 34px;
   fill: currentColor;
