@@ -167,7 +167,6 @@ function sheetLines(line: Line, { tell }: Teller): SheetLine[] {
 export function leadSheetFromSong(
   song: Song,
   id: string,
-  { fillsPhrases = false }: { fillsPhrases?: boolean } = {},
 ): { score: Score; report: ImportReport } {
   const { title, artist, key, capo = 0, sections, strums = [] } = song
   const { tuning = STANDARD_GUITAR_TUNING, shapes = [] } = song
@@ -213,7 +212,7 @@ export function leadSheetFromSong(
       },
       chordTones,
       chordShapes,
-      fillsPhrases,
+      false,
     ),
   )
   const left = teller.told.map(({ what, count }) => ({
