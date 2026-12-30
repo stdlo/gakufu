@@ -26,6 +26,12 @@ export {
   withCapo,
 } from './change.ts'
 export { isChordName } from './chordNames.ts'
+export {
+  LARGEST_SONG_FILE,
+  NewerSongError,
+  songFromFile,
+  songToFile,
+} from './file.ts'
 export { keyOf, semitonesAbove } from './key.ts'
 export { readSentSheet, readSong } from './read/index.ts'
 export {
