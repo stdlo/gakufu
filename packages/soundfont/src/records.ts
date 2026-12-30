@@ -3,6 +3,7 @@
 // specification calls them its “hydra”. The two lists of modulators, which
 // tie a sound to a keyboard's controllers, are not read.
 
+import { hashOf, hashOfBytes } from '@gakufu/core'
 import { DAMAGED, SoundfontError } from './error.ts'
 import { bytesOf, nameIn, textAt, type Chunk } from './riff.ts'
 
@@ -121,19 +122,25 @@ function sampleAt({ view, size }: Table, index: number): SampleRecord {
   }
 }
 
-export async function readRecords(
-  file: Blob,
-  chunks: Map<string, Chunk>,
-): Promise<Records> {
-  const [phdr, pbag, pgen, inst, ibag, igen, shdr] = await Promise.all([
-    tableOf(file, chunks, 'phdr', 38),
-    tableOf(file, chunks, 'pbag', 4),
-    tableOf(file, chunks, 'pgen', 4),
-    tableOf(file, chunks, 'inst', 22),
-    tableOf(file, chunks, 'ibag', 4),
-    tableOf(file, chunks, 'igen', 4),
-    tableOf(file, chunks, 'shdr', 46),
-  ])
+type Tables = [
+  phdr: Table,
+  pbag: Table,
+  pgen: Table,
+  inst: Table,
+  ibag: Table,
+  igen: Table,
+  shdr: Table,
+]
+
+function recordsIn([
+  phdr,
+  pbag,
+  pgen,
+  inst,
+  ibag,
+  igen,
+  shdr,
+]: Tables): Records {
   const presetZones = zonesOf(pbag, pgen)
   const instrumentZones = zonesOf(ibag, igen)
   return {
@@ -150,4 +157,25 @@ export async function readRecords(
       sampleAt(shdr, index),
     ),
   }
+}
+
+// The records of a file, and a number that stands for all that its tables say,
+// the same for another copy of them.
+export async function readRecords(
+  file: Blob,
+  chunks: Map<string, Chunk>,
+): Promise<{ records: Records; hash: number }> {
+  const tables = await Promise.all([
+    tableOf(file, chunks, 'phdr', 38),
+    tableOf(file, chunks, 'pbag', 4),
+    tableOf(file, chunks, 'pgen', 4),
+    tableOf(file, chunks, 'inst', 22),
+    tableOf(file, chunks, 'ibag', 4),
+    tableOf(file, chunks, 'igen', 4),
+    tableOf(file, chunks, 'shdr', 46),
+  ])
+  const hashes = tables.map(({ view }) =>
+    hashOfBytes(new Uint8Array(view.buffer)),
+  )
+  return { records: recordsIn(tables), hash: hashOf(hashes.join(' ')) }
 }

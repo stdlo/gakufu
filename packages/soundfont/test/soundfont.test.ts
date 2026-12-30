@@ -56,6 +56,22 @@ function withOne(changed: Partial<WrittenSoundfont>): WrittenSoundfont {
   }
 }
 
+// A soundfont's bytes with more chunks at the end of its tables, which end the
+// file.
+function withInTables(
+  bytes: Uint8Array<ArrayBuffer>,
+  ...chunks: Uint8Array[]
+): Uint8Array<ArrayBuffer> {
+  const more = chunks.flatMap((one) => [...one])
+  const whole = Uint8Array.from([...bytes, ...more])
+  const view = new DataView(whole.buffer)
+  const lists = [0, new TextDecoder('latin1').decode(bytes).indexOf('pdta') - 8]
+  for (const at of lists) {
+    view.setUint32(at + 4, view.getUint32(at + 4, true) + more.length, true)
+  }
+  return whole
+}
+
 async function layersIn(written: WrittenSoundfont): Promise<Layer[]> {
   const font = await openBytes(soundfontBytes(written))
   const [sound] = font.presets
@@ -124,6 +140,40 @@ describe('a soundfont', () => {
       0,
     )
     assert.ok(read < 2000, `${read} bytes were read`)
+  })
+
+  test('is opened without reading a chunk that no sound uses, however large', async (t) => {
+    const junk = chunk('junk', new Uint8Array(1_000_000))
+    const bytes = withInTables(soundfontBytes(withOne({})), junk)
+    const slice = t.mock.method(Blob.prototype, 'slice')
+    const font = await openBytes(bytes)
+    assert.equal(font.presets.length, 1)
+    const read = slice.mock.calls.reduce(
+      (sum, { result }) => sum + (result?.size ?? 0),
+      0,
+    )
+    assert.ok(read < 2000, `${read} bytes were read`)
+  })
+
+  test('is told from another that is as long, by what its sounds are played with', async () => {
+    const withAttack = (attack: number) =>
+      openBytes(
+        soundfontBytes(
+          withOne({
+            instruments: [
+              [
+                [
+                  [ATTACK, attack],
+                  [SAMPLE, 0],
+                ],
+              ],
+            ],
+          }),
+        ),
+      )
+    const [one, other] = [await withAttack(0), await withAttack(1)]
+    assert.equal(one.file.size, other.file.size)
+    assert.notEqual(one.id, other.id)
   })
 
   test('gives the first frames of a recording as numbers up to 1', async () => {
@@ -429,6 +479,15 @@ describe('a file is refused in words', () => {
     return refused(
       openBytes(soundfontBytes(withOne({ presets }))),
       'This soundfont has too many sounds. Choose another.',
+    )
+  })
+
+  test('when its tables are among more chunks than the format has', () => {
+    const empty = chunk('junk')
+    const many = Array<Uint8Array>(200).fill(empty)
+    return refused(
+      openBytes(withInTables(soundfontBytes(withOne({})), ...many)),
+      DAMAGED,
     )
   })
 

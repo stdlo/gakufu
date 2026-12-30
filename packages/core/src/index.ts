@@ -46,7 +46,7 @@ export {
 export * from './file.ts'
 export * from './olderScores.ts'
 export { LONGEST_TEXT, MOST_VERSES } from './fileValues.ts'
-export { hashOf } from './hash.ts'
+export { hashOf, hashOfBytes } from './hash.ts'
 export * from './names.ts'
 export * from './linkText.ts'
 export * from './samples.ts'

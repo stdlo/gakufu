@@ -1,7 +1,7 @@
 // A soundfont file, opened: what is in it is known from its tables, and the
 // samples stay in the file until some are asked for.
 
-import { hashOf, type ImportedSound } from '@gakufu/core'
+import type { ImportedSound } from '@gakufu/core'
 import { DAMAGED, IN_A_CHIP, SoundfontError } from './error.ts'
 import { layersOf, type Layer } from './layers.ts'
 import { readRecords, type Records, type SampleRecord } from './records.ts'
@@ -22,14 +22,6 @@ export type Soundfont = {
   presets: ImportedSound[]
   records: Records
   samples: Chunk
-}
-
-// The tables end the file and say where everything in it is, so files that
-// have the same ones, and are as long, hold the same sounds.
-async function idOf(file: Blob, tables: Chunk): Promise<string> {
-  const view = await bytesOf(file, tables.from, tables.to)
-  const hash = hashOf(textAt(view, 0, view.byteLength))
-  return `${file.size.toString(36)}-${hash.toString(36)}`
 }
 
 function presetsOf(
@@ -74,14 +66,16 @@ export async function openSoundfont(file: File): Promise<Soundfont> {
   if (!info || !data || !tables) throw new SoundfontError(DAMAGED)
   const samples = (await chunksIn(file, data.from, data.to)).get('smpl')
   if (!samples) throw new SoundfontError(IN_A_CHIP)
-  const records = await readRecords(
+  const { records, hash } = await readRecords(
     file,
     await chunksIn(file, tables.from, tables.to),
   )
   const title = (await chunksIn(file, info.from, info.to)).get('INAM')
   const ownName = title && (await nameOf(file, title))
   const name = ownName || file.name.replace(/\.[^.]+$/, '')
-  const id = await idOf(file, tables)
+  // The tables say where everything in the file is, so files that have the same
+  // ones, and are as long, hold the same sounds.
+  const id = `${file.size.toString(36)}-${hash.toString(36)}`
   return {
     id,
     name,
