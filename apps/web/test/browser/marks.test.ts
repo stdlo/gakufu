@@ -772,8 +772,22 @@ test(
       })
     const before = await view()
     // The browser takes these places from the corner of what is in sight.
-    await pencil.write([100, 100], [60, 60], [30, 30])
+    await pencil.down([100, 100])
+    await pencil.move([60, 60])
+    // This pencil touches nothing as the browser sees it, and a real one does:
+    // that touch would move the page, and a hand's would pinch it.
+    const refused = () =>
+      page.locator('.pages').evaluate((pages) =>
+        ['touchstart', 'touchmove'].map((kind) => {
+          const touch = new Event(kind, { bubbles: true, cancelable: true })
+          return !pages.dispatchEvent(touch)
+        }),
+      )
+    assert.deepEqual(await refused(), [true, true])
+    await pencil.lift([30, 30])
     await haveLines(page, 1)
+    await pencil.rest()
+    assert.deepEqual(await refused(), [false, false])
     await page.waitForTimeout(300)
     assert.deepEqual(await view(), before)
     const box = await tools(page).evaluate((bar) => {
