@@ -20,7 +20,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Then it shows 24 words. Write them down: without them, nobody can bring your scores back.',
     'On your other devices choose “Type the words”. They need no code.',
     'A score is sealed here before it is sent, so the server can’t read it.',
-    'A ✓ marks a score that is synced. With none yet, the line under the library says why.',
+    'A ✓ marks a score that is synced. A sample is synced once you change it.',
     'A score changed on two devices while apart is kept as two. Delete the one you don’t want.',
     'A change from another device shows in the open score once you pause. Undo starts again from there.',
     'Scanned pages, lists, and soundfonts stay on the device they were made or imported on.',
