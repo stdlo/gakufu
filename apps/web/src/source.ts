@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from 'react'
 import { deleteSource, loadSource, type Source } from './db.ts'
-import { isHiddenByHand, keepHidden } from './hiddenPages.ts'
 
 export type OpenSource = Source & {
   // An address for each page's image, to draw it from.
@@ -35,6 +34,33 @@ export function getSource(): OpenSource | undefined {
   return current
 }
 
+// The scores whose pages were hidden by hand on this device, by id.
+const HIDDEN_KEY = 'gakufu.pagesHidden'
+
+function hiddenByHand(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]')
+    return Array.isArray(stored)
+      ? stored.filter((id) => typeof id === 'string')
+      : []
+  } catch {
+    // Storage that is blocked or holds something else has none.
+    return []
+  }
+}
+
+function keepHidden(id: string, isHidden: boolean): void {
+  const others = hiddenByHand().filter((other) => other !== id)
+  try {
+    localStorage.setItem(
+      HIDDEN_KEY,
+      JSON.stringify(isHidden ? [...others, id] : others),
+    )
+  } catch {
+    // A browser that blocks a site's data shows them at the next opening.
+  }
+}
+
 // Opens a score's pages with it. They are in sight while the score has issues
 // to look up on them, unless they were hidden by hand.
 export async function openSource(
@@ -46,7 +72,7 @@ export async function openSource(
     source && {
       ...source,
       urls: source.pages.map((page) => URL.createObjectURL(page)),
-      shown: hasIssues && !isHiddenByHand(id),
+      shown: hasIssues && !hiddenByHand().includes(id),
       isInFront: false,
     },
   )
