@@ -3,6 +3,7 @@
 
 import {
   durationTicks,
+  FRETS_IN_REACH,
   legatoPairs,
   measureMetaAt,
   measureTicks,
@@ -18,13 +19,15 @@ import {
   type StaffTime,
   type TimeSignature,
 } from '@gakufu/core'
-import { FRETS_IN_REACH } from '../guitarSearch.ts'
 
-type Struck = {
+export type Struck = {
   at: EventRef
   notes: Note[]
+  // Every note of the event, which a guitarist places together.
+  among: Note[]
   end: number
-  // A guitarist's finger goes on to these notes along strings that ring.
+  // The hand goes on to these from the notes before them without a new
+  // shape: along strings that ring, or to and fro in a tremolo.
   isLed?: true
 }
 
@@ -110,9 +113,15 @@ function momentsOf(
       const own = isTogether
         ? []
         : notes.filter((note) => !led?.notes.includes(note))
-      if (last && isTogether) last.moment.events.push({ at, notes, end })
-      else if (last && led && led.notes.length > 0) {
-        last.moment.events.push({ at, notes: led.notes, end, isLed: true })
+      const goneOnTo = isTogether ? notes : (led?.notes ?? [])
+      if (last && goneOnTo.length > 0) {
+        last.moment.events.push({
+          at,
+          notes: goneOnTo,
+          among: notes,
+          end,
+          isLed: true,
+        })
       }
       // A rest leaves the hand where it is, unless it has a chord's name.
       let moment = last?.moment
@@ -123,7 +132,7 @@ function momentsOf(
           events: [],
           weakness: weaknessOf(tick, time),
         }
-        moment.events.push({ at, notes: own, end })
+        moment.events.push({ at, notes: own, among: notes, end })
         moment.symbol ??= chordSymbol
         moments.set(tick, moment)
       }
@@ -153,14 +162,13 @@ export function staffMoments(
   ).flat()
 }
 
-// The notes that began before a moment and are still held at it. None is held
+// The events that began before a moment and are still held at it. None is held
 // over a barline: a tie writes it again there.
-export function ringingAt(moments: Moment[], index: number): Note[] {
+export function ringingAt(moments: Moment[], index: number): Struck[] {
   const now = moments[index]
   if (!now) return []
   return moments
     .slice(0, index)
     .filter(({ measure }) => measure === now.measure)
     .flatMap(({ events }) => events.filter(({ end }) => end > now.tick))
-    .flatMap(({ notes }) => notes)
 }

@@ -347,6 +347,56 @@ test('a piano staff is shown on a guitar’s neck as the shapes of its measures,
   assert.deepEqual(errors, [])
 })
 
+test('a piano’s chord is on the neck and in the tablature as one hand holds it, and notes that none holds have no fingers and say so', async () => {
+  const { page, errors } = await openApp()
+  const half = (...pitches: [Step, number][]): Event => ({
+    duration: { base: 'half', dots: 0 },
+    notes: pitches.map(([step, octave]) => ({ step, alter: 0, octave })),
+  })
+  const empty = newScore({
+    id: 'chords',
+    title: 'Chords',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures: 1,
+  })
+  const { score } = writeEvents(
+    empty,
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [half(['C', 4], ['E', 4], ['G', 4]), half(['F', 2], ['A', 4], ['C', 6])],
+  )
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'chords.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      scoreToFile({
+        ...score,
+        parts: score.parts.map((part) => ({ ...part, showTab: true })),
+      }),
+    ),
+  })
+  await page.locator('.systems .vf-tabnote').first().waitFor()
+  await page.keyboard.press('p')
+  const strip = page.getByRole('list', { name: 'Shapes' })
+  await strip.waitFor()
+  const C_MAJOR = 'Go to C, frets x x x 5 5 3'
+  const TOO_FAR = 'Go to notes, frets 1 x x x 10 20, not one shape'
+  assert.deepEqual((await shapesOver(page)).names, [C_MAJOR, TOO_FAR])
+  assert.deepEqual(
+    await page.locator('.systems .vf-tabnote').allTextContents(),
+    ['553', '11020'],
+  )
+  const fingers = () =>
+    page.locator('.fretboard .mark.now text').allTextContents()
+  assert.deepEqual(await fingers(), ['3', '4', '1'])
+  await strip.getByRole('button', { name: TOO_FAR }).click()
+  await page.locator('.shapes li:nth-child(2)[aria-current]').waitFor()
+  assert.deepEqual(await fingers(), ['', '', ''])
+  await strip.getByText('Not one shape').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('each row under the staff is switched on from “This score” and kept after a reload', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

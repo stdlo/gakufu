@@ -1,7 +1,7 @@
-// Where pitches sit on a staff, and where notes sit on a guitar's neck.
+// Where pitches sit on a staff.
 
-import type { Clef, KeySignature, Note, Pitch } from './model.ts'
-import { keyAlter, midiNumber, staffPosition, STEPS } from './pitch.ts'
+import type { Clef, KeySignature, Pitch } from './model.ts'
+import { keyAlter, staffPosition, STEPS } from './pitch.ts'
 
 // The staff position of each clef's top line, by the pitch that sounds
 // there. A guitar's clef sounds an octave below the treble clef, and a
@@ -42,39 +42,4 @@ export const CLEF_SOUNDS: Record<Clef, number> = {
   bass: 0,
   treble8vb: -1,
   treble8va: 1,
-}
-
-export type TabPosition = { string: number; fret: number }
-
-// The highest fret a guitar has, counted from the nut.
-export const HIGHEST_FRET = 24
-
-// Where each note of an event is played on the neck: the place the note
-// carries, or else the free string that gives it the lowest fret. String
-// 1 is the highest. A note no free string can reach gets no place.
-export function tabPositions(
-  notes: Note[],
-  tuning: number[],
-  capo = 0,
-): (TabPosition | undefined)[] {
-  const taken = new Set<number>()
-  for (const note of notes) {
-    if (note.string !== undefined && note.fret !== undefined) {
-      taken.add(note.string)
-    }
-  }
-  return notes.map((note) => {
-    if (note.string !== undefined && note.fret !== undefined) {
-      return { string: note.string, fret: note.fret }
-    }
-    let best: TabPosition | undefined
-    tuning.forEach((open, index) => {
-      const string = tuning.length - index
-      const fret = midiNumber(note) - open - capo
-      if (fret < 0 || fret + capo > HIGHEST_FRET || taken.has(string)) return
-      if (!best || fret < best.fret) best = { string, fret }
-    })
-    if (best) taken.add(best.string)
-    return best
-  })
 }

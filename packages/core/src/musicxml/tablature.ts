@@ -4,7 +4,7 @@
 
 import type { Event, Part } from '../model.ts'
 import { midiNumber } from '../pitch.ts'
-import { tabPositions, type TabPosition } from '../staff.ts'
+import { tabPositions, type TabPosition } from '../neck.ts'
 import type { FrettedNote, RawEvent, RawMeasure } from './rawPart.ts'
 import type { Reporter } from './report.ts'
 

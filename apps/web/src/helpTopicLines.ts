@@ -178,6 +178,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'The shapes over the neck are those of eight measures. A press on one goes to it.',
     'A name in parentheses is worked out from the notes. While editing, “+” writes it over them.',
     'Notes picked in turn are one shape while one hand can hold them all, and a melody while it stays in four frets.',
+    '“Not one shape” stands under notes that one hand can’t hold together, which then have no fingers.',
     'The fingers are a suggestion, but for those the score gives.',
     'On a piano the shape is the five keys under the hand. On a recorder, arrows point at the holes that change.',
   ],

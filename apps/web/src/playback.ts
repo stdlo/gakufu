@@ -216,6 +216,8 @@ export type NoteGroup = {
   time: StaffTime
   clef: Clef
   notes: Note[]
+  // Every note of the event, which a guitar's are placed with.
+  among: Note[]
 }
 
 // The notes sounding now while the score plays, as the score writes
@@ -244,6 +246,7 @@ export function soundingEvents(): NoteGroup[] | undefined {
       time: timeOf(score, note.source),
       clef: clefs[event] ?? staffMeasure.clef,
       notes: [],
+      among: written,
     }
     // The upper note of a trill, and what a glissando goes through, are the
     // top note's, and are written nowhere.

@@ -14,7 +14,7 @@ import type {
   OctaveLineKind,
 } from '../model.ts'
 import type { Interval } from '../pitch.ts'
-import type { TabPosition } from '../staff.ts'
+import type { TabPosition } from '../neck.ts'
 import { checkMeasureLength, type ScoreLength } from './limits.ts'
 import type { WaitingGrace } from './readGrace.ts'
 import type { RawLegato } from './readLegato.ts'

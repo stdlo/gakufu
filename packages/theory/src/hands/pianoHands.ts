@@ -27,8 +27,8 @@ const FINGERS = 5
 const OCTAVE = 12
 
 function notesAt(moments: Moment[], index: number): Note[] {
-  const struck = moments[index]?.events.flatMap(({ notes }) => notes) ?? []
-  return [...struck, ...ringingAt(moments, index)]
+  const struck = moments[index]?.events ?? []
+  return [...struck, ...ringingAt(moments, index)].flatMap(({ notes }) => notes)
 }
 
 // Each key once, lowest first, as the first of its notes has it.

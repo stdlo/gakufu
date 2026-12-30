@@ -7,6 +7,7 @@ import {
   pitchFromMidi,
   SCHEMA_VERSION,
   STANDARD_GUITAR_TUNING,
+  tabPositions,
   type DurationBase,
   type Event,
   type Finger,
@@ -430,4 +431,57 @@ test('the two notes of a tremolo between them are one shape of a guitar and one 
   assert.equal(shapes(onGuitar).length, 1)
   const onPiano = scoreOf('piano', [[between(played('C4 E5'))]])
   assert.equal(keys(onPiano, 0).length, 1)
+})
+
+test('a piano’s chords are on a guitar’s neck as one hand holds them, each with its fingers and its name', () => {
+  const score = scoreOf('piano', [
+    [played('C4+E4+G4 F4+A4+C5 G4+B4+D5 A3+C4+E4')],
+  ])
+  assert.deepEqual(shapes(score), [
+    '1: x x x 5 5 3 (C)',
+    '1: x x x 10 10 8 (F)',
+    '1: x x x 12 12 10 (G)',
+    '1: x x x 2 1 0 (Am)',
+  ])
+  assert.deepEqual(
+    handsIn(score).map(({ places }) => fingers(places)),
+    ['3 4 1', '3 4 1', '3 4 1', '3 1 0'],
+  )
+})
+
+test('notes that no hand can hold together have no fingers and no name, and are marked so', () => {
+  const [held, beyond] = handsIn(
+    scoreOf('piano', [[played('C4+E4+G4 F2+A4+C6')]]),
+  )
+  assert.equal(held?.isBeyondHand, undefined)
+  assert.equal(beyond?.isBeyondHand, true)
+  assert.equal(beyond?.chord, undefined)
+  assert.equal(fingers(beyond?.places ?? []), '0 0 0')
+  // So are frets the score gives itself.
+  const [written] = handsIn(scoreOf('guitar', [[picked('6:1+1:9')]]))
+  assert.equal(written?.isBeyondHand, true)
+  assert.equal(fingers(written?.places ?? []), '0 0')
+})
+
+test('a note beside one that a finger goes on to is where the tablature has it', () => {
+  // Alone, the C would be on the second string.
+  const c4 = { step: 'C', alter: 0, octave: 4 } as const
+  const [first, second] = picked('2:5 2:7')
+  assert.ok(first && second)
+  const score = scoreOf('guitar', [
+    [
+      [
+        ...leading([first], ['hammerOn']),
+        { ...second, notes: [c4, ...second.notes] },
+      ],
+    ],
+  ])
+  assert.deepEqual(
+    tabPositions([c4, ...second.notes], STANDARD_GUITAR_TUNING),
+    [
+      { string: 3, fret: 5 },
+      { string: 2, fret: 7 },
+    ],
+  )
+  assert.deepEqual(shapes(score), ['1: x x x 5 5-7 x'])
 })

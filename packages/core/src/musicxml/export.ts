@@ -16,7 +16,7 @@ import {
 } from '../model.ts'
 import { clefsIn, endClef } from '../clefs.ts'
 import { legatoSlurs } from '../legato.ts'
-import { tabPositions } from '../staff.ts'
+import { tabPositions } from '../neck.ts'
 import { readTempoWords } from '../tempoWords.ts'
 import {
   quartersIn,

@@ -20,7 +20,7 @@ import {
 import { touchingEvent } from './navigate.ts'
 import { midiNumber } from './pitch.ts'
 import { eventsOf, type Placed } from './repair.ts'
-import { HIGHEST_FRET, tabPositions, type TabPosition } from './staff.ts'
+import { HIGHEST_FRET, tabPositions, type TabPosition } from './neck.ts'
 import { MAX_VOICES } from './write.ts'
 
 // The open strings of a guitar, lowest first, and its capo.

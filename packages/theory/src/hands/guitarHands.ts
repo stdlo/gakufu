@@ -2,6 +2,10 @@
 // picked in turn are one shape, and where its fingers go.
 
 import {
+  canHold,
+  FRETS_AT_A_STRETCH,
+  FRETS_IN_REACH,
+  fretsSpanned,
   tabPositions,
   type EventRef,
   type Note,
@@ -10,12 +14,12 @@ import {
 } from '@gakufu/core'
 import { parseChord, type Chord } from '../chord.ts'
 import { guitarVoicings } from '../guitar.ts'
-import { FRETS_IN_REACH, withFingers } from '../guitarSearch.ts'
+import { withFingers } from '../guitarSearch.ts'
 import { nameChords } from '../nameChords.ts'
 import { semitoneOf } from '../pitchClass.ts'
 import { namesShape, soundingChord } from '../strumShapes.ts'
 import type { Guitar, Shape, Voicing } from '../voicing.ts'
-import { ringingAt, type Moment } from './moments.ts'
+import { ringingAt, type Moment, type Struck } from './moments.ts'
 import { fewestRuns } from './runs.ts'
 
 // Where a finger goes, or an open string that sounds: its fret is 0. A place
@@ -27,6 +31,9 @@ export type GuitarHand = StaffTime & {
   at: EventRef
   // Every place the hand holds while it stays put.
   places: HandPlace[]
+  // One hand can't hold them all. They are where the tablature has them, with
+  // no fingers but those the score gives.
+  isBeyondHand?: true
   chord?: {
     name: string
     // Whether a chord symbol of the score says the name. Any other is worked
@@ -110,11 +117,13 @@ function waysToHold(run: PlacedMoment[]): PlacedNote[][] {
   ]
 }
 
-function placeNotes(notes: Note[], guitar: Guitar): PlacedNote[] {
-  const places = tabPositions(notes, guitar.tuning, guitar.capo)
-  return notes.flatMap((note, index) => {
+// The notes of an event that the hand plays then, each where the tablature
+// has it beside the others of its event.
+function placeNotes({ notes, among }: Struck, guitar: Guitar): PlacedNote[] {
+  const places = tabPositions(among, guitar.tuning, guitar.capo)
+  return among.flatMap((note, index) => {
     const place = places[index]
-    return place ? [{ place, note }] : []
+    return place && notes.includes(note) ? [{ place, note }] : []
   })
 }
 
@@ -123,16 +132,15 @@ function placeMoments(moments: Moment[], guitar: Guitar): PlacedMoment[] {
   return moments.map((moment, index) => {
     const startsChord = moment.symbol !== undefined && moment.symbol !== inForce
     inForce = moment.symbol ?? inForce
-    const struck = moment.events.flatMap(({ notes, isLed }) =>
-      placeNotes(notes, guitar).map((one) => ({
-        ...one,
-        ...(isLed && { isLed }),
-      })),
+    const struck = moment.events.flatMap((event) =>
+      placeNotes(event, guitar).map((one) => ({ ...one, isLed: event.isLed })),
     )
     // A string that is picked again rings no more as it did.
-    const ringing = placeNotes(ringingAt(moments, index), guitar).filter(
-      ({ place }) => !struck.some((one) => one.place.string === place.string),
-    )
+    const ringing = ringingAt(moments, index)
+      .flatMap((event) => placeNotes(event, guitar))
+      .filter(
+        ({ place }) => !struck.some((one) => one.place.string === place.string),
+      )
     return {
       ...moment,
       placed: [...struck, ...ringing],
@@ -158,15 +166,17 @@ function fretsOf(
 }
 
 function isInReach(places: TabPosition[]): boolean {
-  const pressed = places.flatMap(({ fret }) => (fret > 0 ? [fret] : []))
-  return Math.max(...pressed) - Math.min(...pressed) < FRETS_IN_REACH
+  return fretsSpanned(places) <= FRETS_IN_REACH
 }
 
-// Whether one hand can hold all of these down at once.
-function canHold(places: TabPosition[], guitar: Guitar): boolean {
-  const frets = fretsOf(places, guitar)
+// Whether one hand plays all of a run: what it strikes at once it can hold,
+// and where a finger goes on from there is no further than a stretch.
+function isOneHand(run: PlacedMoment[], places: TabPosition[]): boolean {
   return (
-    frets !== undefined && withFingers(frets) !== undefined && isInReach(places)
+    fretsSpanned(places) <= FRETS_AT_A_STRETCH &&
+    run.every(({ placed }) =>
+      canHold(placesOf(placed.filter(({ isLed }) => !isLed))),
+    )
   )
 }
 
@@ -266,10 +276,10 @@ function* shapeEnds(
     const run = moments.slice(start, end + 1)
     const before = places
     places = withPlaces(places, placesOf(moment.placed))
-    // What is struck at once is held, however far it stretches.
+    // What is struck at once is one shape, however far apart it is.
     if (end > start && places.length > before.length) {
       const [held = []] = waysToHold(run)
-      isHeld &&= canHold(placesOf(held), guitar) && isInReach(places)
+      isHeld &&= canHold(placesOf(held)) && isInReach(places)
     }
     if (!isHeld && !isPosition(run, places)) return
     const isOneChord = () =>
@@ -362,31 +372,30 @@ function handOf(run: PlacedMoment[], guitar: Guitar): GuitarHand | undefined {
   const [held = []] = ways
   const notes = held.map(({ note }) => note)
   const own = placesOf(held)
-  const frets = fretsOf(own, guitar)
+  const isBeyondHand = !isOneHand(run, all)
+  // What no hand holds is no chord's shape, and has no fingers.
+  const frets = isBeyondHand ? undefined : fretsOf(own, guitar)
   const made = frets && chordMade(run, notes)
   const ofChord =
     made && shapeWith(made, own, guitar)?.filter((place) => has(own, place))
   // Where a finger is hammered on over another, each fret has its own.
   const isOneEach = all.some((place) => place.fret > 0 && !has(own, place))
+  const byFret = isBeyondHand ? all : fingersByFret(all)
   const fingered =
     ofChord ??
     (frets && !isOneEach
       ? placesHeld(withFingers(frets) ?? { frets, fingers: [] })
-      : fingersByFret(all))
+      : byFret)
   const places = withWrittenFingers(inOrder(withPlaces(fingered, all)), placed)
+  const found = { ...start, places, ...(isBeyondHand && { isBeyondHand }) }
   if (symbol && first.symbol) {
     const named = chordNamed(symbol, notes, guitar)
     const [usual] = named ? voicingsOf(named, guitar) : []
     const shape = usual ? placesHeld(usual) : places
-    return {
-      ...start,
-      places,
-      chord: { name: symbol, isWritten: true, places: shape },
-    }
+    return { ...found, chord: { name: symbol, isWritten: true, places: shape } }
   }
   return {
-    ...start,
-    places,
+    ...found,
     ...(made && { chord: { name: made.name, isWritten: false, places } }),
   }
 }
