@@ -100,7 +100,7 @@
 }
 
 /* Read has a place on the bar, while viewing, only from the width at which
-   the bar holds one tool more with something to check. On a narrower screen
+   the bar holds one tool more with issues. On a narrower screen
    a list is read as it opens, and `R` and the command list read any score. */
 @media screen and (max-width: 839px) {
   .bar.top > .read {
@@ -111,7 +111,7 @@
 /* What the top bar has no room for the words of, which stay for a screen
    reader: `Bars.tsx` says in what order. */
 .bar.top [data-short] .icon + span,
-.bar.top > .to-check[data-short] > span {
+.bar.top > .issue-count[data-short] > span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -478,9 +478,9 @@
   flex: 1 1 240px;
 }
 
-/* The way in to what is left to check says how many there are, in words,
+/* The way to the issues says how many there are, in words,
    and has the edge of what is wrong. */
-.tool.to-check {
+.tool.issue-count {
   border-color: var(--warn);
   white-space: nowrap;
 }

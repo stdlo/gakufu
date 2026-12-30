@@ -1311,7 +1311,7 @@ test('the panel says what a recorded take is for, what to expect of it, and wher
   for (const words of [
     'Chords: for chords and two hands, on a piano or a guitar.',
     'about one note in ten is missing, and one in thirteen was never played',
-    'A measure with a note it was unsure of is listed to check until you change it or pass it as right.',
+    'A measure with a note it was unsure of is in “Issues” until you change it or press “Fine as written”.',
     'Slow, steady playing to the click reads best.',
     'Wear headphones for the click, or turn it off after the count',
     'The first time, about 1 MB is fetched for chords, then kept for use with no network.',

@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import { useInSight } from './inSight.ts'
 import { select } from './selection.ts'
 import { turnToScore, type OpenSource } from './source.ts'
-import { toCheck } from './toCheck.ts'
+import { issuesOf } from './issues.ts'
 import { update, useEditor } from './store.ts'
 
 function firstEventOf(score: Score, measure: number): EventRef | undefined {
@@ -31,7 +31,7 @@ export function SourcePane(props: { source: OpenSource }) {
   const recognized =
     measure === undefined ? undefined : score.measures[measure]?.recognized
   const unsure = new Map(
-    toCheck(score)
+    issuesOf(score)
       .filter(({ kind }) => kind === 'page')
       .map(({ first, says }) => [score.measures[first]?.recognized, says]),
   )

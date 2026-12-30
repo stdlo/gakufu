@@ -21,7 +21,7 @@ import {
 import { engine } from '@gakufu/test-browser'
 import type { Download, Page } from 'playwright'
 import { address, newContext } from './app.ts'
-import { FOUR_TO_CHECK } from './fourToCheck.ts'
+import { FOUR_ISSUES } from './fourIssues.ts'
 import { laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 import {
@@ -1362,7 +1362,7 @@ test('the status line says a few key hints of the mode whole, as many as there i
 // The words that are seen on the top bar, from left to right.
 function topWords(page: Page): Promise<string[]> {
   return page
-    .locator('.bar.top :is(.icon + span, .to-check > span)')
+    .locator('.bar.top :is(.icon + span, .issue-count > span)')
     .evaluateAll((words) =>
       words
         .filter((word) => word.getBoundingClientRect().width > 1)
@@ -1372,28 +1372,28 @@ function topWords(page: Page): Promise<string[]> {
 
 // The words the top bar can do without, the least needed first.
 const LEAST_NEEDED = [
-  ...['to ', 'Help', 'Commands', 'Fingering'],
+  ...['issues', 'Help', 'Commands', 'Fingering'],
   ...['This score', 'Read', 'View', 'Edit'],
 ]
 
-test('the top bar is whole at every width with something to check or nothing, and drops only the words there is no room for, the least needed first', async () => {
+test('the top bar is whole at every width with issues or none, and drops only the words there is no room for, the least needed first', async () => {
   const { page, errors } = await openApp()
   const bar = page.locator('.bar.top')
-  for (const hasChecks of [false, true]) {
-    if (hasChecks) {
+  for (const hasIssues of [false, true]) {
+    if (hasIssues) {
       await page.getByRole('link', { name: 'Back to the library' }).click()
-      await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
-      await bar.getByRole('button', { name: '4 to check' }).waitFor()
+      await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
+      await bar.getByRole('button', { name: '4 issues' }).waitFor()
     } else await openSample(page, 'Ode to Joy')
     const counts: number[] = []
     for (const width of [801, 900, 1024, 1180, 1280, 1440]) {
       // Read has a place on the bar from 840 pixels up.
-      const all = LEAST_NEEDED.slice(hasChecks ? 0 : 1).filter(
+      const all = LEAST_NEEDED.slice(hasIssues ? 0 : 1).filter(
         (word) => word !== 'Read' || width >= 840,
       )
       await page.setViewportSize({ width, height: 800 })
       await fitted(page)
-      const where = `${width} wide, ${hasChecks ? 'four' : 'nothing'} to check`
+      const where = `${width} wide, ${hasIssues ? 'four issues' : 'no issues'}`
       const isWhole = await bar.evaluate(
         (row) => row.scrollWidth <= row.clientWidth,
       )
@@ -1428,7 +1428,7 @@ test('the top bar is whole at every width with something to check or nothing, an
       counts,
       counts.toSorted((a, b) => a - b),
     )
-    assert.equal(counts.at(-1), hasChecks ? 8 : 7)
+    assert.equal(counts.at(-1), hasIssues ? 8 : 7)
   }
   assert.deepEqual(errors, [])
 })
@@ -1646,11 +1646,11 @@ test('space plays after a bar button was clicked, instead of pressing it again',
   assert.deepEqual(errors, [])
 })
 
-test('Enter says so where nothing is left to check, and in Notes the bar a click brings moves a note an octave', async () => {
+test('Enter says so where no issue is left, and in Notes the bar a click brings moves a note an octave', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'Enter']) await page.keyboard.press(key)
-  await page.getByText('Nothing left to check.').waitFor()
+  await page.getByText('No issues.').waitFor()
   await page.keyboard.press('n')
   const under = page.getByRole('toolbar', { name: 'Notes' })
   await page.locator('.systems .vf-notehead').first().click({ force: true })
@@ -1810,7 +1810,7 @@ test('a score deleted from its menu can be put back where it was, a double click
   assert.deepEqual(errors, [])
 })
 
-test('the original pages open with a score while it has something to check, and stay hidden once hidden or once there is nothing', async () => {
+test('the original pages open with a score while it has issues, and stay hidden once hidden or once there are none', async () => {
   const { page, errors } = await openApp()
   await page
     .locator('input[type=file]')
@@ -1838,8 +1838,8 @@ test('the original pages open with a score while it has something to check, and 
   await reopen()
   assert.equal(await pages.count(), 1)
 
-  // Each thing to check is passed as right, until none is left.
-  const left = page.getByRole('button', { name: /to check/ })
+  // Each issue is passed as right, until none is left.
+  const left = page.getByRole('button', { name: /issues?$/ })
   await page.keyboard.press('e')
   await page.keyboard.press('F8')
   while ((await left.count()) > 0) {

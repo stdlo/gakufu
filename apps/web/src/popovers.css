@@ -127,6 +127,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* How many issues the score has is at the other end of their line. */
+.issues-line {
+  justify-content: space-between;
+}
+
 /* The form a popover holds, or the part of one a choice shows. */
 .form:not([hidden]) {
   display: grid;

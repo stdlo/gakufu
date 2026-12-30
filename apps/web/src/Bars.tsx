@@ -6,12 +6,12 @@ import { buttonWord, commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
 import { useEditor } from './store.ts'
 import { DotTool, FLAT, LengthTools, SHARP } from './noteTools.tsx'
-import { toCheck } from './toCheck.ts'
+import { issuesOf } from './issues.ts'
 import { useWholeRow } from './wholeRow.ts'
 import { closingFirst, commandsAt, MenuOpener } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
 import { HelpOpener } from './Help.tsx'
-import { ToCheckCount } from './ToCheck.tsx'
+import { IssueCount } from './Issues.tsx'
 import { CommandTool, hint, keepFocus, Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
@@ -19,7 +19,7 @@ const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 // What the top bar has words on, the least needed first: the count is told by
 // its number, and Help and the command list by signs that every app has. What is done to the score keeps its words longest.
 const WORDED = [
-  '.to-check',
+  '.issue-count',
   '.help-opener',
   '.commands',
   '.fingering',
@@ -75,8 +75,8 @@ export function TopBar(props: {
   back: Back
   playing: boolean
   sidePanel: boolean
-  // Whether the list of what is left to check is shown.
-  checks: boolean
+  // Whether the list of issues is shown.
+  issues: boolean
   // Whether the command list is open.
   listing: boolean
 }) {
@@ -84,7 +84,7 @@ export function TopBar(props: {
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
   const viewing = useEditor((editor) => editor.mode.name === 'view')
-  const left = useEditor((editor) => toCheck(editor.score).length)
+  const left = useEditor((editor) => issuesOf(editor.score).length)
   const isRepeating = useEditor((editor) => editor.passage !== undefined)
   const bar = useRef<HTMLElement>(null)
   useWholeRow(bar, leastNeededWords)
@@ -152,7 +152,7 @@ export function TopBar(props: {
         />
       </div>
       <HelpOpener />
-      <ToCheckCount run={run} count={left} pressed={props.checks} />
+      <IssueCount run={run} count={left} pressed={props.issues} />
     </header>
   )
 }

@@ -1,8 +1,8 @@
 import type { EditingMode } from './editor.ts'
 import { useEditor } from './store.ts'
 import { BackLink, ThisScoreOpener, type Back } from './Bars.tsx'
-import { toCheck } from './toCheck.ts'
-import { ToCheckCount } from './ToCheck.tsx'
+import { issuesOf } from './issues.ts'
+import { IssueCount } from './Issues.tsx'
 import { Tool, type Run } from './Tool.tsx'
 
 // What Change says, which is how a finger is told what it touched.
@@ -16,18 +16,18 @@ const CHANGE: Record<EditingMode['name'], string> = {
 }
 
 // What a finger has under the score while viewing: back, Play, the fingers,
-// and the score's menu, and besides, only while something is left to check,
-// the way to that. Over them, once something on the page is touched, is what
+// and the score's menu, and besides, only while it has issues, the way to
+// those. Over them, once something on the page is touched, is what
 // can be done with it.
 export function TouchBar(props: {
   run: Run
   back: Back
   playing: boolean
   sidePanel: boolean
-  checks: boolean
+  issues: boolean
 }) {
   const { run } = props
-  const left = useEditor((editor) => toCheck(editor.score).length)
+  const left = useEditor((editor) => issuesOf(editor.score).length)
   const touched = useEditor(({ mode }) =>
     mode.name === 'view' ? mode.touched?.name : undefined,
   )
@@ -56,7 +56,7 @@ export function TouchBar(props: {
           pressed={props.sidePanel}
         />
         <ThisScoreOpener isNamed={false} />
-        <ToCheckCount run={run} count={left} pressed={props.checks} />
+        <IssueCount run={run} count={left} pressed={props.issues} />
       </div>
     </>
   )

@@ -334,11 +334,11 @@
   background: var(--unsure);
 }
 
-/* A mark for a thing to check: a word that says its kind, so no kind is
+/* A mark for an issue: a word that says its kind, so no kind is
    told from another by its colour alone, nor from the line that follows the
    sound. What does not add up or cannot be played has the colour of what is
    wrong and a whole edge; what is unsure has ink and a dashed one. */
-.check-tag {
+.issue-tag {
   flex: none;
   min-height: 0;
   padding: 0 var(--space-4);
@@ -351,14 +351,14 @@
   white-space: nowrap;
 }
 
-.check-tag.doubted {
+.issue-tag.doubted {
   border-style: dashed;
   color: var(--ink);
 }
 
 /* On the page the tag stands just over its measure, at the foot of a button
    no larger than it is. */
-.overlay .check-mark {
+.overlay .issue-mark {
   position: absolute;
   transform: translateY(-100%);
   display: flex;
@@ -371,8 +371,8 @@
   pointer-events: auto;
 }
 
-/* The one being checked is filled. */
-.overlay .check-tag.current {
+/* The one looked at is filled. */
+.overlay .issue-tag.current {
   background: var(--ink);
   border-color: var(--ink);
   border-style: solid;
@@ -419,17 +419,17 @@
   }
 }
 
-/* What is left to check: a line for each thing, and under the one being
-   checked, what can be done about it. The lines scroll under the heading,
-   whose buttons stay in sight. */
-.check-list {
+/* The issues: a line for each, and under the one looked at, what can be done
+   about it. The lines scroll under the heading, whose buttons stay in
+   sight. */
+.issues {
   display: flex;
   flex-direction: column;
   padding: var(--space-12) 0 0;
   overflow: hidden;
 }
 
-.check-list .lines {
+.issues .lines {
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
@@ -438,7 +438,7 @@
   padding: 0 var(--space-12) var(--space-12);
 }
 
-.check-list header {
+.issues header {
   padding: 0 var(--space-12);
   display: flex;
   align-items: center;
@@ -446,48 +446,48 @@
   gap: var(--space-8);
 }
 
-.check-list :is(h2, p) {
+.issues :is(h2, p) {
   margin: 0;
 }
 
 /* The way from the score to the original pages and back, where they take
    turns: phone.css shows it. */
-.check-list .original {
+.issues .original {
   display: none;
 }
 
 /* What came of the import, which is only to know. */
-.check-list .imported {
+.issues .imported {
   margin-top: var(--space-12);
   border-top: 1px solid var(--edge);
   color: var(--soft);
   font-size: var(--text-small);
 }
 
-.check-list .imported h2 {
+.issues .imported h2 {
   font-size: inherit;
 }
 
 /* Why the buttons are dimmed. */
-.check-list .said {
+.issues .said {
   color: var(--soft);
 }
 
-.check-list ol {
+.issues ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.check-list ol > li {
+.issues ol > li {
   border-top: 1px solid var(--edge);
 }
 
-.check-list li[aria-current] {
+.issues li[aria-current] {
   background: var(--paper);
 }
 
-.check-line {
+.issue-line {
   display: flex;
   align-items: baseline;
   gap: var(--space-8);
@@ -499,14 +499,14 @@
   text-align: left;
 }
 
-.check-list .fixes {
+.issues .fixes {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-6);
   padding: 0 var(--space-4) var(--space-12);
 }
 
-.check-list .fixes p {
+.issues .fixes p {
   flex: 1 0 100%;
 }
 

@@ -27,7 +27,7 @@ import {
   refuseUnoffered,
   whereOf,
 } from './lookup.ts'
-import { goToCheck } from './checking.ts'
+import { goToIssue } from './issueActions.ts'
 import {
   KEEP_FIRST,
   NORMAL,
@@ -71,6 +71,7 @@ import { ScoreSurface } from './ScoreSurface.tsx'
 import {
   detachSource,
   showSource,
+  showSourceBeside,
   toggleSourceShown,
   useSource,
 } from './source.ts'
@@ -79,8 +80,8 @@ import { StatusLine } from './StatusLine.tsx'
 import { ThisScore } from './ThisScore.tsx'
 import { askBox } from './textBox.ts'
 import { UnderBar, useAtMouse } from './UnderBar.tsx'
-import { ToCheckPanel } from './ToCheck.tsx'
-import { toCheck, type Check } from './toCheck.ts'
+import { IssuesPanel } from './Issues.tsx'
+import { issuesOf, type Issue } from './issues.ts'
 import { VerseText } from './VerseText.tsx'
 import {
   dropVerseText,
@@ -102,8 +103,8 @@ let saidOfJumps: string | undefined
 function sayJumpNotice(): void {
   const { score } = getEditor()
   // A jump that was passed as right to leave as written is not spoken of.
-  const isToCheck = toCheck(score).some(({ kind }) => kind === 'jump')
-  const notice = isToCheck ? jumpNotice(score) : undefined
+  const isJumpAnIssue = issuesOf(score).some(({ kind }) => kind === 'jump')
+  const notice = isJumpAnIssue ? jumpNotice(score) : undefined
   if (!notice || saidOfJumps === `${score.id} ${notice}`) return
   saidOfJumps = `${score.id} ${notice}`
   update((editor) => refuse(editor, notice))
@@ -127,10 +128,10 @@ function keepingTyped(change: (editor: Editor) => Editor): void {
   update((editor) => change(keepVerseText(editor)))
 }
 
-// Goes to a thing to check that was pressed, in the score and on the
-// original pages where it has them. While viewing, Change is then a tap away.
-function goTo(check: Check): void {
-  keepingTyped((editor) => touch(goToCheck(editor, check), NORMAL))
+// Goes to an issue that was pressed, in the score and on the original pages
+// where it has them. While viewing, Change is then a tap away.
+function goTo(issue: Issue): void {
+  keepingTyped((editor) => touch(goToIssue(editor, issue), NORMAL))
   showSource()
 }
 
@@ -208,7 +209,7 @@ export function EditorScreen(props: {
   // score, where it shows the neck. On a narrow screen it would take half
   // the music's room, so there it waits to be asked for.
   const [sidePanel, setSidePanel] = useState<
-    'fingering' | 'checks' | undefined
+    'fingering' | 'issues' | undefined
   >(() =>
     hasGuitar && window.matchMedia('(min-width: 801px)').matches
       ? 'fingering'
@@ -225,11 +226,11 @@ export function EditorScreen(props: {
     mode === 'notes' &&
     !(sidePanel === 'fingering' && instrument === 'guitar')
   const showsPiano = piano || staysForFinger
-  const toggleSide = (panel: 'fingering' | 'checks') =>
+  const toggleSide = (panel: 'fingering' | 'issues') =>
     setSidePanel((shown) => (shown === panel ? undefined : panel))
-  const leftToCheck = useEditor((editor) => toCheck(editor.score).length)
+  const issueCount = useEditor((editor) => issuesOf(editor.score).length)
   // The import report is a way in to the list until the list is open.
-  const isWayIn = sidePanel !== 'checks' && leftToCheck > 0
+  const isWayIn = sidePanel !== 'issues' && issueCount > 0
   const source = useSource()
   const unsaved = useUnsaved()
   const settings = useSettings()
@@ -299,7 +300,10 @@ export function EditorScreen(props: {
     openKeys: () => setPalette('keys'),
     openLine: () => setTypedLine(true),
     toggleSidePanel: () => toggleSide('fingering'),
-    toggleChecks: () => toggleSide('checks'),
+    toggleIssues: () => {
+      if (sidePanel !== 'issues' && issueCount > 0) showSourceBeside()
+      toggleSide('issues')
+    },
     togglePiano: () => {
       if (staysForFinger) update((editor) => refuse(editor, ALWAYS_PIANO))
       else setPiano((shown) => !shown)
@@ -451,7 +455,7 @@ export function EditorScreen(props: {
     },
     playing,
     sidePanel: sidePanel === 'fingering',
-    checks: sidePanel === 'checks',
+    issues: sidePanel === 'issues',
   }
 
   return (
@@ -484,16 +488,16 @@ export function EditorScreen(props: {
           items={props.report.items}
           numbers={numbers}
           isWayIn={isWayIn}
-          onOpen={() => setSidePanel('checks')}
+          onOpen={shell.toggleIssues}
           onClose={props.onReportClosed}
         />
       )}
       <div className="work">
         {source?.shown && !reading && <SourcePane source={source} />}
         <ScoreSurface
-          onCheck={(check) => {
-            setSidePanel('checks')
-            goTo(check)
+          onIssue={(issue) => {
+            setSidePanel('issues')
+            goTo(issue)
           }}
           keepsPlace={props.list !== undefined}
           onTurn={shell.turnPage}
@@ -502,8 +506,8 @@ export function EditorScreen(props: {
           }}
         />
         {sidePanel === 'fingering' && !reading && <SidePanel />}
-        {sidePanel === 'checks' && !reading && (
-          <ToCheckPanel
+        {sidePanel === 'issues' && !reading && (
+          <IssuesPanel
             report={props.keptReport}
             onGo={goTo}
             onFix={keepingTyped}
@@ -557,6 +561,7 @@ export function EditorScreen(props: {
         run={run}
         isLinked={props.linked !== undefined}
         piano={showsPiano}
+        issues={sidePanel === 'issues'}
       />
       <PartAsScore
         asked={partAsScore.asked}

@@ -9,7 +9,7 @@ import type { Command } from '../../src/command.ts'
 import { COMMANDS } from '../../src/commands.ts'
 import { isOffered } from '../../src/lookup.ts'
 import { address, newContext } from './app.ts'
-import { FOUR_TO_CHECK } from './fourToCheck.ts'
+import { FOUR_ISSUES } from './fourIssues.ts'
 import { openSample as openByClick } from './editorPage.ts'
 import { savedScore } from './savedScore.ts'
 import {
@@ -608,15 +608,15 @@ for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
   })
 }
 
-test('with something to check the bar for a finger has the count at its end, and no longer once it is checked', async () => {
+test('with issues the bar for a finger has their count at its end', async () => {
   const { page, errors } = await openApp()
-  await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+  await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
   const bar = page.getByRole('toolbar', { name: 'Score' })
-  await bar.getByRole('button', { name: '4 to check' }).waitFor()
+  await bar.getByRole('button', { name: '4 issues' }).waitFor()
   assert.equal(await bar.locator('> *').count(), 5)
-  await assertUsable(page, 'To check')
-  await press(page, '4 to check')
-  await page.getByRole('complementary', { name: 'To check' }).waitFor()
+  await assertUsable(page, 'With issues')
+  await press(page, '4 issues')
+  await page.getByRole('complementary', { name: 'Issues' }).waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -654,13 +654,13 @@ test('a laptop with a touch screen has the bars of whichever was used last, with
   }
 })
 
-test('with something to check the top bar holds every control, and no tag covers the number of a line’s first measure, at every width from 320 up', async () => {
+test('with issues the top bar holds every control, and no tag covers the number of a line’s first measure, at every width from 320 up', async () => {
   const context = await newContext({ viewport: { width: 1280, height: 800 } })
   const page = await context.newPage()
   await page.goto(address)
-  await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
-  await page.locator('.bar.top .to-check').waitFor()
-  await page.locator('.overlay .check-mark').first().waitFor()
+  await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
+  await page.locator('.bar.top .issue-count').waitFor()
+  await page.locator('.overlay .issue-mark').first().waitFor()
   const overflowing: number[] = []
   // Every 20 pixels, and right past each width where the bar changes.
   const widths = Array.from({ length: 49 }, (_, step) => 320 + 20 * step)
@@ -677,10 +677,10 @@ test('with something to check the top bar holds every control, and no tag covers
   }
   assert.deepEqual(overflowing, [])
 
-  // Its second line starts with a measure to check here, the fourth.
+  // Its second line starts with a measure that has an issue here, the fourth.
   await page.setViewportSize({ width: 540, height: 800 })
   const number = page.locator('.systems text').getByText('4', { exact: true })
-  const tag = page.locator('.overlay .check-tag', { hasText: 'long' })
+  const tag = page.locator('.overlay .issue-tag', { hasText: 'long' })
   await number.waitFor()
   await page.waitForFunction(
     () => document.querySelectorAll('.systems svg').length === 2,

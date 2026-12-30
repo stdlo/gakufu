@@ -8,7 +8,7 @@ export type OpenSource = Source & {
   urls: string[]
   shown: boolean
   // Whether the pages have the score's place, on a small screen that shows
-  // one of the two at a time beside the list of what is to check.
+  // one of the two at a time beside the list of issues.
   isInFront: boolean
 }
 
@@ -61,18 +61,18 @@ function keepHidden(id: string, isHidden: boolean): void {
   }
 }
 
-// Opens a score's pages with it. They are in sight while there is something
-// to check against them, unless they were hidden by hand.
+// Opens a score's pages with it. They are in sight while the score has issues
+// to look up on them, unless they were hidden by hand.
 export async function openSource(
   id: string,
-  isToBeChecked: boolean,
+  hasIssues: boolean,
 ): Promise<void> {
   const source = await loadSource(id)
   set(
     source && {
       ...source,
       urls: source.pages.map((page) => URL.createObjectURL(page)),
-      shown: isToBeChecked && !hiddenByHand().includes(id),
+      shown: hasIssues && !hiddenByHand().includes(id),
       isInFront: false,
     },
   )
@@ -95,6 +95,15 @@ export function toggleSourceShown(): void {
 // Shows the pages, for a place on them to be looked at.
 export function showSource(): void {
   if (current && !current.shown) set({ ...current, shown: true })
+}
+
+// Shows the pages where the window has room for them, the score, and the list
+// of issues side by side.
+export function showSourceBeside(): void {
+  const hasRoom = window.matchMedia(
+    '(min-width: 801px) and (min-height: 501px)',
+  ).matches
+  if (hasRoom) showSource()
 }
 
 // Gives the pages the score's place, or gives it back to the score.

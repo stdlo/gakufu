@@ -1,4 +1,4 @@
-// Everything in a score that may be wrong and wants a look, as one list in
+// The issues of a score: everything in it that may be wrong, as one list in
 // the order of the music: measures that don't add up, notes an import or a
 // take was unsure of, a measure an import added as a guess, notes the
 // instrument cannot play, and a jump that cannot be followed.
@@ -27,7 +27,7 @@ import {
 import { recorderNote } from '@gakufu/theory'
 import { struckOutOfRange } from './instrument.ts'
 
-export type CheckKind =
+export type IssueKind =
   | 'short'
   | 'long'
   | 'page'
@@ -39,15 +39,15 @@ export type CheckKind =
   | 'unplayable'
   | 'jump'
 
-export type Check = {
-  // The same for as long as the same thing is to check in the same place.
+export type Issue = {
+  // The same for as long as the same issue is in the same place.
   key: string
-  kind: CheckKind
+  kind: IssueKind
   // Every staff's measure it is about, in the order of the score.
   at: MeasureRef[]
   first: number
   last: number
-  // What is wrong and where, as a whole sentence.
+  // Where it is and what is wrong, for the line it has in the list.
   says: string
   // What passing it as right keeps, for a finding that is worked out from
   // the notes. An unsure measure is passed by taking its mark off.
@@ -59,7 +59,7 @@ export type Check = {
 
 // One thing found in one staff's measure.
 type Finding = {
-  kind: CheckKind
+  kind: IssueKind
   // What it is known by where it is passed, and told from another by.
   words: string
   // What findings are one line under: every staff and measure in a row
@@ -70,10 +70,10 @@ type Finding = {
   ticks?: number
 }
 
-const UNSURE_KINDS: CheckKind[] = ['page', 'take', 'guess', 'unsure']
+const UNSURE_KINDS: IssueKind[] = ['page', 'take', 'guess', 'unsure']
 
 // Whether a finding is passed by taking the measure's mark off.
-export function isUnsureKind(kind: CheckKind): boolean {
+export function isUnsureKind(kind: IssueKind): boolean {
   return UNSURE_KINDS.includes(kind)
 }
 
@@ -154,7 +154,7 @@ function brokenJump(
   return { measure: jump === -1 ? sign : jump, why }
 }
 
-// Everything the notes of a staff's measure give to check, passed or not.
+// Every issue that a staff's measure has by its notes, passed or not.
 function workedOutAt(
   score: Score,
   at: MeasureRef,
@@ -182,7 +182,7 @@ const lastFound = new WeakMap<
   { decidedBy: unknown[]; findings: Finding[] }
 >()
 
-// What is left to check in a staff's measure.
+// What is left of a staff's measure to look at.
 function findingsAt(
   score: Score,
   at: MeasureRef,
@@ -256,10 +256,10 @@ function beatsOf(ticks: number, time: TimeSignature): number {
 }
 
 function counted(count: number): string {
-  return count === 1 ? '1 note is' : `${count} notes are`
+  return count === 1 ? '1 note' : `${count} notes`
 }
 
-// What is wrong, as the end of a sentence that starts with the place.
+// What is wrong, after the place.
 function wrongWords(score: Score, finding: Finding, at: MeasureRef): string {
   const { kind, count, ticks = 0 } = finding
   const instrument = score.parts[at.part]?.instrument
@@ -269,16 +269,16 @@ function wrongWords(score: Score, finding: Finding, at: MeasureRef): string {
     case 'long': {
       const beats = beatsOf(ticks, time)
       const wanted = beatsOf(measureTicks(time), time)
-      return `${beats} ${beats === 1 ? 'beat' : 'beats'} where the time signature wants ${wanted}.`
+      return `${beats} ${beats === 1 ? 'beat' : 'beats'}, not ${wanted}.`
     }
     case 'page':
-      return 'the import was unsure of these notes.'
+      return 'notes may be misread.'
     case 'take':
-      return 'a note played in here was not heard clearly.'
+      return 'a note may be misheard.'
     case 'guess':
-      return 'this held chord is a guess.'
+      return 'the import added this chord.'
     case 'unsure':
-      return 'these notes were left unsure.'
+      return 'notes may be wrong.'
     case 'low':
       return `${counted(count)} too low for the ${instrument}.`
     case 'high':
@@ -337,11 +337,11 @@ function linesAt(
 
 // Whether measures in a row with the same finding are one line. An unsure
 // measure is looked at and passed by itself.
-function joinsRuns(kind: CheckKind): boolean {
+function joinsRuns(kind: IssueKind): boolean {
   return !isUnsureKind(kind) && kind !== 'jump'
 }
 
-function checkOf(score: Score, numbers: number[], line: Line): Check[] {
+function issueOf(score: Score, numbers: number[], line: Line): Issue[] {
   const [head] = line.found
   if (!head) return []
   const at = line.found.map((found) => found.at)
@@ -349,7 +349,7 @@ function checkOf(score: Score, numbers: number[], line: Line): Check[] {
   const last = at.at(-1)?.measure ?? first
   const place =
     numbers[first] === 0
-      ? 'The pickup measure'
+      ? 'Pickup measure'
       : first === last
         ? `Measure ${numbers[first]}`
         : `Measures ${numbers[first]} to ${numbers[last]}`
@@ -379,7 +379,7 @@ function checkOf(score: Score, numbers: number[], line: Line): Check[] {
   ]
 }
 
-function build(score: Score): Check[] {
+function build(score: Score): Issue[] {
   const jump = brokenJump(score)
   const lines: Line[] = []
   // The lines that the next measure may still be joined to.
@@ -402,15 +402,15 @@ function build(score: Score): Check[] {
     open = next
   }
   const numbers = measureNumbers(score.measures)
-  return lines.flatMap((line) => checkOf(score, numbers, line))
+  return lines.flatMap((line) => issueOf(score, numbers, line))
 }
 
-let last: { score: Score; list: Check[] } | undefined
+let last: { score: Score; list: Issue[] } | undefined
 
-// What is left to check in a score. It is worked out once for a score and
-// kept until the score is another, so moving about in a score costs
+// The issues left in a score. They are worked out once for a score
+// and kept until the score is another, so moving about in a score costs
 // nothing.
-export function toCheck(score: Score): Check[] {
+export function issuesOf(score: Score): Issue[] {
   if (last?.score !== score) last = { score, list: build(score) }
   return last.list
 }

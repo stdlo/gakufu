@@ -25,8 +25,8 @@ export type Shell = {
   openOptions: () => void
   openPlayIn: () => void
   print: () => void
-  // Shows or hides the list of what is left to check.
-  toggleChecks: () => void
+  // Shows or hides the list of issues.
+  toggleIssues: () => void
   toggleSource: () => void
   // Shows the original pages, where the score has them.
   showSource: () => void

@@ -836,7 +836,7 @@ test('a chord sheet pasted on the library page opens strummed, with tablature in
   const tinted = page.locator('.overlay .unsure')
   assert.equal(await tinted.count(), 1)
   await page.keyboard.press('F8')
-  await page.getByText('Measure 4: this held chord is a guess.').waitFor()
+  await page.getByText('Measure 4: the import added this chord.').waitFor()
   await page.keyboard.press('e')
   await page.keyboard.press('Enter')
   await tinted.waitFor({ state: 'detached' })

@@ -1,4 +1,4 @@
-// A MusicXML file with four things to check, for a walk from four to none:
+// A MusicXML file with four issues, for a walk from four to none:
 // its second measure a beat short, its fourth a beat long, a note in its
 // fifth under a soprano recorder's range, and in its sixth a D.S. with no
 // segno to go back to.
@@ -35,12 +35,12 @@ const measures = MEASURES.map(
     `${pitches.map(note).join('')}${index === 5 ? JUMP : ''}</measure>`,
 )
 
-export const FOUR_TO_CHECK = {
-  name: 'Four to check.musicxml',
+export const FOUR_ISSUES = {
+  name: 'Four issues.musicxml',
   mimeType: 'application/xml',
   buffer: Buffer.from(
     '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0">' +
-      '<work><work-title>Four to check</work-title></work><part-list>' +
+      '<work><work-title>Four issues</work-title></work><part-list>' +
       '<score-part id="P1"><part-name>Recorder</part-name></score-part>' +
       `</part-list><part id="P1">${measures.join('')}</part></score-partwise>`,
   ),
@@ -48,8 +48,8 @@ export const FOUR_TO_CHECK = {
 
 // The lines of the list for it, in the order of the music.
 export const FOUR_LINES = [
-  'Measure 2: 3 beats where the time signature wants 4.',
-  'Measure 4: 5 beats where the time signature wants 4.',
-  'Measure 5: 1 note is too low for the recorder.',
+  'Measure 2: 3 beats, not 4.',
+  'Measure 4: 5 beats, not 4.',
+  'Measure 5: 1 note too low for the recorder.',
   'Measure 6: the D.S. has no segno before it.',
 ]

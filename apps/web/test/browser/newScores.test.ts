@@ -206,9 +206,9 @@ test('a piano score that can’t be changed whole is asked what a recorder takes
     'F5',
     'G5',
   ])
-  // The note that still doesn't fit is there to check.
-  await page.getByRole('button', { name: '1 to check' }).click()
-  await page.getByText('1 note is too low for the recorder.').waitFor()
+  // The note that still doesn't fit is an issue.
+  await page.getByRole('button', { name: '1 issue' }).click()
+  await page.getByText('1 note too low for the recorder.').waitFor()
   await page.getByRole('link', { name: 'Back to the library' }).click()
   assert.deepEqual(await savedScore(page, 'Ode to Joy'), before)
   assert.deepEqual(errors, [])

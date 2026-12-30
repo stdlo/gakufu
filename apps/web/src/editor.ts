@@ -33,7 +33,7 @@ import {
 import { legatosGone } from './legatoWords.ts'
 import { brokenJump } from './jumps.ts'
 import { inWords, pressedBy, type Told } from './pointer.ts'
-import { withoutStalePasses } from './toCheck.ts'
+import { withoutStalePasses } from './issues.ts'
 
 // A run of events in one voice. `head` is the end that moves when the
 // selection grows; a single event has both ends on it. While a chord is
@@ -140,9 +140,9 @@ export type Editor = Snapshot & {
   // The command that would have worked, named for the button the notice
   // has beside it.
   offer?: string
-  // The thing to check that was last gone to, by its key. It is the one
-  // being checked for as long as the selection stays in its measures.
-  checking: string | undefined
+  // The issue that was last gone to, by its key. It is the one
+  // looked at for as long as the selection stays in its measures.
+  issue: string | undefined
   // What plays round and round while it does. It is no part of the score, and
   // undo leaves it be.
   passage?: Passage | undefined
@@ -195,7 +195,7 @@ export function openScore(score: Score): Editor {
     clipboard: [],
     copiedFrom: undefined,
     notice: undefined,
-    checking: undefined,
+    issue: undefined,
     past: [],
     future: [],
   }

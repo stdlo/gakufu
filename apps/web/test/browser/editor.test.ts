@@ -205,7 +205,7 @@ test('an imported file opens with a report of what the import left out', async (
   assert.deepEqual(errors, [])
 })
 
-test('what an import left out is read again under the list of what to check, once its bar is closed and the page reloaded', async () => {
+test('what an import left out is read again under the list of issues, once its bar is closed and the page reloaded', async () => {
   const { page, errors } = await openApp()
   await page.locator('input[type=file]').setInputFiles({
     name: 'turns.musicxml',
@@ -219,7 +219,7 @@ test('what an import left out is read again under the list of what to check, onc
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await bar.count(), 0)
   await page.keyboard.press('!')
-  const list = page.getByLabel('To check', { exact: true })
+  const list = page.getByLabel('Issues', { exact: true })
   await list.getByText('Import report').click()
   const tidied = list.getByText(
     'Voices that take turns, now one voice, in measures 1 to 3',
@@ -249,8 +249,8 @@ test('a measure that is too short is said on the status line', async () => {
   })
   await page.getByRole('heading', { name: 'Short', level: 1 }).waitFor()
   assert.equal(
-    await page.locator('.status .checking').textContent(),
-    'Measure 1, right hand: 1 beat where the time signature wants 4.',
+    await page.locator('.status .issue').textContent(),
+    'Measure 1, right hand: 1 beat, not 4.',
   )
   assert.deepEqual(errors, [])
 })

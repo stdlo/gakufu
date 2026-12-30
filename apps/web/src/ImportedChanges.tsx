@@ -3,15 +3,15 @@ import { ImportedItems } from './ImportedItems.tsx'
 
 type Item = ImportReport['items'][number]
 
-// What came of an import, in a bar over the score: the way in to what it
-// left to check, what it added as a guess, in plain sight, and under a line
+// What came of an import, in a bar over the score: the way to the
+// issues it left, what it added as a guess, in plain sight, and under a line
 // that unfolds, what it left out or changed for good, which is only to know.
 export function ImportedChanges(props: {
   items: Item[]
   // Each measure's number as it is printed.
   numbers: number[]
-  // Whether something is left to check and its list is not open, so that the
-  // bar shows the way to it. How much is left, the top bar says.
+  // Whether the score has issues and their list is not open, so that the bar
+  // shows the way to it. How much is left, the top bar says.
   isWayIn: boolean
   onOpen: () => void
   onClose: () => void
@@ -21,7 +21,7 @@ export function ImportedChanges(props: {
   return (
     <aside className="report offers" aria-label="Import report">
       <div>
-        {props.isWayIn && <p>Some of what was imported may be wrong.</p>}
+        {props.isWayIn && <p>Some notes may be misread.</p>}
         {guesses.map(({ what }) => (
           <p key={what}>{what}.</p>
         ))}
@@ -37,7 +37,7 @@ export function ImportedChanges(props: {
       </div>
       <div className="choices">
         {props.isWayIn && (
-          <button aria-label="Show what to check" onClick={props.onOpen}>
+          <button aria-label="Show issues" onClick={props.onOpen}>
             Show
           </button>
         )}

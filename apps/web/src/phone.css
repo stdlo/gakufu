@@ -20,22 +20,17 @@
     white-space: nowrap;
   }
 
-  /* How many are left to check stands over its word, as wide as a tool. */
-  :is(.bar.top, .cells) > .to-check {
+  /* How many issues there are stands over the word, as wide as a tool. */
+  :is(.bar.top, .cells) > .issue-count {
     flex-direction: column;
     gap: 0;
     padding: 0;
     line-height: 1.1;
   }
 
-  :is(.bar.top, .cells) > .to-check > span {
+  :is(.bar.top, .cells) > .issue-count > span {
     font-size: 11px;
     letter-spacing: normal;
-  }
-
-  .bar.top > .to-check .to {
-    position: absolute;
-    clip-path: inset(50%);
   }
 
   .bar > .score-name {
@@ -56,39 +51,39 @@
 }
 
 /* A phone, upright or on its side, has no room for the score and the original
-   page beside the list of what is to check. They take turns in one place, and
+   page beside the list of issues. They take turns in one place, and
    the one that waits keeps its size and where it was scrolled to. */
 @media screen and (max-width: 800px), screen and (max-height: 500px) {
-  .work:has(> .source):has(> .check-list) {
+  .work:has(> .source):has(> .issues) {
     display: grid;
     grid-template: 'music list' minmax(0, 1fr) / minmax(0, 1fr) 42%;
   }
 
-  .work:has(> .check-list) > .source {
+  .work:has(> .issues) > .source {
     grid-area: music;
     border: none;
   }
 
-  .work:has(> .check-list) > .sheet {
+  .work:has(> .issues) > .sheet {
     grid-area: music;
   }
 
-  .work > .source ~ .check-list {
+  .work > .source ~ .issues {
     grid-area: list;
   }
 
-  .work:has(> .check-list) > .source:not(.in-front),
-  .work:has(> .check-list) > .in-front + .sheet {
+  .work:has(> .issues) > .source:not(.in-front),
+  .work:has(> .issues) > .in-front + .sheet {
     visibility: hidden;
   }
 
-  .check-list .original {
+  .issues .original {
     display: block;
   }
 }
 
 @media screen and (max-width: 800px) and (min-height: 501px) {
-  .work:has(> .source):has(> .check-list) {
+  .work:has(> .source):has(> .issues) {
     grid-template: 'music' minmax(0, 1fr) 'list' 42% / minmax(0, 1fr);
   }
 }
@@ -111,7 +106,7 @@
   :where(:root[data-pointer='touch']) {
     /* A finger has a whole control to press over a mark on the page, which
      reaches up from the staff and leaves the measure's notes free. */
-    .overlay .check-mark {
+    .overlay .issue-mark {
       min-width: var(--control);
       min-height: var(--control);
     }

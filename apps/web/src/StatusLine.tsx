@@ -1,6 +1,6 @@
 import { measureNumbers } from '@gakufu/core'
 import { useMemo, useRef } from 'react'
-import { currentCheck } from './checking.ts'
+import { currentIssue } from './issueActions.ts'
 import { holdsSelecting } from './editor.ts'
 import { hintsIn } from './keys.ts'
 import { commandById, whereOf, type Where } from './lookup.ts'
@@ -172,9 +172,8 @@ function WholeLine(props: LineProps) {
     return mode.name === 'notes' ? cursor.measure : selection?.head.measure
   })
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
-  // What is to check where the selection is, in the words of its line in
-  // the list.
-  const toCheck = useEditor((editor) => currentCheck(editor)?.says)
+  // The issue where the selection is, in the words of its line in the list.
+  const issue = useEditor((editor) => currentIssue(editor)?.says)
   const line = useRef<HTMLElement>(null)
   useWholeRow(line, lastHints)
   return (
@@ -205,7 +204,7 @@ function WholeLine(props: LineProps) {
         </span>
       )}
       <Offer run={props.run} />
-      {toCheck && <span className="checking problem">{toCheck}</span>}
+      {issue && <span className="issue problem">{issue}</span>}
       {measure !== undefined && (
         <span className="place">
           {numbers[measure] === 0

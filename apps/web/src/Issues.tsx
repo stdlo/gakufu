@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 import {
-  currentCheck,
+  currentIssue,
   fixesFor,
-  NOTHING_LEFT,
+  NO_ISSUES,
   tagClass,
   TAGS,
-} from './checking.ts'
+} from './issueActions.ts'
 import type { KeptReport } from './db.ts'
 import { VIEW_ONLY, type Editor } from './editor.ts'
 import { useInSight } from './inSight.ts'
@@ -14,61 +14,76 @@ import { commandById } from './lookup.ts'
 import { inWords } from './pointer.ts'
 import { turnSource, turnToScore, useSource } from './source.ts'
 import { useEditor } from './store.ts'
-import { toCheck, type Check } from './toCheck.ts'
+import { issuesOf, type Issue } from './issues.ts'
 import { hint, keepFocus, type Run } from './Tool.tsx'
 
-// The way in to what is left to check, which says how many there are and is
-// gone when there are none.
-export function ToCheckCount(props: {
+// The way to a score's issues, which says how many there are and is gone when
+// there are none.
+export function IssueCount(props: {
   run: Run
   count: number
   pressed: boolean
 }) {
   const { count } = props
   if (count === 0) return null
-  const command = commandById('toCheck')
+  const command = commandById('issues')
   return (
     <button
-      className="tool to-check"
+      className="tool issue-count"
       aria-pressed={props.pressed}
       title={hint(command)}
       onPointerDown={keepFocus}
       onClick={() => props.run(command)}
     >
-      {count}{' '}
-      <span>
-        <span className="to">to </span>check
-      </span>
+      {count} <span>{count === 1 ? 'issue' : 'issues'}</span>
     </button>
   )
 }
 
-// Brings the line being checked into sight with its buttons, or, in a list too
+// The line of “This score” that opens the list, with how many issues there are.
+export function IssuesLine(props: { run: Run; pressed: boolean }) {
+  const count = useEditor((editor) => issuesOf(editor.score).length)
+  const command = commandById('issues')
+  return (
+    <div className="actions">
+      <button
+        className="tool issues-line"
+        aria-pressed={props.pressed}
+        title={hint(command)}
+        onClick={() => props.run(command)}
+      >
+        <span>Issues</span> <span className="detail">{count || 'None'}</span>
+      </button>
+    </div>
+  )
+}
+
+// Brings the line of the issue looked at into sight with its buttons, or, in a list too
 // low for all of it, what the line says.
 function showLine(lines: HTMLElement): void {
   const line = lines.querySelector('[aria-current]')
   line?.scrollIntoView({ block: 'nearest' })
-  line?.querySelector('.check-line')?.scrollIntoView({ block: 'nearest' })
+  line?.querySelector('.issue-line')?.scrollIntoView({ block: 'nearest' })
 }
 
 // Everything in the score that may be wrong, beside the score, in the order
-// of the music. A press on a line goes to its measure, and the line being
-// checked has under it what can be done about it, and is kept in sight. What
+// of the music. A press on a line goes to its measure, and the line of the one
+// looked at has under it what can be done about it, and is kept in sight. What
 // an import left out or changed is folded under the list, since nothing there
 // is left to do. On a screen too small for the score and the original pages
 // at once, “Original” gives the one the other's place; the score has it when
 // the list opens.
-export function ToCheckPanel(props: {
+export function IssuesPanel(props: {
   // What came of the score's import, for one that was imported.
   report: KeptReport | undefined
-  onGo: (check: Check) => void
+  onGo: (issue: Issue) => void
   // Changes the score by a button for what can be done.
   onFix: (fix: (editor: Editor) => Editor) => void
   onClose: () => void
 }) {
   const score = useEditor((editor) => editor.score)
-  const list = toCheck(score)
-  const current = useEditor(currentCheck)
+  const list = issuesOf(score)
+  const current = useEditor(currentIssue)
   const viewing = useEditor((editor) => editor.mode.name === 'view')
   const source = useSource()
   const lines = useRef<HTMLDivElement>(null)
@@ -76,13 +91,9 @@ export function ToCheckPanel(props: {
   useEffect(turnToScore, [])
 
   return (
-    <aside
-      className="side check-list"
-      aria-label="To check"
-      data-help="checking"
-    >
+    <aside className="side issues" aria-label="Issues" data-help="issues">
       <header>
-        <h2>To check</h2>
+        <h2>Issues</h2>
         {source && (
           <button
             className="original"
@@ -99,27 +110,27 @@ export function ToCheckPanel(props: {
       </header>
       <div className="lines" ref={lines}>
         {list.length === 0 ? (
-          <p>{NOTHING_LEFT}</p>
+          <p>{NO_ISSUES}</p>
         ) : (
           <ol>
-            {list.map((check) => (
+            {list.map((issue) => (
               <li
-                key={check.key}
-                aria-current={check === current ? 'true' : undefined}
+                key={issue.key}
+                aria-current={issue === current ? 'true' : undefined}
               >
                 <button
-                  className="check-line"
+                  className="issue-line"
                   onPointerDown={keepFocus}
-                  onClick={() => props.onGo(check)}
+                  onClick={() => props.onGo(issue)}
                 >
-                  <span className={tagClass(check.kind)}>
-                    {TAGS[check.kind]}
+                  <span className={tagClass(issue.kind)}>
+                    {TAGS[issue.kind]}
                   </span>
-                  {check.says}
+                  {issue.says}
                 </button>
-                {check === current && (
+                {issue === current && (
                   <div className="fixes">
-                    {fixesFor(check, score).map(({ label, does }) => (
+                    {fixesFor(issue, score).map(({ label, does }) => (
                       <button
                         key={label}
                         disabled={viewing}

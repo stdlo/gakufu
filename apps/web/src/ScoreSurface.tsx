@@ -20,7 +20,7 @@ import { goToMeasure } from './selection.ts'
 import { SCORE_SCALE, useScoreDress, useSettings } from './settings.ts'
 import { getEditor, isBrought, update, useEditor } from './store.ts'
 import { TextEntry } from './TextEntry.tsx'
-import type { Check } from './toCheck.ts'
+import type { Issue } from './issues.ts'
 import { turnedBack, turnedOn } from './turning.ts'
 import { useScorePointer } from './useScorePointer.ts'
 import { openText, shownScore } from './verseText.ts'
@@ -41,8 +41,8 @@ const SWIPE_SLANT = 2
 const NOT_REPEATING: PassageLine[] = []
 
 export function ScoreSurface(props: {
-  // A press on a mark for a thing to check.
-  onCheck: (check: Check) => void
+  // A press on the mark of an issue.
+  onIssue: (issue: Issue) => void
   // Whether the place the page is left at is kept, and opened at again, as
   // for a score read in a list.
   keepsPlace: boolean
@@ -60,14 +60,14 @@ export function ScoreSurface(props: {
   const mode = useEditor((editor) => editor.mode)
   const reading = useEditor(isReading)
   const id = useEditor((editor) => editor.score.id)
-  const checking = useEditor((editor) => editor.checking)
+  const issue = useEditor((editor) => editor.issue)
   const passage = useEditor((editor) => editor.passage)
   // The marks call what is given now, though they were made before.
-  const onCheck = useRef(props.onCheck)
+  const onIssue = useRef(props.onIssue)
   useEffect(() => {
-    onCheck.current = props.onCheck
+    onIssue.current = props.onIssue
   })
-  const pressCheck = (check: Check) => onCheck.current(check)
+  const pressIssue = (issue: Issue) => onIssue.current(issue)
   const isPlaying = usePlaying()
   const isTaking = useTakeUnderWay()
   const sheet = useRef<HTMLDivElement>(null)
@@ -122,7 +122,7 @@ export function ScoreSurface(props: {
     const created = new ScoreView(root, scroller, () => {
       const editor = getEditor()
       if (overlay.current) {
-        drawOverlay(created, overlay.current, editor, false, pressCheck)
+        drawOverlay(created, overlay.current, editor, false, pressIssue)
       }
       const { name } = editor.mode
       if (name === 'lyrics' || name === 'chords' || editor.passage) {
@@ -139,7 +139,7 @@ export function ScoreSurface(props: {
       const isLower = scroller.clientHeight < height
       height = scroller.clientHeight
       if (!isLower || !overlay.current || isReading(getEditor())) return
-      drawOverlay(created, overlay.current, getEditor(), true, pressCheck)
+      drawOverlay(created, overlay.current, getEditor(), true, pressIssue)
       const { activeElement } = document
       if (activeElement?.matches('.text-entry')) {
         activeElement.scrollIntoView({ block: 'nearest' })
@@ -174,10 +174,10 @@ export function ScoreSurface(props: {
         overlay.current,
         getEditor(),
         !reading && !isBroughtNow,
-        pressCheck,
+        pressIssue,
       )
     }
-  }, [score, width, look, selection, cursor, mode, checking, reading])
+  }, [score, width, look, selection, cursor, mode, issue, reading])
 
   // How far down the page the view's own coordinates start.
   function viewTop(scroller: HTMLElement, root: HTMLElement): number {

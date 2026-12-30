@@ -1,5 +1,5 @@
-// Going through what is left to check in a score: which thing is being
-// checked, going from one to the next, and what can be done about each.
+// Going through the issues of a score: which one is looked at, going from one
+// to the next, and what can be done about each.
 
 import {
   clearUnsure,
@@ -20,36 +20,37 @@ import { goToMeasure, select } from './selection.ts'
 import {
   isInRange,
   isUnsureKind,
-  toCheck,
-  type Check,
-  type CheckKind,
-} from './toCheck.ts'
+  issuesOf,
+  type Issue,
+  type IssueKind,
+} from './issues.ts'
 
-export const NOTHING_LEFT = 'Nothing left to check.'
+export const NO_ISSUES = 'No issues.'
 
-// What is said after which thing is gone to. A finger has the list's button.
-const PASSES: Told = { keys: ' Enter passes it.', touch: '' }
+// What is said after which issue is gone to. A finger has the list's button.
+const PASSES: Told = { keys: ' Enter: fine as written.', touch: '' }
 
 function measureOf({ mode, cursor, selection }: Editor): number | undefined {
   return mode.name === 'notes' ? cursor.measure : selection?.head.measure
 }
 
-// The thing being checked: the one last gone to while the selection is
+// The issue being looked at: the one last gone to while the selection is
 // still in its measures, or else the first one where the selection is.
-export function currentCheck(editor: Editor): Check | undefined {
+export function currentIssue(editor: Editor): Issue | undefined {
   const measure = measureOf(editor)
-  const list = toCheck(editor.score)
+  const list = issuesOf(editor.score)
   if (measure === undefined || list.length === 0) return undefined
   const here = list.filter(
     ({ first, last }) => first <= measure && measure <= last,
   )
-  return here.find(({ key }) => key === editor.checking) ?? here[0]
+  return here.find(({ key }) => key === editor.issue) ?? here[0]
 }
 
-// How many things are left, as the status line says it after one is gone.
+// How many issues are left, as the status line says it after one is gone.
 function leftWords(score: Score): string {
-  const { length } = toCheck(score)
-  return length === 0 ? NOTHING_LEFT : `${length} left to check.`
+  const { length } = issuesOf(score)
+  if (length === 0) return NO_ISSUES
+  return length === 1 ? '1 issue left.' : `${length} issues left.`
 }
 
 // The editor with the first note of a staff's measure selected, or, while
@@ -60,89 +61,80 @@ function goneTo(editor: Editor, at: MeasureRef): Editor {
     : select(editor, { ...at, voice: 0, event: 0 })
 }
 
-// Goes to the first note of a thing to check, and says which of them it is.
-export function goToCheck(editor: Editor, check: Check): Editor {
-  const [at] = check.at
+// Goes to the first note of an issue, and says which of them it is.
+export function goToIssue(editor: Editor, issue: Issue): Editor {
+  const [at] = issue.at
   const there = at ? goneTo(editor, at) : editor
-  const list = toCheck(editor.score)
-  const place = list.findIndex(({ key }) => key === check.key) + 1
+  const list = issuesOf(editor.score)
+  const place = list.findIndex(({ key }) => key === issue.key) + 1
   const passes = editor.mode.name === 'view' ? '' : inWords(PASSES)
-  const notice = `${place} of ${list.length} to check.${passes}`
-  return { ...there, checking: check.key, notice }
+  const notice = `Issue ${place} of ${list.length}.${passes}`
+  return { ...there, issue: issue.key, notice }
 }
 
-// Goes to the next thing to check or the one before, round from the end to
-// the start.
-export function stepCheck(editor: Editor, direction: 1 | -1): Editor {
-  const list = toCheck(editor.score)
-  const current = currentCheck(editor)
+// Goes to the next issue or the one before, round from the end to the start.
+export function stepIssue(editor: Editor, direction: 1 | -1): Editor {
+  const list = issuesOf(editor.score)
+  const current = currentIssue(editor)
   const measure = measureOf(editor) ?? -1
   const next = current
     ? list[(list.indexOf(current) + direction + list.length) % list.length]
     : direction === 1
       ? (list.find(({ first }) => first > measure) ?? list[0])
       : (list.findLast(({ last }) => last < measure) ?? list.at(-1))
-  return next ? goToCheck(editor, next) : refuse(editor, NOTHING_LEFT)
+  return next ? goToIssue(editor, next) : refuse(editor, NO_ISSUES)
 }
 
-// Passes the thing being checked as right as it is, which takes it off the
-// list, and goes to the next. With nothing to check where the selection is,
-// it only goes to the next.
-export function passCheck(editor: Editor): Editor {
-  const check = currentCheck(editor)
-  if (!check) return stepCheck(editor, 1)
-  const passed = isUnsureKind(check.kind)
-    ? clearUnsure(editor.score, check.at)
-    : passAsRight(editor.score, check.passes)
+// Passes the issue being looked at as fine as it is written, which takes it off
+// the list, and goes to the next. With no issue where the selection is, it only
+// goes to the next.
+export function passIssue(editor: Editor): Editor {
+  const issue = currentIssue(editor)
+  if (!issue) return stepIssue(editor, 1)
+  const passed = isUnsureKind(issue.kind)
+    ? clearUnsure(editor.score, issue.at)
+    : passAsRight(editor.score, issue.passes)
   const done = commit(editor, passed, {})
   if (done.score === editor.score) return done
-  const left = toCheck(done.score)
-  const next = left.find(({ first }) => first >= check.first) ?? left[0]
-  const there = next ? goToCheck(done, next) : done
-  return { ...there, notice: `Passed as right. ${leftWords(done.score)}` }
+  const left = issuesOf(done.score)
+  const next = left.find(({ first }) => first >= issue.first) ?? left[0]
+  const there = next ? goToIssue(done, next) : done
+  return { ...there, notice: leftWords(done.score) }
 }
 
-// Takes in a change that puts right the thing being checked, and says how
-// many are left.
+// Takes in a change that puts right an issue, and says how many are left.
 function fixed(editor: Editor, changed: Score): Editor {
   const done = commit(editor, changed, {})
   if (done.score === editor.score || done.notice) return done
   return { ...done, notice: leftWords(done.score) }
 }
 
-function eventsOf(score: Score, check: Check): EventRef[] {
-  return check.at.flatMap((at) =>
+function eventsOf(score: Score, issue: Issue): EventRef[] {
+  return issue.at.flatMap((at) =>
     staffMeasureAt(score, at).voices.flatMap((voice, voiceIndex) =>
       voice.events.map((_, event) => ({ ...at, voice: voiceIndex, event })),
     ),
   )
 }
 
-// The score with the measures of a thing to check an octave up or down.
-function octaveMoved(score: Score, check: Check, by: 1 | -1): Score {
+// The score with the measures of an issue an octave up or down.
+function octaveMoved(score: Score, issue: Issue, by: 1 | -1): Score {
   const interval = { steps: 7 * by, semitones: 12 * by }
-  return transposeEvents(score, eventsOf(score, check), interval)
+  return transposeEvents(score, eventsOf(score, issue), interval)
 }
 
 export type Fix = { label: string; does: (editor: Editor) => Editor }
 
-// The measure a time for a thing to check is set from: its first, or the
+// The measure a time for an issue is set from: its first, or the
 // pickup that leads into it, which is counted in the time of what follows.
 function timeFrom(score: Score, first: number): number {
   return score.measures[first - 1]?.pickup ? first - 1 : first
 }
 
-// What the button says that passes a thing as right.
-function rightLabel(kind: CheckKind): string {
-  if (kind === 'guess') return 'Keep it'
-  if (kind === 'jump') return 'Leave as written'
-  return isUnsureKind(kind) ? 'It is right' : 'Right as written'
-}
-
-// What can be done about a thing to check, each as a button: the changes
-// that put it right, then passing it as right.
-export function fixesFor(check: Check, score: Score): Fix[] {
-  const { kind, first, last, time } = check
+// What can be done about an issue, each as a button: the changes that put it
+// right, then leaving it as it is.
+export function fixesFor(issue: Issue, score: Score): Fix[] {
+  const { kind, first, last, time } = issue
   const one = first === last
   const fixes: Fix[] = []
   if (time) {
@@ -158,7 +150,7 @@ export function fixesFor(check: Check, score: Score): Fix[] {
   if (kind === 'short') {
     fixes.push({
       label: 'Fill with rests',
-      does: (editor) => fixed(editor, fillWithRests(editor.score, check.at)),
+      does: (editor) => fixed(editor, fillWithRests(editor.score, issue.at)),
     })
   }
   if (kind === 'short' && one) {
@@ -177,18 +169,19 @@ export function fixesFor(check: Check, score: Score): Fix[] {
   const by = kind === 'low' ? 1 : -1
   const isMoved =
     (kind === 'low' || kind === 'high') &&
-    isInRange(octaveMoved(score, check, by), check.at)
+    isInRange(octaveMoved(score, issue, by), issue.at)
   if (isMoved) {
     fixes.push({
       label: kind === 'low' ? 'Up an octave' : 'Down an octave',
-      does: (editor) => fixed(editor, octaveMoved(editor.score, check, by)),
+      does: (editor) => fixed(editor, octaveMoved(editor.score, issue, by)),
     })
   }
-  return [...fixes, { label: rightLabel(kind), does: passCheck }]
+  const label = kind === 'guess' ? 'Keep it' : 'Fine as written'
+  return [...fixes, { label, does: passIssue }]
 }
 
 // The word a mark on the page carries, so that no two kinds look alike.
-export const TAGS: Record<CheckKind, string> = {
+export const TAGS: Record<IssueKind, string> = {
   short: 'short',
   long: 'long',
   page: 'unsure',
@@ -202,6 +195,6 @@ export const TAGS: Record<CheckKind, string> = {
 }
 
 // How a tag looks: one way for what is wrong, another for what is unsure.
-export function tagClass(kind: CheckKind): string {
-  return isUnsureKind(kind) ? 'check-tag doubted' : 'check-tag'
+export function tagClass(kind: IssueKind): string {
+  return isUnsureKind(kind) ? 'issue-tag doubted' : 'issue-tag'
 }

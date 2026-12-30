@@ -21,10 +21,10 @@
     gap: var(--space-4);
   }
 
-  /* The row is full, so the way in to what is left to check stands in the
-     place of Fingering for as long as there is something to check, and what
-     comes after it stays where it is. */
-  .bar.top:has(> .to-check) > .fingering {
+  /* The row is full, so the way to the issues stands in the place of
+     Fingering for as long as there are any, and what comes after it stays
+     where it is. */
+  .bar.top:has(> .issue-count) > .fingering {
     display: none;
   }
 
@@ -32,7 +32,7 @@
     order: 1;
   }
 
-  .bar.top > .to-check {
+  .bar.top > .issue-count {
     order: 0;
   }
 
@@ -97,8 +97,8 @@
     line-clamp: 2;
   }
 
-  /* What is to check where the selection is has a row of its own too. */
-  .status :is(.notice, .checking) {
+  /* The issue where the selection is has a row of its own too. */
+  .status :is(.notice, .issue) {
     flex-basis: 100%;
     max-width: none;
     order: 1;
@@ -106,7 +106,7 @@
   }
 
   /* The open list says it already. */
-  .editor:has(.check-list) .status .checking {
+  .editor:has(.issues) .status .issue {
     display: none;
   }
 

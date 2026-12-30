@@ -8,7 +8,7 @@ import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { minuetPages, minuetScore } from './editorPage.ts'
-import { FOUR_TO_CHECK } from './fourToCheck.ts'
+import { FOUR_ISSUES } from './fourIssues.ts'
 import { drawnAtWidth } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 import {
@@ -1085,32 +1085,32 @@ test('Help, the menus, and the button a notice offers are named and large enough
   assert.deepEqual(errors, [])
 })
 
-test('on a phone a score with four things to check is walked down to none by taps', async () => {
+test('on a phone a score with four issues is walked down to none by taps', async () => {
   const { page, errors } = await openApp()
-  await page.locator('input[type=file]').setInputFiles(FOUR_TO_CHECK)
+  await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
   await page.locator('.systems svg').first().waitFor()
-  const wayIn = page.locator('.cells .to-check')
-  assert.equal(await wayIn.textContent(), '4 to check')
+  const wayIn = page.locator('.cells .issue-count')
+  assert.equal(await wayIn.textContent(), '4 issues')
   assert.deepEqual(await troubles(page), [])
   await wayIn.tap()
-  const list = page.getByLabel('To check')
-  const lines = list.locator('.check-line')
+  const list = page.getByLabel('Issues', { exact: true })
+  const lines = list.locator('.issue-line')
   assert.equal(await lines.count(), 4)
 
   // A tap on a mark on the page goes to it, and its line has the buttons.
-  await page.locator('.overlay .check-mark', { hasText: 'short' }).tap()
+  await page.locator('.overlay .issue-mark', { hasText: 'short' }).tap()
   await press(page, 'Change')
   await list.getByRole('button', { name: 'Fill with rests' }).tap()
   assert.equal(await lines.count(), 3)
   await lines.first().tap()
-  await list.getByRole('button', { name: 'Right as written' }).tap()
-  await list.getByRole('button', { name: 'Right as written' }).tap()
+  await list.getByRole('button', { name: 'Fine as written' }).tap()
+  await list.getByRole('button', { name: 'Fine as written' }).tap()
   assert.equal(await lines.count(), 1)
-  await list.getByRole('button', { name: 'Leave as written' }).tap()
-  await list.getByText('Nothing left to check.').waitFor()
+  await list.getByRole('button', { name: 'Fine as written' }).tap()
+  await list.getByText('No issues.').waitFor()
   await press(page, 'Done')
   assert.equal(await wayIn.count(), 0)
-  assert.equal(await page.locator('.overlay .check-tag').count(), 0)
+  assert.equal(await page.locator('.overlay .issue-tag').count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -1123,11 +1123,32 @@ async function openMinuet(page: Page): Promise<void> {
   await page.locator('.source-page img').waitFor()
 }
 
-// Opens it with the list of what is to check in it.
+// Opens it with the list of its issues.
 async function checkMinuet(page: Page): Promise<Locator> {
   await openMinuet(page)
-  await page.locator('.cells .to-check').tap()
-  return page.getByLabel('To check', { exact: true })
+  await page.locator('.cells .issue-count').tap()
+  return page.getByLabel('Issues', { exact: true })
+}
+
+for (const [width, height, hasRoom] of [
+  [390, 844, false],
+  [820, 1180, true],
+] as const) {
+  test(`“Issues” in “This score” says how many there are and opens the list, ${hasRoom ? 'with the original page beside it' : 'over the score alone'}, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openMinuet(page)
+    const count = await page.locator('.cells .issue-count').textContent()
+    const pages = page.getByLabel('Original pages')
+    await press(page, 'This score', 'Original pages')
+    await pages.waitFor({ state: 'detached' })
+    await press(page, 'This score', `Issues ${Number.parseInt(count ?? '')}`)
+    await page.getByLabel('Issues', { exact: true }).waitFor()
+    assert.equal(await page.locator('#this-score').isVisible(), false)
+    assert.equal(await page.locator('.sheet').isVisible(), true)
+    assert.equal(await pages.count(), hasRoom ? 1 : 0)
+    await assertUsable(page, 'The list of issues')
+    assert.deepEqual(errors, [])
+  })
 }
 
 // Whether a finger in the middle of a thing would touch it.
@@ -1150,8 +1171,8 @@ for (const [width, height, music] of [
   test(`while a score read from a page is checked, its music is at least ${music} pixels wide with a whole line in sight, and the line being checked and its measure in the score and on the page are in reach, on a screen ${width} by ${height}`, async () => {
     const { page, errors } = await openApp(width, height)
     const list = await checkMinuet(page)
-    const line = list.locator('.check-line', { hasText: 'Measure 13:' })
-    const inScore = page.locator('.overlay .check-tag.current')
+    const line = list.locator('.issue-line', { hasText: 'Measure 13:' })
+    const inScore = page.locator('.overlay .issue-tag.current')
     const onPage = page.locator('.source-page .current')
     const original = list.getByRole('button', { name: 'Original' })
     await line.tap()
@@ -1185,11 +1206,11 @@ test('the measure on the page and the line being checked stay in reach when the 
   await openMinuet(page)
   // Measure 28 is low on the page, and in the last line of the list.
   await page.locator('.source-page > div').nth(28).tap()
-  await page.locator('.cells .to-check').tap()
+  await page.locator('.cells .issue-count').tap()
   await change(page, 'Piano keys')
   await drawnAtWidth(page)
   assert.equal(await isInReach(page.locator('.source-page .current')), true)
-  const line = page.locator('.check-list [aria-current] .check-line')
+  const line = page.locator('.issues [aria-current] .issue-line')
   assert.equal(await isInReach(line), true)
   assert.deepEqual(errors, [])
 })
@@ -1200,7 +1221,7 @@ test('on a phone “Original” puts the page in the score’s place and the sco
   const original = list.getByRole('button', { name: 'Original' })
   const score = page.locator('.sheet')
   const pages = page.getByLabel('Original pages')
-  await list.locator('.check-line', { hasText: 'Measure 13:' }).tap()
+  await list.locator('.issue-line', { hasText: 'Measure 13:' }).tap()
   assert.deepEqual(
     [await score.isVisible(), await pages.isVisible()],
     [true, false],
@@ -1238,7 +1259,7 @@ test('on a phone “Original” puts the page in the score’s place and the sco
     [await score.isVisible(), await pages.isVisible()],
     [true, true],
   )
-  await page.locator('.cells .to-check').tap()
+  await page.locator('.cells .issue-count').tap()
   assert.deepEqual(
     [await score.isVisible(), await pages.isVisible()],
     [true, false],

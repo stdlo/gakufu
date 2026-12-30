@@ -3,7 +3,7 @@
 import { DYNAMICS, eventAt, setDynamic, setPickup } from '@gakufu/core'
 import { addMeasure, removeMeasures, transpose } from './changes.ts'
 import { changeRecorderSize, showRecorderSystem } from './partChanges.ts'
-import { passCheck, stepCheck } from './checking.ts'
+import { passIssue, stepIssue } from './issueActions.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import {
   apply,
@@ -338,43 +338,44 @@ export const SCORE_COMMANDS: Command[] = [
     act: (shell) => shell.print(),
   },
   {
-    id: 'toCheck',
-    touch: 'bar',
+    id: 'issues',
+    touch: 'score',
     in: 'any',
     kind: 'files',
-    button: 'top',
-    title: 'To check',
-    words: 'show hide list problems errors mistakes that may be wrong',
+    button: 'score',
+    title: 'Issues',
+    words:
+      'check debug show hide list problems errors mistakes that may be wrong',
     key: '!',
-    act: (shell) => shell.toggleChecks(),
+    act: (shell) => shell.toggleIssues(),
   },
   {
     in: 'any',
     kind: 'files',
-    via: 'toCheck',
-    title: 'Next to check',
+    via: 'issues',
+    title: 'Next issue',
     words: 'problem error',
     key: 'F8',
-    edit: (editor) => stepCheck(editor, 1),
+    edit: (editor) => stepIssue(editor, 1),
     act: (shell) => shell.showSource(),
   },
   {
     in: 'any',
     kind: 'files',
-    via: 'toCheck',
-    title: 'Previous to check',
+    via: 'issues',
+    title: 'Previous issue',
     words: 'problem error',
     key: 'Shift+F8',
-    edit: (editor) => stepCheck(editor, -1),
+    edit: (editor) => stepIssue(editor, -1),
     act: (shell) => shell.showSource(),
   },
   {
     kind: 'files',
-    via: 'toCheck',
-    title: 'This one is right',
-    words: 'pass it and go to the next to check',
+    via: 'issues',
+    title: 'Fine as written',
+    words: 'right pass this issue and go to the next',
     key: 'Enter',
-    edit: passCheck,
+    edit: passIssue,
   },
   {
     in: 'any',

@@ -9,6 +9,7 @@ import {
 import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
 import { commandById, isOffered, whereOf } from './lookup.ts'
+import { IssuesLine } from './Issues.tsx'
 import { Offer } from './Offer.tsx'
 import { OpenKeptMark } from './OpenKeptMark.tsx'
 import { Opener, Popover } from './Popover.tsx'
@@ -51,6 +52,7 @@ function hasOwnControl({ id, oneOf }: Command): boolean {
   return (
     oneOf !== undefined ||
     id === 'importSound' ||
+    id === 'issues' ||
     id === 'startingTempo' ||
     id === 'piano' ||
     id === 'options' ||
@@ -98,7 +100,7 @@ function Speed() {
 }
 
 // Everything about the open score and nothing about the app: which score
-// it is, sharing, saving, exporting, and duplicating it, how it is played, its
+// it is, its issues, sharing, saving, exporting, and duplicating it, how it is played, its
 // title and composer, and for the part the selection is in its instrument,
 // what is shown under its staves, and the sound it is played in. The kinds of
 // file and the sounds are folded, and what only some scores have, a
@@ -116,6 +118,8 @@ export function ThisScore(props: {
   isLinked: boolean
   // Whether the piano keys are shown under it.
   piano: boolean
+  // Whether the list of issues is shown.
+  issues: boolean
 }) {
   const { run } = props
   const score = useEditor((editor) => editor.score)
@@ -185,6 +189,7 @@ export function ThisScore(props: {
         {` · ${measures} ${measures === 1 ? 'measure' : 'measures'}`}
         <OpenKeptMark id={score.id} />
       </p>
+      <IssuesLine run={closing} pressed={props.issues} />
       {tools([
         ...UNCHANGING_ACTIONS.filter(({ format }) => !format),
         ...(props.isLinked ? [] : [DUPLICATE]),

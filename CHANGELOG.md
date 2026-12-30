@@ -167,12 +167,12 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A title or a composer’s name longer than 1,000 characters is refused where it is typed, and cut by an import, which says so: a score with one saved a copy and shared a link that could not be opened.
 - In Firefox, “Cancel” ends the fetch of the file that was arriving for reading a PDF, which went on to its end, up to 53 MB.
 - A score opened with its pages is kept in a Safari private window too, and a file the browser can't store says why, where it said "null".
-- Everything that may be wrong in a score is in one list, "To check", opened by a button that says how many are left: each line says what is wrong and where, goes to its measure, offers what can be done about it, and can be passed as right, with Undo.
-- Each mark on the page for something to check is a tag with a word for its kind, which says the whole of it when pointed at; a measure that does not add up no longer has a bar in the colour of a problem, on the screen or in print.
+- Everything that may be wrong in a score is in one list, "Issues", opened from “This score” or by a button that says how many are left: each line says what is wrong and where, goes to its measure, offers what can be done about it, and can be passed as right, with Undo.
+- Each mark on the page for an issue is a tag with a word for its kind, which says the whole of it when pointed at; a measure that does not add up no longer has a bar in the colour of a problem, on the screen or in print.
 - Verses past the 20th and syllables over 1,000 letters are left out of an import, which says so, where the copy saved of such a score could not be opened.
-- What an import left out or changed is kept with the score, and is read again under the list of what to check.
-- Notes a recorder or a guitar cannot play, and a jump that cannot be followed, are listed to check with the rest.
-- `F8` and `Shift+F8` are "Next to check" and "Previous to check", `Enter` passes the one the selection is in as right, and `!` shows or hides the list.
+- What an import left out or changed is kept with the score, and is read again under the list of issues.
+- Notes a recorder or a guitar cannot play, and a jump that cannot be followed, are listed with the rest.
+- `F8` and `Shift+F8` are "Next issue" and "Previous issue", `Enter` passes the one the selection is in as fine as it is written, and `!` shows or hides the list.
 - A measure read from a PDF that the engine was unsure of is no longer unsure once its notes are changed, and passing it as right is a step for Undo.
 - A clef that changes inside a measure comes in from MusicXML and MuseScore files where it stands, and goes out in MusicXML. The import's report no longer lists it as dropped.
 - A Gakufu file keeps a clef that changes inside a measure. Files are saved in version 2 of the format: one saved before opens as it did, and an older Gakufu says of a newer file that it is from a newer Gakufu.
@@ -238,7 +238,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Help opens at what is on the screen: the popover, the panel, or the mode, or the library. The “?” beside headings and controls is gone.
 - Buttons have one size, the smaller of the two there were, and Options has one choice less. Under a finger they are as large as before.
 - Scores kept on all your devices: “Place”, in Options, takes the address of a place, a small server of your own or someone else’s. There is no account. A passkey or 24 words bring the scores back to another device or a cleared browser, and the place cannot read them. A change made on one device shows on the others within a minute, in a score that is open too. Lists stay on the device they were made on.
-- A score’s original pages open with it only while it has something to check, and stay hidden once you have hidden them.
+- A score’s original pages open with it only while it has issues, and stay hidden once you have hidden them.
 - Lists take no room in the library until there is one: “New list” is a button under the scores, and beside Lists once there is one.
 - The app’s icon is the round label turned round, cream on deep red, with 楽譜 on it over staff lines, on a phone’s Home Screen and a desktop, and with 楽 alone in a browser’s tab.
 - On an iPhone or iPad, “Open a file” lets every file be chosen, a .gakufu among them, and a saved copy keeps its .gakufu ending.
@@ -259,7 +259,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - The Label look is drawn anew: the words on its buttons are small capitals, what is pressed or chosen is solid in the colour, a heavy rule closes the desk off from the bars, each score in the library is a sleeve with its spine showing and its title in the serif, and the round label has the hole for a spindle.
 - Riso has a simpler print, a switch under the looks in Options: both inks in register, with no screen of dots, no discs at the foot of the library, and one disc for a round label.
 - “Bring in” in the library has the three ways to bring a score in, a file, a PDF, and a tab, and the top of the library is one row, or two on a phone, where nothing moves when the name is turned to kanji.
-- “This score” is a third as long: the kinds of file to export and the sounds are each folded in a line, a recorder’s choices and the original pages are there only for a score that has them, and what is done with the list of things to check is in that list.
+- “This score” is a third as long: the kinds of file to export and the sounds are each folded in a line, a recorder’s choices and the original pages are there only for a score that has them, and what is done with the list of issues is in that list.
 - The fingering panel starts with how to play what is selected, and has the chord look-up, its transposing, and the instruments shown folded at its foot.
 - The app says less: a label is a word or two, the status line a state and its keys, a refusal its reason in a few words, and a panel one fact; the explanations are in Help, whose search finds them too.
 - With a finger, what is said names the button to press and not a key: “Paste” after a copy, “Pause” while playing, “Next problem” after an import.
