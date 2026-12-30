@@ -6,6 +6,7 @@ import {
   durationTicks,
   eventAt,
   eventStarts,
+  isRest,
   measureNumbers,
   setDuration,
   setDurations,
@@ -35,9 +36,7 @@ function withDurations(
   refs: EventRef[],
   duration: Duration,
 ): Editor {
-  const hasNotes = refs.some(
-    (ref) => eventAt(editor.score, ref).notes.length > 0,
-  )
+  const hasNotes = refs.some((ref) => !isRest(eventAt(editor.score, ref)))
   if (!hasNotes) {
     return {
       ...refuse(editor, 'Only rests here: nothing to change.'),
@@ -75,8 +74,8 @@ function wouldTakeNote(
     const isAfter = (event: number) =>
       measure > ref.measure || event > ref.event
     const takesNote = events.some(
-      ({ notes }, event) =>
-        isAfter(event) && notes.length > 0 && (starts[event] ?? 0) < end,
+      (event, index) =>
+        isAfter(index) && !isRest(event) && (starts[index] ?? 0) < end,
     )
     if (takesNote) return true
     end -= barTicks(score, at)

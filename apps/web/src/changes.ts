@@ -10,6 +10,7 @@ import {
   fingersOf,
   insertMeasures,
   intervalForSemitones,
+  isRest,
   measureMetaAt,
   nextEvent,
   partAt,
@@ -54,7 +55,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { stackedOn } from './entry.ts'
-import { FINGERS_OF } from './fingers.ts'
+import { FINGERS_OF, noFinger } from './fingers.ts'
 import { removeRests } from './restChanges.ts'
 import {
   octavePicked,
@@ -92,7 +93,7 @@ function editEvents(
 }
 
 // Each of these events once, in the order they are first named.
-function distinct(refs: EventRef[]): EventRef[] {
+export function distinct(refs: EventRef[]): EventRef[] {
   const seen = new Set<string>()
   return refs.filter((ref) => {
     const key = EVENT_PLACE.map((field) => ref[field]).join(':')
@@ -123,7 +124,11 @@ function repitchSelected(
   const [first] = refs
   if (!first) return editor
   if (refs.every((ref) => eventAt(score, ref).notes.length === 0)) {
-    return refuse(editor, 'A rest has no pitch to change.')
+    const isSlash = refs.some((ref) => eventAt(score, ref).slash)
+    return refuse(
+      editor,
+      `A ${isSlash ? 'slash' : 'rest'} has no pitch to change.`,
+    )
   }
   const moved = edit(score, refs)
   const notes = refs.flatMap((ref) => eventAt(moved, ref).notes)
@@ -262,8 +267,9 @@ export function finger(editor: Editor, answer: string): Editor {
   const head = tiedChain(editor.score, selectedHead)[0] ?? selectedHead
   const { instrument } = partAt(editor.score, head.part)
   if (instrument === 'recorder') return refuse(editor, FINGERS_OF.recorder)
-  const { notes } = eventAt(editor.score, head)
-  if (notes.length === 0) return refuse(editor, 'A rest has no finger.')
+  const event = eventAt(editor.score, head)
+  const { notes } = event
+  if (notes.length === 0) return refuse(editor, noFinger(event))
   const typed = answer
     .toLowerCase()
     .split(/[\s,]+/)
@@ -297,8 +303,7 @@ function isAlone(refs: EventRef[]): boolean {
 // one note there, and none that leaves them.
 export function slur(editor: Editor): Editor {
   const voices = selectedByVoice(editor)
-  const hasNotes = (ref: EventRef) =>
-    eventAt(editor.score, ref).notes.length > 0
+  const isPlayed = (ref: EventRef) => !isRest(eventAt(editor.score, ref))
   if (editor.mode.name === 'measures' && voices.every(isAlone)) {
     return refuse(editor, 'A slur here needs two notes in one voice.')
   }
@@ -309,16 +314,16 @@ export function slur(editor: Editor): Editor {
     if (over) {
       return commit(editor, toggleSlur(editor.score, over.from, over.to), {})
     }
-    if (!hasNotes(first)) return refuse(editor, 'A rest has no slur.')
+    if (!isPlayed(first)) return refuse(editor, 'A rest has no slur.')
     const next = nextEvent(editor.score, first)
-    return next && hasNotes(next)
+    return next && isPlayed(next)
       ? commit(editor, toggleSlur(editor.score, first, next), {})
       : refuse(editor, 'A slur needs a note after this one.')
   }
   // A slur starts and ends on a note, whatever rests are selected round it.
   const score = voices.reduce((slurred, refs) => {
-    const from = refs.find(hasNotes)
-    const to = refs.findLast(hasNotes)
+    const from = refs.find(isPlayed)
+    const to = refs.findLast(isPlayed)
     return from && to && from !== to ? toggleSlur(slurred, from, to) : slurred
   }, editor.score)
   return score === editor.score
@@ -335,10 +340,8 @@ export function swell(editor: Editor, hairpin: Hairpin): Editor {
   if (!own) return editor
   const toggled = toggleHairpin(score, own.from, own.to, hairpin, others)
   const isPutOn = eventAt(toggled, own.from).hairpinStart === hairpin
-  const hasNotes = selected(editor).some(
-    (ref) => eventAt(score, ref).notes.length > 0,
-  )
-  return isPutOn && !hasNotes
+  const isPlayed = selected(editor).some((ref) => !isRest(eventAt(score, ref)))
+  return isPutOn && !isPlayed
     ? refuse(editor, 'A hairpin needs a note to go with.')
     : commit(editor, toggled, {})
 }
@@ -395,8 +398,7 @@ export function remove(editor: Editor): Editor {
   }
   const refs = selected(editor)
   const areRests =
-    refs.length > 0 &&
-    refs.every((ref) => eventAt(editor.score, ref).notes.length === 0)
+    refs.length > 0 && refs.every((ref) => isRest(eventAt(editor.score, ref)))
   if (areRests) return removeRests(editor, refs)
   if (landed) return refuse(editor, landed === 'rest' ? REST_GONE : NOTE_GONE)
   return editSelected(editor, deleteEvents)

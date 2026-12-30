@@ -53,6 +53,7 @@ import { isStacking } from './modes.ts'
 import { soundingAt } from './octaveLineChanges.ts'
 
 const NOT_ONE_PITCH = 'A tie joins two notes of the same pitch.'
+const SLASHES_TIED = 'Only a slash in a rhythm is tied, to a slash after it.'
 
 // A pitch in the middle of each clef's staff, to place the first typed
 // note near.
@@ -439,6 +440,7 @@ export function tie(editor: Editor): Editor {
   const toggled = toggleTie(score, head)
   const changed = toggled === score ? removeTies(score, head) : toggled
   if (changed !== score) return commit(editor, changed, {})
+  if (eventAt(score, head).slash) return refuse(editor, SLASHES_TIED)
   if (mode.name === 'notes') return tieOn(editor, head)
   return refuse(
     editor,
@@ -459,7 +461,9 @@ function tieOn(editor: Editor, ref: EventRef): Editor {
   const tied = toggleTie(editor.score, head)
   if (tied !== editor.score) return commit(editor, tied, {})
   const source = eventAt(editor.score, head)
-  if (source.notes.length === 0) return refuse(editor, NOT_ONE_PITCH)
+  if (source.notes.length === 0) {
+    return refuse(editor, source.slash ? SLASHES_TIED : NOT_ONE_PITCH)
+  }
   const start = cursorAt(editor.score, head)
   const after = { ...start, tick: start.tick + durationTicks(source.duration) }
   const notes = source.notes.map(({ step, alter, octave }) => ({

@@ -6,6 +6,7 @@ import {
   eventAt,
   eventAtCursor,
   eventStarts,
+  isRest,
   nextEvent,
   previousEvent,
   staffMeasureAt,
@@ -73,7 +74,7 @@ export function move(
   // Words and chord symbols go on notes, so the moves between them skip rests.
   const isStop = (ref: EventRef) =>
     TEXT_BOXES.includes(mode.name)
-      ? eventAt(score, ref).notes.length > 0
+      ? !isRest(eventAt(score, ref))
       : isPrinted(score, ref)
   let head = step(score, selection.head)
   while (head && !isStop(head)) head = step(score, head)
@@ -209,16 +210,21 @@ export function selectTowards(editor: Editor, ref: EventRef): Editor {
   )
 }
 
-// How many notes and rests there are, in words: '4 notes and 1 rest'. A
-// chord is one of the notes.
+// How many notes, slashes, and rests there are, in words: '4 notes and 1
+// rest'. A chord is one of the notes.
 export function countInWords(events: Event[]): string {
-  const notes = events.filter((event) => event.notes.length > 0).length
-  const counted = (count: number, one: string) =>
-    count > 0 ? [`${count} ${one}${count === 1 ? '' : 's'}`] : []
-  return [
-    ...counted(notes, 'note'),
-    ...counted(events.length - notes, 'rest'),
-  ].join(' and ')
+  const rests = events.filter(isRest).length
+  const slashes = events.filter(({ slash }) => slash).length
+  const notes = events.length - rests - slashes
+  return new Intl.ListFormat('en').format([
+    ...counted(notes, 'note', 'notes'),
+    ...counted(slashes, 'slash', 'slashes'),
+    ...counted(rests, 'rest', 'rests'),
+  ])
+}
+
+function counted(count: number, one: string, several: string): string[] {
+  return count > 0 ? [`${count} ${count === 1 ? one : several}`] : []
 }
 
 // Selects on to the note a finger rested on, and says how much that took,

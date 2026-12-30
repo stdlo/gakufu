@@ -35,6 +35,7 @@ import {
 } from './ornamentChanges.ts'
 import { GUITAR_COMMANDS } from './guitarCommands.ts'
 import { halve, holdThrough, oneVoice } from './restChanges.ts'
+import { rhythmSlashes, slashes } from './slashChanges.ts'
 import { rehearsal, rehearsalAt, words, wordsAt } from './wordChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import { BOTH_STAVES, selectBothStaves } from './selection.ts'
@@ -400,6 +401,24 @@ export const NOTE_COMMANDS: Command[] = [
     answered: (editor) => tremoloTyped(editor, 'tremoloToNext'),
     unanswered: 'Remove the tremolo between the notes',
     edit: tremoloBetween,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    in: OVER_SELECTION,
+    title: 'Slashes on the beat',
+    words: 'strum comp chords make up rhythm lead sheet',
+    said: 'slashes',
+    edit: slashes,
+  },
+  {
+    kind: 'marks',
+    button: 'marks',
+    in: OVER_SELECTION,
+    title: 'Slashes in this rhythm',
+    words: 'rhythmic slash strum comp chords stems hits',
+    said: 'rhythm slashes',
+    edit: rhythmSlashes,
   },
   {
     kind: 'marks',

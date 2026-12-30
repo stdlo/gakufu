@@ -6602,3 +6602,91 @@ test('parentheses, a larger head, and a circle are typed for the picked note of 
   )
   assert.equal(readLine('bring out', rest).says, 'Only a note is brought out.')
 })
+
+// The events of a measure's first voice: a slash on a beat as '/ quarter',
+// one in a rhythm as 'x quarter', and else the notes and the length.
+function slashesIn({ score }: Editor, measure = 0): string[] {
+  return voiceAt(score, eventOf(measure, 0)).events.map(
+    ({ slash, notes, duration }) => {
+      const heads = notes.map(({ step }) => step).join('') || 'r'
+      const kind = slash === 'beat' ? '/' : 'x'
+      return `${slash ? kind : heads} ${duration.base}`
+    },
+  )
+}
+
+test('slashes on the beat are typed for the selected notes and taken off the same way, each as one step for Undo', () => {
+  const written = fourQuarters()
+  const two = selectOn(select(written, eventOf(0, 0)))
+  const slashed = typedLine(two, 'slashes')
+  assert.deepEqual(slashesIn(slashed), [
+    '/ quarter',
+    '/ quarter',
+    'E quarter',
+    'F quarter',
+  ])
+  assert.deepEqual(undo(slashed).score, written.score)
+  const rested = typedLine(slashed, 'slashes')
+  assert.deepEqual(slashesIn(rested), [
+    'r quarter',
+    'r quarter',
+    'E quarter',
+    'F quarter',
+  ])
+  assert.deepEqual(undo(rested).score, slashed.score)
+})
+
+test('a long note made slashes on the beat stays selected to its last beat, and part of a beat is refused', () => {
+  const score = setDuration(fourQuarters().score, eventOf(0, 0), {
+    base: 'half',
+    dots: 0,
+  })
+  const start = select({ ...fourQuarters(), score }, eventOf(0, 0))
+  const slashed = typedLine(start, 'slashes')
+  assert.deepEqual(slashed.selection, {
+    anchor: eventOf(0, 0),
+    head: eventOf(0, 1),
+  })
+  const short = keyed(select(fourQuarters(), eventOf(0, 0)), '4')
+  assert.deepEqual(readLine('slashes', short), {
+    says: 'Slashes go on whole beats: select all of each.',
+  })
+})
+
+test('a measure’s notes become slashes in their rhythm, the same measure slashes on the beat, and each goes when typed again', () => {
+  const measure = keyed(select(fourQuarters(), eventOf(0, 0)), 'm')
+  const inRhythm = typedLine(measure, 'rhythm slashes')
+  const x = ['x quarter', 'x quarter', 'x quarter', 'x quarter']
+  assert.deepEqual(slashesIn(inRhythm), x)
+  assert.deepEqual(slashesIn(typedLine(inRhythm, 'slashes')), [
+    '/ quarter',
+    '/ quarter',
+    '/ quarter',
+    '/ quarter',
+  ])
+  const rests = ['r quarter', 'r quarter', 'r quarter', 'r quarter']
+  const rested = typedLine(inRhythm, 'rhythm slashes')
+  assert.deepEqual(slashesIn(rested), rests)
+  const pasted = paste(keyed(copy(inRhythm), 'l'))
+  assert.deepEqual(slashesIn(pasted, 1), x)
+})
+
+test('a slash is counted as one, is no note to move or to finger, and is taken by Delete and by a letter typed over it', () => {
+  const two = selectOn(select(fourQuarters(), eventOf(0, 0)))
+  const slashed = typedLine(two, 'rhythm slashes')
+  assert.equal(
+    selectingInWords(selectOn(slashed), 'keys')?.count,
+    '1 note and 2 slashes',
+  )
+  assert.equal(pitchSteps(slashed, 1).notice, 'A slash has no pitch to change.')
+  const one = select(slashed, eventOf(0, 0))
+  assert.equal(readLine('finger 1', one).says, 'A slash has no finger.')
+  assert.equal(slashesIn(keyed(one, 'Delete'))[0], 'r quarter')
+  const typedOver = type(toggleNotes(one), 'G')
+  assert.deepEqual(slashesIn(typedOver), [
+    'G quarter',
+    'x quarter',
+    'E quarter',
+    'F quarter',
+  ])
+})

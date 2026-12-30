@@ -15,6 +15,7 @@ import {
   staffMeasureAt,
   tiedChain,
   voicesIn,
+  type Event,
   type EventRef,
   type Finger,
   type Hand,
@@ -127,6 +128,11 @@ function nextSounding(score: Score, from: EventRef): EventRef | undefined {
   return ref
 }
 
+// Why an event with no note takes no finger.
+export function noFinger({ slash }: Event): string {
+  return `A ${slash ? 'slash' : 'rest'} has no finger.`
+}
+
 // Changes the fingers at the place the next key is for, and goes on: to
 // the chord's next note, or past its last to the next note that sounds.
 // After the last note of the staff the selection stays, with no place for
@@ -139,8 +145,9 @@ function finger(
   if (!selection) return editor
   const place = fingerPlace(editor)
   if (!place) return refuse(editor, LAST_IS_DONE)
-  const count = eventAt(editor.score, place.at).notes.length
-  if (count === 0) return refuse(editor, 'A rest has no finger.')
+  const event = eventAt(editor.score, place.at)
+  const count = event.notes.length
+  if (count === 0) return refuse(editor, noFinger(event))
   const fingered: Editor = {
     ...commit(editor, change(editor.score, place), {}),
     mode: { name: 'fingers', otherSide: false },

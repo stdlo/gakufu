@@ -1,6 +1,6 @@
 // Going from one mode to another, and what a mode keeps while it is on.
 
-import { cursorAt, eventAt, type EventRef } from '@gakufu/core'
+import { cursorAt, eventAt, isRest, type EventRef } from '@gakufu/core'
 import {
   NORMAL,
   READING,
@@ -64,7 +64,7 @@ export function withLengthOf(
   ref: EventRef | undefined,
 ): Editor {
   const there = ref && eventAt(editor.score, ref)
-  if (!there || there.notes.length === 0) return editor
+  if (!there || isRest(there)) return editor
   const { base, dots } = there.duration
   return { ...editor, duration: { base, dots } }
 }

@@ -2,7 +2,7 @@
 // that every move grows the selection, or reached by Shift with an arrow, a
 // Shift-click, or a drag, which the next plain move ends.
 
-import { eventAt } from '@gakufu/core'
+import { eventAt, isRest } from '@gakufu/core'
 import {
   holdsSelecting,
   NORMAL,
@@ -118,7 +118,7 @@ export function selectingInWords(
     }
   }
   const events = selected(editor).map((ref) => eventAt(editor.score, ref))
-  const hasNotes = events.some(({ notes }) => notes.length > 0)
+  const hasNotes = events.some((event) => !isRest(event))
   return {
     count: countInWords(events),
     does: does(hasNotes || name !== 'normal' ? CHANGES[name] : 'Copy, Delete'),

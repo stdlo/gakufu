@@ -6,6 +6,7 @@ import {
   HIGHEST_OCTAVE,
   intervalForSemitones,
   isEmpty,
+  isRest,
   linesOfScore,
   LOWEST_OCTAVE,
   measureMetaAt,
@@ -102,7 +103,7 @@ export function leftOut(score: Score, choice: Choice): string[] {
     score.parts.length > 1 ? 'other parts' : isInUse(other) && HANDS[other],
     voice !== undefined &&
       eventsIn(score, { ...line, voice: 1 - voice }).some(
-        (event) => event.notes.length > 0,
+        (event) => !isRest(event),
       ) &&
       VOICES[1 - voice],
     playsOneNote(instrument) && hasChords(score, line) && 'chord notes',

@@ -11,6 +11,7 @@ import {
   eventAtCursor,
   eventsBetween,
   eventStarts,
+  isRest,
   nextEvent,
   partAt,
   pastWritableOctaves,
@@ -168,7 +169,7 @@ function hasNotes(score: Score): boolean {
     part.staves.some((staff) =>
       staff.measures.some((measure) =>
         measure.voices.some((voice) =>
-          voice.events.some((event) => event.notes.length > 0),
+          voice.events.some((event) => !isRest(event)),
         ),
       ),
     ),

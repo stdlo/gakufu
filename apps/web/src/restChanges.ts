@@ -58,7 +58,7 @@ const MARK_WORDS: Record<MarkName, [string, string]> = {
 
 // What an edit took away besides what it was asked to, in a sentence, or
 // nothing when it took nothing.
-function removedNotice(removed: MarksRemoved): string | undefined {
+export function removedNotice(removed: MarksRemoved): string | undefined {
   const counted = MARK_NAMES.flatMap((name) => {
     const count = removed[name]
     if (count === undefined) return []
@@ -71,7 +71,10 @@ function removedNotice(removed: MarksRemoved): string | undefined {
 }
 
 // The editor after an edit, saying what there is to say of it.
-function saying(editor: Editor, ...notices: (string | undefined)[]): Editor {
+export function saying(
+  editor: Editor,
+  ...notices: (string | undefined)[]
+): Editor {
   const said = notices.filter((notice) => notice !== undefined)
   return said.length > 0 ? { ...editor, notice: said.join(' ') } : editor
 }

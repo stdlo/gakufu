@@ -154,6 +154,8 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A piano’s note in parentheses is held down, not struck. A larger head brings its note out: a step of dynamic louder.',
     'Typed “parentheses”, “bring out”, and “circle”, which rings a piano’s finger number: for the note picked with ; or all.',
     'Typed “staccatissimo”, “breath”, or “caesura”: drawn, and not played, as no articulation is.',
+    'Typed “slashes”: one on each beat, for the player to make up the rhythm. “rhythm slashes”: one on each note’s rhythm.',
+    'A slash plays the chord named over it, or the last one named: on a guitar its usual shape, else a close chord.',
     'Typed “text” or “expression”: words over a note, or under it in italics. They change no sound.',
     'Typed “rehearsal”: a letter or a name in a box over the measure, to find a place by.',
   ],

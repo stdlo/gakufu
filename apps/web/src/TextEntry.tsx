@@ -1,5 +1,6 @@
 import {
   eventAt,
+  isRest,
   LONGEST_TEXT,
   nextEvent,
   previousEvent,
@@ -20,7 +21,7 @@ import { changeVerse, moveVerse, openVerseText } from './verseText.ts'
 
 type TextKind = 'lyrics' | 'chords'
 
-// The next or previous event that has notes, which is where a chord symbol
+// The next or previous event that is no rest, which is where a chord symbol
 // goes.
 function soundingNeighbour(
   editor: Editor,
@@ -29,7 +30,7 @@ function soundingNeighbour(
 ): EventRef | undefined {
   const step = direction === 1 ? nextEvent : previousEvent
   let ref = step(editor.score, from)
-  while (ref && eventAt(editor.score, ref).notes.length === 0) {
+  while (ref && isRest(eventAt(editor.score, ref))) {
     ref = step(editor.score, ref)
   }
   return ref
