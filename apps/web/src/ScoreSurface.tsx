@@ -78,6 +78,7 @@ export function ScoreSurface(props: {
   const sheet = useRef<HTMLDivElement>(null)
   const systems = useRef<HTMLDivElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
+  const textUnder = useRef<HTMLParagraphElement>(null)
   const playheadMark = useRef<HTMLDivElement>(null)
   const view = useRef<ScoreView>(undefined)
   // The first measure of the line at the top of the screen, or nothing while
@@ -185,7 +186,8 @@ export function ScoreSurface(props: {
     }
   }, [score, width, look, selection, cursor, mode, issue, reading])
 
-  // How far down the page the view's own coordinates start.
+  // How far down the page something on it starts: the score's lines, whose own
+  // coordinates start there, or the text under them.
   function viewTop(scroller: HTMLElement, root: HTMLElement): number {
     const above =
       root.getBoundingClientRect().top - scroller.getBoundingClientRect().top
@@ -264,8 +266,15 @@ export function ScoreSurface(props: {
         top: above + top,
         bottom: above + bottom,
       }))
-      const turned = direction === 1 ? turnedOn : turnedBack
-      const to = turned(lines, scroller.scrollTop, scroller.clientHeight)
+      const { scrollTop, clientHeight } = scroller
+      const under = textUnder.current
+      const end = under
+        ? viewTop(scroller, under) + under.offsetHeight
+        : (lines.at(-1)?.bottom ?? 0)
+      const to =
+        direction === 1
+          ? turnedOn(lines, scrollTop, clientHeight, end)
+          : turnedBack(lines, scrollTop, clientHeight)
       if (to === undefined) return false
       showFrom(to - above)
       return true
@@ -453,7 +462,11 @@ export function ScoreSurface(props: {
             )}
         </div>
         <PrintedScore score={score} look={look} />
-        {score.textBelow && <p className="page-text">{score.textBelow}</p>}
+        {score.textBelow && (
+          <p className="page-text" ref={textUnder}>
+            {score.textBelow}
+          </p>
+        )}
       </div>
     </div>
   )
