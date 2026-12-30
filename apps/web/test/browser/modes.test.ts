@@ -219,6 +219,40 @@ test('while a passage repeats the shapes go round with it, and after its last th
   assert.deepEqual(errors, [])
 })
 
+test('a repeating passage that began in the strip’s earlier measures has its first shape at the strip’s end once its last is reached, slid into sight', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('p')
+  await showAlso(page, 'Piano + Guitar')
+  await page.locator('.shapes [aria-current]').waitFor()
+  // The strip has eight measures at a time, with one shape in each: measure 8
+  // ends the first eight, and the passage goes on into measure 9.
+  for (let measure = 1; measure < 8; measure += 1) {
+    await page.keyboard.press(']')
+  }
+  await page.locator('.shapes li:nth-child(8)[aria-current]').waitFor()
+  const { present: first = '' } = await shapesOver(page)
+  for (const key of ['m', 'Shift+ArrowRight', '%']) {
+    await page.keyboard.press(key)
+  }
+  await page.waitForFunction((name) => {
+    const strip = document.querySelector(
+      '.shapes:has(li:first-child[aria-current])',
+    )
+    const next = strip?.querySelector('li:nth-child(9).next')
+    if (!strip || !next) return false
+    const { left, right } = strip.getBoundingClientRect()
+    const box = next.getBoundingClientRect()
+    return (
+      next.querySelector('.play')?.ariaLabel === name &&
+      box.left >= left &&
+      box.right <= right
+    )
+  }, first)
+  assert.deepEqual(errors, [])
+})
+
 test('through the upper notes of a trill the neck keeps the note it is over', async () => {
   const { page, errors } = await openApp()
   const whole = (fret: number, trilled: Partial<Event> = {}): Event => ({

@@ -5,8 +5,8 @@ import { SmallShape, shapeText } from './SmallShape.tsx'
 
 type Props = {
   hands: GuitarHand[]
-  // Which of them the hand holds now.
-  present: number
+  // The one the hand holds now.
+  present: GuitarHand | undefined
   // The one it goes to next, which may be another measures' and not here.
   next: GuitarHand | undefined
   // How many strings the guitar has.
@@ -22,33 +22,37 @@ type Props = {
 // together say so in place of a name.
 export function ShapeStrip(props: Props) {
   const { hands, present, next, strings, onGo, onWrite } = props
-  // The present shape is slid into sight with the next, once it is out of it.
+  // The present shape and the next are slid into sight once either is out of
+  // it. Where a passage goes back over more shapes than fit, that is the next
+  // alone: the neck still has the present one.
   const strip = useRef<HTMLOListElement>(null)
   useEffect(() => {
     const box = strip.current
-    const now = box?.children[present]
-    if (!box || !(now instanceof HTMLElement)) return
-    const after = now.nextElementSibling
-    const last = after instanceof HTMLElement ? after : now
+    const now = box?.querySelector<HTMLElement>('[aria-current]')
+    if (!box || !now) return
+    const after = box.querySelector<HTMLElement>('.next') ?? now
+    const [first, last] =
+      now.offsetLeft < after.offsetLeft ? [now, after] : [after, now]
+    const start = first.offsetLeft
+    const end = last.offsetLeft + last.offsetWidth
     const isInSight =
-      now.offsetLeft >= box.scrollLeft &&
-      last.offsetLeft + last.offsetWidth <= box.scrollLeft + box.clientWidth
-    if (!isInSight) box.scrollLeft = now.offsetLeft
-  }, [present, hands])
+      start >= box.scrollLeft && end <= box.scrollLeft + box.clientWidth
+    const fits = end - start <= box.clientWidth
+    if (!isInSight) box.scrollLeft = fits ? start : after.offsetLeft
+  }, [present, next])
   return (
     <ol className="shapes" ref={strip} aria-label="Shapes">
-      {hands.map((hand, index) => {
+      {hands.map((hand) => {
         const { chord, at, isBeyondHand } = hand
         const places = chord?.places ?? hand.places
         const name = chord?.name
         const isNoShape = isBeyondHand && !chord
-        const isNext = next?.measure === hand.measure && next.tick === hand.tick
         const unwritten = chord?.isWritten === false ? chord.name : undefined
         return (
           <li
             key={[at.measure, at.voice, at.event].join()}
-            aria-current={index === present ? 'true' : undefined}
-            className={isNext ? 'next' : undefined}
+            aria-current={hand === present ? 'true' : undefined}
+            className={hand === next ? 'next' : undefined}
           >
             <button
               className="play"

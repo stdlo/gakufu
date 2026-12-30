@@ -7,7 +7,6 @@ import {
   staffMeasureAt,
   type Note,
   type Score,
-  type StaffTime,
   type TabPosition,
 } from '@gakufu/core'
 import {
@@ -99,7 +98,10 @@ export function HandOnNeck(props: {
   // one shape with them.
   const isOne = present === handAt(hands, to)
   const hand = isOne ? hands[present] : undefined
-  const isShownHere = ({ measure }: StaffTime) => measure < around.to
+  const here = hands.filter(({ measure }) => measure < around.to)
+  // A passage that is played round and round may begin in measures before
+  // these: its first shape then stands after them, where the hand goes back.
+  const goesBack = next !== undefined && next.measure < around.from
   // A chord is heard whole, and of anything else what is struck together.
   const struck = groups.length === 1 ? positions : []
   const heard = hand?.chord?.places ?? struck
@@ -121,8 +123,8 @@ export function HandOnNeck(props: {
       }
       over={
         <ShapeStrip
-          hands={hands.filter(isShownHere)}
-          present={present}
+          hands={goesBack ? [...here, next] : here}
+          present={hands[present]}
           next={next}
           strings={guitar.tuning.length}
           onGo={({ at }) => update((editor) => select(editor, at))}
