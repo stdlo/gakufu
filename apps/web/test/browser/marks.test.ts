@@ -23,6 +23,7 @@ import {
   UPRIGHT,
 } from './keptBook.ts'
 import { madePage, photoOf, printedPdf, scannedPdf } from './madeBook.ts'
+import { scales } from './phonePage.ts'
 
 type Place = [x: number, y: number]
 
@@ -610,8 +611,11 @@ test(
     }
     await cutAgain()
     await keep(3)
-    assert.equal(await seenOn(/^Studies, No. 2/), 1)
-    assert.equal(await seenOn(/^Studies, No. 1/), 1)
+    // Its pieces are in the row of the book, which stays open from now on.
+    await toLibrary(page)
+    await page.getByText('Studies', { exact: true }).tap()
+    assert.equal(await seenOn(/^No. 2/), 1)
+    assert.equal(await seenOn(/^No. 1/), 1)
     // “Clear” leaves what is written in the other piece of the page.
     await pencil.write([300, 400], [320, 400])
     await haveLines(page, 3)
@@ -626,7 +630,7 @@ test(
     await cutAgain()
     await button(page, 'Join No. 2 to the one before').tap()
     await keep(2)
-    assert.equal(await seenOn(/^Studies, No. 1/), 2)
+    assert.equal(await seenOn(/^No. 1/), 2)
 
     await (await openMenu(page)).getByLabel('Marks').tap()
     await haveLines(page, 0)
@@ -644,6 +648,7 @@ test(
     await keep(1)
     await toLibrary(page)
     const row = (title: RegExp) => page.getByRole('link', { name: title })
+    // A book of one piece is that piece's own row.
     await row(/^Studies, No. 2/).waitFor()
     assert.equal(await row(/^Studies, No. 1/).count(), 0)
     await openRow(page, /^Studies, No. 2/)
@@ -651,7 +656,7 @@ test(
     await cutAgain()
     await first.check()
     await keep(2)
-    await openRow(page, /^Studies, No. 1/)
+    await openRow(page, /^No. 1/)
     await isHidden()
 
     const menu = await openMenu(page)
@@ -661,7 +666,7 @@ test(
     await (await openMenu(page)).getByLabel('Marks').tap()
     await haveLines(page, 2)
     // Hidden on the one alone, until it is written on.
-    await openRow(page, /^Studies, No. 1/)
+    await openRow(page, /^No. 1/)
     await isHidden()
     await pencil.write([300, 400], [320, 400])
     await haveLines(page, 3)
@@ -804,6 +809,47 @@ test(
     const [left, top, width, height] = before
     assert.ok(box.left >= left - 1 && box.right <= left + width + 1)
     assert.ok(box.top >= top - 1 && box.bottom <= top + height + 1)
+  },
+)
+
+test(
+  'on a page that two fingers made larger the pencil writes where it is, and the tools stay as they are',
+  PENCIL,
+  async () => {
+    const { page } = await openApp()
+    await keepPages(page, printedPdf(1))
+    const pencil = await pencilOn(page)
+    await pencil.write([200, 400], [240, 440])
+    await haveLines(page, 1)
+    const before = await tools(page).boundingBox()
+    await pencil.rest()
+    await pencil.session.send('Input.synthesizePinchGesture', {
+      x: 400,
+      y: 500,
+      scaleFactor: 3,
+      gestureSourceType: 'touch',
+    })
+    await page.locator('.screen.over canvas[data-drawn]').waitFor()
+    const larger = await scales(page)
+    assert.ok(larger.music > 2 && larger.page === 1)
+    await pencil.write([300, 600], [360, 660])
+    await haveLines(page, 2)
+    const line = await lines(page).last().boundingBox()
+    assert.ok(line)
+    const { x, y, width, height } = line
+    for (const [is, was] of [
+      ...[
+        [x, 300],
+        [x + width, 360],
+      ],
+      ...[
+        [y, 600],
+        [y + height, 660],
+      ],
+    ] as const) {
+      assert.ok(Math.abs(Number(is) - Number(was)) < 5, `${is} for ${was}`)
+    }
+    assert.deepEqual(await tools(page).boundingBox(), before)
   },
 )
 

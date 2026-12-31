@@ -357,10 +357,11 @@ function reportRepeats(
   measures: MeasureMeta[],
   reporter: Reporter,
 ): void {
+  const passesAt = passesThrough(measures)
   for (const part of parts) {
     for (const [index, { repeatTimes }] of part.entries()) {
       if (repeatTimes === undefined || repeatTimes === 2) continue
-      const passes = passesThrough(measures, index)
+      const passes = passesAt[index] ?? 1
       if (repeatTimes > passes || repeatTimes === 1) {
         reporter.shared.changed(
           repeatTimes === 1

@@ -193,6 +193,25 @@ export class ScoreView {
     )
   }
 
+  // Where the sound is: at the cursor, from the top line of the first staff
+  // to the last line of the last, with its tablature.
+  soundBox(cursor: Cursor): Box | undefined {
+    const found = this.staffAt(cursor)
+    const place = this.cursorBox(cursor)
+    if (!found || !place) return undefined
+    const { staves } = found.measure
+    const top = Math.min(...staves.map((staff) => staff.top))
+    const bottom = Math.max(...staves.map((staff) => staff.bottom))
+    const { top: from, height } = this.box(
+      found.system,
+      0,
+      top,
+      0,
+      bottom - top,
+    )
+    return { ...place, top: from, height }
+  }
+
   // The box of one measure across one staff. With `onlyIfDrawn`, a
   // measure whose system is not drawn has none.
   measureBox(ref: MeasureRef, onlyIfDrawn = false): Box | undefined {

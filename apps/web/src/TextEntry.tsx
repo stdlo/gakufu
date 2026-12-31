@@ -10,7 +10,7 @@ import {
   type EventRef,
 } from '@gakufu/core'
 import type { Box } from '@gakufu/render'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { BoxAction } from './command.ts'
 import { apply, type Editor } from './editor.ts'
 import { select } from './selection.ts'
@@ -36,6 +36,21 @@ function soundingNeighbour(
   return ref
 }
 
+// Moves the box in from an edge of the screen that it would stand past. One
+// that is further off than that, as its note is, is left there.
+function bringOnScreen(box: HTMLElement): void {
+  const sheet = box.closest('.sheet')
+  if (!sheet) return
+  const { top, bottom } = sheet.getBoundingClientRect()
+  const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(sheet)
+  const at = box.getBoundingClientRect()
+  const under = top + (Number.parseFloat(scrollPaddingTop) || 0) - at.top
+  const over =
+    at.bottom - bottom + (Number.parseFloat(scrollPaddingBottom) || 0)
+  const by = Math.max(under, 0) - Math.max(over, 0)
+  if (Math.abs(by) <= 2 * at.height) box.style.marginTop = `${by}px`
+}
+
 // A small box under a note for its lyric, or over it for its chord
 // symbol. What it does at a key is in the table of commands: Space or a
 // hyphen moves on to the next note that starts a sound, as words are typed
@@ -48,6 +63,9 @@ export function TextEntry(props: {
   at: EventRef
   box: Box
   verse: number
+  // Whether the page is to stay where it is as the box opens, as when it opens
+  // with its mode and not at a move to the next note.
+  isStill: RefObject<boolean>
   onDone: () => void
 }) {
   const { verse } = props
@@ -67,6 +85,14 @@ export function TextEntry(props: {
       : lyric
         ? lyric.text + (lyric.hyphenAfter ? '-' : '')
         : ''
+
+  const { isStill } = props
+  useLayoutEffect(() => {
+    const box = input.current
+    if (!box) return
+    if (isStill.current) bringOnScreen(box)
+    box.focus({ preventScroll: isStill.current })
+  }, [isStill])
 
   // Undone or redone from a button, the note's text is not what the box
   // last kept, nor is it once the verse's words have moved. It is selected
@@ -195,7 +221,6 @@ export function TextEntry(props: {
       placeholder={above ? 'Am7' : verse > 1 ? `verse ${verse}` : 'lyric'}
       defaultValue={existing}
       maxLength={lyrics ? LONGEST_TEXT.lyric : LONGEST_TEXT.chordSymbol}
-      autoFocus
       autoCapitalize="none"
       autoComplete="off"
       autoCorrect="off"

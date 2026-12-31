@@ -15,17 +15,24 @@
    the page, which `Popover` says the place of, and stays on the screen. Its
    heading and Close stay in sight while what is under them scrolls. */
 .popover {
-  --popover-width: min(380px, 100% - 16px);
+  /* Between where it may lie: in the score's place, where there is one, and
+     clear of a phone's round corners. */
+  --from: max(var(--free-left, 0px) + 8px, var(--inset-left));
+  --to: min(var(--free-right, 100%) - 8px, 100% - var(--inset-right));
+  --popover-width: min(380px, var(--to) - var(--from));
   position: fixed;
   inset: auto;
   top: calc(var(--opener-bottom, 0px) + 4px);
   left: clamp(
-    8px,
+    var(--from),
     var(--popover-left, 100%),
-    100% - var(--popover-width) - 8px
+    var(--to) - var(--popover-width)
   );
   width: var(--popover-width);
-  max-height: calc(100dvh - var(--opener-bottom, 0px) - 12px);
+  max-height: calc(
+    min(var(--free-foot, 100dvh) - 8px, 100dvh - var(--inset-bottom)) -
+      var(--opener-bottom, 0px) - 4px
+  );
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -34,7 +41,10 @@
 .popover[data-over] {
   top: auto;
   bottom: calc(100dvh - var(--opener-top, 100dvh) + 4px);
-  max-height: calc(var(--opener-top, 100dvh) - 12px);
+  max-height: calc(
+    var(--opener-top, 100dvh) - max(var(--free-top, 0px), var(--inset-top)) -
+      12px
+  );
 }
 
 .popover:popover-open {
@@ -61,7 +71,7 @@
 
 /* For text that is written or read in long lines. */
 .popover.wide {
-  --popover-width: min(640px, 100% - 16px);
+  --popover-width: min(640px, var(--to) - var(--from));
 }
 
 .popover-heading {
@@ -74,7 +84,7 @@
   border-bottom: 2px solid transparent;
 }
 
-.popover-body {
+:is(.popover-body, .part) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-12);
@@ -140,17 +150,18 @@
   flex: 1 1 6rem;
 }
 
-.playing > .asked input {
-  width: 4rem;
+/* No wider than what is typed in it needs, or its name. */
+.playing > .field:not(.speed) {
+  grid-template-columns: minmax(4.5rem, max-content);
+}
+
+.playing > .field:not(.speed) > input {
+  width: 0;
+  min-width: 100%;
 }
 
 .playing > .check {
   min-height: var(--control);
-}
-
-/* How many issues the score has is at the other end of their line. */
-.issues-line {
-  justify-content: space-between;
 }
 
 /* The form a popover holds, or the part of one a choice shows. */
@@ -187,13 +198,6 @@
 
 .popover-body a {
   color: var(--accent);
-}
-
-/* A link on a line of its own is as tall as a button, for a finger. */
-.popover-body .detail a {
-  display: flex;
-  align-items: center;
-  min-height: var(--control);
 }
 
 /* How far work is. */
@@ -268,19 +272,27 @@
   min-width: 0;
 }
 
+.folded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+}
+
 /* What is folded: a line as tall as a button, with what is chosen in it at
    the other end. */
-:is(.popover-body, .folds, .people > li) > details {
+:is(.popover-body, .part, .done-with, .folds, .people > li) > details {
   display: grid;
 }
 
-:is(.popover-body, .folds, .people > li) > details > summary {
+:is(.popover-body, .part, .done-with, .folds, .people > li)
+  > details
+  > summary {
   min-height: var(--control);
   align-content: center;
   cursor: pointer;
 }
 
-:is(.popover-body, .folds) > details > summary > .detail {
+:is(.popover-body, .part, .done-with, .folds) > details > summary > .detail {
   float: inline-end;
   line-height: 1lh;
 }
@@ -348,13 +360,31 @@
   gap: var(--space-8);
 }
 
-/* A pair of opposites takes the width between them. */
-#transpose .segmented {
+/* A pair of opposites, or the few answers of a choice, take the width between
+   them. */
+:is(#transpose, .beside) > .segmented {
   display: flex;
 }
 
-#transpose .segmented > button {
-  flex: 1;
+:is(#transpose, .beside) > .segmented > button {
+  flex: 1 1 auto;
+}
+
+/* The answers of a choice stand beside its name, and under it, on as many lines
+   as they need, where letters are too large for that. */
+.field.beside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.field.beside > :first-child {
+  flex: 0 0 6rem;
+}
+
+.field.beside > .segmented {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
 }
 
 /* Every command, searched by typing. */
@@ -416,7 +446,7 @@ kbd {
 .update {
   position: fixed;
   left: 50%;
-  bottom: 44px;
+  bottom: calc(44px + var(--inset-bottom));
   z-index: 20;
   transform: translateX(-50%);
   display: flex;

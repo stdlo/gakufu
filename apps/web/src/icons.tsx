@@ -9,16 +9,13 @@ const PATHS = {
   down: 'M12 4v16M6 14l6 6 6-6',
   erase: 'M8 5h13v14H8l-6-7zM11 9l6 6M17 9l-6 6',
   eraser: 'M9 19l-5-5 9-9 7 7-7 7zM9 9l7 7M4 20h16',
+  speaker: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
   play: 'M8 5v14l11-7z',
   pause: 'M8 5v14M16 5v14',
   undo: 'M9 4L4 9l5 5M4 9h10a5.5 5.5 0 0 1 0 11h-3',
   redo: 'M15 4l5 5-5 5M20 9H10a5.5 5.5 0 0 0 0 11h3',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
   panel: 'M3 5h18v14H3zM15 5v14',
-  // The same window with the panel filled in, on each side it stands on.
-  panelLeft: 'M3 5h18v14H3zM5 7v10M7 7v10M9 5v14',
-  panelBottom: 'M3 5h18v14H3zM5 17h14M5 15h14M3 13h18',
-  panelRight: 'M3 5h18v14H3zM19 7v10M17 7v10M15 5v14',
   close: 'M6 6l12 12M18 6L6 18',
   sheet: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
   pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
@@ -33,6 +30,17 @@ const PATHS = {
   note: 'M10 18.5a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zM10 18.5V5l8-2v4l-8 2',
   stand: 'M5 4h14v10H5zM12 14v6M8 20h8',
   grip: 'M5 9h14M5 15h14',
+  import: 'M12 3v12M7 10l5 5 5-5M4 16v4h16v-4',
+  // An open book, seen from the front.
+  book: 'M12 6.5C10 5 7 4.5 3 4.5v13c4 0 7 .5 9 2 2-1.5 5-2 9-2v-13c-4 0-7 .5-9 2zM12 6.5v13',
+  list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
+  fold: 'M6 9l6 6 6-6',
+  // The names of chords over the words that are sung to them.
+  song: 'M5 5h4M14 5h4M4 10h16M5 15h4M4 20h12',
+  slur: 'M3 15c4-9 14-9 18 0',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  paste: 'M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6M9 16h6',
+  measure: 'M4 6v12M20 6v12M4 9h16M4 12h16M4 15h16',
 } as const
 
 export type IconName = keyof typeof PATHS

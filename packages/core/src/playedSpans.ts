@@ -1,7 +1,7 @@
 // What the marks that run along a part's notes come to as it is played: when
 // the sustain pedal is down and what it holds, and where hairpins swell.
 
-import type { Swell } from './loudness.ts'
+import { countUpTo, type Swell } from './loudness.ts'
 import type { SPANS } from './model.ts'
 import type { PerformedNote, Played } from './performance.ts'
 
@@ -32,7 +32,7 @@ function stretchesOf(
     const from = open.get(voice)
     if (!from) return
     open.delete(voice)
-    const turn = turns.find((one) => one > from.start + SAME_TIME)
+    const turn = turns[countUpTo(turns, from.start + SAME_TIME)]
     stretches.push({
       from,
       start: from.start,
@@ -96,6 +96,7 @@ export function holdByPedal(
   if (pedals.length === 0) return
   // For each key, its next strike, and the one after for a note that is
   // struck together with that.
+  const lifts = pedals.map(({ up }) => up)
   const strikes = new Map<number, { next: number; after: number }>()
   for (const note of notes.toSorted((a, b) => b.start - a.start)) {
     const { start, midi } = note
@@ -104,10 +105,11 @@ export function holdByPedal(
     const again = isTogether ? known.after : known.next
     strikes.set(midi, { next: start, after: again })
     const end = start + note.length
-    const holding = pedals.find(
-      ({ down, up }) => down < end - SAME_TIME && up > end + SAME_TIME,
-    )
-    const until = Math.min(holding?.up ?? end, again)
+    // No two are down at once, so the first that lifts later is the only one
+    // that may hold it.
+    const next = pedals[countUpTo(lifts, end + SAME_TIME)]
+    const lift = next && next.down < end - SAME_TIME ? next.up : end
+    const until = Math.min(lift, again)
     if (until > end + SAME_TIME) note.sounds = until - start
   }
 }

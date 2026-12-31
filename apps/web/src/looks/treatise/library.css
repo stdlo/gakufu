@@ -1,6 +1,6 @@
 /* The treatise look in the library: the name drawn light and large over a
-   heavy line, the scores numbered like the pages of one, and the round
-   label. */
+   heavy line, a hairline between the rows, the scores of a list numbered like
+   the pages of one, and the round label. */
 @media screen {
   [data-look='treatise'] .library > header {
     padding-bottom: var(--space-12);
@@ -18,12 +18,6 @@
     height: 2.4rem;
   }
 
-  /* The scores are numbered like the pages of one, with a hairline between
-     them. */
-  [data-look='treatise'] .library {
-    counter-reset: score;
-  }
-
   [data-look='treatise'] .library .rows {
     gap: 0;
   }
@@ -34,27 +28,45 @@
     border-bottom: var(--line) solid var(--ink);
   }
 
-  [data-look='treatise'] .library .rows > li:has(> a) {
+  [data-look='treatise'] .library .rows .title {
+    font-weight: 400;
+    font-size: 1.3rem;
+  }
+
+  [data-look='treatise'] .library .in-book > li .title {
+    font-size: 1.1rem;
+  }
+
+  /* A book is closed with a second line, as a part of the music is. */
+  [data-look='treatise'] .library .rows > .book {
+    margin-bottom: var(--space-4);
+    box-shadow:
+      0 3px 0 var(--desk),
+      0 4px 0 var(--ink);
+  }
+
+  /* A list of a person's own has an order that is theirs, so its scores are
+     numbered on its page like the pages of a treatise. */
+  [data-look='treatise'] .list-page {
+    counter-reset: score;
+  }
+
+  [data-look='treatise'] .list-page .rows > li {
     counter-increment: score;
   }
 
-  [data-look='treatise'] .library .rows > li > a {
+  [data-look='treatise'] .list-page .rows > li > a {
     grid-template-columns: 4.5rem minmax(0, 1fr);
     align-items: baseline;
     padding-left: 0;
   }
 
-  [data-look='treatise'] .library .rows > li > a::before {
+  [data-look='treatise'] .list-page .rows > li > a::before {
     content: counter(score);
     grid-row: span 2;
     font-weight: 200;
     font-size: 3rem;
     line-height: 1;
-  }
-
-  [data-look='treatise'] .library .rows > li .title {
-    font-weight: 400;
-    font-size: 1.5rem;
   }
 
   /* An empty library is an empty staff, with what to do written under
@@ -135,9 +147,13 @@
     }
   }
 
-  @media (max-width: 335px) {
+  @media (max-width: 560px) {
+    [data-look='treatise'] .library > header {
+      padding-bottom: var(--space-6);
+    }
+
     [data-look='treatise'] .wordmark {
-      font-size: 2rem;
+      font-size: min(2.4rem, 8vw);
     }
   }
 }

@@ -10,7 +10,11 @@
   }
 
   /* Pressed, or chosen. */
-  button:is([aria-pressed='true'], [aria-expanded='true']),
+  button:is(
+    [aria-pressed='true'],
+    [aria-expanded='true'],
+    [aria-selected='true']
+  ),
   .segmented > label > input:checked + span,
   .palette li[aria-selected='true'] {
     forced-color-adjust: none;
@@ -20,7 +24,11 @@
   }
 
   /* On that the ring stands inside, in the colour of its words. */
-  button:is([aria-pressed='true'], [aria-expanded='true']):focus-visible,
+  button:is(
+      [aria-pressed='true'],
+      [aria-expanded='true'],
+      [aria-selected='true']
+    ):focus-visible,
   .segmented > label > input:checked:focus-visible + span {
     outline-color: HighlightText !important;
     outline-offset: -5px !important;
@@ -91,8 +99,8 @@
     color: var(--ink);
   }
 
-  /* A drawing of the fingering panel is in the look's inks, so it stands on
-     the look's ground and not on the system's, which the panel has. */
+  /* A drawing of the fingering window is in the look's inks, so it stands on
+     the look's ground and not on the system's, which the window has. */
   :is(.side, .chord-look-up) svg {
     background: var(--chrome);
   }

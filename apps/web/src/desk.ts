@@ -1,0 +1,172 @@
+// How the score and what stands beside it share the screen: the original pages,
+// the list of issues, and the fingering window. Each has a place in one grid,
+// so no two of them have the same room. The bars and the piano keys stand over
+// and under the grid and not in it.
+
+export type Side = 'left' | 'right' | 'bottom'
+
+// What stands beside the score, in the order it stands in where several share
+// a column.
+type Thing = 'pages' | 'issues' | 'fingering'
+
+export type Asked = {
+  // The window's own size, in pixels.
+  width: number
+  height: number
+  // Whether the original pages and the list of issues are shown.
+  pages: boolean
+  issues: boolean
+  // Where the fingering is docked, if it is, and how wide it is at a side.
+  fingering: Side | undefined
+  fingeringWidth: number
+}
+
+export type Desk = {
+  // The grid, as `grid-template` takes it. The score's place is `score`.
+  template: string
+  // The edge of the screen that each is at.
+  at: Partial<Record<Thing, Side | 'top'>>
+  // Those with something over them in their column.
+  under: Thing[]
+  // How wide the columns beside the score are, in pixels.
+  widths: { left: number; right: number }
+  // Whether the pages and the score take turns in the score's place.
+  takesTurns: boolean
+}
+
+// The width of the list of issues, and the share of the window that the
+// original pages have.
+const LIST = 360
+const PAGES = 0.42
+// The least that a second column leaves the score, and that the pages give way
+// to for a fingering window at the right.
+const LEAST_SCORE = 600
+const LEAST_PAGES = 280
+
+// The most of a height that the fingering has where it shares it, so that the
+// score, or what stands in the column with it, keeps the rest.
+const MOST = 'fit-content(60%)'
+const MOST_OF_THREE = 'fit-content(40%)'
+const MOST_UNDER_PAGES = 'fit-content(35%)'
+const HALF = 'fit-content(50%)'
+const REST = 'minmax(0, 1fr)'
+
+// A phone, held either way, or a window as small as one.
+export function isPhoneSized(width: number, height: number): boolean {
+  return width <= 800 || height <= 500
+}
+
+type Row = { size: string; areas: string[] }
+
+function gridOf(rows: Row[], columns: string[]): string {
+  const lines = rows.map(({ size, areas }) => `'${areas.join(' ')}' ${size}`)
+  return `${lines.join(' ')} / ${columns.join(' ')}`
+}
+
+// A phone has no room for a column beside the score but on its side. The pages
+// and the score take turns in one place beside the list, and the fingering is
+// at the bottom.
+function onPhone(asked: Asked): Desk {
+  const { width, height, pages, issues, fingering } = asked
+  const isLow = height <= 500
+  const takesTurns = pages && issues
+  const isBeside = isLow && (width > 800 || takesTurns)
+  const at: Desk['at'] = {
+    ...(pages && { pages: isLow && width > 800 ? 'left' : 'top' }),
+    ...(issues && { issues: isBeside ? 'right' : 'bottom' }),
+    ...(fingering && { fingering: 'bottom' }),
+  }
+  const hasColumn = pages && !takesTurns && at.pages === 'left'
+  const middle = [
+    ...(hasColumn ? ['pages'] : []),
+    'score',
+    ...(at.issues === 'right' ? ['issues'] : []),
+  ]
+  const across = (area: Thing, size: string): Row => ({
+    size,
+    areas: middle.map(() => area),
+  })
+  const list = takesTurns ? '42%' : `${LIST}px`
+  const alone = isLow ? MOST : HALF
+  const most = at.pages === 'top' ? MOST_UNDER_PAGES : alone
+  return {
+    template: gridOf(
+      [
+        ...(at.pages === 'top' && !takesTurns ? [across('pages', '38%')] : []),
+        { size: REST, areas: middle },
+        ...(at.issues === 'bottom' ? [across('issues', '42%')] : []),
+        ...(fingering ? [across('fingering', most)] : []),
+      ],
+      [
+        ...(hasColumn ? ['42%'] : []),
+        REST,
+        ...(at.issues === 'right' ? [list] : []),
+      ],
+    ),
+    at,
+    under: [],
+    widths: { left: 0, right: 0 },
+    takesTurns,
+  }
+}
+
+// The rule. The pages stand at the left, the list at the right, and the
+// fingering at the side or the bottom it was given, where it is as wide as the
+// window. A second column that would leave the score too narrow joins the one at
+// the left, but the pages first give way to a fingering window at the right.
+export function arrange(asked: Asked): Desk {
+  const { width, height, pages, issues, fingering, fingeringWidth } = asked
+  if (isPhoneSized(width, height)) return onPhone(asked)
+  const room = width - LEAST_SCORE
+  const isAtRight =
+    fingering === 'right' && (!pages || room - fingeringWidth >= LEAST_PAGES)
+  const isAtLeft =
+    fingering !== undefined && !isAtRight && fingering !== 'bottom'
+  const pagesWidth = Math.min(
+    width * PAGES,
+    isAtRight ? room - fingeringWidth : width,
+  )
+  const ownWidth = isAtLeft ? fingeringWidth : 0
+  const leftWidth = Math.round(pages ? pagesWidth : ownWidth)
+  const rightWidth = isAtRight ? fingeringWidth : LIST
+  const joinsLeft = leftWidth > 0 && leftWidth + rightWidth > room
+
+  const left: Thing[] = [
+    ...(pages ? (['pages'] as const) : []),
+    ...(issues && joinsLeft ? (['issues'] as const) : []),
+    ...(isAtLeft ? (['fingering'] as const) : []),
+  ]
+  const right: Thing[] = [
+    ...(issues && !joinsLeft ? (['issues'] as const) : []),
+    ...(isAtRight ? (['fingering'] as const) : []),
+  ]
+  // One of the two at most has several, and the other goes past all of them.
+  const several = left.length > 1 ? left : right
+  const most = several.length > 2 ? MOST_OF_THREE : MOST
+  const isShared = several.length > 1
+  const rows = (isShared ? several : [undefined]).map((thing, row) => ({
+    size: isShared && thing === 'fingering' ? most : REST,
+    areas: [
+      ...(left.length > 0 ? [left[row] ?? left[0] ?? '.'] : []),
+      'score',
+      ...(right.length > 0 ? [right[row] ?? right[0] ?? '.'] : []),
+    ],
+  }))
+  const columns = [
+    ...(left.length > 0 ? [`${leftWidth}px`] : []),
+    REST,
+    ...(right.length > 0 ? [`${rightWidth}px`] : []),
+  ]
+  const foot = { size: MOST, areas: columns.map(() => 'fingering') }
+  return {
+    template: gridOf(fingering === 'bottom' ? [...rows, foot] : rows, columns),
+    at: {
+      ...Object.fromEntries(left.map((thing) => [thing, 'left'])),
+      ...Object.fromEntries(right.map((thing) => [thing, 'right'])),
+      ...(fingering === 'bottom' && { fingering }),
+    },
+    under: [...left.slice(1), ...right.slice(1)],
+    widths: { left: leftWidth, right: rightWidth },
+    takesTurns: false,
+  }
+}

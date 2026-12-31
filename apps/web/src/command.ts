@@ -42,6 +42,7 @@ export type Shell = {
   changeInstrument: (instrument: Instrument) => void
   takePart: () => void
   duplicate: () => void
+  makeSong: () => void
   closeScore: () => void
   // Turns the page a screenful on or back, and in a list goes on to the
   // next score from the end of one, or back from its start.
@@ -87,13 +88,14 @@ export type Place =
   | 'help'
 
 // Where a finger has a button besides in a kit: on the bar it has while
-// viewing, over that once something is touched, in “This score”, or in a
-// kit's “+”: first there, among what is put on the music, or among what is
-// done around it.
+// viewing, over that once something is touched, in “This score” or at the foot
+// of Options, or in a kit's “+”: first there, among what is put on the music,
+// or among what is done around it.
 export type TouchPlace =
   | 'bar'
   | 'touched'
   | 'score'
+  | 'options'
   | 'first'
   | 'putOn'
   | 'around'

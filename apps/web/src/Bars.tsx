@@ -1,10 +1,12 @@
 import type { DurationBase } from '@gakufu/core'
 import { useRef } from 'react'
+import { BackLink, type Back } from './BackLink.tsx'
 import { Icon } from './icons.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { buttonWord, commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
-import { useEditor } from './store.ts'
+import { refuseWhileViewing } from './editor.ts'
+import { update, useEditor } from './store.ts'
 import { DotTool, FLAT, LengthTools, SHARP } from './noteTools.tsx'
 import { issuesOf } from './issues.ts'
 import { useWholeRow } from './wholeRow.ts'
@@ -12,18 +14,21 @@ import { closingFirst, commandsAt, MenuOpener } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
 import { HelpOpener } from './Help.tsx'
 import { IssueCount } from './Issues.tsx'
-import { CommandTool, hint, keepFocus, Tool, type Run } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
+import { OptionsOpener } from './Options.tsx'
+import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
 // What the top bar has words on, the least needed first: the count is told by
-// its number, and Help and the command list by signs that every app has. What is done to the score keeps its words longest.
+// its number, and Help and the command list by signs that every app has.
+// Options, which has what is done to the score, keeps its word longer.
 const WORDED = [
   '.issue-count',
   '.help-opener',
   '.commands',
   '.fingering',
-  '.this-score',
+  '.options-opener',
   '.read',
   '.segmented',
 ]
@@ -31,40 +36,6 @@ const WORDED = [
 function leastNeededWords(bar: HTMLElement): Element[] {
   return WORDED.map((selector) => bar.querySelector(selector)).filter(
     (element) => element !== null,
-  )
-}
-
-// Where the way back goes for a score read in a list: to the list, by its
-// name.
-export type Back = { to: string; name: string } | undefined
-
-// The way back from the score, to its list or else to the library.
-export function BackLink({ back }: { back: Back }) {
-  return (
-    <a
-      className="tool"
-      href={back?.to ?? '#/'}
-      aria-label={back ? 'Back to the list' : 'Back to the library'}
-      title={back?.name ?? 'Library'}
-    >
-      <Icon name="back" />
-    </a>
-  )
-}
-
-// The way to the score's menu, with its name on it where there is room.
-export function ThisScoreOpener(props: { isNamed: boolean }) {
-  return (
-    <Opener
-      popover="this-score"
-      className="tool this-score"
-      label={props.isNamed ? undefined : 'This score'}
-      title="This score"
-      onPointerDown={keepFocus}
-    >
-      <Icon name="sheet" />
-      {props.isNamed && <span>This score</span>}
-    </Opener>
   )
 }
 
@@ -115,11 +86,9 @@ export function TopBar(props: {
           <span>Edit</span>
         </button>
       </div>
-      {viewing && (
-        <div className="read">
-          <Tool id="read" run={run} icon="stand" text="Read" />
-        </div>
-      )}
+      <div className="read">
+        <Tool id="read" run={run} icon="stand" text="Read" />
+      </div>
       <Tool
         id="play"
         run={run}
@@ -141,7 +110,6 @@ export function TopBar(props: {
           pressed={props.sidePanel}
         />
       </div>
-      <ThisScoreOpener isNamed />
       <div className="commands">
         <Tool
           id="palette"
@@ -153,6 +121,7 @@ export function TopBar(props: {
       </div>
       <HelpOpener />
       <IssueCount run={run} count={left} pressed={props.issues} />
+      <OptionsOpener isNamed title={hint(commandById('options'))} />
     </header>
   )
 }
@@ -184,12 +153,14 @@ function ModeTools(props: { run: Run }) {
   )
 }
 
-// The bar for changing the score, shown only while editing. Every tool has
-// one place, whatever the mode: undo, the modes, the length of the next note,
-// and what most notes are given, which some modes dim. What is wanted less
-// often is in the menus its last buttons open.
+// The bar for changing the score. It is there while viewing too, with every
+// tool dimmed, so that nothing on the screen moves as editing starts and ends.
+// Every tool has one place, whatever the mode: undo, the modes, the length of
+// the next note, and what most notes are given, which some modes dim. What is
+// wanted less often is in the menus its last buttons open.
 export function EditBar(props: { run: Run }) {
   const { run } = props
+  const viewing = useEditor((editor) => editor.mode.name === 'view')
   const canUndo = useEditor((editor) => editor.past.length > 0)
   const canRedo = useEditor((editor) => editor.future.length > 0)
   return (
@@ -210,15 +181,45 @@ export function EditBar(props: { run: Run }) {
         <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
-        <MenuOpener place="marks">Marks</MenuOpener>
+        {viewing ? (
+          <ShutMenu>Marks</ShutMenu>
+        ) : (
+          <MenuOpener place="marks">Marks</MenuOpener>
+        )}
       </div>
       <div className="group">
-        <MenuOpener place="measure">Measure</MenuOpener>
-        <Opener popover="more" className="tool" onPointerDown={keepFocus}>
-          More
-        </Opener>
+        {viewing ? (
+          <>
+            <ShutMenu>Measure</ShutMenu>
+            <ShutMenu>More</ShutMenu>
+          </>
+        ) : (
+          <>
+            <MenuOpener place="measure">Measure</MenuOpener>
+            <Opener popover="more" className="tool" onPointerDown={keepFocus}>
+              More
+            </Opener>
+          </>
+        )}
       </div>
     </div>
+  )
+}
+
+// What stands for the button of a menu while viewing, when nothing in the menu
+// can be done: a press says so, as one on any tool there does.
+function ShutMenu({ children: name }: { children: string }) {
+  return (
+    <button
+      type="button"
+      className="tool"
+      aria-disabled
+      title={`${name}, while editing`}
+      onPointerDown={keepFocus}
+      onClick={() => update(refuseWhileViewing)}
+    >
+      <span>{name}</span>
+    </button>
   )
 }
 

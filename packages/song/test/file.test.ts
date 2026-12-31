@@ -54,7 +54,7 @@ test('a title that would be shown as another than it is is made plain', () => {
 test('a file of a newer version or of something else is refused in words', () => {
   const newer = JSON.stringify({
     format: 'gakufu-song',
-    song: { ...paperKites(), schemaVersion: 2 },
+    song: { ...paperKites(), schemaVersion: 3 },
   })
   assert.throws(
     () => songFromFile(newer, 'copy'),
@@ -66,6 +66,36 @@ test('a file of a newer version or of something else is refused in words', () =>
   assert.throws(() => songFromFile('{', 'copy'), other)
   assert.throws(() => songFromFile('{"format":"gakufu"}', 'copy'), other)
   assert.equal(refusalOf({ schemaVersion: 0 }), 'This Gakufu song is damaged.')
+})
+
+test('a song says the newer version only where it has a time to scroll in, which an older Gakufu would drop', () => {
+  const versionOf = (song: Song) =>
+    JSON.parse(songToFile(song)).song.schemaVersion
+  const { duration, ...untimed } = paperKites()
+  assert.equal(versionOf(untimed), 1)
+  // A song stored before there was a newer version says the older one.
+  assert.equal(versionOf({ ...untimed, duration, schemaVersion: 1 }), 2)
+  const old = JSON.stringify({
+    format: 'gakufu-song',
+    song: { ...paperKites(), schemaVersion: 1 },
+  })
+  assert.deepEqual(songFromFile(old, 'kites'), paperKites())
+})
+
+test('a file whose sections are named again so often that drawing them would take long is refused', () => {
+  const line = { kind: 'words', text: 'la '.repeat(600), chords: [] }
+  const again = (times: number) =>
+    refusalOf({
+      sections: [
+        { name: 'Verse', lines: [line] },
+        ...Array.from({ length: times }, () => ({ name: 'Verse', lines: [] })),
+      ],
+    })
+  assert.equal(again(200), 'none')
+  assert.equal(
+    again(300),
+    'This song can’t be kept: its sections are named again too often.',
+  )
 })
 
 test('a file with more than a song holds, or with what no song has, is refused', () => {

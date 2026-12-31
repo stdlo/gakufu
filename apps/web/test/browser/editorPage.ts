@@ -109,21 +109,22 @@ export async function openInMore(page: Page, name: string): Promise<void> {
     .click()
 }
 
-// Opens Options from an open score.
+// Opens the app's part of Options from an open score.
 export async function openOptions(page: Page): Promise<void> {
-  await openFrom(page, 'This score')
-  await page.getByRole('button', { name: 'Options', exact: true }).click()
+  await openFrom(page, 'Options')
+  await page.getByRole('tab', { name: 'Gakufu' }).click()
 }
 
-// Unfolds what Options has folded at its foot, as it keeps it once it is.
-export async function unfoldOptions(page: Page): Promise<void> {
-  const folded = page.locator('#options details:not([open]) > summary')
+// Unfolds what the app's part of Options has folded for whoever has keys, as it
+// keeps it once it is.
+export async function unfoldKeys(page: Page): Promise<void> {
+  const folded = page.locator('#options .for-keys:not([open]) > summary')
   if (await folded.isVisible()) await folded.click()
 }
 
 // Shows the piano keys under the open score, or puts them away.
 export async function switchPiano(page: Page): Promise<void> {
-  await openFrom(page, 'This score')
+  await openFrom(page, 'Options')
   await page.getByRole('checkbox', { name: 'Piano keys' }).click()
   await page.keyboard.press('Escape')
 }
@@ -131,14 +132,14 @@ export async function switchPiano(page: Page): Promise<void> {
 // Opens “This score” with its sounds unfolded, as it keeps them once they
 // have been.
 export async function openSounds(page: Page): Promise<void> {
-  await openFrom(page, 'This score')
+  await openFrom(page, 'Options')
   const folded = page.locator('.sounds:not([open]) > summary')
   if (await folded.isVisible()) await folded.click()
 }
 
 // Sets how fast the open score is played, in “This score”.
 export async function playAt(page: Page, speed: string): Promise<void> {
-  await openFrom(page, 'This score')
+  await openFrom(page, 'Options')
   await page.getByRole('slider', { name: 'Speed' }).fill(speed)
   await page.keyboard.press('Escape')
 }

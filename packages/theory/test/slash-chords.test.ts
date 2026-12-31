@@ -51,6 +51,16 @@ test('a slash on a guitar is the open shape of the chord named over it', () => {
   ])
 })
 
+test('a slash on more than six strings is silent, since a search for its shape would take long', () => {
+  const score = scoreOf('guitar', [slash('C13')])
+  const [part] = score.parts
+  assert.ok(part)
+  const on = (tuning: number[]) =>
+    played({ ...score, parts: [{ ...part, tuning }] })[0]
+  assert.notDeepEqual(on([38, 45, 50, 55, 59, 64]), [])
+  assert.deepEqual(on(Array.from({ length: 12 }, () => 43)), [])
+})
+
 test('a slash on a piano is a close chord, of the last name before it, in the measure before too', () => {
   const g = [67, 71, 74]
   const score = scoreOf('piano', [

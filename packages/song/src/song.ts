@@ -5,7 +5,8 @@
 import type { KeySignature, TimeSignature } from '@gakufu/core/chordText'
 import type { StrumPattern } from './strum.ts'
 
-export const SONG_VERSION = 1
+// The newest version of a song that this Gakufu writes, and opens.
+export const SONG_VERSION = 2
 
 // Thrown when a text or a file is no song that can be opened. Its message is
 // for the person who brought it.
@@ -66,7 +67,7 @@ export type Section = {
   // How often it is played, when that is more than once.
   times?: number
   // None for one that is only named, which is played again as it was: see
-  // `sectionPlayed`.
+  // `sectionsPlayed`.
   lines: Line[]
 }
 
@@ -90,7 +91,7 @@ export type Unmoved = {
 
 export type Song = {
   id: string
-  schemaVersion: typeof SONG_VERSION
+  schemaVersion: 1 | typeof SONG_VERSION
   title: string
   artist?: string
   // As it sounds, whatever the capo.
@@ -98,6 +99,8 @@ export type Song = {
   time?: TimeSignature
   // Quarter notes a minute.
   tempo?: number
+  // How many seconds it takes to play from its start to its end.
+  duration?: number
   capo?: number
   // The MIDI note of each open string, the lowest first. Without it the guitar
   // is in standard tuning.
@@ -108,6 +111,15 @@ export type Song = {
   // Only of a song that is moved.
   unmoved?: Unmoved
   sections: Section[]
+}
+
+// The version that a Gakufu has to know to keep all of a song. The first one had
+// no `duration`, and would drop it without a word. A song without one is still
+// written as that Gakufu opens it.
+export function versionFor({
+  duration,
+}: Pick<Song, 'duration'>): Song['schemaVersion'] {
+  return duration === undefined ? 1 : SONG_VERSION
 }
 
 // Where a chord stands in a song.

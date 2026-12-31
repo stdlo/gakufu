@@ -419,11 +419,13 @@ async function playOnce(
   alone: Player,
   pitches: Pitch[],
   timbre: Timbre,
+  velocity?: number,
 ): Promise<void> {
   const notes = pitches.map((pitch) => ({
     start: 0,
     length: AUDITION_SECONDS,
     midi: midiNumber(pitch),
+    ...(velocity !== undefined && { velocity }),
     ...timbre,
   }))
   if (isImported(timbre.sound) && !areReady(notes)) {
@@ -442,10 +444,14 @@ export type Timbre = {
   instrument: Instrument
 }
 
-// Plays a chord from the chord panel in the sound of its part, in place of
-// the one before.
-export function audition(notes: Pitch[], timbre: Timbre): void {
-  void playOnce(auditions, notes, timbre)
+// Plays a chord from the chord panel, or a note that is being moved, in the
+// sound of its part, in place of the one before. `velocity` is how hard, of 127.
+export function audition(
+  notes: Pitch[],
+  timbre: Timbre,
+  velocity?: number,
+): void {
+  void playOnce(auditions, notes, timbre, velocity)
 }
 
 // Plays a key of the piano keyboard, over the others that still sound.

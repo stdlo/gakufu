@@ -2,13 +2,18 @@ import { useRef } from 'react'
 import { HelpOpener } from '../Help.tsx'
 import { Icon } from '../icons.tsx'
 import { keyName } from '../keyNames.ts'
-import { Opener } from '../Popover.tsx'
-import { keepFocus } from '../Tool.tsx'
+import type { Back } from '../BackLink.tsx'
+import { OptionsOpener } from '../Options.tsx'
+import { keepFocus } from '../keepFocus.ts'
 import { useWholeRow } from '../wholeRow.ts'
-import { THIS_SONG } from './ThisSong.tsx'
 
 // What the bar has words on, the least needed first.
-const WORDED = ['.help-opener', '.this-song', '.edit-text', '.read > .tool']
+const WORDED = [
+  '.help-opener',
+  '.options-opener',
+  '.edit-text',
+  '.read > .tool',
+]
 
 function leastNeededWords(bar: HTMLElement): Element[] {
   return WORDED.map((selector) => bar.querySelector(selector)).filter(
@@ -20,9 +25,7 @@ function leastNeededWords(bar: HTMLElement): Element[] {
 export function SongBar(props: {
   title: string
   artist: string | undefined
-  // Where the way back goes for a song read in a list: to the list, by its
-  // name.
-  back: { to: string; name: string } | undefined
+  back: Back
   canUndo: boolean
   canRedo: boolean
   // Whether its text can be opened, which that of a song from a link can't.
@@ -93,16 +96,8 @@ export function SongBar(props: {
           <span>Edit</span>
         </button>
       )}
-      <Opener
-        popover={THIS_SONG}
-        className="tool this-song"
-        title="This song"
-        onPointerDown={keepFocus}
-      >
-        <Icon name="sheet" />
-        <span>This song</span>
-      </Opener>
       <HelpOpener />
+      <OptionsOpener isNamed />
     </header>
   )
 }

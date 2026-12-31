@@ -2,13 +2,21 @@
 // row in the library, its own menu, and the command list all read.
 
 export type SongAction = {
-  does: 'shareLink' | 'saveCopy' | 'saveChordPro' | 'print'
+  does: 'shareLink' | 'saveCopy' | 'makeScore' | 'saveChordPro' | 'print'
   label: string
   // The kind of file it exports to another program, if it does.
   format?: string
   // Its keys, and what the command list finds it by besides.
   keys: string[]
   words: string
+}
+
+// What makes a score of the song, which stays as it is.
+export const MAKE_SCORE: SongAction = {
+  does: 'makeScore',
+  label: 'Make sheet music',
+  keys: [],
+  words: 'score staff notes lead melody convert',
 }
 
 export const SONG_ACTIONS: SongAction[] = [
@@ -19,6 +27,7 @@ export const SONG_ACTIONS: SongAction[] = [
     keys: ['Ctrl+s'],
     words: 'file backup download',
   },
+  MAKE_SCORE,
   {
     does: 'saveChordPro',
     label: 'Export ChordPro',

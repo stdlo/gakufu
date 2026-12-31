@@ -4,11 +4,12 @@ import type { Song } from '../src/index.ts'
 export function paperKites(): Song {
   return {
     id: 'kites',
-    schemaVersion: 1,
+    schemaVersion: 2,
     title: 'Paper Kites',
     artist: 'The Tea Towels',
     key: { fifths: 3, mode: 'major' },
     tempo: 96,
+    duration: 200,
     capo: 2,
     strums: [
       {

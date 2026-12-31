@@ -19,6 +19,7 @@ import {
   openApp,
   openSample,
   change,
+  keepCircle,
   modeNow,
   press,
   selectedCount,
@@ -625,6 +626,7 @@ test('a laptop with a touch screen has the bars of whichever was used last, with
     viewport: { width: 1440, height: 900 },
     hasTouch: true,
   })
+  await keepCircle(context, 'off')
   const page = await context.newPage()
   await page.goto(address)
   await openByClick(page, 'Ode to Joy')
@@ -851,14 +853,14 @@ for (const [width, height] of [
 test('keys are named in the command list once a key has been pressed, and not before', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'This score', 'Commands')
+  await press(page, 'Options', 'Commands')
   const key = page
     .getByRole('option', { name: 'Undo' })
     .getByText('Ctrl+Z', { exact: false })
   assert.equal(await key.isVisible(), false)
   await page.keyboard.press('Escape')
   await page.keyboard.press('ArrowRight')
-  await press(page, 'This score', 'Commands')
+  await press(page, 'Options', 'Commands')
   assert.equal(await key.isVisible(), true)
   assert.deepEqual(errors, [])
 })
@@ -895,20 +897,25 @@ test('Options and “This score” are whole on a phone’s screen, with nothing
   })
   await press(page, 'Close')
   await openSample(page, 'Ode to Joy')
-  await press(page, 'This score')
-  assert.deepEqual(await slides(page, 'this-score'), {
+  await press(page, 'Options')
+  assert.deepEqual(await slides(page, 'options'), {
     sideways: false,
     upAndDown: false,
   })
   for (const fold of ['Layout', 'Sound']) {
-    const line = page.locator('#this-score summary').filter({ hasText: fold })
+    const line = page.locator('#options summary').filter({ hasText: fold })
     await line.tap()
-    assert.deepEqual(await slides(page, 'this-score'), {
+    assert.deepEqual(await slides(page, 'options'), {
       sideways: false,
       upAndDown: true,
     })
     await line.tap()
   }
+  await page.getByRole('tab', { name: 'Gakufu' }).tap()
+  assert.deepEqual(await slides(page, 'options'), {
+    sideways: false,
+    upAndDown: false,
+  })
   assert.deepEqual(errors, [])
 })
 
@@ -929,8 +936,7 @@ test('an open score is saved and exported from its own menu, each file within th
       document.body.dataset.printed = window.event?.type
     }
   })
-  await press(page, 'This score')
-  await page.getByText('Export', { exact: true }).tap()
+  await press(page, 'Options')
   for (const [item, name] of [
     ['Save a copy', 'Ode to Joy.gakufu'],
     ['Export MusicXML', 'Ode to Joy.musicxml'],
@@ -963,7 +969,7 @@ test('an open score is saved and exported from its own menu, each file within th
       ],
     },
   )
-  // The menu is still open, for the next thing done with the score.
-  await page.getByRole('heading', { name: 'This score' }).waitFor()
+  // The panel is still open, for the next thing done with the score.
+  await page.getByRole('tab', { name: 'This score' }).waitFor()
   assert.deepEqual(errors, [])
 })

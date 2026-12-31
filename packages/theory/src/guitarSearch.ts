@@ -29,11 +29,37 @@ function fretsInReach(
   return [undefined, ...right]
 }
 
-// Every way to take one choice from each list.
-function combinations(choices: Frets[]): Frets[] {
+// Whether the strings so far may still become a shape at a position: none is
+// silent between two that sound, and four fingers reach what is pressed, the
+// first of them across the position's own fret where there is more than four
+// can press one by one.
+function canGoOn(frets: Frets, position: number): boolean {
+  const isAfterSilent =
+    frets.at(-1) !== undefined &&
+    frets.at(-2) === undefined &&
+    frets.slice(0, -1).some((fret) => fret !== undefined)
+  if (isAfterSilent) return false
+  const pressed = frets.filter((fret) => fret)
+  const barred = pressed.filter((fret) => fret === position)
+  if (pressed.length - barred.length > 3) return false
+  const barre = frets.slice(
+    frets.indexOf(position),
+    frets.lastIndexOf(position) + 1,
+  )
+  return pressed.length <= 4 || !barre.includes(0)
+}
+
+// Every way to take one choice for each string that a hand may hold at a
+// position. Those it can't are dropped at the first string that rules them out,
+// for with many strings there are millions of them.
+function waysToHold(choices: Frets[], position: number): Frets[] {
   return choices.reduce<Frets[]>(
     (soFar, options) =>
-      soFar.flatMap((frets) => options.map((fret) => [...frets, fret])),
+      soFar.flatMap((frets) =>
+        options
+          .map((fret) => [...frets, fret])
+          .filter((more) => canGoOn(more, position)),
+      ),
     [[]],
   )
 }
@@ -137,7 +163,7 @@ export function searchShapes(search: Search): Shape[] {
       const choices = search.open.map((open) =>
         fretsInReach(open, position, search.wanted),
       )
-      const [best] = combinations(choices)
+      const [best] = waysToHold(choices, position)
         .filter((frets) => {
           const lowest = Math.min(...frettedFrets({ frets, fingers: [] }))
           // Open strings alone belong to the first position.

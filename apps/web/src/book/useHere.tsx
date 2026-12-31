@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { loadStanding } from '../lazy.ts'
 import type { MenuItem } from '../Menu.tsx'
-import { KeptMark, readAsKept } from '../Place.tsx'
+import { readAsKept } from '../Place.tsx'
 import { usePlace } from '../place.ts'
 import type { PagesStanding } from './standing.ts'
 
@@ -56,12 +56,9 @@ export function useHere(
   const why = isFetching ? `Fetching pages: ${here} of ${of}.` : standing.why
   return {
     items,
-    standing: (
-      <>
-        {isSynced && <KeptMark />}
-        {where && ` · ${where}`}
-      </>
-    ),
+    isSynced,
+    held,
+    where,
     said: why && (
       <p className="row-note" role="status">
         {why}

@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
-import { chooseSetting, useSettings } from './settings.ts'
-import { keepFocus } from './Tool.tsx'
+import type { ReactNode } from 'react'
+import { Icon } from './icons.tsx'
+import { keepFocus } from './keepFocus.ts'
 
-// One hand of the panel: its instrument and what it plays, the drawing, and a
+// One hand of the window: its instrument and what it plays, the drawing, and a
 // press away what the drawing doesn't say. What its marks mean is in Help.
 export function HandSection(props: {
   title: string
@@ -15,15 +15,15 @@ export function HandSection(props: {
   // The other ways to play it, made when they are asked for, or nothing
   // where there can be none.
   ways: (() => ReactNode) | undefined
+  // What a player of the instrument calls those.
+  waysName: string
+  showsWays: boolean
+  onWays: () => void
   // Lets what is drawn be heard, where it can be at once.
   onHear: (() => void) | undefined
-  // Whether the names of its notes are written on it only when asked for.
-  hasNames?: boolean
   children: ReactNode
 }) {
-  const { title, name, says, over, ways, onHear, hasNames = false } = props
-  const [showsWays, setShowsWays] = useState(false)
-  const showsNames = useSettings().panelNames === 'shown'
+  const { title, name, says, over, ways, showsWays, onHear } = props
   const otherWays = ways && showsWays && (
     <div className="other-ways">{ways()}</div>
   )
@@ -35,29 +35,22 @@ export function HandSection(props: {
           {name}
         </strong>
         <div className="tools">
-          <button disabled={!onHear} onPointerDown={keepFocus} onClick={onHear}>
-            Hear
+          <button
+            aria-label="Play this"
+            title="Play this"
+            disabled={!onHear}
+            onPointerDown={keepFocus}
+            onClick={onHear}
+          >
+            <Icon name="speaker" />
           </button>
-          {hasNames && (
-            <button
-              aria-pressed={showsNames}
-              title="Names of the notes"
-              onPointerDown={keepFocus}
-              onClick={() =>
-                chooseSetting('panelNames', showsNames ? 'hidden' : 'shown')
-              }
-            >
-              Names
-            </button>
-          )}
           {ways && (
             <button
               aria-expanded={showsWays}
-              title="Other ways to play it"
               onPointerDown={keepFocus}
-              onClick={() => setShowsWays(!showsWays)}
+              onClick={props.onWays}
             >
-              Other ways
+              {props.waysName}
             </button>
           )}
         </div>

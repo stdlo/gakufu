@@ -134,6 +134,10 @@ export function linesOf(editor: Editor, ref: EventRef): number[] {
   )
 }
 
+// How far the band over a staff reaches past its lines and the note, in CSS
+// pixels, which leaves the note clear of its foot.
+const BAND_PAST = 7
+
 // How high the mark round one picked note of a chord is, in CSS pixels.
 const PICKED_HEIGHT = 12
 
@@ -152,6 +156,29 @@ function pickedBox(view: ScoreView, editor: Editor): Box | undefined {
     top: y - PICKED_HEIGHT / 2,
     width: chord.width + 6,
     height: PICKED_HEIGHT,
+  }
+}
+
+// What is marked for a selected note, whose own box is given. While viewing
+// it is a band over all of its staff, to be found at a glance on a full page.
+// While editing it is the note alone, since a key changes no more than that.
+function markedBox(
+  view: ScoreView,
+  editor: Editor,
+  ref: EventRef,
+  note: Box,
+): Box {
+  const staff =
+    editor.mode.name === 'view'
+      ? view.cursorBox(cursorAt(editor.score, ref), true)
+      : undefined
+  if (!staff) return note
+  const top = Math.min(note.top, staff.top)
+  const bottom = Math.max(note.top + note.height, staff.top + staff.height)
+  return {
+    ...note,
+    top: top - BAND_PAST,
+    height: bottom - top + 2 * BAND_PAST,
   }
 }
 
@@ -186,7 +213,7 @@ export function drawOverlay(
     const isHead = ref.measure === head?.measure && ref.event === head.event
     const box = view.eventBox(ref, !isHead || !reveal)
     if (!box) continue
-    const mark = marker('selected', box, 3)
+    const mark = marker('selected', markedBox(view, editor, ref, box), 3)
     if (isHead) focus = mark
     marks.push(mark)
   }

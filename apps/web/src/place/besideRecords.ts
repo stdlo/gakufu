@@ -22,11 +22,12 @@ import {
   type Held,
 } from '../besides.ts'
 import { BOOK_BYTES } from '../book/bookKeys.ts'
+import { listOfCut } from '../book/bookList.ts'
 import { linesOnPage, putLines } from '../book/keptMarks.ts'
 import { linesTogether } from '../book/lines.ts'
 import type { PackedBook } from '../book/packs.ts'
 import { putKeptBook } from '../book/putBook.ts'
-import { inTransaction, read } from '../book/reading.ts'
+import { inTransaction, read, readAll } from '../book/reading.ts'
 import { BOOKS, LISTS, MARKS, type StoredBook } from '../db.ts'
 import type { ScoreList } from '../lists.ts'
 import {
@@ -43,10 +44,20 @@ import {
   ofKind,
   type BookContent,
   type MarksContent,
+  type PieceContent,
   type ScanContent,
 } from './ofPages.ts'
 
-const STORES = [BOOKS, BOOK_BYTES, MARKS, 'sources', BESIDES, 'noted', LISTS]
+const STORES = [
+  BOOKS,
+  BOOK_BYTES,
+  MARKS,
+  'pieces',
+  'sources',
+  BESIDES,
+  'noted',
+  LISTS,
+]
 
 // One of these as syncing sees it. `isNeeded` says that a score here, which is
 // not deleted, is of it.
@@ -129,28 +140,30 @@ async function putBookHere(
   })
 }
 
-// Puts the pieces that a book was cut into on another device in its list here,
-// which is made with the first of them.
+// Puts the pieces that a book was cut into on another device in its list here.
 async function listPieces(
   transaction: IDBTransaction,
-  { id, cutting }: PackedBook,
+  book: PackedBook,
   before: StoredBook | undefined,
 ): Promise<void> {
-  const scoresIn = (cut: StoredBook['cutting']) =>
-    (cut?.pieces ?? []).flatMap(({ isTicked, score }) =>
-      isTicked && score !== undefined ? [score] : [],
-    )
-  const known = scoresIn(before?.cutting)
-  const come = scoresIn(cutting).filter((score) => !known.includes(score))
-  if (!cutting || come.length === 0) return
+  const { id } = book
   const list = await read<ScoreList>(transaction, LISTS, id)
-  if (!list && known.length > 0) return
-  const name = list?.name ?? cutting.name
-  const scores = list?.scores ?? []
-  const added = come.filter((score) => !scores.includes(score))
-  transaction
-    .objectStore(LISTS)
-    .put({ ...list, id, name, scores: [...scores, ...added] })
+  const pieces = await readAll<StoredPiece>(transaction, 'pieces')
+  const ofBook = pieces.filter(({ piece }) => piece.book === id)
+  const listed = listOfCut(list, book, before, ofBook)
+  if (listed) transaction.objectStore(LISTS).put(listed)
+}
+
+// Notes in the list of a book that a score is all of its pages, for one that
+// came after the book did.
+async function listWhole(id: string, { piece }: PieceContent): Promise<void> {
+  if (piece.parts) return
+  await inTransaction([LISTS], 'readwrite', async (transaction) => {
+    const list = await read<ScoreList>(transaction, LISTS, piece.book)
+    if (!list?.book || list.book.whole !== undefined) return
+    const book = { ...list.book, whole: id }
+    transaction.objectStore(LISTS).put({ ...list, book })
+  })
 }
 
 type Taken = KeptContent & { pages: OfPages }
@@ -306,7 +319,10 @@ export function withBesides(
       if (!kept && seen && (await hasUnsentLines(id))) {
         return scores.standOn(seen, rev, false)
       }
-      return scores.take(id, kept, rev, seen)
+      const isTaken = await scores.take(id, kept, rev, seen)
+      const piece = kept && ofKind(kept, 'piece')
+      if (isTaken && piece) await listWhole(id, piece)
+      return isTaken
     },
     join: async (seen, theirs, base, rev) =>
       isBesideId(seen.id)

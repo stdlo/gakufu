@@ -2,12 +2,22 @@
 // change size, is turned by a screenful as a score is, and read in a list opens
 // where it was left.
 
+import type { ChordPlace } from '@gakufu/song'
 import { useEffect, useLayoutEffect, type RefObject } from 'react'
 import { keepPlace, leftAt } from '../places.ts'
 import { turnedBack, turnedOn } from '../turning.ts'
 
 // The lines of the sheet, and what stands between them.
 const LINES = '.sections > section > *, .sections > section > details > *'
+
+// The id of the button of a chord, by the section it is drawn in, which for one
+// that is only named again is not the one it is written in.
+export function chordId(
+  drawnIn: number,
+  { line, chord }: Pick<ChordPlace, 'line' | 'chord'>,
+): string {
+  return `chord-${drawnIn}-${line}-${chord}`
+}
 
 type Place = { element: Element; top: number }
 
@@ -28,13 +38,43 @@ function heightOf(sheet: HTMLElement, selector: string): number {
 }
 
 // The part of the sheet that no bar lies over, in the window's pixels.
-function inSight(sheet: HTMLElement): { top: number; height: number } {
+export function inSight(sheet: HTMLElement): { top: number; height: number } {
   const over = heightOf(sheet, '.song-head')
-  const under = heightOf(sheet, '.song-foot')
+  // While the song is read, what is going has the foot to itself.
+  const under = heightOf(sheet, '.song-foot') || heightOf(sheet, '.going')
   return {
     top: sheet.getBoundingClientRect().top + over,
     height: sheet.clientHeight - over - under,
   }
+}
+
+// How far down the sheet a height of the window is, wherever it is scrolled to.
+export function heightAt(sheet: HTMLElement, inWindow: number): number {
+  return inWindow - sheet.getBoundingClientRect().top + sheet.scrollTop
+}
+
+// The line that is read: the first in sight, or none at the sheet's start, where
+// a song is seen from its title on.
+function lineRead(sheet: HTMLElement): Place | undefined {
+  if (sheet.scrollTop <= 0) return undefined
+  const { top } = inSight(sheet)
+  const element = allLinesOf(sheet).find(
+    (line) =>
+      line.checkVisibility() && line.getBoundingClientRect().bottom > top,
+  )
+  return element && { element, top: element.getBoundingClientRect().top }
+}
+
+function putBack(sheet: HTMLElement, { element, top }: Place): void {
+  sheet.scrollTop += element.getBoundingClientRect().top - top
+}
+
+// Opens the sections that are only named again, which are read out as the song
+// goes on by itself.
+export function openRepeats(sheet: HTMLElement): void {
+  const read = lineRead(sheet)
+  for (const folded of sheet.querySelectorAll('details')) folded.open = true
+  if (read) putBack(sheet, read)
 }
 
 // Turns a sheet by a screenful, so that the last line that was read is at the
@@ -81,19 +121,13 @@ export function useSteadyPlace(
       keepPlace(keptAs, at === -1 ? undefined : at)
     }
     const note = () => {
-      const { top } = inSight(sheet)
-      // From its start a song is seen from its title on.
-      const element =
-        sheet.scrollTop > 0
-          ? linesOf(sheet).find(
-              (line) => line.getBoundingClientRect().bottom > top,
-            )
-          : undefined
-      place = element && { element, top: element.getBoundingClientRect().top }
+      // The observer may see the sheet taken away before its place is kept.
+      if (!sheet.isConnected) return
+      place = lineRead(sheet)
     }
     const observer = new ResizeObserver(() => {
-      if (!place?.element.isConnected) return note()
-      sheet.scrollTop += place.element.getBoundingClientRect().top - place.top
+      if (place?.element.isConnected) putBack(sheet, place)
+      else note()
     })
     observer.observe(page)
     sheet.addEventListener('scroll', note, { passive: true })

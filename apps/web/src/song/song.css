@@ -16,22 +16,8 @@
   min-width: 0;
   overflow: hidden auto;
   overflow-anchor: none;
-  overscroll-behavior: contain;
-}
-
-.song-head,
-.song-foot {
-  position: sticky;
-  z-index: 1;
-  flex: none;
-}
-
-.song-head {
-  top: 0;
-}
-
-.song-foot {
-  bottom: 0;
+  /* Pulled past its end it would take the bars along. */
+  overscroll-behavior: none;
 }
 
 .song[data-reading] :is(.song-head, .song-foot) {
@@ -40,7 +26,9 @@
 
 /* The paper goes on up to the top of the screen, where the bar was. */
 :root .editor .song[data-reading] > .page {
-  box-shadow: 0 calc(-1 * var(--space-24) - 2 * var(--control)) var(--paper);
+  box-shadow: 0
+    calc(-1 * var(--space-24) - 2 * var(--control) - var(--inset-top))
+    var(--paper);
 }
 
 /* With a mouse the words are laid out anew for reading, so nothing is kept of
@@ -54,40 +42,51 @@
 /* While it is read, a press on the sheet is a tap on the page, on a chord too,
    and a finger drawn sideways goes to another song of a list. */
 .song[data-reading] {
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
 }
 
 .song[data-reading] > .page :is(.chord, .chord-shapes button) {
   pointer-events: none;
 }
 
-.song-foot > :is(.report, .notice, .song-tools) {
-  border-top: var(--line) solid var(--edge);
-  border-bottom: none;
+/* While the song is read, what stops it stays at the foot of the screen, over
+   the room of the bars. */
+.song[data-reading] .going {
+  visibility: visible;
+  position: absolute;
+  inset: auto 0 0;
+}
+
+@media not (pointer: coarse) {
+  .song[data-reading] > .song-foot:has(> .going) {
+    display: block;
+  }
+
+  .song[data-reading] > .song-foot > :not(.going) {
+    display: none;
+  }
 }
 
 .song-foot > .notice {
   margin: 0;
-  padding: var(--space-4) var(--space-12);
+  padding: var(--space-4) max(var(--space-12), var(--inset-right))
+    var(--space-4) max(var(--space-12), var(--inset-left));
   background: var(--chrome);
 }
 
-/* The tools share the row, and take a second one on the narrowest phone. */
-.song-tools {
-  flex-wrap: wrap;
+.song-work:has(~ .list-bar) > .song {
+  --inset-bottom: 0px;
+}
+
+.going {
   justify-content: center;
-  gap: var(--space-4) var(--space-24);
 }
 
-.song-tools :is(.sizes, .transpose) {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.song-tools button {
-  min-width: var(--control);
+/* As wide as any time it shows, so that the buttons stay under the finger. */
+.going > output {
+  min-width: 7ch;
   font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .song > .page {
@@ -349,6 +348,19 @@
   text-underline-offset: 0.15em;
 }
 
+/* The chord that sounds, in the colours of the page the other way round. */
+.editor .song > .page section .chord[data-sounds] {
+  border-radius: var(--space-2);
+  background: var(--accent);
+  box-shadow: 0 0 0 0.12em var(--accent);
+  color: var(--paper);
+}
+
+/* A riff that is slid to cuts off what goes past its first line. */
+.editor .song > .page section .riff .chord[data-sounds] {
+  box-shadow: none;
+}
+
 .song .over,
 .song .remark {
   color: var(--soft);
@@ -392,9 +404,16 @@
   flex-direction: column;
   gap: var(--space-8);
   min-width: 0;
-  padding: var(--space-8) var(--space-12);
+  padding: max(var(--space-8), var(--inset-top))
+    max(var(--space-12), var(--inset-right))
+    max(var(--space-8), var(--inset-bottom)) var(--space-12);
   background: var(--chrome);
   border-inline-start: var(--line) solid var(--edge);
+}
+
+/* The song beside it reaches the edge of the screen at one side alone. */
+.song:has(~ .song-text) {
+  --inset-right: 0px;
 }
 
 .song-text > header {
@@ -418,6 +437,7 @@
 .song-text > textarea {
   flex: 1;
   min-height: 0;
+  overscroll-behavior: contain;
   font-family: ui-monospace, monospace;
   line-height: 1.4;
   resize: none;
@@ -428,17 +448,17 @@
     position: absolute;
     inset: 0;
     z-index: 2;
+    padding-left: max(var(--space-12), var(--inset-left));
     border: none;
   }
 }
 
-/* The popovers of a song. */
-.columns-on-paper {
-  margin-top: var(--space-12);
-}
-
-.columns-on-paper > .segmented {
-  justify-self: start;
+/* On such a screen a scroll bar would come and go over the page as it goes with
+   the sound. */
+@media (pointer: coarse) {
+  .song[data-follows] {
+    scrollbar-width: none;
+  }
 }
 
 .chord-held {
@@ -489,7 +509,8 @@
 :root[data-pointer='touch'] .song > .page {
   width: 100%;
   margin: 0;
-  padding-inline: var(--space-24);
+  padding-inline: max(var(--space-24), var(--inset-left))
+    max(var(--space-24), var(--inset-right));
   border-radius: 0;
   box-shadow: none;
 }
@@ -508,7 +529,8 @@
     --words: clamp(1.3rem, 1rem + 1.5vw, 2.6rem);
     width: 100%;
     margin: 0;
-    padding-inline: var(--space-24);
+    padding-inline: max(var(--space-24), var(--inset-left))
+      max(var(--space-24), var(--inset-right));
     border-radius: 0;
     box-shadow: none;
   }

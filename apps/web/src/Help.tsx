@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { listOpener, nearestFirst, placeInWords } from './buttonPlaces.ts'
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { MODE_WORD, type ModeName } from './editor.ts'
@@ -12,14 +13,15 @@ import {
 } from './helpLines.ts'
 import { TOPIC_LINES } from './helpTopicLines.ts'
 import { TOPIC_NAMES, TOPICS, type Topic } from './helpTopics.ts'
-import { KIND_WORD, KINDS, nearestFirst, placeInWords } from './kinds.ts'
+import { KIND_WORD, KINDS } from './kinds.ts'
 import { buttonWord, commandById, nameTold, offeredWhen } from './lookup.ts'
 import { Icon } from './icons.tsx'
 import type { HelpEntriesProps } from './HelpPopover.tsx'
 import { Opener } from './Popover.tsx'
 import { useSettings } from './settings.ts'
 import { SoundState } from './SoundState.tsx'
-import { CommandTool, hint, keepFocus } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
+import { CommandTool, hint } from './Tool.tsx'
 import { pressedBy, useHasKeyboard } from './pointer.ts'
 
 // What each mode is for, in the order they are learned.
@@ -184,7 +186,8 @@ function WaysToSelect() {
         <kbd>{letters}</kbd>
       </span>
       <span className="where">
-        Touch: draw across them, or “+”, “{select.title}”, then tap the last one
+        Touch: draw across them, or {listOpener()}, “{select.title}”, then tap
+        the last one
       </span>
     </small>
   )
@@ -219,14 +222,15 @@ function Entry(props: { topic: Topic; isOpen: boolean; opening: number }) {
 // entry of what is on the screen, open and in sight.
 export function HelpEntries(props: HelpEntriesProps) {
   const { run, text, about, opening } = props
-  const { arrows } = useSettings()
+  const { arrows, circle } = useSettings()
   useEffect(() => {
     if (about) document.getElementById(`help-${about}`)?.scrollIntoView()
   }, [about])
   const topics = topicsFound(text)
-  // A finger that is drawn up or down a note scrolls the page, and it is not
-  // offered the typed line.
+  // A finger is not offered the typed line, and moves a note only with the
+  // circle: without it, one drawn up or down a note scrolls the page.
   const isByTouch = pressedBy() === 'touch'
+  const hasDrag = !isByTouch || circle === 'on'
   // Without a keyboard no mode is met, and no command is for its keys.
   const hasKeyboard = useHasKeyboard()
   const isUsed = (line: Line) => hasKeyboard || !isForKeyboard(line)
@@ -256,9 +260,7 @@ export function HelpEntries(props: HelpEntriesProps) {
               <li key={what}>
                 <span>
                   {what}
-                  {!isByTouch &&
-                    ids.includes('up') &&
-                    ', or drag it up or down'}
+                  {hasDrag && ids.includes('up') && ', or drag it up or down'}
                 </span>
                 {what === SELECT_SEVERAL ? (
                   <WaysToSelect />
@@ -304,7 +306,7 @@ export function HelpEntries(props: HelpEntriesProps) {
                 <li>
                   <span>
                     Esc goes back a step: from one note to its chord, out of
-                    selecting, then to Normal.
+                    selecting, then to Normal, and then to View.
                   </span>
                 </li>
                 <li>

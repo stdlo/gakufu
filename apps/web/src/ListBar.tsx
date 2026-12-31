@@ -1,10 +1,23 @@
 import type { Named } from './db.ts'
 import { Icon } from './icons.tsx'
-import type { Place } from './lists.ts'
-import { keepFocus } from './Tool.tsx'
+import type { Back } from './BackLink.tsx'
+import { keepFocus } from './keepFocus.ts'
+import { listAddress, type Place } from './lists.ts'
 
 // The list a score is read in, and where the score is in it.
-export type ReadIn = { id: string; name: string; place: Place<Named> }
+export type ReadIn = {
+  id: string
+  name: string
+  // Whether it is a book, whose pieces stand in the library under it.
+  isBook: boolean
+  place: Place<Named>
+}
+
+export function wayBack(list: ReadIn | undefined): Back {
+  return list && !list.isBook
+    ? { to: listAddress(list.id), name: list.name }
+    : undefined
+}
 
 // What a score read in a list has under it: which score it is and where in
 // the list, between the ways to the one before and the next, each in a

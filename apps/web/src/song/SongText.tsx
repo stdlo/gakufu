@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { keepOffKeyboard } from '../keyboardRoom.ts'
 import type { SongEditing } from './editing.ts'
 import { ToldItems } from './ToldBar.tsx'
 
@@ -29,7 +28,6 @@ export function SongText(props: {
   useEffect(() => {
     box.current?.focus({ preventScroll: true })
     box.current?.setSelectionRange(0, 0)
-    return keepOffKeyboard()
   }, [])
   return (
     <section className="song-text" aria-label="Text of the song">

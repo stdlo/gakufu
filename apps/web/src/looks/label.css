@@ -7,6 +7,8 @@
    library is a sleeve with its spine showing, and a printer's register marks
    stand beside the paper. */
 [data-look='label'] {
+  /* The circle of choices turns as it opens, as a record does. */
+  --circle-turn: -40deg;
   --paper: #f6f4ee;
   --desk: #dddbd0;
   --ink: #151514;
@@ -73,8 +75,22 @@
 
   /* The ground has the grain of paper that went through a copier. It is
      one small tile drawn once. */
+  [data-look='label'] {
+    --desk-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+
   [data-look='label'] body {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+    background-image: var(--desk-grain);
+  }
+
+  @media (any-pointer: coarse) {
+    [data-look='label'] .library > header::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background-image: var(--desk-grain);
+    }
   }
 
   /* The words on a button are small print. A menu's commands are read as a
@@ -86,7 +102,8 @@
       .wordmark,
       .play,
       .issue-line,
-      [role='menuitem'],
+      [role^='menuitem'],
+      .menu > *,
       :is(.bar.under, .cells, .entry-piano, .sticker, .names, .shapes, .actions)
         *,
       .popover-body .choices *,
@@ -129,7 +146,7 @@
     border-bottom: var(--label-rule) solid var(--ink);
   }
 
-  [data-look='label'] .foot > .bar.under,
+  [data-look='label'] .stage > .bar.under,
   [data-look='label'] .foot > :first-child:not(:empty),
   [data-look='label'] .foot > :first-child:empty + * {
     border-top: var(--label-rule) solid var(--ink);
@@ -199,7 +216,7 @@
   /* On a narrow phone the name leaves room for the buttons beside it. */
   @media (max-width: 400px) {
     [data-look='label'] .wordmark {
-      font-size: 1.8rem;
+      font-size: min(1.8rem, 6.4vw);
     }
   }
 
@@ -219,6 +236,10 @@
     font-family: var(--title-font);
     font-size: 1.25rem;
     font-weight: 400;
+  }
+
+  [data-look='label'] .library .in-book > li .title {
+    font-size: 1.1rem;
   }
 
   /* The round label, as a record has: a disc of the colour with the hole

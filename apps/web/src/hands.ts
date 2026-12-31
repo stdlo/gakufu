@@ -1,4 +1,4 @@
-// What the fingering panel shows of a hand: where in the score it is, and the
+// What the fingering window shows of a hand: where in the score it is, and the
 // shapes it takes around there.
 
 import {
@@ -22,7 +22,7 @@ export function measuresAround(measure: number): { from: number; to: number } {
   return { from, to: from + MEASURES_TOGETHER }
 }
 
-// Where the panel looks: from the first event it shows to the last, and the
+// Where the window looks: from the first event it shows to the last, and the
 // passage that is played round and round, if one is.
 export type Looking = {
   score: Score

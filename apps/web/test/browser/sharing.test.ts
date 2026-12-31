@@ -16,6 +16,7 @@ import {
 import { clipboardPermissions } from '@gakufu/test-browser'
 import type { Download, Page } from 'playwright'
 import { address, newContext } from './app.ts'
+import { barsNoted, noteBars } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
 import {
   ANOTHER_WAY,
@@ -395,21 +396,20 @@ test('“This score” offers for a score from a link only what works without ke
   const { page, errors } = await openLink(link)
   await page.context().grantPermissions(clipboardPermissions)
   await page.locator('.systems svg').first().waitFor()
-  await openFrom(page, 'This score')
-  const menu = page.getByRole('dialog', { name: 'This score' })
+  await openFrom(page, 'Options')
+  const menu = page.getByRole('tabpanel', { name: 'This score' })
   assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
-    'Issues None',
     'Share a link',
     'Save a copy',
+    'Issues None',
     'MusicXML',
     'MIDI',
     'PDF',
-    'Options',
   ])
   assert.equal(await menu.getByRole('textbox').count(), 0)
   await menu.getByText('Layout', { exact: true }).click()
   assert.deepEqual(
-    await menu.locator('.asked .field > span').allTextContents(),
+    await menu.locator('.folds .field > span').allTextContents(),
     ['Line breaks'],
   )
   assert.equal(await menu.getByRole('textbox').count(), 0)
@@ -655,7 +655,7 @@ test('MusicXML whose writer cannot be fetched is not exported, the score’s row
   assert.equal(download.suggestedFilename(), 'Ode to Joy.musicxml')
 })
 
-test('while the editor is fetched the score’s title and that it is opening are shown, and the way back works', async () => {
+test('while the editor is fetched the score’s title and that it is opening are shown between the bars where they stay, and the way back works', async () => {
   const context = await newContext()
   // The editor's file is held back until the test lets it go.
   let fetchEditor = () => {}
@@ -676,10 +676,13 @@ test('while the editor is fetched the score’s title and that it is opening are
   )
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await noteBars(page)
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
   fetchEditor()
   await page.locator('.systems svg').first().waitFor()
+  const noted = await barsNoted(page)
+  assert.equal(noted.length, 1, JSON.stringify(noted))
 })
 
 // A browser whose storage fails when one of its stores is read.

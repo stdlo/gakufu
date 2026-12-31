@@ -123,14 +123,16 @@ function wordsOf(text: string): string {
   return ` ${words.replaceAll(/\b(pre|post) (?=chorus)/g, '$1-').trim()} `
 }
 
-// Whether a pattern's part names a section, one or several, as "Verses" does.
-function isFor(part: string, name: string): boolean {
+// The first pattern whose part names a section, one or several, as "Verses"
+// does.
+function namedFor(strums: StrumPattern[], name: string) {
   const named = wordsOf(name).trim()
-  const words = wordsOf(part)
-  return (
-    named !== '' &&
-    ['', 's', 'es'].some((ending) => words.includes(` ${named}${ending} `))
-  )
+  if (named === '') return undefined
+  const names = ['', 's', 'es'].map((ending) => ` ${named}${ending} `)
+  return strums.find(({ part }) => {
+    const words = wordsOf(part)
+    return names.some((each) => words.includes(each))
+  })
 }
 
 // The pattern a section is strummed in: one whose part names it, as "Verse 2"
@@ -139,13 +141,21 @@ export function strumFor(
   { strums = [] }: Pick<Song, 'strums'>,
   { name = '' }: Pick<Section, 'name'>,
 ): StrumPattern | undefined {
-  const kind = kindOfSection(name)
   return (
-    strums.find(({ part }) => isFor(part, name)) ??
-    strums.find(({ part }) => isFor(part, kind)) ??
+    namedFor(strums, name) ??
+    namedFor(strums, kindOfSection(name)) ??
     strums.find(({ part }) => part === '' || WHOLE_SONG.test(part)) ??
     strums[0]
   )
+}
+
+// The tempo a song is played at in a pattern: the pattern's own, or else the
+// song's, where either says one.
+export function tempoIn(
+  { tempo }: Pick<Song, 'tempo'>,
+  pattern: StrumPattern | undefined,
+): number | undefined {
+  return pattern?.tempo ?? tempo
 }
 
 // The time signature a song is in: its own, or the one its first pattern fills

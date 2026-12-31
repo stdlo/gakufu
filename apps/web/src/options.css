@@ -10,316 +10,104 @@
   line-height: var(--options-line);
 }
 
-/* A setting that is not offered, as light or dark in a look with a ground
-   of its own, keeps its room. */
-#options fieldset[hidden] {
-  display: block;
+/* A low window has all of it in less room between things. */
+@media screen and (max-height: 760px) {
+  #options {
+    --room: 0.75;
+  }
+}
+
+/* Which part is in sight and what the app is stay in sight, and the part
+   itself scrolls between them where it is too long for the window. */
+#options > .popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Both parts stand in one place, which is as high as the higher of them, so
+   that the panel is as large with either in sight. */
+.parts {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.parts > .part {
+  grid-area: 1 / 1;
+}
+
+.part[data-off] {
   visibility: hidden;
 }
 
-/* What only some looks offer has one place, under the looks: light or dark,
-   or how Riso is printed. */
-.by-look {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+:is(.parts, .part) {
+  min-height: 0;
 }
 
-.by-look > * {
-  grid-area: 1 / 1;
-  align-self: start;
+.part {
+  align-content: start;
 }
 
-/* Each setting's choices are pictures of what they give, side by side in
-   one row that never wraps. */
-.pictures {
+.tabs {
+  flex: none;
   display: flex;
-  gap: var(--space-8);
-}
-
-/* A choice is its picture with its name under it. Its radio button is not
-   shown: it covers the choice, so it sticks out of nothing, and takes the
-   press. */
-.pictures > label {
-  position: relative;
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  justify-content: start;
-  gap: var(--space-4);
-  min-width: 0;
-  min-height: var(--control);
-  cursor: pointer;
-}
-
-.pictures > label > input {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.pictures .name {
-  overflow-wrap: anywhere;
-  font-size: var(--text-small);
-  color: var(--soft);
-}
-
-.pictures input:checked + .name {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-/* These fill their place once they are bold, and stay on their one line. */
-:is([data-setting='darkScore'], [data-setting='scoreSize']) .name {
-  white-space: nowrap;
-}
-
-/* The chosen picture has a ring of ink round it. The choice the keyboard is
-   on, name and picture together, has a ring of the colour round all of it,
-   so that both show on the one that is chosen. */
-.pictures .name + * {
-  outline: var(--line) solid var(--edge);
-  outline-offset: 1px;
-}
-
-.pictures input:checked + .name + * {
-  outline: 2px solid var(--ink);
-}
-
-.pictures > label:has(> input:focus-visible) {
-  z-index: 1;
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-/* A look, as the app in small: a bar with a pressed tool, the paper with
-   two staves on its desk, and the foot with the mode's block. A look's
-   own stylesheet draws the parts its way. */
-.miniature {
-  display: grid;
-  grid-template-rows: 9px 1fr 7px;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  background: var(--desk);
-  border-radius: var(--round-small);
-}
-
-.miniature .mini-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-4);
-  background: var(--chrome);
   border-bottom: var(--line) solid var(--edge);
 }
 
-.miniature .mini-bar i {
-  width: 9px;
-  height: 3px;
-  background: var(--soft);
+/* The part in sight has a bar of the colour under its name. */
+#options .tabs > button {
+  flex: 1 1 0;
+  min-height: var(--control);
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--soft);
 }
 
-.miniature .mini-bar .pressed {
-  height: 100%;
-  background: var(--accent-soft);
-  border-bottom: 1px solid var(--accent);
-}
-
-.miniature .mini-desk {
-  display: grid;
-  padding: var(--space-4) var(--space-8) 0;
-}
-
-.miniature .mini-paper {
-  display: grid;
-  align-content: space-evenly;
-  padding: 0 var(--space-4);
-  background: var(--paper);
-  box-shadow: 0 1px 3px var(--shadow-near);
-}
-
-/* A staff: five lines, a pixel apart. */
-.miniature .mini-paper i {
-  height: 9px;
-  background: repeating-linear-gradient(
-    to bottom,
-    var(--ink) 0 1px,
-    transparent 1px 2px
-  );
-}
-
-.miniature .mini-foot {
-  background: var(--chrome);
-  border-top: var(--line) solid var(--edge);
-}
-
-.miniature .mini-foot i {
-  display: block;
-  width: 16px;
-  height: 100%;
-  background: var(--accent);
-}
-
-/* Light, dark, or as the system is: the look's ground with a line of its
-   ink on it, and for the system half of each. */
-.ground {
-  display: flex;
-  width: 100%;
-  height: var(--control);
-  border-radius: var(--round-small);
-  overflow: hidden;
-}
-
-.ground > span {
-  flex: 1;
-  background: var(--paper);
-}
-
-/* Its name is written on it, in its own ink, where both halves show
-   under it. */
-[data-setting='theme'] .pictures > label {
-  display: grid;
-  place-items: center;
-  justify-content: stretch;
-}
-
-[data-setting='theme'] .pictures > label > :is(.name, .ground) {
-  grid-area: 1 / 1;
-}
-
-[data-setting='theme'] .ground {
-  justify-self: stretch;
-}
-
-[data-setting='theme'] .name {
-  z-index: 1;
-  padding: 0 var(--space-2);
-  overflow-wrap: normal;
-  background: var(--paper);
+#options .tabs > button[aria-selected='true'] {
   color: var(--ink);
-  border-radius: var(--round-small);
+  font-weight: 600;
+  box-shadow: inset 0 -3px 0 var(--accent);
 }
 
-/* A colour: a disc of it. */
-[data-setting='accent'] .pictures {
-  gap: 0;
+#options .tabs > button:focus-visible {
+  outline-offset: -2px;
 }
 
-[data-setting='accent'] .pictures > label {
-  justify-content: center;
-}
-
-/* Its name is for a screen reader and the tooltip. */
-[data-setting='accent'] .name {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.swatch {
-  width: 26px;
-  height: 26px;
-  background: var(--accent);
-  border-radius: 50%;
-}
-
-.pictures .name + .swatch {
-  outline: none;
-}
-
-.pictures input:checked + .name + .swatch {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
-}
-
-/* A paper: a sheet of it with a measure on it. */
-.sheet-of {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  padding: var(--space-8) 0;
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: var(--round-small);
-}
-
-/* What a dark theme does with the score: its sheet, dark or light, on the
-   dark desk. */
-.desk-of {
-  display: grid;
-  width: 100%;
-  padding: var(--space-6) var(--space-12);
-  background: var(--desk);
-  border-radius: var(--round-small);
-}
-
-.desk-of .sheet-of {
-  padding: var(--space-2) 0;
-}
-
-/* The size of the music: the same measure at each size, standing on one
-   line. */
-[data-setting='scoreSize'] .pictures {
-  align-items: end;
-}
-
-[data-setting='scoreSize'] .measure {
-  max-width: 100%;
-  outline: none;
-}
-
-[data-setting='scoreSize'] input:checked + .name + .measure {
-  outline: none;
-}
-
-[data-setting='scoreSize'] label:has(input:checked) {
-  box-shadow: inset 0 -2px 0 var(--ink);
-}
-
-.measure {
-  display: block;
-  height: auto;
-}
-
-/* Two settings side by side where there is room for both. */
-.pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-12);
-}
-
-.pair > * {
-  flex: 1 1 calc(8 * var(--options-line));
-}
-
-/* The switches stand one under another, so that none goes to another line
-   in the wider letters of some looks. */
-.checks {
-  display: grid;
-  gap: 0 var(--space-8);
-}
-
-/* The build and the licences stand in a row, and so do the button for syncing
-   and how that stands, with the round label at the end where there is one. */
-#options :is(.detail, .last-line, .sync-line) {
+/* What the app is, in one row where it fits. */
+#options footer {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-16);
+  padding: var(--space-4) var(--space-16);
+  border-top: var(--line) solid var(--edge);
+  font-size: var(--text-small);
 }
 
-/* What is shown under a score, one under another in two columns while their
-   words fit. */
-#this-score .checks {
+/* Each is as tall as a button, for a finger. */
+#options footer a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control);
+  min-height: var(--control);
+}
+
+/* The ways to the rest of the app have a row of their own over it. */
+#options .ways {
+  flex: 1 0 100%;
+  display: flex;
+  gap: var(--space-8);
+}
+
+/* Switches stand in two columns while their words fit. */
+.checks {
+  display: grid;
   grid-template-columns: repeat(
     auto-fit,
     minmax(min(100%, 10rem), max-content)
@@ -327,23 +115,52 @@
   gap: var(--space-4) var(--space-16);
 }
 
-/* The build is set like the words before it. */
+/* What the build opens is a link among the others, though it goes nowhere. */
 #options .build button {
+  min-height: var(--control);
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--accent);
+  font: inherit;
   letter-spacing: inherit;
+  text-decoration: underline;
   text-transform: inherit;
 }
 
 /* Which score this is. */
-#this-score p.detail {
+#options p.detail {
   overflow-wrap: anywhere;
+}
+
+/* What is done with what is open stands over a line, and what is set for it
+   under that. */
+.done-with {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  padding-bottom: var(--space-12);
+  border-bottom: var(--line) solid var(--edge);
 }
 
 /* What is done with the open score: buttons side by side while their words
    fit, each as wide as the others. */
 .actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
   gap: var(--space-8);
+}
+
+/* The kinds of file stand after the word for all of them. */
+.actions.exporting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.exporting > .tool {
+  flex: 1 1 auto;
 }
 
 /* Words on two lines have the room for them, with a mouse too. */
@@ -353,28 +170,9 @@
   line-height: 1.15;
 }
 
-.actions .tool,
-.import-sound .tool {
+:is(.actions, .import-sound) .tool {
   background: var(--paper);
   border-color: var(--edge);
-}
-
-#options .sync-line {
-  flex: 1 1 0;
-  min-width: min-content;
-}
-
-/* What is folded has the room between its settings that those over it have. */
-.set-once {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-12);
-}
-
-/* The round label is in Options on a phone alone, whose library has no room
-   for it: there it says which build it is. */
-#options .sticker {
-  display: none;
 }
 
 /* The 24 words that bring the secret back, numbered, three abreast. */

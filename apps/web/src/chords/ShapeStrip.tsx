@@ -1,6 +1,6 @@
 import type { GuitarHand } from '@gakufu/theory'
 import { useEffect, useRef } from 'react'
-import { keepFocus } from '../Tool.tsx'
+import { keepFocus } from '../keepFocus.ts'
 import { SmallShape, shapeText } from './SmallShape.tsx'
 
 type Props = {

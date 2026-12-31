@@ -2,18 +2,13 @@ import type { PagesPiece } from '@gakufu/pages'
 import { useRef } from 'react'
 import { HelpOpener } from '../Help.tsx'
 import { Icon } from '../icons.tsx'
-import { Opener } from '../Popover.tsx'
-import { keepFocus } from '../Tool.tsx'
+import { OptionsOpener } from '../Options.tsx'
+import type { Back } from '../BackLink.tsx'
+import { keepFocus } from '../keepFocus.ts'
 import { useWholeRow } from '../wholeRow.ts'
 
 // What the bar has words on, the least needed first.
-const WORDED = [
-  '.help-opener',
-  '.app-options',
-  '.this-score',
-  '.read > .tool',
-  '.write',
-]
+const WORDED = ['.help-opener', '.options-opener', '.read > .tool', '.write']
 
 function leastNeededWords(bar: HTMLElement): Element[] {
   return WORDED.map((selector) => bar.querySelector(selector)).filter(
@@ -25,9 +20,7 @@ function leastNeededWords(bar: HTMLElement): Element[] {
 // without notes.
 export function PagesBar(props: {
   piece: PagesPiece
-  // Where the way back goes for a score read in a list: to the list, by its
-  // name.
-  back: { to: string; name: string } | undefined
+  back: Back
   onRead: () => void
   // Writing with a finger or the mouse, as the pencil always does.
   onWrite: () => void
@@ -70,25 +63,8 @@ export function PagesBar(props: {
         <Icon name="pencil" />
         <span>Write</span>
       </button>
-      <Opener
-        popover="this-score"
-        className="tool this-score"
-        title="This score"
-        onPointerDown={keepFocus}
-      >
-        <Icon name="sheet" />
-        <span>This score</span>
-      </Opener>
-      <Opener
-        popover="options"
-        className="tool app-options"
-        title="Options"
-        onPointerDown={keepFocus}
-      >
-        <Icon name="sliders" />
-        <span>Options</span>
-      </Opener>
       <HelpOpener />
+      <OptionsOpener isNamed />
     </header>
   )
 }

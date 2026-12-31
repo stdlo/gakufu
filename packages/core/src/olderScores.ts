@@ -1,7 +1,7 @@
 // A score an older Gakufu made, as this one holds it.
 
 import { produce } from 'immer'
-import { SCHEMA_VERSION, type Event, type Score } from './model.ts'
+import { SCHEMA_VERSION, type Score } from './model.ts'
 import { sungIn } from './sungPlaces.ts'
 
 // A score as its version made it, which says what its fields mean.
@@ -20,24 +20,24 @@ function heldAlongSlurs(score: VersionedScore): VersionedScore {
         const voices = Math.max(...measures.map(({ voices }) => voices.length))
         for (let voice = 0; voice < voices; voice += 1) {
           const places = sungIn(measures, voice)
-          const events = places.map(
-            ({ measure, event }): Event | undefined =>
-              measures[measure]?.voices[voice]?.events[event],
-          )
-          events.forEach((event, index) => {
-            for (const lyric of event?.lyrics ?? []) {
-              const end = places.findIndex(
-                ({ isJoined }, at) =>
-                  at > index &&
-                  (!isJoined ||
-                    events[at]?.lyrics?.some(
-                      ({ verse }) => verse === lyric.verse,
-                    )),
-              )
-              const heldOver = (end === -1 ? places.length : end) - index - 1
+          // From the last to the first: where the notes joined to a place end,
+          // and the next words of each verse among them.
+          let end = places.length
+          const next = new Map<number, number>()
+          for (const [index, place] of [...places.entries()].toReversed()) {
+            const { measure, event, isJoined } = place
+            const { lyrics = [] } =
+              measures[measure]?.voices[voice]?.events[event] ?? {}
+            for (const lyric of lyrics) {
+              const heldOver = (next.get(lyric.verse) ?? end) - index - 1
               if (heldOver > 0) lyric.heldOver = heldOver
             }
-          })
+            for (const { verse } of lyrics) next.set(verse, index)
+            if (!isJoined) {
+              end = index
+              next.clear()
+            }
+          }
         }
       }
     }

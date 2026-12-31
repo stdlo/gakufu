@@ -8,7 +8,12 @@ import {
   type Score,
   type Voice,
 } from '@gakufu/core'
-import { plainLine, typedLines } from '@gakufu/core/chordText'
+import {
+  plainLine,
+  typedLines,
+  type TimeSignature,
+} from '@gakufu/core/chordText'
+import { slotStarts } from '@gakufu/core/chordTiming'
 import { checkedSong } from '../checked.ts'
 import { isChordName } from '../chordNames.ts'
 import {
@@ -119,6 +124,17 @@ function placeName(marks: Marks, at: number, written: string): void {
   else if (name) marks.over.push({ at, text: name })
 }
 
+const HOW_LONG = 'How long some chords are held'
+
+// Whether each measure has one chord, from its start: words with chords over
+// them are played so, a measure for each chord.
+function isChordAMeasure(measures: Measure[]): boolean {
+  return measures.every(
+    ({ chords: [first, ...others] }) =>
+      first?.tick === 0 && others.length === 0,
+  )
+}
+
 // A line of a verse, each chord over the syllable sung with it, or after the
 // one before where none is.
 function wordsOf(measures: Measure[], verse: number): Line {
@@ -149,14 +165,49 @@ function wordsOf(measures: Measure[], verse: number): Line {
   return { kind: 'words', text, chords, ...(over.length > 0 && { over }) }
 }
 
-// A line of chords alone, in the measures the score has.
-function barsOf(measures: Measure[]): Line {
+const HELD = '.'
+
+// The most even steps a measure is written in, for a chord to stand on one.
+const MOST_STEPS = 8
+
+// The fewest even steps of a measure that each of some chords starts on one of,
+// as the ticks they start at, or nothing where one is between any.
+function stepsUnder(
+  chords: Named[],
+  time: TimeSignature,
+): number[] | undefined {
+  return Array.from({ length: MOST_STEPS }, (_, index) =>
+    slotStarts(
+      Array.from({ length: index + 1 }, () => ({})),
+      time,
+    ),
+  ).find((starts) => chords.every(({ tick }) => starts.includes(tick)))
+}
+
+// A line of chords alone, in the measures the score has. A chord goes on
+// through each step and each measure with a "." in it.
+function barsOf(
+  measures: Measure[],
+  time: TimeSignature,
+  { tell }: Teller,
+): Line {
   const chords: PlacedChord[] = []
   let text = '|'
   for (const measure of measures) {
+    const names = measure.chords.map(({ tick, name }) => ({
+      tick,
+      name: onOneLine(name).trim(),
+    }))
+    const named = names.filter(({ name }) => isChordName(name))
+    const steps = stepsUnder(named, time)
+    if (!steps) tell(HOW_LONG)
+    const held = (steps ?? [])
+      .filter((step) => !named.some(({ tick }) => tick === step))
+      .map((tick) => ({ tick, name: HELD }))
     text += ' '
-    for (const { name: written } of measure.chords) {
-      const name = onOneLine(written).trim()
+    for (const { name } of [...names, ...held].toSorted(
+      (one, other) => one.tick - other.tick,
+    )) {
       if (isChordName(name)) chords.push({ at: text.length, name })
       else text += name
       text += ' '
@@ -181,16 +232,19 @@ function sectionsAt(
   lines: Range[],
   measures: Measure[],
   mark: string | undefined,
+  time: TimeSignature,
+  teller: Teller,
 ): Section[] {
   const sung = measures.slice(range.from, range.to).flatMap((one) => one.sung)
   const verses = [...new Set(sung.map(({ verse }) => verse))].toSorted(
     (one, other) => one - other,
   )
+  // A measure with no chord named in it is one that the last chord is held
+  // through, where there are any.
+  const hasChords = measures.some(({ chords }) => chords.length > 0)
   const played = lines
     .map(({ from, to }) => measures.slice(from, to))
-    .filter((line) =>
-      line.some((one) => one.chords.length > 0 || one.sung.length > 0),
-    )
+    .filter((line) => hasChords || line.some((one) => one.sung.length > 0))
   if (played.length === 0) return []
   return (verses.length > 0 ? verses : [undefined]).map((verse): Section => {
     const name =
@@ -201,10 +255,11 @@ function sectionsAt(
         const isSung = line.some((one) =>
           one.sung.some((syllable) => syllable.verse === verse),
         )
-        if (verse !== undefined && isSung) return [wordsOf(line, verse)]
-        return line.some(({ chords }) => chords.length > 0)
-          ? [barsOf(line)]
-          : []
+        if (verse === undefined || !isSung) {
+          return hasChords ? [barsOf(line, time, teller)] : []
+        }
+        if (hasChords && !isChordAMeasure(line)) teller.tell(HOW_LONG)
+        return [wordsOf(line, verse)]
       }),
     }
   })
@@ -269,6 +324,15 @@ export function songFromScore(
     chords: chordsAt(named, index),
     sung: sungAt(singing, index),
   }))
+  const isEmpty = read.every(
+    ({ chords, sung }) => chords.length === 0 && sung.length === 0,
+  )
+  const [start] = measures
+  if (isEmpty || !start) {
+    throw new SongError('This score has no words and no chord names.')
+  }
+  const teller = createTeller()
+  tellOfTheRest(score, new Set([named, singing]), teller)
   const marked = measures.flatMap(({ rehearsal }, index) =>
     rehearsal ? [index] : [],
   )
@@ -279,21 +343,17 @@ export function songFromScore(
         linesOf(measures, range),
         read,
         measures[range.from]?.rehearsal,
+        start.time,
+        teller,
       ),
   )
-  if (sections.length === 0) {
-    throw new SongError('This score has no words and no chord names.')
-  }
-  const teller = createTeller()
-  tellOfTheRest(score, new Set([named, singing]), teller)
-  const [start] = measures
   const song = checkedSong(
     {
       title,
       artist: composer,
-      key: start?.key,
-      time: start?.time,
-      tempo: start?.tempo,
+      key: start.key,
+      time: start.time,
+      tempo: start.tempo,
       capo: named.capo,
       tuning: named.tuning,
       sections,

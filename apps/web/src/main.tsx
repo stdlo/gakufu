@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { Failure } from './Failure.tsx'
+import { keepOffKeyboard } from './keyboardRoom.ts'
 import { closeOnPressOutside } from './leaving.ts'
 import { LookNotice } from './LookNotice.tsx'
 import { startPlace } from './place.ts'
@@ -10,15 +11,18 @@ import { dressed } from './settings.ts'
 import { UpdateNotice, watchForUpdates } from './UpdateNotice.tsx'
 import './styles.css'
 import './bars.css'
+import './song/songBars.css'
 import './score.css'
 import './piano.css'
 import './popovers.css'
 import './options.css'
+import './appOptions.css'
 import './library.css'
 import './print.css'
 import './phone.css'
 import './narrow.css'
 import './touch.css'
+import './edges.css'
 import './forced.css'
 
 const root = document.getElementById('root')
@@ -32,6 +36,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) watchForUpdates()
 
 closeOnPressOutside()
 followPointer()
+keepOffKeyboard()
 startPlace()
 
 createRoot(root).render(

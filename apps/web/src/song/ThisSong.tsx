@@ -1,4 +1,4 @@
-import { textThatFits } from '@gakufu/core'
+import { textThatFits, type Sound } from '@gakufu/core'
 import {
   HIGHEST_CAPO,
   timeOf,
@@ -9,49 +9,43 @@ import {
 } from '@gakufu/song'
 import { useState } from 'react'
 import { OpenKeptMark } from '../OpenKeptMark.tsx'
-import { Opener, Popover } from '../Popover.tsx'
+import { Options } from '../Options.tsx'
 import { usePointer } from '../pointer.ts'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
+import { TypedField } from '../TypedField.tsx'
 import { commonStrums } from './commonStrums.ts'
+import type { RiffPlace } from './conversions.ts'
+import type { Goer, Going } from './going.ts'
+import { HowPlayed, Sounds } from './HowPlayed.tsx'
 import { SONG_ACTIONS, type SongAction } from './songActions.ts'
-import { TEMPO, type Changed } from './songLine.ts'
+import type { Changed } from './songLine.ts'
 import { StrumArrows } from './StrumArrows.tsx'
 
-export const THIS_SONG = 'this-song'
+const GIVING = SONG_ACTIONS.filter(({ format }) => !format)
 
 type Change = (change: (song: Song) => Changed) => void
 
 function Names({ song, onChange }: { song: Song; onChange: Change }) {
-  function name(field: 'title' | 'artist', input: HTMLInputElement) {
-    const kind = field === 'title' ? 'title' : 'composer'
-    const typed = textThatFits(kind, input.value.trim())
-    // A song always has a title, and need not say whose it is.
-    if (field === 'title' && !typed) input.value = song.title
-    else if (typed !== (song[field] ?? '')) {
-      onChange((song) => ({
-        song: withFields(song, { [field]: typed || undefined }),
-        told: [],
-      }))
-    }
-  }
-  const fields = [
-    { field: 'title', label: 'Title' },
-    { field: 'artist', label: 'Artist' },
-  ] as const
-  return fields.map(({ field, label }) => (
-    <label key={field} className="field">
-      <span>{label}</span>
-      <input
-        key={song[field]}
-        defaultValue={song[field]}
-        autoComplete="off"
-        onBlur={(event) => name(field, event.currentTarget)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur()
-        }}
+  const name = (fields: { title: string } | { artist: string | undefined }) =>
+    onChange((song) => ({ song: withFields(song, fields), told: [] }))
+  return (
+    <div className="fields">
+      <TypedField
+        label="Title"
+        value={song.title}
+        isNeeded
+        onTyped={(typed) => name({ title: textThatFits('title', typed) })}
       />
-    </label>
-  ))
+      <TypedField
+        label="Artist"
+        value={song.artist ?? ''}
+        isNeeded={false}
+        onTyped={(typed) =>
+          name({ artist: textThatFits('composer', typed) || undefined })
+        }
+      />
+    </div>
+  )
 }
 
 // The capo is moved with other chords under it, for the same sound, or with the
@@ -90,40 +84,6 @@ function Capo({ song, onChange }: { song: Song; onChange: Change }) {
         onClick={() => onChange((song) => withCapo(song, fret, 'shapes'))}
       >
         Same chords
-      </button>
-    </form>
-  )
-}
-
-function Tempo(props: {
-  song: Song
-  onChange: Change
-  onRefused: (why: string) => void
-}) {
-  const { song } = props
-  const [typed, setTyped] = useState(String(song.tempo ?? ''))
-  return (
-    <form
-      className="asked"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const { change, says } = TEMPO.read(typed || 'none', song)
-        if (change) props.onChange(change)
-        else props.onRefused(says)
-      }}
-    >
-      <label className="field">
-        <span>Tempo</span>
-        <input
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="None"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-        />
-      </label>
-      <button type="submit" aria-label="Set tempo">
-        Set
       </button>
     </form>
   )
@@ -200,9 +160,9 @@ function StrumPatterns({ song, onChange }: { song: Song; onChange: Change }) {
 function Export(props: { onDo: (action: SongAction) => void }) {
   const { songColumns } = useSettings()
   return (
-    <details>
-      <summary>Export</summary>
-      <div className="actions">
+    <>
+      <div className="actions exporting">
+        <span className="detail">Export</span>
         {SONG_ACTIONS.filter(({ format }) => format).map((action) => (
           <button
             key={action.does}
@@ -214,7 +174,7 @@ function Export(props: { onDo: (action: SongAction) => void }) {
           </button>
         ))}
       </div>
-      <div className="field columns-on-paper">
+      <div className="field beside">
         <span id="song-columns">Columns on paper</span>
         <div className="segmented" role="group" aria-labelledby="song-columns">
           {CHOICES.songColumns.map((columns) => (
@@ -228,33 +188,111 @@ function Export(props: { onDo: (action: SongAction) => void }) {
           ))}
         </div>
       </div>
-    </details>
+    </>
   )
 }
 
-// Everything about the open song that is not on its sheet, as “This score” has
-// it for a score. A song from a link has only what works while it is not kept.
-export function ThisSong(props: {
+type ThisSongProps = {
   song: Song
   isLinked: boolean
+  goer: Goer
+  going: Going
   // What was last said, which its foot would say behind this.
   notice: string | undefined
   onChange: Change
   onDo: (action: SongAction) => void
   onDuplicate: () => void
+  riffs: RiffPlace[]
+  onRiff: (riff: RiffPlace) => void
+  onDuration: (duration: number | undefined) => void
+  onHear: (sound: Sound) => void
   // Says why nothing was done, or with nothing that this is over.
   onNotice: (notice: string | undefined) => void
   onCommands: () => void
-}) {
-  const { song, isLinked, notice, onChange, onDo, onNotice } = props
+}
+
+// Which song it is, what is done with it, and under that what is set for it. A
+// song from a link has only what works while it is not kept.
+function SongPart(props: ThisSongProps) {
+  const { song, isLinked, onChange, onDo } = props
+  return (
+    <>
+      <p className="detail">
+        <span className="typed">
+          {[song.title, song.artist].filter(Boolean).join(' · ')}
+        </span>
+        <OpenKeptMark id={song.id} />
+      </p>
+      <div className="done-with">
+        <div className="actions">
+          {GIVING.map((action) => (
+            <button
+              key={action.does}
+              className="tool"
+              onClick={() => onDo(action)}
+            >
+              {action.label}
+            </button>
+          ))}
+          {!isLinked && (
+            <button className="tool" onClick={props.onDuplicate}>
+              Duplicate
+            </button>
+          )}
+        </div>
+        <Export onDo={onDo} />
+        {props.riffs.length > 0 && (
+          <details>
+            <summary>Make a score of a riff</summary>
+            <div className="actions">
+              {props.riffs.map((riff) => (
+                <button
+                  key={`${riff.section} ${riff.line}`}
+                  className="tool"
+                  onClick={() => props.onRiff(riff)}
+                >
+                  {riff.name}
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
+      <HowPlayed
+        song={song}
+        goer={props.goer}
+        going={props.going}
+        onChange={onChange}
+        onDuration={props.onDuration}
+        onRefused={props.onNotice}
+      />
+      {!isLinked && <Names song={song} onChange={onChange} />}
+      <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
+      <div className="folds">
+        {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
+        <Sounds onHear={props.onHear} />
+      </div>
+    </>
+  )
+}
+
+// What the open song gives Options: everything about it that is not on its
+// sheet.
+export function ThisSong(props: ThisSongProps) {
+  const { notice, onNotice } = props
   const [isOpen, setOpen] = useState(false)
   const isByTouch = usePointer() === 'touch'
 
   return (
-    <Popover
-      id={THIS_SONG}
-      title="This song"
-      about="song"
+    <Options
+      own={{ name: 'This song', holds: <SongPart {...props} /> }}
+      ways={
+        isByTouch && (
+          <button className="tool" onClick={props.onCommands}>
+            Commands
+          </button>
+        )
+      }
       refusal={
         isOpen &&
         notice && (
@@ -274,54 +312,6 @@ export function ThisSong(props: {
         onNotice(undefined)
         setOpen(false)
       }}
-    >
-      <p className="detail">
-        <span className="typed">
-          {[song.title, song.artist].filter(Boolean).join(' · ')}
-        </span>
-        <OpenKeptMark id={song.id} />
-      </p>
-      <div className="actions">
-        {SONG_ACTIONS.filter(({ format }) => !format).map((action) => (
-          <button
-            key={action.does}
-            className="tool"
-            onClick={() => onDo(action)}
-          >
-            {action.label}
-          </button>
-        ))}
-        {!isLinked && (
-          <button className="tool" onClick={props.onDuplicate}>
-            Duplicate
-          </button>
-        )}
-      </div>
-      <Export onDo={onDo} />
-      {!isLinked && <Names song={song} onChange={onChange} />}
-      <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
-      <Tempo
-        key={`tempo ${song.tempo}`}
-        song={song}
-        onChange={onChange}
-        onRefused={onNotice}
-      />
-      {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
-      <div className="actions">
-        <Opener popover="options" className="tool">
-          Options
-        </Opener>
-        {isByTouch && (
-          <>
-            <button className="tool" onClick={props.onCommands}>
-              Commands
-            </button>
-            <Opener popover="help" className="tool">
-              Help
-            </Opener>
-          </>
-        )}
-      </div>
-    </Popover>
+    />
   )
 }

@@ -9,5 +9,12 @@ export { CutScreen } from './CutScreen.tsx'
 export { openCutting } from './cutting.ts'
 export { PagesWorker } from './drawing.ts'
 export { KeepPages } from './KeepPages.tsx'
+export {
+  deleteSecondBook,
+  duplicateBook,
+  gatherAgain,
+  gatherBooks,
+  renameBook,
+} from './wholeBook.ts'
 export { loadMarks } from './keptMarks.ts'
 export { PagesScreen } from './PagesScreen.tsx'

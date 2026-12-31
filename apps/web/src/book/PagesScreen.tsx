@@ -18,8 +18,9 @@ import { keepAwake } from '../awake.ts'
 import type { StoredBook } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
+import { enlargeWithFingers } from '../larger.ts'
 import { isCovered } from '../leaving.ts'
-import { ListBar, type ReadIn } from '../ListBar.tsx'
+import { ListBar, wayBack, type ReadIn } from '../ListBar.tsx'
 import { listAddress } from '../lists.ts'
 import { Options } from '../Options.tsx'
 import { onSynced } from '../place.ts'
@@ -105,9 +106,19 @@ export function PagesScreen(props: {
   // not laid anew under a hand that is writing.
   const [laidFor, setLaidFor] = useState<Writing['strokes']>(new Map())
   const sheet = useRef<HTMLDivElement>(null)
-  const sight = useSight(sheet)
+  const { sight, zoomed } = useSight(sheet)
   const dress = useScoreDress()
   const hand = useHand()
+  // A hand that rests beside the pencil pinches nothing.
+  useEffect(
+    () =>
+      sheet.current
+        ? enlargeWithFingers(sheet.current, ({ timeStamp }) =>
+            hand.isPencilAtWork(timeStamp),
+          )
+        : undefined,
+    [hand],
+  )
 
   const parts = useMemo(() => book && partsOf(piece, book), [piece, book])
   const screens = useMemo(
@@ -177,7 +188,8 @@ export function PagesScreen(props: {
     near,
     isAsked,
     isHeld,
-    sight,
+    scale: sight?.scale ?? 1,
+    zoomed,
     dress,
     hand,
     onTaken: ignore,
@@ -360,7 +372,7 @@ export function PagesScreen(props: {
     >
       <PagesBar
         piece={piece}
-        back={list && { to: listAddress(list.id), name: list.name }}
+        back={wayBack(list)}
         onRead={() => setReading(true)}
         onWrite={write}
       />
@@ -373,7 +385,7 @@ export function PagesScreen(props: {
         <div
           className="pages"
           ref={sheet}
-          data-larger={sight ? '' : undefined}
+          data-zoomed={zoomed ? '' : undefined}
           data-by-hand={writing.isByHand || undefined}
           {...dress}
           {...pressed}
@@ -424,7 +436,7 @@ export function PagesScreen(props: {
         <ListBar title={piece.title} list={list} onOpen={openNeighbour} />
       )}
       <Help Entries={HelpEntries} />
-      {book && parts && (
+      {book && parts ? (
         <PagesScore
           piece={piece}
           book={book}
@@ -437,8 +449,9 @@ export function PagesScreen(props: {
           onTurn={turnPage}
           onRead={props.onImported}
         />
+      ) : (
+        <Options />
       )}
-      <Options standsUnder="this-score" />
     </div>
   )
 }

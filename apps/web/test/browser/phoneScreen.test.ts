@@ -9,15 +9,21 @@ import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { minuetPages, minuetScore } from './editorPage.ts'
 import { FOUR_ISSUES } from './fourIssues.ts'
+import { keepPages, toLibrary } from './keptBook.ts'
 import { drawnAtWidth } from './laidOut.ts'
-import { savedScore } from './savedScore.ts'
+import { printedPdf } from './madeBook.ts'
+import { putBook, savedScore } from './savedScore.ts'
 import {
   type Point,
   UPRIGHT,
   assertUsable,
+  barsNoted,
+  coverEdges,
   moved,
   newScore,
+  newSong,
   notehead,
+  noteBars,
   openApp,
   openSample,
   places,
@@ -25,6 +31,7 @@ import {
   modeNow,
   press,
   selectedCount,
+  showKeyboard,
   stored,
   swipe,
   swipeToRest,
@@ -34,12 +41,12 @@ import {
 // How large the letters are, and how high the search box.
 function sizes(page: Page) {
   return page.evaluate(() => {
-    const search = document.querySelector('input[type=search]')
+    const button = document.querySelector('.library > header > .primary')
     return {
       letters: Number.parseFloat(
         getComputedStyle(document.documentElement).fontSize,
       ),
-      control: search?.getBoundingClientRect().height,
+      control: button?.getBoundingClientRect().height,
     }
   })
 }
@@ -80,7 +87,7 @@ const TONES = fileURLToPath(
 test("a part's sounds, an imported soundfont's among them, fit a phone: each on a row of its own, as high as a finger, with nothing to slide sideways", async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'This score')
+  await press(page, 'Options')
   await page.locator('.sounds > summary').tap()
   await page.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
   const imported = page.getByRole('region', { name: 'Test tones' })
@@ -105,7 +112,7 @@ test("a part's sounds, an imported soundfont's among them, fit a phone: each on 
     assert.ok(row.left >= 0 && row.right <= 390)
     assert.equal(row.isOneRow, true)
   }
-  const body = page.locator('#this-score .popover-body')
+  const body = page.locator('#options .part:not([data-off])')
   assert.equal(
     await body.evaluate((box) => box.scrollWidth <= box.clientWidth),
     true,
@@ -204,22 +211,27 @@ test(
   'what is open over the page scrolls up and down alone, and the page behind it stays put',
   chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
   async () => {
-    const { page, errors } = await openApp(320, 400)
+    const { page, errors } = await openApp(320, 320)
     await press(page, 'Options')
     const start = await places(page)
-    const body = '#options .popover-body'
+    const body = '#options .part'
     await swipeOn(page, '#options .popover-heading', UP)
     assert.deepEqual(moved(start, await places(page)), [])
     await swipeOn(page, body, LEFT)
     assert.deepEqual(moved(start, await places(page)), [])
     for (let count = 0; count < 8; count += 1) await swipeOn(page, body, UP)
-    assert.deepEqual(moved(start, await places(page)), ['popover-body down'])
+    assert.deepEqual(moved(start, await places(page)), ['part down'])
     for (let count = 0; count < 9; count += 1) await swipeOn(page, body, DOWN)
     assert.deepEqual(moved(start, await places(page)), [])
     await press(page, 'Close')
-    // The page is longer than the screen, and scrolls again.
+    // On a screen that the list is longer than, it scrolls again, under the row
+    // that stands over it.
+    await page.setViewportSize({ width: 320, height: 240 })
+    const listed = await places(page)
+    await swipeOn(page, '.library > header', UP)
+    assert.deepEqual(moved(listed, await places(page)), [])
     await swipeOn(page, '.library .rows', UP)
-    assert.deepEqual(moved(start, await places(page)), ['page down'])
+    assert.deepEqual(moved(listed, await places(page)), ['page down'])
     assert.deepEqual(errors, [])
   },
 )
@@ -292,34 +304,122 @@ test("the kit and the box for words stay over a phone's keyboard", async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await change(page, 'Word')
-  // A keyboard leaves the page its height and makes less of it seen.
-  const keyboard = (height: number, offsetTop: number) =>
-    page.evaluate(
-      (seen) => {
-        const viewport = window.visualViewport
-        if (!viewport) throw new Error('The browser has no visual viewport')
-        for (const [name, value] of Object.entries(seen)) {
-          Object.defineProperty(viewport, name, { value, configurable: true })
-        }
-        viewport.dispatchEvent(new Event('resize'))
-      },
-      { height, offsetTop },
-    )
   const edgesOf = async (selector: string) => {
     const box = await page.locator(selector).boundingBox()
     assert.ok(box)
     return { top: box.y, bottom: box.y + box.height }
   }
-  await keyboard(460, 30)
+  await showKeyboard(page, 460, 30)
   assert.equal((await edgesOf('.editor')).top, 30)
   assert.equal((await edgesOf('.cells')).bottom, 490)
   const [words, keys] = [await edgesOf('.text-entry'), await edgesOf('.cells')]
   assert.ok(words.bottom <= keys.top)
-  await keyboard(844, 0)
+  await showKeyboard(page, 844, 0)
   assert.equal((await edgesOf('.editor')).top, 0)
   assert.equal((await edgesOf('.cells')).bottom, 844)
   assert.deepEqual(errors, [])
 })
+
+test("a field that a phone's keyboard would cover is in sight over it, in what is open over the page, and the row at the top stays", async () => {
+  const { page, errors } = await openApp()
+  await press(page, 'Import', 'Paste a tab')
+  const composer = page.getByLabel('Composer')
+  await composer.focus()
+  const covered = await composer.boundingBox()
+  assert.ok(covered && covered.y > 460)
+  const row = page.locator('.library > header')
+  const before = await row.boundingBox()
+  await showKeyboard(page, 460, 0)
+  const field = await composer.boundingBox()
+  assert.ok(field && field.y > 0 && field.y + field.height <= 460)
+  assert.deepEqual(await row.boundingBox(), before)
+  // The next field is over the keyboard too.
+  await page.locator('[name=tab]').focus()
+  await composer.focus()
+  const again = await composer.boundingBox()
+  assert.ok(again && again.y > 0 && again.y + again.height <= 460)
+  assert.deepEqual(errors, [])
+})
+
+for (const [held, width, height, insets] of [
+  ['upright', 390, 844, { left: 0, right: 0, bottom: 34 }],
+  ['on its side', 844, 390, { left: 59, right: 59, bottom: 21 }],
+] as const) {
+  test(
+    `on a phone ${held} no button is under a round corner or the system's bar, and the bar at the foot goes on to the edge`,
+    chromiumOnly('Only Chromium can be told of round corners'),
+    async () => {
+      const { page, errors } = await openApp(width, height)
+      await coverEdges(page, insets)
+      // The controls that are nearer to an edge than they may be. What slides
+      // under an edge is brought out from under it by sliding on.
+      const covered = () =>
+        page.evaluate(
+          ({ left, right, bottom }) =>
+            [...document.querySelectorAll('button, a, input, select')]
+              .filter((control) => {
+                const box = control.getBoundingClientRect()
+                if (!control.checkVisibility() || box.height === 0) return false
+                const slides = control.closest(
+                  '.entry-piano, .shapes, .neck-slide, .chord-shapes',
+                )
+                const climbs = control.closest(
+                  '.library > :not(header), .popover-body, .plus-sheet, .sheet, .each-hand, .song > .page',
+                )
+                const isAtSide =
+                  box.left < left || box.right > window.innerWidth - right
+                const isAtFoot = box.bottom > window.innerHeight - bottom
+                return (isAtSide && !slides) || (isAtFoot && !climbs)
+              })
+              .map((control) => control.outerHTML.slice(0, 80)),
+          insets,
+        )
+      const footOf = (selector: string) =>
+        page.locator(selector).evaluate((bar) => {
+          const buttons = [
+            ...bar.querySelectorAll('.tool, .segmented, .entry-piano'),
+          ].map((one) => one.getBoundingClientRect().bottom)
+          const { left, right, bottom } = bar.getBoundingClientRect()
+          return {
+            edges: [
+              left,
+              window.innerWidth - right,
+              window.innerHeight - bottom,
+            ],
+            under: window.innerHeight - Math.max(...buttons),
+          }
+        })
+      const toTheEdge = { edges: [0, 0, 0], under: insets.bottom }
+
+      assert.deepEqual(await covered(), [], 'the library')
+      await press(page, 'Options')
+      assert.deepEqual(await covered(), [], 'Options')
+      await press(page, 'Close')
+      await openSample(page, 'Study in A minor')
+      assert.deepEqual(await covered(), [], 'viewing')
+      assert.deepEqual(await footOf('.foot'), toTheEdge)
+      await press(page, 'Fingering')
+      assert.deepEqual(await covered(), [], 'the fingering panel')
+      await press(page, 'Fingering')
+      await change(page)
+      assert.deepEqual(await covered(), [], 'changing')
+      assert.deepEqual(await footOf('.foot'), toTheEdge)
+      await page.getByRole('button', { name: 'More to put on or do' }).tap()
+      assert.deepEqual(await covered(), [], 'the rest of the kit')
+      await page.getByRole('button', { name: 'Piano keys' }).tap()
+      assert.deepEqual(await covered(), [], 'the piano')
+      assert.deepEqual(await footOf('.foot'), toTheEdge)
+
+      await page.goto(address)
+      await newSong(page)
+      assert.deepEqual(await covered(), [], 'a song')
+      assert.deepEqual(await footOf('.song-foot'), toTheEdge)
+      await press(page, 'Edit')
+      assert.deepEqual(await covered(), [], 'the text of a song')
+      assert.deepEqual(errors, [])
+    },
+  )
+}
 
 // The middle of the part of a piano key that is its own: the lower part of a
 // white one, and the upper part of a black one.
@@ -466,7 +566,7 @@ async function openTwoOctaves(page: Page): Promise<void> {
       buffer: Buffer.from(scoreToFile(score)),
     })
   await page.locator('.systems svg').first().waitFor()
-  await press(page, 'This score', 'Commands')
+  await press(page, 'Options', 'Commands')
   await page
     .getByRole('combobox', { name: 'Search commands' })
     .fill('piano keys')
@@ -611,7 +711,7 @@ for (const width of [390, 320]) {
       const page = await context.newPage()
       await page.addInitScript(
         (chosen) => localStorage.setItem('gakufu.settings', chosen),
-        JSON.stringify({ look }),
+        JSON.stringify({ look, circle: 'off' }),
       )
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
@@ -624,7 +724,7 @@ for (const width of [390, 320]) {
       })
       const isWhole = (popover: string) =>
         page
-          .locator(`${popover} .popover-body`)
+          .locator(`${popover} .part:not([data-off])`)
           .evaluate((body) => body.scrollWidth <= body.clientWidth)
       await press(page, 'Options')
       assert.equal(await isWhole('#options'), true, `Options in ${look}`)
@@ -632,9 +732,11 @@ for (const width of [390, 320]) {
       await press(page, 'Close')
       await openSample(page, 'Ode to Joy')
       await assertUsable(page, `View in ${look}`)
-      await press(page, 'This score')
-      assert.equal(await isWhole('#this-score'), true, `This score in ${look}`)
+      await press(page, 'Options')
+      assert.equal(await isWhole('#options'), true, `This score in ${look}`)
       await assertUsable(page, `This score in ${look}`)
+      await page.getByRole('tab', { name: 'Gakufu' }).tap()
+      assert.equal(await isWhole('#options'), true, `Gakufu in ${look}`)
       await press(page, 'Close')
       await change(page)
       await assertUsable(page, `A note in ${look}`)
@@ -689,7 +791,7 @@ test('on a phone the piano keys are asked for from the command list, and stay wh
       .fill('piano keys')
     await page.getByRole('option', { name: 'Piano keys' }).tap()
   }
-  await press(page, 'This score', 'Commands')
+  await press(page, 'Options', 'Commands')
   await ask()
   await keys.first().waitFor()
   await page.locator('.entry-piano [data-midi="69"]').tap()
@@ -916,7 +1018,7 @@ test('Help says to drag a note only where a mouse can', async () => {
 test('Help tells a finger the kit, “+”, or the search that has each thing, and no mode', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'This score', 'Help')
+  await press(page, 'Options', 'Help')
   const help = page.getByRole('dialog', { name: 'Help' })
   assert.equal(await help.getByText('Modes', { exact: true }).count(), 0)
   const search = help.getByRole('searchbox', { name: 'Search Help' })
@@ -961,9 +1063,9 @@ test('“+” copies the selected note and pastes it over the next', async () =>
 test('a change “This score” refuses while viewing has the Change button beside it in the menu, which stays open for the change', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Jingle Bells')
-  await press(page, 'This score')
-  const menu = page.getByRole('dialog', { name: 'This score' })
-  const change = menu.getByRole('button', { name: 'Change to piano' })
+  await press(page, 'Options')
+  const menu = page.getByRole('dialog', { name: 'Options' })
+  const change = menu.getByRole('button', { name: 'Piano', exact: true })
   // A dimmed tool is still pressed, to be told why.
   await change.tap({ force: true })
   await menu
@@ -983,31 +1085,28 @@ test('a change “This score” refuses while viewing has the Change button besi
   assert.deepEqual(errors, [])
 })
 
-test('a title, a composer, and a recorder’s choices refused while viewing are said so in “This score”, and set there after Change', async () => {
+test('a title, a composer, and a recorder’s size refused while viewing are said so in Options, and set there after Change', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Jingle Bells')
-  const menu = page.getByRole('dialog', { name: 'This score' })
-  const setTwice = async (what: string) => {
-    await press(page, `Set ${what}`)
-    await menu.locator('.offer').getByRole('button').tap()
-    await press(page, `Set ${what}`)
-    await menu.waitFor({ state: 'hidden' })
-    await press(page, 'Done')
-  }
-  await press(page, 'This score')
-  await menu.getByRole('textbox', { name: 'Title' }).fill('Bells')
-  await setTwice('Title')
-  await press(page, 'This score')
+  const menu = page.getByRole('dialog', { name: 'Options' })
+  const refusal = menu.getByRole('status').getByText('Viewing.')
+  const title = menu.getByRole('textbox', { name: 'Title' })
+  const alto = menu.getByRole('button', { name: 'Alto' })
+  await press(page, 'Options')
+  // A dimmed answer is still pressed, to be told why.
+  await alto.tap({ force: true })
+  await refusal.waitFor()
+  await press(page, 'Close', 'Options')
+  await refusal.waitFor({ state: 'detached' })
+  await title.tap()
+  await refusal.waitFor()
+  await menu.locator('.offer').getByRole('button').tap()
+  await title.fill('Bells')
   await menu.getByRole('textbox', { name: 'Composer' }).fill('Pierpont')
-  await setTwice('Composer')
-  await press(page, 'This score')
-  await menu
-    .getByRole('combobox', { name: 'Recorder', exact: true })
-    .selectOption('alto')
-  await press(page, 'Set Recorder')
-  await menu.getByRole('status').getByText('Viewing.').waitFor()
-  const { composer } = await savedScore(page, 'Bells')
+  await alto.tap()
+  const { composer, parts } = await savedScore(page, 'Bells')
   assert.equal(composer, 'Pierpont')
+  assert.equal(parts[0]?.recorder?.size, 'alto')
   assert.deepEqual(errors, [])
 })
 
@@ -1015,15 +1114,16 @@ for (const [width, height] of UPRIGHT) {
   test(`“This score” has the speed and the tempo at the start, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
-    await press(page, 'This score')
-    const menu = page.getByRole('dialog', { name: 'This score' })
+    await press(page, 'Options')
+    const menu = page.getByRole('dialog', { name: 'Options' })
     await menu.getByRole('slider', { name: 'Speed' }).fill('0.7')
     await menu.getByText('Speed 70%').waitFor()
     await assertUsable(page, 'This score')
-    await menu.getByRole('textbox', { name: 'Tempo' }).fill('84')
-    await menu.getByRole('button', { name: 'Set Tempo' }).tap()
+    const tempo = menu.getByRole('textbox', { name: 'Tempo' })
+    await tempo.tap()
     await menu.locator('.offer').getByRole('button').tap()
-    await menu.getByRole('button', { name: 'Set Tempo' }).tap()
+    await tempo.fill('84')
+    await tempo.press('Enter')
     const { measures } = await savedScore(page, 'Ode to Joy')
     assert.equal(measures[0]?.tempo, 84)
     assert.deepEqual(errors, [])
@@ -1057,7 +1157,7 @@ test('Help, the menus, and the button a notice offers are named and large enough
   await assertUsable(page, 'Help on the library')
   await press(page, 'Close')
   await openSample(page, 'Ode to Joy')
-  await press(page, 'This score')
+  await press(page, 'Options')
   await assertUsable(page, 'This score')
   await press(page, 'Help')
   await page.getByRole('searchbox', { name: 'Search Help' }).fill('rest')
@@ -1143,12 +1243,13 @@ for (const [width, height, hasRoom] of [
     const { page, errors } = await openApp(width, height)
     await openMinuet(page)
     const count = await page.locator('.cells .issue-count').textContent()
-    const pages = page.getByLabel('Original pages')
-    await press(page, 'This score', 'Original pages')
+    const pages = page.getByRole('complementary', { name: 'Original pages' })
+    await press(page, 'Options')
+    await page.getByRole('checkbox', { name: 'Original pages' }).tap()
     await pages.waitFor({ state: 'detached' })
-    await press(page, 'This score', `Issues ${Number.parseInt(count ?? '')}`)
+    await press(page, `Issues ${Number.parseInt(count ?? '')}`)
     await page.getByLabel('Issues', { exact: true }).waitFor()
-    assert.equal(await page.locator('#this-score').isVisible(), false)
+    assert.equal(await page.locator('#options').isVisible(), false)
     assert.equal(await page.locator('.sheet').isVisible(), true)
     assert.equal(await pages.count(), hasRoom ? 1 : 0)
     await assertUsable(page, 'The list of issues')
@@ -1206,32 +1307,6 @@ for (const [width, height, music] of [
   })
 }
 
-for (const [width, height, side] of [
-  [1180, 820, 'On the right'],
-  [900, 700, 'On the left'],
-] as const) {
-  test(`the fingering panel beside a score read from a page stands under the page, and the score keeps its width, on a screen ${width} by ${height}`, async () => {
-    const { page, errors } = await openApp(width, height)
-    await openMinuet(page)
-    await press(page, 'Fingering', side)
-    const sheet = page.locator('.sheet')
-    const before = await sheet.boundingBox()
-    await press(page, 'Beside the music')
-    await page.locator('.hands[data-lies="beside"]').waitFor()
-    const [score, pages, panel] = await Promise.all(
-      [sheet, page.locator('.source'), page.locator('.hands')].map((part) =>
-        part.boundingBox(),
-      ),
-    )
-    assert.ok(before && score && pages && panel)
-    assert.equal(score.width, before.width)
-    assert.ok(score.width > width / 2)
-    assert.ok(panel.y >= pages.y + pages.height)
-    assert.ok(panel.x + panel.width <= score.x)
-    assert.deepEqual(errors, [])
-  })
-}
-
 test('the measure on the page and the line being checked stay in reach when the list and the piano keys take room from them', async () => {
   const { page, errors } = await openApp(1180, 820)
   await openMinuet(page)
@@ -1251,7 +1326,7 @@ test('on a phone “Original” puts the page in the score’s place and the sco
   const list = await checkMinuet(page)
   const original = list.getByRole('button', { name: 'Original' })
   const score = page.locator('.sheet')
-  const pages = page.getByLabel('Original pages')
+  const pages = page.getByRole('complementary', { name: 'Original pages' })
   await list.locator('.issue-line', { hasText: 'Measure 13,' }).tap()
   assert.deepEqual(
     [await score.isVisible(), await pages.isVisible()],
@@ -1337,12 +1412,11 @@ for (const [width, height] of UPRIGHT) {
     )
     await openSample(page, 'Ode to Joy')
     const aboutKeys = async () => {
-      await press(page, 'This score', 'Options')
-      const folded = page.locator('#options details:not([open]) > summary')
-      if (await folded.isVisible()) await folded.tap()
-      const shown = await page.getByText('Keys being tried').isVisible()
+      await press(page, 'Options')
+      await page.getByRole('tab', { name: 'Gakufu' }).tap()
+      const shown = await page.getByText('Keys', { exact: true }).isVisible()
       await press(page, 'Close')
-      await press(page, 'This score', 'Commands')
+      await press(page, 'Options', 'Commands')
       const line = await page.getByText('Type a line').isVisible()
       await page.keyboard.press('Escape')
       return { shown, line }
@@ -1356,6 +1430,82 @@ for (const [width, height] of UPRIGHT) {
     await press(page, 'Close', 'Done')
     await page.keyboard.press('ArrowRight')
     assert.deepEqual(await aboutKeys(), { shown: true, line: true })
+    assert.deepEqual(errors, [])
+  })
+}
+
+const namedBar = (bar: string) => bar.replace(/:.*/, '')
+
+// Opens what a row names with what shows it held back until the page that
+// stands in for it is there, and says where the bars stood on the way.
+async function barsOnTheWay(
+  page: Page,
+  name: RegExp,
+  from = address,
+): Promise<string[][]> {
+  let letGo = () => {}
+  const held = new Promise<void>((resolve) => {
+    letGo = resolve
+  })
+  await page.route(/assets\/(editing|showing)-.*\.js$/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto(from)
+  await page.reload()
+  const row = page.getByRole('link', { name })
+  await row.waitFor()
+  await noteBars(page)
+  await row.tap()
+  await page.getByText(/^Opening the/).waitFor()
+  letGo()
+  await page
+    .locator('.systems svg, .song section, canvas[data-drawn]')
+    .first()
+    .waitFor()
+  await page.unroute(/assets\/(editing|showing)-.*\.js$/)
+  return await barsNoted(page)
+}
+
+for (const [width, height] of UPRIGHT) {
+  test(`whatever is opened, its bars stand from the first frame where they stay, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await toLibrary(page)
+    await putBook(page, 'Studies', 2)
+    await page.getByText('Studies', { exact: true }).tap()
+    await newScore(page, 'No notes yet')
+    await toLibrary(page)
+    await newSong(page)
+    await toLibrary(page)
+    await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
+    await page.locator('.systems svg').first().waitFor()
+    await page.getByRole('button', { name: 'Close' }).tap()
+    await toLibrary(page)
+    await keepPages(page, printedPdf(1), 'Etude')
+    await toLibrary(page)
+    await press(page, 'New list')
+    await page.getByLabel('Name of a new list').fill('Evening')
+    await press(page, 'Make', 'Add Ode to Joy')
+    const list = page.url()
+    // It is read as it is stored.
+    await press(page, 'Read')
+    await page.locator('.list-bar').getByText('1 of 1').waitFor()
+
+    for (const [name, bars] of [
+      [/^Ode to Joy/, ['cells', 'tool']],
+      [/^Four issues/, ['cells', 'tool']],
+      [/^No. 1/, ['cells', 'tool', 'list-bar']],
+      [/^No notes yet/, ['cells', 'cells']],
+      [/^Paper Kites/, ['bar top', 'tool', 'bar song-tools']],
+      [/^Etude/, []],
+    ] as const) {
+      const [first, ...others] = await barsOnTheWay(page, name)
+      assert.deepEqual(first?.map(namedBar), bars, String(name))
+      assert.deepEqual(others, [], String(name))
+    }
+    const [first, ...others] = await barsOnTheWay(page, /^Ode to Joy/, list)
+    assert.deepEqual(first?.map(namedBar), ['list-bar'])
+    assert.deepEqual(others, [])
     assert.deepEqual(errors, [])
   })
 }

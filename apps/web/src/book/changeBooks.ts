@@ -26,18 +26,20 @@ import {
   PIECE,
   putRecord,
   run,
+  standBeside,
   tellOfChange,
   type StoredBook,
 } from '../db.ts'
 import { askToKeep } from '../keeping.ts'
 import type { ScoreList } from '../lists.ts'
 import { deletedNow, storedPiece, type StoredPiece } from '../stored.ts'
+import { wholeOf, withPieces } from './bookList.ts'
 import { loadPiece } from './books.ts'
 import { BOOK_AND_BESIDE, putBook } from './putBook.ts'
 
 // Runs one change in one transaction, and resolves once it is stored. The
 // commit is not asked for, since some of what is written waits for a read.
-async function change(
+export async function change(
   stores: string[],
   write: (transaction: IDBTransaction) => void,
 ): Promise<void> {
@@ -158,8 +160,9 @@ export async function changePiece(
   return changed
 }
 
-// Stores a second score of the same pages, and resolves with its id. The pages
-// are not stored again, and it is none of the book's cuts.
+// Stores a second score of the same pages, beside the first in its book, and
+// resolves with its id. The pages are not stored again, and it is none of the
+// book's cuts.
 export async function duplicatePiece(id: string): Promise<string> {
   const stored = await loadPiece(id)
   if (!stored) throw new Error('It is no longer in the library.')
@@ -169,6 +172,7 @@ export async function duplicatePiece(id: string): Promise<string> {
   await change([...PIECE], (transaction) =>
     putRecord(transaction, storedPiece(copy, stored.pages)),
   )
+  await standBeside(id, copy.id)
   tellOfChange()
   return copy.id
 }
@@ -213,29 +217,9 @@ export async function saveCutting(
   if (isElsewhere) throw new CutElsewhere()
 }
 
-// The scores of a book's list with those of its pieces that are added to it,
-// each after that of the nearest piece before it. The others stay as they were
-// put there.
-function withPieces(
-  listed: string[],
-  ofPieces: string[],
-  isAdded: (score: string) => boolean,
-): string[] {
-  const scores = [...listed]
-  for (const [index, score] of ofPieces.entries()) {
-    if (scores.includes(score) || !isAdded(score)) continue
-    const before = ofPieces
-      .slice(0, index)
-      .findLast((one) => scores.includes(one))
-    const at = before === undefined ? 0 : scores.indexOf(before) + 1
-    scores.splice(at, 0, score)
-  }
-  return scores
-}
-
 // Stores that a score of notes was read of a piece, in one step with its place
-// in the list of the book's scores, which is under the book's id. It takes the
-// place of one that was read of the piece before.
+// in the book as the library shows it, which is a list under the book's id. It
+// takes the place of one that was read of the piece before.
 export async function keepRead(
   id: string,
   { piece, score }: { piece: string; score: string },
@@ -255,25 +239,32 @@ export async function keepRead(
       if (!isInList) return
       const { name, scores = [] } = kept.result ?? { name: cutting.name }
       const listed = scores.map((one) => (one === earlier ? score : one))
-      lists.put({
+      const made = pieces.flatMap((one) => one.score ?? [])
+      const own = kept.result?.book?.pieces.filter((one) => one !== earlier)
+      const list: ScoreList = {
         id,
         name,
         scores: withPieces(
           listed,
-          pieces.flatMap((one) => one.score ?? []),
+          made,
           (one) => one === score || !kept.result,
         ),
-      })
+        book: {
+          ...kept.result?.book,
+          pieces: [...new Set([...(own ?? []), ...made])],
+        },
+      }
+      lists.put(list)
     }
   })
 }
 
 // Makes each ticked piece of a book a score that is pages, or the score it was
-// made before what it is now, and puts the new ones in order in a list under the
-// book's id and name. The score of a piece that is no longer ticked, or no longer
-// cut, is deleted, and can be put back as any other. It fails as `saveCutting`
-// does, also where the book is gone: the scores that were made in another tab
-// are no piece's here.
+// made before what it is now, and puts the new ones in order in the book as the
+// library shows it, a list under the book's id and name. The scores of pieces
+// that are no longer ticked, or no longer cut, are deleted together, and can be
+// put back as any other. It fails as `saveCutting` does, also where the book is
+// gone: the scores that were made in another tab are no piece's here.
 export async function keepPieces(
   id: string,
   cutting: Cutting,
@@ -303,13 +294,16 @@ export async function keepPieces(
         return
       }
       const ofBook = all.result.filter(({ piece }) => piece.book === id)
+      const now = Date.now()
       putBook(transaction, { ...book, name, cutting: { ...cutting, pieces } })
       for (const record of ofBook) {
         const { piece, deleted } = record
         const isDropped = piece.cut && !wanted.includes(piece.id)
-        if (isDropped && !deleted) putRecord(transaction, deletedNow(record))
+        if (isDropped && !deleted) {
+          putRecord(transaction, deletedNow(record, now))
+        }
       }
-      const whole = ofBook.find(({ piece }) => !piece.parts)?.piece
+      const whole = wholeOf(ofBook, book)
       const parts = partsOfPieces(pieces, book.pages)
       for (const [index, { score, isTicked, typed }] of pieces.entries()) {
         if (!isTicked || score === undefined) continue
@@ -321,7 +315,7 @@ export async function keepPieces(
           ...record?.piece,
           id: score,
           title: titleKept(given, typed, record?.piece),
-          composer: record?.piece.composer ?? whole?.composer ?? '',
+          composer: record?.piece.composer ?? whole?.piece.composer ?? '',
           cut: { title: given, ...(typed !== undefined && { typed }) },
           book: id,
           parts: ofPiece,
@@ -334,15 +328,27 @@ export async function keepPieces(
       }
       // What the user did to the list stays: its name, its order, what else was
       // put in it, and what was taken out.
-      const { name: listed = book.name, scores = [] } = kept.result ?? {}
+      const {
+        name: listed = book.name,
+        scores = [],
+        book: { titled: _, ...before } = { pieces: [] },
+      } = kept.result ?? {}
+      const called = listed === book.name ? name : listed
       const isAdded = (score: string) =>
         !kept.result ||
         !ofBook.some((one) => one.id === score && one.deleted === undefined)
-      lists.put({
+      const list: ScoreList = {
         id,
-        name: listed === book.name ? name : listed,
+        name: called,
         scores: withPieces(scores, wanted, isAdded),
-      })
+        book: {
+          ...before,
+          pieces: [...new Set([...before.pieces, ...wanted])],
+          ...(whole && { whole: whole.id }),
+          ...(called !== name && { titled: name }),
+        },
+      }
+      lists.put(list)
     }
   })
   if (isElsewhere) throw new CutElsewhere()

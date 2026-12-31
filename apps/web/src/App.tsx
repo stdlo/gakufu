@@ -5,20 +5,22 @@ import { bookAt } from './book/address.ts'
 import { loadPiece } from './book/books.ts'
 import { CutOpener } from './book/CutOpener.tsx'
 import {
-  listScores,
-  loadList,
-  loadReport,
-  loadScore,
-  type KeptReport,
-  type Named,
-} from './db.ts'
+  comingAt,
+  IN_LIBRARY,
+  namedAt,
+  readIn,
+  type Coming,
+  type Linked,
+} from './coming.ts'
+import { loadReport, loadScore, type KeptReport } from './db.ts'
 import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
+import { ListOpener } from './ListOpener.tsx'
 import { loadEditing, loadPages, loadSongs } from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
-import { ListOpener } from './ListOpener.tsx'
-import { listAddress, listedAt, placeOf, scoresOf } from './lists.ts'
+import { listAddress, listedAt } from './lists.ts'
 import { Opening } from './Opening.tsx'
+import { noteOpened } from './opened.ts'
 import { askFirst, holdOpen, type Held } from './place.ts'
 import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
@@ -27,8 +29,6 @@ import type { StoredPiece, StoredSong } from './stored.ts'
 type Editing = Awaited<ReturnType<typeof loadEditing>>
 type Pages = Awaited<ReturnType<typeof loadPages>>
 type Songs = Awaited<ReturnType<typeof loadSongs>>
-
-const IN_LIBRARY = '#/score/'
 
 // The address's fragment, when it names a score of the library, alone or
 // read in a list, or holds one itself.
@@ -52,7 +52,7 @@ type Open = {
   address: string
   id: string
   report?: KeptReport
-  linked?: { alreadyThere: Named | undefined }
+  linked?: Linked
   list?: ReadIn
 }
 
@@ -69,20 +69,9 @@ type OpenSong = {
   address: string
   id: string
   open: ReturnType<Songs['openStoredSong']>
-  linked?: { alreadyThere: Named | undefined }
+  linked?: Linked
   list?: ReadIn
   Screen: Songs['SongScreen']
-}
-
-// The list a score is read in and the score's place there, or nothing when
-// the list is gone or no longer has the score.
-async function readIn(
-  list: string,
-  score: string,
-): Promise<ReadIn | undefined> {
-  const [stored, library] = await Promise.all([loadList(list), listScores()])
-  const place = stored && placeOf(scoresOf(stored, library), score)
-  return place && { id: list, name: stored.name, place }
 }
 
 export function App() {
@@ -95,8 +84,8 @@ export function App() {
   >()
   const [openPages, setOpenPages] = useState<OpenPages>()
   const [openSong, setOpenSong] = useState<OpenSong>()
-  // The title of the score that is being opened, once it is read.
-  const [opening, setOpening] = useState<{ address: string; title: string }>()
+  // What is being opened, once it is read.
+  const [coming, setComing] = useState<{ address: string; what?: Coming }>()
   // Why the last score was not opened, which the library says.
   const [refusal, setRefusal] = useState<string>()
   // What the last import dropped or changed, shown in a bar over its score
@@ -110,11 +99,21 @@ export function App() {
   const [readAs, setReadAs] = useState<{ id: string; told: Told[] }>()
 
   useEffect(() => {
-    const onHash = () => {
-      setAddress(scoreAddress())
+    // The screen stays as it is for the moment it takes to read what comes, so
+    // that every bar of what it goes over to is in its place at once.
+    const onHash = async () => {
+      const { hash } = location
+      const to = scoreAddress()
+      if (to) {
+        const what = isSharedLink(to) ? undefined : await comingAt(to)
+        if (location.hash !== hash) return
+        setComing({ address: to, ...(what && { what }) })
+      }
+      setAddress(to)
       setList(listPage())
-      setBook(bookAt(location.hash))
+      setBook(bookAt(hash))
     }
+    void onHash()
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -143,14 +142,13 @@ export function App() {
     }
 
     // Shows a score that was read, once the editor is fetched and `start`
-    // has made the score the open one. Until then its title stands for it.
+    // has made the score the open one.
     async function show(
       title: string,
       start: (editing: Editing) => Promise<void>,
       open: Open,
     ) {
       if (closing.signal.aborted) return
-      setOpening({ address: open.address, title })
       const part = await fetched
       if ('refusal' in part) {
         refuse(part.refusal)
@@ -174,12 +172,9 @@ export function App() {
     // Shows what is no score of notes in the part of the app that is its own,
     // once that is fetched.
     async function showWith<Part>(
-      from: string,
-      title: string,
       loadPart: () => Promise<Part>,
       open: (part: Part) => void,
     ) {
-      setOpening({ address: from, title })
       try {
         const part = await loadPart()
         if (closing.signal.aborted) return
@@ -191,7 +186,7 @@ export function App() {
     }
 
     const showPages = (from: string, stored: StoredPiece, list?: ReadIn) =>
-      showWith(from, stored.title, loadPages, ({ PagesScreen }) => {
+      showWith(loadPages, ({ PagesScreen }) => {
         const open = { address: from, stored, ...(list && { list }) }
         setOpenPages({ ...open, Screen: PagesScreen })
       })
@@ -202,7 +197,7 @@ export function App() {
       held: Held,
       list?: ReadIn,
     ) =>
-      showWith(from, stored.title, loadSongs, (songs) => {
+      showWith(loadSongs, (songs) => {
         setOpenSong({
           address: from,
           id: stored.id,
@@ -214,7 +209,8 @@ export function App() {
         })
       })
 
-    // A score read in a list opens for reading, and one alone for viewing.
+    // A score read in a list opens for reading, and one alone or in a book for
+    // viewing.
     async function openFromLibrary(from: string, id: string, list?: ReadIn) {
       // Held before the score is read, so that a place's change to it is
       // either read here or left to the editor.
@@ -235,6 +231,8 @@ export function App() {
         return
       }
       const [stored, report, piece, song] = read
+      const isOpened = stored ?? piece ?? song
+      if (isOpened && !closing.signal.aborted) noteOpened(isOpened)
       if (!stored) {
         if (closing.signal.aborted) return
         if (piece) await showPages(from, piece, list)
@@ -247,7 +245,7 @@ export function App() {
         (editing) =>
           editing.edit(
             stored,
-            list !== undefined,
+            list !== undefined && !list.isBook,
             held,
             closing.signal,
             (saved) => {
@@ -280,15 +278,17 @@ export function App() {
         location.replace('#/')
         return
       }
-      const { content, alreadyThere } = linked
+      const { content } = linked
+      const { title } = 'song' in content ? content.song : content.score
+      setComing({ address: link, what: { ...content, title, linked } })
       if ('song' in content) {
         const { song } = content
-        await showWith(link, song.title, loadSongs, (songs) => {
+        await showWith(loadSongs, (songs) => {
           setOpenSong({
             address: link,
             id: song.id,
             open: songs.openLinkedSong(song),
-            linked: { alreadyThere },
+            linked,
             Screen: songs.SongScreen,
           })
         })
@@ -298,19 +298,16 @@ export function App() {
       await show(
         score.title,
         (editing) => editing.view(score, closing.signal),
-        { address: link, id: score.id, linked: { alreadyThere } },
+        { address: link, id: score.id, linked },
       )
     }
 
     async function openStored(from: string) {
       await askFirst()
       if (closing.signal.aborted) return
-      const listed = listedAt(from)
-      if (listed?.score) await openFromList(from, listed.list, listed.score)
-      else {
-        const id = decodeURIComponent(from.slice(IN_LIBRARY.length))
-        await openFromLibrary(from, id)
-      }
+      const { id, list } = namedAt(from)
+      if (list) await openFromList(from, list, id)
+      else await openFromLibrary(from, id)
     }
 
     if (isSharedLink(address)) void openFromLink(address)
@@ -323,7 +320,6 @@ export function App() {
       setOpened(undefined)
       setOpenPages(undefined)
       setOpenSong(undefined)
-      setOpening(undefined)
     }
   }, [address])
 
@@ -378,14 +374,13 @@ export function App() {
         list={list}
         told={readAs?.id === id ? readAs.told : []}
         onToldClosed={() => setReadAs(undefined)}
+        onImported={(id, report) => void openImported(id, report)}
       />
     )
   }
   if (opened?.address !== address) {
     return (
-      <Opening
-        title={opening?.address === address ? opening.title : undefined}
-      />
+      <Opening coming={coming?.address === address ? coming.what : undefined} />
     )
   }
   return (
@@ -395,6 +390,7 @@ export function App() {
       report={imported?.id === opened.id ? imported.report : undefined}
       keptReport={opened.report}
       onReportClosed={() => setImported(undefined)}
+      onSongRead={showRead}
     />
   )
 }

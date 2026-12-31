@@ -1,0 +1,46 @@
+/* The bars of a song, which stand in their places while it is opened too, before
+   the rest of its styles is fetched. */
+.song-head,
+.song-foot {
+  position: sticky;
+  z-index: 1;
+  flex: none;
+  /* A finger drawn over them scrolls a row of tools, and never the sheet. */
+  touch-action: pan-x;
+}
+
+.song-head {
+  top: 0;
+}
+
+.song-foot {
+  bottom: 0;
+}
+
+.song-foot > :is(.report, .notice, .song-tools, .going) {
+  border-top: var(--line) solid var(--edge);
+  border-bottom: none;
+}
+
+/* What stands last at the foot of the screen is clear of a phone's bar there. */
+.song-foot > :last-child {
+  padding-bottom: max(var(--space-6), var(--inset-bottom));
+}
+
+/* The tools share the row, and take a second one on the narrowest phone. */
+.song-tools {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4) var(--space-24);
+}
+
+.song-tools :is(.sizes, .transpose, .goes) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.song-tools button {
+  min-width: var(--control);
+  font-variant-numeric: tabular-nums;
+}

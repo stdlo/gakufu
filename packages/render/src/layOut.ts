@@ -54,6 +54,11 @@ export const STAVE_HEADROOM = 4 * SPACE
 // Room on the left of every system for a brace.
 export const SYSTEM_INDENT = 26
 export const NOTE_PADDING = 12
+// Between two lines of tablature, as VexFlow draws them.
+const TAB_LINE_GAP = 13
+// The room VexFlow leaves over the top line of tablature: four of its own
+// gaps, which are wider than a staff's.
+export const TAB_HEADROOM = 4 * TAB_LINE_GAP
 // From the left edge of a notehead to its middle.
 const HALF_HEAD = 6
 
@@ -63,10 +68,8 @@ export type SystemMarks = { number: number | undefined; octaveMarks: boolean }
 
 // Where a staff of a system goes: the y of its top line, and its tablature,
 // if it has one: the y of the top line and how many strings it has.
-export type StaffPlace = {
-  top: number
-  tab: { top: number; strings: number } | undefined
-}
+type TabPlace = { top: number; strings: number }
+export type StaffPlace = { top: number; tab: TabPlace | undefined }
 
 // The measures of a system, how wide each is drawn, how far the page goes on
 // from the system's left end, and for each staff and voice the held syllables
@@ -183,7 +186,7 @@ function layOutMeasure(
     const tuning = tabTuning(score, slot)
     let tabStave: TabStave | undefined
     if (tuning) {
-      tabStave = new TabStave(x, -STAVE_HEADROOM, width, {
+      tabStave = new TabStave(x, -TAB_HEADROOM, width, {
         numLines: tuning.length,
         leftBar: !isStart,
       })
@@ -317,6 +320,7 @@ function staffGeometry(
   return {
     top: stave.getYForLine(0),
     spacing: stave.getSpacingBetweenLines(),
+    bottom: stave.getYForLine(4),
     voices: voices.map((events, voice) =>
       events.map((event, at) => {
         const letters = engraved.text.dynamics[voice]?.[at]
@@ -433,6 +437,11 @@ export function layOutSystem(
   }
 }
 
+// The y of the last line of tablature.
+export function lastTabLine({ top, strings }: TabPlace): number {
+  return top + (strings - 1) * TAB_LINE_GAP
+}
+
 // Puts the staves of a system where they go down the page.
 export function putStaves(
   layout: SystemLayout,
@@ -442,7 +451,7 @@ export function putStaves(
     const { top = 0, tab } = places[k] ?? {}
     staff.staves.forEach((stave) => stave.setY(top - STAVE_HEADROOM))
     staff.tabStaves.forEach((stave) =>
-      stave.setY((tab?.top ?? 0) - STAVE_HEADROOM),
+      stave.setY((tab?.top ?? 0) - TAB_HEADROOM),
     )
     staff.engraved.forEach((engraved, offset) => {
       const stave = staff.staves[offset]
@@ -455,7 +464,9 @@ export function putStaves(
     ...measure,
     staves: measure.staves.map((staff, k) => {
       const by = (staves[k]?.top ?? 0) - (layout.staves[k]?.top ?? 0)
-      return movedGeometry(staff, by)
+      const tab = places[k]?.tab
+      const moved = movedGeometry(staff, by)
+      return tab ? { ...moved, bottom: lastTabLine(tab) } : moved
     }),
   }))
   return { ...layout, staves, geometry }

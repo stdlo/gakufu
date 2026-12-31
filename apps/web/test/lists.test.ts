@@ -1,12 +1,16 @@
-// A list of scores: making one, ordering it, and what it shows of a score
-// that was deleted.
+// A list of scores: making one, ordering it, what it shows of a score that was
+// deleted, and what a book is besides.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  nameIn,
   newList,
   placeOf,
+  retitled,
   scoresOf,
+  withMade,
+  withoutGone,
   withoutScore,
   withScore,
   withScoreAt,
@@ -110,4 +114,76 @@ test('a score’s place is its number, with the scores on either side', () => {
   })
   assert.equal(placeOf(scores, 'minuet')?.previous, undefined)
   assert.equal(placeOf(scores, 'march'), undefined)
+})
+
+const BOOK: ScoreList = {
+  id: 'studies',
+  name: 'Studies',
+  scores: ['no1', 'no2', 'minuet'],
+  book: { pieces: ['no1', 'no2'], whole: 'all' },
+}
+
+test('what is gone for good leaves a list and a book, and a list without it is untouched', () => {
+  assert.equal(withoutGone(LESSON, new Set(['march'])), LESSON)
+  assert.deepEqual(withoutGone(LESSON, new Set(['scales', 'waltz'])), {
+    ...LESSON,
+    scores: ['minuet', 'etude'],
+  })
+  assert.deepEqual(withoutGone(BOOK, new Set(['no1', 'all'])), {
+    ...BOOK,
+    scores: ['no2', 'minuet'],
+    book: { pieces: ['no2'] },
+  })
+})
+
+test('a book whose own scores are gone is a list of what was put in it, or nothing', () => {
+  const gone = new Set(['no1', 'no2', 'all'])
+  assert.deepEqual(withoutGone(BOOK, gone), {
+    id: 'studies',
+    name: 'Studies',
+    scores: ['minuet'],
+  })
+  const own = { ...BOOK, scores: ['no1', 'no2'] }
+  assert.equal(withoutGone(own, gone), undefined)
+})
+
+test('a book keeps what else is known of it when a piece is gone, and is gone with the last score in it', () => {
+  const list: ScoreList = {
+    ...BOOK,
+    scores: ['no1', 'no2'],
+    book: { pieces: ['no1', 'no2', 'out'], isNamed: true },
+  }
+  assert.deepEqual(withoutGone(list, new Set(['no1'])), {
+    ...list,
+    scores: ['no2'],
+    book: { pieces: ['no2', 'out'], isNamed: true },
+  })
+  assert.equal(withoutGone(list, new Set(['no1', 'no2'])), undefined)
+})
+
+test('what is made of a piece of a book stands after it there, and of any other score nowhere', () => {
+  assert.deepEqual(withMade(BOOK, 'no1', 'copy'), {
+    ...BOOK,
+    scores: ['no1', 'copy', 'no2', 'minuet'],
+    book: { pieces: ['no1', 'no2', 'copy'], whole: 'all' },
+  })
+  assert.equal(withMade(BOOK, 'minuet', 'copy'), BOOK)
+  assert.equal(withMade(LESSON, 'minuet', 'copy'), LESSON)
+})
+
+test('a piece is called in its book by what its own name adds to the book’s', () => {
+  assert.equal(nameIn('Studies', 'Studies, No. 3'), 'No. 3')
+  assert.equal(nameIn('Studies', 'Copy of Studies, No. 3'), 'Copy of No. 3')
+  assert.equal(nameIn('Studies', 'Studies, '), 'Studies, ')
+  assert.equal(nameIn('Studies', 'Minuet'), 'Minuet')
+})
+
+test('a piece has the new name of its book, and a name of its own stays', () => {
+  assert.equal(retitled('Studies, No. 3', 'Studies', 'Lesson'), 'Lesson, No. 3')
+  assert.equal(retitled('Studies', 'Studies', 'Lesson'), 'Lesson')
+  assert.equal(retitled('Minuet', 'Studies', 'Lesson'), 'Minuet')
+  assert.equal(
+    retitled('Copy of Studies, No. 3', 'Studies', 'A $& B'),
+    'Copy of A $& B, No. 3',
+  )
 })

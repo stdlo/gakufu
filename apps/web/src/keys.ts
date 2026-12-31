@@ -59,13 +59,10 @@ function isModeName(id: string): id is ModeName {
 // The commands the key hints say, in their order: where the editor is, the
 // mode's own first, and in Normal the ways into the other modes before
 // them, since that is where they are gone to from. The mode that is on is
-// gone to already, and Normal has no step back until something is picked
-// or selecting, which is then said with its own way out.
+// gone to already.
 function hinted(where: Where): LiveKeys[] {
-  const isThere = ({ id }: Command) =>
-    id === where.mode || (id === 'back' && where.mode === 'normal')
   const rows = keysIn(where).filter(
-    ({ command }) => command.hint && !isThere(command),
+    ({ command }) => command.hint && command.id !== where.mode,
   )
   if (where.mode !== 'normal') return rows
   const isWayIn = ({ command: { id } }: LiveKeys) =>
@@ -141,9 +138,8 @@ export function isShortcutElsewhere(event: KeyPress, where: Where): boolean {
 }
 
 // What a key press that runs no command is told: where its key does work,
-// or that it does nothing in this mode. Nothing for Escape, which is
-// pressed to be sure of the mode, for Tab, which goes from button to button
-// in the browser, and for a key that types no character and is no
+// or that it does nothing in this mode. Nothing for Tab, which goes from button
+// to button in the browser, and for a key that types no character and is no
 // command's, which is the browser's or nobody's.
 export function unboundNotice(
   event: KeyPress,
@@ -152,7 +148,7 @@ export function unboundNotice(
   const key = keyAt(event, where)
   // It is named as it was pressed, whatever it counts as.
   const pressed = keyInWords(keyOf(event))
-  if (key === 'Escape' || event.key === 'Tab') return undefined
+  if (event.key === 'Tab') return undefined
   const elsewhere = meaningElsewhere(key, where)
   if (where.mode === 'view' && elsewhere) return inWords(VIEW_ONLY)
   const mode = MODE_WORD[where.mode]

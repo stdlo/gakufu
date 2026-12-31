@@ -6,13 +6,7 @@ import { hintsIn } from './keys.ts'
 import { commandById, whereOf, type Where } from './lookup.ts'
 import { Offer } from './Offer.tsx'
 import { Opener } from './Popover.tsx'
-import {
-  pressedBy,
-  useHasKeyboard,
-  usePointer,
-  type By,
-  type Told,
-} from './pointer.ts'
+import { pressedBy, usePointer, type By, type Told } from './pointer.ts'
 import { isOfSound } from './soundNotices.ts'
 import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
@@ -72,10 +66,11 @@ function useNeedsStop(): boolean {
   return isByTouch && isWithoutPause
 }
 
-// What a finger is told where the status line is, and only while there is
-// something to say: a notice, what a tap does once selecting is held on, or
+// What a finger is told over the foot of the page, in place of the status line
+// until a key says that there is a keyboard, and only while there is something
+// to say: a notice, what a tap does once selecting is held on, or
 // that a passage repeats where nothing else ends it.
-function Saying(props: { run: Run }) {
+export function Saying(props: { run: Run }) {
   const notice = useEditor((editor) => editor.notice)
   const held = useEditor(holdsSelecting)
   const does = useStatus('ends', 'touch')
@@ -97,32 +92,18 @@ function Saying(props: { run: Run }) {
   )
 }
 
-// What is said under the score: by touch only what is new, until a key says
-// that there is a keyboard, and otherwise the whole status line.
-export function StatusLine(props: LineProps) {
-  const isByTouch = usePointer() === 'touch'
-  const hasKeyboard = useHasKeyboard()
-  return isByTouch && !hasKeyboard ? (
-    <Saying run={props.run} />
-  ) : (
-    <WholeLine {...props} />
-  )
-}
-
-type LineProps = {
+// The line at the bottom: the mode, as many of the hints of what its keys do
+// as there is room for, where the selection
+// is, and anything that needs saying. The mode's word stands in a block of
+// the mode's colour and is no key hint, so hiding the hints leaves it.
+export function StatusLine(props: {
   hints: boolean
   chordKeys: Where['chordKeys']
   playing: boolean
   // Whether the score is from a link and not kept yet.
   linked: boolean
   run: Run
-}
-
-// The line at the bottom: the mode, as many of the hints of what its keys do
-// as there is room for, where the selection
-// is, and anything that needs saying. The mode's word stands in a block of
-// the mode's colour and is no key hint, so hiding the hints leaves it.
-function WholeLine(props: LineProps) {
+}) {
   const { chordKeys } = props
   const mode = useEditor((editor) => editor.mode.name)
   const instrument = useEditor((editor) => whereOf(editor).instrument)

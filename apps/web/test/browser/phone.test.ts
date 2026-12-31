@@ -16,6 +16,8 @@ import {
   change,
   modeNow,
   press,
+  type Point,
+  scales,
   selectedCount,
   stored,
   swipe,
@@ -245,24 +247,87 @@ test('a second tap on the picked note of a chord takes the chord whole, and a th
 })
 
 test(
-  'two fingers spread on the music zoom it and select nothing',
+  'two fingers spread make the music larger where they are and select nothing, and the bars and the library stay as large as they are',
   chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
   async () => {
     const { page, errors } = await openApp()
+    // Spreads two fingers to three times as far apart round a place.
+    const spread = ({ x, y }: Point) =>
+      swipe(
+        page,
+        { from: { x: x - 20, y }, to: { x: x - 60, y } },
+        { from: { x: x + 20, y }, to: { x: x + 60, y } },
+      )
+    await spread({ x: 195, y: 300 })
+    assert.equal((await scales(page)).page, 1)
     await openSample(page, 'Ode to Joy')
     const third = await notehead(page, 2)
     const opened = await selectionPlaces(page)
+    const bar = page.locator('.cells')
+    const before = await bar.boundingBox()
+    await spread(third)
+    assert.deepEqual(await scales(page), { page: 1, music: 3 })
+    const now = await notehead(page, 2)
+    assert.ok(Math.hypot(now.x - third.x, now.y - third.y) < 3)
+    assert.deepEqual(await bar.boundingBox(), before)
+    assert.deepEqual(await selectionPlaces(page), opened)
+
+    // A tap is on the note that is seen under it.
+    await page.touchscreen.tap(now.x, now.y)
+    const mark = page.locator('.overlay .selected')
+    await mark.waitFor()
+    const selected = await mark.boundingBox()
+    assert.ok(selected && selected.x < now.x)
+    assert.ok(selected.x + selected.width > now.x)
     await swipe(
       page,
-      { from: third, to: { x: third.x - 80, y: third.y } },
-      {
-        from: { x: third.x + 40, y: third.y },
-        to: { x: third.x + 120, y: third.y },
-      },
+      { from: { x: 60, y: 300 }, to: { x: 180, y: 300 } },
+      { from: { x: 330, y: 300 }, to: { x: 210, y: 300 } },
     )
-    const scale = await page.evaluate(() => window.visualViewport?.scale ?? 1)
-    assert.ok(scale > 1.5, `zoomed ${scale} times`)
-    assert.deepEqual(await selectionPlaces(page), opened)
+    assert.deepEqual(await scales(page), { page: 1, music: 1 })
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  'music that was made larger is read on from line to line, and one finger moves it any way',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Study in A minor')
+    // A tap on the page round the music puts the bar away.
+    await page.locator('.heading').tap()
+    await swipe(
+      page,
+      { from: { x: 175, y: 250 }, to: { x: 155, y: 250 } },
+      { from: { x: 215, y: 250 }, to: { x: 235, y: 250 } },
+    )
+    assert.equal((await scales(page)).music, 2)
+    const sheet = page.locator('.sheet')
+    const left = await sheet.evaluate((box) => box.scrollLeft)
+    await swipeToRest(page, {
+      from: { x: 300, y: 250 },
+      to: { x: 220, y: 250 },
+    })
+    assert.ok((await sheet.evaluate((box) => box.scrollLeft)) > left)
+
+    // The line whose top is at the top of the screen.
+    const topLine = () =>
+      page
+        .locator('.systems .system')
+        .evaluateAll((lines) =>
+          lines.findIndex(
+            (line) => Math.abs(line.getBoundingClientRect().top) < 2,
+          ),
+        )
+    await sheet.evaluate((box) => {
+      box.scrollTop = 0
+    })
+    await page.keyboard.press('PageDown')
+    const first = await topLine()
+    await page.keyboard.press('PageDown')
+    const second = await topLine()
+    assert.ok(first >= 0 && second > first, `${first}, then ${second}`)
     assert.deepEqual(errors, [])
   },
 )
@@ -306,7 +371,7 @@ test('a menu stays open through a tap that gives its item no focus, as in Safari
   await page.getByText('piano · 8 measures').waitFor()
 
   await press(page, 'More for Ode to Joy')
-  await page.getByRole('searchbox', { name: 'Search scores' }).tap()
+  await press(page, 'Search')
   assert.equal(await page.getByRole('menu').count(), 0)
   assert.deepEqual(errors, [])
 })
@@ -486,12 +551,10 @@ test('the command list outlives the keyboard being put away, and closes at a tap
   assert.deepEqual(errors, [])
 })
 
-test('“This score”, Options, and Transpose have a button that closes them', async () => {
+test('Options and Transpose have a button that closes them', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  for (const name of ['This score', 'Options', 'Transpose']) {
-    // The app's options open from the foot of the score's menu.
-    if (name === 'Options') await press(page, 'This score')
+  for (const name of ['Options', 'Transpose']) {
     if (name === 'Transpose') await change(page, name)
     else await press(page, name)
     await page.getByRole('heading', { name, exact: true }).waitFor()
@@ -579,9 +642,9 @@ for (const width of PHONES) {
     await assertUsable(page, 'Play in')
     await page.getByLabel('From').selectOption('microphone')
     await assertUsable(page, 'Play in from the microphone')
-    await press(page, 'Close', 'Done', 'This score')
+    await press(page, 'Close', 'Done', 'Options')
     await assertUsable(page, 'This score')
-    await press(page, 'Options')
+    await page.getByRole('tab', { name: 'Gakufu' }).tap()
     await assertUsable(page, 'Options')
     await page.getByRole('button', { name: 'Pressing dev' }).tap()
     await page.locator('#changelog li').first().waitFor()

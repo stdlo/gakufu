@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { changeList, listScores, loadList, type Listed } from './db.ts'
 import { Icon } from './icons.tsx'
+import { loadPages } from './lazy.ts'
 import {
   listAddress,
   scoresOf,
@@ -64,6 +65,20 @@ export function ListPage(props: { id: string }) {
     changeList(id, made).catch(refuse)
   }
 
+  // A book's pieces have its name in theirs, so they are renamed with it.
+  async function rename(name: string) {
+    if (!list?.book) return change((shown) => ({ ...shown, name }))
+    setProblem(undefined)
+    try {
+      const { renameBook } = await loadPages()
+      await renameBook(id, name)
+      setList({ ...list, name })
+      setLibrary(await listScores())
+    } catch (error) {
+      refuse(error)
+    }
+  }
+
   if (!list) {
     return problem ? (
       <main className="library">
@@ -78,6 +93,8 @@ export function ListPage(props: { id: string }) {
   const [first] = scores
   const others = library
     .filter(({ id, deleted }) => !list.scores.includes(id) && !deleted)
+    // A song is no piece of a book, and all of a book's pages are in it already.
+    .filter(({ id, song }) => !list.book || (!song && id !== list.book.whole))
     .toSorted((a, b) => b.updated - a.updated)
 
   // The score whose row a pointer is over.
@@ -125,7 +142,7 @@ export function ListPage(props: { id: string }) {
           onBlur={(event) => {
             const name = event.target.value.trim()
             if (!name) event.target.value = list.name
-            else if (name !== list.name) change((shown) => ({ ...shown, name }))
+            else if (name !== list.name) void rename(name)
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur()
@@ -190,7 +207,7 @@ export function ListPage(props: { id: string }) {
           </li>
         ))}
       </ol>
-      {scores.length === 0 && <p className="empty">No scores yet.</p>}
+      {scores.length === 0 && <p className="empty">Nothing here yet.</p>}
       {others.length > 0 && (
         <section aria-labelledby="add-to-list">
           <h2 id="add-to-list">Add</h2>

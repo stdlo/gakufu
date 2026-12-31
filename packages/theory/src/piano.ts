@@ -1,7 +1,9 @@
 // How to play a chord on a piano: its shapes and which fingers take them.
 
-import { MIDDLE_C, midiNumber, type Pitch } from '@gakufu/core'
+import { MIDDLE_C, midiNumber, type Hand, type Pitch } from '@gakufu/core'
 import type { Chord } from './chord.ts'
+import { chooseFingers } from './hands/pianoFingers.ts'
+import type { HandKey } from './hands/pianoHands.ts'
 import {
   lowToHigh,
   modulo,
@@ -11,17 +13,15 @@ import {
   type PitchClass,
 } from './pitchClass.ts'
 
-// One hand's share of a shape: each note it takes, lowest first, with its
-// finger, 1 for the thumb to 5 for the little finger.
-export type HandPart = { pitch: Pitch; finger: number }[]
-
 export type PianoShape = {
   // How many of the lowest tones have moved up an octave: 0 is root
   // position.
   inversion: number
   pitches: Pitch[]
-  left: HandPart
-  right: HandPart
+  // Each hand's share of it: the notes it takes, lowest first, with their
+  // fingers.
+  left: HandKey[]
+  right: HandKey[]
   // Whether each hand plays the whole shape alone, or the two share it.
   hands: 'either' | 'both'
 }
@@ -36,62 +36,47 @@ function stack(names: PitchClass[], from: number): Pitch[] {
   return pitches
 }
 
-// The usual fingers for a shape within an octave, by how many notes it
-// has. A triad's middle finger moves with its wider gap.
-export function fingersFor(pitches: Pitch[]): {
-  left: number[]
-  right: number[]
-} {
-  const [low = 0, middle = 0, high = 0] = pitches.map(midiNumber)
-  switch (pitches.length) {
-    case 1:
-      return { left: [1], right: [1] }
-    case 2:
-      return { left: [5, 1], right: [1, 5] }
-    case 3:
-      if (high - middle > 4) return { left: [5, 3, 1], right: [1, 2, 5] }
-      if (middle - low > 4) return { left: [5, 2, 1], right: [1, 3, 5] }
-      return { left: [5, 3, 1], right: [1, 3, 5] }
-    case 4:
-      return { left: [5, 3, 2, 1], right: [1, 2, 3, 5] }
-    default:
-      return { left: [5, 4, 3, 2, 1], right: [1, 2, 3, 4, 5] }
-  }
+// The fingers that one hand holds some notes with, each with none where it
+// can't.
+function heldBy(hand: Hand, pitches: Pitch[]): HandKey[] {
+  const keys = pitches.map((pitch) => ({ midi: midiNumber(pitch) }))
+  const [fingers = []] = chooseFingers([{ keys }], hand)
+  return pitches.map((pitch, index) => {
+    const finger = fingers[index]
+    return { pitch, ...(finger && { finger }) }
+  })
 }
 
-function withFingers(pitches: Pitch[], fingers: number[]): HandPart {
-  return pitches.map((pitch, i) => ({ pitch, finger: fingers[i] ?? 5 }))
-}
-
-function span(pitches: Pitch[]): number {
+// Whether one hand holds some notes with ease: within an octave, and a finger
+// for each.
+function fitsOneHand(pitches: Pitch[]): boolean {
   const midis = pitches.map(midiNumber)
-  return Math.max(...midis) - Math.min(...midis)
+  return (
+    Math.max(...midis) - Math.min(...midis) <= 12 &&
+    heldBy('right', pitches).every(({ finger }) => finger) &&
+    heldBy('left', pitches).every(({ finger }) => finger)
+  )
 }
 
-// Either hand plays a shape no wider than an octave. In a wider one the
-// left hand takes the lowest note, and more when the rest is still too
-// wide for the right hand.
-function pianoHands(
+// Either hand plays a shape that one can hold. Of any other the left hand
+// takes the lowest note, with its little finger, and more when the rest is
+// still too much for the right hand.
+function shared(
   pitches: Pitch[],
 ): Pick<PianoShape, 'left' | 'right' | 'hands'> {
-  if (span(pitches) <= 12) {
-    const { left, right } = fingersFor(pitches)
-    return {
-      left: withFingers(pitches, left),
-      right: withFingers(pitches, right),
-      hands: 'either',
-    }
-  }
-  const split = pitches.findIndex(
-    (_, i) => i > 0 && span(pitches.slice(i)) <= 12,
+  const split = pitches.findIndex((_, index) =>
+    fitsOneHand(pitches.slice(index)),
   )
-  const lower = pitches.slice(0, split)
   const upper = pitches.slice(split)
-  return {
-    left: withFingers(lower, lower.length > 1 ? fingersFor(lower).left : [5]),
-    right: withFingers(upper, fingersFor(upper).right),
-    hands: 'both',
-  }
+  const right = heldBy('right', upper)
+  if (split === 0)
+    return { left: heldBy('left', upper), right, hands: 'either' }
+  const [lowest, ...others] = pitches.slice(0, split)
+  const left =
+    lowest && others.length === 0
+      ? [{ pitch: lowest, finger: 5 as const }]
+      : heldBy('left', pitches.slice(0, split))
+  return { left, right, hands: 'both' }
 }
 
 const KEYS_SHOWN = 24
@@ -137,7 +122,7 @@ export function pianoShapes(chord: Chord): PianoShape[] {
       const upper = invert(chord.tones, inversion)
       const names = hasOwnBass ? upper : [chord.bass, ...upper]
       const pitches = stack(names, MIDDLE_C)
-      return { inversion, pitches, ...pianoHands(pitches) }
+      return { inversion, pitches, ...shared(pitches) }
     })
     .filter(({ pitches }) => fitsKeyboard(pitches))
     .toSorted((a, b) => Number(startsOn(b, bass)) - Number(startsOn(a, bass)))

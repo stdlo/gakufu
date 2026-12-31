@@ -22,8 +22,9 @@ type Props = ShownOn & {
   notes: NotesShown
   // Where they are, a moment later.
   looking: Looking
-  // How many octaves of keys there is room for.
-  octaves: number
+  // Whether the other ways to play them are shown.
+  showsWays: boolean
+  onWays: () => void
 }
 
 // The notes shown that are on a staff. One that the cursor is not on has those
@@ -46,7 +47,8 @@ function useNotesOn({ part, staff, notes, looking }: Props): NotesShown {
 
 // How the notes shown on one staff are played on one instrument.
 export function Hand(props: Props) {
-  const { instrument, part, staff, isOwn, looking, octaves } = props
+  const { instrument, part, staff, isOwn, looking } = props
+  const { showsWays, onWays } = props
   const score = useEditor((editor) => editor.score)
   const editing = useEditor((editor) => editor.mode.name !== 'view')
   const written = score.parts[part]
@@ -77,7 +79,7 @@ export function Hand(props: Props) {
     return (
       <HandOnNeck
         {...{ looking, part, staff, guitar, groups, onHear }}
-        isLong={octaves > 2}
+        {...{ showsWays, onWays }}
         canPick={isOwn && editing}
         name={name}
         says={
@@ -109,7 +111,8 @@ export function Hand(props: Props) {
     const onKeys = shape?.pitches ?? written
     return (
       <HandOnKeys
-        {...{ name, looking, part, staff, isOwn, octaves, isPassage, onHear }}
+        {...{ name, looking, part, staff, isOwn, isPassage, onHear }}
+        {...{ showsWays, onWays }}
         notes={onKeys}
         shape={shape}
         ways={
@@ -127,6 +130,7 @@ export function Hand(props: Props) {
   return (
     <HandOnRecorder
       {...{ looking, part, staff, recorder, onHear }}
+      {...{ showsWays, onWays }}
       title={isOwn ? recorderName(recorder) : 'Recorder'}
       passage={isPassage ? groups : undefined}
       ways={

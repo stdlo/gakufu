@@ -20,10 +20,12 @@ import { inkOf } from './ink.ts'
 import {
   drawBetweenNotes,
   drawNotes,
+  lastTabLine,
   layOutSystem,
   NOTE_PADDING,
   putStaves,
   STAVE_HEADROOM,
+  TAB_HEADROOM,
   type StaffLayout,
   type StaffPlace,
   type SystemLayout,
@@ -40,7 +42,6 @@ import { drawStrings } from './tablature.ts'
 import { connect, signsWidth, tempoRoom, warningStave } from './stave.ts'
 
 const TAB_GAP = 3 * SPACE
-const TAB_LINE_GAP = 13
 const SYSTEM_GAP = 2.5 * SPACE
 // The room there is over a staff and under it from its notes' outermost
 // heads, and the least there is beyond the outermost ink.
@@ -162,7 +163,7 @@ export function planSystem(
       top: Math.ceil(y + Math.max(TAB_GAP, tabReach(staff))),
       strings: staff.tab.neck.tuning.length,
     }
-    if (tab) y = tab.top + (tab.strings - 1) * TAB_LINE_GAP + 2 * SPACE
+    if (tab) y = lastTabLine(tab) + 2 * SPACE
     staves.push({ top, tab })
     rowLines.push(lines)
   }
@@ -210,7 +211,7 @@ function drawWarnings(
     const y = top - STAVE_HEADROOM
     warningStave(score, slot, next, { x, y, width })?.setContext(ctx).draw()
     if (!tab) return
-    new TabStave(x, tab.top - STAVE_HEADROOM, width, {
+    new TabStave(x, tab.top - TAB_HEADROOM, width, {
       numLines: tab.strings,
       leftBar: false,
       rightBar: false,

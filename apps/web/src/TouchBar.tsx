@@ -1,8 +1,9 @@
 import type { EditingMode } from './editor.ts'
 import { useEditor } from './store.ts'
-import { BackLink, ThisScoreOpener, type Back } from './Bars.tsx'
+import { BackLink, type Back } from './BackLink.tsx'
 import { issuesOf } from './issues.ts'
 import { IssueCount } from './Issues.tsx'
+import { OptionsOpener } from './Options.tsx'
 import { Tool, type Run } from './Tool.tsx'
 
 // What Change says, which is how a finger is told what it touched.
@@ -16,9 +17,8 @@ const CHANGE: Record<EditingMode['name'], string> = {
 }
 
 // What a finger has under the score while viewing: back, Play, the fingers,
-// and the score's menu, and besides, only while it has issues, the way to
-// those. Over them, once something on the page is touched, is what
-// can be done with it.
+// and Options, and besides, only while it has issues, the way to those. Over
+// them, once something on the page is touched, is what can be done with it.
 export function TouchBar(props: {
   run: Run
   back: Back
@@ -55,7 +55,7 @@ export function TouchBar(props: {
           label="Fingering"
           pressed={props.sidePanel}
         />
-        <ThisScoreOpener isNamed={false} />
+        <OptionsOpener isNamed={false} />
         <IssueCount run={run} count={left} pressed={props.issues} />
       </div>
     </>

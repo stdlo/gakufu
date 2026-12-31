@@ -1,21 +1,15 @@
-// The notes strummed for the chords of a chord sheet.
+// The shapes a chord's name stands for on a guitar.
 
-import {
-  NO_SHARPS_OR_FLATS,
-  pitchFromMidi,
-  semitonesAboveNames,
-  type ChordShapes,
-  type Note,
-} from '@gakufu/core'
+import { semitonesAboveNames, type Note } from '@gakufu/core'
 import {
   chordSemitones,
   parseChord,
   transposeChord,
   type Chord,
 } from './chord.ts'
-import { guitarVoicings, HIGHEST_FRET, voicingAt } from './guitar.ts'
-import { pitchClassOf, semitoneOf } from './pitchClass.ts'
-import { toVoicing, type Guitar } from './voicing.ts'
+import { guitarVoicings } from './guitar.ts'
+import { semitoneOf } from './pitchClass.ts'
+import type { Guitar, Voicing } from './voicing.ts'
 
 // The chord that sounds when a player holds the one with this name.
 export function soundingChord(chord: Chord, guitar: Guitar): Chord {
@@ -39,27 +33,33 @@ export function namesShape(
   )
 }
 
-// A name for every note, for a chord that nothing is known of but its frets.
-const EVERY_NOTE = Array.from({ length: 12 }, (_, semitone) =>
-  pitchClassOf(pitchFromMidi(semitone, NO_SHARPS_OR_FLATS)),
-)
+// The most strings that the shapes of a whole song's or score's chords are
+// looked for on. The search takes several times as long for each string more,
+// and a file or a link may have twelve.
+const MOST_STRINGS = 6
 
-export const chordShapes: ChordShapes = {
-  usual(name, guitar) {
-    const chord = parseChord(name)
-    if (!chord) return undefined
-    const [usual] = guitarVoicings(soundingChord(chord, guitar), guitar)
-    return usual?.notes
-  },
-  given(name, frets, guitar) {
-    const isOnNeck =
-      frets.length === guitar.tuning.length &&
-      frets.every((fret = 0) => fret + guitar.capo <= HIGHEST_FRET)
-    if (!isOnNeck) return undefined
-    const chord = parseChord(name)
-    if (chord)
-      return voicingAt(frets, soundingChord(chord, guitar), guitar)?.notes
-    const shape = { frets, fingers: frets.map(() => undefined) }
-    return toVoicing(shape, guitar, EVERY_NOTE).notes
-  },
+// The most names that shapes are looked for by at once. Each takes a while to
+// find, and a file or a link may name thousands of chords.
+export const MOST_NAMES = 200
+
+// The shapes a chord is held in by the name of the shape, as the fingering panel
+// shows them, the usual one first. A name that no shape is known for has none.
+export function shapesNamed(name: string, guitar: Guitar): Voicing[] {
+  const chord = parseChord(name)
+  return chord && guitar.tuning.length <= MOST_STRINGS
+    ? guitarVoicings(soundingChord(chord, guitar), guitar)
+    : []
+}
+
+// The usual shape of each of some chords, by its name.
+export function usualShapes(
+  names: string[],
+  guitar: Guitar,
+): Map<string, Voicing> {
+  return new Map(
+    names.slice(0, MOST_NAMES).flatMap((name) => {
+      const [usual] = shapesNamed(name, guitar)
+      return usual ? [[name, usual]] : []
+    }),
+  )
 }

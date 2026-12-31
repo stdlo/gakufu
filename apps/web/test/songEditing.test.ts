@@ -3,6 +3,7 @@ import {
   renameChord,
   songText,
   transposeSong,
+  withFields,
   withText,
 } from '@gakufu/song'
 import assert from 'node:assert/strict'
@@ -11,6 +12,7 @@ import {
   canUndo,
   changed,
   opened,
+  playedOtherwise,
   redone,
   typed,
   undone,
@@ -123,4 +125,51 @@ test('a typed line says what it does to a song, or why it does nothing', () => {
     'Type transpose, capo, or tempo, and a number. “lines” is none of these.',
   )
   assert.equal(readSongLine('capo 13', song).change, undefined)
+})
+
+test('a tempo that is set is the one a song plays at, in place of its patterns’ own', () => {
+  const song = withFields(newSong('hours'), {
+    tempo: 60,
+    strums: [
+      { part: 'Verse', tempo: 120, division: 8, strokes: ['down', 'up'] },
+    ],
+  })
+  for (const [line, tempo] of [
+    ['tempo 90', 90],
+    ['tempo 60', 60],
+    ['tempo 0', undefined],
+  ] as const) {
+    const set = readSongLine(line, song).change?.(song).song
+    assert.equal(set?.tempo, tempo)
+    assert.deepEqual(set?.strums, [
+      { part: 'Verse', division: 8, strokes: ['down', 'up'] },
+    ])
+  }
+})
+
+test('how long a song takes is no step, and Undo does not take it back', () => {
+  const slower = playedOtherwise(kites(), (song) => ({
+    ...song,
+    duration: 200,
+  }))
+  assert.equal(canUndo(slower), false)
+  const back = undone(up(slower))
+  assert.equal(songText(back.song), TEXT)
+  assert.equal(back.song.duration, 200)
+  const timedLater = playedOtherwise(up(kites()), (song) => ({
+    ...song,
+    duration: 200,
+  }))
+  assert.equal(undone(timedLater).song.duration, 200)
+})
+
+test('how long a song takes changes while its text is open, and is no step', () => {
+  const open = playedOtherwise(withTextOpen(kites()), (song) => ({
+    ...song,
+    duration: 200,
+  }))
+  assert.equal(canUndo(open), false)
+  const wordsBack = undone(typed(open, 'A\nPaper boats'))
+  assert.equal(songText(wordsBack.song), TEXT)
+  assert.equal(wordsBack.song.duration, 200)
 })

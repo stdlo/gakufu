@@ -17,7 +17,7 @@ import {
 } from './voicing.ts'
 
 // The last fret of an acoustic guitar, counted from the nut.
-export const HIGHEST_FRET = 19
+const HIGHEST_FRET = 19
 const FEWEST_STRINGS = 3
 
 // Chords with the same notes share their shapes, whatever their names:
@@ -192,8 +192,12 @@ function usualFirst(voicings: Voicing[], chord: Chord): Voicing[] {
     : voicings
 }
 
+// The most strings shapes are worked out for, as many as any guitar has here.
+const MOST_STRINGS = 8
+
 // Shapes worked out from the tuning, from the nut up.
 function voicingsWorkedOut(chord: Chord, guitar: Guitar): Voicing[] {
+  if (guitar.tuning.length > MOST_STRINGS) return []
   const spare = spareTone(chord)
   return searchShapes({
     open: openStrings(guitar),

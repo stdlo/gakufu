@@ -2,10 +2,12 @@
 // a mouse writes, a drag selects a run or moves the note it started on, and a
 // finger that rests selects on to a note.
 
-import { cursorAt, type EventRef } from '@gakufu/core'
-import type { Hit, ScoreView, Written } from '@gakufu/render'
-import { useEffect, useRef, type RefObject } from 'react'
-import { pitchSteps } from './changes.ts'
+import { cursorAt } from '@gakufu/core'
+import { expectSound } from '@gakufu/playback'
+import type { Hit } from '@gakufu/render'
+import { useEffect, useRef } from 'react'
+import type { Held } from './circle/circles.ts'
+import { HOLD_MS, takeHold } from './circle/holding.ts'
 import {
   goToWrite,
   headAt,
@@ -14,16 +16,20 @@ import {
   pressOn,
   tapOn,
 } from './chordNotes.ts'
-import {
-  holdsSelecting,
-  isPrinted,
-  NORMAL,
-  sameEvent,
-  type EditingMode,
-  type Editor,
-} from './editor.ts'
+import { holdsSelecting, NORMAL, sameEvent, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
 import { touch } from './modes.ts'
+import {
+  dragTo,
+  FINGER_START,
+  followFinger,
+  isDragOver,
+  isOnMovable,
+  namePassing,
+  putBack,
+  takeSelected,
+  type NoteDrag,
+} from './noteDrag.ts'
 import { linesOf } from './overlay.ts'
 import {
   restOn,
@@ -32,36 +38,37 @@ import {
   selectMeasureTowards,
   selectTowards,
 } from './selection.ts'
+import { isFingerTaken, keepPageStill, takeFinger } from './stillPage.ts'
 import { getEditor, update, useEditor } from './store.ts'
+import { lookUnder, modeOf, refAt, type Drawn } from './underPointer.ts'
 import { openText } from './verseText.ts'
 
-// A place on the screen, as a mouse or pointer event gives it.
-type Point = { clientX: number; clientY: number }
-
-// A finger or a pen on the score, from when it comes down.
+// A finger or a pen on the score, from when it comes down. `note` is there
+// where it came down on what is selected, for a drag up or down to move, and
+// `isMoving` once one does.
 type Contact = {
   pointerId: number
+  isPen: boolean
   x: number
   y: number
   time: number
   hasMoved: boolean
   isSelecting: boolean
+  note?: NoteDrag
+  isMoving: boolean
+  // What waits for the finger to have rested.
+  resting?: ReturnType<typeof setTimeout>
 }
 
 // A mouse that is down on the music: where it went down, and what its drag
 // does, which is undecided while it is on a note's head and has gone nowhere
-// yet. A drag up or down from a head moves the note by steps, each from
-// `start`, the editor as the press left it, so the whole drag is one step
-// for Undo. `last` is the editor as the drag left it: once something else
-// has changed that, the drag is over.
+// yet. A drag up or down from a head moves the note.
 type MouseDrag = {
   x: number
   y: number
   kind: 'undecided' | 'pitch' | 'run'
   stepHeight: number
-  start: Editor
-  last: Editor
-  steps: number
+  note: NoteDrag
 }
 
 // How far, in CSS pixels, a finger or a mouse goes sideways before it is
@@ -70,45 +77,11 @@ const DRAG_START = 10
 // How far a mouse goes up or down, besides a whole step of the staff, before
 // it is moving the note it is on, so that a click that wobbles moves none.
 const PITCH_DRAG_START = 8
-// How far beside a note's drawing a press is still on its head.
-const HEAD_REACH = 3
-// How far from a note's head a finger is still on it while writing.
-const FINGER_REACH = 12
-// How far from a note or a staff a finger is still on it while viewing, where
-// a tap on the empty page puts the bars away.
-const PAGE_REACH = 14
 // How long, in milliseconds, a finger rests on a note to select on to it, as
 // a click with Shift does.
 const REST_MS = 500
 // Two taps on one note within this many milliseconds are a double tap.
 const DOUBLE_TAP_MS = 350
-
-// The mode that changes what is written at a note besides its pitch.
-function modeOf({ kind, verse = 1 }: Written): EditingMode {
-  if (kind === 'word') return { name: 'lyrics', verse }
-  if (kind === 'chordSymbol') return { name: 'chords' }
-  return { name: 'fingers', otherSide: false }
-}
-
-// The event a pointer is on: in Notes mode the nearest one in the voice
-// being written, and otherwise the nearest one in any voice that is
-// printed.
-function refAt(hit: Hit, inVoice: number | undefined): EventRef | undefined {
-  const { score, mode } = getEditor()
-  const { part, staff, measure } = hit
-  const found = hit.events
-    .map((nearest, voice) => nearest && { ...nearest, voice })
-    .filter((nearest) => nearest !== undefined)
-    .filter((nearest) => inVoice === undefined || nearest.voice === inVoice)
-    .filter(
-      ({ voice, event }) =>
-        mode.name === 'notes' ||
-        isPrinted(score, { part, staff, measure, voice, event }),
-    )
-    .toSorted((a, b) => a.distance - b.distance)[0]
-  if (!found) return undefined
-  return { part, staff, measure, voice: found.voice, event: found.event }
-}
 
 // Selects from what is selected to what the pointer has been drawn to. While
 // selecting is held on, what is selected stays wherever the pointer goes.
@@ -126,14 +99,20 @@ function extendTo(hit: Hit | undefined): void {
   )
 }
 
-// The handlers for the element that holds the music, and the element that
-// marks the note a click would write. `systems` is what the view is drawn in.
-export function useScorePointer(props: {
-  view: RefObject<ScoreView | undefined>
-  systems: RefObject<HTMLElement | null>
-}) {
-  const { view, systems } = props
+// The handlers for the element that holds the music, the element that marks
+// the note a click would write, and the one that names the note a finger moves.
+export function useScorePointer(
+  drawn: Drawn,
+  // Given while a finger that rests opens the circle of choices for what it is
+  // on. A finger then moves the note that is selected, too.
+  onHold: ((held: Held) => void) | undefined,
+) {
+  const { view } = drawn
+  const under = lookUnder(drawn)
+  const { hitAt, headUnder, stepHeightAt, isOnHead, isOnMusic, writtenAt } =
+    under
   const ghost = useRef<HTMLDivElement>(null)
+  const passing = useRef<HTMLDivElement>(null)
   const mode = useEditor((editor) => editor.mode.name)
   // Undefined while a mouse is used, and once two fingers are down.
   const contact = useRef<Contact>(undefined)
@@ -153,64 +132,49 @@ export function useScorePointer(props: {
   // caught before the page's own keys, for which it leaves the mode.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      const drag = mouseDrag.current
-      if (event.key !== 'Escape' || drag?.kind !== 'pitch') return
+      const isMoving =
+        mouseDrag.current?.kind === 'pitch' || contact.current?.isMoving
+      if (event.key !== 'Escape' || !isMoving) return
       event.preventDefault()
       event.stopImmediatePropagation()
-      mouseDrag.current = undefined
-      if (getEditor() === drag.last) update(() => drag.start)
+      putNoteBack()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [])
 
-  function pointIn(point: Point): { x: number; y: number } | undefined {
-    const rect = systems.current?.getBoundingClientRect()
-    return rect && { x: point.clientX - rect.left, y: point.clientY - rect.top }
-  }
-
-  function hitAt(point: Point): Hit | undefined {
-    const at = pointIn(point)
-    return at && view.current?.hit(at.x, at.y)
-  }
-
-  // The note whose head a press is on. A mouse is on it nearly as far as it is
-  // drawn, so that a click on the next line or space writes there. A finger,
-  // which writes nothing there, has more.
-  function headUnder(
-    event: React.MouseEvent,
-    hit: Hit,
-  ): { ref: EventRef; note: number } | undefined {
-    const editor = getEditor()
-    const at = pointIn(event)
-    const { part, staff, measure } = hit
-    const isFinger = contact.current !== undefined
-    // The voice being written comes first where two have a note there.
-    const voices = hit.events
-      .map((_, voice) => voice)
-      .toSorted(
-        (a, b) =>
-          Number(b === editor.cursor.voice) - Number(a === editor.cursor.voice),
-      )
-    for (const voice of voices) {
-      const event = hit.events[voice]?.event
-      if (event === undefined || !at) continue
-      const ref = { part, staff, measure, voice, event }
-      const box = view.current?.eventBox(ref, true)
-      if (!box || !isPrinted(editor.score, ref)) continue
-      const across = isFinger ? FINGER_REACH : HEAD_REACH
-      const step = stepHeightAt(ref)
-      const up = isFinger ? Math.max(FINGER_REACH, step) : step * 0.75
-      const isBeside =
-        at.x < box.left - across || at.x > box.left + box.width + across
-      if (isBeside) continue
-      const away = linesOf(editor, ref).map((line) =>
-        Math.abs((view.current?.staffLineY(ref, line) ?? Infinity) - at.y),
-      )
-      const nearest = Math.min(...away)
-      if (nearest <= up) return { ref, note: away.indexOf(nearest) }
+  // So does a second finger, wherever it comes down, and it presses nothing. The
+  // first then does nothing more, whatever it was at. The hand that holds a
+  // pencil does nothing.
+  useEffect(() => {
+    function onSecondFinger(event: PointerEvent) {
+      const { isPen = false, isMoving = false } = contact.current ?? {}
+      if (isPen && isMoving && event.pointerType === 'touch') {
+        event.stopPropagation()
+        return
+      }
+      if (event.isPrimary) return
+      if (contact.current?.isMoving) {
+        event.stopPropagation()
+        putNoteBack()
+      }
+      contact.current = undefined
     }
-    return undefined
+    window.addEventListener('pointerdown', onSecondFinger, true)
+    return () => window.removeEventListener('pointerdown', onSecondFinger, true)
+  }, [])
+
+  function putNoteBack() {
+    const note = contact.current?.note ?? mouseDrag.current?.note
+    if (note) putBack(note)
+    mouseDrag.current = undefined
+    letNoteGo()
+  }
+
+  // The finger that moved a note does nothing more.
+  function letNoteGo() {
+    contact.current = undefined
+    if (passing.current) passing.current.hidden = true
   }
 
   // Selects the note at a click or a tap. In Notes mode a click writes one
@@ -232,7 +196,7 @@ export function useScorePointer(props: {
     }
     if (!hit) return
     if (editor.mode.name === 'notes') {
-      const head = headUnder(event, hit)
+      const head = headUnder(event, hit, contact.current !== undefined)
       if (head) {
         update((current) => pickToWriteOver(current, head.ref, head.note))
         return
@@ -275,26 +239,6 @@ export function useScorePointer(props: {
     )
   }
 
-  // Whether a mouse is on the head of a note, and not only nearest to it.
-  function isOnHead(event: React.MouseEvent): boolean {
-    const at = pointIn(event)
-    const hit = hitAt(event)
-    const ref = hit && refAt(hit, undefined)
-    const box = ref && view.current?.eventBox(ref, true)
-    if (!at || !box) return false
-    const isBeside =
-      at.x < box.left - HEAD_REACH || at.x > box.left + box.width + HEAD_REACH
-    const lines = linesOf(getEditor(), ref)
-    return !isBeside && headAt(lines, hit.staffLine) !== undefined
-  }
-
-  // How far one step of the selected note's staff is on the screen.
-  function stepHeightAt(ref: EventRef): number {
-    const top = view.current?.staffLineY(ref, 0)
-    const next = view.current?.staffLineY(ref, 1)
-    return top === undefined || next === undefined ? 0 : next - top
-  }
-
   // What a drag of the mouse does: from a note's head in Normal, up or down
   // moves the note, and anything else selects a run, as every drag does while
   // selecting is held on.
@@ -314,16 +258,14 @@ export function useScorePointer(props: {
       y: event.clientY,
       kind: stepHeight > 0 ? 'undecided' : 'run',
       stepHeight,
-      start: editor,
-      last: editor,
-      steps: 0,
+      note: takeSelected(),
     }
   }
 
   // Moves the note a mouse went down on by as many steps as the mouse has
   // gone up or down, or selects a run once the mouse has gone sideways.
   function onDrag(event: React.PointerEvent, drag: MouseDrag) {
-    if (drag.kind !== 'run' && getEditor() !== drag.last) {
+    if (drag.kind !== 'run' && isDragOver(drag.note)) {
       mouseDrag.current = undefined
       return
     }
@@ -336,10 +278,29 @@ export function useScorePointer(props: {
       else if (across >= DRAG_START) drag.kind = 'run'
     }
     if (drag.kind === 'run') return extendTo(hitAt(event))
-    if (drag.kind === 'undecided' || steps === drag.steps) return
-    drag.steps = steps
-    update(() => (steps === 0 ? drag.start : pitchSteps(drag.start, steps)))
-    drag.last = getEditor()
+    if (drag.kind === 'undecided' || steps === drag.note.steps) return
+    dragTo(drag.note, steps)
+  }
+
+  // Moves the note a finger holds as far as the finger has gone, and says its
+  // name.
+  function moveNote(event: React.PointerEvent, from: Contact, note: NoteDrag) {
+    if (isDragOver(note)) return letNoteGo()
+    followFinger(note, from.y - event.clientY)
+    if (passing.current) namePassing(passing.current, event)
+  }
+
+  // Opens the circle for what a finger has rested on, which then belongs to
+  // the circle.
+  function hold(from: Contact, target: EventTarget) {
+    if (!onHold || contact.current !== from || from.hasMoved) return
+    const held = takeHold(under, { clientX: from.x, clientY: from.y })
+    if (!held) return
+    contact.current = undefined
+    keepPageStill(target)
+    takeFinger()
+    const { x, y, pointerId, isPen } = from
+    onHold({ ...held, at: { x, y }, by: { pointerId, isPen } })
   }
 
   function onPointerDown(event: React.PointerEvent) {
@@ -349,7 +310,8 @@ export function useScorePointer(props: {
     // A lyric or chord box keeps the keyboard through a press on the
     // music, which only moves it.
     if (name === 'lyrics' || name === 'chords') event.preventDefault()
-    // A second finger zooms, and the first then does nothing more.
+    // A second finger makes the music larger, and the first then does nothing
+    // more.
     if (event.button !== 0 || !event.isPrimary) return
     if (event.pointerType === 'mouse') {
       press(event)
@@ -362,15 +324,24 @@ export function useScorePointer(props: {
     }
     // A finger or a pen that comes down may be about to scroll, so it does
     // nothing until the browser calls it a click, or until it is lifted
-    // where it rested.
-    contact.current = {
+    // where it rested. On what is selected it scrolls nothing.
+    const { target } = event
+    const note =
+      onHold && isOnMovable(under, event) ? takeSelected() : undefined
+    if (note) keepPageStill(target)
+    const from: Contact = {
       pointerId: event.pointerId,
+      isPen: event.pointerType === 'pen',
       x: event.clientX,
       y: event.clientY,
       time: event.timeStamp,
       hasMoved: false,
       isSelecting: false,
+      ...(note && { note }),
+      isMoving: false,
     }
+    contact.current = from
+    if (onHold) from.resting = setTimeout(() => hold(from, target), HOLD_MS)
   }
 
   // A run drawn while viewing is offered what a tapped note is, once the
@@ -387,6 +358,13 @@ export function useScorePointer(props: {
   function onPointerUp(event: React.PointerEvent) {
     const from = contact.current
     if (from?.pointerId !== event.pointerId) return
+    clearTimeout(from.resting)
+    if (from.isMoving) {
+      // The browser lets only the end of a touch turn the sound on, for the
+      // next note that is moved where this one was not heard.
+      expectSound()
+      return letNoteGo()
+    }
     offerRun()
     const { name } = getEditor().mode
     const isResting =
@@ -412,26 +390,6 @@ export function useScorePointer(props: {
     return JSON.stringify([ref, head])
   }
 
-  // Whether a finger is on a note or a staff, and not on the page round them.
-  function isOnMusic(event: React.MouseEvent): boolean {
-    const at = pointIn(event)
-    const hit = hitAt(event)
-    const ref = hit && refAt(hit, undefined)
-    if (!at || !ref) return false
-    const boxes = [
-      view.current?.eventBox(ref, true),
-      view.current?.measureBox(ref, true),
-    ]
-    return boxes.some(
-      (box) =>
-        box !== undefined &&
-        at.x >= box.left - PAGE_REACH &&
-        at.x <= box.left + box.width + PAGE_REACH &&
-        at.y >= box.top - PAGE_REACH &&
-        at.y <= box.top + box.height + PAGE_REACH,
-    )
-  }
-
   // Whether a tap is the second of two on one thing. It is found here and not
   // left to a double click, since a phone's browser may keep double taps for
   // zooming.
@@ -443,26 +401,6 @@ export function useScorePointer(props: {
     return (
       on !== undefined && on === last.on && time - last.time < DOUBLE_TAP_MS
     )
-  }
-
-  // How far a point is from the box round a note, with its stem.
-  function awayFrom(ref: EventRef, at: { x: number; y: number }): number {
-    const box = view.current?.eventBox(ref, true)
-    if (!box) return Infinity
-    const across = Math.max(box.left - at.x, at.x - box.left - box.width, 0)
-    const along = Math.max(box.top - at.y, at.y - box.top - box.height, 0)
-    return Math.hypot(across, along)
-  }
-
-  // The word, chord symbol, or finger that a tap is on: the nearest within a
-  // finger's reach, where no note is nearer.
-  function writtenAt(event: React.MouseEvent): Written | undefined {
-    const at = pointIn(event)
-    const found = at && view.current?.written(at.x, at.y)
-    if (!found || found.distance > FINGER_REACH) return undefined
-    const hit = hitAt(event)
-    const ref = hit && refAt(hit, undefined)
-    return ref && awayFrom(ref, at) < found.distance ? undefined : found
   }
 
   // Goes on to change something else with a finger, with what is typed kept
@@ -495,15 +433,17 @@ export function useScorePointer(props: {
       return true
     }
     const hit = hitAt(event)
-    const head = hit && headUnder(event, hit)
+    const head = hit && headUnder(event, hit, contact.current !== undefined)
     if (!head || name === 'normal') return false
     goOnTo((current) => pick({ ...current, mode: NORMAL }, head.ref, head.note))
     return true
   }
 
   function onClick(event: React.MouseEvent) {
-    // A mouse has already pressed, and a drag has selected.
+    // A mouse has already pressed, and a drag has selected or moved a note.
     if (!contact.current || contact.current.isSelecting) return
+    // The next drag may sound a note, and only a tap may turn the sound on.
+    if (onHold) expectSound()
     if (getEditor().mode.name === 'view') {
       const written = writtenAt(event)
       if (written) {
@@ -538,11 +478,18 @@ export function useScorePointer(props: {
 
   // A finger drawn sideways selects from the note it came down on to the
   // one it is over, or while selecting is held on, from what is selected. Up
-  // and down, it scrolls the page.
+  // and down, it moves what is selected where it came down on that, and scrolls
+  // the page from anywhere else.
   function onContactMove(event: React.PointerEvent, from: Contact) {
     const across = Math.abs(event.clientX - from.x)
     const along = Math.abs(event.clientY - from.y)
     if (Math.max(across, along) >= DRAG_START) from.hasMoved = true
+    const isUpOrDown = along >= FINGER_START && along > across
+    if (from.note && !from.isMoving && !from.isSelecting && isUpOrDown) {
+      from.isMoving = true
+      takeFinger()
+    }
+    if (from.note && from.isMoving) return moveNote(event, from, from.note)
     if (getEditor().mode.name === 'notes') return
     if (!from.isSelecting) {
       if (across < DRAG_START || across < along) return
@@ -565,7 +512,8 @@ export function useScorePointer(props: {
     const mark = ghost.current
     if (!mark) return
     const hit = editor.mode.name === 'notes' ? hitAt(event) : undefined
-    const isWriting = hit !== undefined && !headUnder(event, hit)
+    const isWriting =
+      hit !== undefined && !headUnder(event, hit, contact.current !== undefined)
     const ref = isWriting ? refAt(hit, editor.cursor.voice) : undefined
     const box = ref && view.current?.eventBox(ref)
     const y = hit && view.current?.staffLineY(hit, hit.staffLine)
@@ -599,17 +547,18 @@ export function useScorePointer(props: {
       mouseDrag.current = undefined
     },
     onPointerCancel: () => {
+      if (contact.current?.isMoving) return putNoteBack()
       offerRun()
       contact.current = undefined
     },
     // A finger resting on a note selects, and opens no menu of the
     // browser's.
     onContextMenu: (event: React.MouseEvent) => {
-      if (contact.current) event.preventDefault()
+      if (contact.current || isFingerTaken()) event.preventDefault()
     },
     onPointerLeave: () => {
       if (ghost.current) ghost.current.hidden = true
     },
   }
-  return { ghost, handlers }
+  return { ghost, passing, handlers }
 }

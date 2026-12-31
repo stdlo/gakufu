@@ -2,10 +2,10 @@
 
 import { checkedSong } from './checked.ts'
 import { areSame } from './same.ts'
-import { SONG_VERSION, type Song } from './song.ts'
+import { versionFor, type Song } from './song.ts'
 
 export function newSong(id: string): Song {
-  return { id, schemaVersion: SONG_VERSION, title: '', sections: [] }
+  return { id, schemaVersion: versionFor({}), title: '', sections: [] }
 }
 
 // What may be set by itself. A capo is not among them, for it moves the names
@@ -15,6 +15,7 @@ type Field =
   | 'key'
   | 'time'
   | 'tempo'
+  | 'duration'
   | 'tuning'
   | 'strums'
   | 'shapes'

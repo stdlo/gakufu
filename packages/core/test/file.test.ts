@@ -337,6 +337,39 @@ test('a syllable of a file saved before version 3 is held along its slur, as it 
   ])
 })
 
+test('a long file saved before version 3 is opened at once, all under one slur', () => {
+  const events = Array.from({ length: 200 }, () => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [{ step: 'C', alter: 0, octave: 5 }],
+    lyrics: [{ verse: 1, text: 'la' }],
+  }))
+  const [first, ...others] = events
+  const measures = Array.from({ length: 400 }, (_, index) => ({
+    clef: 'treble',
+    voices: [
+      {
+        events:
+          index === 0 ? [{ ...first, slurStart: true }, ...others] : events,
+      },
+    ],
+  }))
+  const score = {
+    id: 'old',
+    schemaVersion: 2,
+    title: 'Slurred',
+    measures: measures.map(() => ({
+      time: { beats: 4, beatType: 4 },
+      key: { fifths: 0, mode: 'major' },
+    })),
+    parts: [{ instrument: 'recorder', staves: [{ measures }] }],
+  }
+  const from = performance.now()
+  const opened = scoreFromFile(JSON.stringify({ format: 'gakufu', score }), 'a')
+  assert.deepEqual(firstLyrics(opened), [{ verse: 1, text: 'la' }])
+  // Each syllable was looked for from the first one, for half a minute in all.
+  assert.ok(performance.now() - from < 8000)
+})
+
 test('how long a syllable is held is kept in a file, and a hold over no whole number of notes is damaged', () => {
   const held = (heldOver: unknown) =>
     slurredIn(3).replace('"text":"oh"', `"text":"oh","heldOver":${heldOver}`)

@@ -1,32 +1,30 @@
-import { partAt } from '@gakufu/core'
-import { useState } from 'react'
-import {
-  Asked,
-  closingFirst,
-  CommandGroup,
-  commandsAt,
-} from './CommandMenu.tsx'
+import { partAt, printedLines } from '@gakufu/core'
+import { useId, useState } from 'react'
+import { closingFirst, CommandGroup, commandsAt } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
 import { commandById, isOffered, whereOf } from './lookup.ts'
-import { IssuesLine } from './Issues.tsx'
+import { Fold } from './Fold.tsx'
+import { IssuesTool } from './Issues.tsx'
 import { Offer } from './Offer.tsx'
 import { OpenKeptMark } from './OpenKeptMark.tsx'
-import { Opener, Popover } from './Popover.tsx'
+import { Options, OPTIONS } from './Options.tsx'
+import { Opener } from './Popover.tsx'
 import {
   DUPLICATE,
-  instrumentActions,
+  MAKE_SONG,
   PART_AS_SCORE,
   UNCHANGING_ACTIONS,
-  type ScoreAction,
 } from './scoreActions.ts'
 import { setCountIn, setSpeed, useSpeed } from './playback.ts'
 import { usePointer } from './pointer.ts'
 import { prepareToShare } from './sharing.ts'
 import { useSource } from './source.ts'
 import { Sounds } from './Sounds.tsx'
+import { Speed } from './Speed.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 import { hint, Tool, type Run } from './Tool.tsx'
+import { TypedField } from './TypedField.tsx'
 
 // What can be shown under the staves of a part, each with its command.
 const ROWS = [
@@ -47,76 +45,208 @@ const ROWS = [
   },
 ] as const
 
-// The commands of the menu that it draws in a way of their own.
-function hasOwnControl({ id, isLong, oneOf }: Command): boolean {
+const COMMANDS_HERE = commandsAt('score')
+const answersOf = (name: string) =>
+  COMMANDS_HERE.filter(({ oneOf }) => oneOf === name)
+const INSTRUMENTS = answersOf('Instrument')
+const SIZES = answersOf('Recorder')
+const FINGERINGS = answersOf('Recorder fingering')
+const STAVES = answersOf('Piano staves')
+const LINES = answersOf('Line breaks')
+const TEXTS = COMMANDS_HERE.filter(({ isLong }) => isLong)
+
+const GIVING = UNCHANGING_ACTIONS.filter(({ format }) => !format)
+const EXPORTING = UNCHANGING_ACTIONS.filter(({ format }) => format)
+const MAKING = [DUPLICATE, PART_AS_SCORE, MAKE_SONG]
+
+// What a command sets, as a field.
+function CommandField(props: { id: string; label: string; run: Run }) {
+  const { label, run } = props
+  const command = commandById(props.id)
+  const { answered, unanswered } = command
+  const inForce = useEditor((editor) => answered?.(editor) ?? '')
+  const isHere = useEditor((editor) => isOffered(command, whereOf(editor)))
   return (
-    oneOf !== undefined ||
-    isLong === true ||
-    id === 'importSound' ||
-    id === 'issues' ||
-    id === 'startingTempo' ||
-    id === 'piano' ||
-    id === 'options' ||
-    ROWS.some((row) => row.id === id) ||
-    [DUPLICATE, PART_AS_SCORE, ...UNCHANGING_ACTIONS].some(
-      ({ command }) => command === id,
-    )
+    <TypedField
+      label={label}
+      value={inForce}
+      isNeeded={!unanswered}
+      title={isHere ? command.ask : hint(command, isHere)}
+      onTyped={(typed) => run(command, typed)}
+      refuse={isHere ? undefined : () => run(command)}
+    />
   )
 }
 
-// The rest: what names the score, how it is laid out, what is done with the
-// pages it was read from, and the choices a recorder has.
-const COMMANDS_HERE = commandsAt('score')
-const NAMING = COMMANDS_HERE.filter(
-  (command) => command.ask && !hasOwnControl(command),
-)
-const LINES = COMMANDS_HERE.filter(({ oneOf }) => oneOf === 'Line breaks')
-const STAVES = COMMANDS_HERE.filter(({ oneOf }) => oneOf === 'Piano staves')
-const TEXTS = COMMANDS_HERE.filter(({ isLong }) => isLong)
-const PAGES = COMMANDS_HERE.filter(
-  (command) => !command.ask && !hasOwnControl(command),
-)
-const RECORDER = COMMANDS_HERE.filter(({ oneOf }) =>
-  oneOf?.startsWith('Recorder'),
-)
+// What a choice says it is called: its title without the choice's name.
+function answerOf({ title }: Command): string {
+  const answer = title.slice(title.indexOf(': ') + 2)
+  return answer.charAt(0).toUpperCase() + answer.slice(1)
+}
 
-// How fast the score is played, against its own tempo.
-function Speed() {
-  const speed = useSpeed()
-  const percent = `${Math.round(speed * 100)}%`
+// The few answers of one choice side by side, the one in force pressed.
+function CommandChoice(props: { name: string; answers: Command[]; run: Run }) {
+  const { name, answers, run } = props
+  const id = useId()
+  const inForce = useEditor((editor) =>
+    answers.findIndex((answer) => answer.isInForce?.(editor)),
+  )
+  const isHere = useEditor((editor) =>
+    answers.some((answer) => isOffered(answer, whereOf(editor))),
+  )
   return (
-    <label className="field speed">
-      <span>
-        Speed <span className="value">{percent}</span>
-      </span>
-      <input
-        type="range"
-        aria-label="Speed"
-        min="0.4"
-        max="1.5"
-        step="0.05"
-        value={speed}
-        aria-valuetext={percent}
-        onChange={(event) => setSpeed(Number(event.target.value))}
-      />
+    <div className="field beside">
+      <span id={id}>{name}</span>
+      <div className="segmented" role="group" aria-labelledby={id}>
+        {answers.map((answer, index) => (
+          <button
+            key={answer.title}
+            type="button"
+            aria-pressed={index === inForce}
+            aria-disabled={isHere ? undefined : true}
+            title={hint(answer, isHere)}
+            onClick={() => index !== inForce && run(answer)}
+          >
+            {answerOf(answer)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Where the lines break. An answer is taken as it is chosen, since it changes
+// how the score is drawn and none of its music. A score that was never printed
+// has no lines to break as they were.
+function LineBreaks({ run }: { run: Run }) {
+  const inForce = useEditor((editor) =>
+    LINES.find(({ isInForce }) => isInForce?.(editor)),
+  )
+  const isPrinted = useEditor(({ score }) => printedLines(score).length > 0)
+  return (
+    <label className="field">
+      <span>Line breaks</span>
+      <select
+        value={inForce?.id}
+        onChange={(event) => run(commandById(event.target.value))}
+      >
+        {LINES.filter(({ id }) => isPrinted || id !== 'lines-printed').map(
+          (answer) => (
+            <option key={answer.id} value={answer.id}>
+              {answerOf(answer)}
+            </option>
+          ),
+        )}
+      </select>
     </label>
   )
 }
 
-// Everything about the open score and nothing about the app: which score
-// it is, its issues, sharing, saving, exporting, and duplicating it, how it is
-// played, its title and composer, and for the part the selection is in its
-// instrument, what is shown under its staves, its layout on the page, and the
-// sound it is played in. The kinds of file, the layout, and the sounds are
-// folded, and what only some scores have, a recorder's choices, a piano's
-// staves, and the original pages, is there for those alone. A field or a list
-// that sets something closes the menu, as in every menu of commands, and one
-// that is refused leaves it open.
-// What another choice did, or why it did nothing, is said under the heading,
-// since the status line may be under the popover, with the button the status
-// line offers beside it. The way to the app's options is at its foot, and for
-// a finger, whose bar has only what a score is read with, the ways to Help and
-// to every command.
+// What is set for the part the selection is in, and for the whole score. A
+// choice leaves the panel open, so that the next can be made.
+function ScoreSettings(props: { run: Run; isLinked: boolean; piano: boolean }) {
+  const { run, isLinked } = props
+  const part = useEditor((editor) =>
+    partAt(editor.score, partAtSelection(editor)),
+  )
+  const speed = useSpeed()
+  // Each score opens with no count-in, as it does at its own tempo.
+  const [countsIn, setCountsIn] = useState(false)
+  const pages = useSource()
+  const isRecorder = part.instrument === 'recorder'
+  const shown = [
+    ...ROWS.map(({ id, label, key }) => ({
+      id,
+      label,
+      isShown: part[key] === true,
+    })),
+    { id: 'piano', label: 'Piano keys', isShown: props.piano },
+    ...(pages
+      ? [{ id: 'originalPages', label: 'Original pages', isShown: pages.shown }]
+      : []),
+  ]
+  return (
+    <>
+      <div className="playing">
+        <Speed speed={speed} onChange={setSpeed} />
+        {!isLinked && (
+          <CommandField id="startingTempo" label="Tempo" run={run} />
+        )}
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={countsIn}
+            onChange={(event) => {
+              setCountsIn(event.target.checked)
+              setCountIn(event.target.checked)
+            }}
+          />
+          <span>Count-in</span>
+        </label>
+      </div>
+      <fieldset>
+        <legend>Shown</legend>
+        <div className="checks">
+          {shown.map(({ id, label, isShown }) => (
+            <label key={id} className="check">
+              <input
+                type="checkbox"
+                checked={isShown}
+                onChange={() => run(commandById(id))}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {!isLinked && (
+        <>
+          <div className="fields">
+            <CommandField id="title" label="Title" run={run} />
+            <CommandField id="composer" label="Composer" run={run} />
+          </div>
+          <CommandChoice name="Instrument" answers={INSTRUMENTS} run={run} />
+        </>
+      )}
+      {isRecorder && !isLinked && (
+        <CommandChoice name="Recorder" answers={SIZES} run={run} />
+      )}
+      <div className="folds">
+        <Fold name="Layout">
+          <LineBreaks run={run} />
+          {isRecorder && (
+            <CommandChoice name="Fingering" answers={FINGERINGS} run={run} />
+          )}
+          {!isLinked && (
+            <>
+              {part.instrument === 'piano' && (
+                <CommandChoice name="Piano staves" answers={STAVES} run={run} />
+              )}
+              <CommandGroup commands={TEXTS} onRun={run} />
+              {pages && (
+                <div className="actions">
+                  <Tool
+                    id="removePages"
+                    run={run}
+                    text="Remove original pages"
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </Fold>
+        <Sounds run={run} />
+      </div>
+    </>
+  )
+}
+
+// What the open score gives Options: which score it is, what is done with it,
+// each in one press, and under that what is set for it. What a press did, or
+// why it did nothing, is said under the heading, since the status line may be
+// under the panel, with the button the status line offers beside it. A finger's
+// bar has only what a score is read with, so the panel then has the ways to
+// Help and to every command.
 export function ThisScore(props: {
   run: Run
   // Whether the score is from a link and not in the library.
@@ -126,49 +256,68 @@ export function ThisScore(props: {
   // Whether the list of issues is shown.
   issues: boolean
 }) {
-  const { run } = props
+  const { run, isLinked } = props
   const score = useEditor((editor) => editor.score)
-  const part = useEditor((editor) =>
-    partAt(editor.score, partAtSelection(editor)),
-  )
   const notice = useEditor((editor) => editor.notice)
   const [isOpen, setOpen] = useState(false)
   const isByTouch = usePointer() === 'touch'
-  // Each score opens with no count-in, as it does at its own tempo.
-  const [countsIn, setCountsIn] = useState(false)
-  const closing: Run = (command, answer) => {
+  const leaving: Run = (command, answer) => {
     const isDone = isOffered(command, whereOf(getEditor()))
-    const running = isDone ? closingFirst('this-score', run) : run
+    const running = isDone ? closingFirst(OPTIONS, run) : run
     running(command, answer)
   }
   const measures = score.measures.length
-  const hasPages = useSource() !== undefined
-  const isRecorder = part.instrument === 'recorder'
-  const isPiano = part.instrument === 'piano'
-  const tools = (actions: ScoreAction[]) => (
-    <div className="actions">
-      {actions.map(({ label, command, format }) => (
-        <Tool
-          key={label}
-          id={command}
-          run={run}
-          label={label}
-          text={format ?? label}
-        />
-      ))}
-    </div>
-  )
-  // Of a score that is not kept, only what works while viewing.
-  const group = (commands: Command[]) => {
-    const here = commands.filter(
-      (command) => !props.isLinked || command.in === 'any',
-    )
-    return here.length > 0 && <CommandGroup commands={here} onRun={closing} />
-  }
   return (
-    <Popover
-      id="this-score"
-      title="This score"
+    <Options
+      own={{
+        name: 'This score',
+        holds: (
+          <>
+            <p className="detail">
+              <span className="typed">{score.title}</span>
+              {` · ${measures} ${measures === 1 ? 'measure' : 'measures'}`}
+              <OpenKeptMark id={score.id} />
+            </p>
+            <div className="done-with">
+              <div className="actions">
+                {[...GIVING, ...(isLinked ? [] : MAKING)].map(
+                  ({ label, command }) => (
+                    <Tool key={label} id={command} run={run} text={label} />
+                  ),
+                )}
+                <IssuesTool run={leaving} pressed={props.issues} />
+              </div>
+              <div className="actions exporting">
+                <span className="detail">Export</span>
+                {EXPORTING.map(({ label, command, format = label }) => (
+                  <Tool
+                    key={label}
+                    id={command}
+                    run={run}
+                    label={label}
+                    text={format}
+                  />
+                ))}
+              </div>
+            </div>
+            <ScoreSettings run={run} isLinked={isLinked} piano={props.piano} />
+          </>
+        ),
+      }}
+      ways={
+        isByTouch && (
+          <>
+            <Opener
+              popover="help"
+              className="tool"
+              title={hint(commandById('help'))}
+            >
+              Help
+            </Opener>
+            <Tool id="palette" run={leaving} text="Commands" />
+          </>
+        )
+      }
       refusal={
         isOpen &&
         notice && (
@@ -187,96 +336,6 @@ export function ThisScore(props: {
         setOpen(true)
       }}
       onClose={() => setOpen(false)}
-    >
-      <p className="detail">
-        <span className="typed">
-          {[score.title, score.composer].filter(Boolean).join(' · ')}
-        </span>
-        {` · ${measures} ${measures === 1 ? 'measure' : 'measures'}`}
-        <OpenKeptMark id={score.id} />
-      </p>
-      <IssuesLine run={closing} pressed={props.issues} />
-      {tools([
-        ...UNCHANGING_ACTIONS.filter(({ format }) => !format),
-        ...(props.isLinked ? [] : [DUPLICATE]),
-      ])}
-      <details>
-        <summary>Export</summary>
-        {tools(UNCHANGING_ACTIONS.filter(({ format }) => format))}
-      </details>
-      <div className="playing">
-        <Speed />
-        {!props.isLinked && (
-          <Asked command={commandById('startingTempo')} onRun={run} />
-        )}
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={countsIn}
-            onChange={(event) => {
-              setCountsIn(event.target.checked)
-              setCountIn(event.target.checked)
-            }}
-          />
-          <span>Count-in</span>
-        </label>
-      </div>
-      {group(NAMING)}
-      {!props.isLinked &&
-        tools([...instrumentActions(part.instrument), PART_AS_SCORE])}
-      {isRecorder && group(RECORDER)}
-      <fieldset>
-        <legend>Shown under it</legend>
-        <div className="checks">
-          {ROWS.map(({ id, label, key }) => (
-            <label key={id} className="check">
-              <input
-                type="checkbox"
-                checked={part[key] === true}
-                onChange={() => run(commandById(id))}
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={props.piano}
-              onChange={() => run(commandById('piano'))}
-            />
-            <span>Piano keys</span>
-          </label>
-        </div>
-      </fieldset>
-      <div className="folds">
-        <details>
-          <summary>Layout</summary>
-          {group([...LINES, ...(isPiano ? STAVES : []), ...TEXTS])}
-        </details>
-        <Sounds run={run} />
-      </div>
-      {hasPages && group(PAGES)}
-      <div className="actions">
-        <Opener
-          popover="options"
-          className="tool"
-          title={hint(commandById('options'))}
-        >
-          Options
-        </Opener>
-        {isByTouch && (
-          <>
-            <Opener
-              popover="help"
-              className="tool"
-              title={hint(commandById('help'))}
-            >
-              Help
-            </Opener>
-            <Tool id="palette" run={closing} text="Commands" />
-          </>
-        )}
-      </div>
-    </Popover>
+    />
   )
 }

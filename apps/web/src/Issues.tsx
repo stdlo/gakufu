@@ -7,6 +7,7 @@ import {
   TAGS,
 } from './issueActions.ts'
 import type { KeptReport } from './db.ts'
+import type { Side } from './desk.ts'
 import type { Editor } from './editor.ts'
 import { useInSight } from './inSight.ts'
 import { ImportedItems } from './ImportedItems.tsx'
@@ -14,7 +15,8 @@ import { commandById } from './lookup.ts'
 import { turnSource, turnToScore, useSource } from './source.ts'
 import { useEditor } from './store.ts'
 import { issuesOf, type Issue } from './issues.ts'
-import { hint, keepFocus, type Run } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
+import { hint, type Run } from './Tool.tsx'
 
 // The way to a score's issues, which says how many there are and is gone when
 // there are none.
@@ -39,21 +41,20 @@ export function IssueCount(props: {
   )
 }
 
-// The line of “This score” that opens the list, with how many issues there are.
-export function IssuesLine(props: { run: Run; pressed: boolean }) {
+// The button of the score's part of Options that opens the list, with how many
+// issues there are.
+export function IssuesTool(props: { run: Run; pressed: boolean }) {
   const count = useEditor((editor) => issuesOf(editor.score).length)
   const command = commandById('issues')
   return (
-    <div className="actions">
-      <button
-        className="tool issues-line"
-        aria-pressed={props.pressed}
-        title={hint(command)}
-        onClick={() => props.run(command)}
-      >
-        <span>Issues</span> <span className="detail">{count || 'None'}</span>
-      </button>
-    </div>
+    <button
+      className="tool"
+      aria-pressed={props.pressed}
+      title={hint(command)}
+      onClick={() => props.run(command)}
+    >
+      <span>Issues</span> <span className="detail">{count || 'None'}</span>
+    </button>
   )
 }
 
@@ -73,6 +74,9 @@ function showLine(lines: HTMLElement): void {
 // at once, “Original” gives the one the other's place; the score has it when
 // the list opens. A button there works while viewing too, and turns editing on.
 export function IssuesPanel(props: {
+  // The edge of the screen it is at, and whether something is over it there.
+  at: Side | 'top' | undefined
+  isUnder: boolean
   // What came of the score's import, for one that was imported.
   report: KeptReport | undefined
   onGo: (issue: Issue) => void
@@ -89,7 +93,13 @@ export function IssuesPanel(props: {
   useEffect(turnToScore, [])
 
   return (
-    <aside className="side issues" aria-label="Issues" data-help="issues">
+    <aside
+      className="side issues"
+      aria-label="Issues"
+      data-help="issues"
+      data-at={props.at}
+      data-under={props.isUnder || undefined}
+    >
       <header>
         <h2>Issues</h2>
         {source && (

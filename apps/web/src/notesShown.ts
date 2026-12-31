@@ -1,4 +1,4 @@
-// The notes the fingering panel is about: those that sound while the score
+// The notes the fingering window is about: those that sound while the score
 // plays, and otherwise those that are selected.
 
 import {

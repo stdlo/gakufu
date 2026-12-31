@@ -10,12 +10,17 @@
   .status,
   .report,
   .source,
-  .side,
   .music,
   .palette,
   .popover:popover-open,
   .update,
   .sticker {
+    display: none;
+  }
+
+  /* The styles of what stands beside the score come after these, as the editor
+     does, so its place there is named to win over them. */
+  .work > .side {
     display: none;
   }
 
@@ -34,6 +39,8 @@
   }
 
   .editor,
+  .work,
+  .stage,
   .sheet {
     display: block;
     height: auto;

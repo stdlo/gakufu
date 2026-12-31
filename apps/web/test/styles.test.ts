@@ -33,11 +33,18 @@ async function strays(
   return found.toSorted()
 }
 
-// A gap, a padding, or a margin that is not made of steps of the scale alone.
+// A gap, a padding, or a margin that is not made of steps of the scale alone,
+// or of what covers the edge of the screen, or of the larger of the two.
 function isOffScale({ property, value }: Declaration): boolean {
+  const steps = value.replaceAll(
+    /max\((var\(--space-\d+\)), var\(--inset-\w+\)\)/g,
+    '$1',
+  )
   return (
     /^((row-|column-)?gap|(padding|margin)(-.*)?)$/.test(property) &&
-    value.split(' ').some((part) => !/^(0|auto|var\(--space-\d+\))$/.test(part))
+    steps
+      .split(' ')
+      .some((part) => !/^(0|auto|var\(--(space-\d+|inset-\w+)\))$/.test(part))
   )
 }
 
@@ -140,8 +147,10 @@ test('no stylesheet reads a variable that nothing it is shown with sets', async 
 
 test('every gap, padding, and margin is a step of the scale', async () => {
   // The desk and the paper take more on a wide window, and the paper ends
-  // with room to scroll its last line up.
+  // with room to scroll its last line up. What is typed in the search ends
+  // before the order of the library, which stands in its box.
   assert.deepEqual(await strays(isOffScale), [
+    'library.css: padding-right: var(--order-width)',
     'score.css: margin: 0 auto 40dvh',
     'score.css: padding: var(--space-24) clamp(var(--space-8), 2.5vw, 32px) 0',
     'score.css: padding: var(--space-24) clamp(var(--space-8), 2.5vw, 32px) calc(2 * var(--space-24))',

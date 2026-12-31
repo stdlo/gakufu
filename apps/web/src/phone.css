@@ -2,10 +2,6 @@
    styles, which it changes, and says nothing of paper. */
 
 @media (max-width: 800px) {
-  .work {
-    flex-direction: column;
-  }
-
   .score-name span {
     display: none;
   }
@@ -36,44 +32,19 @@
   .bar > .score-name {
     min-width: 0;
   }
-
-  .source {
-    flex: 0 0 38%;
-    border-right: none;
-    border-bottom: var(--line) solid var(--edge);
-  }
-
-  .side {
-    flex: 0 0 42%;
-    border-left: none;
-    border-top: var(--line) solid var(--edge);
-  }
 }
 
 /* A phone, upright or on its side, has no room for the score and the original
    page beside the list of issues. They take turns in one place, and
    the one that waits keeps its size and where it was scrolled to. */
-@media screen and (max-width: 800px), screen and (max-height: 500px) {
-  .work:has(> .source):has(> .issues) {
-    display: grid;
-    grid-template: 'music list' minmax(0, 1fr) / minmax(0, 1fr) 42%;
-  }
-
-  .work:has(> .issues) > .source {
-    grid-area: music;
+.work[data-turns] {
+  > .source {
+    grid-area: score;
     border: none;
   }
 
-  .work:has(> .issues) > .sheet {
-    grid-area: music;
-  }
-
-  .work > .source ~ .issues {
-    grid-area: list;
-  }
-
-  .work:has(> .issues) > .source:not(.in-front),
-  .work:has(> .issues) > .in-front + .sheet {
+  > .source:not(.in-front),
+  > .in-front + .stage {
     visibility: hidden;
   }
 
@@ -82,9 +53,65 @@
   }
 }
 
-@media screen and (max-width: 800px) and (min-height: 501px) {
-  .work:has(> .source):has(> .issues) {
-    grid-template: 'music' minmax(0, 1fr) 'list' 42% / minmax(0, 1fr);
+/* Where a finger can reach the page, the page itself is as high as what is
+   seen of the screen, less a phone's keyboard, as `keyboardRoom.ts` says it,
+   and never moves: a browser bounces it at its end, and pans it while a
+   keyboard is up. What is longer, as the library is, scrolls in the body. */
+@media screen and (any-pointer: coarse) {
+  :root {
+    --seen-top: 0px;
+    --seen-height: 100dvh;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    position: relative;
+    top: var(--seen-top);
+    height: var(--seen-height);
+    overflow: hidden auto;
+    overscroll-behavior: none;
+  }
+
+  /* Safari on a phone zooms the page into a field whose letters are under 16
+     pixels, and leaves it zoomed. No field is one where that is well, so no
+     other rule may give one smaller letters. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1rem) !important;
+  }
+
+  /* A keyboard covers the system's bar at the foot of the screen, and what is
+     open over the page is as high as the keyboard leaves room for: it stands
+     where it stood, or as much higher as it has to. */
+  :root[data-keyboard] {
+    --inset-bottom: 0px;
+    --seen-bottom: calc(var(--seen-top) + var(--seen-height));
+  }
+
+  :root[data-keyboard] .popover {
+    --stands-at: max(
+      var(--seen-top) + 4px,
+      min(var(--opener-bottom, 0px) + 4px, var(--seen-bottom) - 14rem)
+    );
+    top: var(--stands-at);
+    max-height: calc(var(--seen-bottom) - var(--stands-at) - 4px);
+  }
+
+  :root[data-keyboard] .popover[data-over] {
+    top: auto;
+    bottom: calc(100dvh - var(--seen-bottom) + 4px);
+    max-height: calc(var(--seen-height) - 8px);
+  }
+
+  :root[data-keyboard] .palette {
+    top: calc(var(--seen-top) + 8px);
+  }
+
+  :root[data-keyboard] .palette ul {
+    max-height: calc(var(--seen-height) - var(--control) - 3rem);
   }
 }
 
@@ -95,12 +122,9 @@
     --control: max(44px, 2.25rem);
   }
 
-  /* The editor is as high as the screen, so the page under it never moves,
-     and nor does the library while something is open over it. A swipe on a
-     popover's heading, which scrolls nothing, would move them. */
-  :root[data-pointer='touch']:has(.editor, .popover:popover-open) {
+  /* The library stays where it is too while something is open over it. */
+  :root[data-pointer='touch']:has(.editor, .popover:popover-open) body {
     overflow: hidden;
-    overscroll-behavior: none;
   }
 
   :where(:root[data-pointer='touch']) {
@@ -109,14 +133,6 @@
     .overlay .issue-mark {
       min-width: var(--control);
       min-height: var(--control);
-    }
-
-    /* Safari on a phone zooms the page into a text box or a choice whose
-     letters are under 16 pixels, and leaves it zoomed. */
-    input,
-    select,
-    textarea {
-      font-size: 16px;
     }
 
     .verse-text .marks {
@@ -151,11 +167,6 @@
       min-height: var(--control);
     }
 
-    /* A switch is high enough here for a name on two lines. */
-    .checks {
-      grid-template-columns: 3fr 4fr;
-    }
-
     summary {
       padding-block: var(--space-12);
     }
@@ -166,14 +177,16 @@
 
     /* Over the bars that are under the score. */
     .update {
-      bottom: calc(var(--control) * 2 + 48px);
+      bottom: calc(var(--control) * 2 + 48px + var(--inset-bottom));
       width: max-content;
       max-width: 94vw;
     }
   }
 }
 
-/* What names keys, and the options about them, wait for a keyboard. */
-:root:not([data-keys]) :is(kbd, code.typed, .for-keys) {
+/* What names keys, and the options about them, wait for a keyboard, and the
+   options about a finger, where there is one, for a finger. */
+:root:not([data-keys]) :is(kbd, code.typed, .for-keys),
+:root[data-keys]:not([data-pointer='touch']) .for-touch {
   display: none;
 }

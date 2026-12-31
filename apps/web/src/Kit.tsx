@@ -16,23 +16,24 @@ import {
 import { usePlaying } from './playback.ts'
 import { PlusSheet } from './PlusSheet.tsx'
 import { useEditor } from './store.ts'
-import { keepFocus, Tool, type Run } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
+import { Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['whole', 'half', 'quarter', 'eighth', '16th']
 // A note is seldom made a whole one, which “+” has for it.
 const LENGTHS_OF_A_NOTE = LENGTHS.filter((base) => base !== 'whole')
 
-function UndoTool(props: { run: Run }) {
+export function UndoTool(props: { run: Run }) {
   const canUndo = useEditor((editor) => editor.past.length > 0)
   return <Tool id="undo" run={props.run} icon="undo" disabled={!canUndo} />
 }
 
-function DoneTool(props: { run: Run }) {
+export function DoneTool(props: { run: Run }) {
   return <Tool id="view" run={props.run} text="Done" isMain />
 }
 
 // Plays from what is being changed, to hear what was done to it, and stops.
-function HearTool(props: { run: Run }) {
+export function HearTool(props: { run: Run }) {
   const playing = usePlaying()
   return (
     <Tool

@@ -1,11 +1,22 @@
 import { ScoreView, type Box, type Look } from '@gakufu/render'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { scaleOf } from '@gakufu/render/scale'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
+import type { Held } from './circle/circles.ts'
 import { EVENT_PLACE } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
 import { isReading, setReading, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
+import { setLooker } from './placeInSight.ts'
 import { PassageMarks } from './PassageMarks.tsx'
 import { passageLines, type PassageLine } from './passageMarks.ts'
+import { enlargeWithFingers } from './larger.ts'
 import { keepPlace, leftAt } from './places.ts'
 import { playhead, usePlaying } from './playback.ts'
 import {
@@ -19,10 +30,12 @@ import { PrintedScore } from './PrintedScore.tsx'
 import { setTurner } from './reading.ts'
 import { goToMeasure } from './selection.ts'
 import { SCORE_SCALE, useScoreDress, useSettings } from './settings.ts'
+import { isFingerTaken } from './stillPage.ts'
 import { getEditor, isBrought, update, useEditor } from './store.ts'
 import { useSwipe } from './swiping.ts'
 import { TextEntry } from './TextEntry.tsx'
 import type { Issue } from './issues.ts'
+import type { Covered } from './windowBox.ts'
 import { turnedBack, turnedOn } from './turning.ts'
 import { useScorePointer } from './useScorePointer.ts'
 import { openText, shownScore } from './verseText.ts'
@@ -46,14 +59,27 @@ const PAST_STAFF = 8
 // surface no second time.
 const NOT_REPEATING: PassageLine[] = []
 
+// How much of the page is under a window or a bar, at its top and at its foot,
+// for which it has a scroll padding. Where there is none that is `auto`.
+function coveredOf(scroller: HTMLElement): { over: number; under: number } {
+  const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(scroller)
+  return {
+    over: Number.parseFloat(scrollPaddingTop) || 0,
+    under: Number.parseFloat(scrollPaddingBottom) || 0,
+  }
+}
+
 export function ScoreSurface(props: {
   // A press on the mark of an issue.
   onIssue: (issue: Issue) => void
   // Whether the place the page is left at is kept, and opened at again, as
   // for a score read in a list.
   keepsPlace: boolean
-  // Whether the foot of the page is under a panel that lies over it.
-  isFootCovered: boolean
+  // How much of the page's height is under a window that floats over it.
+  covered: Covered | undefined
+  // Given while a finger that rests on the music opens the circle of choices
+  // for what it is on. A finger then moves the note that is selected, too.
+  onHold: ((held: Held) => void) | undefined
   // A tap on a side of the page while reading: a turn on, or back.
   onTurn: (direction: 1 | -1) => void
   // A finger drawn sideways across the page while reading: on to the next
@@ -66,7 +92,6 @@ export function ScoreSurface(props: {
   const selection = useEditor((editor) => editor.selection)
   const cursor = useEditor((editor) => editor.cursor)
   const mode = useEditor((editor) => editor.mode)
-  const isViewing = mode.name === 'view'
   const reading = useEditor(isReading)
   const id = useEditor((editor) => editor.score.id)
   const issue = useEditor((editor) => editor.issue)
@@ -77,6 +102,7 @@ export function ScoreSurface(props: {
     onIssue.current = props.onIssue
   })
   const pressIssue = (issue: Issue) => onIssue.current(issue)
+  const { top: coveredTop = 0, bottom: coveredFoot = 0 } = props.covered ?? {}
   const isPlaying = usePlaying()
   const isTaking = useTakeUnderWay()
   const sheet = useRef<HTMLDivElement>(null)
@@ -100,6 +126,22 @@ export function ScoreSurface(props: {
   // How far down the window the music was as the bars were about to change
   // from one pointer's to the other's.
   const heldAt = useRef<number>(undefined)
+  // Whether the page stays where it is until the next key or press, since the
+  // last one only went to another mode: what goes with the mode, as the
+  // fingering of both hands does, may take room from the page a moment later.
+  const isStill = useRef(false)
+  useEffect(() => {
+    const letGo = () => {
+      isStill.current = false
+    }
+    const options = { capture: true }
+    window.addEventListener('keydown', letGo, options)
+    window.addEventListener('pointerdown', letGo, options)
+    return () => {
+      window.removeEventListener('keydown', letGo, options)
+      window.removeEventListener('pointerdown', letGo, options)
+    }
+  }, [])
   const swipeHandlers = useSwipe(props.onSwipe)
   const [width, setWidth] = useState(0)
   const [height, setHeight] = useState(0)
@@ -118,7 +160,10 @@ export function ScoreSurface(props: {
   )
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
-  const { ghost, handlers } = useScorePointer({ view, systems })
+  const { ghost, passing, handlers } = useScorePointer(
+    { view, systems },
+    props.onHold,
+  )
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
@@ -155,7 +200,8 @@ export function ScoreSurface(props: {
       const isLower = scroller.clientHeight < lastHeight
       lastHeight = scroller.clientHeight
       if (!isLower || !overlay.current || isReading(getEditor())) return
-      const isIdle = follower.current === undefined
+      if (isStill.current) return
+      const isIdle = follower.current === undefined && !isFingerTaken()
       drawOverlay(created, overlay.current, getEditor(), isIdle, pressIssue)
       const { activeElement } = document
       if (activeElement?.matches('.text-entry')) {
@@ -181,11 +227,26 @@ export function ScoreSurface(props: {
 
   // A score that another device's change was put in leaves the page where the
   // reader has it, which may be far from what is selected. So does a page laid
-  // out anew while the score plays: what sounds is kept in sight then.
-  const drawn = useRef({ score, width, look })
+  // out anew while the score plays: what sounds is kept in sight then. Going
+  // from mode to mode with keys or a mouse, and what is begun or ended in a
+  // mode at one place, as selecting is, move nothing on the screen. Nor does it
+  // move under a finger that is changing what is there.
+  const drawn = useRef({ score, width, look, issue, mode, selection, cursor })
   useLayoutEffect(() => {
     const before = drawn.current
-    drawn.current = { score, width, look }
+    drawn.current = { score, width, look, issue, mode, selection, cursor }
+    const isSamePlace =
+      before.selection?.head === selection?.head && before.cursor === cursor
+    const staysThere =
+      before.score === score &&
+      before.issue === issue &&
+      (before.mode.name === mode.name ? isSamePlace : pressedBy() === 'keys')
+    // The verses' text takes so much room that its note may be under it.
+    const isPassing =
+      staysThere &&
+      (before.mode !== mode || before.selection !== selection) &&
+      openText(getEditor()) === undefined
+    if (isPassing) isStill.current = true
     const isBroughtNow = before.score !== score && isBrought(score)
     const isLaidOutAnew = before.width !== width || before.look !== look
     const isSoundKept = isLaidOutAnew && follower.current !== undefined
@@ -194,63 +255,76 @@ export function ScoreSurface(props: {
         view.current,
         overlay.current,
         getEditor(),
-        !reading && !isBroughtNow && !isSoundKept,
+        !reading &&
+          !isBroughtNow &&
+          !isSoundKept &&
+          !isFingerTaken() &&
+          (isLaidOutAnew || !staysThere),
         pressIssue,
       )
     }
   }, [score, width, look, selection, cursor, mode, issue, reading])
 
-  // What is worked on comes out from under a panel that opens over it, and that
-  // is higher once a finger can put notes on it. What the reader has scrolled
+  // What is worked on comes out from under a window that opens over it, or that
+  // is put or grows there. What the reader has scrolled
   // away from stays where it is, and so does all of it while the score plays:
   // what sounds is kept in sight then.
   useEffect(() => {
     const scroller = sheet.current
     const mark = overlay.current?.querySelector('.measure, .selected, .cursor')
-    if (!props.isFootCovered || follower.current || !scroller || !mark) return
+    if (coveredTop === 0 && coveredFoot === 0) return
+    if (follower.current || isStill.current || !scroller || !mark) return
     const { top, bottom } = mark.getBoundingClientRect()
     const screen = scroller.getBoundingClientRect()
     if (bottom > screen.top && top < screen.bottom) {
       mark.scrollIntoView({ block: 'nearest' })
     }
-  }, [props.isFootCovered, isViewing, pointer])
+  }, [coveredTop, coveredFoot, pointer])
 
-  // How far down the page something on it starts: the score's lines, whose own
-  // coordinates start there, or the text under them.
+  useEffect(
+    () =>
+      sheet.current
+        ? enlargeWithFingers(sheet.current, isFingerTaken)
+        : undefined,
+    [],
+  )
+
+  // How far down the page something on it starts, as far as the page has to be
+  // scrolled to it: the score's lines, whose own coordinates start there, or
+  // the text under them.
   function viewTop(scroller: HTMLElement, root: HTMLElement): number {
     const above =
       root.getBoundingClientRect().top - scroller.getBoundingClientRect().top
     return above + scroller.scrollTop - scroller.clientTop
   }
 
-  // Brings a line of the score to the top of the screen, drawn before it is
-  // there.
+  // Brings a line of the score to the top of the screen, or of what a window
+  // leaves of it, drawn before it is there.
   function showFrom(lineTop: number): void {
     const scroller = sheet.current
     const root = systems.current
     if (!scroller || !root) return
     view.current?.drawBetween(lineTop, lineTop + scroller.clientHeight)
-    scroller.scrollTop = viewTop(scroller, root) + lineTop
+    const { over } = coveredOf(scroller)
+    const top = viewTop(scroller, root) + lineTop * scaleOf(root)
+    scroller.scrollTop = top - over
   }
 
   // What of the score is on the screen, down its own lines: all but what is
-  // under a panel or a bar over the page's foot, for which `hands.css` and
-  // `bars.css` give the page a padding, as a share of its height or in pixels.
+  // under a window or a bar over the page, for which the page has a scroll
+  // padding.
   function screen(): { top: number; bottom: number } {
     const scroller = sheet.current
     const root = systems.current
     if (!scroller || !root) return { top: 0, bottom: 0 }
     const { scrollTop, clientHeight } = scroller
-    const { scrollPaddingBottom } = getComputedStyle(scroller)
-    const padding =
-      scrollPaddingBottom === 'auto'
-        ? 0
-        : Number.parseFloat(scrollPaddingBottom)
-    const covered = scrollPaddingBottom.endsWith('%')
-      ? (clientHeight * padding) / 100
-      : padding
+    const { over, under } = coveredOf(scroller)
+    const scale = scaleOf(root)
     const top = scrollTop - viewTop(scroller, root)
-    return { top, bottom: top + clientHeight - covered }
+    return {
+      top: (top + over) / scale,
+      bottom: (top + clientHeight - under) / scale,
+    }
   }
 
   // The bars a mouse has are over the page and a finger's under it. The music
@@ -311,24 +385,46 @@ export function ScoreSurface(props: {
       view.current.layOutAroundScreen()
       // The lines are counted from the page's top, where the title is.
       const above = viewTop(scroller, root)
+      const scale = scaleOf(root)
       const lines = view.current.lines().map(({ top, bottom }) => ({
-        top: above + top,
-        bottom: above + bottom,
+        top: above + top * scale,
+        bottom: above + bottom * scale,
       }))
       const { scrollTop, clientHeight } = scroller
       const under = textUnder.current
       const end = under
-        ? viewTop(scroller, under) + under.offsetHeight
+        ? viewTop(scroller, under) + under.offsetHeight * scale
         : (lines.at(-1)?.bottom ?? 0)
       const to =
         direction === 1
           ? turnedOn(lines, scrollTop, clientHeight, end)
           : turnedBack(lines, scrollTop, clientHeight)
       if (to === undefined) return false
-      showFrom(to - above)
+      showFrom((to - above) / scale)
       return true
     })
     return () => setTurner(undefined)
+  })
+
+  // A mode begins at the first line that is whole on the screen, where what the
+  // editor is at is not on it.
+  useEffect(() => {
+    setLooker((editor) => {
+      const drawn = view.current
+      if (!drawn) return undefined
+      const { top, bottom } = screen()
+      const head = editor.selection?.head
+      const at = head
+        ? drawn.eventBox(head, true)
+        : drawn.cursorBox(editor.cursor, true)
+      if (at && at.top + at.height > top && at.top < bottom) return undefined
+      const lines = drawn.lines()
+      const whole = lines.find(
+        (line) => line.top >= top && line.bottom <= bottom,
+      )
+      return (whole ?? lines.find((line) => line.bottom > top))?.first
+    })
+    return () => setLooker(undefined)
   })
 
   // The line the top of the screen is in, by its first measure. A line that
@@ -338,7 +434,7 @@ export function ScoreSurface(props: {
     const scroller = sheet.current
     const root = systems.current
     if (!scroller || !root) return
-    const at = scroller.scrollTop - viewTop(scroller, root)
+    const at = (scroller.scrollTop - viewTop(scroller, root)) / scaleOf(root)
     top.current = view.current
       ?.lines()
       .findLast((line) => line.top <= at + 2)?.first
@@ -408,14 +504,14 @@ export function ScoreSurface(props: {
   }, [isFollowing])
   useEffect(() => {
     follower.current?.lookAgain()
-  }, [width, height, look, props.isFootCovered])
+  }, [width, height, look, coveredTop, coveredFoot])
   useEffect(() => {
     const mark = playheadMark.current
     if (!isFollowing || !mark) return
     let frame = requestAnimationFrame(function follow() {
       const at = takePlayhead() ?? playhead()
       if (at && !isDrawingEnd) follower.current?.follow(at.measure)
-      const box = at && view.current?.cursorBox(at)
+      const box = at && view.current?.soundBox(at)
       mark.hidden = !box
       if (box) {
         const { left, top, height: high } = box
@@ -435,65 +531,74 @@ export function ScoreSurface(props: {
     }
   }, [isFollowing, isDrawingEnd])
 
+  const covering: CSSProperties & Record<`--covered-${string}`, string> = {
+    '--covered-top': `${coveredTop}px`,
+    '--covered-foot': `${coveredFoot}px`,
+  }
   const head = selection?.head
   const verse = mode.name === 'lyrics' ? mode.verse : 1
 
   return (
-    <div
-      className={isFull ? 'sheet full' : 'sheet'}
-      ref={sheet}
-      onScroll={noteTop}
-      onClick={reading ? tapToRead : tapToHide}
-      {...(reading && swipeHandlers)}
-    >
-      <div className="page" {...dress}>
-        <header className="heading">
-          <h2>{title}</h2>
-          {composer && <p>{composer}</p>}
-        </header>
-        {score.textAbove && <p className="page-text">{score.textAbove}</p>}
-        <div
-          className={mode.name === 'notes' ? 'music entry' : 'music'}
-          // While reading, a press on the music is a tap on the page.
-          {...(!reading && handlers)}
-        >
-          <div className="systems" ref={systems} />
-          <div className="overlay" ref={overlay} />
-          <div className="ghost" ref={ghost} hidden />
-          {repeating.length > 0 && (
-            <PassageMarks
-              lines={repeating}
-              view={view}
-              systems={systems}
-              onDrawing={setDrawingEnd}
-            />
-          )}
-          <div className="playhead" ref={playheadMark} hidden />
-          {(mode.name === 'lyrics' || mode.name === 'chords') &&
-            !isTextOpen &&
-            head &&
-            textBox && (
-              <TextEntry
-                key={[
-                  mode.name,
-                  verse,
-                  ...EVENT_PLACE.map((field) => head[field]),
-                ].join()}
-                kind={mode.name}
-                at={head}
-                box={textBox}
-                verse={verse}
-                onDone={() => update(toNormal)}
+    <>
+      <div
+        className={isFull ? 'sheet full' : 'sheet'}
+        ref={sheet}
+        style={covering}
+        onScroll={noteTop}
+        onClick={reading ? tapToRead : tapToHide}
+        {...(reading && swipeHandlers)}
+      >
+        <div className="page" {...dress}>
+          <header className="heading">
+            <h2>{title}</h2>
+            {composer && <p>{composer}</p>}
+          </header>
+          {score.textAbove && <p className="page-text">{score.textAbove}</p>}
+          <div
+            className={mode.name === 'notes' ? 'music entry' : 'music'}
+            // While reading, a press on the music is a tap on the page.
+            {...(!reading && handlers)}
+          >
+            <div className="systems" ref={systems} />
+            <div className="overlay" ref={overlay} />
+            <div className="ghost" ref={ghost} hidden />
+            {repeating.length > 0 && (
+              <PassageMarks
+                lines={repeating}
+                view={view}
+                systems={systems}
+                onDrawing={setDrawingEnd}
               />
             )}
+            <div className="playhead" ref={playheadMark} hidden />
+            {(mode.name === 'lyrics' || mode.name === 'chords') &&
+              !isTextOpen &&
+              head &&
+              textBox && (
+                <TextEntry
+                  key={[
+                    mode.name,
+                    verse,
+                    ...EVENT_PLACE.map((field) => head[field]),
+                  ].join()}
+                  kind={mode.name}
+                  at={head}
+                  box={textBox}
+                  verse={verse}
+                  isStill={isStill}
+                  onDone={() => update(toNormal)}
+                />
+              )}
+          </div>
+          <PrintedScore score={score} look={look} />
+          {score.textBelow && (
+            <p className="page-text" ref={textUnder}>
+              {score.textBelow}
+            </p>
+          )}
         </div>
-        <PrintedScore score={score} look={look} />
-        {score.textBelow && (
-          <p className="page-text" ref={textUnder}>
-            {score.textBelow}
-          </p>
-        )}
       </div>
-    </div>
+      <div className="passing-name" ref={passing} hidden />
+    </>
   )
 }

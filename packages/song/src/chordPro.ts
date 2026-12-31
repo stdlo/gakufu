@@ -2,6 +2,7 @@
 // and what that has no form for goes in a comment.
 
 import { nameOfKey, sectionIn } from '@gakufu/core/chordText'
+import { durationText } from './duration.ts'
 import { keyMoved, semitonesAbove, stringNames } from './key.ts'
 import { inBrackets } from './read/explicit.ts'
 import { hasWord } from './read/line.ts'
@@ -124,7 +125,7 @@ function writeSection(section: Section, teller: Teller): string[] {
 }
 
 export function songToChordPro(song: Song): { text: string; told: Told[] } {
-  const { title, artist, key, capo, time, tempo, tuning } = song
+  const { title, artist, key, capo, time, tempo, duration, tuning } = song
   const { strums = [], shapes = [] } = song
   const teller = createTeller()
   if (strums.length > 0) teller.tell('Strum patterns, written as comments')
@@ -138,6 +139,9 @@ export function songToChordPro(song: Song): { text: string; told: Told[] } {
     ...(capo ? [directive('capo', String(capo))] : []),
     ...(time ? [directive('time', `${time.beats}/${time.beatType}`)] : []),
     ...(tempo === undefined ? [] : [directive('tempo', String(tempo))]),
+    ...(duration === undefined
+      ? []
+      : [directive('duration', durationText(duration))]),
     ...(tuning ? [directive('meta', `tuning ${stringNames(tuning)}`)] : []),
     ...shapes.map(definition),
     ...strums.map((pattern) => directive('comment', strumRemark(pattern))),

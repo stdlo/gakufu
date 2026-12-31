@@ -3,7 +3,7 @@ import {
   closePosition,
   pianoShapes,
   pitchClassName,
-  type HandPart,
+  type HandKey,
   type PianoShape,
 } from '@gakufu/theory'
 import { keysText, PianoKeys } from './PianoKeys.tsx'
@@ -29,7 +29,7 @@ type Props = {
 }
 
 // A hand's fingers, after the notes it takes when the hands share a shape.
-function handText(part: HandPart, hands: PianoShape['hands']): string {
+function handText(part: HandKey[], hands: PianoShape['hands']): string {
   const fingers = part.map(({ finger }) => finger).join(' ')
   if (hands === 'either') return fingers
   const notes = part.map(({ pitch }) => pitchClassName(pitch)).join(' ')

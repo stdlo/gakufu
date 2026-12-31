@@ -38,3 +38,15 @@ export function read<T>(
     request.onerror = () => reject(request.error)
   })
 }
+
+// All records of a store, for use as `read` is.
+export function readAll<T>(
+  transaction: IDBTransaction,
+  store: string,
+): Promise<T[]> {
+  return new Promise((resolve, reject) => {
+    const request: IDBRequest<T[]> = transaction.objectStore(store).getAll()
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}

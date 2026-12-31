@@ -20,6 +20,7 @@ export type ScoreAction = {
   | { does: 'changeTo'; instrument: Instrument }
   | { does: 'takePart' }
   | { does: 'duplicate' }
+  | { does: 'makeSong' }
 )
 
 // What is done with a score as it is, wherever it is from. A score opened from
@@ -57,11 +58,16 @@ export function instrumentActions(now: Instrument): ScoreAction[] {
   )
 }
 
-// What makes another score of one, which stays as it is.
+// What makes something else of a score, which stays as it is.
 export const PART_AS_SCORE: ScoreAction = {
   label: 'Part as a new score',
   command: 'partAsScore',
   does: 'takePart',
+}
+export const MAKE_SONG: ScoreAction = {
+  label: 'Make a song',
+  command: 'makeSong',
+  does: 'makeSong',
 }
 export const DUPLICATE: ScoreAction = {
   label: 'Duplicate',
@@ -81,6 +87,7 @@ export function libraryActions(
   return [
     ...(only && others.length === 0 ? instrumentActions(only) : []),
     PART_AS_SCORE,
+    MAKE_SONG,
     DUPLICATE,
     ...UNCHANGING_ACTIONS,
     { label: 'Delete', does: 'delete' },

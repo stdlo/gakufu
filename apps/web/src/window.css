@@ -1,0 +1,195 @@
+/* A small window: its title, what is chosen about what it shows, and what it
+   shows, which alone scrolls, and only once the window has no room to grow. */
+.window {
+  grid-area: fingering;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Alone in a column it is as high as what is in it. */
+.window:is([data-at='left'], [data-at='right']):not([data-under]) {
+  align-self: start;
+  border-bottom: var(--line) solid var(--edge);
+}
+
+/* It floats in the score's place, and in nothing else. */
+.window[data-at='float'] {
+  grid-area: score;
+  position: absolute;
+  z-index: 1;
+  border: var(--line) solid var(--edge);
+  border-radius: var(--round);
+  box-shadow: 0 4px 20px var(--shadow-over);
+}
+
+.window > header {
+  flex: none;
+  display: grid;
+  grid-template: 'title close' auto 'options options' auto / minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-4) var(--space-12);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.window[data-at='bottom'] > header {
+  grid-template: 'title options close' auto / auto minmax(0, 1fr) auto;
+}
+
+/* It is taken hold of by its title. */
+.window > header:has(> h2[tabindex]) {
+  cursor: grab;
+  touch-action: none;
+}
+
+.window[data-moving] > header {
+  cursor: grabbing;
+}
+
+.window > header > h2 {
+  grid-area: title;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+
+.window > header > .tool {
+  grid-area: close;
+}
+
+.window-options {
+  grid-area: options;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.window-options > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.window-options > select {
+  min-width: 0;
+}
+
+.window-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+/* What is drawn along to resize it lies along its edge, most of it outside. */
+.window-edge {
+  --reach: 10px;
+  position: absolute;
+  touch-action: none;
+}
+
+:root[data-pointer='touch'] .window-edge {
+  --reach: 24px;
+}
+
+.window-edge:is([data-edge='n'], [data-edge='s']) {
+  inset-inline: 0;
+  height: var(--reach);
+  cursor: ns-resize;
+}
+
+.window-edge:is([data-edge='e'], [data-edge='w']) {
+  inset-block: 0;
+  width: var(--reach);
+  cursor: ew-resize;
+}
+
+.window-edge:is(
+  [data-edge='ne'],
+  [data-edge='se'],
+  [data-edge='sw'],
+  [data-edge='nw']
+) {
+  width: calc(2 * var(--reach));
+  height: calc(2 * var(--reach));
+}
+
+.window-edge:is([data-edge='ne'], [data-edge='sw']) {
+  cursor: nesw-resize;
+}
+
+.window-edge:is([data-edge='nw'], [data-edge='se']) {
+  cursor: nwse-resize;
+}
+
+.window-edge[data-edge^='n'] {
+  bottom: calc(100% - var(--space-4));
+}
+
+.window-edge[data-edge^='s'] {
+  top: calc(100% - var(--space-4));
+}
+
+.window-edge[data-edge$='e'] {
+  left: calc(100% - var(--space-4));
+}
+
+.window-edge[data-edge$='w'] {
+  right: calc(100% - var(--space-4));
+}
+
+/* What a window can float in: the score's place, but for its foot, where the
+   bar that a click on the music opens lies, or what a finger is told. */
+.window-room {
+  position: absolute;
+  inset: 0 0
+    max(
+      var(--under-bar, 0px),
+      var(--control) + 2 * var(--space-6) + var(--line)
+    );
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Where a window that is dragged to an edge docks once it is let go. */
+.docks-here {
+  position: absolute;
+  inset: 0 auto auto 0;
+  max-height: 100%;
+  border: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  pointer-events: none;
+}
+
+.docks-here[data-at='right'] {
+  inset: 0 0 auto auto;
+}
+
+.docks-here[data-under],
+.docks-here[data-at='bottom'] {
+  top: auto;
+  bottom: 0;
+}
+
+.docks-here[data-at='bottom'] {
+  right: 0;
+}
+
+/* A phone has one line for all of it, with no title to take hold of. */
+@media (max-width: 800px), (max-height: 500px) {
+  .window > header {
+    padding-block: var(--space-2);
+  }
+
+  .window[data-at='bottom'] > header > h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}

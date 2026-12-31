@@ -1,4 +1,4 @@
-// What the fingering panel and the look-up do with a way to play something.
+// What the fingering window and the look-up do with a way to play something.
 
 import { soundOf, type Instrument, type Note, type Part } from '@gakufu/core'
 import { insertNotes } from './entry.ts'

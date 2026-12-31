@@ -93,11 +93,12 @@ function pacesOf(measures: MeasureMeta[]): Pace[] {
       paces.push({ tempo: now })
       return
     }
-    const next = measures.findIndex(
-      (later, at) =>
-        at > index && (hasTempoMark(later) || closesBefore(measures, at)),
-    )
-    const count = (next === -1 ? measures.length : next) - index
+    const goesOn = (at: number) => {
+      const later = measures[at]
+      return later && !hasTempoMark(later) && !closesBefore(measures, at)
+    }
+    let count = 1
+    while (goesOn(index + count)) count += 1
     const change = { first: index, count, from: now, to: now * words.factor }
     paces.push(...Array.from({ length: count }, () => change))
     now = change.to
@@ -155,15 +156,18 @@ function gradually(from: number, to: number, lengths: number[]): TempoStep[][] {
     tempo: from + ((to - from) * step) / count,
   }))
   let start = 0
+  let now = from
+  let come = 0
   return lengths.map((length) => {
-    const before = changes.findLast(({ tick }) => tick <= start)
-    const inside = changes.filter(
-      ({ tick }) => tick > start && tick < start + length,
-    )
-    const steps = [
-      { from: 0, tempo: before?.tempo ?? from },
-      ...inside.map(({ tick, tempo }) => ({ from: tick - start, tempo })),
-    ]
+    const steps = [{ from: 0, tempo: now }]
+    let change = changes[come]
+    while (change && change.tick < start + length) {
+      now = change.tempo
+      if (change.tick === start) steps.splice(0, 1, { from: 0, tempo: now })
+      else steps.push({ from: change.tick - start, tempo: now })
+      come += 1
+      change = changes[come]
+    }
     start += length
     return steps
   })

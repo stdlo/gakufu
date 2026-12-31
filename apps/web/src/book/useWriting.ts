@@ -8,6 +8,7 @@ import {
   type Step,
   type Stroke,
 } from '@gakufu/pages'
+import { scaleOf } from '@gakufu/render/scale'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Shown } from './showPages.ts'
 import type { Hand } from './useHand.ts'
@@ -85,12 +86,14 @@ export function useWriting(props: {
   // Where on a sheet's page a pointer is, in the pixels of the page.
   function pointOn(sheet: Sheet, event: PointerEvent): Point {
     const { at, box } = sheet
-    const edge = element.current?.getBoundingClientRect()
     const by = (box.right - box.left) / at.width
-    return {
-      x: box.left + (event.clientX - (edge?.left ?? 0) - at.left) * by,
-      y: box.top + (event.clientY - (edge?.top ?? 0) - at.top) * by,
-    }
+    const pages = element.current
+    if (!pages) return { x: box.left, y: box.top }
+    const edge = pages.getBoundingClientRect()
+    const larger = scaleOf(pages)
+    const x = (event.clientX - edge.left + pages.scrollLeft) / larger
+    const y = (event.clientY - edge.top + pages.scrollTop) / larger
+    return { x: box.left + (x - at.left) * by, y: box.top + (y - at.top) * by }
   }
 
   function sheetUnder(event: PointerEvent): Sheet | undefined {
@@ -270,8 +273,7 @@ export function useWriting(props: {
       latest.current()
     }
   }, [])
-  // A page that was made larger would be moved by the pencil as by a finger,
-  // and pinched by the hand beside it. Only a touch event can refuse that, and
+  // A page that was made larger would be moved by the pencil as by a finger. Only a touch event can refuse that, and
   // React listens to those in a way that can't. In Safari it also keeps
   // Scribble from taking a short line for the start of a word.
   useEffect(() => {

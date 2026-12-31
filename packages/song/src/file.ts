@@ -4,7 +4,7 @@
 
 import { isObject, isWithin } from '@gakufu/core/chordText'
 import { checkedSong } from './checked.ts'
-import { SONG_VERSION, SongError, type Song } from './song.ts'
+import { SONG_VERSION, SongError, versionFor, type Song } from './song.ts'
 
 // Thrown when a file is whole but this Gakufu is too old for it.
 export class NewerSongError extends SongError {}
@@ -17,8 +17,13 @@ const FORMAT = 'gakufu-song'
 
 const OLDEST_VERSION = 1
 
+// A file says the version that its song needs, whatever version the song was
+// stored in.
 export function songToFile(song: Song): string {
-  return JSON.stringify({ format: FORMAT, song })
+  return JSON.stringify({
+    format: FORMAT,
+    song: { ...song, schemaVersion: versionFor(song) },
+  })
 }
 
 function contentOf(text: string): unknown {

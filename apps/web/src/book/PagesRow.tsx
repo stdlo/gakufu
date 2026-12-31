@@ -14,8 +14,9 @@ async function duplicate(id: string): Promise<string> {
 }
 
 // One score of the library that is pages.
-export function PagesRow(props: RowProps) {
-  const { listed } = props
+// In its book's row, that says why the book's pages are not synced.
+export function PagesRow(props: RowProps & { isInBook: boolean }) {
+  const { listed, face, isInBook } = props
   const { run, duplicating, deleting, said } = useRowActions(props, duplicate)
   const pdf = usePdfExport(run, read)
   const here = useHere([listed.id], run)
@@ -29,9 +30,13 @@ export function PagesRow(props: RowProps) {
 
   return (
     <PlainRow
-      listed={listed}
-      standing={here.standing}
-      kind={pagesInWords(listed.pages ?? 0)}
+      face={face}
+      sign="sheet"
+      facts={[
+        pagesInWords(listed.pages ?? 0),
+        isInBook && here.held ? undefined : here.where,
+      ]}
+      isKept={here.isSynced}
       items={[
         {
           label: 'Cut into pieces',
@@ -47,7 +52,7 @@ export function PagesRow(props: RowProps) {
       ]}
     >
       {said}
-      {here.said}
+      {!isInBook && here.said}
       {pdf.said && (
         <p className="row-note" role="status">
           {pdf.said}

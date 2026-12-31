@@ -38,7 +38,6 @@
      camera to scan, and the tint on a measure its reader was unsure of. */
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
-  --side: 360px;
   --control: max(28px, 2rem);
   /* The thin line round a control and between what stands side by side. */
   --line: 1px;
@@ -129,11 +128,12 @@
 }
 
 /* A double tap never zooms the page: it selects a measure in the score,
-   and two quick presses of a button are two presses. Pinching still
-   zooms. */
+   and two quick presses of a button are two presses. Nor do two fingers,
+   which would zoom the bars and the buttons with it: `larger.ts` makes the
+   music larger under them, and nothing else. */
 * {
   box-sizing: border-box;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
 }
 
 body {
@@ -307,6 +307,12 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 .segmented > * + *,
 .segmented > button + button {
   border-left: var(--line) solid var(--edge);
+}
+
+/* Answers that can't be given in the mode that is on, beside the one in
+   force. */
+.segmented > button[aria-disabled='true']:not([aria-pressed='true']) {
+  opacity: 0.5;
 }
 
 /* A choice's radio button is not shown. It covers the choice's name, so

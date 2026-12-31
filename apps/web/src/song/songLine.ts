@@ -1,5 +1,5 @@
 // The changes to a song that are asked for by a number: on the typed line, in
-// the command list, and in “This song”.
+// the command list, and in “This song” of Options.
 
 import {
   HIGHEST_CAPO,
@@ -89,16 +89,22 @@ export const TEMPO: Asked = {
   title: 'Tempo',
   words: 'speed bpm beats',
   ask: 'Beats a minute, or 0 for none',
-  read(answer, { tempo: now = 0 }) {
+  read(answer, { tempo: now = 0, strums = [] }) {
     const tempo = numberIn(answer)
     if (tempo === undefined || tempo < 0 || tempo > FASTEST) {
       return { says: `Type beats a minute, up to ${FASTEST}, or 0 for none.` }
     }
-    if (tempo === now) return AS_IT_IS
+    // A pattern from a tab's page may have a tempo of its own, which would be
+    // played in place of this one.
+    const haveOwn = strums.some((pattern) => pattern.tempo !== undefined)
+    if (tempo === now && !haveOwn) return AS_IT_IS
     return {
       says: tempo === 0 ? 'No tempo' : `Tempo ${tempo}`,
       change: (song) => ({
-        song: withFields(song, { tempo: tempo || undefined }),
+        song: withFields(song, {
+          tempo: tempo || undefined,
+          strums: song.strums?.map(({ tempo: _, ...pattern }) => pattern),
+        }),
         told: [],
       }),
     }

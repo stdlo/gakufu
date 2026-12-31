@@ -52,6 +52,7 @@ import {
   showRecorderSystem,
 } from '../src/partChanges.ts'
 import { cut, copy, paste } from '../src/clipboard.ts'
+import { changeInSight, setLooker } from '../src/placeInSight.ts'
 import { graceTyped } from '../src/graceChanges.ts'
 import {
   apply,
@@ -672,6 +673,12 @@ const WAY_IN = {
   lyrics: 'w',
   chords: 'q',
   measures: 'm',
+  view: 'z',
+}
+
+// An editor in Normal, gone to this mode.
+function goTo(normal: Editor, mode: ModeName): Editor {
+  return mode === 'normal' ? normal : keyed(normal, WAY_IN[mode])
 }
 
 // The editor after these keys, each doing what its command does where
@@ -741,14 +748,46 @@ test('a command its mode does not offer says where it works, and changes nothing
   )
 })
 
-test('Escape from Normal changes nothing, and View is left only by E', () => {
-  const normal = melody()
-  assert.deepEqual(keyed(normal, 'Escape'), normal)
-  const viewing = keyed(normal, 'z')
+test('Escape goes from a mode to Normal and from Normal to View, where it stays, and View is left only by E', () => {
+  const notes = keyed(blank(), 'n', 'g', 'a')
+  const viewing = keyed(notes, 'Escape', 'Escape')
   assert.equal(viewing.mode.name, 'view')
+  assert.equal(viewing.score, notes.score)
+  assert.deepEqual(viewing.selection, single(eventOf(0, 1)))
   assert.deepEqual(keyed(viewing, 'Escape'), viewing)
+  // With several notes selected it ends that first, in View too.
+  const several = keyed(viewing, 'Shift+ArrowLeft', 'Escape')
+  assert.equal(several.mode.name, 'view')
+  assert.deepEqual(several.selection, single(eventOf(0, 0)))
   assert.equal(keyed(viewing, 'n', 'w', 'q').mode.name, 'view')
   assert.equal(keyed(viewing, 'e').mode.name, 'normal')
+})
+
+test('a mode begins at the measure in sight where the selected note is off the screen, and leaving one goes nowhere', (t) => {
+  t.after(() => setLooker(undefined))
+  const start = select(editingOde(), eventOf(0, 0))
+  const viewing = keyed(start, 'z')
+  const enter = (editor: Editor, key: string) =>
+    changeInSight(editor, (from) => keyed(from, key))
+  // What the page answers while the selected note is on the screen.
+  setLooker(() => undefined)
+  assert.deepEqual(enter(viewing, 'e').selection, single(eventOf(0, 0)))
+  // And while the first measure that is whole on it is the sixth.
+  setLooker(() => 5)
+  assert.deepEqual(enter(viewing, 'e').selection, single(eventOf(5, 0)))
+  assert.deepEqual(enter(start, 'n').cursor.measure, 5)
+  assert.deepEqual(enter(start, 'z').selection, start.selection)
+  const notes = keyed(start, 'n')
+  assert.deepEqual(enter(notes, 'Escape').selection, notes.selection)
+  // Several notes are changed as a whole, wherever they are.
+  const several = keyed(start, 'Shift+ArrowRight')
+  assert.equal(enter(several, 'n').selection?.head.measure, 0)
+  // A finger changes what it touched.
+  mainPointer = 'coarse'
+  t.after(() => {
+    mainPointer = 'fine'
+  })
+  assert.deepEqual(enter(viewing, 'e').selection, single(eventOf(0, 0)))
 })
 
 test('Escape from Notes keeps what was written', () => {
@@ -848,7 +887,7 @@ test('while reading, the keys a page-turning pedal sends turn the page', () => {
   // keys, which were nobody's, turn in every mode.
   assert.equal(titleAt(at('view'), 'ArrowRight'), 'Next note')
   assert.equal(titleAt(at('view'), 'ArrowDown'), undefined)
-  assert.equal(titleAt(at('view'), 'Escape'), undefined)
+  assert.equal(titleAt(at('view'), 'Escape'), 'Back a step')
   assert.equal(titleAt(at('view'), 'PageDown'), 'Next screen')
   assert.equal(titleAt(at('normal'), 'PageUp'), 'Previous screen')
 })
@@ -912,8 +951,7 @@ test('the key hints are a mode’s first three, made from the same commands as t
     'M selects the measure',
     '? every key',
   ])
-  // In Normal the ways into the other modes come first, and Escape, which
-  // does nothing there, is not among them.
+  // In Normal the ways into the other modes come first.
   assert.deepEqual(hintsAt(at('normal')), [
     'N writes notes',
     '# fingers',
@@ -956,9 +994,7 @@ test('a key that runs nothing in a mode says so, and where it does', () => {
   assert.equal(told('normal', 'y'), 'Y does nothing in Normal.')
   assert.equal(told('view', 'Backspace'), 'Viewing. E to edit.')
   assert.equal(told('view', 'y'), 'Y does nothing in View.')
-  // Escape is pressed to be sure, and a key that types nothing is the
-  // browser's own.
-  assert.equal(told('normal', 'Escape'), undefined)
+  // A key that types nothing is the browser's own.
   assert.equal(told('normal', 'F5'), undefined)
   assert.equal(told('normal', 'Shift'), undefined)
   // Tab goes from button to button, though it is a key of the text boxes.
@@ -1997,7 +2033,7 @@ function repeats(editor: Editor): [string, string] {
 
 // Ode to Joy in Measures, with these measures selected, counted from one.
 function measuresTaken(editor: Editor, from: number, to = from): Editor {
-  const start = keyed(select(editor, eventOf(from - 1, 0)), 'Escape', 'm')
+  const start = keyed(select(toNormal(editor), eventOf(from - 1, 0)), 'm')
   return Array.from({ length: to - from }).reduce<Editor>(
     (before) => keyed(before, 'Shift+ArrowRight'),
     start,
@@ -3156,8 +3192,7 @@ test('no key changes a note in a mode that is for something else, nor a mark but
     const ready = { ...copy(select(normal, eventOf(0, 2))), past: [] }
     const editing = select(ready, eventOf(0, 1))
     for (const mode of MODES) {
-      const way = { ...WAY_IN, normal: 'Escape', view: 'z' }[mode]
-      const entered = keyed(editing, way)
+      const entered = goTo(editing, mode)
       assert.equal(entered.mode.name, mode)
       // The next note's length is another's, so that any letter changes one.
       const there = mode === 'notes' ? keyed(entered, '4') : entered
@@ -5107,7 +5142,7 @@ test('several notes selected in Notes, Fingers, or View are named on the status 
   const view = statusOf(keyed(start, 'z', 'Shift+ArrowRight'), 'keys')
   assert.deepEqual(
     [view.word, view.part, view.detail, view.does, view.ends],
-    ['View', 'Select', '2 notes', 'To all: Copy.', 'A move ends.'],
+    ['View', 'Select', '2 notes', 'To all: Copy.', 'Esc or a move ends.'],
   )
 })
 
@@ -5416,10 +5451,7 @@ test('a button offered beside what is said goes where that says, in every mode a
       true,
     )
     for (const mode of MODES) {
-      const there = keyed(
-        normal,
-        { ...WAY_IN, normal: 'Escape', view: 'z' }[mode],
-      )
+      const there = goTo(normal, mode)
       for (const command of COMMANDS) {
         const where = `${command.title}, in ${mode} on a ${instrument}`
         const isHere = isOffered(command, whereOf(there))
@@ -5448,13 +5480,13 @@ test('a key of another instrument’s fingers offers no mode where it would stil
 
 test('both staves are offered wherever the button for them works, and a mode it goes to is on the button', () => {
   const left = { ...LEFT_HAND, measure: 2 }
-  for (const [key, notice, offer] of [
-    ['Escape', 'press M twice for both.', 'bothStaves'],
-    ['#', 'press M twice for both.', 'bothStaves'],
-    ['w', '“Measures: both staves” takes both.', 'bothStaves'],
-    ['m', 'press M for both.', 'bothStaves'],
+  for (const [mode, notice, offer] of [
+    ['normal', 'press M twice for both.', 'bothStaves'],
+    ['fingers', 'press M twice for both.', 'bothStaves'],
+    ['lyrics', '“Measures: both staves” takes both.', 'bothStaves'],
+    ['measures', 'press M for both.', 'bothStaves'],
   ] as const) {
-    const told = selectTowards(keyed(editingOde(), key), left)
+    const told = selectTowards(goTo(editingOde(), mode), left)
     assert.equal(told.notice, `A selection stays on one staff: ${notice}`)
     assert.equal(told.offer, offer)
     const both = commandById(offer).edit?.(told, '')

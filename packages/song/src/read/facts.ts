@@ -17,13 +17,17 @@ import {
 } from '@gakufu/core/chordText'
 import { MOST } from '../checked.ts'
 import { isChordName, isKnownChord } from '../chordNames.ts'
+import { durationTyped } from '../duration.ts'
 import type { ChordShape, Song } from '../song.ts'
 import type { Teller } from '../told.ts'
 import { hasWord, type TypedLine } from './line.ts'
 import type { Piece } from './riffs.ts'
 
 export type Facts = Partial<
-  Pick<Song, 'title' | 'artist' | 'time' | 'tempo' | 'capo' | 'tuning'>
+  Pick<
+    Song,
+    'title' | 'artist' | 'time' | 'tempo' | 'duration' | 'capo' | 'tuning'
+  >
 > & {
   // As the text gives it.
   key?: KeySignature
@@ -142,6 +146,10 @@ const DIRECTIVES = new Map<string, (facts: Facts, value: string) => boolean>([
     (facts, value) => settle(facts, 'tempo', tempoIn(`tempo ${value}`)),
   ],
   [
+    'duration',
+    (facts, value) => settle(facts, 'duration', durationTyped(value)),
+  ],
+  [
     'key',
     (facts, value) => {
       facts.isKeyOfShapes ??= facts.key === undefined
@@ -177,7 +185,7 @@ function takeDefined(facts: Facts, value: string, { tell }: Teller): boolean {
 
 // What ChordPro says of a song that this one has no field for is kept as it is.
 const REMARKED =
-  /^(?:sorttitle|composer|lyricist|arranger|copyright|album|year|duration)$/
+  /^(?:sorttitle|composer|lyricist|arranger|copyright|album|year)$/
 
 // A directive as nothing where the song has what it says, a remark where it
 // says something else of the song, or itself.

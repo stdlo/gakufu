@@ -2,26 +2,40 @@
 // the app open on it, tapped and never clicked or typed on but for text.
 
 import assert from 'node:assert/strict'
-import type { Page } from 'playwright'
+import type { BrowserContext, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
 
-// The app on a phone, in pixels as wide as most iPhones unless said.
+// The app on a phone, in pixels as wide as most iPhones unless said. It has the
+// rows of tools and no circle of choices, which `circle.test.ts` has.
 export async function openApp(
   width = 390,
   height = 844,
+  circle: 'on' | 'off' = 'off',
 ): Promise<{ page: Page; errors: string[] }> {
   const context = await newContext({
     viewport: { width, height },
     hasTouch: true,
     isMobile: true,
   })
+  await keepCircle(context, circle)
   const page = await context.newPage()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   return { page, errors }
+}
+
+// Has the circle of choices on or off for every page of a new browser profile,
+// until Options says otherwise.
+export async function keepCircle(
+  context: BrowserContext,
+  circle: 'on' | 'off',
+): Promise<void> {
+  await context.addInitScript((chosen) => {
+    localStorage['gakufu.settings'] ??= JSON.stringify({ circle: chosen })
+  }, circle)
 }
 
 // A phone and a tablet, each held upright.
@@ -93,6 +107,20 @@ export async function newScore(page: Page, title: string): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
 }
 
+// Makes a song of words with chords over them, which opens it.
+export async function newSong(page: Page): Promise<void> {
+  await press(page, 'Import', 'Paste a tab')
+  await page.locator('[name=tab]').fill(`Paper Kites
+
+[Verse 1]
+G           Em              F
+Paper kites above the lane, tied to a garden chair
+F                   G/B      N.C.
+Hold the string and count to ten, nobody is there`)
+  await press(page, 'Make it')
+  await page.locator('.song > .page').waitFor()
+}
+
 // The first staff's notes in a measure, as the library has them saved:
 // 'G4 quarter', or 'rest half'.
 export async function stored(page: Page, title: string, measure = 0) {
@@ -110,6 +138,11 @@ export function selectedCount(page: Page): Promise<number> {
   return page.locator('.overlay .selected').count()
 }
 
+// How far the music is scrolled down.
+export function scrolled(page: Page): Promise<number> {
+  return page.locator('.sheet').evaluate((sheet) => sheet.scrollTop)
+}
+
 // The middle of the nth notehead of the page.
 export async function notehead(page: Page, index: number) {
   const box = await page
@@ -121,6 +154,38 @@ export async function notehead(page: Page, index: number) {
 }
 
 export type Point = { x: number; y: number }
+
+// A finger that comes down, goes on, and is lifted when it is told to, as a
+// touch screen reports it, and a second one beside it.
+export async function fingerOn(page: Page) {
+  const session = await page.context().newCDPSession(page)
+  let at: Point = { x: 0, y: 0 }
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', on: Point[]) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: on.map((point, id) => ({ ...point, id })),
+    })
+  const goTo = async (to: Point) => {
+    const from = at
+    for (let step = 1; step <= 5; step += 1) {
+      at = {
+        x: from.x + ((to.x - from.x) * step) / 5,
+        y: from.y + ((to.y - from.y) * step) / 5,
+      }
+      await send('touchMove', [at])
+    }
+  }
+  return {
+    goTo,
+    by: (x: number, y: number) => goTo({ x: at.x + x, y: at.y + y }),
+    down: async (point: Point) => {
+      at = point
+      await send('touchStart', [at])
+    },
+    second: (point: Point) => send('touchStart', [at, point]),
+    up: () => send('touchEnd', []),
+  }
+}
 
 // The seconds between two frames of a screen that draws sixty a second.
 const FRAME = 1 / 60
@@ -253,10 +318,54 @@ export async function assertUsable(page: Page, shown: string): Promise<void> {
 // What can be slid in what is open over the page: sideways never, and up
 // and down only when it is taller than the screen leaves it.
 export function slides(page: Page, id: string) {
-  return page.locator(`#${id} .popover-body`).evaluate((body) => ({
+  // The part of Options that is in sight scrolls, and all of any other.
+  const body = `#${id} :is(.part:not([data-off]), .popover-body:not(:has(.part)))`
+  return page.locator(body).evaluate((body) => ({
     sideways: body.scrollWidth > body.clientWidth,
     upAndDown: body.scrollHeight > body.clientHeight,
   }))
+}
+
+// Has the screen's edges covered as far in as is said, as a phone's round
+// corners and the system's bar cover them.
+export async function coverEdges(
+  page: Page,
+  insets: { left?: number; right?: number; bottom?: number },
+): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setSafeAreaInsetsOverride', { insets })
+}
+
+// Has a keyboard on the screen, which leaves the page its height and makes less
+// of it seen, or takes it away where all of the page is seen.
+export async function showKeyboard(
+  page: Page,
+  height: number,
+  offsetTop: number,
+): Promise<void> {
+  await page.evaluate(
+    (seen) => {
+      const viewport = window.visualViewport
+      if (!viewport) throw new Error('The browser has no visual viewport')
+      for (const [name, value] of Object.entries(seen)) {
+        Object.defineProperty(viewport, name, { value, configurable: true })
+      }
+      viewport.dispatchEvent(new Event('resize'))
+    },
+    { height, offsetTop },
+  )
+}
+
+// How much larger than its own size the browser shows the page, with the bars,
+// and how much larger the music or a book's pages are in it.
+export function scales(page: Page): Promise<{ page: number; music: number }> {
+  return page.evaluate(() => {
+    const music = document.querySelector<HTMLElement>('.sheet, .pages')
+    return {
+      page: window.visualViewport?.scale ?? 1,
+      music: Number(music?.dataset.larger ?? 1),
+    }
+  })
 }
 
 // Where each thing that a finger could move has been scrolled to, across and
@@ -265,15 +374,55 @@ export function places(page: Page): Promise<Record<string, number>> {
   return page.evaluate(() => {
     const found: Record<string, number> = {}
     for (const box of document.querySelectorAll('*')) {
-      const name = box === document.documentElement ? 'page' : box.className
+      const name = box === document.body ? 'page' : box.className
       if (box.scrollLeft !== 0) found[`${name} across`] = box.scrollLeft
       if (box.scrollTop !== 0) found[`${name} down`] = box.scrollTop
     }
-    for (const bar of document.querySelectorAll('.cells, .status')) {
-      found[`the place of ${bar.className}`] = bar.getBoundingClientRect().top
+    const bars =
+      '.cells, .status, .library > header, .popover:popover-open, .song-head, .song-foot'
+    for (const bar of document.querySelectorAll(bars)) {
+      const name = bar.className || bar.localName
+      found[`the place of ${name}`] = bar.getBoundingClientRect().top
     }
     return found
   })
+}
+
+// Notes from now on, at each frame with something open in it, where every bar
+// stands and how large it is, and the way back that is on one, where that is
+// not as at the frame before.
+export async function noteBars(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const noted: string[][] = []
+    window.barsNoted = noted
+    const bars =
+      '.bar, .report, .cells, .list-bar, .status, :is(.bar, .cells) > a'
+    requestAnimationFrame(function note() {
+      requestAnimationFrame(note)
+      const open = document.querySelector('.editor')
+      if (!open) return
+      const now = [...open.querySelectorAll(bars)]
+        .filter((bar) => bar.checkVisibility({ visibilityProperty: true }))
+        .map((bar) => {
+          const { x, y, width, height } = bar.getBoundingClientRect()
+          const at = [x, y, width, height].map((side) => Math.round(side))
+          return `${bar.className}: ${at.join(' ')}`
+        })
+      if (noted.at(-1)?.join() !== now.join()) noted.push(now)
+    })
+  })
+}
+
+// What was noted, up to a frame that begins now.
+export function barsNoted(page: Page): Promise<string[][]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[][]>((resolve) => {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => resolve(window.barsNoted ?? [])),
+        )
+      }),
+  )
 }
 
 // What has moved between one time and another.
@@ -284,4 +433,11 @@ export function moved(
   return Object.keys({ ...before, ...after }).filter(
     (name) => before[name] !== after[name],
   )
+}
+
+declare global {
+  interface Window {
+    // Where the bars stood, each time that changed, where a test notes it.
+    barsNoted?: string[][]
+  }
 }

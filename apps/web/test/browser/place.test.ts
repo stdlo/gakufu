@@ -764,8 +764,6 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await assertListed(desk)
 })
 
-// Keeps a file as a score that is pages, which is opened, and goes back to the
-// library.
 // Has the pages of a book taken, up to where they are to be kept.
 async function chooseToKeep(
   page: Page,
@@ -777,6 +775,8 @@ async function chooseToKeep(
   await page.getByRole('button', { name: 'Keep as pages' }).click()
 }
 
+// Keeps a file as a score that is pages, which is opened, and goes back to the
+// library.
 async function keepBook(
   page: Page,
   file: ChosenFile | ChosenFile[],
@@ -799,6 +799,10 @@ const bookRow = (page: Page, title: string) =>
 
 const bookSynced = (page: Page, title: string) =>
   bookRow(page, title).getByRole('img', { name: 'Synced' }).waitFor()
+
+// Has the row of a book that was cut show its pieces.
+const unfoldBook = (page: Page, name: string) =>
+  page.locator('li.book summary').filter({ hasText: name }).click()
 
 async function chooseFor(
   page: Page,
@@ -1140,14 +1144,14 @@ test('a book that was cut is on the other device with its pieces in their list, 
     .getByRole('button', { name: 'Move Studies, No. 3', exact: true })
     .waitFor()
   await toLibrary(desk)
+  await unfoldBook(desk, 'Studies')
   await bookSynced(desk, 'Studies, No. 3')
 
   const phone = await device()
   await getBack(phone, words)
-  await phone.getByRole('link', { name: /^Studies\s*3 scores/ }).click()
-  await phone.locator('.list-bar').getByText('1 of 3').waitFor()
+  await unfoldBook(phone, 'Studies')
+  await bookSynced(phone, 'Studies, No. 3')
   assert.equal((await everyOf(phone, 'books')).length, 1)
-  await toLibrary(phone)
   await deleteForGood(phone, 'Studies, No. 2')
   await until(async () => {
     await askNow(desk)
@@ -1180,7 +1184,7 @@ test('a page that is turned on one device is turned on the other', async () => {
   await openBook(desk, 'Finger book')
   await drawn(desk, 1)
   await desk.keyboard.press('Escape')
-  await desk.getByRole('button', { name: 'This score' }).click()
+  await desk.getByRole('button', { name: 'Options' }).click()
   await desk.getByRole('button', { name: 'Page 1', exact: true }).click()
   await until(() => isTurned(desk))
   await desk.keyboard.press('Escape')
@@ -1480,8 +1484,8 @@ test('a new score whose first write reached the place with its answer lost, and 
   }
 
   // The next start clears what was deleted too long ago: the sample, which
-  // no place was sent. The other stays whole, with its place in the list,
-  // since another device's edit may yet bring it back.
+  // no place was sent. The other stays whole, with its place in the list and
+  // when it was opened, since another device's edit may yet bring it back.
   await desk.reload()
   await desk.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   await until(() =>
@@ -1491,6 +1495,7 @@ test('a new score whose first write reached the place with its answer lost, and 
     ),
   )
   assert.deepEqual(await keptOf(desk, id), [
+    'gakufu.opened',
     'listed',
     'lists',
     'noted',
@@ -2050,7 +2055,7 @@ test('an open score that another device’s change waits for is duplicated as it
   })
   await desk.mouse.up()
 
-  await desk.getByRole('button', { name: 'This score' }).click()
+  await desk.getByRole('button', { name: 'Options' }).click()
   await desk.getByRole('button', { name: 'Duplicate' }).click()
   await desk.locator('.score-name h1').getByText('Copy of Aria').waitFor()
   await desk.clock.resume()

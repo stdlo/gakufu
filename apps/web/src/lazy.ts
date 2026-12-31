@@ -3,6 +3,7 @@
 
 import type { ComponentType } from 'react'
 import type { HelpEntriesProps } from './HelpPopover.tsx'
+import type { PartFormProps } from './PartAsScore.tsx'
 
 // Whether the server no longer has the build this page was loaded from: a
 // newer one has been published since. This script is one of the build's
@@ -97,11 +98,11 @@ export function loadStanding(): Promise<typeof import('./book/standing.ts')> {
   )
 }
 
-// A list's own page, where its scores are chosen. Most visits open none.
+// The page a list is changed on. Most visits change none.
 export async function loadListPage(): Promise<ComponentType<{ id: string }>> {
   const { ListPage } = await fetched(
     () => import('./ListPage.tsx'),
-    'The list didn’t load. Check the network, then try again.',
+    'The list didn’t load. Check the network, then open it.',
   )
   return ListPage
 }
@@ -113,6 +114,15 @@ export async function loadBringTabSteps(): Promise<ComponentType> {
     'The steps didn’t load. Check the network, then open them.',
   )
   return BringTabSteps
+}
+
+// What asks which part of a score a new one is made of. Most visits make none.
+export async function loadPartForm(): Promise<ComponentType<PartFormProps>> {
+  const { PartForm } = await fetched(
+    () => import('./PartForm.tsx'),
+    'It didn’t load. Check the network, then try again.',
+  )
+  return PartForm
 }
 
 // What makes a song sheet, shows it, and changes it. Most visits open scores
