@@ -8,16 +8,27 @@ import {
   signerFor,
   unlessRefused,
 } from './client.ts'
-import type { Invited, People, Person, Room } from './contract.ts'
+import type { Invited, People, Person, Room, ScoreRoom } from './contract.ts'
 import type { Identity } from './identity.ts'
 import { inviteHash, inviteOf, newInvite } from './invite.ts'
 import { seal, SealError, unseal } from './sealing.ts'
+
+function isScoreRoom(value: unknown): value is ScoreRoom {
+  return (
+    isRecord(value) &&
+    typeof value.used === 'number' &&
+    typeof value.limit === 'number' &&
+    typeof value.count === 'number' &&
+    typeof value.most === 'number'
+  )
+}
 
 function isRoom(value: unknown): value is Room {
   return (
     isRecord(value) &&
     typeof value.used === 'number' &&
     typeof value.limit === 'number' &&
+    isScoreRoom(value.scores) &&
     typeof value.hasFiles === 'boolean' &&
     typeof value.isAdmin === 'boolean'
   )
@@ -35,8 +46,7 @@ export async function roomAt(
     if (!response.ok) throw await refusal(response)
     const said: unknown = await response.json().catch(() => undefined)
     if (!isRoom(said)) throw new PlaceLies('Not what a person uses')
-    const { used, limit, hasFiles, isAdmin } = said
-    return { used, limit, hasFiles, isAdmin }
+    return said
   })
 }
 
@@ -52,6 +62,7 @@ function isPerson(value: unknown): value is Person {
     typeof value.scores === 'number' &&
     typeof value.used === 'number' &&
     typeof value.limit === 'number' &&
+    isScoreRoom(value.scoreRoom) &&
     typeof value.isBlocked === 'boolean' &&
     typeof value.isAdmin === 'boolean' &&
     isAbsentOr('string', value.invite) &&

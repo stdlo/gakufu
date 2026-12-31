@@ -2176,10 +2176,10 @@ test('a score deleted while it is being sent is deleted at the place too, so ano
 
 // A server of this test's own, and a device whose person is its admin, marked
 // with the command that whoever runs it has.
-async function adminsDevice(t: TestContext) {
+async function adminsDevice(t: TestContext, env: Record<string, string> = {}) {
   const folder = await newFolder()
   const file = join(folder, 'place.sqlite')
-  const server = await startOnNode({}, file, join(folder, 'files'))
+  const server = await startOnNode(env, file, join(folder, 'files'))
   t.after(async () => {
     await server.stop()
     await rm(folder, { recursive: true })
@@ -2213,6 +2213,21 @@ test('a person sees how much room they use, and neither “People” nor anythin
     made.filter(({ path }) => /people|PeoplePanel/i.test(path)),
     [],
   )
+})
+
+test('a person whose scores fill their own part of the room is told so, and an admin that “Room” doesn’t change it', async (t) => {
+  const { page, server } = await adminsDevice(t, {
+    PLACE_KEY_BYTES: '10000',
+  })
+  const phone = await device()
+  const words = await startKeeping(phone, server)
+  const theirs = placeOf(server.address, await personOf(words))
+  await theirs.write('marks.b.1', new Uint8Array(9500), undefined, false)
+  await openPanel(phone)
+  await inPanel(phone, 'Scores use under 1 MB of under 1 MB.').waitFor()
+  await openPeople(page)
+  await people(page).locator('summary', { hasText: 'Joined on' }).last().click()
+  await people(page).getByText('“Room” doesn’t change that.').first().waitFor()
 })
 
 test('an admin makes a code for someone, which is shown once, copied, and lets that person in under the name it was given', async (t) => {

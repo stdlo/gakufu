@@ -23,7 +23,7 @@ import type { Database, Value } from './database.ts'
 import type { FileStore } from './fileStore.ts'
 import { ARE_ALL_THERE, filesIn, namedIn, statedHash } from './files.ts'
 import { handoversIn } from './handovers.ts'
-import { peopleIn } from './people.ts'
+import { ENTRIES, peopleIn, scoreRoomOf } from './people.ts'
 import { senderOf } from './sender.ts'
 import type { Settings } from './settings.ts'
 
@@ -316,7 +316,8 @@ export function createPlace(
         'SELECT score_bytes AS count FROM owners WHERE key = ?',
         key,
       )
-      if (used + body.length > limits.bytes) {
+      const isPast = used + body.length + list.length > limits.bytes
+      if (isPast) {
         throw new Refusal(507, 'This key has no more room here')
       }
     }
@@ -421,8 +422,8 @@ export function createPlace(
   // What a key uses of the place, and the most it may.
   async function room(key: string): Promise<Response> {
     const [row] = await database.all(
-      `SELECT score_bytes, file_bytes, room, is_admin FROM owners
-       WHERE key = ?`,
+      `SELECT score_bytes, file_bytes, room, is_admin, ${ENTRIES} AS entries
+       FROM owners WHERE key = ?`,
       key,
     )
     if (!row) throw notKnown()
@@ -430,6 +431,7 @@ export function createPlace(
     const said: Room = {
       used: Number(row.score_bytes) + Number(row.file_bytes),
       limit: hasFiles ? Number(row.room ?? limits.person) : limits.bytes,
+      scores: scoreRoomOf(row, limits),
       hasFiles,
       isAdmin: row.is_admin === 1,
     }

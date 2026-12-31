@@ -73,9 +73,20 @@ export type Room = {
   // The bytes of its scores and its files, and the most it may use.
   used: number
   limit: number
+  // What is not files has a limit of its own.
+  scores: ScoreRoom
   // Whether the place keeps files at all.
   hasFiles: boolean
   isAdmin: boolean
+}
+
+// What a key uses for its scores and all that syncs beside them, but for files:
+// the bytes, with what each held before its last writes, and how many they are.
+export type ScoreRoom = {
+  used: number
+  limit: number
+  count: number
+  most: number
 }
 
 // One account, as an admin is told of it. Times are seconds of the place's
@@ -84,10 +95,12 @@ export type Person = {
   key: string
   joined: number
   seen?: number
+  // How many scores it has, not counting what syncs beside them.
   scores: number
   // The bytes of the account's scores and files, and the most it may use.
   used: number
   limit: number
+  scoreRoom: ScoreRoom
   isBlocked: boolean
   isAdmin: boolean
   // The hash of the invite code that let it in, and the name that code

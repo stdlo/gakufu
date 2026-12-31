@@ -4,10 +4,12 @@
 
 import {
   fromBase64Url,
+  BESIDE_KINDS,
   toBase64Url,
   type Invited,
   type People,
   type Person,
+  type ScoreRoom,
 } from '@gakufu/place/protocol'
 import { bytes, bytesOf, json, Refusal } from './answers.ts'
 import type { Database, Row } from './database.ts'
@@ -19,6 +21,26 @@ const MOST_INVITES = 100
 const MOST_NAME_BYTES = 512
 
 type Bytes = Uint8Array<ArrayBuffer>
+
+// Whether a row of `library` is a score, and nothing that syncs beside one.
+const IS_SCORE = BESIDE_KINDS.map((kind) => `id NOT GLOB '${kind}.*'`).join(
+  ' AND ',
+)
+
+// What an account uses for its scores and what syncs beside them, by its row of
+// `owners` with the `entries` it has.
+export function scoreRoomOf(owner: Row, limits: Limits): ScoreRoom {
+  return {
+    used: Number(owner.score_bytes),
+    limit: limits.bytes,
+    count: Number(owner.entries),
+    most: limits.scores,
+  }
+}
+
+// How many rows of `library` that are not deleted an owner has.
+export const ENTRIES = `(
+  SELECT COUNT(*) FROM library WHERE owner = owners.key AND deleted = 0)`
 
 function sealedName(name: unknown): { name?: string } {
   return name === null ? {} : { name: toBase64Url(bytesOf(name)) }
@@ -84,8 +106,12 @@ export function peopleIn(
 
   async function list(): Promise<Response> {
     const owners = await database.all(
-      `SELECT key, first_seen, seen, blocked, is_admin, scores, room, name,
-              score_bytes + file_bytes AS used
+      `SELECT key, first_seen, seen, blocked, is_admin, room, name,
+              score_bytes, score_bytes + file_bytes AS used,
+              ${ENTRIES} AS entries,
+              (SELECT COUNT(*) FROM library
+               WHERE owner = owners.key AND deleted = 0
+                 AND ${IS_SCORE}) AS scores
        FROM owners ORDER BY first_seen, key`,
     )
     const invites = await database.all(
@@ -101,6 +127,7 @@ export function peopleIn(
         scores: Number(owner.scores),
         used: Number(owner.used),
         limit: hasFiles ? Number(owner.room ?? limits.person) : limits.bytes,
+        scoreRoom: scoreRoomOf(owner, limits),
         isBlocked: owner.blocked === 1,
         isAdmin: owner.is_admin === 1,
         ...(invite && {

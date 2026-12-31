@@ -202,6 +202,7 @@ for (const [runtime, start] of [
       assert.deepEqual(await roomAt(place.address, identity), {
         used: 4000 + SEAL,
         limit: 5000,
+        scores: { used: 1000, limit: 20_971_520, count: 1, most: 2000 },
         hasFiles: true,
         isAdmin: false,
       })
@@ -470,6 +471,7 @@ test('a place with no folder keeps scores as ever, and says that it has no room 
   assert.deepEqual(await roomAt(place.address, identity), {
     used: 1,
     limit: 20_971_520,
+    scores: { used: 1, limit: 20_971_520, count: 1, most: 2000 },
     hasFiles: false,
     isAdmin: false,
   })

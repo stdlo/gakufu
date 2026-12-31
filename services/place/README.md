@@ -27,8 +27,8 @@ What has run: the Worker on Cloudflare, but for its files and its admin, and all
 | `GET /v1/files/<id>` | yes | How many parts the file has, and which are there. `404` for none. |
 | `GET /v1/files/<id>?part=<n>` | yes | One sealed part. |
 | `DELETE /v1/files/<id>` | yes | Takes a file away at once. `409` while a score names it. |
-| `GET /v1/room` | yes | What the key uses and the most it may, in bytes; whether the server keeps files; and whether the key is an admin. |
-| `GET /v1/people` | by an admin | Each account: its key, when it joined and was last seen, how many scores it has, what it uses and may use, whether it is blocked, and the code that let it in with its sealed name; the same of the server as a whole; and the codes nobody has used. |
+| `GET /v1/room` | yes | What the key uses and the most it may, in bytes; the same of its scores alone, with how many entries they are; whether the server keeps files; and whether the key is an admin. |
+| `GET /v1/people` | by an admin | Each account: its key, when it joined and was last seen, how many scores it has, what it uses and may use, in all and for its scores, whether it is blocked, and the code that let it in with its sealed name; the same of the server as a whole; and the codes nobody has used. |
 | `PUT /v1/people/<key>` | by an admin | Changes one account: `{"limit": <bytes>}` or `{"isBlocked": true}`. |
 | `PUT /v1/invites/<hash>` | by an admin | Takes the hash of a new invite code, with the sealed name of whom it is for as the body. 100 at most wait to be used. |
 | `DELETE /v1/invites/<hash>` | by an admin | Takes back a code nobody has used. |
@@ -47,7 +47,7 @@ The server checks them against the request as it arrived and against its own add
 
 The protocol's version is `protocol` in the description and in every refusal, and the app uses no server that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`, `noFiles`, `roomFull`, `serverFull`, `manyFiles`, `noFile`, `wrongInvite`, `usedInvite`, `tooManyTries`, `noHandover`); and `rev`, the revision a score is at when a write named another.
 
-A key that is not known is refused every write. One key may have twice as many scores as `PLACE_MOST_SCORES` when the deleted ones are counted: a deleted score's entry is kept for good.
+A key that is not known is refused every write. One key may have twice as many entries as `PLACE_MOST_SCORES` when the deleted ones are counted: a deleted score's entry is kept for good.
 
 ## Files
 
@@ -83,9 +83,9 @@ Environment variables for the Node program, and `[vars]` in `wrangler.toml` for 
 |---|---|---|
 | `PLACE_ADDRESS` | the address a request arrives with | The address people reach the server at, as `https://place.example.org`. Needed behind a proxy: every request is signed for it. |
 | `PLACE_BEHIND_PROXY` | no | Node only. `yes` where every request comes through one proxy that adds the sender's address at the end of `X-Forwarded-For`. Anyone can write that header, so say it only where the port can't be reached past the proxy. |
-| `PLACE_MOST_SCORES` | 2000 | Scores of one key that are not deleted. |
-| `PLACE_SCORE_BYTES` | 524288 | The bytes of one sealed score. A long score is under 20,000. |
-| `PLACE_KEY_BYTES` | 20971520 | The bytes of one key's scores, and what each held before its last ten writes. |
+| `PLACE_MOST_SCORES` | 2000 | Entries of one key that are not deleted: its scores, its books, each page that is written on, and its scans. |
+| `PLACE_SCORE_BYTES` | 524288 | The bytes of one sealed entry. A long score is under 20,000. |
+| `PLACE_KEY_BYTES` | 20971520 | The bytes of one key's entries, with the names of their files, and of what each score, book, and scan held before its last ten writes. |
 | `PLACE_PERSON_BYTES` | 900000000 | The bytes past which a file of one key's is refused: its files and its scores. A score is never refused for it. An admin can set another for one account. |
 | `PLACE_ALL_BYTES` | 9500000000 | The same for everyone together. R2 is free up to 10 GB. |
 | `PLACE_MOST_FILES` | 20000 | Files of one key. |
@@ -175,8 +175,8 @@ It marks the first person who joined, and says when that was. `pnpm admin <key>`
 
 The tables are in `migrations`. A key is a row of `owners`, and its scores are rows of `library`.
 
-- Who uses it, and how much: `SELECT key, scores, score_bytes, file_count, file_bytes FROM owners`. The database counts these itself, by triggers, as rows come and go.
-- To stop a key: `UPDATE owners SET blocked = 1 WHERE key = '<key>'`. Its requests are then refused, and its rows stay until they are deleted. All of a person's devices are one key, so this is also how to shut out a device that got hold of a person's secret: they stop syncing, start again with a new invite code, and their old key is blocked. A device signs with its key, so the key to block is the one with their scores in the statement above.
+- Who uses it, and how much: `SELECT key, score_bytes, file_count, file_bytes FROM owners`. The database counts these itself, by triggers, as rows come and go.
+- To stop a key: `UPDATE owners SET blocked = 1 WHERE key = '<key>'`. Its requests are then refused, and its rows stay until they are deleted. All of a person's devices are one key, so this is also how to shut out a device that got hold of a person's secret: they stop syncing, start again with a new invite code, and their old key is blocked. A device signs with its key, so the key to block is the one with their use in the statement above.
 - To have the room of a stopped key back, for good: `DELETE FROM library WHERE owner = '<key>'; DELETE FROM library_versions WHERE owner = '<key>'; DELETE FROM library_version_files WHERE owner = '<key>'; UPDATE files SET due = 0 WHERE owner = '<key>'`. Its files then go as others write, five at a time.
 - A store has an id, made with its tables: the one row of `store`. A device that meets another id, or fewer changes than it had seen, sends every score again, and a score that differs there becomes a second copy. A database made again knows nobody: each person stops syncing and starts again with a new code, and their library, which is still in their browser, is sent again.
 - On Cloudflare a statement is run with `pnpm exec wrangler d1 execute gakufu-place --remote --command "<statement>"`. At home it is run on the SQLite file, which with the folder of files is all there is to back up.

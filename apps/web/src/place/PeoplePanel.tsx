@@ -11,7 +11,7 @@ import {
 import { useEffect, useEffectEvent, useState } from 'react'
 import { loadKept } from './identity.ts'
 import { typedIn, useWork } from './panelParts.tsx'
-import { dayOf, roomIn, usedOf } from './roomWords.ts'
+import { dayOf, roomIn, scoresUse, usedOf } from './roomWords.ts'
 
 // How much one person may be given, to choose from.
 const LIMITS = [100, 250, 500, 900, 2000, 5000].map((mb) => mb * 1_000_000)
@@ -98,6 +98,7 @@ function PersonRow(props: {
 }) {
   const { person, isSelf, hasFiles, isBusy, act } = props
   const { used, limit, scores, seen, isBlocked } = person
+  const ofScores = scoresUse(person.scoreRoom)
   return (
     <li>
       <details>
@@ -113,6 +114,7 @@ function PersonRow(props: {
             {seen !== undefined && ` Last here on ${dayOf(seen)}.`}{' '}
             {scores === 1 ? '1 score.' : `${scores} scores.`}
           </p>
+          {ofScores && <p>{ofScores} “Room” doesn’t change that.</p>}
           {!isSelf && <NameForm person={person} isBusy={isBusy} act={act} />}
           {hasFiles && <LimitForm person={person} isBusy={isBusy} act={act} />}
           {!isSelf && (

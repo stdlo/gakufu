@@ -24,6 +24,7 @@ export {
   type Reason,
   type Refused,
   type Room,
+  type ScoreRoom,
 } from './contract.ts'
 export { inviteHash, inviteOf, newInvite } from './invite.ts'
 export {

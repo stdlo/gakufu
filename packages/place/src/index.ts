@@ -28,6 +28,7 @@ export {
   type Person,
   type Reason,
   type Room,
+  type ScoreRoom,
 } from './contract.ts'
 export { filesOf, type FileName, type Files } from './files.ts'
 export {

@@ -74,6 +74,7 @@ for (const [runtime, start] of [
         // deleted, and the file as it is sealed.
         used: 100 + 50 + 2 + 1000 + 28,
         limit: 900_000_000,
+        scoreRoom: { used: 152, limit: 20_971_520, count: 1, most: 2000 },
         isBlocked: false,
         isAdmin: false,
         invite: await inviteHash(code),
@@ -183,6 +184,17 @@ for (const [runtime, start] of [
         ),
         refusedWith(413),
       )
+    })
+
+    test('counts as scores only those, and not what syncs beside them', async () => {
+      const identity = await someone()
+      const hers = placeOf(place.address, identity)
+      for (const id of ['a', 'book.b', 'marks.b.1', 'scan.a']) {
+        await hers.write(id, bytes(1), undefined, false)
+      }
+      const { scores, scoreRoom } = (await listed(identity)) ?? {}
+      assert.equal(scores, 1)
+      assert.equal(scoreRoom?.count, 4)
     })
 
     test('can’t block their own key, nor change one that is not there', async () => {

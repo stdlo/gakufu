@@ -5,7 +5,7 @@ import { roomAt, type Room } from '@gakufu/place'
 import { useEffect, useState } from 'react'
 import { Opener } from '../Popover.tsx'
 import { loadKept } from './identity.ts'
-import { usedOf } from './roomWords.ts'
+import { scoresUse, usedOf } from './roomWords.ts'
 
 export function RoomLine(props: { address: string }) {
   const { address } = props
@@ -21,9 +21,11 @@ export function RoomLine(props: { address: string }) {
   }, [address])
 
   if (!room) return null
+  const ofScores = scoresUse(room.scores)
   return (
     <>
       <p>You use {usedOf(room.used, room.limit)}.</p>
+      {ofScores && <p>{ofScores}</p>}
       {room.isAdmin && <Opener popover="people">People</Opener>}
     </>
   )
