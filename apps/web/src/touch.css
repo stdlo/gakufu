@@ -200,7 +200,37 @@
   border-top: var(--line) solid var(--edge);
 }
 
-.plus-sheet h2 {
+/* A finger draws it down by its heading, and from anywhere on it where there is
+   nothing in it to scroll. */
+.plus-sheet[data-fits] {
+  touch-action: none;
+}
+
+/* What it is, with the way out, under a grip that says it can be drawn down. */
+.plus-sheet > .popover-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--space-8);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    width: 36px;
+    height: 4px;
+    margin-inline: auto;
+    border-radius: var(--round-small);
+    background: var(--edge);
+  }
+
+  > h2 {
+    font-size: 1rem;
+  }
+}
+
+.plus-sheet section > h2 {
   margin: 0 0 var(--space-6);
   font-size: var(--text-small);
   font-weight: 600;

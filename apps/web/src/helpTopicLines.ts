@@ -94,7 +94,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   touch: [
     'Tap a note, or tap it twice for its whole measure. “From here” plays from it, and “Change” opens what changes it.',
     'Where a list is read a tap turns the page: press “Edit”, at the top, first, and then a note.',
-    '“+”, or “More”, has what else goes on the note, and what is done around it. “Everything else” searches them all.',
+    '“+”, or “More”, has what else goes on the note, and what is done around it. “Search” there finds everything else.',
     'A word, a chord name, or a finger number is changed the same way: tap it where it stands.',
     'Draw a finger sideways across notes to select them.',
     'While something is changed, a tap on a note’s head goes on to that note, and a second one takes its chord whole.',

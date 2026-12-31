@@ -834,7 +834,6 @@ export function EditorScreen(props: {
           <PictureMenu menu="marks" run={run} about="marks" />
           <PictureMenu menu="measure" run={run} />
           <PictureMenu menu="more" run={run} />
-          {isByTouch && <PictureMenu menu="octaves" run={run} />}
           <CommandMenu place="rests" title="Rests" run={run} />
         </>
       )}

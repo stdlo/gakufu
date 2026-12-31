@@ -29,7 +29,7 @@ const BASES: DurationBase[] = [
 // Where a finger has each length: those most notes are changed to are in the
 // kit, and the rest in “+”.
 const LENGTH_BY_TOUCH: Record<DurationBase, Pick<Command, 'kits' | 'touch'>> = {
-  '64th': { touch: 'putOn' },
+  '64th': {},
   '32nd': { touch: 'putOn' },
   '16th': { kits: ['normal', 'notes'], touch: 'putOn' },
   eighth: { kits: ['normal', 'notes'], touch: 'putOn' },
@@ -77,7 +77,6 @@ export const NOTE_COMMANDS: Command[] = [
     picture: TRIPLET_PICTURE,
     id: 'triplet',
     words: 'three in the time of two tuplet',
-    touch: 'putOn',
     in: ['normal', 'notes'],
     title: 'Triplet',
     key: 'Ctrl+3',
@@ -143,7 +142,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'chords',
     button: 'under',
     id: 'invertUp',
-    touch: 'around',
     in: ['normal', 'notes'],
     on: 'piano',
     title: 'Next inversion',
@@ -157,7 +155,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'chords',
     button: 'under',
     id: 'invertDown',
-    touch: 'around',
     in: ['normal', 'notes'],
     on: 'piano',
     title: 'Previous inversion',
@@ -278,7 +275,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'moving',
     button: 'under',
     id: 'pickDown',
-    touch: 'putOn',
     in: ['normal', 'notes'],
     name: 'One note',
     title: 'One note: next down',

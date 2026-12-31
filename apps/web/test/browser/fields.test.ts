@@ -180,7 +180,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await change(page, 'Play in')
   await look()
   await close()
-  await change(page, 'Everything else')
+  await change(page, 'Search')
   await look()
 
   await page.goto(address)

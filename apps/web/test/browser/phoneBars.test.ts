@@ -15,6 +15,7 @@ import { savedScore } from './savedScore.ts'
 import {
   UPRIGHT,
   assertUsable,
+  fingerOn,
   notehead,
   openApp,
   openSample,
@@ -79,7 +80,7 @@ for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
   })
 }
 
-test('“+” has only what the kit’s mode offers, does it and closes, and searches every command for the rest', async () => {
+test('“+” says what it is, has only what the kit’s mode offers under plain names, does it and closes, and searches every command for the rest', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await change(page)
@@ -87,8 +88,32 @@ test('“+” has only what the kit’s mode offers, does it and closes, and sea
   const more = page.getByRole('button', { name: 'More to put on or do' })
   await more.tap()
   await assertUsable(page, 'What “+” has')
-  await sheet.getByRole('button', { name: 'Voice 2' }).waitFor()
-  // A tap beside it closes it and does nothing to the music.
+  assert.deepEqual(await sheet.getByRole('heading').allTextContents(), [
+    'More',
+    'Add',
+    'Change',
+    'The whole score',
+  ])
+  // What few use is left to the search.
+  assert.equal(await sheet.getByRole('button', { name: 'Voice 2' }).count(), 0)
+  // “Close”, a finger that draws it down, and a tap beside it each close it
+  // and do nothing to the music.
+  await sheet.getByRole('button', { name: 'Close' }).tap()
+  assert.equal(await sheet.count(), 0)
+  await more.tap()
+  const top = await sheet.boundingBox()
+  assert.ok(top)
+  const finger = await fingerOn(page)
+  await finger.down({ x: 195, y: top.y + 24 })
+  await finger.by(0, 40)
+  await finger.up()
+  // Let go too soon, it is where it was.
+  assert.deepEqual(await sheet.boundingBox(), top)
+  await finger.down({ x: 195, y: top.y + 24 })
+  await finger.by(0, 90)
+  await finger.up()
+  assert.equal(await sheet.count(), 0)
+  await more.tap()
   await page.locator('.heading').tap()
   assert.equal(await sheet.count(), 0)
   await press(page, 'Down a step')
@@ -103,7 +128,7 @@ test('“+” has only what the kit’s mode offers, does it and closes, and sea
   await change(page, 'Word')
   await more.tap()
   assert.equal(await sheet.getByRole('button', { name: 'Tie' }).count(), 0)
-  await press(page, 'Everything else')
+  await press(page, 'Search')
   await page.getByRole('combobox', { name: 'Search commands' }).fill('later')
   await page.getByRole('option', { name: /note later/ }).waitFor()
   assert.deepEqual(errors, [])
@@ -474,7 +499,8 @@ for (const [instrument, title] of [
     const plus = page.getByRole('dialog', { name: 'More' })
     // What opens something else is no command, but Play in.
     const own = 'button:not([popovertarget]):not([aria-expanded])'
-    const inPlus = 'button:not([popovertarget]), [popovertarget=play-in]'
+    const inPlus =
+      'button:not([popovertarget], header > *), [popovertarget=play-in]'
     for (const [mode, what] of [
       ['normal', undefined],
       ['notes', 'Piano keys'],
@@ -492,7 +518,7 @@ for (const [instrument, title] of [
       )
       const rest = offered.filter(
         (command) =>
-          ['first', 'putOn', 'around'].includes(command.touch ?? '') &&
+          ['first', 'putOn', 'around', 'whole'].includes(command.touch ?? '') &&
           !command.kits?.includes(mode) &&
           command.id !== mode,
       )
@@ -527,12 +553,19 @@ for (const [instrument, title] of [
   })
 }
 
-test('a second voice, a finger on the other side, and no finger are each written from “+”', async () => {
+// Does what only the search in “+” has, by its name.
+async function search(page: Page, title: string): Promise<void> {
+  await change(page, 'Search')
+  await page.getByRole('combobox', { name: 'Search commands' }).fill(title)
+  await page.getByRole('option', { name: title, exact: true }).tap()
+}
+
+test('a second voice is written from the search in “+”, and a finger on the other side and no finger from “+”', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Voice 2')
+  await search(page, 'Voice 2')
   await page.locator('.saying .offer').getByRole('button').tap()
-  await change(page, 'Voice 2')
+  await search(page, 'Voice 2')
   await press(page, 'C4')
   await press(page, 'Done')
   const voices = (await savedScore(page, 'Ode to Joy')).parts[0]?.staves[0]

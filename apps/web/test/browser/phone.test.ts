@@ -529,7 +529,7 @@ test('Escape closes a menu and the command list when nothing has the focus', asy
   assert.equal(await page.getByRole('menu').count(), 0)
 
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Everything else')
+  await change(page, 'Search')
   await loseFocus()
   await page.keyboard.press('Escape')
   assert.equal(await page.getByRole('dialog', { name: 'Commands' }).count(), 0)
@@ -541,14 +541,14 @@ test('Escape closes a menu and the command list when nothing has the focus', asy
 test('the command list outlives the keyboard being put away, and closes at a tap outside it', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Everything else')
+  await change(page, 'Search')
   const search = page.getByRole('combobox', { name: 'Search commands' })
   await search.fill('add a measure before')
   await search.blur()
   await page.getByRole('option', { name: 'Add a measure before' }).tap()
   assert.deepEqual(await stored(page, 'Ode to Joy'), ['rest whole'])
 
-  await change(page, 'Everything else')
+  await change(page, 'Search')
   await page.touchscreen.tap(195, 800)
   assert.equal(await page.getByRole('dialog', { name: 'Commands' }).count(), 0)
   assert.deepEqual(errors, [])

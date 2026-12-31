@@ -91,7 +91,7 @@ function placeByTouch(command: Command): string | undefined {
     return '“More” round a measure you hold'
   }
   const list = listOpener()
-  const place = touch ? list : `“Everything else” in ${list}`
+  const place = touch ? list : `“Search” in ${list}`
   return isAtNote || !mode || mode === 'any'
     ? place
     : `${place}, ${wayToKit(mode)}`

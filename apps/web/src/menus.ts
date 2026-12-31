@@ -5,7 +5,7 @@ import type { Command, Group } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import type { Where } from './lookup.ts'
 
-export type MenuName = 'marks' | 'octaves' | 'measure' | 'more'
+export type MenuName = 'marks' | 'measure' | 'more'
 
 type Menu = {
   title: string
@@ -29,12 +29,6 @@ export const MENUS: Record<MenuName, Menu> = {
       { group: 'words', heading: 'Words' },
       { group: 'octaves', heading: 'Octave lines' },
     ],
-  },
-  // A finger's list of what else it can do has a button for these alone.
-  octaves: {
-    title: 'Octave lines',
-    search: 'Find: higher, lower',
-    groups: [{ group: 'octaves' }],
   },
   measure: {
     title: 'Measure',

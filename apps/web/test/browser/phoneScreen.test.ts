@@ -278,7 +278,7 @@ for (const [width, height] of [
     await press(page, 'Fingering')
     for (const what of [
       ...['Finger', 'Word', 'Chord name', 'Whole measure', 'Piano keys'],
-      ...['Transpose', 'Play in', 'Everything else'],
+      ...['Transpose', 'Play in', 'Search'],
     ]) {
       await change(page, what)
       assert.deepEqual(await wrong(), [], what)
@@ -833,7 +833,7 @@ test('on a phone the piano keys are asked for from the command list, are there w
   await ask()
   await keys.first().waitFor()
   await page.locator('.entry-piano [data-midi="69"]').tap()
-  await change(page, 'Everything else')
+  await change(page, 'Search')
   await ask()
   assert.equal(await keys.count(), 0)
   assert.deepEqual(await stored(page, 'Ode to Joy'), [
@@ -1071,7 +1071,7 @@ test('Help tells a finger the kit, “+”, or the search that has each thing, a
     ['tie', 'Tie', '“+” while changing'],
     ['no finger', 'No finger for this note', '“+”, after “Finger” in “+”'],
     ['first ending', 'First ending', '“+”, after “Whole measure” in “+”'],
-    ['halve', 'Halve, rest after each', '“Everything else” in “+”'],
+    ['halve', 'Halve, rest after each', '“Search” in “+”'],
     ['fermata', 'Fermata', '“Marks” in “+”'],
     ['write notes', 'Piano keys', '“+” while changing'],
   ] as const) {
@@ -1213,7 +1213,7 @@ test('Help, the menus, and the button a notice offers are named and large enough
   await assertUsable(page, 'Help, searched')
   await press(page, 'Close')
   await change(page)
-  for (const menu of ['Measure', 'Marks', 'Octave lines']) {
+  for (const menu of ['Measure', 'Marks']) {
     await change(page, menu)
     await assertUsable(page, menu)
     await press(page, 'Close')
