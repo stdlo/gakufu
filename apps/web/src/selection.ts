@@ -308,6 +308,12 @@ export function setVoice(editor: Editor, voice: number): Editor {
   return select(editor, { part, staff, measure: from.measure, voice, event })
 }
 
+// Goes to a staff of the part, at the beat that is worked on.
+export function goToStaff(editor: Editor, staff: number): Editor {
+  const from = editor.selection?.head.staff ?? editor.cursor.staff
+  return staff === from ? editor : moveStaff(editor, staff - from)
+}
+
 // Selects the whole measure the selection is in, in its voice.
 export function selectMeasure(editor: Editor): Editor {
   const head = here(editor)
@@ -360,7 +366,7 @@ export function goToMeasure(
 // Moves to the staff above or below, to what is on the same beat there.
 // While selecting is held on it goes nowhere, since a selection has one
 // staff to grow along.
-export function moveStaff(editor: Editor, by: 1 | -1): Editor {
+export function moveStaff(editor: Editor, by: number): Editor {
   const head = here(editor)
   if (!head) return editor
   if (holdsSelecting(editor)) return refuse(editor, ONE_STAFF_GROWS)
@@ -373,7 +379,7 @@ export function moveStaff(editor: Editor, by: 1 | -1): Editor {
   )
   const slot = staves[index + by]
   if (!slot) {
-    const where = by === 1 ? 'below' : 'above'
+    const where = by > 0 ? 'below' : 'above'
     return refuse(editor, `There is no staff ${where} this one.`)
   }
   const there = { ...head, ...slot, voice: 0 }

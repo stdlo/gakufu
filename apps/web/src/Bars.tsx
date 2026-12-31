@@ -28,6 +28,7 @@ const WORDED = [
   '.issue-count',
   '.help-opener',
   '.commands',
+  '.piano',
   '.fingering',
   '.options-opener',
   '.read',
@@ -47,6 +48,7 @@ export function TopBar(props: {
   back: Back
   playing: boolean
   sidePanel: boolean
+  piano: boolean
   // Whether the list of issues is shown.
   issues: boolean
   // Whether the command list is open.
@@ -104,6 +106,15 @@ export function TopBar(props: {
           icon="panel"
           text="Fingering"
           pressed={props.sidePanel}
+        />
+      </div>
+      <div className="piano">
+        <Tool
+          id="piano"
+          run={run}
+          icon="piano"
+          text="Piano"
+          pressed={props.piano}
         />
       </div>
       <div className="commands">

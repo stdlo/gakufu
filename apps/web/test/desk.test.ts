@@ -9,6 +9,7 @@ const ALONE: Asked = {
   issues: false,
   fingering: undefined,
   fingeringWidth: 360,
+  piano: false,
 }
 
 // The rows of the grid that a template names, each as its areas.
@@ -29,11 +30,16 @@ test('all that is asked for has a place of its own beside the score, on every sc
     [2560, 1440],
   ] as const
   const yesOrNo = [true, false]
+  const sides = ['left', 'right', 'bottom', undefined] as const
+  const docked = sides.flatMap((side) =>
+    yesOrNo.map((piano) => [side, piano] as const),
+  )
   for (const [width, height] of sizes) {
-    for (const fingering of ['left', 'right', 'bottom', undefined] as const) {
+    for (const [fingering, piano] of docked) {
       for (const pages of yesOrNo) {
         for (const issues of yesOrNo) {
-          const asked = { ...ALONE, width, height, pages, issues, fingering }
+          const windows = { fingering, piano }
+          const asked = { ...ALONE, width, height, pages, issues, ...windows }
           const { template, at, takesTurns } = arrange(asked)
           const rows = rowsOf(template)
           const shown = [
@@ -41,6 +47,7 @@ test('all that is asked for has a place of its own beside the score, on every sc
             ...(pages && !takesTurns ? ['pages'] : []),
             ...(issues ? ['issues'] : []),
             ...(fingering ? ['fingering'] : []),
+            ...(piano ? ['piano'] : []),
           ]
           const about = `${template} for ${JSON.stringify(asked)}`
           assert.deepEqual(
@@ -75,6 +82,21 @@ test('the fingering is docked at the side it was given, as wide as it was made, 
     arrange({ ...ALONE, fingering: 'bottom', issues: true }).template,
     "'score issues' minmax(0, 1fr) 'fingering fingering' fit-content(60%) / minmax(0, 1fr) 360px",
   )
+})
+
+test('the piano is the last thing at the bottom, and with the fingering there each has less of the height', () => {
+  assert.equal(
+    arrange({ ...ALONE, fingering: 'right', piano: true }).template,
+    "'score fingering' minmax(0, 1fr) 'piano piano' fit-content(60%) / minmax(0, 1fr) 360px",
+  )
+  const both = arrange({ ...ALONE, fingering: 'bottom', piano: true })
+  assert.equal(
+    both.template,
+    "'score' minmax(0, 1fr) 'fingering' fit-content(40%) 'piano' fit-content(40%) / minmax(0, 1fr)",
+  )
+  assert.equal(both.most.height, 297)
+  const phone = { ...ALONE, width: 390, height: 844 }
+  assert.deepEqual(arrange({ ...phone, piano: true }).at, { piano: 'bottom' })
 })
 
 test('two that are at the same side share its column, the fingering under the other', () => {

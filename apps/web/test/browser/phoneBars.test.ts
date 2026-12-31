@@ -473,7 +473,6 @@ for (const [instrument, title] of [
   test(`each kit and its “+” have the buttons the table of commands places there, on a ${instrument}`, async () => {
     const { page, errors } = await openApp()
     await openSample(page, title)
-    const kit = page.getByRole('toolbar', { name: 'Changing the score' })
     const plus = page.getByRole('dialog', { name: 'More' })
     // What opens something else is no command, but Play in.
     const own = 'button:not([popovertarget]):not([aria-expanded])'
@@ -509,7 +508,10 @@ for (const [instrument, title] of [
         (await commandsOn(buttons))
           .map((hint) => hint.replace(/ \((?=[^(]*\)$).*$/, ''))
           .toSorted()
-      const inBar = kit.locator(`.cells ${own}`)
+      // While notes are written, the piano's title has the kit's lengths.
+      const inBar = page.locator(
+        `[aria-label='Changing the score'] .cells ${own}, .window .lengths ${own}`,
+      )
       assert.deepEqual(await pressed(inBar), named(inKit), mode)
       await press(page, 'More to put on or do')
       assert.deepEqual(
@@ -573,13 +575,13 @@ function musicTop(page: Page): Promise<number> {
 }
 
 for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
-  test(`while viewing a finger has four controls in one row, and a tap on the page puts them away and brings them back with the music where it was, on a screen ${width} wide`, async () => {
+  test(`while viewing a finger has five controls in one row, and a tap on the page puts them away and brings them back with the music where it was, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
     const bar = page.getByRole('toolbar', { name: 'Score' })
     const controls = page.locator(':is(button, a, input):visible')
-    assert.equal(await controls.count(), 4)
-    assert.equal(await bar.locator('> *').count(), 4)
+    assert.equal(await controls.count(), 5)
+    assert.equal(await bar.locator('> *').count(), 5)
     const boxes = await bar.locator('> *').evaluateAll((all) =>
       all.map((one) => {
         const { width: across, top } = one.getBoundingClientRect()
@@ -614,7 +616,7 @@ test('with issues the bar for a finger has their count at its end', async () => 
   await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
   const bar = page.getByRole('toolbar', { name: 'Score' })
   await bar.getByRole('button', { name: '4 issues' }).waitFor()
-  assert.equal(await bar.locator('> *').count(), 5)
+  assert.equal(await bar.locator('> *').count(), 6)
   await assertUsable(page, 'With issues')
   await press(page, '4 issues')
   await page.getByRole('complementary', { name: 'Issues' }).waitFor()

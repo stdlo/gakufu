@@ -118,7 +118,7 @@ import {
   tie,
   typeChordNote,
   typeLetter,
-  typePitch,
+  typeKeys,
   typeRest,
 } from '../src/entry.ts'
 import { setBase, toggleDot, toggleTriplet } from '../src/lengths.ts'
@@ -421,23 +421,46 @@ test('while stacking, a chord moved by a step or an octave takes the next letter
 })
 
 test('a piano key writes its own pitch, spelled in the key, and stacking adds it where a letter would go', () => {
-  const one = typePitch(toggleNotes(blank()), 66)
-  assert.deepEqual(written(typePitch(one, 82).score, 0), [
+  const one = typeKeys(toggleNotes(blank()), [66])
+  assert.deepEqual(written(typeKeys(one, [82]).score, 0), [
     'F#4:quarter',
     'A#5:quarter',
     'r:half',
   ])
-  const chord = typePitch(typePitch(toggleStacking(one), 57), 62)
+  const chord = typeKeys(typeKeys(toggleStacking(one), [57]), [62])
   assert.deepEqual(written(chord.score, 0), [
     'A3+D4+F#4:quarter',
     'r:quarter',
     'r:half',
   ])
-  const again = typePitch(chord, 62)
+  const again = typeKeys(chord, [62])
   assert.equal(again.score, chord.score)
   assert.equal(again.notice, 'D4 is in the chord already.')
-  const viewing = blank()
-  assert.equal(typePitch(viewing, 60).score, viewing.score)
+  const viewing = setEditing(blank(), false)
+  assert.equal(typeKeys(viewing, [60]).score, viewing.score)
+})
+
+test('piano keys held together write one chord, taken back by one Undo', () => {
+  const before = toggleNotes(blank())
+  const chord = typeKeys(before, [72, 65, 69])
+  assert.deepEqual(written(chord.score, 0), [
+    'F4+A4+C5:quarter',
+    'r:quarter',
+    'r:half',
+  ])
+  assert.equal(chord.cursor.tick, TICKS_PER_QUARTER)
+  assert.equal(undo(chord).score, before.score)
+})
+
+test('a piano key pressed in Normal goes to Notes, writes there, and says so', () => {
+  const editor = typeKeys(blank(), [67])
+  assert.equal(editor.mode.name, 'notes')
+  assert.equal(written(editor.score, 0)[0], 'G4:quarter')
+  assert.equal(
+    editor.notice,
+    'Notes is on: the piano’s keys write. Esc ends it.',
+  )
+  assert.equal(typeKeys(editor, [67]).notice, undefined)
 })
 
 // Notes given as 'G3 C4 E4'.
@@ -1074,9 +1097,9 @@ test('a key that runs nothing in a mode says so, and where it does', () => {
   const told = (mode: ModeName, key: string) =>
     unboundNotice(press(key), at(mode))
   assert.equal(told('normal', 'g'), 'Not in Normal: G is “Note G” in Notes.')
-  assert.equal(told('normal', 'y'), 'Y does nothing in Normal.')
+  assert.equal(told('normal', '&'), '& does nothing in Normal.')
   assert.equal(told('view', 'Backspace'), 'Viewing. E to edit.')
-  assert.equal(told('view', 'y'), 'Y does nothing in View.')
+  assert.equal(told('view', '&'), '& does nothing in View.')
   // A key that types nothing is the browser's own.
   assert.equal(told('normal', 'F5'), undefined)
   assert.equal(told('normal', 'Shift'), undefined)

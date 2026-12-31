@@ -10,6 +10,10 @@
   min-height: 0;
 }
 
+.window[data-name='piano'] {
+  grid-area: piano;
+}
+
 /* Alone in a column it is as high as what is in it. */
 .window:is([data-at='left'], [data-at='right']):not([data-under]) {
   align-self: start;

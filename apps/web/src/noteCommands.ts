@@ -236,6 +236,7 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'lengths',
     button: 'edit',
     id: 'tie',
+    kits: ['notes'],
     touch: 'putOn',
     in: ['normal', 'notes', 'fingers'],
     title: 'Tie',

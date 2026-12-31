@@ -52,26 +52,28 @@ function NoteKit(props: { run: Run; plus: React.ReactNode }) {
   )
 }
 
-// What a finger writes notes with, over and under the piano's keys or, where
-// one row holds all of it, over them. A tap on the page goes back to a note, so
+// What a finger writes notes with, under the piano, which has the lengths, or
+// without it under a guitar's neck. A tap on the page goes back to a note, so
 // only the way on, which a chord is ended with, has a button.
 function WritingKit(props: {
   run: Run
   plus: React.ReactNode
-  piano: React.ReactNode
+  hasPiano: boolean
 }) {
   const { run } = props
   const stacking = useEditor(isStacking)
   return (
     <div className="writing">
-      <div className="cells">
-        <LengthTools run={run} bases={LENGTHS} />
-        <DotTool run={run} />
-        <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
-      </div>
-      {props.piano}
+      {!props.hasPiano && (
+        <div className="cells">
+          <LengthTools run={run} bases={LENGTHS} />
+          <DotTool run={run} />
+          <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
+        </div>
+      )}
       <div className="cells">
         <Tool id="next" run={run} icon="right" />
+        <Tool id="tie" run={run} text="Tie" />
         <Tool id="delete" run={run} icon="erase" />
         <UndoTool run={run} />
         <Tool id="stacking" run={run} text="Chord" pressed={stacking} />
@@ -175,8 +177,8 @@ function MeasureKit(props: { run: Run; plus: React.ReactNode }) {
 export function Kit(props: {
   run: Run
   mode: Exclude<ModeName, 'view'>
-  // The piano's keys, where they are shown.
-  piano: React.ReactNode
+  // Whether the piano is shown, over it or floating.
+  hasPiano: boolean
 }) {
   const { mode, run } = props
   const [isAdding, setAdding] = useState(false)
@@ -203,12 +205,9 @@ export function Kit(props: {
     <div role="toolbar" aria-label="Changing the score">
       {isAdding && <PlusSheet run={run} onClose={() => setAdding(false)} />}
       {mode === 'notes' ? (
-        <WritingKit run={run} plus={plus} piano={props.piano} />
+        <WritingKit run={run} plus={plus} hasPiano={props.hasPiano} />
       ) : (
-        <>
-          {props.piano}
-          {kits[mode]}
-        </>
+        kits[mode]
       )}
     </div>
   )

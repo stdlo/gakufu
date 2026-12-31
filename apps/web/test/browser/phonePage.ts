@@ -396,7 +396,7 @@ export async function noteBars(page: Page): Promise<void> {
     const noted: string[][] = []
     window.barsNoted = noted
     const bars =
-      '.bar, .report, .cells, .list-bar, .status, :is(.bar, .cells) > a'
+      '.window, .bar, .report, .cells, .list-bar, .status, :is(.bar, .cells) > a'
     requestAnimationFrame(function note() {
       requestAnimationFrame(note)
       const open = document.querySelector('.editor')

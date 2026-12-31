@@ -49,7 +49,8 @@ import {
   single,
   type Editor,
 } from './editor.ts'
-import { isStacking } from './modes.ts'
+import { isStacking, toggleNotes } from './modes.ts'
+import type { Told } from './pointer.ts'
 import { soundingAt } from './octaveLineChanges.ts'
 
 const NOT_ONE_PITCH = 'A tie joins two notes of the same pitch.'
@@ -210,13 +211,36 @@ export function pitchName({ step, alter, octave }: Pitch): string {
   return `${step}${sign.repeat(Math.abs(alter))}${octave}`
 }
 
-// Writes the note of a piano's key in Notes mode, spelled in the measure's
-// key signature. It goes where a letter's would, and while stacking into the
-// selected note or chord.
-export function typePitch(editor: Editor, midi: number): Editor {
-  if (editor.mode.name !== 'notes') return editor
+const NOTES_ON: Told = {
+  keys: 'Notes is on: the piano’s keys write. Esc ends it.',
+  touch: 'The piano writes now. “Done” ends it.',
+}
+
+// Writes what a piano's keys played, several held together as one chord,
+// spelled in the measure's key signature. It goes where a letter's note would,
+// and while stacking into the selected note or chord. In another mode of
+// editing it goes to Notes first, and says so.
+export function typeKeys(editor: Editor, midis: number[]): Editor {
+  if (editor.mode.name === 'view' || midis.length === 0) return editor
+  const writing = editor.mode.name === 'notes' ? editor : toggleNotes(editor)
+  if (stackedOn(writing)) return midis.reduce(stackKey, writing)
+  const notes = midis
+    .toSorted((a, b) => a - b)
+    .map((midi) => pitchFromMidi(midi, keyAtCursor(writing)))
+  const written = write(
+    writing,
+    { duration: writing.duration, notes },
+    { lastPitch: notes.at(-1) },
+  )
+  return writing === editor || written.notice
+    ? written
+    : refuse(written, NOTES_ON)
+}
+
+// Puts the note of a piano's key into the note or chord that is stacked on.
+function stackKey(editor: Editor, midi: number): Editor {
   const onto = stackedOn(editor)
-  if (!onto) return writePitch(editor, pitchFromMidi(midi, keyAtCursor(editor)))
+  if (!onto) return editor
   const { key } = measureMetaAt(editor.score, onto.measure)
   const pitch = pitchFromMidi(midi, key)
   const isThere = eventAt(editor.score, onto).notes.some(

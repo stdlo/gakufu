@@ -53,15 +53,17 @@ test('a window let go near an edge docks there, and nowhere else', () => {
   assert.equal(edgeAt(ROOM, { x: 500, y: 10 }), undefined)
 })
 
+const LEAST = { width: 300, height: 140 }
+
 test('an edge or a corner that is drawn along leaves the ones across from it where they are', () => {
   const by = { x: 40, y: 30 }
-  assert.deepEqual(resized(ROOM, BOX, 'se', by), {
+  assert.deepEqual(resized(ROOM, BOX, 'se', by, LEAST), {
     left: 400,
     top: 200,
     width: 400,
     height: 330,
   })
-  assert.deepEqual(resized(ROOM, BOX, 'nw', by), {
+  assert.deepEqual(resized(ROOM, BOX, 'nw', by, LEAST), {
     left: 440,
     top: 230,
     width: 320,
@@ -69,13 +71,13 @@ test('an edge or a corner that is drawn along leaves the ones across from it whe
   })
   // It goes as far as its room does, and is never too small to use.
   const far = { x: -2000, y: -2000 }
-  assert.deepEqual(resized(ROOM, BOX, 'nw', far), {
+  assert.deepEqual(resized(ROOM, BOX, 'nw', far, LEAST), {
     left: 8,
     top: 8,
     width: 752,
     height: 492,
   })
-  assert.equal(resized(ROOM, BOX, 'w', { x: 300, y: 0 }).width, 300)
+  assert.equal(resized(ROOM, BOX, 'w', { x: 300, y: 0 }, LEAST).width, 300)
 })
 
 test('an arrow key moves a window by a step, and one more at an edge docks it there', () => {

@@ -6,18 +6,19 @@ import {
   type Score,
 } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
 import { ChangeBar } from './circle/ChangeBar.tsx'
 import type { Held } from './circle/circles.ts'
 import { CircleButton, CircleTools } from './circle/CircleTools.tsx'
+import { NOTHING } from './clearOfWork.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
-import { arrange, isPhoneSized, type Side } from './desk.ts'
+import { arrange, type Side } from './desk.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { OPTIONS } from './Options.tsx'
 import { useSettings } from './settings.ts'
@@ -39,11 +40,11 @@ import {
   refuse,
   type Editor,
 } from './editor.ts'
-import { EntryPiano } from './EntryPiano.tsx'
 import { Fingering } from './Fingering.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
 import { jumpNotice } from './jumps.ts'
+import { keepingTyped } from './keepingTyped.ts'
 import { Kit } from './Kit.tsx'
 import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
@@ -67,6 +68,7 @@ import {
   usePlaying,
 } from './playback.ts'
 import { changeInSight } from './placeInSight.ts'
+import { PianoWindow } from './piano/PianoWindow.tsx'
 import { PlayIn } from './PlayIn.tsx'
 import { turnPage } from './reading.ts'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
@@ -102,8 +104,11 @@ import { getEditor, update, useEditor } from './store.ts'
 import { isUnkept } from './unkept.ts'
 import { useHasKeyboard, usePointer } from './pointer.ts'
 import { TouchBar } from './TouchBar.tsx'
-import type { Covered } from './windowBox.ts'
-import { opensClear, useDocked, useWindowSize } from './windowPlace.ts'
+import { bothCovered } from './windowBox.ts'
+import { opensClear, useSideWidth } from './usualSizes.ts'
+import { isPhoneSized } from './screenSizes.ts'
+import { useStandsAt } from './windowPlace.ts'
+import { useWindowSize } from './useWindowSize.ts'
 
 // The score and what was last said of its jumps, so the same is said once and
 // not at every playing.
@@ -127,16 +132,6 @@ function sayJumpNotice(): void {
 function keepTyped(): void {
   askBox('save')
   if (openText(getEditor())) update(keepVerseText)
-}
-
-// Changes the open score or moves in it, with a lyric or chord symbol being
-// typed, or the words of an open text, kept first.
-function keepingTyped(change: (editor: Editor) => Editor): void {
-  const typing = document.activeElement
-  if (typing instanceof HTMLElement && typing.matches('.text-entry')) {
-    typing.blur()
-  }
-  update((editor) => change(keepVerseText(editor)))
 }
 
 // Goes to an issue that was pressed, in the score and on the original pages
@@ -179,7 +174,7 @@ function ifKept(make: () => void): void {
   else make()
 }
 
-const ALWAYS_PIANO = 'The piano keys stay while notes are written.'
+const ALWAYS_PIANO = 'The piano stays while notes are written.'
 
 // Whether a key press belongs to the control that has the focus: text
 // in a field, a choice in a menu, or Space and Enter on a button or link.
@@ -237,18 +232,21 @@ export function EditorScreen(props: {
   )
   const [hasIssues, setHasIssues] = useState(false)
   const screen = useWindowSize()
-  // A phone has room for one of the two.
+  // The piano when it is asked for, in any mode. A finger has it besides
+  // whenever notes are written, but where the guitar's neck, which writes them
+  // too, is open.
+  const [hasPiano, setHasPiano] = useState(false)
+  // A phone has room for one of the three.
   const isPhone = isPhoneSized(screen.width, screen.height)
-  function show(one: 'fingering' | 'issues', isShown: boolean) {
-    if (one === 'fingering' || isPhone) {
-      setHasFingering(one === 'fingering' && isShown)
+  function show(one: 'fingering' | 'issues' | 'piano', isShown: boolean) {
+    const change = {
+      fingering: setHasFingering,
+      issues: setHasIssues,
+      piano: setHasPiano,
     }
-    if (one === 'issues' || isPhone) setHasIssues(one === 'issues' && isShown)
+    if (isPhone) for (const close of Object.values(change)) close(false)
+    change[one](isShown)
   }
-  // The piano keys under the score, when they are asked for, in any mode. A
-  // finger has them besides whenever notes are written, but where the
-  // guitar's neck, which writes them too, is open.
-  const [piano, setPiano] = useState(false)
   const settings = useSettings()
   const isByTouch = usePointer() === 'touch'
   const isAtMouse = useAtMouse(mode !== 'view')
@@ -263,7 +261,7 @@ export function EditorScreen(props: {
   const [held, setHeld] = useState<Held>()
   const staysForFinger =
     isByTouch && mode === 'notes' && !(hasFingering && instrument === 'guitar')
-  const showsPiano = piano || staysForFinger
+  const showsPiano = (hasPiano || staysForFinger) && !reading && !isTextOpen
   const issueCount = useEditor((editor) => issuesOf(editor.score).length)
   // The import report is a way in to the list until the list is open.
   const isWayIn = !hasIssues && issueCount > 0
@@ -337,7 +335,7 @@ export function EditorScreen(props: {
     },
     togglePiano: () => {
       if (staysForFinger) update((editor) => refuse(editor, ALWAYS_PIANO))
-      else setPiano((shown) => !shown)
+      else show('piano', !hasPiano)
     },
     hearSelected,
     openLookUp: () => document.getElementById(LOOK_UP)?.showPopover(),
@@ -493,27 +491,38 @@ export function EditorScreen(props: {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
-  const pianoKeys = showsPiano && <EntryPiano />
   const onBar = {
     run,
     back: wayBack(props.list),
     sidePanel: isFingeringOn,
+    piano: showsPiano,
     issues: hasIssues,
   }
 
   // Where each stands. A window that floats has no place in the desk.
-  const { at, sideWidth } = useDocked()
-  const deskWith = (side: Side | 'float') =>
-    arrange({
+  const fingeringAt = useStandsAt('fingering')
+  const fingeringWidth = useSideWidth('fingering')
+  const pianoAt = useStandsAt('piano')
+  const deskWith = (stand: { fingering?: Side; piano?: Side }) => {
+    const { fingering = fingeringAt, piano = pianoAt } = stand
+    return arrange({
       ...screen,
       pages: showsPages,
       issues: showsIssues,
-      fingering: showsFingering && side !== 'float' ? side : undefined,
-      fingeringWidth: sideWidth,
+      fingering:
+        showsFingering && fingering !== 'float' ? fingering : undefined,
+      fingeringWidth,
+      piano: showsPiano && piano === 'bottom',
     })
-  const desk = deskWith(at)
+  }
+  const desk = deskWith({})
   const room = useRef<HTMLDivElement>(null)
-  const [covered, setCovered] = useState<Covered>()
+  const [underFingering, setUnderFingering] = useState(NOTHING)
+  const [underPiano, setUnderPiano] = useState(NOTHING)
+  const covered = useMemo(
+    () => bothCovered(underFingering, underPiano),
+    [underFingering, underPiano],
+  )
 
   return (
     <div
@@ -603,9 +612,21 @@ export function EditorScreen(props: {
             room={room}
             isMovable={!isPhone}
             desk={desk}
-            deskWith={deskWith}
-            onCovers={setCovered}
+            deskWith={(side) => deskWith({ fingering: side })}
+            onCovers={setUnderFingering}
             onClose={() => show('fingering', false)}
+          />
+        )}
+        {showsPiano && (
+          <PianoWindow
+            run={run}
+            hasKit={hasKit && mode === 'notes'}
+            room={room}
+            isMovable={!isPhone}
+            desk={desk}
+            deskWith={(side) => deskWith({ piano: side })}
+            onCovers={setUnderPiano}
+            onClose={shell.togglePiano}
           />
         )}
       </div>
@@ -613,15 +634,11 @@ export function EditorScreen(props: {
         {isTextOpen && <VerseText />}
         {!reading && !isTextOpen && (
           <div className="under-score">
-            {!hasKit && pianoKeys}
             {hasKit &&
               (hasCircle && (mode === 'normal' || mode === 'measures') ? (
-                <>
-                  {pianoKeys}
-                  <ChangeBar run={run} mode={mode} />
-                </>
+                <ChangeBar run={run} mode={mode} piano={showsPiano} />
               ) : (
-                <Kit run={run} mode={mode} piano={pianoKeys} />
+                <Kit run={run} mode={mode} hasPiano={showsPiano} />
               ))}
             {isByTouch && mode === 'view' && <TouchBar {...onBar} />}
           </div>
@@ -665,7 +682,6 @@ export function EditorScreen(props: {
       <ThisScore
         run={run}
         isLinked={props.linked !== undefined}
-        piano={showsPiano}
         issues={hasIssues}
       />
       <PartAsScore

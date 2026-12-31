@@ -11,6 +11,11 @@
   overflow-x: clip;
 }
 
+/* What `desk.ts` gives the score, and the piano where that is docked. */
+.opening .work {
+  grid-template: 'score' minmax(0, 1fr) 'piano' auto / minmax(0, 1fr);
+}
+
 /* The score's place, with what lies over the page there and nowhere else. */
 .stage {
   grid-area: score;

@@ -201,7 +201,9 @@ for (const [width, height] of [
       const read = await places(page)
       assert.deepEqual(moved(start, read), ['sheet full down'])
       await swipeOn(page, '.entry-piano', LEFT)
-      assert.deepEqual(moved(read, await places(page)), ['entry-piano across'])
+      assert.deepEqual(moved(read, await places(page)), [
+        'entry-piano drawing across',
+      ])
       assert.deepEqual(errors, [])
     },
   )
@@ -567,10 +569,8 @@ async function openTwoOctaves(page: Page): Promise<void> {
     })
   await page.locator('.systems svg').first().waitFor()
   await press(page, 'Options', 'Commands')
-  await page
-    .getByRole('combobox', { name: 'Search commands' })
-    .fill('piano keys')
-  await page.getByRole('option', { name: 'Piano keys' }).tap()
+  await page.getByRole('combobox', { name: 'Search commands' }).fill('piano')
+  await page.getByRole('option', { name: 'Piano', exact: true }).tap()
   await page.locator('.entry-piano').waitFor()
 }
 
@@ -639,7 +639,7 @@ test('the piano keys stay put under a finger that presses the one at their edge'
 })
 
 test(
-  'a finger that slides the piano keys writes nothing, and two that overlap write two notes',
+  'a finger that slides the piano keys writes nothing, two held together write a chord, and two that overlap for a moment write two notes',
   chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
   async () => {
     const { page, errors } = await openApp()
@@ -659,13 +659,22 @@ test(
       { ...c, id: 0 },
       { ...e, id: 1 },
     ])
+    await page.waitForTimeout(200)
+    await send('touchEnd', [{ ...c, id: 0 }])
+    await send('touchEnd', [])
+    await send('touchStart', [{ ...c, id: 0 }])
+    await page.waitForTimeout(100)
+    await send('touchStart', [
+      { ...c, id: 0 },
+      { ...e, id: 1 },
+    ])
     await send('touchEnd', [{ ...c, id: 0 }])
     await send('touchEnd', [])
     assert.deepEqual(await stored(page, 'Fingers'), [
       'rest quarter',
+      'C5 E5 quarter',
       'C5 quarter',
       'E5 quarter',
-      'rest quarter',
     ])
     assert.deepEqual(errors, [])
   },
@@ -786,10 +795,8 @@ test('on a phone the piano keys are asked for from the command list, and stay wh
   await openSample(page, 'Ode to Joy')
   const keys = page.locator('.entry-piano button')
   const ask = async () => {
-    await page
-      .getByRole('combobox', { name: 'Search commands' })
-      .fill('piano keys')
-    await page.getByRole('option', { name: 'Piano keys' }).tap()
+    await page.getByRole('combobox', { name: 'Search commands' }).fill('piano')
+    await page.getByRole('option', { name: 'Piano', exact: true }).tap()
   }
   await press(page, 'Options', 'Commands')
   await ask()
@@ -1509,7 +1516,7 @@ for (const [width, height] of UPRIGHT) {
       [/^Ode to Joy/, ['cells', 'tool']],
       [/^Four issues/, ['cells', 'tool']],
       [/^No. 1/, ['cells', 'tool', 'list-bar']],
-      [/^No notes yet/, ['cells', 'cells']],
+      [/^No notes yet/, ['side window', 'cells']],
       [/^Paper Kites/, ['bar top', 'tool', 'bar song-tools']],
       [/^Etude/, []],
     ] as const) {

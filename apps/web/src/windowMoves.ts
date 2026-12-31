@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type KeyboardEvent,
@@ -12,8 +13,6 @@ import { keepFocus } from './keepFocus.ts'
 import {
   edgeAt,
   fitIn,
-  LEAST_HEIGHT,
-  LEAST_WIDTH,
   movedBy,
   resized,
   type Box,
@@ -24,8 +23,11 @@ import {
   dockWindow,
   getPlace,
   keepWindow,
+  LEAST,
+  PLACES,
   putWindow,
   type Place,
+  type WindowName,
 } from './windowPlace.ts'
 import type { At } from './WindowMenu.tsx'
 
@@ -82,6 +84,7 @@ type Resize = { from: Box; to: Box }
 // the keyboard do. A drag to an edge of the screen docks it there, and one off
 // that has it float. Escape takes a drag back.
 export function useWindowMoves(props: {
+  name: WindowName
   box: RefObject<HTMLElement | null>
   room: RefObject<HTMLElement | null>
   // Where it was put while it floats, and where it stands to be clear of what
@@ -95,14 +98,15 @@ export function useWindowMoves(props: {
   at: At
   desk: Desk
 }) {
-  const { box, room, home, clear, wholeHeight, at, desk } = props
+  const { name, box, room, home, clear, wholeHeight, at, desk } = props
+  const least = LEAST[name]
   const drag = useRef<Drag>(undefined)
   const [isMoving, setMoving] = useState(false)
   // The edge it would dock at if it were let go now.
   const [edge, setEdge] = useState<Side>()
   const [resize, setResize] = useState<Resize>()
   const sizing = useRef<{ from: Box; x: number; y: number }>(undefined)
-  const isUnder = desk.under.includes('fingering')
+  const isUnder = desk.under.includes(name)
   // Where it floats. In a hand it is where that has it.
   const held = isMoving ? home : (resize?.to ?? clear)
   const shown = at === 'float' ? held : undefined
@@ -116,10 +120,11 @@ export function useWindowMoves(props: {
   }
 
   function takeBack() {
-    if (drag.current) putWindow(drag.current.before)
+    if (drag.current) putWindow(name, drag.current.before)
     end()
   }
 
+  const onEscape = useEffectEvent(takeBack)
   const isResizing = resize !== undefined
   const isBusy = isMoving || isResizing
   useEffect(() => {
@@ -127,28 +132,34 @@ export function useWindowMoves(props: {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.stopPropagation()
-      takeBack()
+      onEscape()
     }
     window.addEventListener('keydown', onKeyDown, { capture: true })
     return () =>
       window.removeEventListener('keydown', onKeyDown, { capture: true })
   }, [isBusy])
 
+  // An edge, where this window can dock at it.
+  function edgeWhereOffered(near: Side | undefined): Side | undefined {
+    return near && PLACES[name].includes(near) ? near : undefined
+  }
+
   // Has it float under the pointer, held where it was taken hold of.
   function follow({ clientX, clientY }: PointerEvent, from: Drag) {
     const work = box.current?.parentElement?.getBoundingClientRect()
     // The room is where the score then is, once the window has left its dock.
-    flushSync(() => putWindow({ at: 'float' }))
+    flushSync(() => putWindow(name, { at: 'float' }))
     const corner = room.current?.getBoundingClientRect()
     if (!work || !corner) return
     const width = box.current?.offsetWidth ?? 0
-    putWindow({
+    putWindow(name, {
       spot: {
         left: clientX - corner.left - Math.min(from.inX, width / 2),
         top: clientY - corner.top - from.inY,
       },
     })
-    setEdge(edgeAt(work, { x: clientX - work.left, y: clientY - work.top }))
+    const near = { x: clientX - work.left, y: clientY - work.top }
+    setEdge(edgeWhereOffered(edgeAt(work, near)))
   }
 
   const title = {
@@ -165,7 +176,7 @@ export function useWindowMoves(props: {
         y,
         inX: x - frame.left,
         inY: y - frame.top,
-        before: getPlace(),
+        before: getPlace(name),
         hasMoved: false,
       }
     },
@@ -184,10 +195,10 @@ export function useWindowMoves(props: {
       const from = drag.current
       if (from?.hasMoved) {
         if (edge) {
-          putWindow({ spot: from.before.spot })
-          dockWindow(edge)
-        } else if (shown) putWindow({ spot: spotOf(shown) })
-        keepWindow()
+          putWindow(name, { spot: from.before.spot })
+          dockWindow(name, edge)
+        } else if (shown) putWindow(name, { spot: spotOf(shown) })
+        keepWindow(name)
       }
       end()
     },
@@ -197,9 +208,9 @@ export function useWindowMoves(props: {
   // What the menu on the title does: it docks it at an edge, or has it float
   // where it last floated.
   function putAt(to: At) {
-    if (to === 'float') putWindow({ at: to })
-    else dockWindow(to)
-    keepWindow()
+    if (to === 'float') putWindow(name, { at: to })
+    else dockWindow(name, to)
+    keepWindow(name)
   }
 
   // What it is resized from: beside the score the edge next to it, under
@@ -214,7 +225,9 @@ export function useWindowMoves(props: {
   }
 
   function resizedBy(from: Box, by: Edge, x: number, y: number): Box {
-    if (at === 'float') return resized(sizeOf(room.current), from, by, { x, y })
+    if (at === 'float') {
+      return resized(sizeOf(room.current), from, by, { x, y }, least)
+    }
     const { width, height } = desk.most
     const wider = at === 'left' ? x : -x
     return {
@@ -222,10 +235,10 @@ export function useWindowMoves(props: {
       width:
         by === 'n' || !width
           ? from.width
-          : between(LEAST_WIDTH, from.width + wider, width),
+          : between(least.width, from.width + wider, width),
       height:
         by === 'n'
-          ? between(LEAST_HEIGHT, from.height - y, height)
+          ? between(least.height, from.height - y, height)
           : from.height,
     }
   }
@@ -236,26 +249,26 @@ export function useWindowMoves(props: {
     const { width, height } = to
     if (at === 'float') {
       const isSame = height === from.height
-      putWindow({
+      putWindow(name, {
         spot: spotOf(to),
         size: { width, height: isSame ? wholeHeight : height },
       })
     } else {
-      putWindow({
+      putWindow(name, {
         ...(width !== from.width && { sideWidth: width }),
         ...(height !== from.height &&
           (at === 'bottom' ? { footHeight: height } : { underHeight: height })),
       })
     }
-    keepWindow()
+    keepWindow(name)
   }
 
   // Has it fit what is in it again.
   function fit() {
-    if (at === 'float') putWindow({ size: undefined })
-    else if (at === 'bottom') putWindow({ footHeight: undefined })
-    else putWindow({ underHeight: undefined, sideWidth: undefined })
-    keepWindow()
+    if (at === 'float') putWindow(name, { size: undefined })
+    else if (at === 'bottom') putWindow(name, { footHeight: undefined })
+    else putWindow(name, { underHeight: undefined, sideWidth: undefined })
+    keepWindow(name)
   }
 
   function boxNow(): Box | undefined {
@@ -304,8 +317,8 @@ export function useWindowMoves(props: {
       const y = arrow.y * STEP
       if (event.shiftKey) {
         if (at === 'float') {
-          const width = Math.max(LEAST_WIDTH, from.width + x)
-          const height = Math.max(LEAST_HEIGHT, from.height + y)
+          const width = Math.max(least.width, from.width + x)
+          const height = Math.max(least.height, from.height + y)
           const larger = { ...from, width, height }
           giveSize({ from, to: fitIn(sizeOf(room.current), larger) })
           return
@@ -318,16 +331,17 @@ export function useWindowMoves(props: {
       }
       if (shown) {
         const next = movedBy(sizeOf(room.current), shown, { x, y })
-        if (typeof next === 'string') dockWindow(next)
-        else putWindow({ spot: spotOf(next) })
+        if (typeof next === 'string') {
+          if (edgeWhereOffered(next)) dockWindow(name, next)
+        } else putWindow(name, { spot: spotOf(next) })
       } else if (at !== 'float' && event.key === AWAY[at]) {
         // It stays at that edge of its room, and goes on from there.
         const { width, height } = sizeOf(room.current)
         const left = at === 'left' ? 0 : width
         const top = at === 'bottom' ? height : 0
-        putWindow({ at: 'float', spot: { left, top } })
+        putWindow(name, { at: 'float', spot: { left, top } })
       }
-      keepWindow()
+      keepWindow(name)
     },
   }
 

@@ -127,18 +127,14 @@
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 
-  /* The lengths and what goes with them are side by side over the piano. */
-  .writing {
+  /* The lengths and what goes with them are side by side. */
+  .writing:has(> :nth-child(2)) {
     display: grid;
-    grid-template: 'lengths others' auto 'piano piano' auto / 7fr 6fr;
-  }
+    grid-template-columns: 7fr 7fr;
 
-  .writing > .entry-piano {
-    grid-area: piano;
-  }
-
-  .writing > :first-child {
-    padding-right: 0;
+    > :first-child {
+      padding-right: 0;
+    }
   }
 }
 

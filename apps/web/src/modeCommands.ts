@@ -238,11 +238,14 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'notes',
-    button: 'score',
+    button: 'top',
     id: 'piano',
+    touch: 'bar',
     in: 'any',
-    title: 'Piano keys',
-    words: 'keyboard under the score show hide lit sounding',
+    title: 'Piano',
+    words: 'keys keyboard window show hide lit sounding',
+    said: 'piano',
+    key: 'Y',
     act: (shell) => shell.togglePiano(),
   },
   {

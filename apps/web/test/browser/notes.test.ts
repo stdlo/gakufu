@@ -178,7 +178,7 @@ test('the piano keys are shown for a mouse when they are asked for, and a click 
   assert.deepEqual(errors, [])
 })
 
-test('the piano keys are shown in every mode, View too, light what is selected or sounds, and write a note only in Notes', async () => {
+test('the piano keys are shown in every mode, View too, light what is selected or sounds, and write a note once the score is edited', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const piano = page.getByRole('group', { name: 'Piano keys' })
@@ -197,19 +197,21 @@ test('the piano keys are shown in every mode, View too, light what is selected o
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Play' }).waitFor()
 
-  // A key sounds and writes nothing while viewing, and in Normal. In Notes
-  // it writes over the note the cursor is on, the last that was selected.
+  // A key writes nothing while viewing. Once editing it goes to Notes by itself,
+  // and writes over the note the cursor is on, the last that was selected.
   await key('A4').click()
   await page.keyboard.press('e')
   await piano.waitFor()
-  await key('A4').click()
   const melody = (score: Score) =>
     firstVoice(score, 0)?.map(({ notes }) => notes.map((n) => n.step).join())
   assert.deepEqual(melody(await savedScore(page, 'Ode to Joy')), [
     ...['E', 'E', 'F', 'G'],
   ])
-  await page.keyboard.press('n')
   await key('A4').click()
+  await page
+    .locator('.status')
+    .getByText('Notes is on: the piano’s keys write. Esc ends it.')
+    .waitFor()
   assert.deepEqual(melody(await savedScore(page, 'Ode to Joy')), [
     ...['E', 'E', 'F', 'A'],
   ])
@@ -220,11 +222,10 @@ test('the piano keys are shown in every mode, View too, light what is selected o
   assert.deepEqual(errors, [])
 })
 
-test('a piano key sounds and changes nothing in any mode but Notes, whatever is selected, nor in a score from a link', async () => {
+test('a piano key only sounds while viewing, nor changes a score from a link, and from any mode of editing it goes to Notes', async () => {
   const { page, errors } = await openApp(pianoNoted)
   await openSample(page, 'Ode to Joy')
   await switchPiano(page)
-  const mode = page.locator('.status .mode')
   const assertOnlySounds = async (on: Page, where: string) => {
     const before = (await pianoNotes(on)).length
     await on
@@ -240,34 +241,33 @@ test('a piano key sounds and changes nothing in any mode but Notes, whatever is 
     assert.equal(await on.locator('.status .notice').count(), 0, where)
   }
   await assertOnlySounds(page, 'View')
-  for (const [name, keys] of [
-    ['Normal', ['e']],
-    ['Fingers', ['#']],
-    ['Lyrics', ['Escape', 'w']],
-    ['Chords', ['Escape', 'q']],
-    ['Measures', ['Escape', 'm']],
-    ['Select', ['Escape', 'v', 'l']],
+  assert.deepEqual(
+    (await savedScore(page, 'Ode to Joy')).parts,
+    odeToJoy().parts,
+  )
+
+  await page.keyboard.press('e')
+  const mode = page.locator('.status .mode')
+  for (const [name, key] of [
+    ['Fingers', '#'],
+    ['Lyrics', 'w'],
+    ['Chords', 'q'],
+    ['Measures', 'm'],
   ] as const) {
-    for (const key of keys) await page.keyboard.press(key)
+    await page.keyboard.press(key)
     assert.equal(await mode.textContent(), name)
-    await assertOnlySounds(page, name)
+    await page
+      .getByRole('group', { name: 'Piano keys' })
+      .getByRole('button', { name: 'A4', exact: true })
+      .click()
+    assert.equal(await mode.textContent(), 'Notes', name)
+    await page.keyboard.press('Escape')
   }
-  await page.keyboard.press('Escape')
-  const { leftHand } = await firstLine(page)
-  const [low] = leftHand
-  assert.ok(low)
-  await page.mouse.click(low.x, low.y)
-  await page.locator('.overlay .picked').first().waitFor()
-  await assertOnlySounds(page, 'one note of a chord')
 
   // The words as text have the room under the score to themselves.
   await openVersesAsText(page)
   await versesBox(page).waitFor()
   assert.equal(await page.getByRole('group', { name: 'Piano keys' }).count(), 0)
-  assert.deepEqual(
-    (await savedScore(page, 'Ode to Joy')).parts,
-    odeToJoy().parts,
-  )
 
   const linked = await openLink(linkTo(odeToJoy()))
   await linked.page.evaluate(pianoNoted)

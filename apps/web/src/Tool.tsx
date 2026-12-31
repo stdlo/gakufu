@@ -1,4 +1,5 @@
 import type { Command } from './command.ts'
+import type { EditingMode } from './editor.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
 import {
@@ -51,6 +52,9 @@ type ToolLook = {
   disabled?: boolean
   // For the one button of a bar that ends what is being done.
   isMain?: boolean
+  // The mode that its `run` goes to before anything else, so that it does there
+  // what it does in that mode.
+  goesTo?: EditingMode['name']
   // Why the command does nothing now, though the mode offers it. The button is
   // dimmed, and the command says the same when it is pressed.
   idle?: string
@@ -58,8 +62,11 @@ type ToolLook = {
 
 // The same button for a command the table has no name to find it by.
 export function CommandTool(props: ToolLook & { command: Command }) {
-  const { command } = props
-  const offered = useEditor((editor) => isOffered(command, whereOf(editor)))
+  const { command, goesTo } = props
+  const offered = useEditor((editor) => {
+    const where = whereOf(editor)
+    return isOffered(command, goesTo ? { ...where, mode: goesTo } : where)
+  })
   const why = offered ? props.idle : undefined
   return (
     <button

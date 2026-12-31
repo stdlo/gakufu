@@ -1,19 +1,14 @@
-// Where the fingering window stands: docked at an edge, or floating where it
-// was put. It is kept on this device for an upright screen and a wide one
-// apart. A phone has it at the bottom, whatever is kept.
+// Where each window stands: docked at an edge, or floating where it was put. It
+// is kept on this device for an upright screen and a wide one apart. A phone
+// has it at the bottom, whatever is kept.
 
 import { useSyncExternalStore } from 'react'
-import { isPhoneSized, type Side } from './desk.ts'
+import type { Side } from './desk.ts'
 import { isHandheld } from './pointer.ts'
-import {
-  hasDeskFor,
-  isOnDesk,
-  LEAST_HEIGHT,
-  LEAST_WIDTH,
-  SHEET,
-  usualWidth,
-  type Size,
-} from './windowBox.ts'
+import { isPhoneSized, LEAST_HEIGHT, LEAST_WIDTH } from './screenSizes.ts'
+import type { Size } from './windowBox.ts'
+
+export type WindowName = 'fingering' | 'piano'
 
 export type Place = {
   at: Side | 'float'
@@ -31,38 +26,37 @@ export type Place = {
   underHeight: number | undefined
 }
 
-const KEY = 'gakufu.fingering'
 type Screen = 'upright' | 'wide'
-const SIDES = ['left', 'right', 'bottom'] as const
 
-// How large it is until it is resized, in pixels where a rem is 14, as it is in
-// a browser whose letters nobody has made larger: how wide at a side, how wide
-// where it floats, and at the bottom of the screen a quarter of the height,
-// within these.
-const REM = Number.parseFloat(
+// Where each window can stand, in the order that its menu has them. The piano is
+// as wide as it can be, and at a side it would have an octave.
+export const PLACES: Record<WindowName, readonly Place['at'][]> = {
+  fingering: ['left', 'bottom', 'right', 'float'],
+  piano: ['bottom', 'float'],
+}
+
+// Sizes are in pixels where a rem is 14, as it is in a browser whose letters
+// nobody has made larger.
+export const REM = Number.parseFloat(
   getComputedStyle(document.documentElement).fontSize,
 )
-const SIDE_WIDTH = (360 / 14) * REM
-const FLOAT_WIDTH = (520 / 14) * REM
-const FOOT = 1 / 4
-const LEAST_FOOT = (165 / 14) * REM
-const MOST_FOOT = (240 / 14) * REM
+// How high the piano is at the bottom of the screen until it is resized: as low
+// as keys are that a hand still plays with ease.
+export const PIANO_FOOT = (164 / 14) * REM
 
-// How wide it floats in a room until it is resized.
-export function usualFloatWidth(room: Size): number {
-  return usualWidth(room, FLOAT_WIDTH, SIDE_WIDTH)
+// The smallest each window is made by hand. The piano's tools take two rows
+// where it is narrow.
+export const LEAST: Record<WindowName, Size> = {
+  fingering: { width: LEAST_WIDTH, height: LEAST_HEIGHT },
+  piano: { width: LEAST_WIDTH, height: (170 / 14) * REM },
 }
 
-export function usualFootHeight(screenHeight: number): number {
-  const share = Math.round(screenHeight * FOOT)
-  return Math.max(LEAST_FOOT, Math.min(share, MOST_FOOT))
-}
-
-// Nobody has put it anywhere yet. On a tablet, whose page is as wide as the
-// screen, it is at the bottom, where it narrows no music.
-function unmoved(): Place {
+// Nobody has put it anywhere yet. The piano is at the bottom, and so is any
+// window on a tablet, whose page is as wide as the screen: there it narrows no
+// music.
+function unmoved(name: WindowName): Place {
   return {
-    at: isHandheld() ? 'bottom' : 'float',
+    at: name === 'piano' || isHandheld() ? 'bottom' : 'float',
     spot: undefined,
     size: undefined,
     sideWidth: undefined,
@@ -83,36 +77,40 @@ function fieldsOf(stored: unknown): Partial<Record<string, unknown>> {
   return stored && typeof stored === 'object' ? { ...stored } : {}
 }
 
-function placeFrom(stored: unknown): Place {
-  const usual = unmoved()
+function placeFrom(name: WindowName, stored: unknown): Place {
+  const usual = unmoved(name)
+  const least = LEAST[name]
   const stands = fieldsOf(stored)
   const { left, top } = fieldsOf(stands.spot)
   const size = fieldsOf(stands.size)
-  const width = atLeast(LEAST_WIDTH, size.width)
-  const height = atLeast(LEAST_HEIGHT, size.height)
-  const at = SIDES.find((side) => side === stands.at)
+  const width = atLeast(least.width, size.width)
+  const height = atLeast(least.height, size.height)
   return {
-    at: at ?? (stands.at === 'float' ? 'float' : usual.at),
+    at: PLACES[name].find((at) => at === stands.at) ?? usual.at,
     spot: isNumber(left) && isNumber(top) ? { left, top } : undefined,
     size: width && height ? { width, height } : undefined,
-    sideWidth: atLeast(LEAST_WIDTH, stands.sideWidth),
-    footHeight: atLeast(LEAST_HEIGHT, stands.footHeight),
-    underHeight: atLeast(LEAST_HEIGHT, stands.underHeight),
+    sideWidth: atLeast(least.width, stands.sideWidth),
+    footHeight: atLeast(least.height, stands.footHeight),
+    underHeight: atLeast(least.height, stands.underHeight),
   }
 }
 
-function load(): Record<Screen, Place> {
+function keyOf(name: WindowName): string {
+  return `gakufu.${name}`
+}
+
+function load(name: WindowName): Record<Screen, Place> {
   let stored: unknown
   try {
-    stored = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    stored = JSON.parse(localStorage.getItem(keyOf(name)) ?? '{}')
   } catch {
     // Storage that is blocked or holds something else has none.
   }
   const { upright, wide } = fieldsOf(stored)
-  return { upright: placeFrom(upright), wide: placeFrom(wide) }
+  return { upright: placeFrom(name, upright), wide: placeFrom(name, wide) }
 }
 
-let places = load()
+let places = { fingering: load('fingering'), piano: load('piano') }
 const listeners = new Set<() => void>()
 
 function changed(): void {
@@ -123,33 +121,35 @@ function screenNow(): Screen {
   return window.innerHeight >= window.innerWidth ? 'upright' : 'wide'
 }
 
-export function getPlace(): Place {
-  return places[screenNow()]
+export function getPlace(name: WindowName): Place {
+  return places[name][screenNow()]
 }
 
-// Puts the window somewhere, for as long as the page is open.
-export function putWindow(place: Partial<Place>): void {
+// Puts a window somewhere, for as long as the page is open.
+export function putWindow(name: WindowName, place: Partial<Place>): void {
   const screen = screenNow()
-  places = { ...places, [screen]: { ...places[screen], ...place } }
+  const now = { ...places[name][screen], ...place }
+  places = { ...places, [name]: { ...places[name], [screen]: now } }
   changed()
 }
 
-// Docks the window at an edge. The size it was given by hand while it floated
+// Docks a window at an edge. The size it was given by hand while it floated
 // goes with that.
-export function dockWindow(side: Side): void {
-  putWindow({ at: side, size: undefined })
+export function dockWindow(name: WindowName, side: Side): void {
+  putWindow(name, { at: side, size: undefined })
 }
 
 // Keeps where it was put for the next time.
-export function keepWindow(): void {
+export function keepWindow(name: WindowName): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(places))
+    localStorage.setItem(keyOf(name), JSON.stringify(places[name]))
   } catch {
     // A browser that blocks a site's data has it until the page is closed.
   }
 }
 
-function subscribe(listener: () => void): () => void {
+// Calls back as a window is put anywhere, and as the screen's size changes.
+export function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   window.addEventListener('resize', listener)
   return () => {
@@ -158,45 +158,15 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
-export function usePlace(): Place {
-  return useSyncExternalStore(subscribe, getPlace)
+export function usePlace(name: WindowName): Place {
+  return useSyncExternalStore(subscribe, () => getPlace(name))
 }
 
-// Where it stands on this screen, and how wide it is at a side: all the rest
-// of the screen has to know, and the same while it is dragged about.
-export function useDocked(): { at: Place['at']; sideWidth: number } {
-  const at = useSyncExternalStore(subscribe, () =>
+// Where it stands on this screen, the same while it is dragged about.
+export function useStandsAt(name: WindowName): Place['at'] {
+  return useSyncExternalStore(subscribe, () =>
     isPhoneSized(window.innerWidth, window.innerHeight)
       ? 'bottom'
-      : getPlace().at,
+      : getPlace(name).at,
   )
-  const sideWidth = useSyncExternalStore(subscribe, () =>
-    Math.min(
-      getPlace().sideWidth ?? SIDE_WIDTH,
-      Math.floor(window.innerWidth / 2),
-    ),
-  )
-  return { at, sideWidth }
-}
-
-// Whether the window would open with no music under it and none made narrower,
-// with the score's place as wide as the whole window.
-export function opensClear(): boolean {
-  const { innerWidth: width, innerHeight: height } = window
-  if (isHandheld() || isPhoneSized(width, height)) return false
-  const { at, spot, size, sideWidth = SIDE_WIDTH } = getPlace()
-  if (at === 'bottom') return false
-  if (at !== 'float') return width - sideWidth >= SHEET
-  const room = { width, height }
-  const ownWidth = size?.width ?? usualFloatWidth(room)
-  return spot
-    ? isOnDesk(room, { left: spot.left, width: ownWidth }, false)
-    : hasDeskFor(room, ownWidth)
-}
-
-export function useWindowSize(): { width: number; height: number } {
-  return {
-    width: useSyncExternalStore(subscribe, () => window.innerWidth),
-    height: useSyncExternalStore(subscribe, () => window.innerHeight),
-  }
 }

@@ -1,0 +1,64 @@
+import { useEffect, useRef, type RefObject } from 'react'
+import type { Desk, Side } from '../desk.ts'
+import type { Run } from '../Tool.tsx'
+import type { Covered } from '../windowBox.ts'
+import { Window } from '../Window.tsx'
+import { EntryPiano } from './EntryPiano.tsx'
+import { dropAll, liftKept } from './hand.ts'
+import { PianoTools } from './PianoTools.tsx'
+
+// Lets go of what Shift keeps. A key that comes up while the page has not the
+// focus is not heard of.
+function useLetsGo(): void {
+  useEffect(() => {
+    const onKeyUp = ({ key }: KeyboardEvent) => {
+      if (key === 'Shift') liftKept()
+    }
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', dropAll)
+    return () => {
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', dropAll)
+      dropAll()
+    }
+  }, [])
+}
+
+// The piano: its keys, and on its title what they are worked with. It docks at
+// the bottom, where keys lie under what is read, or floats.
+export function PianoWindow(props: {
+  run: Run
+  // Whether a finger has a kit for notes under it.
+  hasKit: boolean
+  room: RefObject<HTMLElement | null>
+  isMovable: boolean
+  desk: Desk
+  deskWith: (side: Side) => Desk
+  onCovers: (covered: Covered) => void
+  onClose: () => void
+}) {
+  const { run, hasKit, ...stands } = props
+  const keys = useRef<HTMLDivElement>(null)
+  useLetsGo()
+
+  function goAnOctave(by: 1 | -1) {
+    const box = keys.current
+    const white = box?.querySelector<HTMLElement>('.white')
+    if (box && white) box.scrollLeft += by * 7 * white.offsetWidth
+  }
+
+  return (
+    <Window
+      {...stands}
+      name="piano"
+      title="Piano"
+      menu="piano-menu"
+      about="piano"
+      shows="piano"
+      tools={<PianoTools run={run} hasKit={hasKit} onOctave={goAnOctave} />}
+      settings={[]}
+    >
+      <EntryPiano box={keys} />
+    </Window>
+  )
+}

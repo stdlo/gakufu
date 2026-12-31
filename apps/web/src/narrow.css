@@ -156,6 +156,13 @@
   }
 }
 
+/* The buttons are narrower here, so that the row still holds every one. */
+@media screen and (max-width: 370px) {
+  .bar.top :is(.tool, .segmented > button) {
+    padding-inline: var(--space-4);
+  }
+}
+
 /* The narrowest windows. */
 @media screen and (max-width: 335px) {
   .bar.top {

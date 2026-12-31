@@ -297,4 +297,11 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Where you put it and how large are kept on this device.',
     'With the keyboard on its title the arrows move it, one more at an edge docks it, and Shift with them resizes it.',
   ],
+  piano: [
+    'While viewing a key sounds, and the keys of what plays are lit. While editing it writes its note at the cursor.',
+    'Keys held together are one chord. With the mouse, hold Shift, press the keys, and let go of Shift.',
+    'Beside the keys: the length of the next note, the dot, a rest, a tie, and back one step.',
+    '“Left” and “Right” choose the hand whose staff is written on. The arrows go an octave down or up.',
+    'It docks at the bottom or floats, as the dots on its title say. A larger one shows more octaves.',
+  ],
 }

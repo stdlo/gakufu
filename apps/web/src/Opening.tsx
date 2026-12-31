@@ -8,6 +8,8 @@ import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, wayBack, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
 import { useHasKeyboard, usePointer } from './pointer.ts'
+import { PIANO_FOOT, useStandsAt, usePlace } from './windowPlace.ts'
+import { isPhoneSized } from './screenSizes.ts'
 import { SongTools, transposedBy } from './song/SongTools.tsx'
 
 const SCORE = 'Opening the score.'
@@ -103,6 +105,8 @@ function OpeningScore(
   const isByTouch = usePointer() === 'touch'
   const hasKeyboard = useHasKeyboard()
   const isEmpty = !hasNotes(score)
+  const isDocked = useStandsAt('piano') === 'bottom'
+  const hasPiano = isByTouch && isEmpty && isDocked
   return (
     <div className="editor opening">
       {!isByTouch && <TitleBar title={title} />}
@@ -118,11 +122,12 @@ function OpeningScore(
         <div className="stage">
           <Sheet {...(!hasKeyboard && { says: SCORE })} />
         </div>
+        {hasPiano && <OpeningPiano />}
       </div>
       <div className="foot">
         {isByTouch && (
           <div className="under-score">
-            {isEmpty ? <WritingRows /> : <TouchRow score={score} />}
+            {isEmpty ? <div className="cells" /> : <TouchRow score={score} />}
           </div>
         )}
         {list && !isEmpty && (
@@ -187,7 +192,7 @@ function TitleBar({ title }: { title: string }) {
 // The row a finger has under a score, which has a cell more, for the way to the
 // issues, where there are any.
 function TouchRow({ score }: { score: Score }) {
-  const cells = issuesOf(score).length > 0 ? 5 : 4
+  const cells = issuesOf(score).length > 0 ? 6 : 5
   return (
     <div
       className="cells"
@@ -198,15 +203,31 @@ function TouchRow({ score }: { score: Score }) {
   )
 }
 
-// What a finger writes notes with: two rows, and the piano's keys.
-function WritingRows() {
+// The piano that a finger writes notes with, docked where it will be.
+function OpeningPiano() {
+  const { footHeight } = usePlace('piano')
+  const isPhone = isPhoneSized(window.innerWidth, window.innerHeight)
   return (
-    <div className="writing">
-      <div className="cells" />
-      <div className="entry-piano">
-        <div />
+    <div
+      className="side window"
+      data-name="piano"
+      data-at="bottom"
+      style={isPhone ? undefined : { height: footHeight ?? PIANO_FOOT }}
+    >
+      <header>
+        <h2>Piano</h2>
+        <div className="lengths">
+          <span className="tool" />
+        </div>
+        <button className="tool window-more" disabled />
+      </header>
+      <div className="window-body">
+        <div>
+          <div className="entry-piano">
+            <div />
+          </div>
+        </div>
       </div>
-      <div className="cells" />
     </div>
   )
 }

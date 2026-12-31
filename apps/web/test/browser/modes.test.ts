@@ -994,8 +994,8 @@ test('while viewing, the selected note has a band over its whole staff, and the 
 test('what was said of a key goes as the next one opens a panel', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  for (const key of ['e', 'y']) await page.keyboard.press(key)
-  const said = page.getByText('Y does nothing in Normal.')
+  for (const key of ['e', '&']) await page.keyboard.press(key)
+  const said = page.getByText('& does nothing in Normal.')
   await said.waitFor()
   await page.keyboard.press('p')
   await page.locator('.window').waitFor()
@@ -1824,7 +1824,7 @@ function topWords(page: Page): Promise<string[]> {
 
 // The words the top bar can do without, the least needed first.
 const LEAST_NEEDED = [
-  ...['issues', 'Help', 'Commands', 'Fingering'],
+  ...['issues', 'Help', 'Commands', 'Piano', 'Fingering'],
   ...['Options', 'Read', 'View', 'Edit'],
 ]
 
@@ -1872,7 +1872,9 @@ test('the top bar is whole at every width with issues or none, and drops only th
         assert.equal(fits, false, where)
       }
       // Every control has its name, seen or not.
-      for (const name of ['Fingering', 'Commands', 'Help', 'Options']) {
+      for (const name of [
+        ...['Fingering', 'Piano', 'Commands', 'Help', 'Options'],
+      ]) {
         await bar.getByRole('button', { name, exact: true }).waitFor()
       }
     }
@@ -1880,7 +1882,7 @@ test('the top bar is whole at every width with issues or none, and drops only th
       counts,
       counts.toSorted((a, b) => a - b),
     )
-    assert.equal(counts.at(-1), hasIssues ? 8 : 7)
+    assert.equal(counts.at(-1), hasIssues ? 9 : 8)
   }
   assert.deepEqual(errors, [])
 })
@@ -1900,7 +1902,7 @@ test('the top bar has its buttons in one place whatever the title, and one that 
     )
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
-  assert.equal(places[0]?.length, 9)
+  assert.equal(places[0]?.length, 10)
   assert.deepEqual(places[0], places[1])
 
   await openSample(page, 'Ode to Joy')
@@ -1957,7 +1959,7 @@ test('on a computer Notes has about thirty buttons in sight, and “More” hold
   await page.keyboard.press('e')
   await page.keyboard.press('n')
   const inSight = await page.locator('.bar :is(button, a):visible').count()
-  assert.ok(inSight <= 31, String(inSight))
+  assert.ok(inSight <= 32, String(inSight))
   await openFrom(page, 'More')
   const more = page.getByRole('dialog', { name: 'More' })
   assert.deepEqual(await more.locator('.actions button').allTextContents(), [

@@ -144,7 +144,7 @@ function LineBreaks({ run }: { run: Run }) {
 
 // What is set for the part the selection is in, and for the whole score. A
 // choice leaves the panel open, so that the next can be made.
-function ScoreSettings(props: { run: Run; isLinked: boolean; piano: boolean }) {
+function ScoreSettings(props: { run: Run; isLinked: boolean }) {
   const { run, isLinked } = props
   const part = useEditor((editor) =>
     partAt(editor.score, partAtSelection(editor)),
@@ -160,7 +160,6 @@ function ScoreSettings(props: { run: Run; isLinked: boolean; piano: boolean }) {
       label,
       isShown: part[key] === true,
     })),
-    { id: 'piano', label: 'Piano keys', isShown: props.piano },
     ...(pages
       ? [{ id: 'originalPages', label: 'Original pages', isShown: pages.shown }]
       : []),
@@ -251,8 +250,6 @@ export function ThisScore(props: {
   run: Run
   // Whether the score is from a link and not in the library.
   isLinked: boolean
-  // Whether the piano keys are shown under it.
-  piano: boolean
   // Whether the list of issues is shown.
   issues: boolean
 }) {
@@ -300,7 +297,7 @@ export function ThisScore(props: {
                 ))}
               </div>
             </div>
-            <ScoreSettings run={run} isLinked={isLinked} piano={props.piano} />
+            <ScoreSettings run={run} isLinked={isLinked} />
           </>
         ),
       }}

@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { isPhoneSized } from './desk.ts'
+import { isPhoneSized } from './screenSizes.ts'
 import type { HelpEntry } from './helpOn.ts'
 
 // What the keyboard starts on in a popover: its first control, and of a

@@ -3,6 +3,7 @@
 // Every number is a CSS pixel, from the room's top left corner.
 
 import type { Side } from './desk.ts'
+import { LEAST_HEIGHT, LEAST_WIDTH } from './screenSizes.ts'
 
 export type Size = { width: number; height: number }
 export type Box = Size & { left: number; top: number }
@@ -15,9 +16,6 @@ const DOCKS_WITHIN = 32
 // of the desk on both sides of it.
 const PAGE = 1100
 export const SHEET = PAGE + 2 * 32
-// The smallest a window is made by hand.
-export const LEAST_WIDTH = 300
-export const LEAST_HEIGHT = 140
 
 const right = ({ left, width }: Box): number => left + width
 const bottom = ({ top, height }: Box): number => top + height
@@ -129,6 +127,14 @@ export function isOnDesk(
 
 export type Covered = { top: number; bottom: number }
 
+// What two windows cover together.
+export function bothCovered(one: Covered, other: Covered): Covered {
+  return {
+    top: Math.max(one.top, other.top),
+    bottom: Math.max(one.bottom, other.bottom),
+  }
+}
+
 // Whether what is worked on can be scrolled out from under a window: it is in
 // a line of music, and all of that line fits over the window or under it.
 export function leavesLine(room: Size, box: Box, line: number): boolean {
@@ -189,12 +195,13 @@ export function nearerEnd(room: Size, box: Box): 'top' | 'foot' {
 export type Edge = 'n' | 'e' | 's' | 'w' | 'ne' | 'se' | 'sw' | 'nw'
 
 // The box with an edge or a corner of it drawn along, up to the edge of its
-// room, and the others where they were.
+// room and down to the least it can be, and the others where they were.
 export function resized(
   room: Size,
   from: Box,
   by: Edge,
   { x, y }: { x: number; y: number },
+  least: Size,
 ): Box {
   const isFromLeft = by.includes('w')
   const isFromTop = by.includes('n')
@@ -205,10 +212,10 @@ export function resized(
   const isWider = by.includes('e') || isFromLeft
   const isHigher = by.includes('s') || isFromTop
   const width = isWider
-    ? between(LEAST_WIDTH, from.width + wider, mostWide)
+    ? between(least.width, from.width + wider, mostWide)
     : from.width
   const height = isHigher
-    ? between(LEAST_HEIGHT, from.height + higher, mostHigh)
+    ? between(least.height, from.height + higher, mostHigh)
     : from.height
   return {
     width,

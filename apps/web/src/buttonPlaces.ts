@@ -9,6 +9,7 @@ import { getSettings } from './settings.ts'
 // Where a button stands, as Help says it.
 const PLACE_WORD: Record<Place, string> = {
   top: 'top bar',
+  piano: 'title of the piano’s window',
   edit: 'editing bar',
   more: '“More” on the editing bar',
   under: 'bar that a click on the music opens',
@@ -28,6 +29,7 @@ const PLACE_BY_TOUCH: Partial<Record<Place | TouchPlace, string>> = {
   score: '“This score” in Options',
   options: 'the foot of Options',
   help: 'Help',
+  piano: 'title of the piano',
 }
 
 // The menus in the list of what else a finger can do.
@@ -39,7 +41,7 @@ const MENU_IN_LIST: Partial<Record<Place | TouchPlace, string>> = {
 }
 
 // What is on the bar at the foot with the circle of choices, too.
-const BESIDE_CIRCLE = ['up', 'down', 'undo', 'view']
+const BESIDE_CIRCLE = ['up', 'down', 'undo', 'piano', 'view']
 
 function hasCircle(): boolean {
   return getSettings().circle === 'on'

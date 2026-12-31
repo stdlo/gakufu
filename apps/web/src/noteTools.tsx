@@ -3,7 +3,7 @@
 
 import { eventAt, type Duration, type DurationBase } from '@gakufu/core'
 import { useEditor } from './store.ts'
-import { Tool, type Run } from './Tool.tsx'
+import { Tool } from './Tool.tsx'
 
 // Each length's note in the music font.
 export const LENGTH_GLYPH: Record<DurationBase, string> = {
@@ -36,25 +36,29 @@ function useShownLength(): Duration {
   })
 }
 
-export function LengthTools(props: { run: Run; bases: DurationBase[] }) {
+type NoteTool = Pick<Parameters<typeof Tool>[0], 'run' | 'goesTo'>
+
+export function LengthTools(props: NoteTool & { bases: DurationBase[] }) {
   const { base: shown } = useShownLength()
   return props.bases.map((base) => (
     <Tool
       key={base}
       id={`length-${base}`}
       run={props.run}
+      goesTo={props.goesTo}
       glyph={LENGTH_GLYPH[base]}
       pressed={shown === base}
     />
   ))
 }
 
-export function DotTool(props: { run: Run }) {
+export function DotTool(props: NoteTool) {
   const { dots } = useShownLength()
   return (
     <Tool
       id="dot"
       run={props.run}
+      goesTo={props.goesTo}
       glyph={DOT}
       glyphKind="small"
       pressed={dots > 0}

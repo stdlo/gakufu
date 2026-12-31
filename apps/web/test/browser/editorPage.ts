@@ -122,11 +122,9 @@ export async function unfoldKeys(page: Page): Promise<void> {
   if (await folded.isVisible()) await folded.click()
 }
 
-// Shows the piano keys under the open score, or puts them away.
+// Shows the piano's window, or puts it away.
 export async function switchPiano(page: Page): Promise<void> {
-  await openFrom(page, 'Options')
-  await page.getByRole('checkbox', { name: 'Piano keys' }).click()
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Piano', exact: true }).click()
 }
 
 // Chooses something in the menu under the dots of the fingering window.

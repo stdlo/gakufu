@@ -21,11 +21,12 @@ export type Shell = {
   // Opens the line a command is typed on.
   openLine: () => void
   toggleSidePanel: () => void
+  // Shows the piano's window, or hides it.
+  togglePiano: () => void
   // Plays the chord that is selected, as it now is.
   hearSelected: () => void
   // Opens the look-up of a chord by its name.
   openLookUp: () => void
-  togglePiano: () => void
   openOptions: () => void
   openPlayIn: () => void
   print: () => void
@@ -74,10 +75,11 @@ export type Kind =
   | 'score'
   | 'app'
 
-// Where a command's button stands: in a bar, or in what a button of a bar
-// opens.
+// Where a command's button stands: in a bar, in what a button of a bar opens,
+// or on the piano's window.
 export type Place =
   | 'top'
+  | 'piano'
   | 'edit'
   | 'more'
   | 'under'

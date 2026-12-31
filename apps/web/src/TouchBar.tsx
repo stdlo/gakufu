@@ -17,13 +17,14 @@ const CHANGE: Record<EditingMode['name'], string> = {
   measures: 'Change the measure',
 }
 
-// What a finger has under the score while viewing: back, Play, the fingers,
-// and Options, and besides, only while it has issues, the way to those. Over
-// them, once something on the page is touched, is what can be done with it.
+// What a finger has under the score while viewing: back, Play, the fingers, the
+// piano, and Options, and besides, only while it has issues, the way to those.
+// Over them, once something on the page is touched, is what can be done with it.
 export function TouchBar(props: {
   run: Run
   back: Back
   sidePanel: boolean
+  piano: boolean
   issues: boolean
 }) {
   const { run } = props
@@ -50,6 +51,7 @@ export function TouchBar(props: {
           label="Fingering"
           pressed={props.sidePanel}
         />
+        <Tool id="piano" run={run} icon="piano" pressed={props.piano} />
         <OptionsOpener isNamed={false} />
         <IssueCount run={run} count={left} pressed={props.issues} />
       </div>

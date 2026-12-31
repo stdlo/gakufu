@@ -86,6 +86,7 @@ export function Fingering(props: {
   const isPassage = !isSounding && groups.length > 1
   return (
     <Window
+      name="fingering"
       title="Fingering"
       menu={FINGERING_MENU}
       about="hands"

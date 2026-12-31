@@ -29,6 +29,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- “Piano”, or `Y`, opens a piano beside “Fingering” on the top bar and on a finger’s bar: a window that docks at the bottom or floats, with the lengths, a rest, Tie, and a step back beside its keys, and the hand they write for.
+- A piano key pressed in any mode of editing goes to Notes and writes, and keys held together, by fingers or with `Shift` and a mouse, are one chord and one step for Undo.
 - `Shift+I` and `Shift+Q` turn the selected chords of a piano to their next and previous inversion, and play them.
 - Going from viewing to editing, back, or from mode to mode no longer moves the page: the editing bar stands dimmed while viewing, a floating Fingering window stays where it is, and a mode begins where you are looking.
 - While viewing, the place in the music is a band over its staff, easy to find from a distance.
@@ -296,7 +298,6 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - On a piano staff the panel shows the keys under the hand with their fingers, and those it goes to next.
 - On a recorder's staff the panel shows the fingering beside the next one, with the holes that change marked.
 - “Part as a new score” takes one hand or voice of a score into a new one for the piano, the recorder, or the guitar, with a recorder given the highest or the lowest note of each chord, and offers the octave or the key that fits. Changing the instrument of a part that can't be changed whole, as a piano's with notes on both staves, opens it in place of a refusal.
-- The piano keys under the score are shown and hidden from “This score” in every mode, and while viewing: they light the selected notes or those that sound, slide to them where the screen is narrower, and write a note only in Notes; elsewhere a key just sounds, with those pressed with it, and not while a take is played in.
 - The fingering panel shows a chord's usual shape first, such as C#m at the fourth fret, and before it the one the score has. Over a capo it shows a chord symbol as the shape it names, and says what it sounds as.
 - A piano part with music on its lower staff alone can be made a recorder's or a guitar's, once it is in a treble clef.
 - `M` selects a whole measure, and a selected passage is shown as guitar tablature and as recorder fingerings in order.
@@ -372,7 +373,6 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A library of many scores opens sooner, and a score's menu opens without a pause: the library lists its scores from a small record kept for each, where it read every score whole.
 - The library is there sooner, most of all on a slow connection: the editor, the notation, and the music fonts are fetched after it, while the page is idle or when a score is first opened. A score opened before they are there shows its title and that it is opening, with the way back to the library.
 - The editing bar has half the buttons it had, about thirty in sight with the top bar while notes are written, and “More” has the rest: the typed line, Transpose, Play in, the triplet, the 32nd and the 64th, hairpins, the pedal, octave lines, and the voices.
-- The piano keys’ switch and Options are in “This score”, and no longer on the top bar.
 - “This score” also has the title, the composer, a recorder's size and fingerings, and what an import was unsure of, with its original pages.
 - Help, on the top bar, in the library, at the foot of “This score” for a finger, and on `F1`: what is done first, what each mode is for, and where each thing is done, with its key, its button, and its typed word, and a search that knows other words for a thing, as bar for measure and louder for a crescendo.
 - A key or button that does nothing where it is pressed has the button that would have worked beside what it says.
@@ -446,7 +446,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - On a short phone, 600 pixels high or less, the piano keys are a finger high, which leaves the score more room while notes are written.
 - Two quick taps select the measure only when both are on one note: on two heads of a chord they pick one head and then the other.
 - While editing, a finger lifted from a note it rested on selects on to it; on the other staff, as with `Shift` and a click, it says that a selection stays on one staff and offers both.
-- On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding. A switch in “This score” shows it for a mouse.
+- On a touch screen a piano keyboard under the score writes notes in Notes mode, where there were letters and octave arrows: each key writes its own pitch, and shows the notes at the cursor or sounding.
 - In Lyrics and Chords, the arrows under the score skip rests, as the space bar does.
 - A phone's keyboard no longer covers the bars at the foot of the editor or the box that is typed in.
 - A score's menu opened at the foot of a phone's screen comes into sight whole.

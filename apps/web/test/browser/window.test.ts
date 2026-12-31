@@ -176,10 +176,10 @@ async function overlapping(page: Page): Promise<string[]> {
       'top bar': '.bar.top',
       'editing bar': '.bar.edit',
       'click bar': '.bar.under',
-      fingering: '.window',
+      fingering: '.window[data-name=fingering]',
       issues: '.issues',
       pages: '.source',
-      piano: '.entry-piano',
+      piano: '.window[data-name=piano]',
       status: '.status',
       popover: '.popover:popover-open',
     }
@@ -257,7 +257,7 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
       await page.keyboard.press('Escape')
       await switchPiano(page)
       await page.locator('.entry-piano').waitFor()
-      await isClear('with the piano keys')
+      await isClear('with the piano')
 
       await switchPiano(page)
       await page

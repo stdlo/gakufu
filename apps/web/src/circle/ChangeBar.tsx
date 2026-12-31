@@ -5,7 +5,11 @@ import { Tool, type Run } from '../Tool.tsx'
 
 // What stays at the foot while notes or measures are changed by the circle: the
 // way back, what is pressed again and again, and the way out.
-export function ChangeBar(props: { run: Run; mode: 'normal' | 'measures' }) {
+export function ChangeBar(props: {
+  run: Run
+  mode: 'normal' | 'measures'
+  piano: boolean
+}) {
   const { run, mode } = props
   return (
     <div role="toolbar" aria-label="Changing the score" className="cells">
@@ -19,6 +23,7 @@ export function ChangeBar(props: { run: Run; mode: 'normal' | 'measures' }) {
         <MenuOpener place="measure">Measure</MenuOpener>
       )}
       <PlayTool run={run} fromHere />
+      <Tool id="piano" run={run} icon="piano" pressed={props.piano} />
       <DoneTool run={run} />
     </div>
   )

@@ -1,16 +1,29 @@
-// Playing a chord of the piano another way.
+// The piano's window: where it stands, and writing with it by a mouse,
+// and a chord in other inversions.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Page } from 'playwright'
 import { savedScore } from './savedScore.ts'
 import {
+  newPianoScore,
   openApp,
   openSample,
   pianoNoted,
   pianoNotes,
   staffMeasures,
+  switchPiano,
 } from './editorPage.ts'
+
+function pianoOf(page: Page) {
+  return page.getByRole('complementary', { name: 'Piano' })
+}
+
+function keyOf(page: Page, name: string) {
+  return page
+    .getByRole('group', { name: 'Piano keys' })
+    .getByRole('button', { name, exact: true })
+}
 
 // The first measure of each staff, as its notes and their lengths.
 async function firstMeasures(page: Page, title: string) {
@@ -19,6 +32,73 @@ async function firstMeasures(page: Page, title: string) {
     first?.map(([notes, base]) => `${notes || 'rest'} ${base}`).join(', '),
   )
 }
+
+test('the piano opens by its button or its key, docks at the bottom under the score, and floats', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await switchPiano(page)
+  const piano = pianoOf(page)
+  const [score, docked] = await Promise.all([
+    page.locator('.sheet').boundingBox(),
+    piano.boundingBox(),
+  ])
+  assert.ok(score && docked)
+  assert.ok(score.y + score.height <= docked.y + 1)
+  assert.equal(docked.width, page.viewportSize()?.width)
+
+  await piano.getByRole('button', { name: 'Dock and settings' }).click()
+  await piano.getByRole('menuitemradio', { name: 'Float' }).click()
+  await page.keyboard.press('Escape')
+  const floating = await piano.boundingBox()
+  assert.ok(floating && floating.width < docked.width)
+  await page.keyboard.press('y')
+  await piano.waitFor({ state: 'detached' })
+  await page.keyboard.press('y')
+  assert.deepEqual(await piano.boundingBox(), floating)
+  assert.deepEqual(errors, [])
+})
+
+test('with a mouse, keys kept down with Shift are one chord, and what is beside the keys writes a length, a rest, a tie, and for the other hand', async () => {
+  const { page, errors } = await openApp()
+  await newPianoScore(page, 'Mouse')
+  await switchPiano(page)
+  const piano = pianoOf(page)
+  const press = (name: string) =>
+    piano.getByRole('button', { name, exact: true }).click()
+  await page.keyboard.down('Shift')
+  for (const name of ['C4', 'E4', 'G4']) await keyOf(page, name).click()
+  await page.keyboard.up('Shift')
+  await press('Rest')
+  await press('Length: half note')
+  await keyOf(page, 'D4').click()
+  assert.deepEqual(await firstMeasures(page, 'Mouse'), [
+    'C4+E4+G4 quarter, rest quarter, D4 half',
+    'rest whole',
+  ])
+
+  await press('Back one step')
+  await press('Length: quarter note')
+  await keyOf(page, 'D4').click()
+  await press('Tie')
+  const [first] = (await savedScore(page, 'Mouse')).parts[0]?.staves ?? []
+  const [, , tied, last] = first?.measures[0]?.voices[0]?.events ?? []
+  assert.deepEqual(tied?.notes, [
+    { step: 'D', alter: 0, octave: 4, tieToNext: true },
+  ])
+  assert.deepEqual(last?.notes, [{ step: 'D', alter: 0, octave: 4 }])
+
+  await piano
+    .getByRole('group', { name: 'Hand' })
+    .getByRole('button', { name: 'Left' })
+    .click()
+  await page.keyboard.press('Home')
+  await keyOf(page, 'C3').click()
+  assert.deepEqual(await firstMeasures(page, 'Mouse'), [
+    'C4+E4+G4 quarter, rest quarter, D4 quarter, D4 quarter',
+    'C3 quarter, rest quarter, rest half',
+  ])
+  assert.deepEqual(errors, [])
+})
 
 test('a chord’s inversions and voicings are heard as they are pointed at, one press writes one in its place, and keys step through them', async () => {
   const { page, errors } = await openApp(pianoNoted)

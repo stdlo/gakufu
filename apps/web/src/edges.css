@@ -91,15 +91,6 @@
     padding-left: max(var(--space-4), var(--inset-left));
   }
 
-  /* The piano's keys, which have no room under them, stand last there. */
-  .foot:has(.writing) {
-    --inset-foot: var(--inset-bottom);
-  }
-
-  .entry-piano {
-    margin: 0 var(--inset-right) 0 var(--inset-left);
-  }
-
   .library {
     padding-right: max(var(--space-16), var(--inset-right));
     padding-left: max(var(--space-16), var(--inset-left));
