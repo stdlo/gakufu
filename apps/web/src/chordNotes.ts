@@ -169,7 +169,7 @@ export function pickNeeds(editor: Editor): string | undefined {
 // in Notes the next letter still goes after the chord.
 function withNextPicked(
   editor: Editor,
-  { count }: { count: number },
+  { head, count }: { head: EventRef; count: number },
   by: 1 | -1,
 ): Editor | undefined {
   const from = pickedNote(editor)?.place
@@ -179,6 +179,7 @@ function withNextPicked(
   return {
     ...editor,
     selection: { ...onHead(editor.selection), picked: next },
+    lastPitch: eventAt(editor.score, head).notes[next],
   }
 }
 

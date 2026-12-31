@@ -13,6 +13,7 @@ import {
   voiceAt,
   type Event,
   type EventRef,
+  type Pitch,
 } from '@gakufu/core'
 import { TEXT_BOXES } from './command.ts'
 import {
@@ -63,7 +64,11 @@ export function move(
         at &&
         (!isPrinted(score, at) || (selection && sameEvent(selection.head, at)))
       if (!isAtCursor) {
-        return { ...editor, selection: single(at) }
+        return {
+          ...editor,
+          selection: single(at),
+          lastPitch: at ? pitchGoneTo(editor, at) : editor.lastPitch,
+        }
       }
       const after = nextEvent(score, at)
       const end = eventStarts(voiceAt(score, at)).at(-1) ?? 0
@@ -91,7 +96,21 @@ export function move(
     selection: grows
       ? { anchor: selection.anchor, head, by: 'person' }
       : single(head),
+    lastPitch: pitchGoneTo(editor, head),
   }
+}
+
+// The pitch that the next typed note is placed near once a place is gone to:
+// its note, of a chord the lowest, which stacking builds up from. A rest leaves
+// the last one, but on another staff, where the middle is nearer.
+function pitchGoneTo(
+  { score, selection, cursor, lastPitch }: Editor,
+  ref: EventRef,
+): Pitch | undefined {
+  const [lowest] = eventAt(score, ref).notes
+  const from = selection?.head ?? cursor
+  const isOnSameStaff = from.part === ref.part && from.staff === ref.staff
+  return lowest ?? (isOnSameStaff ? lastPitch : undefined)
 }
 
 // The writing cursor at an event of its voice, which is selected when it is
@@ -101,6 +120,7 @@ export function atCursor(editor: Editor, ref: EventRef): Editor {
     ...editor,
     cursor: cursorAt(editor.score, ref),
     selection: isPrinted(editor.score, ref) ? single(ref) : undefined,
+    lastPitch: pitchGoneTo(editor, ref),
   }
 }
 
@@ -177,10 +197,7 @@ export function select(
     ...(isOtherStaff && !selection && { notice: oneStaff(editor.mode) }),
     selection: selection ?? single(ref),
     cursor: cursorAt(editor.score, ref),
-    // The next typed note is placed near the one selected, or near the
-    // middle of its staff when a rest is. Of a chord that is its lowest, which
-    // stacking builds up from.
-    lastPitch: eventAt(editor.score, ref).notes[0],
+    lastPitch: pitchGoneTo(editor, ref),
   }
 }
 

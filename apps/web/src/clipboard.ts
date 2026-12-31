@@ -48,6 +48,7 @@ import { NOTE_CHANGING } from './command.ts'
 import { keyInWords } from './keyNames.ts'
 import { countInWords } from './selection.ts'
 import type { Told } from './pointer.ts'
+import { pitchUpTo } from './writingPlace.ts'
 
 // Copied tuplet notes that are not a whole group, with the rests that
 // make them one, since only a whole group can be written where there is
@@ -159,6 +160,7 @@ export function paste(editor: Editor): Editor {
   return commit(editor, lined, {
     cursor,
     selection: justWritten(last, editor.selection?.ahead),
+    lastPitch: last ? pitchUpTo(lined, last) : editor.lastPitch,
   })
 }
 

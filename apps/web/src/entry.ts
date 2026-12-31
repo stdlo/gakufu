@@ -365,10 +365,14 @@ export function insertNotes(
   const tick = starts.findLast((start) => start <= there.tick) ?? 0
   const at = { ...there, tick }
   const isWritingOn = mode.name === 'notes' && samePlace(at, cursor)
-  return write(isWritingOn ? editor : goneTo(editor, at), {
-    duration: editor.duration,
-    notes: notes.map((note) => ({ ...note })),
-  })
+  return write(
+    isWritingOn ? editor : goneTo(editor, at),
+    {
+      duration: editor.duration,
+      notes: notes.map((note) => ({ ...note })),
+    },
+    { lastPitch: notes[0] },
+  )
 }
 
 // Puts a note picked on a guitar's neck into the score. In Notes mode

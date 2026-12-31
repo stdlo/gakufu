@@ -1355,7 +1355,7 @@ test('after A every letter goes in before the next note, whatever mode was gone 
     'G4:quarter',
     'C5:eighth',
     'D5:eighth',
-    'E5:eighth',
+    'E4:eighth',
     'r:eighth',
     'B4:quarter',
   ])
@@ -1383,6 +1383,36 @@ test('Escape from Notes keeps what was written', () => {
   assert.deepEqual(written(editor.score, 0), [
     'G4:quarter',
     'A4:quarter',
+    'r:half',
+  ])
+})
+
+test('the next letter is near the note that was gone to by any key, and near the last one again on a rest', () => {
+  const climbed = ['n', 'c', 'e', 'g', 'c', 'e', 'g']
+  const back = Array.from({ length: 6 }, () => 'h')
+  const start = keyed(piano(2), ...climbed, ...back)
+  assert.equal(written(keyed(start, 'd').score, 0)[0], 'D5:quarter')
+  const left = keyed(piano(2), ...climbed, 'Escape', ...back, 'n', 'd')
+  assert.equal(written(left.score, 0)[0], 'D5:quarter')
+  const onRest = keyed(piano(2), 'n', 'c', 'e', 'g', 'l', 'a')
+  assert.equal(written(onRest.score, 0)[3], 'A5:quarter')
+})
+
+test('Undo, Redo, and Backspace while writing have the next letter near the note before it', () => {
+  const start = keyed(piano(2), 'n', 'c', 'g')
+  assert.equal(written(keyed(start, 'u', 'e').score, 0)[1], 'E5:quarter')
+  const redone = keyed(start, 'u', 'Shift+U', 'e')
+  assert.equal(written(redone.score, 0)[2], 'E4:quarter')
+  const deleted = keyed(start, 'Backspace', 'e')
+  assert.equal(written(deleted.score, 0)[1], 'E5:quarter')
+})
+
+test('the letter after a paste is near what was pasted', () => {
+  const copied = copy(keyed(piano(2), 'n', 'c', 'Escape'))
+  const high = keyed(copied, 'n', 'g', 'c', 'e', 'Ctrl+V', 'd')
+  assert.deepEqual(written(high.score, 1), [
+    'C5:quarter',
+    'D5:quarter',
     'r:half',
   ])
 })

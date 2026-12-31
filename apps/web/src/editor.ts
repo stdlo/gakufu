@@ -79,6 +79,8 @@ type Snapshot = {
   score: Score
   selection: Selection | undefined
   cursor: Cursor
+  // The last pitch gone to or typed, which the next one is placed near.
+  lastPitch: Pitch | undefined
   // Where writing left off on each staff that has been written on.
   leftOff: Cursor[]
 }
@@ -150,8 +152,6 @@ export type Editor = Snapshot & {
   mode: Mode
   // The length the next typed note gets.
   duration: Duration
-  // The last pitch typed, which the next one is placed near.
-  lastPitch: Pitch | undefined
   // The chord last played on a MIDI instrument, and where writing it left
   // the cursor. It takes another note only while it is selected with the
   // cursor still there.
@@ -428,8 +428,9 @@ function hasSameChord(editor: Editor, score: Score, head: EventRef): boolean {
   )
 }
 
-function snapshotOf({ score, selection, cursor, leftOff }: Editor): Snapshot {
-  return { score, selection, cursor, leftOff }
+function snapshotOf(editor: Editor): Snapshot {
+  const { score, selection, cursor, lastPitch, leftOff } = editor
+  return { score, selection, cursor, lastPitch, leftOff }
 }
 
 function isOnStaffOf(cursor: Cursor): (other: Cursor) => boolean {

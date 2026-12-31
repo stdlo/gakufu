@@ -173,7 +173,7 @@ export function isFreeAt(
 
 // The pitch that is placed near where writing goes on after an event: that of the
 // last note up to it.
-function pitchUpTo(score: Score, ref: EventRef): Pitch | undefined {
+export function pitchUpTo(score: Score, ref: EventRef): Pitch | undefined {
   const note = noteUpTo(score, ref)
   return note && eventAt(score, note).notes[0]
 }

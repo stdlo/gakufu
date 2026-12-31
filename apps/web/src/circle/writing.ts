@@ -60,7 +60,7 @@ export function goOnWriting(editor: Editor, writing: Editor): Editor {
         ...(isWhereBegun && { by: 'person' }),
       },
     past: editor.past.map((step) =>
-      step.score === score ? { ...step, selection, cursor } : step,
+      step.score === score ? { ...step, selection, cursor, lastPitch } : step,
     ),
   }
 }
