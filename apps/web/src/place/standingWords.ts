@@ -22,7 +22,7 @@ const STANDING_WORDS: Record<Standing, string> = {
   full: 'Not synced. Your room is full: delete some scores.',
   tooLarge: 'Not synced. A score is too large: split it in two.',
   clock: 'Not synced. Set this device’s clock.',
-  noNewKeys: 'The server doesn’t know you. Start again with a new code.',
+  noNewKeys: 'The server doesn’t know you. Start again with a new invite code.',
   blocked: 'The server has blocked you. Ask who runs it.',
   noFiles: 'The server has no room for files.',
   roomFull: 'Your room is full. Delete a book you don’t need.',
@@ -32,7 +32,8 @@ const STANDING_WORDS: Record<Standing, string> = {
   wrongInvite: 'No such code. Check each letter.',
   usedInvite: 'This code was used. Used it yourself? Type the words.',
   tooManyTries: 'Too many codes were tried. Wait a minute.',
-  noHandover: 'That code is wrong, used, or too old. Show a new one.',
+  noHandover:
+    'That code is wrong, used, or too old. Get a new one on your synced device.',
   refused: 'The server refused. Ask who runs it.',
   wrong: 'The server gave a wrong answer. Ask who runs it.',
   newer: 'Not synced. Reload for a newer Gakufu.',

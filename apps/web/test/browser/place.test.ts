@@ -116,10 +116,14 @@ async function startKeeping(page: Page, server = place): Promise<string> {
   return words.join(' ')
 }
 
-async function getBack(page: Page, words: string): Promise<void> {
+async function getBack(
+  page: Page,
+  words: string,
+  server = place,
+): Promise<void> {
   await openPanel(page)
   await page.getByRole('button', { name: 'Type the words' }).click()
-  await nameServer(page)
+  await nameServer(page, server.address)
   await page.getByLabel('The 24 words').fill(words)
   await page.getByRole('button', { name: 'Start syncing' }).click()
   await inPanel(page, 'Synced.').waitFor()
@@ -2695,7 +2699,10 @@ test('a new device is added by scanning the code a synced one shows, and then ha
   )
   await inPanel(phone, 'Synced.').waitFor()
   assert.deepEqual(await cameraOf(phone), { asked: 1, isOn: false })
-  await inPanel(desk, 'A device was added.').waitFor()
+  await inPanel(
+    desk,
+    'The code was used. Nothing on the new device? Show another.',
+  ).waitFor()
 
   await phone.getByRole('button', { name: 'Show the words' }).click()
   assert.equal(await wordsShown(phone), words)
@@ -2752,12 +2759,80 @@ test('where the camera is refused the code is typed instead, and one that was us
   }
   await other
     .getByRole('alert')
-    .getByText('That code is wrong, used, or too old. Show a new one.')
+    .getByText(
+      'That code is wrong, used, or too old. Get a new one on your synced device.',
+    )
     .waitFor()
   assert.equal(
     await other.evaluate(() => localStorage.getItem('gakufu.place')),
     null,
   )
+})
+
+// Types the letters of a code on a device whose camera there is none of.
+async function typeCode(page: Page, letters: string): Promise<void> {
+  await openScanner(page)
+  await nameServer(page)
+  await page.getByLabel('Or type the code').fill(letters)
+  await page.getByRole('button', { name: 'Start syncing' }).click()
+}
+
+test('a device with scores of its own says where they will be before a code is used, and nothing is taken or sent until then', async () => {
+  const [desk, phone] = [await device(), await device()]
+  const words = await startKeeping(desk)
+  await makeScore(phone, 'Mine')
+  await toLibrary(phone)
+  const letters = await showCode(desk)
+  const made = requestsOf(phone.context())
+  await typeCode(phone, letters)
+  await inPanel(phone, 'Go on only if that device is yours.').waitFor()
+  await inPanel(phone, new URL(place.address).host).waitFor()
+  const asked = () => made.filter(({ origin }) => origin === place.address)
+  assert.deepEqual(
+    asked().map(({ path }) => path),
+    ['/v1/place'],
+  )
+  await phone.getByRole('button', { name: 'Back' }).click()
+  await phone.getByLabel('Or type the code').waitFor()
+  assert.equal(asked().length, 1)
+
+  await closePanel(phone)
+  await typeCode(phone, letters)
+  await inPanel(phone, 'Go on only if that device is yours.').waitFor()
+  await phone.getByRole('button', { name: 'Start syncing' }).click()
+  await inPanel(phone, 'Synced.').waitFor()
+  await until(async () => {
+    const { changes } = await placeOf(
+      place.address,
+      await personOf(words),
+    ).changes(0)
+    return changes.length === 1
+  })
+})
+
+test('a code is good for nothing once it is no longer shown, and says which server it is for where it is typed', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  for (const leave of ['Back', 'Close']) {
+    const letters = await showCode(desk)
+    await inPanel(desk, 'First put this under “Another server”:').waitFor()
+    await inPanel(desk, place.address).waitFor()
+    const takenBack = desk.waitForResponse(
+      (answer) => answer.request().method() === 'DELETE' && answer.ok(),
+    )
+    await desk
+      .locator('#place')
+      .getByRole('button', { name: leave, exact: true })
+      .click()
+    await takenBack
+    if (leave === 'Back') await closePanel(desk)
+    const other = await device()
+    await typeCode(other, letters)
+    await other
+      .getByRole('alert')
+      .getByText('That code is wrong, used, or too old.')
+      .waitFor()
+  }
 })
 
 test('a code that nobody used in five minutes is no longer shown, and another is made', async () => {

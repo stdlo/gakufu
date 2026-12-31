@@ -15,11 +15,20 @@ function noHandover(): Refusal {
   })
 }
 
+// How long it is still known that one was taken after its time is up, in
+// seconds: whoever left it asks every few, and may ask for the last time then.
+const TAKEN_KNOWN_FOR = 60
+
 // The handovers of one place, by its clock, `now`, in seconds.
 export function handoversIn(database: Database, now: () => number) {
   // What nobody took in time is not kept, whoever left it.
   async function dropOld(): Promise<void> {
-    await database.run('DELETE FROM handovers WHERE until <= ?', now())
+    await database.run(
+      `DELETE FROM handovers
+       WHERE until <= ? AND (sealed IS NOT NULL OR until <= ?)`,
+      now(),
+      now() - TAKEN_KNOWN_FOR,
+    )
   }
 
   // Leaves a key's sealed secret under a name for a new device to take, in
@@ -62,6 +71,16 @@ export function handoversIn(database: Database, now: () => number) {
     return bytes(bytesOf(left.sealed))
   }
 
+  // Takes back what a key left under a name and nobody took.
+  async function takeBack(key: string, name: string): Promise<void> {
+    await database.run(
+      `DELETE FROM handovers
+       WHERE owner = ? AND name = ? AND sealed IS NOT NULL`,
+      key,
+      name,
+    )
+  }
+
   async function standing(key: string, name: string): Promise<Response> {
     const [left] = await database.all(
       `SELECT sealed IS NULL AS taken FROM handovers
@@ -74,5 +93,5 @@ export function handoversIn(database: Database, now: () => number) {
     return json(stands)
   }
 
-  return { dropOld, leave, take, standing }
+  return { dropOld, leave, take, takeBack, standing }
 }

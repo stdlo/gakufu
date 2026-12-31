@@ -343,6 +343,8 @@ export function placeOf(
   leaveHandover(name: string, sealed: Uint8Array<ArrayBuffer>): Promise<void>
   // Whether a device has taken it.
   isHandoverTaken(name: string): Promise<boolean>
+  // Takes back what was left, so that no device can take it any longer.
+  takeBackHandover(name: string): Promise<void>
 } {
   const signed = signerFor(address, identity, stopped)
   const scoreAt = (id: string) => `/v1/library/${encodeURIComponent(id)}`
@@ -395,6 +397,12 @@ export function placeOf(
           const stands = await response.json().catch(() => undefined)
           return standingOf(stands).taken
         }),
+      ),
+
+    takeBackHandover: (name) =>
+      signed(
+        { method: 'DELETE', path: handoverAt(name) },
+        unlessRefused(async () => undefined),
       ),
 
     write: (id, body, replaces, isDeleted, files) =>

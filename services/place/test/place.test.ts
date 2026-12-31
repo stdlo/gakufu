@@ -419,6 +419,23 @@ for (const [runtime, start, addressHeader] of [
       await assert.rejects(other.isHandoverTaken('once'), isNone)
     })
 
+    test('gives out nothing that the device that left it took back, and forgets by that of none that was taken', async () => {
+      const hers = placeOf(place.address, await someone())
+      const other = placeOf(place.address, await someone())
+      await hers.leaveHandover('taken back', bytes(1))
+      await other.takeBackHandover('taken back')
+      assert.equal(await hers.isHandoverTaken('taken back'), false)
+      await hers.takeBackHandover('taken back')
+      await assert.rejects(
+        takeHandover(place.address, 'taken back'),
+        refusedFor('noHandover'),
+      )
+      await hers.leaveHandover('taken', bytes(1))
+      await takeHandover(place.address, 'taken')
+      await hers.takeBackHandover('taken')
+      assert.equal(await hers.isHandoverTaken('taken'), true)
+    })
+
     test('of two devices that ask at once for what was left, one is given it', async () => {
       const hers = placeOf(place.address, await someone())
       await hers.leaveHandover('raced for', bytes(1))
@@ -564,6 +581,9 @@ test('what is left for another device can be taken for five minutes, and is not 
     held().map((row) => ({ ...row })),
     [{ name: 'in time', sealed: null }],
   )
+  // Whoever left it asks a moment later, and is told so for a minute more.
+  t.mock.timers.tick(30_000)
+  assert.equal(await hers.isHandoverTaken('in time'), true)
 
   await hers.leaveHandover('too late', bytes(1))
   t.mock.timers.tick(300_000)

@@ -307,6 +307,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A list from before that looks like a book's, by the names and numbers of its scores, is shown as a book too, and deleting it leaves its scores in the library.
 - On a phone the top of the library is one line, with the search behind a button, and `/` goes to the search on any screen. A search finds the pieces of a book by the book’s name and their own, whatever accents are typed.
 - What the server refuses is asked again after a minute, then after twice as long each time, up to an hour, and sooner only once you change it.
+- A code of “Add a device” is good for nothing once it is no longer shown, and a device with scores of its own says where they will be before it uses one.
 - “Syncing” says when your scores use most of the room there is for scores alone.
 - Books kept as pages are synced, sealed as scores are: another device shows them at once and fetches the pages when they are opened, the one in sight first, and has them from then on with no network.
 - What is written on a page is synced line by line: lines that two devices wrote on one page while apart are on both, and an erased line stays erased.

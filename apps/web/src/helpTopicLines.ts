@@ -26,7 +26,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'On the new one: Options, “Turn on syncing”, “Scan a code”. With no camera, type the code there.',
     'A code adds one device, within five minutes. Show it to nobody: whoever uses it has your scores.',
     'Or choose “Type the words” on the new one. “Show the words”, on a synced one, has them again.',
-    'If a device was added that isn’t yours: stop syncing, start with a new code, and tell who runs the server.',
+    'If a device was added that isn’t yours: stop syncing, start with a new invite code, and tell who runs the server.',
     'A score is sealed here before it is sent, so the server can’t read it.',
     'A ✓ marks a score that is synced. A sample is synced once you change it.',
     'A score changed on two devices while apart is kept as two. Delete the one you don’t want.',
@@ -36,7 +36,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Remove from this device” makes room here alone. “Delete” takes a score from every device.',
     'Options, “Syncing”, says how much room you use on the server, and how much there is for you.',
     'Whoever runs the server has “People” there: who uses how much, and “Invite someone”.',
-    '“Stop syncing” keeps the scores here and on the server. Lost your words? Stop, then start with a new code.',
+    '“Stop syncing” keeps the scores here and on the server. Lost your words? Stop, then start with a new invite code.',
   ],
   files: [
     'A Gakufu file, MusicXML from another program, a MuseScore file, or a MIDI file.',

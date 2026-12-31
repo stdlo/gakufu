@@ -519,7 +519,8 @@ export function createPlace(
     const key = await signer(request, url, body)
     if (request.method === 'GET') return handovers.standing(key, name)
     if (!(await isKnown(key))) throw notKnown()
-    await handovers.leave(key, name, body)
+    if (request.method === 'DELETE') await handovers.takeBack(key, name)
+    else await handovers.leave(key, name, body)
     return bytes(new Uint8Array())
   }
 
@@ -570,7 +571,7 @@ export function createPlace(
     if (
       kind === 'handover' &&
       name &&
-      (method === 'PUT' || method === 'GET' || method === 'POST')
+      ['PUT', 'GET', 'POST', 'DELETE'].includes(method)
     ) {
       return handover(request, url, name, body)
     }

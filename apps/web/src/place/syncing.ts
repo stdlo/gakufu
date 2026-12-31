@@ -489,6 +489,13 @@ export async function startSyncing(): Promise<void> {
   await syncNow()
 }
 
+// Whether this device has something of its owner's that syncing would send: more
+// than the samples as they were given.
+export async function hasOwnScores(): Promise<boolean> {
+  const locals = await listLocals()
+  return locals.some(({ isChanged, isDeleted }) => isChanged && !isDeleted)
+}
+
 // Whether a place knows the person the secret is.
 export async function isKnownAt(
   address: string,

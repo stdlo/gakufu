@@ -1,6 +1,7 @@
 // Hands this browser's secret over to a new device: leaves it at the place,
 // sealed for a code, and waits until the device that was shown the code has
-// taken it, or its time is up.
+// taken it, or its time is up. A code that is no longer shown is good no longer:
+// what was left for it is taken back.
 
 import {
   HANDOVER_LASTS,
@@ -32,6 +33,13 @@ export async function handOver(
   // Counted from before the place counts, so that no code is shown as good
   // that is not.
   const until = Date.now() + HANDOVER_LASTS * 1000
+  // Asked without the signal, which has ended what else is asked. A place that
+  // is not reached drops what was left when its time is up.
+  const takeBack = () =>
+    void placeOf(kept.address, kept)
+      .takeBackHandover(name)
+      .catch(() => undefined)
+  signal.addEventListener('abort', takeBack)
   await place.leaveHandover(name, sealed)
   const drawn = encodeQR(handoverText(kept.address, code), 'svg', { border: 4 })
   show({
@@ -40,8 +48,12 @@ export async function handOver(
   })
   while (Date.now() < until) {
     await new Promise((resolve) => setTimeout(resolve, ASK_EVERY))
+    signal.throwIfAborted()
     try {
-      if (await place.isHandoverTaken(name)) return 'taken'
+      if (await place.isHandoverTaken(name)) {
+        signal.removeEventListener('abort', takeBack)
+        return 'taken'
+      }
     } catch (error) {
       signal.throwIfAborted()
       // Another code has taken the place of this one. What else goes wrong
@@ -49,5 +61,6 @@ export async function handOver(
       if (error instanceof PlaceError && error.reason === 'noHandover') break
     }
   }
+  signal.removeEventListener('abort', takeBack)
   return 'over'
 }

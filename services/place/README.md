@@ -19,7 +19,8 @@ What has run: the Worker on Cloudflare, but for its files and its admin, and all
 | `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes, but for what is written on a page, of which nothing earlier is kept. |
 | `PUT /v1/handover/<name>` | yes | Leaves the key's sealed secret, of 128 bytes at most, for a new device to take under that name within five minutes, in the place of what the key left before. |
 | `POST /v1/handover/<name>` | no | Gives out what was left under that name, once. `404` for none: it never was, was taken, or its time is up. |
-| `GET /v1/handover/<name>` | yes | Whether a device has taken what the key left under that name. |
+| `GET /v1/handover/<name>` | yes | Whether a device has taken what the key left under that name, until a minute after its time is up. |
+| `DELETE /v1/handover/<name>` | yes | Takes back what the key left under that name, where no device has taken it. |
 | `PUT /v1/library/<id>` | yes | Stores a sealed score: `If-None-Match: *` for a new one, `If-Match: "<rev>"` in the place of that revision. `412` when the score is at another. |
 | `DELETE /v1/library/<id>` | yes | The same, for the sealed word that the score was deleted, of 128 bytes at most. What it held before is then dropped. |
 | `PUT /v1/library/<id>?files=<id>,<id>` | yes | The same as without `files`, for a score that names those files, 400 at most. `409` where one of them is not there whole. Without `files` the score goes on naming the files it did. |

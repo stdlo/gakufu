@@ -18,7 +18,7 @@ import { usePlace } from '../place.ts'
 import { Chosen } from './Chosen.tsx'
 import { PLAIN, typedIn, useWork, WordList, WordsField } from './panelParts.tsx'
 import { ScanCode } from './ScanCode.tsx'
-import { isKnownAt, joinPlace } from './syncing.ts'
+import { hasOwnScores, isKnownAt, joinPlace } from './syncing.ts'
 
 // The place that is asked unless a person names another.
 const OWN_PLACE = 'https://place.gakufu.workers.dev'
@@ -29,6 +29,8 @@ const OWN_PLACE = 'https://place.gakufu.workers.dev'
 type Step =
   | { at: 'code' }
   | { at: 'scan' }
+  // A code of another device was read, and this one has scores of its own.
+  | { at: 'asking'; address: string; code: string }
   | { at: 'words' }
   | {
       at: 'saving'
@@ -146,6 +148,38 @@ function Choosing() {
     </details>
   )
 
+  async function joinBy(code: string, address: string) {
+    await joinPlace(address, await secretLeft(address, code))
+  }
+
+  // The picture of somebody else's code would send them all that is here, so
+  // that is said before anything is taken or sent.
+  if (step.at === 'asking') {
+    const { address, code } = step
+    return (
+      <>
+        <p>
+          Your scores here will be on the other device too, and its scores here.
+          Go on only if that device is yours.
+        </p>
+        {address !== OWN_PLACE && (
+          <p>
+            They go to <span className="typed">{new URL(address).host}</span>.
+          </p>
+        )}
+        <button
+          className="primary"
+          disabled={isBusy}
+          onClick={() => void run(() => joinBy(code, address))}
+        >
+          Start syncing
+        </button>
+        {refusal}
+        <button onClick={() => goTo({ at: 'scan' })}>Back</button>
+      </>
+    )
+  }
+
   if (step.at === 'scan') {
     return (
       <>
@@ -156,7 +190,9 @@ function Choosing() {
             void run(async () => {
               const asked = handoverOf(code)
               const at = await placeAt(address)
-              await joinPlace(at, await secretLeft(at, asked))
+              if (await hasOwnScores()) {
+                setStep({ at: 'asking', address: at, code: asked })
+              } else await joinBy(asked, at)
             })
           }
         />

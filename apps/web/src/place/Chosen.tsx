@@ -56,7 +56,7 @@ function WordsCheck(props: { kept: Kept }) {
     >
       <p>
         {kept.hasPasskey
-          ? 'Passkeys are gone. Only your words bring your scores back.'
+          ? 'Passkeys are gone. Type your words once.'
           : 'This device doesn’t have your words yet. Type them once.'}
       </p>
       <WordsField label="Your 24 words" />
@@ -64,7 +64,7 @@ function WordsCheck(props: { kept: Kept }) {
         Check them
       </button>
       {refusal}
-      <p>Lost them? Stop syncing, then start again with a new code.</p>
+      <p>Lost them? Stop syncing, then start again with a new invite code.</p>
     </form>
   )
 }
@@ -86,10 +86,12 @@ function ShownWords(props: { secret: Uint8Array<ArrayBuffer> }) {
 // What a person who is in has chosen to do.
 type Doing = 'adding' | 'words'
 
-function Doing(props: { kept: Kept; doing: Doing }) {
-  const { kept, doing } = props
+function Doing(props: { kept: Kept; doing: Doing; isOwnServer: boolean }) {
+  const { kept, doing, isOwnServer } = props
   if (!kept.secret) return <WordsCheck kept={kept} />
-  if (doing === 'adding') return <AddDevice />
+  if (doing === 'adding') {
+    return <AddDevice {...(!isOwnServer && { server: kept.address })} />
+  }
   return <ShownWords secret={kept.secret} />
 }
 
@@ -103,7 +105,7 @@ export function Chosen(props: { address: string; isOwnServer: boolean }) {
   if (doing && kept) {
     return (
       <>
-        <Doing kept={kept} doing={doing} />
+        <Doing kept={kept} doing={doing} isOwnServer={props.isOwnServer} />
         <button onClick={() => setDoing(undefined)}>Back</button>
       </>
     )
