@@ -56,7 +56,7 @@ for (const [runtime, start] of [
 
     test('sees who is in, by the name on the code that let them in, with what each uses and nothing of what it is', async () => {
       const began = Math.floor(Date.now() / 1000)
-      const code = inviteOf(await admin().makeInvite('Sam Ó 5'))
+      const code = inviteOf((await admin().makeInvite('Sam Ó 5')).code)
       const sam = await identityOf(newSecret())
       const his = placeOf(place.address, sam)
       await his.makeKnown(code)
@@ -94,8 +94,8 @@ for (const [runtime, start] of [
     })
 
     test('makes codes that each let one person in, lists those nobody has used, and takes them back', async () => {
-      const kept = inviteOf(await admin().makeInvite('Ana'))
-      const cancelled = inviteOf(await admin().makeInvite(''))
+      const kept = inviteOf((await admin().makeInvite('Ana')).code)
+      const cancelled = inviteOf((await admin().makeInvite('')).code)
       const waiting = async () => (await admin().people()).invites
       const hashes = await Promise.all([kept, cancelled].map(inviteHash))
       const both = (await waiting()).filter(({ hash }) => hashes.includes(hash))
@@ -167,7 +167,7 @@ for (const [runtime, start] of [
     })
 
     test('names a person who is in, over the name their code carried, and the place is told only what is sealed', async () => {
-      const code = inviteOf(await admin().makeInvite('Ana'))
+      const code = inviteOf((await admin().makeInvite('Ana')).code)
       const identity = await identityOf(newSecret())
       await placeOf(place.address, identity).makeKnown(code)
       const name = async () => (await listed(identity))?.name
@@ -230,7 +230,7 @@ for (const [runtime, start] of [
 
     test('nobody else is given the list or changes anything: a person who is in, one who is not, and one who does not sign', async () => {
       const victim = await someone()
-      const waiting = inviteOf(await admin().makeInvite('Waiting'))
+      const waiting = inviteOf((await admin().makeInvite('Waiting')).code)
       const waitingHash = await inviteHash(waiting)
       const newHash = 'a'.repeat(64)
       const asks = [
@@ -319,7 +319,9 @@ test('the names on codes are not on the server, and another admin is not told th
   const file = join(folder, 'place.sqlite')
   const place = await startOnNode({}, file)
   t.after(() => place.stop())
-  const code = await adminOf(place.address, place.admin).makeInvite('Marmalade')
+  const code = (
+    await adminOf(place.address, place.admin).makeInvite('Marmalade')
+  ).code
   const other = await identityOf(newSecret())
   await placeOf(place.address, other).makeKnown(inviteOf(code))
   await markAdmin([other.key], { PLACE_DB: file })

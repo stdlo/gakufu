@@ -170,8 +170,11 @@ function NewCode(props: { code: string }) {
   )
 }
 
-function Inviting(props: { isBusy: boolean; act: Act }) {
-  const [code, setCode] = useState<string>()
+// Makes codes. One is shown for as long as it lets somebody in: it goes once it
+// was cancelled, or used.
+function Inviting(props: { invites: Invited[]; isBusy: boolean; act: Act }) {
+  const [made, setMade] = useState<{ code: string; hash: string }>()
+  const isGood = props.invites.some(({ hash }) => hash === made?.hash)
   return (
     <details>
       <summary>Invite someone</summary>
@@ -182,7 +185,7 @@ function Inviting(props: { isBusy: boolean; act: Act }) {
             const form = event.currentTarget
             const [name = ''] = typedIn(event, 'name')
             props.act(async (admin) => {
-              setCode(await admin.makeInvite(name.trim()))
+              setMade(await admin.makeInvite(name.trim()))
               form.reset()
             })
           }}
@@ -195,7 +198,7 @@ function Inviting(props: { isBusy: boolean; act: Act }) {
             Make a code
           </button>
         </form>
-        {code && <NewCode key={code} code={code} />}
+        {made && isGood && <NewCode key={made.hash} code={made.code} />}
       </div>
     </details>
   )
@@ -267,7 +270,7 @@ export function PeoplePanel() {
           />
         ))}
       </ul>
-      <Inviting isBusy={isBusy} act={act} />
+      <Inviting invites={list.invites} isBusy={isBusy} act={act} />
       <Waiting invites={list.invites} isBusy={isBusy} act={act} />
     </>
   )

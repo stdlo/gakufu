@@ -2279,6 +2279,7 @@ test('a code that an admin cancels lets nobody in', async (t) => {
   await people(page).getByText('Codes not used yet').waitFor({
     state: 'detached',
   })
+  assert.equal(await people(page).getByText(code).count(), 0)
 
   const phone = await device()
   await openPanel(phone)

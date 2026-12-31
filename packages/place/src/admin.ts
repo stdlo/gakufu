@@ -102,9 +102,9 @@ export type Admin = {
   // Names an account. With no name it has that of its invite code again.
   setName(key: string, name: string): Promise<void>
   // Makes a code that lets one new person in, for whoever is named, if
-  // anyone is, and resolves with it as it is given to them. The place is told
-  // its hash alone, so it can't be shown again.
-  makeInvite(name: string): Promise<string>
+  // anyone is, and resolves with it as it is given to them, and with its hash.
+  // The place is told the hash alone, so the code can't be shown again.
+  makeInvite(name: string): Promise<{ code: string; hash: string }>
   // Takes back a code that nobody has used, by its hash.
   cancelInvite(hash: string): Promise<void>
 }
@@ -189,7 +189,7 @@ export function adminOf(address: string, identity: Identity): Admin {
         { method: 'PUT', path: `/v1/invites/${hash}`, body },
         nothing,
       )
-      return code
+      return { code, hash }
     },
     cancelInvite: (hash) =>
       signed({ method: 'DELETE', path: `/v1/invites/${hash}` }, nothing),
