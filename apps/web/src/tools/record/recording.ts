@@ -14,13 +14,16 @@ import {
 } from '../../microphone.ts'
 import type { MidiKey } from '../../midiInput.ts'
 import {
+  IN_ANOTHER_TAB,
   MICROPHONE_GONE,
   NO_MICROPHONE,
   PlayInRefused,
   reasonFor,
   SOUND_STOPPED,
 } from '../../playInRefusal.ts'
+import { holdTake } from './heldTake.ts'
 import {
+  deleteForGood,
   keepSound,
   keepTake,
   type Played,
@@ -80,6 +83,9 @@ export type Recording = {
   finish: () => Promise<Take | undefined>
 }
 
+// Does what keeps some of a take, for as long as it is this tab's.
+type Keep = (write: () => Promise<void>) => Promise<void>
+
 // Why something was not recorded, in words. What storage refuses has no more to
 // say than that there is no room.
 export function whyNotRecorded(error: unknown): string {
@@ -123,6 +129,7 @@ function withBeats(take: Take, first: number, lead: Lead): Take {
 async function fromMicrophone(
   { take: empty, lead }: ToRecord,
   on: RecordingListener,
+  keep: Keep,
   signal: AbortSignal,
 ): Promise<Recording> {
   if (!hasMicrophone()) throw new PlayInRefused(NO_MICROPHONE)
@@ -139,9 +146,15 @@ async function fromMicrophone(
   let kept: Promise<void> = Promise.resolve()
   const peaks: number[] = []
   const thinner = new Thinner(context.sampleRate, (lot) => {
-    take = { ...take, seconds: take.seconds + lot.length / thinner.rate }
-    kept = Promise.all([kept, keepSound(take, lots, lot)]).then(() => undefined)
+    const longer = {
+      ...take,
+      seconds: take.seconds + lot.length / thinner.rate,
+    }
+    const number = lots
+    const isKept = keep(() => keepSound(longer, number, lot))
+    kept = Promise.all([kept, isKept]).then(() => undefined)
     kept.catch(() => on.end(NOT_KEPT))
+    take = longer
     lots += 1
     if (take.seconds >= LONGEST_SECONDS) on.end(LONG_ENOUGH)
   })
@@ -169,7 +182,9 @@ async function fromMicrophone(
     finish: async () => {
       thinner.end()
       await kept
-      return take.seconds < SHORTEST_SECONDS ? undefined : take
+      if (take.seconds >= SHORTEST_SECONDS) return take
+      await deleteForGood([take.id])
+      return undefined
     },
   }
 }
@@ -177,6 +192,7 @@ async function fromMicrophone(
 async function fromKeys(
   { take: empty, lead, instrument }: ToRecord,
   on: RecordingListener,
+  keep: Keep,
   signal: AbortSignal,
 ): Promise<Recording> {
   type Struck = { midi: number; start: number; end: number | undefined }
@@ -218,7 +234,9 @@ async function fromKeys(
       struck.push({ midi, start: heard, end: undefined })
       return
     }
-    kept = Promise.all([kept, keepTake(played())]).then(() => undefined)
+    const now = played()
+    const isKept = keep(() => keepTake(now))
+    kept = Promise.all([kept, isKept]).then(() => undefined)
     kept.catch(() => on.end(NOT_KEPT))
   }
   const tooLong = setTimeout(
@@ -235,22 +253,41 @@ async function fromKeys(
       const whole = played()
       if (whole.worked.notes.length === 0) return undefined
       await kept
-      await keepTake(whole)
+      await keep(() => keepTake(whole))
       return whole
     },
   }
 }
 
-// Starts a take, which goes on until the signal is aborted. This has to come
-// from a press, or the browser keeps the sound off.
+// Starts a take, which goes on until the signal is aborted, and is this tab's
+// until all of it is kept. This has to come from a press, or the browser keeps
+// the sound off.
 export async function startRecording(
   toRecord: ToRecord,
   on: RecordingListener,
   signal: AbortSignal,
 ): Promise<Recording> {
   const start = toRecord.take.played === 'midi' ? fromKeys : fromMicrophone
-  const recording = await start(toRecord, on, signal)
-  whenStill(recording.output, () => on.end(SOUND_STOPPED), signal)
-  signal.addEventListener('abort', keepAwake())
-  return recording
+  const holding = holdTake(toRecord.take.id)
+  const letGo = () => holding.then((held) => held?.letGo())
+  const keep: Keep = async (write) => {
+    const held = await holding
+    if (!held?.lost.aborted) await write()
+  }
+  try {
+    const recording = await start(toRecord, on, keep, signal)
+    const held = await holding
+    signal.throwIfAborted()
+    held?.lost.addEventListener('abort', () => on.end(IN_ANOTHER_TAB))
+    whenStill(recording.output, () => on.end(SOUND_STOPPED), signal)
+    signal.addEventListener('abort', keepAwake())
+    let finished: Promise<Take | undefined> | undefined
+    const finish = () => (finished ??= recording.finish().finally(letGo))
+    // Whoever ended it may be gone by then, and its last second is kept still.
+    signal.addEventListener('abort', () => void finish().catch(() => undefined))
+    return { ...recording, finish }
+  } catch (error) {
+    void letGo()
+    throw error
+  }
 }

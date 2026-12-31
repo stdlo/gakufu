@@ -149,13 +149,7 @@ export function useRecorder(
 
   // What was recorded when the tool is left is kept, and is heard when it is
   // next opened.
-  useEffect(
-    () => () => {
-      going.current?.abort()
-      void run.current?.finish()
-    },
-    [],
-  )
+  useEffect(() => () => going.current?.abort(), [])
 
   return {
     phase,

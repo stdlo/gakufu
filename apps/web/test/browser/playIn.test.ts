@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { newScore, scoreToFile, writeTake, type Score } from '@gakufu/core'
 import type { Page } from 'playwright'
+import { address } from './app.ts'
 import { savedScore } from './savedScore.ts'
 import {
   ANOTHER_WAY,
@@ -583,6 +584,32 @@ test('a note that is put right is written as it was put right', async () => {
   await putInScore(page)
   const [upper] = staffMeasures(await savedScore(page, 'Put right')) ?? []
   assert.equal(upper?.[0]?.[0]?.[0], 'D3+C5')
+  assert.deepEqual(errors, [])
+})
+
+test('a take that another tab takes over is closed over the score, and can be taken back', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await newPianoScore(page, 'Two tabs')
+  await openPlayIn(page)
+  await playTwoHands(page)
+  const other = await page.context().newPage()
+  await other.goto(`${address}#/tools/record`)
+  await other.getByRole('main').getByText('Two tabs', { exact: true }).click()
+  await press(other, 'Open it here')
+  // One of its two notes goes there.
+  await other.getByRole('status').getByText('2 notes').waitFor()
+  await other.keyboard.press('ArrowRight')
+  await other.keyboard.press('Delete')
+  await other.getByRole('status').getByText('1 note').waitFor()
+
+  await page
+    .getByRole('alert')
+    .getByText('This take is open in another tab.')
+    .waitFor()
+  await press(page, 'Open it here')
+  await putInScore(page)
+  const [upper] = staffMeasures(await savedScore(page, 'Two tabs')) ?? []
+  assert.equal(upper?.[0]?.[0]?.[0], 'C5')
   assert.deepEqual(errors, [])
 })
 
@@ -1194,10 +1221,11 @@ const WAYS_TO_LEAVE: [string, (page: Page) => Promise<void>][] = [
       await page.evaluate(() => {
         window.standIn.holdsTranscribing = true
       })
-      await press(page, 'Stop')
+      const [worker] = await Promise.all([
+        page.waitForEvent('worker'),
+        press(page, 'Stop'),
+      ])
       await page.getByRole('progressbar', { name: 'Listening' }).waitFor()
-      const [worker] = page.workers()
-      assert.ok(worker)
       await Promise.all([
         worker.waitForEvent('close'),
         page.getByRole('link', { name: 'Back', exact: true }).click(),

@@ -9,6 +9,7 @@ import type {
   TimeSignature,
 } from '@gakufu/core'
 import type { BeatMap, TakeNote } from '@gakufu/tools'
+import { PlayInRefused } from '../../playInRefusal.ts'
 
 // What was played, by which it is heard: a voice and a recorder one note at a
 // time, a guitar and a piano in chords, and a MIDI keyboard by its keys.
@@ -42,7 +43,7 @@ export type Take = {
   // while it records.
   isHeard: boolean
   // It is gone from the list, and for good once the list is opened again.
-  isDeleted?: true
+  isDeleted?: boolean
   worked: Worked
 }
 
@@ -52,6 +53,8 @@ const TAKES = 'takes'
 // number.
 const SOUNDS = 'sounds'
 const BYTES_A_SAMPLE = 2
+
+const TAKE_DELETED = 'This take was deleted.'
 
 let opened: Promise<IDBDatabase> | undefined
 
@@ -77,6 +80,14 @@ function open(): Promise<IDBDatabase> {
   return opened
 }
 
+// Settles once what a transaction writes is on the device.
+function written(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.addEventListener('complete', () => resolve())
+    transaction.addEventListener('abort', () => reject(transaction.error))
+  })
+}
+
 // Does something with the two stores, and settles once it is on the device.
 async function write(
   act: (takes: IDBObjectStore, sounds: IDBObjectStore) => void,
@@ -86,10 +97,7 @@ async function write(
   act(transaction.objectStore(TAKES), transaction.objectStore(SOUNDS))
   // Without this it waits for the page once more, which may be closed by then.
   transaction.commit()
-  await new Promise<void>((resolve, reject) => {
-    transaction.addEventListener('complete', () => resolve())
-    transaction.addEventListener('abort', () => reject(transaction.error))
-  })
+  await written(transaction)
 }
 
 // Every lot of a take's sound.
@@ -111,6 +119,34 @@ export function keepSound(
     takes.put(take)
     sounds.put(samples, [take.id, lot])
   })
+}
+
+// Changes a take as it is kept by then, whatever has become of it since it was
+// last read, and settles with the whole of it.
+export async function changeTake(
+  id: string,
+  change: Partial<Take>,
+): Promise<Take> {
+  const database = await open()
+  const transaction = database.transaction(TAKES, 'readwrite')
+  const done = written(transaction)
+  const takes = transaction.objectStore(TAKES)
+  const kept: Take | undefined = await settled(takes.get(id))
+  if (!kept) throw new PlayInRefused(TAKE_DELETED)
+  const take = { ...kept, ...change }
+  takes.put(take)
+  await done
+  return take
+}
+
+// A take as it is kept now.
+export async function takeOf(id: string): Promise<Take> {
+  const database = await open()
+  const take: Take | undefined = await settled(
+    database.transaction(TAKES).objectStore(TAKES).get(id),
+  )
+  if (!take || take.isDeleted) throw new PlayInRefused(TAKE_DELETED)
+  return take
 }
 
 // Every take, the newest first.

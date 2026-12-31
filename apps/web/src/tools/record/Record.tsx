@@ -4,7 +4,7 @@ import { Problem } from './Problem.tsx'
 import { ScoreStep } from './ScoreStep.tsx'
 import { stepShown, stepsReady, type Step } from './steps.ts'
 import type { Take } from './takes.ts'
-import { Listening, OpenedTake, Steps } from './TakeSteps.tsx'
+import { Listening, OpenedTake, OpenHere, Steps } from './TakeSteps.tsx'
 import { TakeStep } from './TakeStep.tsx'
 import { useRecorder } from './useRecorder.ts'
 
@@ -20,7 +20,8 @@ const NAMES: Record<Step, string> = {
 // it is only stopped or left.
 export function Record({ onBusy }: { onBusy: (isBusy: boolean) => void }) {
   const [goneTo, setStep] = useState<Step>('take')
-  const { opened, progress, said, say, open, close, revise } = useOpenTake()
+  const { opened, progress, said, say, open, takeOver, close, revise } =
+    useOpenTake()
   const recorder = useRecorder((take, why) => void show(take, why))
   const step = stepShown(goneTo, opened)
 
@@ -50,6 +51,13 @@ export function Record({ onBusy }: { onBusy: (isBusy: boolean) => void }) {
         }}
       />
       <Problem>{said}</Problem>
+      {takeOver && (
+        <OpenHere
+          onPress={async () => {
+            if (await takeOver()) setStep('notes')
+          }}
+        />
+      )}
       {isHearing && <Listening progress={progress} />}
       {!isHearing && step === 'take' && (
         <TakeStep

@@ -6,6 +6,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- A take is open in one tab at a time, so no tab keeps it over what was put right in another. The other says so, and “Open it here” takes it over.
+- “Record” and “Stop” pressed one right after the other leave no empty take in the list.
 - While Record records, only “Stop”, “Back”, and the other tools can be pressed, and Stop opens the take it recorded, never an older one.
 - A take with no notes goes no further than its notes until one is added, and makes no damaged score.
 - By touch a swipe over the notes or the beats of a take moves the view and changes nothing: a tap chooses a note or a beat, and only what is chosen is dragged.

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../../icons.tsx'
+import { holdTake } from './heldTake.ts'
 import {
+  changeTake,
   deleteForGood,
-  keepTake,
   keptTakes,
   roomOf,
   type Take,
@@ -49,12 +50,13 @@ export function KeptTakes(props: {
     }
   }, [])
 
-  function mark(take: Take, isDeleted: boolean) {
-    const { isDeleted: _, ...whole } = take
-    const marked: Take = isDeleted ? { ...whole, isDeleted } : whole
-    setTakes((all) => all.map((one) => (one.id === take.id ? marked : one)))
-    void keepTake(marked)
-    if (isDeleted) props.onDelete(take.id)
+  // One that is deleted is closed wherever it is open.
+  async function mark({ id }: Take, isDeleted: boolean) {
+    if (isDeleted) props.onDelete(id)
+    const held = await holdTake(id, true)
+    const marked = await changeTake(id, { isDeleted })
+    await held?.letGo()
+    setTakes((all) => all.map((one) => (one.id === id ? marked : one)))
   }
 
   const left = takes.filter(({ isDeleted }) => !isDeleted)
@@ -70,7 +72,7 @@ export function KeptTakes(props: {
               {isDeleted ? (
                 <>
                   <span className="detail">Deleted</span>
-                  <button onClick={() => mark(take, false)}>Undo</button>
+                  <button onClick={() => void mark(take, false)}>Undo</button>
                 </>
               ) : (
                 <>
@@ -87,7 +89,7 @@ export function KeptTakes(props: {
                     className="tool"
                     aria-label={`Delete ${title}`}
                     title="Delete"
-                    onClick={() => mark(take, true)}
+                    onClick={() => void mark(take, true)}
                   >
                     <Icon name="erase" />
                   </button>

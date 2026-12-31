@@ -24,7 +24,10 @@ export type Work = {
 
 // What is done to a take, which undo goes back over. Each step is kept on the
 // device as it is made.
-export function useWork({ take, history }: OpenTake, revise: Revise): Work {
+export function useWork(
+  { take, history, lost }: OpenTake,
+  revise: Revise,
+): Work {
   const [selected, setSelected] = useState(NONE)
   const [problem, setProblem] = useState<string>()
   const worked = history.now
@@ -40,18 +43,19 @@ export function useWork({ take, history }: OpenTake, revise: Revise): Work {
       if (queue.isBusy) return
       queue.isBusy = true
       try {
-        while (queue.kept !== latest.current) {
+        while (!lost.aborted && queue.kept !== latest.current) {
           const now = latest.current
           await keepTake({ ...take, worked: now })
           queue.kept = now
         }
+        setProblem(undefined)
       } catch {
         setProblem(NOT_KEPT)
       }
       queue.isBusy = false
     }
     void keep()
-  }, [take, worked])
+  }, [take, lost, worked])
 
   const chosen = worked.notes.filter(({ id }) => selected.has(id))
   return {

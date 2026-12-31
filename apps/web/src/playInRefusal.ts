@@ -25,6 +25,7 @@ export const NO_MICROPHONE = 'This browser can’t open a microphone.'
 export const MICROPHONE_GONE =
   'Microphone disconnected. What you played is kept.'
 export const SOUND_STOPPED = 'The sound stopped. What you played is kept.'
+export const IN_ANOTHER_TAB = 'This take is open in another tab.'
 export const NOT_HEARD =
   'Clicks not heard, so the timing is the browser’s guess.'
 

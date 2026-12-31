@@ -69,6 +69,15 @@ export function Listening({ progress }: { progress: number }) {
   )
 }
 
+// Opens the take that another tab has.
+export function OpenHere({ onPress }: { onPress: () => void }) {
+  return (
+    <button className="primary" onClick={onPress}>
+      Open it here
+    </button>
+  )
+}
+
 // One take that is open. It stays so at the first step too, with all that can
 // be undone.
 export function OpenedTake(props: {

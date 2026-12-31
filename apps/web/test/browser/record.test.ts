@@ -378,9 +378,114 @@ test('a take is there after a reload as it was left, and one that is deleted can
   await says(page, '7 notes')
   await goToStep(page, 'Take')
   await button(page, 'Delete My tune').click()
+  await page.getByText('Deleted').waitFor()
   await page.reload()
   await button(page, 'Import sound').waitFor()
   assert.equal(await page.getByText('My tune').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+const TAKEN = 'This take is open in another tab.'
+
+// Another tab of the same browser, at Record.
+async function anotherTab(page: Page): Promise<Page> {
+  const other = await page.context().newPage()
+  await goToRecord(other)
+  return other
+}
+
+test('a take is open in one tab at a time, which another takes over with all that was put right', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  await pressAll(page, 'ArrowRight', 'Delete')
+  await says(page, '7 notes')
+  const other = await anotherTab(page)
+  await other.getByText('My tune').click()
+  await other.getByRole('alert').getByText(TAKEN).waitFor()
+  assert.equal(await other.locator('.timeline').count(), 0)
+
+  await button(other, 'Open it here').click()
+  await says(other, '7 notes')
+  await page.getByRole('alert').getByText(TAKEN).waitFor()
+  assert.equal(await page.locator('.timeline').count(), 0)
+  await pressAll(other, 'ArrowRight', 'Delete')
+  await says(other, '6 notes')
+
+  await button(page, 'Open it here').click()
+  await says(page, '6 notes')
+  await other.getByRole('alert').getByText(TAKEN).waitFor()
+
+  // Once it is left it can be opened anywhere.
+  await button(page, 'Tuner').click()
+  await other.reload()
+  await other.getByText('My tune').click()
+  await says(other, '6 notes')
+  assert.deepEqual(errors, [])
+})
+
+test('a take that is deleted in one tab is closed in the other, and comes back with what was put right there', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  const other = await anotherTab(page)
+  await other.getByText('My tune').waitFor()
+  await pressAll(page, 'ArrowRight', 'Delete')
+  await says(page, '7 notes')
+  await button(other, 'Delete My tune').click()
+  await other.getByRole('main').getByText('Undo').waitFor()
+  await button(page, 'Open it here').click()
+  await page.getByRole('alert').getByText('This take was deleted.').waitFor()
+  await other.getByRole('main').getByText('Undo').click()
+  await other.getByText('My tune').click()
+  await says(other, '7 notes')
+  assert.deepEqual(errors, [])
+})
+
+test('a take that another tab takes over while it is recorded ends, and is whole there', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await goToRecord(page)
+  await page.evaluate(() => window.standIn.allow())
+  await page.keyboard.press('Space')
+  await page.getByRole('timer').getByText('0:00').waitFor()
+  await page.evaluate(() => {
+    const { audio, play } = window.standIn
+    const now = audio?.currentTime ?? 0
+    play(880, now + 0.2, now + 0.8)
+  })
+  await page.getByRole('timer').getByText('0:03').waitFor()
+  const other = await anotherTab(page)
+  await other.getByText('Untitled').click()
+  await button(other, 'Open it here').click()
+  await says(other, '1 note')
+  await page.getByRole('alert').getByText(TAKEN).waitFor()
+  assert.equal(await page.getByRole('timer').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a page shown again as the browser kept it reads its take afresh', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  const loaded = page.waitForEvent('load')
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    ),
+  )
+  await loaded
+  await page.getByText('My tune').click()
+  await says(page, '8 notes')
+  assert.deepEqual(errors, [])
+})
+
+test('a press of Record and Stop leaves no take', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await goToRecord(page)
+  await page.evaluate(() => window.standIn.allow())
+  await pressAll(page, 'Space')
+  await button(page, 'Stop').waitFor()
+  await page.getByRole('timer').getByText('0:00').waitFor()
+  await pressAll(page, 'Space')
+  await page.getByRole('alert').getByText('Nothing was recorded.').waitFor()
+  assert.equal(await page.getByText('Untitled').count(), 0)
   assert.deepEqual(errors, [])
 })
 

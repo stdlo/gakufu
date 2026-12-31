@@ -5,7 +5,13 @@ import { useOpenTake } from './openTake.ts'
 import type { PlayedIn as Played } from './playedIn.ts'
 import { Problem } from './Problem.tsx'
 import { stepShown, stepsReady, type Step } from './steps.ts'
-import { Listening, OpenedTake, Steps, type StepNames } from './TakeSteps.tsx'
+import {
+  Listening,
+  OpenedTake,
+  OpenHere,
+  Steps,
+  type StepNames,
+} from './TakeSteps.tsx'
 
 const TO_THE_CLICK: StepNames = { notes: 'Notes', score: 'Score' }
 const FREELY: StepNames = { notes: 'Notes', beat: 'Beat', score: 'Score' }
@@ -15,7 +21,7 @@ const FREELY: StepNames = { notes: 'Notes', beat: 'Beat', score: 'Score' }
 export function PlayedIn({ playedIn }: { playedIn: Played }) {
   const { take, why, score, at } = playedIn
   const [goneTo, setStep] = useState<Step>('notes')
-  const { opened, progress, said, say, open, revise } = useOpenTake()
+  const { opened, progress, said, say, open, takeOver, revise } = useOpenTake()
   const step = stepShown(goneTo, opened)
   const isFree = take.worked.beats === undefined
   const names = isFree ? FREELY : TO_THE_CLICK
@@ -38,7 +44,8 @@ export function PlayedIn({ playedIn }: { playedIn: Played }) {
       />
       <Problem>{said}</Problem>
       {isHearing && <Listening progress={progress} />}
-      {!isHearing && !opened && said && (
+      {takeOver && <OpenHere onPress={() => void takeOver()} />}
+      {!isHearing && !opened && !takeOver && said && (
         <button onClick={() => void open(take, why, partAt(score, at.part))}>
           Try again
         </button>

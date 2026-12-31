@@ -12,6 +12,8 @@ export type OpenTake = {
   take: Take
   // What was done to it since.
   history: History<Worked>
+  // Aborted once another tab has it.
+  lost: AbortSignal
   // Nothing for one that was played on a MIDI keyboard.
   sound: Sound | undefined
   peaks: Float32Array
