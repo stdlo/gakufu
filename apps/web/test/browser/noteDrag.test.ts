@@ -98,6 +98,30 @@ test('a finger that slips, one beside what is selected, and one that a second jo
   assert.deepEqual(errors, [])
 })
 
+test('a note dragged off the music goes on with the finger, its name goes with the finger, and a call puts it back', async () => {
+  const { page, errors, finger } = await openApp()
+  const before = await stored(page, ODE)
+  const note = await notehead(page, 1)
+  const name = page.locator('.passing-name')
+  await page.touchscreen.tap(note.x, note.y)
+  // Further than the top of the music.
+  const music = await page.locator('.systems').boundingBox()
+  assert.ok(music && note.y - 160 < music.y)
+  await finger.down(note)
+  await finger.by(0, -160)
+  assert.equal(await name.textContent(), 'D6')
+  await finger.cancel()
+  await name.waitFor({ state: 'hidden' })
+  assert.deepEqual(await stored(page, ODE), before)
+
+  await finger.down(note)
+  await finger.by(0, -160)
+  await finger.up()
+  await name.waitFor({ state: 'hidden' })
+  assert.equal((await stored(page, ODE))[1], 'D6 quarter')
+  assert.deepEqual(errors, [])
+})
+
 for (const pointer of ['finger', 'mouse'] as const) {
   test(
     `a note dragged with a ${pointer} on music made four times as large goes no further than it does`,

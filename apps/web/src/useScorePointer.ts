@@ -491,6 +491,9 @@ export function useScorePointer(
     if (from.note && !from.isMoving && !from.isSelecting && isUpOrDown) {
       from.isMoving = true
       takeFinger()
+      // The note it came down on is drawn anew, and what follows is heard here,
+      // off the music too.
+      event.currentTarget.setPointerCapture(event.pointerId)
     }
     if (from.note && from.isMoving) return moveNote(event, from, from.note)
     if (getEditor().mode.name === 'notes') return

@@ -460,6 +460,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- A note you drag off the music goes on with your finger, and its name goes away with it.
 - The library pulled down past its top and let go syncs at once and looks for a newer build, which it offers and never loads by itself.
 - “Stop”, “Slower”, and “Faster” are clear of the bar at the foot of an iPhone while a song is read.
 - A note dragged with a finger or a mouse no longer runs ahead of it on music that two fingers made larger.

@@ -160,7 +160,10 @@ export type Point = { x: number; y: number }
 export async function fingerOn(page: Page) {
   const session = await page.context().newCDPSession(page)
   let at: Point = { x: 0, y: 0 }
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', on: Point[]) =>
+  const send = (
+    type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+    on: Point[],
+  ) =>
     session.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: on.map((point, id) => ({ ...point, id })),
@@ -184,6 +187,8 @@ export async function fingerOn(page: Page) {
     },
     second: (point: Point) => send('touchStart', [at, point]),
     up: () => send('touchEnd', []),
+    // The browser takes the finger away, as for a call that comes in.
+    cancel: () => send('touchCancel', []),
   }
 }
 
