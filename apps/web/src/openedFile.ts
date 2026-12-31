@@ -5,8 +5,10 @@ import {
   LARGEST_SCORE_FILE,
   textThatFits,
   type ImportReport,
+  type Score,
 } from '@gakufu/core'
 import { tiedToPages, withUnsureOfPages } from '@gakufu/reader/pages'
+import type { Original } from '@gakufu/reader/pieceFile'
 import type { Song, Told } from '@gakufu/song'
 import { newId, saveRecord, saveScore, saveSource } from './db.ts'
 import { loadReaders } from './lazy.ts'
@@ -19,7 +21,7 @@ const MOST_PAGES_BYTES = 500 * MEGABYTE
 
 const NOT_OF_PAGES = 'An .omr file goes with the .mxl file made with it.'
 
-async function readBytes(file: File, most: number): Promise<Uint8Array> {
+export async function readBytes(file: File, most: number): Promise<Uint8Array> {
   if (file.size > most) throw new Error('The file is too large.')
   return new Uint8Array(await file.arrayBuffer())
 }
@@ -34,6 +36,20 @@ async function saveSong(song: Song, fallback: string): Promise<string> {
   const title = song.title || textThatFits('title', fallback)
   await saveRecord(storedSong({ ...song, title }))
   return song.id
+}
+
+// Saves a score and the pages it was read from.
+export async function saveWithOriginal(
+  score: Score,
+  { pages, layout }: Original,
+): Promise<void> {
+  // The pages first: they are what may not fit in the browser's storage.
+  await saveSource({
+    id: score.id,
+    pages: pages.map((page) => new Blob([page], { type: 'image/png' })),
+    layout,
+  })
+  await saveScore(score)
 }
 
 // Saves the score or the song in `file`, and with a project file the pages
@@ -51,10 +67,11 @@ export async function saveOpened(
     return { id: await saveSong(read.song, fallback), told: read.told }
   }
   if ('song' in read) throw new Error(NOT_OF_PAGES)
-  const { score, report, musicXml } = read
+  const { score, report, musicXml, original } = read
   const titled = score.title.trim() ? score : { ...score, title: fallback }
   if (!project) {
-    await saveScore(titled)
+    if (original) await saveWithOriginal(titled, original)
+    else await saveScore(titled)
     return { id: titled.id, ...(report && { report }) }
   }
   if (!musicXml) throw new Error(NOT_OF_PAGES)
@@ -62,14 +79,8 @@ export async function saveOpened(
     await readBytes(project, MOST_PAGES_BYTES),
     musicXml,
   )
-  // The pages first: they are what may not fit in the browser's storage.
-  await saveSource({
-    id: titled.id,
-    pages: images.map(
-      (image) => new Blob([new Uint8Array(image)], { type: 'image/png' }),
-    ),
-    layout,
-  })
-  await saveScore(withUnsureOfPages(tiedToPages(titled), layout))
+  const pages = images.map((image) => new Uint8Array(image))
+  const marked = withUnsureOfPages(tiedToPages(titled), layout)
+  await saveWithOriginal(marked, { pages, layout })
   return { id: titled.id, ...(report && { report }) }
 }

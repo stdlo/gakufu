@@ -239,6 +239,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- A Gakufu file made from a book's page opens with that page as its original.
 - A line with only the names of the strings, as `E A D G B E`, or one that starts with “Tune”, is the tuning of a pasted tab, where it was read as chords.
 - “Send to Gakufu” brings a tab’s strum patterns and their tempo along with it, which nothing in the app shows yet; a tab sent by an older script still opens. A script manager brings the new script by itself; a bookmark or a shortcut made before is to be made again.
 - A PDF or photos of a book are cut into its pieces before they are read: a cut is proposed before each line that begins a piece and can be added, moved, or taken away, a piece can end before the next begins, and the pieces you tick are read one by one, each a named and numbered score of its own with its part of the page, straightened and on white paper, in a list for the book.

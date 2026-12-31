@@ -11,10 +11,10 @@ import {
   isMscz,
   readMscz,
   readMxl,
-  scoreFromFile,
   type ImportReport,
   type Score,
 } from '@gakufu/core'
+import { pieceFromFile, type Original } from '@gakufu/reader/pieceFile'
 import {
   isTabAlone,
   readSong,
@@ -23,7 +23,7 @@ import {
   type Told,
 } from '@gakufu/song'
 
-export { importMusicXml, readMxl }
+export { importMusicXml, pieceFromFile, readMxl }
 export { readPages } from '@gakufu/omr-file'
 
 // The words with chords in a text file, which an older program may have written
@@ -64,6 +64,8 @@ export function readFile(
       report?: ImportReport
       // Only a score from MusicXML has this.
       musicXml?: string
+      // Only a Gakufu file made of a book's page has this.
+      original?: Original
     }
   // A song, and what its text has that was left out of it or guessed.
   | { song: Song; told: Told[] } {
@@ -73,9 +75,11 @@ export function readFile(
   const text = zipped ? readMxl(bytes) : new TextDecoder().decode(bytes)
   const start = text.trimStart()
   if (!zipped && /^\{\s*"/.test(start)) {
-    return /^\{\s*"format"\s*:\s*"gakufu-song"/.test(start)
-      ? { song: songFromFile(text, id), told: [] }
-      : { score: scoreFromFile(text, id) }
+    if (/^\{\s*"format"\s*:\s*"gakufu-song"/.test(start)) {
+      return { song: songFromFile(text, id), told: [] }
+    }
+    const piece = pieceFromFile(text)
+    return { ...piece, score: { ...piece.score, id } }
   }
   if (start.startsWith('%PDF')) {
     throw new Error('A PDF opens from “Import PDF”.')

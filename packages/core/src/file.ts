@@ -66,11 +66,12 @@ const OLDEST_VERSION = 1
 
 // A file says the version it was written in, whatever version the score
 // was first made in, so that an older Gakufu refuses what it cannot read.
+export function fileOf(score: Score): { format: string; score: Score } {
+  return { format: FORMAT, score: { ...score, schemaVersion: SCHEMA_VERSION } }
+}
+
 export function scoreToFile(score: Score): string {
-  return JSON.stringify({
-    format: FORMAT,
-    score: { ...score, schemaVersion: SCHEMA_VERSION },
-  })
+  return JSON.stringify(fileOf(score))
 }
 
 // The words of one note as far as a file can hold them: those of the first
@@ -366,9 +367,9 @@ function withPlainSoundName(part: Part): Part {
 }
 
 // The score in a Gakufu file, with only what the model has of it. It is under
-// a new id, so that opening a copy never replaces the score it was copied
-// from.
-export function scoreFromFile(text: string, id: string): Score {
+// the new id that is given, so that opening a copy never replaces the score it
+// was copied from, or else under its own.
+export function scoreFromFile(text: string, id?: string): Score {
   let file: unknown
   try {
     file = JSON.parse(text)
@@ -393,7 +394,7 @@ export function scoreFromFile(text: string, id: string): Score {
   const { title, composer, parts } = current
   return {
     ...current,
-    id,
+    id: id ?? current.id,
     title: plainLine(title),
     parts: parts.map(withPlainSoundName),
     ...(composer !== undefined && { composer: plainLine(composer) }),

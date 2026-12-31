@@ -15,6 +15,10 @@
     "./layout": "./src/layout.ts",
     "./pages": "./src/pages.ts",
     "./pdfPage": "./src/pdfPage.ts",
+    "./pieceFile": "./src/pieceFile.ts",
+    "./signs": "./src/signs.ts",
+    "./engravedNotes": "./src/engravedNotes.ts",
+    "./engravedCheck": "./src/engravedCheck.ts",
     "./score": "./src/scoreOfPages.ts",
     "./words": "./src/words.ts"
   },
