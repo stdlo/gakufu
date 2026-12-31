@@ -85,7 +85,7 @@ for (const [runtime, start] of [
     const usedBy = async (identity: Identity) =>
       (await roomAt(place.address, identity))?.used
 
-    test('keeps a file of more than one part, gives it out whole and in part, and keeps one that is put twice once', async () => {
+    test('keeps a file of more than one part, gives it out whole, and keeps one that is put twice once', async () => {
       const identity = await someone()
       await adminOf(place.address, place.admin).setLimit(
         identity.key,
@@ -96,19 +96,12 @@ for (const [runtime, start] of [
       content.set([1, 2, 3, 4], PART - 2)
       const file = new Blob([content])
       const files = filesFor(identity)
-      const sent: number[] = []
-      const name = await files.put(file, (count) => sent.push(count))
-      assert.deepEqual(sent, [PART, PART + 10])
+      const name = await files.put(file)
       assert.equal(name.bytes, PART + 10)
       assert.match(name.id, /^[\w-]{22}$/)
 
       const whole = await bytesIn(await files.read(name))
       assert.equal(Buffer.compare(whole ?? bytes(), content), 0)
-      // Over the end of one part and the start of the next.
-      const over = await bytesIn(await files.read(name, PART - 3, PART + 3))
-      assert.deepEqual(over, bytes(7, 1, 2, 3, 4, 7))
-      const end = await bytesIn(await files.read(name, PART + 8))
-      assert.deepEqual(end, bytes(7, 7))
 
       assert.deepEqual(await files.put(file), name)
       assert.equal(await usedBy(identity), PART + 10 + 2 * SEAL)

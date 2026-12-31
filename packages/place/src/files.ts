@@ -21,14 +21,11 @@ import { sealBytes, SealError, unsealBytes } from './sealing.ts'
 export type FileName = { id: string; bytes: number }
 
 export type Files = {
-  // Stores a file, or the parts of it that the place does not have, and tells
-  // `sent` after each how many of its bytes are there. A file that no score
-  // names within a month is dropped.
-  put(file: Blob, sent?: (bytes: number) => void): Promise<FileName>
-  // A file, or its bytes from `from` up to `to`, for which only the parts
-  // that hold those are fetched. It is nothing where the place does not have
-  // them.
-  read(name: FileName, from?: number, to?: number): Promise<Blob | undefined>
+  // Stores a file, or the parts of it that the place does not have. A file
+  // that no score names within a month is dropped.
+  put(file: Blob): Promise<FileName>
+  // A file, or nothing where the place does not have all of it.
+  read(name: FileName): Promise<Blob | undefined>
   // Takes a file away at once, and resolves with whether it is gone: one that
   // a score still names, or named before its last ten writes, stays.
   remove(id: string): Promise<boolean>
@@ -166,45 +163,41 @@ export function filesOf(
       return (await heldAt(id)).length === partsOf(bytes)
     },
 
-    async put(file, sent) {
+    async put(file) {
       const id = await idOf(sealing, file)
       const parts = partsOf(file.size)
       const held = new Set(await heldAt(id))
       for (let part = 1; part <= parts; part += 1) {
-        if (!held.has(part)) {
-          const body = await sealBytes(
-            sealing,
-            boundTo(id, part, parts),
-            await partOf(file, part),
-          )
-          const sha256 = await sha256Hex(body)
-          const query = `part=${part}&of=${parts}&sha256=${sha256}`
-          await signed(
-            {
-              method: 'PUT',
-              path: `${fileAt(id)}?${query}`,
-              body,
-              sha256,
-              within: PART_WITHIN,
-            },
-            unlessRefused(async () => undefined),
-          )
-        }
-        sent?.(Math.min(part * FILE_PART_BYTES, file.size))
+        if (held.has(part)) continue
+        const body = await sealBytes(
+          sealing,
+          boundTo(id, part, parts),
+          await partOf(file, part),
+        )
+        const sha256 = await sha256Hex(body)
+        const query = `part=${part}&of=${parts}&sha256=${sha256}`
+        await signed(
+          {
+            method: 'PUT',
+            path: `${fileAt(id)}?${query}`,
+            body,
+            sha256,
+            within: PART_WITHIN,
+          },
+          unlessRefused(async () => undefined),
+        )
       }
       return { id, bytes: file.size }
     },
 
-    async read(name, from = 0, to = name.bytes) {
-      const first = Math.floor(from / FILE_PART_BYTES)
+    async read(name) {
       const read: Uint8Array<ArrayBuffer>[] = []
-      for (let part = first + 1; part <= partsOf(to); part += 1) {
+      for (let part = 1; part <= partsOf(name.bytes); part += 1) {
         const opened = await partAt(name, part)
         if (!opened) return undefined
         read.push(opened)
       }
-      const start = first * FILE_PART_BYTES
-      return new Blob(read).slice(from - start, to - start)
+      return new Blob(read)
     },
 
     remove: (id) =>
