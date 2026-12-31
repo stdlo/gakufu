@@ -4,7 +4,9 @@
 // A path runs the test files that import it, directly or through other
 // modules; a folder stands for every file in it. A browser test drives the
 // built app and imports none of it, so a path also runs the browser test
-// file that has its name: `apps/web/src/playIn.ts` runs `playIn.test.ts`.
+// files named after it: `apps/web/src/playIn.ts` runs `playIn.test.ts`, and
+// `apps/web/src/place.ts` runs `placeBooks.test.ts` and the others that
+// add a word to its name.
 // A name runs the test files that have it in their file name or, when none
 // has, every test that has it in the title written in its file.
 
@@ -94,10 +96,11 @@ function coveringPath(path: string): string[] {
     }
   }
   const name = basename(path).replace(/\.[^.]+$/, '')
+  const namedAfter = new RegExp(`^${name}([A-Z][A-Za-z]*)?\\.test\\.ts$`)
   return testFiles.filter(
     (file) =>
       reached.has(file) ||
-      (browserFiles.includes(file) && basename(file) === `${name}.test.ts`),
+      (browserFiles.includes(file) && namedAfter.test(basename(file))),
   )
 }
 
