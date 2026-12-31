@@ -447,7 +447,9 @@ for (const [screen, options] of Object.entries({
 })) {
   test(`on ${screen}, no choice in Options moves the panel, its scroll place, or what is pressed, in any look`, async () => {
     const { page, errors } = await openWith({ theme: 'light' }, options)
-    await page.getByRole('button', { name: 'Options' }).click()
+    // By what presses the choices too, since all of it grows for a finger.
+    const opener = page.getByRole('button', { name: 'Options' })
+    await ('hasTouch' in options ? opener.tap() : opener.click())
     const panel = page.locator('#options')
     await panel.locator('.miniature[data-look=riso] .mini-bar').waitFor()
     const moves: string[] = []
