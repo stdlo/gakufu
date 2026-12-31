@@ -41,6 +41,21 @@ test("a chord's numbers go from the note outward so they read lowest at the bott
   assert.deepEqual(texts(chord, 'above', leftHand), ['fermata'])
 })
 
+test('a number says which note of its chord it is for, however the notes stand', () => {
+  const chord: Event = {
+    duration: QUARTER,
+    notes: [
+      note('G', 4, { finger: 5 }),
+      note('C', 4, {}),
+      note('E', 4, { finger: 3 }),
+    ],
+  }
+  assert.deepEqual(marksOn(chord, 'above', RIGHT_HAND), [
+    { kind: 'finger', text: '3', note: 2 },
+    { kind: 'finger', text: '5', note: 0 },
+  ])
+})
+
 test('an ornament is over its note on either staff, outside the fingers, with its accidental over it and a fermata outside both', () => {
   const trilled: Event = {
     duration: QUARTER,
@@ -49,7 +64,7 @@ test('an ornament is over its note on either staff, outside the fingers, with it
     fermata: true,
   }
   assert.deepEqual(marksOn(trilled, 'above', RIGHT_HAND), [
-    { kind: 'finger', text: '1' },
+    { kind: 'finger', text: '1', note: 0 },
     { kind: 'ornament', ornament: 'trill' },
     { kind: 'ornamentSign', alter: -1 },
     { kind: 'fermata' },
@@ -61,7 +76,7 @@ test('an ornament is over its note on either staff, outside the fingers, with it
     { kind: 'fermata' },
   ])
   assert.deepEqual(marksOn(trilled, 'below', leftHand), [
-    { kind: 'finger', text: '1' },
+    { kind: 'finger', text: '1', note: 0 },
   ])
 })
 

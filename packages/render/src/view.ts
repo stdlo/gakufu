@@ -36,6 +36,8 @@ export type Written = {
   kind: WrittenKind
   verse?: number
   ref: EventRef
+  // Which of the event's notes a finger is for.
+  note?: number
   distance: number
 }
 
@@ -294,8 +296,9 @@ export class ScoreView {
       .flatMap(({ measure, staves }) =>
         staves.flatMap((staff, index) => {
           const slot = slots[index]
-          return staff.texts.flatMap(({ box, voice, event, kind, verse }) => {
+          return staff.texts.flatMap((text) => {
             if (!slot) return []
+            const { box, voice, event, kind, verse, note } = text
             const { left, top, width, height } = this.box(
               system,
               ...([box.x, box.y, box.w, box.h] as const),
@@ -305,6 +308,7 @@ export class ScoreView {
             return {
               kind,
               ...(verse !== undefined && { verse }),
+              ...(note !== undefined && { note }),
               ref: {
                 part: slot.part,
                 staff: slot.staff,

@@ -18,6 +18,7 @@ import {
   MEASURE_REACH,
   modeOf,
   refAt,
+  selectWritten,
   type Point,
   type Under,
 } from '../underPointer.ts'
@@ -39,7 +40,7 @@ function findUnder(
   if (!ref || !under.isOnMusic(point, MEASURE_REACH)) return undefined
   const written = under.writtenAt(point)
   if (written) {
-    return { selecting: select(editor, written.ref), mode: modeOf(written) }
+    return { selecting: selectWritten(editor, written), mode: modeOf(written) }
   }
   const { mode } = setEditing(editor, true)
   if (mode.name === 'notes') {

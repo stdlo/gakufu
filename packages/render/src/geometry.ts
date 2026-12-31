@@ -30,6 +30,8 @@ export type TextGeometry = {
   verse?: number
   voice: number
   event: number
+  // Which of the event's notes a finger is for.
+  note?: number | undefined
   box: Box
 }
 

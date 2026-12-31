@@ -200,6 +200,26 @@ test(
   },
 )
 
+test('the finger that is held on a chord is taken away by itself', async () => {
+  const { page, errors, finger } = await openApp()
+  const chord = await notehead(page, 4)
+  for (const number of ['5', '3', '1']) {
+    await finger.hold(chord)
+    await finger.up()
+    await choice(page, 'Finger').tap()
+    await choice(page, `Finger ${number}`).tap()
+  }
+  const fingers = async () => {
+    const { parts } = await savedScore(page, ODE)
+    const [event] = parts[0]?.staves[1]?.measures[0]?.voices[0]?.events ?? []
+    return event?.notes.map((note) => note.finger)
+  }
+  assert.deepEqual(await fingers(), [5, 3, 1])
+  await finger.choose(await written(page, '3'), 'Delete')
+  assert.deepEqual(await fingers(), [5, undefined, 1])
+  assert.deepEqual(errors, [])
+})
+
 // Has every motion stand still at its start, as on a phone too busy to draw.
 async function stopMotion(page: Page): Promise<void> {
   const session = await page.context().newCDPSession(page)

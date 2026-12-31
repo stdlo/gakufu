@@ -49,9 +49,10 @@ export type MarkPlace = {
   voices: number
 }
 
+// `note` is which of the event's notes a finger is for.
 export type WrittenMark =
-  | { kind: 'finger'; text: string; isCircled?: true }
-  | { kind: 'pluck'; text: string }
+  | { kind: 'finger'; text: string; note: number; isCircled?: true }
+  | { kind: 'pluck'; text: string; note: number }
   | { kind: 'bend' }
   | { kind: 'ornament'; ornament: OrnamentKind }
   | { kind: 'ornamentSign'; alter: Alter }
@@ -96,19 +97,28 @@ export function marksOn(
   const isHeld = event.fermata && fermataSide(event, place.voice) === side
   return [
     ...bendOn(event, side),
-    ...fingers.flatMap(({ finger, fingerCircled }) =>
-      finger === undefined
+    ...fingers.flatMap((note) =>
+      note.finger === undefined
         ? []
         : [
             {
               kind: 'finger' as const,
-              text: String(finger),
-              ...(fingerCircled && { isCircled: true as const }),
+              text: String(note.finger),
+              note: event.notes.indexOf(note),
+              ...(note.fingerCircled && { isCircled: true as const }),
             },
           ],
     ),
-    ...plucks.flatMap(({ pluck }) =>
-      pluck ? [{ kind: 'pluck' as const, text: pluck }] : [],
+    ...plucks.flatMap((note) =>
+      note.pluck
+        ? [
+            {
+              kind: 'pluck' as const,
+              text: note.pluck,
+              note: event.notes.indexOf(note),
+            },
+          ]
+        : [],
     ),
     ...ornamentOn(event, side),
     ...(isHeld ? [{ kind: 'fermata' as const }] : []),

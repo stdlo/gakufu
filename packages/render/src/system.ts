@@ -233,10 +233,10 @@ function addTexts(
     const texts = staves[index]?.texts
     if (!own || !texts) return
     texts.push(...textsOf(own))
-    for (const { marked, x, y, w, h } of fingers) {
+    for (const { marked, note, x, y, w, h } of fingers) {
       if (marked.measure !== measure) continue
       const { voice, index: event } = marked
-      texts.push({ kind: 'finger', voice, event, box: { x, y, w, h } })
+      texts.push({ kind: 'finger', voice, event, note, box: { x, y, w, h } })
     }
   })
 }

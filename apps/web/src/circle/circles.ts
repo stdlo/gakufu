@@ -138,6 +138,18 @@ function joinOf({ score, selection }: Editor): Choice {
   }
 }
 
+// Takes away the finger that is held, and leaves the others of its chord. On a
+// guitar's page that is the plucking one, and the fretting one stays.
+function withoutFinger(editor: Editor): Editor {
+  const head = editor.selection?.head
+  if (!head) return editor
+  const isGuitar = partAt(editor.score, head.part).instrument === 'guitar'
+  if (!isGuitar) return finger(editor, '')
+  const picked = pickedNote(editor)
+  const notes = picked ? [picked.note] : eventAt(editor.score, head).notes
+  return finger(editor, notes.map((note) => note.finger ?? '-').join(' '))
+}
+
 // Gives a finger to the note that is held, and to a chord held whole its
 // lowest note that has none, so that one after another goes up the chord. On a
 // guitar the fretting finger and the plucking one are kept beside each other.
@@ -319,11 +331,7 @@ function restCircle(editor: Editor): Choice[] {
 }
 
 function fingerCircle(editor: Editor): (Choice | undefined)[] {
-  return [
-    MORE,
-    deleteOf('Delete the finger', (current) => finger(current, '')),
-    fingerOf(editor),
-  ]
+  return [MORE, deleteOf('Delete the finger', withoutFinger), fingerOf(editor)]
 }
 
 function circleOf(editor: Editor, { kind, verse }: Held) {

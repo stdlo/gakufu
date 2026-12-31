@@ -225,8 +225,13 @@ function edgeOf({ note, stave }: Marked, side: Side): number {
     : Math.max(stave.getYForLine(4), ...ys)
 }
 
-// A mark where it was drawn.
-export type DrawnMark = Box & { kind: MarkKind; marked: Marked }
+// A mark where it was drawn, and for a finger which of the event's notes it is
+// for.
+export type DrawnMark = Box & {
+  kind: MarkKind
+  marked: Marked
+  note?: number
+}
 
 // The marks on one side of a note, and where the next of them starts.
 type Stack = {
@@ -285,7 +290,8 @@ function drawStack(
     stack.edge = to + OUTWARD[side] * MARK_GAP * SPACE
     const box = { x: left, y: Math.min(from, to), w: right - left, h: height }
     inTheWay.push(box)
-    return { ...box, kind, marked }
+    const note = 'note' in written ? { note: written.note } : {}
+    return { ...box, kind, marked, ...note }
   })
 }
 

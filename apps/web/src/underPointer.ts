@@ -4,9 +4,10 @@ import type { EventRef } from '@gakufu/core'
 import type { Hit, ScoreView, Written } from '@gakufu/render'
 import { scaleOf } from '@gakufu/render/scale'
 import type { RefObject } from 'react'
-import { headAt } from './chordNotes.ts'
-import { isPrinted, type EditingMode } from './editor.ts'
+import { headAt, pick } from './chordNotes.ts'
+import { isPrinted, type Editor, type EditingMode } from './editor.ts'
 import { linesOf } from './overlay.ts'
+import { select } from './selection.ts'
 import { getEditor } from './store.ts'
 
 // The drawn music, and what it is drawn in.
@@ -34,6 +35,12 @@ export function modeOf({ kind, verse = 1 }: Written): EditingMode {
   if (kind === 'word') return { name: 'lyrics', verse }
   if (kind === 'chordSymbol') return { name: 'chords' }
   return { name: 'fingers', otherSide: false }
+}
+
+// Selects the note that something is written at, and of a chord with fingers the
+// one whose finger it is.
+export function selectWritten(editor: Editor, { ref, note }: Written): Editor {
+  return note === undefined ? select(editor, ref) : pick(editor, ref, note)
 }
 
 // The event a pointer is on: in Notes mode the nearest one in the voice

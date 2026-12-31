@@ -40,7 +40,13 @@ import {
 } from './selection.ts'
 import { isFingerTaken, keepPageStill, takeFinger } from './stillPage.ts'
 import { getEditor, update, useEditor } from './store.ts'
-import { lookUnder, modeOf, refAt, type Drawn } from './underPointer.ts'
+import {
+  lookUnder,
+  modeOf,
+  refAt,
+  selectWritten,
+  type Drawn,
+} from './underPointer.ts'
 import { useHand } from './useHand.ts'
 import { openText } from './verseText.ts'
 
@@ -443,7 +449,7 @@ export function useScorePointer(
     const written = writtenAt(event)
     if (written) {
       goOnTo((current) =>
-        select({ ...current, mode: modeOf(written) }, written.ref),
+        selectWritten({ ...current, mode: modeOf(written) }, written),
       )
       return true
     }
@@ -463,7 +469,9 @@ export function useScorePointer(
       const written = writtenAt(event)
       if (written) {
         event.stopPropagation()
-        update((editor) => touch(select(editor, written.ref), modeOf(written)))
+        update((editor) =>
+          touch(selectWritten(editor, written), modeOf(written)),
+        )
         return
       }
       if (!isOnMusic(event)) return
