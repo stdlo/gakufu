@@ -36,13 +36,14 @@ import {
 } from './editor.ts'
 
 // The editor with the length of a note as the next one's, so that writing
-// another in its place changes the pitch and nothing after it.
+// another in its place changes the pitch and nothing after it. A length that
+// was chosen and has not been used stays.
 export function withLengthOf(
   editor: Editor,
   ref: EventRef | undefined,
 ): Editor {
   const there = ref && eventAt(editor.score, ref)
-  if (!there || isRest(there)) return editor
+  if (!there || isRest(there) || editor.isLengthChosen) return editor
   const { base, dots } = there.duration
   return { ...editor, duration: { base, dots } }
 }

@@ -36,8 +36,24 @@ function pastNote(score: Score, ref: EventRef, cursor: Cursor): Cursor {
 // Goes on writing as it was in `writing`, after something was done to the note
 // that is selected or nothing was. An undo of that goes back there too.
 export function goOnWriting(editor: Editor, writing: Editor): Editor {
-  const { score, mode, cursor, selection, duration, lastPitch } = writing
-  const goingOn = { ...editor, mode, cursor, selection, duration, lastPitch }
+  const {
+    score,
+    mode,
+    cursor,
+    selection,
+    duration,
+    isLengthChosen,
+    lastPitch,
+  } = writing
+  const goingOn = {
+    ...editor,
+    mode,
+    cursor,
+    selection,
+    duration,
+    isLengthChosen,
+    lastPitch,
+  }
   if (editor.score === score) return goingOn
   const changed = editor.selection?.head
   const last =

@@ -27,6 +27,12 @@ const TRIPLET = { actual: 3, normal: 2 }
 
 const DOT_IS_FOR_ONE = 'A dot goes on one note. Select one, or set a length.'
 
+// The editor with a length for the next note, which no note's own takes the
+// place of until it is used.
+function choose(editor: Editor, duration: Duration): Editor {
+  return { ...editor, duration, isLengthChosen: true }
+}
+
 // Gives the typed length to every selected note when several events are
 // selected: each lasts over the rests after it, and where one would run
 // into the next note or the barline nothing changes.
@@ -37,15 +43,15 @@ function withDurations(
 ): Editor {
   const hasNotes = refs.some((ref) => !isRest(eventAt(editor.score, ref)))
   if (!hasNotes) {
-    return {
-      ...refuse(editor, 'Only rests here: nothing to change.'),
+    return choose(
+      refuse(editor, 'Only rests here: nothing to change.'),
       duration,
-    }
+    )
   }
   const score = attempt(() => setDurations(editor.score, refs, duration))
   if (!score) return refuse(editor, DOES_NOT_FIT)
   if ('runsOnIn' in score) return refuse(editor, runsOn(editor, score.runsOnIn))
-  return { ...commitInPlace(editor, score), duration }
+  return { ...commitInPlace(editor, score), duration, isLengthChosen: false }
 }
 
 // What is said of a length that would take the place of a note after it.
@@ -78,14 +84,18 @@ function withDuration(editor: Editor, duration: Duration): Editor {
   if (name === 'measures' || (name !== 'notes' && refs.length > 1)) {
     return withDurations(editor, refs, duration)
   }
-  if (name === 'notes' || !only) return { ...editor, duration }
+  if (name === 'notes' || !only) return choose(editor, duration)
   // A note of a tuplet keeps its tuplet, as a note typed onto it would.
   const has = eventAt(editor.score, only).duration
   const { tuplet } = has
   const fitted = tuplet && !duration.tuplet ? { ...duration, tuplet } : duration
   // A length it has already is no change, and leaves nothing to undo.
   if (isSameLength(has, fitted)) {
-    return { ...refuse(editor, 'It has that length already.'), duration }
+    return {
+      ...refuse(editor, 'It has that length already.'),
+      duration,
+      isLengthChosen: false,
+    }
   }
   // An edit keeps the notes after it, for one note as for several.
   if (wouldTakeNote(editor, only, fitted)) {
@@ -93,7 +103,7 @@ function withDuration(editor: Editor, duration: Duration): Editor {
   }
   const score = attempt(() => setDuration(editor.score, only, fitted))
   return score
-    ? commit(editor, score, { duration })
+    ? commit(editor, score, { duration, isLengthChosen: false })
     : refuse(editor, DOES_NOT_FIT)
 }
 
@@ -118,8 +128,8 @@ export function toggleDot(editor: Editor): Editor {
 
 export function toggleTriplet(editor: Editor): Editor {
   const { base, dots, tuplet } = editor.duration
-  return {
-    ...editor,
-    duration: tuplet ? { base, dots } : { base, dots, tuplet: TRIPLET },
-  }
+  return choose(
+    editor,
+    tuplet ? { base, dots } : { base, dots, tuplet: TRIPLET },
+  )
 }

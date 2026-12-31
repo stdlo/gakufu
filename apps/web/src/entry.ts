@@ -183,6 +183,7 @@ function write(
     events.length > 1 && after ? cursorAt(written.score, after) : written.cursor
   return commit(editor, written.score, {
     ...change,
+    isLengthChosen: false,
     selection: justWritten(at, ahead),
     cursor,
     leftOff: leavingOffAt(editor, cursor),

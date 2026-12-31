@@ -62,6 +62,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - `A` in Normal puts what you write in before the next note, which moves on with what follows it in the measure. Where the measure has no room it says so.
 - A letter never writes over a note you did not go to, whichever modes, voice, paste, or change from another device came between: it goes in at a free place, or says that there is no room.
 - The next letter is near the note you went to by any key, and near the last one left after Undo, Backspace, or a paste.
+- A length you pick stays picked until a note has it, also when you leave Notes and come back.
 - In full screen no letter goes to a mode but `E`, which goes to editing.
 - The keys that `?` and the README list say that `Ctrl+R` redoes only with its switch on in Options.
 - Leaving Notes no longer moves the notes of the line you wrote on. It is laid out anew once you write on another line.

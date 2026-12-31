@@ -152,6 +152,9 @@ export type Editor = Snapshot & {
   mode: Mode
   // The length the next typed note gets.
   duration: Duration
+  // Whether that length was chosen for it and has not been used, so that no
+  // note's own length takes its place.
+  isLengthChosen: boolean
   // The chord last played on a MIDI instrument, and where writing it left
   // the cursor. It takes another note only while it is selected with the
   // cursor still there.
@@ -199,6 +202,7 @@ export function openScore(score: Score): Editor {
     cursor: { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
     leftOff: [],
     duration: { base: 'quarter', dots: 0 },
+    isLengthChosen: false,
     lastPitch: undefined,
     chord: undefined,
     clipboard: [],

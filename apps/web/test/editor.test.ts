@@ -1235,6 +1235,13 @@ test('Notes begins at the first rest long enough where the app went to a note it
     'E5:quarter',
     'A5:quarter',
   ])
+  const chosen = keyed(start, 'n', '6', 'Escape', '#', '1', 'Escape', 'n', 'a')
+  assert.deepEqual(written(chosen.score, 0), written(start.score, 0))
+  assert.deepEqual(written(chosen.score, 1), [
+    'G5:quarter',
+    'A5:half',
+    'r:quarter',
+  ])
 })
 
 test('letters go over the notes after one that was gone to, and stop before one that writing comes to otherwise', () => {
@@ -1269,15 +1276,19 @@ test('the first letter in a new score goes over a note that was put on the rest 
   ])
 })
 
-test('notes that another device puts ahead of the writing are left', () => {
+test('notes that another device puts ahead of the writing are left, while writing and before it goes on', () => {
   const start = keyed(piano(2), 'n', 'c', 'd')
   const theirs = keyed(start, '0', 'f').score
   const both = ['C5:quarter', 'D5:quarter', 'r:quarter', 'F5:quarter']
   assert.deepEqual(written(theirs, 0), both)
   const half = keyed(start, '6')
-  const gone = keyed(replaced(half, theirs), 'g')
-  assert.deepEqual(written(gone.score, 0), both)
-  assert.deepEqual(written(gone.score, 1), ['G5:half', 'r:half'])
+  for (const gone of [
+    keyed(replaced(half, theirs), 'g'),
+    keyed(replaced(keyed(half, 'Escape'), theirs), 'n', 'g'),
+  ]) {
+    assert.deepEqual(written(gone.score, 0), both)
+    assert.deepEqual(written(gone.score, 1), ['G5:half', 'r:half'])
+  }
   const quarter = keyed(replaced(start, theirs), 'e')
   assert.deepEqual(written(quarter.score, 0)[2], 'E5:quarter')
 })
@@ -1415,6 +1426,28 @@ test('the letter after a paste is near what was pasted', () => {
     'D5:quarter',
     'r:half',
   ])
+})
+
+test('a length that was chosen stays through other modes until a note has it, and one that was not is the last note’s', () => {
+  const chosen = keyed(
+    piano(2),
+    'n',
+    'c',
+    'd',
+    '6',
+    'Escape',
+    'm',
+    'Escape',
+    'n',
+    'e',
+  )
+  assert.deepEqual(written(chosen.score, 0), [
+    'C5:quarter',
+    'D5:quarter',
+    'E5:half',
+  ])
+  const used = keyed(chosen, 'Escape', 'h', 'n', 'f')
+  assert.equal(written(used.score, 0)[1], 'F5:quarter')
 })
 
 test('U undoes and Shift+U redoes in Normal and in Notes, and neither while viewing', () => {
