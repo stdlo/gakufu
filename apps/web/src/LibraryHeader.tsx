@@ -68,7 +68,8 @@ export function LibraryHeader(props: {
   onSearch: (search: string) => void
 }) {
   const { search, onSearch } = props
-  // Whether the box is open under the row, where the row has no room for it.
+  // Whether the box is open under the row, where the row has no room for it. It
+  // is once something is typed, as the row may lose its room.
   const [isOpen, setOpen] = useState(false)
   const header = useRef<HTMLElement>(null)
   const box = useRef<HTMLInputElement>(null)
@@ -112,7 +113,10 @@ export function LibraryHeader(props: {
           aria-keyshortcuts="/"
           placeholder="Search"
           value={search}
-          onChange={(event) => onSearch(event.target.value)}
+          onChange={(event) => {
+            setOpen(true)
+            onSearch(event.target.value)
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Escape') close()
           }}

@@ -257,6 +257,23 @@ test('on a phone the search opens under the buttons with the keyboard in it, and
   assert.deepEqual(errors, [])
 })
 
+test('a phone that is turned upright shows the search that its rows are found by', async () => {
+  const { page, errors } = await openLibrary({
+    ...PHONE,
+    viewport: { width: 844, height: 390 },
+  })
+  const box = page.getByRole('searchbox', { name: 'Search the library' })
+  await box.tap()
+  await page.keyboard.type('ode')
+  await page.setViewportSize(PHONE.viewport)
+  assert.deepEqual(await rows(page), ['Ode to Joy'])
+  assert.equal(await box.isVisible(), true)
+  await page.getByRole('button', { name: 'Search', exact: true }).tap()
+  assert.equal(await box.isVisible(), false)
+  assert.equal((await rows(page)).length, 3)
+  assert.deepEqual(errors, [])
+})
+
 test('“/” goes to the search from anywhere in the library, but not from where something is typed', async () => {
   const { page, errors } = await openLibrary()
   const box = page.getByRole('searchbox', { name: 'Search the library' })
