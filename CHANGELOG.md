@@ -42,6 +42,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- The letter after a stacked chord is taken nearest the note of the chord typed first, so that a left hand stays where it is.
 - A second paste follows the first, where it went over it.
 - `A` in Normal writes after the selected note, and `N` goes on after the note written last, or after the last note of a score just opened, so that a letter no longer writes over a note you did not go to.
 - The key of a mode, `N`, `#`, `W`, `Q`, or `M`, goes straight to it from viewing, with no `E` first. `M` there now goes to Measures; a double click still selects the notes of a measure.

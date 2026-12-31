@@ -27,7 +27,7 @@ function revoice(
   const notes = refs.flatMap((ref) => eventAt(score, ref).notes)
   const past = pastRange(partAt(score, first.part), notes)
   if (past) return refuse(editor, past)
-  const lastPitch = eventAt(score, first).notes.at(-1)
+  const lastPitch = eventAt(score, first).notes[0]
   return commit(editor, score, { lastPitch })
 }
 

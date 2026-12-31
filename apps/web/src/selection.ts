@@ -170,8 +170,9 @@ export function select(
     selection: selection ?? single(ref),
     cursor: cursorAt(editor.score, ref),
     // The next typed note is placed near the one selected, or near the
-    // middle of its staff when a rest is.
-    lastPitch: eventAt(editor.score, ref).notes.at(-1),
+    // middle of its staff when a rest is. Of a chord that is its lowest, which
+    // stacking builds up from.
+    lastPitch: eventAt(editor.score, ref).notes[0],
   }
 }
 
@@ -325,7 +326,7 @@ export function goToHand(editor: Editor, staff: number): Editor {
   // selected, so outside it that is what the next note goes over.
   const at = (editor.mode.name === 'notes' && last) || (next ?? last)
   if (!at) return editor
-  const lastPitch = last && eventAt(score, last).notes.at(-1)
+  const lastPitch = last && eventAt(score, last).notes[0]
   return { ...select(editor, at), cursor, lastPitch }
 }
 

@@ -512,6 +512,56 @@ test('a hand goes on after a note that was made longer since it left off', () =>
   }
 })
 
+test('while stacking, each letter, piano key, and fret goes into the one chord, and the place stays until a move or stacking is turned off', () => {
+  const place = eventOf(0, 0)
+  let editor = keyed(piano(), 'n', 'o', 'c')
+  const { cursor } = editor
+  for (const [put, chord] of [
+    [(e: Editor) => keyed(e, 'e'), 'C5+E5:quarter'],
+    [(e: Editor) => typeKeys(e, [79]), 'C5+E5+G5:quarter'],
+    [(e: Editor) => typeKeys(e, [48]), 'C3+C5+E5+G5:quarter'],
+    [(e: Editor) => keyed(e, 'b'), 'C3+C5+E5+G5+B5:quarter'],
+  ] as const) {
+    editor = put(editor)
+    assert.equal(written(editor.score, 0)[0], chord)
+    assert.deepEqual(editor.selection?.head, place)
+    assert.deepEqual(editor.cursor, cursor)
+  }
+  const [, moved] = written(keyed(editor, 'ArrowRight', 'd', 'f').score, 0)
+  assert.equal(moved, 'D5+F5:quarter')
+  const [, off, next] = written(keyed(editor, 'o', 'd', 'f').score, 0)
+  assert.deepEqual([off, next], ['D5:quarter', 'F5:quarter'])
+  // A guitar's frets go in as its letters do.
+  let fretted = keyed(guitar(), 'n', 'o', 'a')
+  const fret = { step: 'C', alter: 0, octave: 5, string: 1 } as const
+  fretted = keyed(
+    pickOnNeck(fretted, fret, () => false),
+    'e',
+  )
+  assert.equal(written(fretted.score, 0)[0], 'A3+C5+E5:quarter')
+  assert.deepEqual(fretted.selection?.head, place)
+})
+
+test('the letter after a stacked chord goes nearest the note the chord was begun with', () => {
+  const left = keyed(piano(), 'n', 'j', 'c', 'Shift+E', 'Shift+G', 'c')
+  assert.deepEqual(written(left.score, 0, 1), [
+    'C3+E3+G3:quarter',
+    'C3:quarter',
+    'r:half',
+  ])
+  const stacking = keyed(piano(), 'n', 'j', 'o', 'c', 'e', 'g', 'ArrowRight')
+  assert.equal(written(keyed(stacking, 'd').score, 0, 1)[1], 'D3:quarter')
+  // It is still the first once the chord is moved, made longer, or gone from
+  // and come back to.
+  const lower = keyed(piano(), 'n', 'j', 'c', 'Shift+E', 'Shift+G')
+  const octave = keyed(lower, 'Ctrl+ArrowDown', 'd')
+  assert.equal(written(octave.score, 0, 1)[1], 'D2:quarter')
+  const longer = keyed(lower, 'Escape', '6', 'n', 'd')
+  assert.equal(written(longer.score, 0, 1)[1], 'D3:half')
+  const back = keyed(lower, 'ArrowLeft', 'ArrowRight', 'd')
+  assert.equal(written(back.score, 0, 1)[1], 'D3:quarter')
+})
+
 test('while stacking, piano keys held together go in as one change, but for a note that is there already', () => {
   const one = typeKeys(toggleStacking(toggleNotes(piano())), [60])
   const chord = typeKeys(one, [67, 60, 64])

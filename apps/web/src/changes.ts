@@ -29,11 +29,13 @@ import {
   transposeEvents,
   transposeScoreBy,
   type Articulation,
+  type Event,
   type EventRef,
   type Finger,
   type Hairpin,
   type Instrument,
   type Interval,
+  type Note,
   type PluckingFinger,
   type Score,
   type Stretch,
@@ -61,6 +63,7 @@ import {
   octavePicked,
   pastRange,
   alterPicked,
+  isPitch,
   NOTE_GONE,
   NOTE_GONE_IN_NOTES,
   removePicked,
@@ -86,10 +89,24 @@ function editEvents(
   if (refs.length === 0) return editor
   const score = edit(editor.score, refs)
   const head = editor.selection?.head
-  const lastPitch = head ? eventAt(score, head).notes.at(-1) : undefined
+  const lastPitch = head && nearAfter(editor, eventAt(score, head), head)
   return commit(editor, score, {
     lastPitch: lastPitch ?? editor.lastPitch,
   })
+}
+
+// The note of a changed chord that the next one is placed near: the same as
+// before the change, or else its lowest.
+function nearAfter(
+  { score, lastPitch }: Editor,
+  { notes }: Event,
+  ref: EventRef,
+): Note | undefined {
+  const before = eventAt(score, ref).notes
+  const place = before.findIndex(
+    (note) => lastPitch && isPitch(note, lastPitch),
+  )
+  return notes[place] ?? notes[0]
 }
 
 // Each of these events once, in the order they are first named.

@@ -222,7 +222,7 @@ function freeFrom(
     : pitch
 }
 
-function isPitch(a: Pitch, b: Pitch): boolean {
+export function isPitch(a: Pitch, b: Pitch): boolean {
   return a.step === b.step && a.alter === b.alter && a.octave === b.octave
 }
 

@@ -250,7 +250,7 @@ export function typeKeys(editor: Editor, midis: number[]): Editor {
   const written = write(
     writing,
     { duration: writing.duration, notes },
-    { lastPitch: notes.at(-1) },
+    { lastPitch: notes[0] },
   )
   return writing === editor || written.notice
     ? written
@@ -440,7 +440,8 @@ export function addToEvent(editor: Editor, at: EventRef, pitch: Note): Editor {
 }
 
 // Adds notes to an event as one change, making a chord. A note cut by a
-// barline is several tied events, and each gets them.
+// barline is several tied events, and each gets them. The next note is still
+// placed near the first of the chord, however high the chord has grown.
 function addNotesToEvent(
   editor: Editor,
   at: EventRef,
@@ -460,7 +461,9 @@ function addNotesToEvent(
       ),
     editor.score,
   )
-  return commit(editor, score, { lastPitch: pitches.at(-1) })
+  return commit(editor, score, {
+    lastPitch: editor.lastPitch ?? pitches[0],
+  })
 }
 
 // Adds a note by its letter to the selected event, making a chord. It
