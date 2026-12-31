@@ -1906,7 +1906,7 @@ test('a library with what a place has of its scores, from before soundfonts were
   assert.deepEqual(errors, [])
 })
 
-test('a library with soundfonts, and a score from before notes in parentheses or from before slashes, has the score brought up to now, the deleted one too', async () => {
+test('a library with soundfonts, and a score from before notes in parentheses, slashes, or measures compared with their page, has the score brought up to now, the deleted one too', async () => {
   const score = odeToJoy()
   const { id, title } = score
   const deleted = Date.now()
@@ -1935,9 +1935,11 @@ test('a library with soundfonts, and a score from before notes in parentheses or
   const before = [
     { library: 9, schemaVersion: 5 },
     { library: 10, schemaVersion: 6 },
+    { library: 17, schemaVersion: 7, stores: NO_BOOKS_OR_SONGS },
   ]
-  for (const { library, schemaVersion } of before) {
+  for (const { library, schemaVersion, stores } of before) {
     const { page, errors } = await pageWithLibrary(library, {
+      ...stores,
       ...others,
       scores: scoresIn(schemaVersion),
     })
@@ -1947,7 +1949,7 @@ test('a library with soundfonts, and a score from before notes in parentheses or
     assert.deepEqual(await libraryNow(page), {
       ...NO_BOOKS_OR_SONGS,
       ...others,
-      scores: scoresIn(7),
+      scores: scoresIn(8),
     })
     assert.deepEqual(errors, [])
   }
