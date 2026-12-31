@@ -46,6 +46,7 @@ import {
   firstEvent,
   hasEvent,
   lastEventOf,
+  leavingOffAt,
   pickedNote,
   refuse,
   sameEvent,
@@ -456,6 +457,7 @@ export function remove(editor: Editor): Editor {
     return commit(editor, deleteEvents(editor.score, [taken]), {
       cursor,
       selection,
+      leftOff: leavingOffAt(editor, cursor),
     })
   }
   const refs = selected(editor)

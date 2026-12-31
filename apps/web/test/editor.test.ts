@@ -88,6 +88,7 @@ import {
 } from '../src/modes.ts'
 import { selectingInWords, toggleSelecting } from '../src/selecting.ts'
 import {
+  goToHand,
   move,
   moveMeasure,
   moveStaff,
@@ -226,8 +227,8 @@ function blank(measures = 2): Editor {
 
 // The first voice of a measure as 'G4:quarter' or 'r:half', chords
 // joined with '+', a dot as '.', a triplet as '3', a tie as '~'.
-function written(score: Score, measure: number): string[] {
-  const voice = voiceAt(score, { part: 0, staff: 0, measure, voice: 0 })
+function written(score: Score, measure: number, staff = 0): string[] {
+  const voice = voiceAt(score, { part: 0, staff, measure, voice: 0 })
   return voice.events.map((event) => {
     const names =
       event.notes
@@ -453,6 +454,56 @@ test('piano keys held together write one chord, taken back by one Undo', () => {
   ])
   assert.equal(chord.cursor.tick, TICKS_PER_QUARTER)
   assert.equal(undo(chord).score, before.score)
+})
+
+test('each hand goes on where it left off writing, and Undo takes that back too', () => {
+  const hands = (editor: Editor) =>
+    [0, 1].map((staff) =>
+      written(editor.score, 0, staff).filter((note) => !note.startsWith('r:')),
+    )
+  const right = [60, 62].reduce(
+    (editor, midi) => typeKeys(editor, [midi]),
+    toggleNotes(piano()),
+  )
+  const left = typeKeys(goToHand(right, 1), [48])
+  const back = typeKeys(goToHand(left, 0), [64])
+  assert.deepEqual(hands(back), [
+    ['C4:quarter', 'D4:quarter', 'E4:quarter'],
+    ['C3:quarter'],
+  ])
+  assert.deepEqual(hands(typeKeys(goToHand(back, 1), [50])), [
+    ['C4:quarter', 'D4:quarter', 'E4:quarter'],
+    ['C3:quarter', 'D3:quarter'],
+  ])
+  const fromNormal = goToHand(goToHand(toNormal(left), 0), 1)
+  assert.deepEqual(hands(typeKeys(goToHand(fromNormal, 0), [64])), hands(back))
+  // With E4 and C3 undone, the left hand has written nothing, and the right
+  // has D4 last. A note taken back is not gone past either.
+  const undone = goToHand(goToHand(undo(undo(back)), 1), 0)
+  assert.equal(undone.cursor.tick, 2 * TICKS_PER_QUARTER)
+  const taken = goToHand(goToHand(remove(right), 1), 0)
+  assert.equal(taken.cursor.tick, TICKS_PER_QUARTER)
+})
+
+test('a hand goes on after a note that was made longer since it left off', () => {
+  const right = [60, 62].reduce(
+    (editor, midi) => typeKeys(editor, [midi]),
+    toggleNotes(piano(2)),
+  )
+  for (const [base, first, second] of [
+    ['half', ['C4:quarter', 'D4:half', 'E4:quarter'], ['r:whole']],
+    [
+      'whole',
+      ['C4:quarter', 'D4:quarter~', 'D4:half~'],
+      ['D4:quarter', 'E4:quarter', 'r:half'],
+    ],
+  ] as const) {
+    const longer = toggleNotes(setBase(toNormal(right), base))
+    const left = goToHand(setBase(longer, 'quarter'), 1)
+    const back = typeKeys(goToHand(left, 0), [64])
+    assert.deepEqual(written(back.score, 0), first)
+    assert.deepEqual(written(back.score, 1), second)
+  }
 })
 
 test('while stacking, piano keys held together go in as one change, but for a note that is there already', () => {

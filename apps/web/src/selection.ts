@@ -23,6 +23,7 @@ import {
   holdsSelecting,
   isPrinted,
   lastEventOf,
+  leftOffOn,
   printedAt,
   refuse,
   sameEvent,
@@ -308,10 +309,24 @@ export function setVoice(editor: Editor, voice: number): Editor {
   return select(editor, { part, staff, measure: from.measure, voice, event })
 }
 
-// Goes to a staff of the part, at the beat that is worked on.
-export function goToStaff(editor: Editor, staff: number): Editor {
-  const from = editor.selection?.head.staff ?? editor.cursor.staff
-  return staff === from ? editor : moveStaff(editor, staff - from)
+// Goes to a staff of the part, for the hand it is for: to where writing left
+// off there, or on a staff not written on yet to what is on the same beat.
+export function goToHand(editor: Editor, staff: number): Editor {
+  const from = editor.selection?.head ?? editor.cursor
+  if (staff === from.staff) return editor
+  const { score } = editor
+  const cursor = leftOffOn(editor, { ...editor.cursor, part: from.part, staff })
+  if (!cursor || holdsSelecting(editor)) {
+    return moveStaff(editor, staff - from.staff)
+  }
+  const next = eventAtCursor(score, cursor)
+  const last = next ? previousEvent(score, next) : lastEventOf(score, cursor)
+  // Notes has the note selected that was written last. It begins at what is
+  // selected, so outside it that is what the next note goes over.
+  const at = (editor.mode.name === 'notes' && last) || (next ?? last)
+  if (!at) return editor
+  const lastPitch = last && eventAt(score, last).notes.at(-1)
+  return { ...select(editor, at), cursor, lastPitch }
 }
 
 // Selects the whole measure the selection is in, in its voice.

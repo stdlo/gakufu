@@ -47,6 +47,7 @@ import {
 import {
   commit,
   pickedNote,
+  leavingOffAt,
   refuse,
   sameEvent,
   single,
@@ -143,14 +144,14 @@ function write(
   if (!written) return refuse(editor, DOES_NOT_FIT)
   const at = writtenAt(written.score, editor.cursor)
   const after = at && nextEvent(written.score, at)
+  // After a group, the cursor waits on its second note.
+  const cursor =
+    events.length > 1 && after ? cursorAt(written.score, after) : written.cursor
   return commit(editor, written.score, {
     ...change,
     selection: single(at),
-    // After a group, the cursor waits on its second note.
-    cursor:
-      events.length > 1 && after
-        ? cursorAt(written.score, after)
-        : written.cursor,
+    cursor,
+    leftOff: leavingOffAt(editor, cursor),
   })
 }
 

@@ -7,10 +7,13 @@
 import {
   cursorAt,
   dropStaleMarks,
+  durationTicks,
   eventAt,
   eventAtCursor,
   eventsBetween,
   eventStarts,
+  isEarlier,
+  isRest,
   nextEvent,
   partAt,
   pastWritableOctaves,
@@ -18,6 +21,7 @@ import {
   settleLegatos,
   settleOctaveLines,
   staffMeasureAt,
+  tiedChain,
   type CopiedOctaveLine,
   type Cursor,
   type Duration,
@@ -59,6 +63,9 @@ type Snapshot = {
   score: Score
   selection: Selection | undefined
   cursor: Cursor
+  // Where writing left off on each staff that has been written on. A step that
+  // has none is of a change that leaves it as it was.
+  leftOff?: Cursor[]
 }
 
 // What the keys do. It is one value, so the editor is never in two modes
@@ -124,6 +131,7 @@ export type CopiedLine = {
 export type CutPassage = { score: Score; passage: Passage; left: Passage }
 
 export type Editor = Snapshot & {
+  leftOff: Cursor[]
   mode: Mode
   // The length the next typed note gets.
   duration: Duration
@@ -179,6 +187,7 @@ export function openScore(score: Score): Editor {
     mode: hasNotes(score) ? VIEW : modeToStart(),
     selection: first && { anchor: first, head: first },
     cursor: { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    leftOff: [],
     duration: { base: 'quarter', dots: 0 },
     lastPitch: undefined,
     chord: undefined,
@@ -374,6 +383,39 @@ function hasSameChord(editor: Editor, score: Score, head: EventRef): boolean {
   )
 }
 
+function snapshotOf({ score, selection, cursor, leftOff }: Editor): Snapshot {
+  return { score, selection, cursor, leftOff }
+}
+
+function isOnStaffOf(cursor: Cursor): (other: Cursor) => boolean {
+  return ({ part, staff }) => part === cursor.part && staff === cursor.staff
+}
+
+// Where writing left off on each staff, once it does so at this cursor.
+export function leavingOffAt(editor: Editor, cursor: Cursor): Cursor[] {
+  const isOnIts = isOnStaffOf(cursor)
+  return [...editor.leftOff.filter((other) => !isOnIts(other)), cursor]
+}
+
+// Where writing left off on the staff of a cursor, if it was written on. A note
+// that has since come to last over that place is gone past, so that the next one
+// doesn't take its place.
+export function leftOffOn(editor: Editor, on: Cursor): Cursor | undefined {
+  const { score } = editor
+  const left = editor.leftOff.find(isOnStaffOf(on))
+  if (!left) return undefined
+  const cursor = cursorIn(score, left)
+  const at = eventAtCursor(score, cursor)
+  if (!at || isRest(eventAt(score, at))) return cursor
+  const pieces = tiedChain(score, at)
+  const start = cursorAt(score, pieces[0] ?? at)
+  if (!isEarlier(start, left)) return cursor
+  const last = pieces.at(-1) ?? at
+  const { tick, ...measure } = cursorAt(score, last)
+  const lasts = durationTicks(eventAt(score, last).duration)
+  return cursorIn(score, { ...measure, tick: tick + lasts })
+}
+
 // A changed score without what the change left stale or joined to nothing,
 // and what went that has to be told.
 function settle(changed: Score) {
@@ -419,7 +461,7 @@ export function commit(
   const picked = next.selection?.picked
   const isStillPicked =
     picked !== undefined && head && hasSameChord(editor, score, head)
-  const { score: old, selection, cursor } = editor
+  const { score: old } = editor
   return {
     ...next,
     selection: head &&
@@ -428,7 +470,7 @@ export function commit(
       brokenJump(old, score) ??
       linesGone(settled.removed) ??
       legatosGone(settled.lost),
-    past: [...editor.past, { score: old, selection, cursor }],
+    past: [...editor.past, snapshotOf(editor)],
     future: [],
   }
 }
@@ -475,12 +517,11 @@ export function undo(editor: Editor): Editor {
   if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const snapshot = editor.past.at(-1)
   if (!snapshot) return refuse(editor, 'Nothing to undo.')
-  const { score, selection, cursor } = editor
   return restored({
     ...editor,
     ...snapshot,
     past: editor.past.slice(0, -1),
-    future: [...editor.future, { score, selection, cursor }],
+    future: [...editor.future, snapshotOf(editor)],
   })
 }
 
@@ -494,11 +535,10 @@ export function redo(editor: Editor): Editor {
   if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const snapshot = editor.future.at(-1)
   if (!snapshot) return refuse(editor, 'Nothing to redo.')
-  const { score, selection, cursor } = editor
   return restored({
     ...editor,
     ...snapshot,
-    past: [...editor.past, { score, selection, cursor }],
+    past: [...editor.past, snapshotOf(editor)],
     future: editor.future.slice(0, -1),
   })
 }

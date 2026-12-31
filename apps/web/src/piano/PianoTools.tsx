@@ -6,7 +6,7 @@ import { keepingTyped } from '../keepingTyped.ts'
 import { isTyping, toggleNotes } from '../modes.ts'
 import { DotTool, LengthTools, REST } from '../noteTools.tsx'
 import { useHasKeyboard } from '../pointer.ts'
-import { goToStaff } from '../selection.ts'
+import { goToHand } from '../selection.ts'
 import { useEditor } from '../store.ts'
 import { Tool, type Run } from '../Tool.tsx'
 
@@ -62,7 +62,7 @@ function Hands() {
           aria-pressed={index === staff}
           title={`Staff of the ${handOf(part, index)} hand`}
           onPointerDown={keepFocus}
-          onClick={() => keepingTyped((editor) => goToStaff(editor, index))}
+          onClick={() => keepingTyped((editor) => goToHand(editor, index))}
         >
           {HAND_WORD[handOf(part, index)]}
         </button>
