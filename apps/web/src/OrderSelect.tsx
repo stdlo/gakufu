@@ -1,3 +1,4 @@
+import { Icon } from './icons.tsx'
 import { chooseSetting, useSettings, type Settings } from './settings.ts'
 
 const ORDERS: [Settings['libraryOrder'], string][] = [
@@ -10,19 +11,23 @@ const ORDERS: [Settings['libraryOrder'], string][] = [
 export function OrderSelect() {
   const { libraryOrder } = useSettings()
   return (
-    <select
-      aria-label="Order"
-      value={libraryOrder}
-      onChange={(event) => {
-        const chosen = ORDERS.find(([order]) => order === event.target.value)
-        if (chosen) chooseSetting('libraryOrder', chosen[0])
-      }}
-    >
-      {ORDERS.map(([order, name]) => (
-        <option key={order} value={order}>
-          {name}
-        </option>
-      ))}
-    </select>
+    <span className="pick">
+      <select
+        className="button"
+        aria-label="Order"
+        value={libraryOrder}
+        onChange={(event) => {
+          const chosen = ORDERS.find(([order]) => order === event.target.value)
+          if (chosen) chooseSetting('libraryOrder', chosen[0])
+        }}
+      >
+        {ORDERS.map(([order, name]) => (
+          <option key={order} value={order}>
+            {name}
+          </option>
+        ))}
+      </select>
+      <Icon name="unfold" />
+    </span>
   )
 }

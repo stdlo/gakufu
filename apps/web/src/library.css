@@ -332,12 +332,8 @@
   margin-top: var(--space-8);
 }
 
-/* Its arrow shows what it is, so it is quieter than a field of a form. */
-.library > .order > select {
+.library > .order > .pick {
   margin-left: auto;
-  color: var(--soft);
-  background: none;
-  border-color: transparent;
 }
 
 /* One list of all there is. A score, a book, and a list are each a row, told

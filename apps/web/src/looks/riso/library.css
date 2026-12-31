@@ -30,11 +30,6 @@
     }
   }
 
-  [data-look='riso'] .library > .order > select {
-    background: none;
-    border-color: transparent;
-  }
-
   /* Each row is a card, with one ink or the other showing behind it, and a book
      is one with both. */
   [data-look='riso'] .library .rows {

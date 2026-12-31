@@ -212,7 +212,7 @@
   }
 
   /* The box that is typed in on the page has the mode's edge. */
-  [data-look='riso'] :is(input, select, textarea):not(.text-entry) {
+  [data-look='riso'] :is(input, select, textarea):not(.text-entry, .button) {
     border: 2px solid var(--ink);
   }
 

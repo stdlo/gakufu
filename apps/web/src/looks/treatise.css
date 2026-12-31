@@ -104,7 +104,8 @@
     text-transform: var(--small-case);
   }
 
-  [data-look='treatise'] :is(input, select, textarea):not(.text-entry) {
+  [data-look='treatise']
+    :is(input, select, textarea):not(.text-entry, .button) {
     border: none;
     border-bottom: var(--treatise-rule) solid var(--ink);
     background: none;
