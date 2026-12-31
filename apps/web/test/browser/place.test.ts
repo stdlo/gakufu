@@ -1131,7 +1131,11 @@ test('two devices with fifty written pages, left open for an hour, send nothing 
   const devices = [desk, phone]
   for (const page of devices) {
     await page.clock.install({ time: now })
+    // Each opening asks once which files the server lacks, which is no part of
+    // what is counted.
+    const lacking = page.waitForResponse(`${server.address}/v1/files`)
     await page.reload()
+    await lacking
     await bookSynced(page, 'Printed')
     await turnsOver(page)
     await page.clock.pauseAt(now + 60_000)
