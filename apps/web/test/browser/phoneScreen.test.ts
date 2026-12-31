@@ -1052,7 +1052,7 @@ test(
 test('Help says to drag a note only where a mouse can', async () => {
   const { page } = await openApp()
   await press(page, 'Options', 'Help')
-  await page.getByText('Change its pitch').waitFor()
+  await page.getByText('Change its pitch', { exact: true }).waitFor()
   await page
     .getByText('Touch: draw across them, or “+”, “Select”, then tap')
     .waitFor()

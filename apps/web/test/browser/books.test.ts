@@ -350,7 +350,7 @@ test('what only notes can do is not there on a score that is pages, and its name
     'Read',
     'Refresh',
     'This book',
-    'Tuner and metronome',
+    'Tuner, metronome, and Record',
     'Turn on syncing',
     'What changed',
     'What changed',
