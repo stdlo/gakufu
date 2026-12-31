@@ -17,7 +17,11 @@ function counted(count: number, one: string): string {
 export function whatCameOf({ read, unread }: Piece): string {
   if (unread) return unread
   if (!read) return 'Not read yet.'
-  return `${counted(read.issues, 'issue')} in ${counted(read.measures, 'measure')}`
+  const { issues, measures, missed = [] } = read
+  const found = `${counted(issues, 'issue')} in ${counted(measures, 'measure')}`
+  return missed.length === 0
+    ? found
+    : `${found}. Not read: ${missed.map((page) => `page ${page}`).join(', ')}.`
 }
 
 // The pages of the PDF a piece is on, counted from 1.

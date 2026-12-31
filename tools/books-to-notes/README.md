@@ -46,7 +46,7 @@ In Gakufu's library press “Import”, then “Open a folder”, and choose a b
 2. The pieces are found as "Import PDF" finds them, by their final bar lines, numbers, and names. A book with none of those stays one piece.
 3. homr reads each piece.
 4. Something else then says what notes the piece has. Where a notation program made the page, that is the page itself: its noteheads, accidentals, and clefs are characters of a music font, and are read as what they are. Otherwise homr reads the page a second time, made a little smaller, and the two readings are compared note by note, voice by voice, in their order, with their rests, ties, small notes, and repeats.
-5. A measure is in doubt when homr was unsure of a note in it, when its notes don't add up, or when the two of step 4 differ. Where the measures can't be matched to the page at all, every one is.
+5. A measure is in doubt when homr was unsure of a note in it, when its notes don't add up, or when the two of step 4 differ. Where the measures can't be matched to the page at all, or homr found no staves on a page that has some, every one is, and `pieces.html` names such a page.
 
 ## How right it is
 

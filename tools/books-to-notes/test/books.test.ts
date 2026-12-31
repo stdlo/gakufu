@@ -14,7 +14,7 @@ import {
   saveBook,
   type Book,
 } from '../src/book.ts'
-import { listPage } from '../src/listPage.ts'
+import { listPage, whatCameOf } from '../src/listPage.ts'
 import { scoreOf } from '../src/readPieces.ts'
 import { readingOf } from './reading.ts'
 
@@ -62,6 +62,11 @@ test('the page of all pieces says of each where it is, how many issues it has, o
     '<tr><td>Études, No. 2<td>pages 1 to 3<td>Not read yet.',
     '<tr><td>Études, No. 3<td>page 1<td>No staves found.',
   ])
+  const missed = { read: { measures: 8, issues: 8, missed: [3, 4] } }
+  assert.equal(
+    whatCameOf({ title: 'Études, No. 4', parts: [PAGE], ...missed }),
+    '8 issues in 8 measures. Not read: page 3, page 4.',
+  )
 })
 
 // What homr gives for a page with a line of three measures.
@@ -92,7 +97,7 @@ test('the books of every run are found where they are written, in the order of t
   assert.deepEqual(books[0]?.pieces, bookIn(to).pieces)
 })
 
-const STUDY = { id: 'study', title: 'Study' }
+const STUDY = { id: 'study', title: 'Study', isWhole: true }
 
 // The same line as the signs on its page have it.
 const signs = (notes: string[]) => ({

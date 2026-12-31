@@ -29,8 +29,9 @@ export type Pdf = { name: string; path: string }
 export type Piece = {
   title: string
   parts: Part[]
-  // Once it is read: how many measures it has, and how many issues.
-  read?: { measures: number; issues: number }
+  // Once it is read: how many measures it has, how many issues, and the pages of
+  // the PDF, from 1, whose staves the reader did not find, where there are any.
+  read?: { measures: number; issues: number; missed?: number[] }
   // Why it could not be.
   unread?: string
 }

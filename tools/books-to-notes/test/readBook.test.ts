@@ -175,3 +175,26 @@ test('a piece keeps its id as long as its pages are the same, and a book whose P
   await writeFile(pdf.path, pdfOf([2]))
   assert.notEqual((await readIt()).id, id)
 })
+
+test('a piece with a page of staves that the reader found none on has every measure in doubt, and says which page', async (context) => {
+  readerIn(context)
+  // Its stand-in reads the first page of a piece alone.
+  const { pdf, folder } = await pdfIn(context, [1, 1])
+  const book = await openBook(pdf, folder, AS_A_PIANO)
+  await readBook(book, pdf.path, NOTHING_DONE)
+  assert.deepEqual(
+    book.pieces.map(({ read }) => read),
+    [{ measures: 3, issues: 3, missed: [2] }],
+  )
+})
+
+test('a page with no staves on it is not missed', async (context) => {
+  readerIn(context)
+  const { pdf, folder } = await pdfIn(context, [1, 0])
+  const book = await openBook(pdf, folder, AS_A_PIANO)
+  const [piece] = book.pieces
+  assert.ok(piece)
+  piece.parts = [0, 1].map((page) => ({ page, top: 0, bottom: 3000 }))
+  await readBook(book, pdf.path, NOTHING_DONE)
+  assert.deepEqual(piece.read, { measures: 3, issues: 0 })
+})
