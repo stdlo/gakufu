@@ -1769,7 +1769,7 @@ test('a deleted score that is put back is not marked as kept before the place ha
   assert.equal((await stored(desk, 'Aria')).rev, rev + 2)
 })
 
-// Has a device's library say that a score was deleted three days ago, which
+// Has a device's library say that a score was deleted 15 days ago, which
 // is longer than one is kept.
 function deletedLongAgo(page: Page, title: string): Promise<void> {
   return page.evaluate(
@@ -1786,7 +1786,7 @@ function deletedLongAgo(page: Page, title: string): Promise<void> {
             const all = store.getAll()
             all.onsuccess = () => {
               const found = all.result.find(({ title }) => title === wanted)
-              const deleted = Date.now() - 3 * 24 * 60 * 60 * 1000
+              const deleted = Date.now() - 15 * 24 * 60 * 60 * 1000
               store.put({ ...found, deleted })
             }
           }
@@ -1886,7 +1886,7 @@ test('a score deleted for good with no network is deleted at the place once ther
 
   // The note goes once no other device can put the score back.
   assert.deepEqual(await keptOf(later, id), ['noted'])
-  await later.clock.setFixedTime(Date.now() + 49 * 60 * 60 * 1000)
+  await later.clock.setFixedTime(Date.now() + 15 * 24 * 60 * 60 * 1000)
   await later.reload()
   await later.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
   assert.deepEqual(await keptOf(later, id), [])

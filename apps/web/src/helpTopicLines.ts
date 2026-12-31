@@ -18,7 +18,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Without syncing, scores are kept in this browser alone, and a browser may delete them.',
     'Safari does after seven days of use without Gakufu, unless Gakufu is on the Home Screen.',
     '“Save a copy”, in a score’s menu, makes a file to keep.',
-    'What is deleted stays in “Trash”, at the foot of the library, for two days.',
+    'What is deleted stays in “Trash”, at the foot of the library, for 14 days.',
     '“Delete for good” there takes a score and its pages out of this browser at once. “Empty trash” does it to all.',
   ],
   place: [
@@ -152,7 +152,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A cover is part of the first piece until you move that piece’s handle down past it.',
     '“Cut into pieces”, in Options, opens the cuts again. The scores change once you press “Keep”.',
     '“Read into notes”, in Options, makes a second score of notes, with these pages as its original.',
-    'The pages are stored once for all the pieces, and go two days after the last of them is deleted.',
+    'The pages are stored once for all the pieces, and go 14 days after the last of them is deleted.',
     '“Delete for good”, in the trash, on the last piece takes the pages at once.',
     'What two devices wrote on one page while apart is on both. A line that one erased is gone from both.',
     '“Export PDF” makes a file to keep, with the marks or without.',
@@ -379,6 +379,6 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Where you played faster or slower, drag the lines there. “Half” and “Double” change how many there are.',
     'Score: choose the time signature, the key, and the shortest note, and see the music as they make it.',
     'Every take is kept on this device until you delete it. Nothing of it is sent anywhere.',
-    'What is deleted stays in “Trash”, under the takes, for two days.',
+    'What is deleted stays in “Trash”, under the takes, for 14 days.',
   ],
 }

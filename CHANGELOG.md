@@ -11,7 +11,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Two presses on “Make a score” in Record make one score, not two.
 - A sound file that there is no room for is refused whole in Record, and is not listed with only its first seconds.
 - What can't be recorded in Record is said without naming “Start”, which Record hasn't.
-- A take that is deleted in Record goes to a “Trash” under the takes, where it can be put back for two days, as in the library.
+- A take that is deleted in Record goes to a “Trash” under the takes, where it can be put back, as in the library.
 - A take is open in one tab at a time, so no tab keeps it over what was put right in another. The other says so, and “Open it here” takes it over.
 - “Record” and “Stop” pressed one right after the other leave no empty take in the list.
 - While Record records, only “Stop”, “Back”, and the other tools can be pressed, and Stop opens the take it recorded, never an older one.
@@ -384,6 +384,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- What is deleted stays in the trash for 14 days, not two, takes in Record too.
 - `?` and `F1` open Help in the library, on a list’s page, where a book is cut, over its pages, and in the tools too.
 - A list is read from its start each time: opening it and turning on open each piece at its top, and turning back opens the one before at its end.
 - A score, a song, or a book opened from the library is where you left it, until the tab is closed.

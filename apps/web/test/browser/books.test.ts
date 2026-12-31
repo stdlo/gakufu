@@ -408,7 +408,7 @@ test('what is still being typed about a book is taken before one of its buttons 
   assert.deepEqual(errors, [])
 })
 
-test('the pages of a book, and what is written on them, are cleared with the last score of it, two days after it is deleted, and not before', async () => {
+test('the pages of a book, and what is written on them, are cleared with the last score of it, 14 days after it is deleted, and not before', async () => {
   const { page } = await openApp()
   await keepPages(page, printedPdf(2))
   await page.keyboard.press('w')
@@ -424,7 +424,7 @@ test('the pages of a book, and what is written on them, are cleared with the las
     await button(page, `More for ${title}`).tap()
     await page.getByRole('menuitem', { name: 'Delete' }).tap()
     await page.getByText('Undo').waitFor()
-    now += 3 * day
+    now += 15 * day
     await page.clock.setFixedTime(now)
     await page.reload()
     await button(page, 'Import').waitFor()

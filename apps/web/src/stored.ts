@@ -217,10 +217,9 @@ export function isToBeTold(entry: {
   return sending !== undefined || (rev !== undefined && !isInStep(entry))
 }
 
-// How long a deleted score can be put back: until the evening after the next,
-// for whoever misses it at the same hour as they deleted it. Its pages, which
-// are large, are not kept for longer.
-const DELETED_FOR = 2 * 24 * 60 * 60 * 1000
+// How long a deleted score can be put back, its pages with it. It stays well
+// under the 31 days for which a place keeps a file that nothing names.
+const DELETED_FOR = 14 * 24 * 60 * 60 * 1000
 
 // When a score deleted then can no longer be put back.
 export function undoEnds(deleted: number): number {
@@ -233,7 +232,7 @@ export function isPastUndo(deleted: number): boolean {
 
 // Whether what is noted of a score that is here no longer has done its work.
 // Until the place is told of the deletion, the note is what tells it. Until
-// the two days are over, another device may have the score in its trash:
+// the 14 days are over, another device may have the score in its trash:
 // one stored here under its id would be sent as an edit of it and replace it
 // there.
 export function isNoteOver(noted: Gone): boolean {

@@ -404,7 +404,7 @@ async function noSoundIsKept(page: Page): Promise<void> {
   })
 }
 
-test('a take that is deleted can be put back at once, and for two days from the trash', async () => {
+test('a take that is deleted can be put back at once, and for 14 days from the trash', async () => {
   const { page, errors } = await openApp()
   await openTune(page)
   await pressAll(page, 'ArrowRight', 'Delete')
@@ -422,7 +422,7 @@ test('a take that is deleted can be put back at once, and for two days from the 
     await page.reload()
     await button(page, 'Import sound').waitFor()
   }
-  await visitAfter(47)
+  await visitAfter(14 * 24 - 1)
   assert.equal(await button(page, 'Delete My tune').count(), 0)
   await openTrash(page)
   assert.match(
@@ -436,7 +436,7 @@ test('a take that is deleted can be put back at once, and for two days from the 
   await goToStep(page, 'Take')
   await button(page, 'Delete My tune').click()
   await trashOf(page).waitFor()
-  await visitAfter(47 + 49)
+  await visitAfter(2 * 14 * 24)
   await noSoundIsKept(page)
   assert.equal(await trashOf(page).count(), 0)
   assert.deepEqual(errors, [])

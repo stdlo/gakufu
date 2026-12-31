@@ -209,9 +209,9 @@ test('a score, a book, and a list that were deleted are in the trash, each as on
   assert.deepEqual(await rows(page), ['Study in A minor', 'Ode to Joy'])
   const details = inTrash(page).locator('.detail')
   assert.deepEqual(await details.allTextContents(), [
-    '3 pieces · goes in 2 days',
-    'List · goes in 2 days',
-    'Recorder · 16 measures · goes in 2 days',
+    '3 pieces · goes in 14 days',
+    'List · goes in 14 days',
+    'Recorder · 16 measures · goes in 14 days',
   ])
   for (const title of ['Studies', 'Evening', 'Jingle Bells']) {
     await inTrash(page, title).getByRole('button', { name: 'Put back' }).click()
@@ -268,7 +268,7 @@ test('Undo goes by itself after ten seconds, but not from under the keyboard, no
   assert.deepEqual(errors, [])
 })
 
-test('a deleted list can be put back for two days, and nothing of it is kept once the trash is emptied or the days are over', async () => {
+test('a deleted list can be put back for 14 days, and nothing of it is kept once the trash is emptied or the days are over', async () => {
   const { page, errors } = await openLibrary()
   const kept = () =>
     page.evaluate(() => localStorage.getItem('gakufu.deletedLists'))
@@ -286,10 +286,10 @@ test('a deleted list can be put back for two days, and nothing of it is kept onc
     await page.reload()
     await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
   }
-  await visitAfter(47)
+  await visitAfter(14 * 24 - 1)
   await openTrash(page)
   await inTrash(page, 'Morning').waitFor()
-  await visitAfter(49)
+  await visitAfter(14 * 24 + 1)
   assert.equal(await trashOf(page).count(), 0)
   assert.equal(await kept(), null)
   assert.deepEqual(errors, [])

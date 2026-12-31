@@ -2340,7 +2340,7 @@ test('the original pages open with a score while it has issues, and stay hidden 
   assert.deepEqual(errors, [])
 })
 
-test('a deleted score can be put back after a reload for two days, and is then gone with its pages', async () => {
+test('a deleted score can be put back after a reload for 14 days, and is then gone with its pages', async () => {
   const { page, errors } = await openApp()
   await page
     .locator('input[type=file]')
@@ -2361,7 +2361,7 @@ test('a deleted score can be put back after a reload for two days, and is then g
   await page.reload()
   await openTrash(page)
   await inTrash(page, title)
-    .getByText(/ · goes in 2 days$/)
+    .getByText(/ · goes in 14 days$/)
     .waitFor()
   assert.equal(await listed.count(), 0)
   await page.getByRole('searchbox').fill(title)
@@ -2380,9 +2380,9 @@ test('a deleted score can be put back after a reload for two days, and is then g
     await page.reload()
     await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
   }
-  await visitAfter(47)
+  await visitAfter(14 * 24 - 1)
   await trash.waitFor()
-  await visitAfter(49)
+  await visitAfter(14 * 24 + 1)
   assert.equal(await trash.count(), 0)
   assert.deepEqual(
     await page.evaluate(
