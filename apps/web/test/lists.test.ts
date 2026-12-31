@@ -147,6 +147,20 @@ test('a book whose own scores are gone is a list of what was put in it, or nothi
   assert.equal(withoutGone(own, gone), undefined)
 })
 
+test('a book keeps what else is known of it when a piece is gone, and is gone with the last score in it', () => {
+  const list: ScoreList = {
+    ...BOOK,
+    scores: ['no1', 'no2'],
+    book: { pieces: ['no1', 'no2', 'out'], isNamed: true },
+  }
+  assert.deepEqual(withoutGone(list, new Set(['no1'])), {
+    ...list,
+    scores: ['no2'],
+    book: { pieces: ['no2', 'out'], isNamed: true },
+  })
+  assert.equal(withoutGone(list, new Set(['no1', 'no2'])), undefined)
+})
+
 test('what is made of a piece of a book stands after it there, and of any other score nowhere', () => {
   assert.deepEqual(withMade(BOOK, 'no1', 'copy'), {
     ...BOOK,

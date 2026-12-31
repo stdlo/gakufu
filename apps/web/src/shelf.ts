@@ -2,7 +2,7 @@
 // score, book, and list is a row, in the order that was chosen. Nothing here
 // touches the browser's storage.
 
-import { nameIn, scoresOf, type ScoreList } from './lists.ts'
+import { nameIn, scoresOf, titledAs, type ScoreList } from './lists.ts'
 import type { OpenedTimes } from './opened.ts'
 import type { Settings } from './settings.ts'
 import type { Listed } from './stored.ts'
@@ -26,6 +26,8 @@ export type Deleted = {
   scores: Listed[]
   // How many pieces of a book they are, where they are several.
   pieces?: number
+  // What the book they are of is called.
+  book?: string
 }
 
 export type BookShown = {
@@ -96,7 +98,7 @@ const isThere = ({ deleted }: Listed) => deleted === undefined
 
 function scoreIn(list: ScoreList, listed: Listed): ScoreShown {
   const isWhole = listed.id === list.book?.whole
-  const name = isWhole ? 'All pages' : nameIn(list.name, listed.title)
+  const name = isWhole ? 'All pages' : nameIn(titledAs(list), listed.title)
   return { kind: 'score', listed, name, book: list }
 }
 
@@ -134,6 +136,21 @@ function bookShown(list: ScoreList, held: Held): BookShown | undefined {
   }
 }
 
+// Whether a list has a row as any list of a person's own does. One that is a
+// book has it where its few pieces make it no row of a book, and something would
+// else be lost: the name a person gave it, what they put in it, or the way to put
+// back a piece they took out. It has none once all that was in it is deleted.
+function isShownAsList(list: ScoreList, inList: Listed[]): boolean {
+  const { scores, book } = list
+  if (!book) return true
+  if (scores.length > 0 && inList.length === 0) return false
+  return (
+    book.isNamed === true ||
+    book.pieces.some((id) => !scores.includes(id)) ||
+    inList.some(({ id }) => !book.pieces.includes(id))
+  )
+}
+
 // The deleted scores, those of one book that went at one time together, and
 // what went last first.
 function deletedOf({ scores, lists }: Held): Deleted[] {
@@ -150,10 +167,12 @@ function deletedOf({ scores, lists }: Held): Deleted[] {
     .flatMap((some) => {
       const [first] = some
       const list = first && bookOf(first.id)
-      if (!list || some.length === 1) return some.map(deletedAlone)
+      if (!list) return some.map(deletedAlone)
+      const book = list.name
+      if (some.length === 1) return [{ ...deletedAlone(first), book }]
       const pieces = some.filter(({ id }) => id !== list.book?.whole).length
       return [
-        { ...deletedAlone(first), title: list.name, scores: some, pieces },
+        { ...deletedAlone(first), title: book, scores: some, pieces, book },
       ]
     })
 }
@@ -208,17 +227,18 @@ export function shelfOf(
     const book = bookShown(list, held)
     if (!book) {
       const inList = scoresOf(list, scores)
-      const isOwn = ({ id }: Listed) => list.book?.pieces.includes(id)
-      // What a person put in a book stays a list where the book is gone.
-      const isList = !list.book || !inList.every(isOwn)
-      if (isList && has(name)) {
+      if (isShownAsList(list, inList) && has(name)) {
         add({ kind: 'list', list, scores: inList }, name, inList)
       }
       continue
     }
     for (const { id } of book.own) inBooks.add(id)
-    for (const row of book.rows) if (row.kind === 'deleted') inBooks.add(row.id)
-    if (has(name)) add(book, name, book.own)
+    if (has(name)) {
+      add(book, name, book.own)
+      // What was deleted has its row in the book only where that is in sight.
+      const deleted = book.rows.filter((row) => row.kind === 'deleted')
+      if (book.isOpen) for (const { id } of deleted) inBooks.add(id)
+    }
     if (!search.trim()) continue
     for (const found of foundIn(book, has)) {
       add(found, found.listed.title, [found.listed])
@@ -232,9 +252,9 @@ export function shelfOf(
   }
   const deleted = deletedOf(held)
   for (const row of deleted) {
-    const { id, title, scores } = row
+    const { id, title, scores, book = '' } = row
     if (!justDeleted.includes(id) || inBooks.has(id)) continue
-    if (!has(soughtOf(title, scores))) continue
+    if (!has(`${book} ${soughtOf(title, scores)}`)) continue
     add(row, title, scores)
   }
 

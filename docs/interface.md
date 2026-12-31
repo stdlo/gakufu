@@ -35,7 +35,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 - It is one list, and nothing in it is a kind to be chosen first: there is no section, tab, or folder. A row is a sign, a name of two lines at most, and one line that says what it is and, where the order goes by a day, that day. A phone shows eight rows or more.
 - The sign says what a row is with no legend: a note for a score of notes, a sheet for one that is pages, words with chords over them for a song, an open book for a book, and lines with dots for a list.
-- A book is one row with the edge of another sheet under it, which each look draws its own way. It opens where it stands, and each of its pieces is then a quieter line, by what it is called in the book. What is done from its row is done with all of it, and the word that deletes it says how many pieces go.
+- A book is one row with the edge of another sheet under it, which each look draws its own way. It opens where it stands, and each of its pieces is then a quieter line, by what it is called in the book. What is done from its row is done with all of it, and the word that deletes it says how many pieces go. A list that is only taken for a book, by the names of its scores, may be a person's own: it is deleted as a list is, and its scores stay.
 - Treatise numbers the scores on a list's own page, where the order is a person's own, and not the library, where a number would say nothing.
 
 ## Colour

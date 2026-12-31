@@ -264,3 +264,60 @@ test('what a person put in a book stays a list once the book’s own pieces are 
     ],
   )
 })
+
+test('a book with one piece has a row as a list where a piece was taken out, or a person named it', () => {
+  const kinds = (list: ScoreList) =>
+    shelf({ scores: PIECES, lists: [list] })
+      .rows.filter(({ kind }) => kind !== 'score')
+      .map((row) => [row.kind, nameOf(row)])
+  const one = { ...STUDIES, scores: ['no1'] }
+  assert.deepEqual(kinds(one), [['list', 'Studies']])
+  const named: ScoreList = {
+    ...one,
+    name: 'Lesson',
+    book: { pieces: ['no1'], isNamed: true },
+  }
+  assert.deepEqual(kinds(named), [['list', 'Lesson']])
+  assert.deepEqual(kinds({ ...one, book: { pieces: ['no1'] } }), [])
+})
+
+test('a book that was deleted whole has no other row, though a piece was taken out of it before', () => {
+  const [all, one, two, three] = PIECES
+  assert.ok(all && one && two && three)
+  const { rows, deletedBefore } = shelf({
+    scores: [one, ...[all, two, three].map((listed) => deletedAt(listed, 50))],
+    lists: [{ ...STUDIES, scores: ['no2', 'no3'] }],
+  })
+  assert.deepEqual(names(rows), ['Studies, No. 1'])
+  assert.deepEqual(names(deletedBefore), ['Studies'])
+})
+
+test('a piece deleted just now has a row of its own where its book is closed or not found', () => {
+  const [all, one, two, three] = PIECES
+  assert.ok(all && one && two && three)
+  const held = {
+    scores: [all, one, deletedAt(two, 50), three],
+    lists: [{ ...STUDIES, name: 'Lesson' }],
+    justDeleted: ['no2'],
+  }
+  const deletedIn = (openBooks: string[], search: string) =>
+    names(
+      shelf({ ...held, openBooks }, 'opened', search).rows.filter(
+        ({ kind }) => kind === 'deleted',
+      ),
+    )
+  assert.deepEqual(deletedIn([], ''), ['Studies, No. 2'])
+  assert.deepEqual(deletedIn([], 'lesson 2'), ['Studies, No. 2'])
+  assert.deepEqual(deletedIn(['studies'], 'lesson 2'), ['Studies, No. 2'])
+  assert.deepEqual(deletedIn(['studies'], ''), [])
+})
+
+test('the pieces of a book that has another name than their titles say are called by their numbers', () => {
+  const list = {
+    ...STUDIES,
+    name: 'Lesson',
+    book: { pieces: ['no1', 'no2', 'no3'], titled: 'Studies' },
+  }
+  const { rows } = shelf({ scores: PIECES, lists: [list] })
+  assert.deepEqual(names(onlyBook(rows).rows), ['No. 1', 'No. 2', 'No. 3'])
+})

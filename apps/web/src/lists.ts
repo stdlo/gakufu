@@ -17,6 +17,14 @@ export type ScoreList = {
     // The one that is all of its pages, if there is one. It is none of the
     // list's scores.
     whole?: string
+    // The name its pieces have in their titles, where that is not its own.
+    titled?: string
+    // Whether a person gave it its name, which then never goes out of sight.
+    isNamed?: true
+    // Whether only the names of its scores say that they were read of a book.
+    // A person may have made such a list of their own, so deleting it deletes
+    // none of them.
+    isGuessed?: true
   }
 }
 
@@ -39,7 +47,7 @@ export function withoutScore(list: ScoreList, score: string): ScoreList {
 }
 
 // A list once some scores are gone for good, itself where it had none of them,
-// or nothing for a book with nothing left in it. A book with no piece left, but
+// or nothing for a book whose last score went. A book with no piece left, but
 // with scores that were put in it, is a list like any other.
 export function withoutGone(
   list: ScoreList,
@@ -51,12 +59,16 @@ export function withoutGone(
   const isLeft = (id: string) => !gone.has(id)
   const scores = list.scores.filter(isLeft)
   if (!book) return { ...plain, scores }
+  if (scores.length === 0 && list.scores.length > 0) return undefined
   const pieces = own.filter(isLeft)
-  if (pieces.length > 0) {
-    const hasWhole = book.whole !== undefined && isLeft(whole)
-    return { ...plain, scores, book: { pieces, ...(hasWhole && { whole }) } }
+  if (pieces.length === 0) return { ...plain, scores }
+  const { whole: _, ...rest } = book
+  const hasWhole = book.whole !== undefined && isLeft(whole)
+  return {
+    ...plain,
+    scores,
+    book: { ...rest, pieces, ...(hasWhole && { whole }) },
   }
-  return scores.length > 0 ? { ...plain, scores } : undefined
 }
 
 // A book with a score that was made of one of its pieces, which then stands
@@ -84,6 +96,11 @@ export function nameIn(book: string, title: string): string {
   return original.length > start.length && original.startsWith(start)
     ? copy + original.slice(start.length)
     : title
+}
+
+// The name that a book's pieces have in their titles.
+export function titledAs({ name, book }: ScoreList): string {
+  return book?.titled ?? name
 }
 
 // The list with a score moved to where another of its scores is, which then

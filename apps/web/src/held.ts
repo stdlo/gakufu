@@ -30,15 +30,20 @@ export async function readHeld(): Promise<Held> {
 
 // Reads what the library holds as it is opened. The first time there is
 // anything a book could be among, each book from before the library showed one
-// as a row is made one. Where what does that can't be fetched, it is left for
-// another time.
+// as a row is made one. A tab that still runs an app from before that stores a
+// book as a plain list again, which is made one again here. Where what does that
+// can't be fetched, it is left for another time.
 export async function openHeld(): Promise<Held> {
   const held = await readHeld()
   const isGathered = getSettings().books === 'gathered'
-  if (isGathered || held.lists.length + held.bookIds.length === 0) return held
+  const isToGather = isGathered
+    ? held.lists.some(({ id, book }) => !book && held.bookIds.includes(id))
+    : held.lists.length + held.bookIds.length > 0
+  if (!isToGather) return held
   const pages = await loadPages().catch(() => undefined)
   if (!pages) return held
-  await pages.gatherBooks()
+  if (isGathered) await pages.gatherAgain()
+  else await pages.gatherBooks()
   chooseSetting('books', 'gathered')
   return readHeld()
 }

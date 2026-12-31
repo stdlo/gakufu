@@ -283,6 +283,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - The library is one list, in the order you choose over it: last opened, last added, or A to Z, where “No. 2” comes before “No. 10”. A sign before each name says whether it is a score, a song, a book, or a list of your own.
 - A book you cut into pieces is one row in the library, which says how many pieces it has and which you opened last. A press opens it in place, “Continue at” goes on where you were, and its menu duplicates or deletes all of it at once.
+- A list from before that looks like a book's, by the names and numbers of its scores, is shown as a book too, and deleting it leaves its scores in the library.
 - On a phone the top of the library is one line, with the search behind a button, and `/` goes to the search on any screen. A search finds the pieces of a book by the book’s name and their own, whatever accents are typed.
 - “What changed” starts with what is new since the build you had before, and has the rest by day. “New” beside the build’s name says that there is something, until you open the list, and the build’s date stands beside its name.
 - A deleted score can be deleted for good without waiting for its two days: “Delete for good”, beside Undo, asks once, and where there are several, one row does all.

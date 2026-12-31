@@ -261,7 +261,10 @@ export async function keepRead(
           made,
           (one) => one === score || !kept.result,
         ),
-        book: { pieces: [...new Set([...(own ?? []), ...made])] },
+        book: {
+          ...kept.result?.book,
+          pieces: [...new Set([...(own ?? []), ...made])],
+        },
       }
       lists.put(list)
     }
@@ -340,18 +343,21 @@ export async function keepPieces(
       const {
         name: listed = book.name,
         scores = [],
-        book: { pieces: own } = { pieces: [] },
+        book: { titled: _, ...before } = { pieces: [] },
       } = kept.result ?? {}
+      const called = listed === book.name ? name : listed
       const isAdded = (score: string) =>
         !kept.result ||
         !ofBook.some((one) => one.id === score && one.deleted === undefined)
       const list: ScoreList = {
         id,
-        name: listed === book.name ? name : listed,
+        name: called,
         scores: withPieces(scores, wanted, isAdded),
         book: {
-          pieces: [...new Set([...own, ...wanted])],
+          ...before,
+          pieces: [...new Set([...before.pieces, ...wanted])],
           ...(whole && { whole: whole.id }),
+          ...(called !== name && { titled: name }),
         },
       }
       lists.put(list)

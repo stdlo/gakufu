@@ -68,12 +68,18 @@ export function Shelf(props: {
 
   // A deleted list has one row, the one it is put back from, whether or not the
   // stored lists have been read again since.
-  const isDeletedList = ({ id }: ScoreList) =>
-    deletedLists.some((one) => one.id === id)
+  const deletedList = ({ id }: ScoreList) =>
+    deletedLists.find((one) => one.id === id)
+  // None of the scores of a deleted list is under it, were it a book's.
+  const emptied = deletedLists.map(({ id, name, scores }) => ({
+    id,
+    name,
+    scores,
+  }))
   const { rows: shown, deletedBefore } = shelfOf(
     {
       scores,
-      lists: [...lists.filter((list) => !isDeletedList(list)), ...deletedLists],
+      lists: [...lists.filter((list) => !deletedList(list)), ...emptied],
       opened,
       openBooks: open,
       justDeleted,
@@ -188,6 +194,11 @@ export function Shelf(props: {
     await listAll()
   }
 
+  function listGone(list: ScoreList) {
+    setDeletedLists((all) => [...all, list])
+    void listAll()
+  }
+
   function openBook(id: string, isOpen: boolean) {
     keepOpen(id, isOpen)
     setOpen(openBooks())
@@ -241,6 +252,8 @@ export function Shelf(props: {
         onOpen={(isOpen) => openBook(list.id, isOpen)}
         onChanged={listAll}
         onDeleted={listDeleted}
+        onListDeleted={() => listGone(list)}
+        onRefused={refuse}
       >
         {book.rows.map((row) =>
           row.kind === 'deleted'
@@ -268,13 +281,14 @@ export function Shelf(props: {
       )
     }
     const { list, time } = shown
-    if (deletedLists.includes(list)) {
+    const deleted = deletedList(list)
+    if (deleted) {
       return (
         <DeletedRow
           key={list.id}
           title={list.name}
           isJustNow
-          onUndo={() => void restoreList(list)}
+          onUndo={() => void restoreList(deleted)}
         />
       )
     }
@@ -283,10 +297,7 @@ export function Shelf(props: {
         key={list.id}
         shown={shown}
         time={time}
-        onDeleted={() => {
-          setDeletedLists((all) => [...all, list])
-          void listAll()
-        }}
+        onDeleted={() => listGone(list)}
         onRefused={refuse}
       />
     )

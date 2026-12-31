@@ -5,6 +5,7 @@ import { loadPages } from './lazy.ts'
 import { addressIn, RowText } from './LibraryRow.tsx'
 import { Icon } from './icons.tsx'
 import { listAddress } from './lists.ts'
+import { deletingList } from './Lists.tsx'
 import { Menu } from './Menu.tsx'
 import { useActionsOn } from './PlainRow.tsx'
 import type { BookShown } from './shelf.ts'
@@ -21,6 +22,9 @@ export function BookRow(props: {
   onOpen: (isOpen: boolean) => void
   onChanged: () => Promise<void>
   onDeleted: (ids: string[]) => Promise<void>
+  // It was deleted as the list it may be, with none of its scores.
+  onListDeleted: () => void
+  onRefused: (why: string) => void
   // The rows of its pieces.
   children: ReactNode
 }) {
@@ -31,7 +35,11 @@ export function BookRow(props: {
   const { duplicating, deleting, said } = useActionsOn(
     own.map((one) => one.id),
     props,
-    async () => (await loadPages()).duplicateBook(id),
+    async () => {
+      const { deleteSecondBook, duplicateBook } = await loadPages()
+      const second = await duplicateBook(id)
+      return () => deleteSecondBook(second)
+    },
   )
 
   return (
@@ -84,7 +92,12 @@ export function BookRow(props: {
               ]
             : []),
           duplicating,
-          { ...deleting, label: `Delete ${pieces} pieces` },
+          list.book?.isGuessed
+            ? deletingList(id, {
+                onDeleted: props.onListDeleted,
+                onRefused: props.onRefused,
+              })
+            : { ...deleting, label: `Delete ${pieces} pieces` },
         ]}
         onOpen={() => undefined}
       />

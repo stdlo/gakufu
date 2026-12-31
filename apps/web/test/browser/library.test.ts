@@ -25,11 +25,17 @@ async function openLibrary(
   return { page, errors }
 }
 
-// Puts a book in the library as the app did before it showed one as a row: a
-// list of scores that were read of its pages, each named after it.
-async function putBook(page: Page, name: string, count: number): Promise<void> {
+// Puts a book in the library: a list of scores that were read of its pages, each
+// named after it. One from before the app showed a book as a row says of none of
+// them that it is the book's.
+async function putBook(
+  page: Page,
+  name: string,
+  count: number,
+  isFromBefore = false,
+): Promise<void> {
   await page.evaluate(
-    async ({ name, count }) => {
+    async ({ name, count, isFromBefore }) => {
       const database = await new Promise<IDBDatabase>((resolve) => {
         const request = indexedDB.open('gakufu')
         request.onsuccess = () => resolve(request.result)
@@ -52,7 +58,8 @@ async function putBook(page: Page, name: string, count: number): Promise<void> {
             store('listed').put({ ...row, ...as })
             store('sources').put({ id, pages: [], layout: { pages: [] } })
           }
-          store('lists').put({ id: 'book', name, scores: ids })
+          const book = isFromBefore ? {} : { book: { pieces: ids } }
+          store('lists').put({ id: 'book', name, scores: ids, ...book })
         }
       }
       await new Promise((resolve) => {
@@ -60,7 +67,7 @@ async function putBook(page: Page, name: string, count: number): Promise<void> {
       })
       database.close()
     },
-    { name, count },
+    { name, count, isFromBefore },
   )
   await page.reload()
   await page.getByText(name, { exact: true }).waitFor()
@@ -108,7 +115,7 @@ test('a score that is opened comes first, though nothing of it changed, and the 
 
 test('a book from before is one row, opens in place in its order, goes on where it was left, and stays open', async () => {
   const { page, errors } = await openLibrary()
-  await putBook(page, 'Studies', 11)
+  await putBook(page, 'Studies', 11, true)
   assert.equal((await rows(page)).length, 4)
   const book = page.getByText('Studies', { exact: true })
   await page.getByText('11 pieces').waitFor()
@@ -133,9 +140,20 @@ test('a book from before is one row, opens in place in its order, goes on where 
   assert.deepEqual(errors, [])
 })
 
+// Adds a score to the book that is called Studies, on its page.
+async function addToBook(page: Page, title: string): Promise<void> {
+  await page.getByRole('button', { name: 'More for Studies' }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: `Add ${title}` }).click()
+  await page.getByRole('button', { name: `Remove ${title}` }).waitFor()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.locator('.book').waitFor()
+}
+
 test('a book is duplicated and deleted whole, and each comes undone with one press', async () => {
   const { page, errors } = await openLibrary()
   await putBook(page, 'Studies', 3)
+  await addToBook(page, 'Ode to Joy')
   const book = page.locator('.book')
   const choose = async (item: string) => {
     await page.getByRole('button', { name: 'More for Studies' }).click()
@@ -146,6 +164,7 @@ test('a book is duplicated and deleted whole, and each comes undone with one pre
   await page.getByRole('button', { name: 'Undo' }).click()
   await page.getByText('Deleted “Copy of Studies”, 3 pieces.').waitFor()
   assert.equal(await book.count(), 1)
+  assert.equal((await rows(page)).includes('Copy of Studies'), false)
 
   await choose('Delete 3 pieces')
   const deleted = page
@@ -156,6 +175,24 @@ test('a book is duplicated and deleted whole, and each comes undone with one pre
   await deleted.getByRole('button', { name: 'Undo' }).click()
   await deleted.waitFor({ state: 'detached' })
   assert.equal(await book.count(), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('a list that may be a person’s own is deleted without its scores, though it is shown as a book', async () => {
+  const { page, errors } = await openLibrary()
+  await putBook(page, 'Studies', 2, true)
+  await page.locator('.book').waitFor()
+  await page.getByRole('button', { name: 'More for Studies' }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await page.getByRole('link', { name: /^Studies, No. 1/ }).waitFor()
+  await page.getByRole('link', { name: /^Studies, No. 2/ }).waitFor()
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Deleted “Studies”.' })
+    .getByRole('button', { name: 'Undo' })
+    .click()
+  await page.locator('.book').waitFor()
+  assert.equal((await rows(page)).length, 4)
   assert.deepEqual(errors, [])
 })
 
@@ -191,6 +228,14 @@ test('a piece in a closed book is found, and shown with the name of its book', a
   assert.deepEqual(await rows(page), ['Études'])
   await page.getByRole('searchbox').fill('no such score')
   await page.getByText('Nothing matches.').waitFor()
+
+  // One that is deleted there is put back there.
+  await page.getByRole('searchbox').fill('etudes 12')
+  await page.getByRole('button', { name: 'More for No. 12' }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await page.getByText('Deleted “Études, No. 12”.').waitFor()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('link', { name: /^No. 12\s*Études · / }).waitFor()
   assert.deepEqual(errors, [])
 })
 

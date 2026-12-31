@@ -617,6 +617,59 @@ test('a book is renamed with its pieces, and the name, the order, and the scores
   assert.deepEqual(errors, [])
 })
 
+// Stores the one list there is as an app did that knew no list to be a book, once
+// a person had given it another name there.
+async function storeAsPlainList(page: Page, name: string): Promise<void> {
+  await page.evaluate(async (name) => {
+    const database = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open('gakufu')
+      request.onsuccess = () => resolve(request.result)
+    })
+    const transaction = database.transaction('lists', 'readwrite')
+    const lists = transaction.objectStore('lists')
+    const read = lists.getAll()
+    read.onsuccess = () => {
+      const [{ id, scores }] = read.result
+      lists.put({ id, name, scores })
+    }
+    await new Promise((resolve) => {
+      transaction.oncomplete = resolve
+    })
+    database.close()
+  }, name)
+}
+
+test('a book that an older app stored as a plain list is one row again, and its new name reaches its pieces', async () => {
+  const { page, errors } = await keepBook()
+  await button(page, 'Keep 3').click()
+  await button(page, 'Move Studies, No. 1').waitFor()
+  // The score of all its pages is in it already.
+  await button(page, 'Add Ode to Joy').waitFor()
+  assert.equal(await button(page, 'Add Studies').count(), 0)
+  await openInLibrary(page)
+  await storeAsPlainList(page, 'Lesson')
+  await page.reload()
+  await page.locator('.book').getByText('Lesson', { exact: true }).waitFor()
+  assert.deepEqual(await page.locator('.in-book .title').allTextContents(), [
+    'All pages',
+    'No. 1',
+    'No. 2',
+    'No. 3',
+  ])
+
+  await button(page, 'More for Lesson').click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Evening')
+  await page.keyboard.press('Enter')
+  await button(page, 'Move Evening, No. 1').waitFor()
+  assert.deepEqual(await listed(page), [
+    'Evening, No. 1',
+    'Evening, No. 2',
+    'Evening, No. 3',
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('a book that was cut in another tab since is not cut over that, and no score made there is lost', async () => {
   const { page, errors } = await keepBook()
   const other = await page.context().newPage()

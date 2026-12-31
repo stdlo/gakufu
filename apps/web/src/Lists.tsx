@@ -1,7 +1,7 @@
 import { deleteList, newId, saveList } from './db.ts'
 import { RowLink } from './LibraryRow.tsx'
 import { listAddress, newList } from './lists.ts'
-import { Menu } from './Menu.tsx'
+import { Menu, type MenuItem } from './Menu.tsx'
 import { Opener } from './Popover.tsx'
 import type { ListShown } from './shelf.ts'
 import type { Listed } from './stored.ts'
@@ -66,6 +66,20 @@ function countInWords(listed: Listed[]): string {
   ].join(' · ')
 }
 
+// Deletes a list, and none of its scores.
+export function deletingList(
+  id: string,
+  then: { onDeleted: () => void; onRefused: (why: string) => void },
+): MenuItem {
+  return {
+    label: 'Delete',
+    run: () =>
+      void deleteList(id).then(then.onDeleted, (error: unknown) =>
+        then.onRefused(notStored(error)),
+      ),
+  }
+}
+
 // A list in the library: a link that opens its first score to be read through,
 // with its own page and deleting it in a menu.
 export function ListRow(props: {
@@ -93,13 +107,7 @@ export function ListRow(props: {
               location.hash = listAddress(id)
             },
           },
-          {
-            label: 'Delete',
-            run: () =>
-              void deleteList(id).then(props.onDeleted, (error: unknown) =>
-                props.onRefused(notStored(error)),
-              ),
-          },
+          deletingList(id, props),
         ]}
         onOpen={() => undefined}
       />

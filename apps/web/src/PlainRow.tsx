@@ -20,19 +20,19 @@ export type RowProps = Changes & {
 
 // What the menu of a row of several scores does with them all, and what is said
 // under it of the last thing that was done. `duplicate` stores a copy of each
-// and resolves with the ids of those.
+// and resolves with what takes them back.
 export function useActionsOn(
   ids: string[],
   { onChanged, onDeleted }: Changes,
-  duplicate: () => Promise<string[]>,
+  duplicate: () => Promise<() => Promise<void>>,
 ) {
   const [problem, setProblem] = useState<string>()
-  // The copies last made, while they can still be taken back.
-  const [copies, setCopies] = useState<string[]>()
+  // What takes the copies back that were made last, while they can be.
+  const [takeBack, setTakeBack] = useState<() => Promise<void>>()
 
   async function run(work: () => Promise<void>) {
     setProblem(undefined)
-    setCopies(undefined)
+    setTakeBack(undefined)
     try {
       await work()
     } catch (error) {
@@ -44,7 +44,8 @@ export function useActionsOn(
     label: 'Duplicate',
     run: () =>
       void run(async () => {
-        setCopies(await duplicate())
+        const undo = await duplicate()
+        setTakeBack(() => undo)
         await onChanged()
       }),
   }
@@ -63,13 +64,13 @@ export function useActionsOn(
           {problem}
         </p>
       )}
-      {copies && (
+      {takeBack && (
         <p className="row-note" role="status">
           Duplicated.{' '}
           <button
             onClick={() =>
               void run(async () => {
-                await deleteScores(copies)
+                await takeBack()
                 await onChanged()
               })
             }
@@ -88,7 +89,10 @@ export function useRowActions(
   { listed: { id }, ...changes }: RowProps,
   duplicate: (id: string) => Promise<string>,
 ) {
-  return useActionsOn([id], changes, async () => [await duplicate(id)])
+  return useActionsOn([id], changes, async () => {
+    const copy = await duplicate(id)
+    return () => deleteScores([copy])
+  })
 }
 
 // The row of something in the library that is no score of notes, as any
