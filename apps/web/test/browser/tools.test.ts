@@ -319,7 +319,7 @@ test('the metronome clicks at its tempo by the audio clock, follows it at once, 
     assert.ok(Math.abs(time - first.time - beat * 0.25) < 0.000_1)
     assert.equal(rate, beat % 3 === 0 ? 1 : 0.5)
   }
-  await page.locator('.beats li[data-lit]').waitFor()
+  await page.locator('.lights li[data-lit]').waitFor()
 
   await button(page, 'Eighths').click()
   const before = (await clicks()).length

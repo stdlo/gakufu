@@ -1,6 +1,7 @@
 import { Taps, TEMPO_RANGE, type Between } from '@gakufu/tools'
 import { useId, useRef } from 'react'
 import { BetweenPicture } from './BetweenPicture.tsx'
+import { Lights } from './Lights.tsx'
 import { NumberField } from './NumberField.tsx'
 import {
   BEATS_RANGE,
@@ -15,7 +16,6 @@ import { useMetronome } from './useMetronome.ts'
 import { useToolKeys } from './useToolKeys.ts'
 
 const PARTS: Between[] = [1, 2, 3, 4]
-const IN_ONE_ROW = 6
 
 function setTempo(tempo: number): void {
   chooseForTools({ tempo: within(TEMPO_RANGE, Math.round(tempo)) })
@@ -24,20 +24,9 @@ function setTempo(tempo: number): void {
 function Beats(props: { beats: number; lit: number | undefined }) {
   const { beats, lit } = props
   const set = (to: number) => chooseForTools({ beats: within(BEATS_RANGE, to) })
-  // More than fit in one row stand in two.
-  const columns = beats > IN_ONE_ROW ? Math.ceil(beats / 2) : beats
   return (
     <div className="beats">
-      <ol
-        aria-hidden="true"
-        style={{
-          gridTemplateColumns: `repeat(${columns}, minmax(0, 4rem))`,
-        }}
-      >
-        {Array.from({ length: beats }, (_, beat) => (
-          <li key={beat} data-lit={beat === lit || undefined} />
-        ))}
-      </ol>
+      <Lights beats={beats} lit={lit} />
       <div role="group" aria-label="Beats in a measure">
         <button
           className="large"

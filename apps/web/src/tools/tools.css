@@ -174,7 +174,7 @@
 }
 
 /* The lights: one a beat, and the first of the measure is square. */
-.beats > ol {
+.lights {
   display: grid;
   align-content: center;
   justify-content: center;
@@ -185,17 +185,17 @@
   list-style: none;
 }
 
-.beats li {
+.lights li {
   aspect-ratio: 1;
   border: 2px solid var(--field-edge);
   border-radius: 50%;
 }
 
-.beats li:first-child {
+.lights li:first-child {
   border-radius: 0;
 }
 
-.beats li[data-lit] {
+.lights li[data-lit] {
   border: 2rem solid var(--accent);
 }
 
@@ -307,7 +307,7 @@
 
 /* The system's few colours have no tint, so a light is filled with one. */
 @media (forced-colors: active) {
-  .beats li[data-lit] {
+  .lights li[data-lit] {
     border-color: Highlight;
   }
 
