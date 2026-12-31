@@ -1,5 +1,5 @@
 // How much of the server a person uses, in one line, and for an admin the
-// way to everyone else's.
+// way to everyone else's and to the features being tried.
 
 import { roomAt, type Room } from '@gakufu/place'
 import { useEffect, useState } from 'react'
@@ -26,7 +26,12 @@ export function RoomLine(props: { address: string }) {
     <>
       <p>You use {usedOf(room.used, room.limit)}.</p>
       {ofScores && <p>{ofScores}</p>}
-      {room.isAdmin && <Opener popover="people">People</Opener>}
+      {room.isAdmin && (
+        <>
+          <Opener popover="people">People</Opener>
+          <Opener popover="features">Beta features</Opener>
+        </>
+      )}
     </>
   )
 }

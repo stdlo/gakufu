@@ -253,6 +253,15 @@ export async function loadPeoplePanel(): Promise<ComponentType> {
   return PeoplePanel
 }
 
+// Whom the features being tried are on for, which only an admin opens.
+export async function loadFeaturesPanel(): Promise<ComponentType> {
+  const { FeaturesPanel } = await fetched(
+    () => import('./place/FeaturesPanel.tsx'),
+    'It didn’t load. Check the network.',
+  )
+  return FeaturesPanel
+}
+
 // What reads a code with the camera. Only a device that is being added to
 // others scans one.
 export function loadCamera(): Promise<typeof import('./place/camera.ts')> {

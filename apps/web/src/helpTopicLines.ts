@@ -36,6 +36,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Remove from this device” makes room here alone. “Delete” takes a score from every device.',
     'Options, “Syncing”, says how much room you use on the server, and how much there is for you.',
     'Whoever runs the server has “People” there: who uses how much, and “Invite someone”.',
+    '“Beta features”, beside it, has what is being tried: off, for them alone, or for everyone who syncs.',
     '“Stop syncing” keeps the scores here and on the server. Lost your words? Stop, then start with a new invite code.',
   ],
   files: [

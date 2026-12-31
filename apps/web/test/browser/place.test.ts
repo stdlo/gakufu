@@ -40,6 +40,10 @@ import {
   scannedPdf,
   type ChosenFile,
 } from './madeBook.ts'
+import {
+  openApp as openPhone,
+  openSample as openSampleOn,
+} from './phonePage.ts'
 import { keptOf, savedScore, storedScore } from './savedScore.ts'
 
 let place: TestPlace
@@ -2677,6 +2681,96 @@ test('an admin names a person, gives them other room, blocks them, and lets them
   await theirs.getByText('(blocked)').waitFor({ state: 'detached' })
   await phone.reload()
   await synced(phone)
+})
+
+const features = (page: Page) => page.locator('#features')
+
+// Has the circle menu on for whom the admin chooses.
+async function tryCircle(page: Page, whom: string): Promise<void> {
+  await openPanel(page)
+  await page.getByRole('button', { name: 'Beta features' }).click()
+  const circle = features(page).getByRole('group', { name: 'Circle menu' })
+  const isSet = page.waitForResponse(
+    (answer) => answer.request().method() === 'PUT' && answer.ok(),
+  )
+  await circle.getByText(whom, { exact: true }).click()
+  await isSet
+  await features(page).getByRole('button', { name: 'Close' }).click()
+}
+
+test('an admin has a feature off, on for themselves, or on for everyone, and each device follows with no request of its own, and with no network', async (t) => {
+  const { page, server } = await adminsDevice(t)
+  const { page: phone } = await openPhone(390, 844, 'on')
+  await startKeeping(phone, server)
+  // Help has an entry on the circle for whoever is offered it.
+  const hasCircle = async (on: Page) => {
+    await options(on).click()
+    await on.getByRole('button', { name: 'Help' }).click()
+    const help = on.getByRole('dialog', { name: 'Help' })
+    await help.getByText('How things work').waitFor()
+    const count = await help.getByText('The circle menu').count()
+    await on.keyboard.press('Escape')
+    return count > 0
+  }
+  assert.deepEqual(
+    [await hasCircle(page), await hasCircle(phone)],
+    [true, true],
+  )
+
+  await tryCircle(page, 'Only me')
+  const made = requestsOf(phone.context())
+  await phone.reload()
+  await synced(phone)
+  assert.deepEqual(
+    made.filter(({ path }) => /v1\/features|FeaturesPanel/.test(path)),
+    [],
+  )
+  assert.deepEqual(
+    [await hasCircle(page), await hasCircle(phone)],
+    [true, false],
+  )
+
+  await tryCircle(page, 'Off')
+  assert.equal(await hasCircle(page), false)
+  await page.context().route(`${server.address}/**`, (route) => route.abort())
+  await page.reload()
+  assert.equal(await hasCircle(page), false)
+
+  // Without a server it is as the build has it.
+  await openPanel(page)
+  await page.getByRole('button', { name: 'Stop syncing' }).click()
+  await page.keyboard.press('Escape')
+  assert.equal(await hasCircle(page), true)
+})
+
+test('a feature turned off while a score is open is there until the score is closed, which keeps what was written with it', async (t) => {
+  const { page, server } = await adminsDevice(t)
+  const { page: phone } = await openPhone(390, 844, 'on')
+  await startKeeping(phone, server)
+  await openSampleOn(phone, 'Ode to Joy')
+  const circle = phone.getByRole('button', { name: 'What to do' })
+  await circle.waitFor()
+
+  await tryCircle(page, 'Off')
+  const told = phone.waitForResponse((answer) =>
+    answer.url().startsWith(`${server.address}/v1/library?`),
+  )
+  await phone.evaluate(() => window.dispatchEvent(new Event('online')))
+  await told
+  await phone.waitForFunction(() =>
+    localStorage['gakufu.features'].includes('false'),
+  )
+  await circle.tap()
+  await phone.getByRole('menuitem', { name: 'Sharp' }).tap()
+  assert.equal(await circle.count(), 1)
+
+  await toLibrary(phone)
+  await openSampleOn(phone, 'Ode to Joy')
+  await phone.getByRole('button', { name: 'Play' }).waitFor()
+  assert.equal(await circle.count(), 0)
+  const { parts } = await savedScore(phone, 'Ode to Joy')
+  const [first] = parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
+  assert.equal(first?.notes[0]?.alter, 1)
 })
 
 test('leaving a place ends the send another tab has under way, and lets no tab send again', async () => {

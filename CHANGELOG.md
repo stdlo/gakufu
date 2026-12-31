@@ -307,6 +307,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- “Beta features”, beside “People” for whoever runs the server, has what is being tried off, on for them alone, or on for everyone who syncs with it: first the circle menu.
 - On a computer with a touch screen the keys that scroll work in the library, a list, and a book that is cut as they open, without a click first.
 - Options is one button in one place on every screen, with what is open, “This score”, “This song”, or “This book”, behind one tab and “Gakufu” behind the other, and no “More” to look under.
 - Sharing, saving, duplicating, and every kind of export are each one press in Options, and a title, a composer, or a tempo is taken at `Enter` or as you leave its field, with no Set button.

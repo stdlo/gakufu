@@ -4,7 +4,7 @@
 
 import { useEffect, useState, type ComponentType } from 'react'
 import { listEntries, onLibraryChange } from './db.ts'
-import { loadPeoplePanel, loadPlacePanel } from './lazy.ts'
+import { loadFeaturesPanel, loadPeoplePanel, loadPlacePanel } from './lazy.ts'
 import { onSynced, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { isBesideKept, isKeptAtPlace, markOf } from './stored.ts'
@@ -46,8 +46,8 @@ function Panel(props: { load: () => Promise<ComponentType> }) {
 }
 
 // Syncing, and what an admin of the server opens from there. Nobody else has a
-// button for that, and the server gives it to nobody else. Both are made anew
-// each time they open: a step taken by mistake, or the 24 words or a code once
+// button for that, and the server gives it to nobody else. Each is made anew
+// each time it opens: a step taken by mistake, or the 24 words or a code once
 // shown, are not there the next time.
 export function Place(props: { standsUnder?: string }) {
   const { standsUnder } = props
@@ -70,6 +70,15 @@ export function Place(props: { standsUnder?: string }) {
         isFresh
       >
         <Panel load={loadPeoplePanel} />
+      </Popover>
+      <Popover
+        id="features"
+        title="Beta features"
+        standsUnder={standsUnder}
+        about="place"
+        isFresh
+      >
+        <Panel load={loadFeaturesPanel} />
       </Popover>
     </>
   )
