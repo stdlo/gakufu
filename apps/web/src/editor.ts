@@ -63,9 +63,8 @@ type Snapshot = {
   score: Score
   selection: Selection | undefined
   cursor: Cursor
-  // Where writing left off on each staff that has been written on. A step that
-  // has none is of a change that leaves it as it was.
-  leftOff?: Cursor[]
+  // Where writing left off on each staff that has been written on.
+  leftOff: Cursor[]
 }
 
 // What the keys do. It is one value, so the editor is never in two modes

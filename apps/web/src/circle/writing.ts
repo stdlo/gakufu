@@ -6,18 +6,13 @@ import {
   cursorAt,
   durationTicks,
   eventAt,
+  isEarlier,
   tiedChain,
   type Cursor,
   type EventRef,
   type Score,
 } from '@gakufu/core'
 import { eventAtTick, single, type Editor } from '../editor.ts'
-
-function isEarlier(one: Cursor, other: Cursor): boolean {
-  return one.measure === other.measure
-    ? one.tick < other.tick
-    : one.measure < other.measure
-}
 
 // The writing cursor after a note was given another length: past the note where
 // that has come to last over it, so that the next one doesn't take its place.
@@ -52,7 +47,7 @@ export function goOnWriting(editor: Editor, writing: Editor): Editor {
     cursor: changed ? pastNote(editor.score, changed, cursor) : cursor,
     selection: single(last),
     past: editor.past.map((step) =>
-      step.score === score ? { score, selection, cursor } : step,
+      step.score === score ? { ...step, selection, cursor } : step,
     ),
   }
 }
