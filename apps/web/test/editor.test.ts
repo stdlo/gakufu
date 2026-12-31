@@ -7,6 +7,7 @@ import {
   markUnsure,
   newScore,
   odeToJoy,
+  parsePitchClass,
   partAt,
   performScore,
   scoreFromFile,
@@ -31,6 +32,7 @@ import {
   type Event,
   type EventRef,
   type Instrument,
+  type Note,
   type Part,
   type Score,
   type Step,
@@ -52,6 +54,7 @@ import {
   changeRecorderSize,
   showRecorderSystem,
 } from '../src/partChanges.ts'
+import { invertSelected, replaceChord } from '../src/chordShapes.ts'
 import { cut, copy, paste } from '../src/clipboard.ts'
 import { changeInSight, setLooker } from '../src/placeInSight.ts'
 import { graceTyped } from '../src/graceChanges.ts'
@@ -435,6 +438,84 @@ test('a piano key writes its own pitch, spelled in the key, and stacking adds it
   assert.equal(again.notice, 'D4 is in the chord already.')
   const viewing = blank()
   assert.equal(typePitch(viewing, 60).score, viewing.score)
+})
+
+// Notes given as 'G3 C4 E4'.
+function pitched(text: string): Note[] {
+  return text.split(' ').map((name) => {
+    const pitch = parsePitchClass(name)?.pitch
+    assert.ok(pitch)
+    return { ...pitch, octave: Number(name.at(-1)) }
+  })
+}
+
+// A piano's grand staff with a chord cut by the barline into two tied pieces on
+// the left hand's staff, fingered and accented, and selected.
+function tiedChord(): Editor {
+  const notes = pitched('C3 E3 G3').map((note, index): Note => ({
+    ...note,
+    finger: index === 0 ? 5 : 1,
+  }))
+  const { score } = writeEvents(
+    piano(2).score,
+    { part: 0, staff: 1, measure: 0, voice: 0, tick: 2 * TICKS_PER_QUARTER },
+    [
+      {
+        duration: { base: 'whole', dots: 0 },
+        notes,
+        articulations: ['accent'],
+      },
+    ],
+  )
+  return select(setEditing(openScore(score), true), {
+    part: 0,
+    staff: 1,
+    measure: 0,
+    voice: 0,
+    event: 1,
+  })
+}
+
+function onLeftStaff(score: Score, measure: number): string[] {
+  const part = partAt(score, 0)
+  const left = { ...part, staves: part.staves.slice(1) }
+  return written({ ...score, parts: [left] }, measure)
+}
+
+test('a chord turned to its next inversion keeps its staff, length, ties, and marks, but not its fingers, in one step', () => {
+  const editor = tiedChord()
+  const turned = invertSelected(editor, 1)
+  assert.deepEqual(onLeftStaff(turned.score, 0), ['r:half', 'E3+G3+C4:half~'])
+  assert.deepEqual(onLeftStaff(turned.score, 1), ['E3+G3+C4:half', 'r:half'])
+  const head = turned.selection?.head
+  assert.ok(head)
+  const event = eventAt(turned.score, head)
+  assert.deepEqual(event.articulations, ['accent'])
+  assert.ok(event.notes.every(({ finger }) => finger === undefined))
+  assert.equal(undo(turned).score, editor.score)
+  assert.deepEqual(onLeftStaff(invertSelected(turned, -1).score, 0), [
+    'r:half',
+    'C3+E3+G3:half~',
+  ])
+})
+
+test('another voicing takes the place of the selected chord whole, with more notes or fewer', () => {
+  const editor = tiedChord()
+  const at = editor.selection?.head
+  assert.ok(at)
+  const wider = replaceChord(editor, at, pitched('C3 E3 G3 C4'))
+  assert.deepEqual(onLeftStaff(wider.score, 0), ['r:half', 'C3+E3+G3+C4:half~'])
+  assert.deepEqual(onLeftStaff(wider.score, 1), ['C3+E3+G3+C4:half', 'r:half'])
+  assert.equal(undo(wider).score, editor.score)
+  const fewer = replaceChord(wider, at, pitched('C3 E3'))
+  assert.deepEqual(onLeftStaff(fewer.score, 1), ['C3+E3:half', 'r:half'])
+})
+
+test('with no chord selected there is none to invert, and it says so', () => {
+  const editor = type(toggleNotes(blank()), 'C')
+  const refused = invertSelected(editor, 1)
+  assert.equal(refused.score, editor.score)
+  assert.equal(refused.notice, 'Select a chord to invert it.')
 })
 
 test('with stacking off again, each letter is the next note', () => {

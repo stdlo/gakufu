@@ -86,6 +86,7 @@ import { SourcePane } from './SourcePane.tsx'
 import { Saying, StatusLine } from './StatusLine.tsx'
 import { ThisScore } from './ThisScore.tsx'
 import { askBox } from './textBox.ts'
+import { hearSelected } from './trying.ts'
 import { UnderBar, useAtMouse } from './UnderBar.tsx'
 import { IssuesPanel } from './Issues.tsx'
 import { issuesOf, type Issue } from './issues.ts'
@@ -338,6 +339,7 @@ export function EditorScreen(props: {
       if (staysForFinger) update((editor) => refuse(editor, ALWAYS_PIANO))
       else setPiano((shown) => !shown)
     },
+    hearSelected,
     openLookUp: () => document.getElementById(LOOK_UP)?.showPopover(),
     openOptions: () => document.getElementById(OPTIONS)?.showPopover(),
     openPlayIn: () => document.getElementById('play-in')?.showPopover(),

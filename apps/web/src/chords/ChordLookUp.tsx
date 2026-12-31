@@ -49,7 +49,7 @@ export function ChordLookUp(props: Props) {
     [typed, props.shown],
   )
   const reading = useMemo(
-    () => shown && readShown(shown, picked, semitones),
+    () => shown && readShown(shown, (names) => names[picked], semitones),
     [shown, picked, semitones],
   )
   const isShowing = reading && (reading.chord || reading.pitches.length > 0)

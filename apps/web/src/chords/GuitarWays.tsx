@@ -21,7 +21,8 @@ type Props = {
   // already is left out.
   onNeck?: TabPosition[]
   onPlay: (notes: Note[], instrument: Instrument) => void
-  onInsert?: (notes: Note[], instrument: Instrument) => void
+  onInsert?: ((notes: Note[], instrument: Instrument) => void) | undefined
+  isInPlace?: boolean
 }
 
 // The chord's shapes, with the one the score has first.
@@ -90,6 +91,7 @@ function isOnNeck({ frets }: Voicing, places: TabPosition[]): boolean {
 // the score, and a passage as tablature.
 export function GuitarWays(props: Props) {
   const { reading, guitar, onNeck, onPlay, onInsert } = props
+  const { isInPlace = false } = props
   // Working out the shapes for a tuning that isn't standard can take
   // 20 ms, too long to repeat each time the panel is drawn.
   const all = useMemo(() => voicingsOf(reading, guitar), [reading, guitar])
@@ -115,6 +117,7 @@ export function GuitarWays(props: Props) {
               details={detailsOf(voicing)}
               onPlay={() => onPlay(voicing.notes, 'guitar')}
               onInsert={onInsert && (() => onInsert(voicing.notes, 'guitar'))}
+              isInPlace={isInPlace}
             >
               <GuitarDiagram shape={voicing} />
               {voicing.omits.length > 0 && (

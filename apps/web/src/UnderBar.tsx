@@ -1,6 +1,7 @@
 import { fingersOf, PLUCKING_FINGERS, STEPS } from '@gakufu/core'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { pickNeeds } from './chordNotes.ts'
+import { invertNeeds } from './chordShapes.ts'
 import { NOTE_CHANGING } from './command.ts'
 import { NOTHING_COPIED, NOTHING_SELECTED } from './clipboard.ts'
 import { MenuOpener } from './CommandMenu.tsx'
@@ -42,13 +43,14 @@ export function useAtMouse(isEditing: boolean): boolean {
 // The bar over the foot of the page, which does to the selection what a
 // keyboard's keys do, for a mouse: it goes from note to note, moves the
 // selected notes, deletes, copies, and pastes them, where the mode does, holds
-// selecting on, picks one note of a chord, opens what can be done to their
-// rests, and holds a mode's own keys: the letters, a rest, and Stack in Notes,
-// the fingers in Fingers, and in Measures a chord held longer or shorter, the
-// repeat signs, and the endings. In Lyrics it has the hyphen that carries a
-// word on, the verses, a verse's words moved a note, and the verses as text.
-// What is selected is brought from under it as it comes. On a narrow page it has
-// two lines, so it says how high it is to what must keep clear of it.
+// selecting on, picks one note of a chord, turns a chord, opens what can be
+// done to their rests, and holds a mode's own keys: the letters, a rest, and
+// Stack in Notes, the fingers in Fingers, and in Measures a chord held longer
+// or shorter, the repeat signs, and the endings. In Lyrics it has the hyphen
+// that carries a word on, the verses, a verse's words moved a note, and the
+// verses as text. What is selected is brought from under it as it comes. On a
+// narrow page it has two lines, so it says how high it is to what must keep
+// clear of it.
 export function UnderBar(props: { run: Run }) {
   const { run } = props
   const bar = useRef<HTMLDivElement>(null)
@@ -85,6 +87,27 @@ export function UnderBar(props: { run: Run }) {
       pressed={isOneNote}
       idle={noChord}
     />
+  )
+  const nothingToInvert = useEditor(invertNeeds)
+  const inverting = instrument === 'piano' && (
+    <>
+      <Tool
+        id="invertUp"
+        run={run}
+        icon="up"
+        text="Invert"
+        label="Next inversion"
+        idle={nothingToInvert}
+      />
+      <Tool
+        id="invertDown"
+        run={run}
+        icon="down"
+        text="Invert"
+        label="Previous inversion"
+        idle={nothingToInvert}
+      />
+    </>
   )
   const otherSide = useEditor(
     (editor) => editor.mode.name === 'fingers' && editor.mode.otherSide,
@@ -206,6 +229,7 @@ export function UnderBar(props: { run: Run }) {
             <Tool id="delete" run={run} icon="erase" />
           </>
         )}
+        {(mode === 'normal' || mode === 'notes') && inverting}
       </div>
     </div>
   )

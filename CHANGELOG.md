@@ -29,6 +29,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- `Shift+I` and `Shift+Q` turn the selected chords of a piano to their next and previous inversion, and play them.
 - Going from viewing to editing, back, or from mode to mode no longer moves the page: the editing bar stands dimmed while viewing, a floating Fingering window stays where it is, and a mode begins where you are looking.
 - While viewing, the place in the music is a band over its staff, easy to find from a distance.
 - What was said of a key goes once a command does something else.
@@ -263,6 +264,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
+- “Inversions”, “Other shapes”, and the look-up play each way as it is pointed at, and while editing one press puts another inversion or shape in the place of the selected chord, with its staff, length, and marks.
+- Beside a chord’s inversions on the piano are its wider voicings: “Spread”, “Drop 2”, “With the octave”, and “Without the fifth”.
 - The title of the fingering window has three dots and a cross: the dots dock it left, right, or at the bottom, have it float, fit it to what is in it, and hold its settings.
 - The fingering window follows the pointer from any edge or corner, with the neck, the keys, and the recorder growing and shrinking in it, and keeps that size until it is docked or an edge is pressed twice.
 - Docked at the bottom the fingering window is about a quarter of the screen high, with what is in it side by side, and its top edge makes it higher.

@@ -203,6 +203,12 @@
     --over: calc(var(--ways) + var(--space-6));
   }
 
+  /* The names stay as the ways under them are slid. */
+  .names {
+    position: sticky;
+    left: 0;
+  }
+
   .ways {
     flex-wrap: nowrap;
     margin: 0;

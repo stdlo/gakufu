@@ -75,7 +75,8 @@ test('a button in it keeps Space from the editor around it', async () => {
   await page.getByRole('button', { name: /^Play C, Root/ }).focus()
   await page.keyboard.press('Space')
   const { played } = await page.evaluate(() => window.lookUp)
-  assert.equal(played.length, 1)
+  // It is heard as the keyboard comes to it, and once more as it is pressed.
+  assert.equal(played.length, 2)
   await page.close()
 })
 

@@ -41,6 +41,7 @@ import { NOTE_CHANGING, type Command } from './command.ts'
 import { BOTH_STAVES, selectBothStaves } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
 import { MOVING_COMMANDS } from './movingCommands.ts'
+import { invertSelected } from './chordShapes.ts'
 import { setBase, toggleDot, toggleTriplet } from './lengths.ts'
 import { addAbove, pickStep } from './chordNotes.ts'
 import { tie, typeChordNote } from './entry.ts'
@@ -180,6 +181,34 @@ export const NOTE_COMMANDS: Command[] = [
     key: 'Ctrl+ArrowDown',
     alsoKey: 'Ctrl+Shift+J',
     edit: (e) => pitchOctave(e, -1),
+  },
+  {
+    kind: 'chords',
+    button: 'under',
+    id: 'invertUp',
+    touch: 'around',
+    in: ['normal', 'notes'],
+    on: 'piano',
+    title: 'Next inversion',
+    words: 'invert turn chord up position lowest note over',
+    said: 'next inversion',
+    key: 'Shift+I',
+    edit: (e) => invertSelected(e, 1),
+    act: (shell) => shell.hearSelected(),
+  },
+  {
+    kind: 'chords',
+    button: 'under',
+    id: 'invertDown',
+    touch: 'around',
+    in: ['normal', 'notes'],
+    on: 'piano',
+    title: 'Previous inversion',
+    words: 'invert turn chord down last position highest note under',
+    said: 'previous inversion',
+    key: 'Shift+Q',
+    edit: (e) => invertSelected(e, -1),
+    act: (shell) => shell.hearSelected(),
   },
   {
     kind: 'notes',

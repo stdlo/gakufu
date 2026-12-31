@@ -89,6 +89,11 @@
   padding: var(--space-6);
 }
 
+.ways .play[aria-current] {
+  border-color: var(--accent);
+  background: var(--paper);
+}
+
 @media (hover: hover) {
   .ways .play:hover {
     border-color: var(--accent);

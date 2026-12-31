@@ -1,12 +1,13 @@
 import type { Note } from '@gakufu/core'
-import { nameChords, pianoShapes } from '@gakufu/theory'
+import { fromRoot, nameChords, pianoShapes } from '@gakufu/theory'
 import { useMemo } from 'react'
 import { ChordNames } from './chords/ChordNames.tsx'
-import { usePickedName } from './chords/picked.ts'
+import { usePickedRoot } from './chords/picked.ts'
 import { GuitarWays } from './chords/GuitarWays.tsx'
 import { PianoWays } from './chords/PianoWays.tsx'
 import { recorderName, RecorderWays } from './chords/RecorderWays.tsx'
 import { readShown, titleOf } from './chords/shown.ts'
+import { replaceChord } from './chordShapes.ts'
 import { eventAtTick } from './editor.ts'
 import { HandOnKeys } from './HandOnKeys.tsx'
 import { HandOnNeck } from './HandOnNeck.tsx'
@@ -14,7 +15,7 @@ import { HandOnRecorder } from './HandOnRecorder.tsx'
 import type { Looking } from './hands.ts'
 import { groupAt, shownOf, type NotesShown } from './notesShown.ts'
 import { recorderOf, useGuitarOf, type ShownOn } from './shownOn.ts'
-import { useEditor } from './store.ts'
+import { update, useEditor } from './store.ts'
 import { hear, putIn } from './trying.ts'
 
 type Props = ShownOn & {
@@ -59,21 +60,44 @@ export function Hand(props: Props) {
     () => shownOf(score, notes, guitar),
     [score, notes, guitar],
   )
-  const [picked, pickName] = usePickedName(shown)
+  const [picked, pickRoot] = usePickedRoot(shown)
   const reading = useMemo(
-    () => shown && readShown(shown, picked, 0),
+    () =>
+      shown &&
+      readShown(
+        shown,
+        (names) => names.find((chord) => fromRoot(chord).name === picked),
+        0,
+      ),
     [shown, picked],
   )
 
   const onHear = (played: Note[]) => hear(played, instrument, written)
-  const trying = {
-    onPlay: onHear,
-    onInsert: editing ? putIn : undefined,
-  }
-  const name = reading && titleOf(reading)
-  const names = reading && <ChordNames reading={reading} onPick={pickName} />
   const { groups, isSounding } = notes
   const isPassage = !isSounding && groups.length > 1
+  const [only] = isPassage || isSounding ? [] : groups
+  // The chord selected on this staff, whose place another way to play it takes.
+  const chordAt = isOwn && only && only.notes.length > 1 ? only.at : undefined
+  const trying = {
+    onPlay: onHear,
+    onInsert: !editing
+      ? undefined
+      : chordAt
+        ? (played: Note[]) =>
+            update((editor) => replaceChord(editor, chordAt, played))
+        : putIn,
+    isInPlace: chordAt !== undefined,
+  }
+  const name = reading && titleOf(reading)
+  const names = reading && (
+    <ChordNames
+      reading={reading}
+      onPick={(index) => {
+        const chord = reading.names[index]
+        if (chord) pickRoot(chord)
+      }}
+    />
+  )
 
   if (instrument === 'guitar') {
     return (

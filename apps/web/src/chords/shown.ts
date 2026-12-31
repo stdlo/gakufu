@@ -95,15 +95,16 @@ function readPitches(pitches: Pitch[]): Pitch[] {
   return lowToHigh([...bySound.values()])
 }
 
+// `pick` takes one of the names that fit, and with none it is the first.
 export function readShown(
   shown: Shown,
-  picked: number,
+  pick: (names: Chord[]) => Chord | undefined,
   semitones: number,
 ): Reading {
   if ('symbol' in shown) return readSymbol(shown, semitones)
   const written = readPitches(shown.events.flatMap((event) => event.notes))
   const names = nameChords(written)
-  const chord = names[picked] ?? names[0]
+  const chord = pick(names) ?? names[0]
   const interval = chord
     ? chordInterval(chord, semitones)
     : intervalForSemitones(semitones, NO_SHARPS_OR_FLATS)

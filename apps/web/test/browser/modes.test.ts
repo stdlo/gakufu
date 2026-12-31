@@ -609,12 +609,14 @@ test('the names of the notes, how they sound, and the other ways to play them ar
 
   await hand.getByRole('button', { name: 'Play this' }).click()
   await hand.getByRole('button', { name: 'Inversions' }).click()
-  // The way that is on the keys is not drawn again.
+  // The way that is written is marked, and a press on another puts it there.
   assert.equal(
-    await hand.getByRole('button', { name: /Root position/ }).count(),
-    0,
+    await hand
+      .getByRole('button', { name: /Root position/ })
+      .getAttribute('aria-current'),
+    'true',
   )
-  await hand.getByRole('button', { name: 'Insert C, 1st inversion' }).click()
+  await hand.getByRole('button', { name: /^Write C, 1st inversion/ }).click()
   const score = await savedScore(page, 'Ode to Joy')
   const at = { part: 0, staff: 1, measure: 0, voice: 0, event: 0 }
   assert.deepEqual(
