@@ -480,6 +480,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - “Delete the finger” on the circle takes the number you hold, and leaves the others of its chord.
 - A hand that rests on the screen beside a pencil does nothing.
 - A note you drag off the music goes on with your finger, and its name goes away with it.
+- On a phone held on its side Options opens with every button of “This score” in sight, Export too: the panel is wider, and its foot slides with it.
 - The library pulled down past its top and let go syncs at once and looks for a newer build, which it offers and never loads by itself.
 - “Stop”, “Slower”, and “Faster” are clear of the bar at the foot of an iPhone while a song is read.
 - A note dragged with a finger or a mouse no longer runs ahead of it on music that two fingers made larger.

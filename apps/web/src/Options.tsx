@@ -46,7 +46,8 @@ const TO_APP: Record<string, (isOnApp: boolean) => boolean> = {
 }
 
 // The two parts, each behind its tab. Both are laid out in one place, as high
-// as the higher, so that nothing outside them moves from one to the other.
+// as the higher, so that nothing outside them moves from one to the other. A low
+// screen has the one that is on alone.
 function Parts(props: {
   own: OwnOptions
   isOnApp: boolean
@@ -117,6 +118,15 @@ function Parts(props: {
   )
 }
 
+// On a low screen the two parts scroll as one, which is then at the start of
+// the part that comes into sight.
+function toStart(): void {
+  document
+    .getElementById(OPTIONS)
+    ?.querySelector('.popover-body')
+    ?.scrollTo(0, 0)
+}
+
 // Help, and with it what else is given, for a finger, whose bars have no room for
 // them.
 export function WaysByTouch({ children }: { children?: ReactNode }) {
@@ -154,14 +164,24 @@ export function Options(props: {
         id={OPTIONS}
         title="Options"
         refusal={props.refusal}
-        onOpen={props.onOpen}
+        onOpen={() => {
+          toStart()
+          props.onOpen?.()
+        }}
         onClose={() => {
           setOnApp(false)
           props.onClose?.()
         }}
       >
         {own ? (
-          <Parts own={own} isOnApp={isOnApp} onTurn={setOnApp} />
+          <Parts
+            own={own}
+            isOnApp={isOnApp}
+            onTurn={(toApp) => {
+              toStart()
+              setOnApp(toApp)
+            }}
+          />
         ) : (
           <div className="part">
             <AppOptions isInSight />

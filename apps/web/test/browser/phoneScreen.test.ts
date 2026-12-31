@@ -216,13 +216,13 @@ test(
     const { page, errors } = await openApp(320, 320)
     await press(page, 'Options')
     const start = await places(page)
-    const body = '#options .part'
+    const body = '#options .popover-body'
     await swipeOn(page, '#options .popover-heading', UP)
     assert.deepEqual(moved(start, await places(page)), [])
     await swipeOn(page, body, LEFT)
     assert.deepEqual(moved(start, await places(page)), [])
     for (let count = 0; count < 8; count += 1) await swipeOn(page, body, UP)
-    assert.deepEqual(moved(start, await places(page)), ['part down'])
+    assert.deepEqual(moved(start, await places(page)), ['popover-body down'])
     for (let count = 0; count < 9; count += 1) await swipeOn(page, body, DOWN)
     assert.deepEqual(moved(start, await places(page)), [])
     await press(page, 'Close')

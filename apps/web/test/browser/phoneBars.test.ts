@@ -929,6 +929,41 @@ test('Options and “This score” are whole on a phone’s screen, with nothing
   assert.deepEqual(errors, [])
 })
 
+for (const [width, height] of [
+  [844, 390],
+  [667, 375],
+  [568, 320],
+] as const) {
+  test(`on a screen ${width} by ${height} “This score” opens with all that is done with the score in sight, Export too, and the foot slides with it`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Options')
+    const last = page.getByRole('button', { name: 'Export PDF' })
+    // How far its lower edge is from the panel's.
+    const room = async () => {
+      const [button, panel] = await Promise.all([
+        last.boundingBox(),
+        page.locator('#options').boundingBox(),
+      ])
+      assert.ok(button && panel)
+      return panel.y + panel.height - (button.y + button.height)
+    }
+    assert.ok((await room()) >= 0, `${await room()} left`)
+    await page.locator('#options footer a').first().scrollIntoViewIfNeeded()
+    // The other part starts at its top, and this one does again.
+    const top = () =>
+      page
+        .locator('#options > .popover-body')
+        .evaluate((body) => body.scrollTop)
+    assert.ok((await top()) > 0)
+    await page.getByRole('tab', { name: 'Gakufu' }).tap()
+    assert.equal(await top(), 0)
+    await page.getByRole('tab', { name: 'This score' }).tap()
+    assert.ok((await room()) >= 0)
+    assert.deepEqual(errors, [])
+  })
+}
+
 test('an open score is saved and exported from its own menu, each file within the tap', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

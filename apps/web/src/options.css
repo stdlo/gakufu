@@ -129,6 +129,41 @@
   text-transform: inherit;
 }
 
+/* A low screen, as a phone's on its side, has no room to keep the foot in sight.
+   It scrolls with the part, under tabs that stay, so that what is done with the
+   open score is there as the panel opens. The panel is wider for the same. */
+@media screen and (max-height: 500px) {
+  #options {
+    --room: 0.5;
+    --popover-width: min(640px, var(--to) - var(--from));
+  }
+
+  #options > .popover-body {
+    display: block;
+    overflow: hidden auto;
+  }
+
+  #options .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--paper);
+  }
+
+  #options .part {
+    overflow: visible;
+  }
+
+  .done-with > .actions:not(.exporting) {
+    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  }
+
+  /* The other part would have the foot under it as far down as its own end. */
+  #options .part[data-off] {
+    display: none;
+  }
+}
+
 /* Which score this is. */
 #options p.detail {
   overflow-wrap: anywhere;
