@@ -18,6 +18,7 @@ import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
 import { setFullScreen, useFullScreen } from './fullScreen.ts'
+import { goBackTo } from './goingBack.ts'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
 import { arrange, type Side } from './desk.ts'
@@ -450,7 +451,7 @@ export function EditorScreen(props: {
           }),
       ),
     closeScore: () => {
-      location.hash = wayBack(props.list)?.to ?? '#/'
+      goBackTo(wayBack(props.list)?.to ?? '#/')
     },
     turnPage: (direction) => {
       // While a list is read, the page after a score's last is the next

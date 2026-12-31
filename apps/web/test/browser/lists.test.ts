@@ -137,6 +137,25 @@ test('Escape ends what is being changed and leaves the piece open, in a list and
   assert.deepEqual(errors, [])
 })
 
+test('Back in the browser leaves a piece for where it was opened from, and never returns to one that was left', async () => {
+  const { page, errors } = await openList('mouse')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: LIST }).click()
+  await isOpen(page, 'Printed')
+  await button(page, 'Next score').click()
+  await isOpen(page, 'Ode to Joy')
+  await page.goBack()
+  await button(page, 'Import').waitFor()
+
+  await page.getByRole('link', { name: LIST }).click()
+  await isOpen(page, 'Printed')
+  await wayBack(page).click()
+  await isAtList(page)
+  await page.goBack()
+  await button(page, 'Import').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 // Where the bars, what is on them, and what is read stand, by name.
 function places(page: Page): Promise<Record<string, number[]>> {
   return page.evaluate(() => {

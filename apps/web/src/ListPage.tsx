@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { changeList, listScores, loadList, type Listed } from './db.ts'
+import { goBack } from './goingBack.ts'
 import { Icon } from './icons.tsx'
 import { loadPages } from './lazy.ts'
 import {
@@ -131,6 +132,7 @@ export function ListPage(props: { id: string }) {
           href="#/"
           aria-label="Back to the library"
           title="Library"
+          onClick={goBack}
         >
           <Icon name="back" />
         </a>

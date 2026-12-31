@@ -18,6 +18,7 @@ import { Help } from '../HelpPopover.tsx'
 import { LineBox } from '../LineBox.tsx'
 import { LinkedBar } from '../LinkedBar.tsx'
 import { setFullScreen, useFullScreen } from '../fullScreen.ts'
+import { goBackTo } from '../goingBack.ts'
 import { ListBar, openNeighbour, wayBack, type ReadIn } from '../ListBar.tsx'
 import { OPTIONS } from '../Options.tsx'
 import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
@@ -334,7 +335,7 @@ export function SongScreen(props: {
     leave() {
       if (text) closeText()
       else if (isFull) setFullScreen(false)
-      else if (back) location.hash = back.to
+      else if (back) goBackTo(back.to)
     },
     saveCopy: () => saveSongCopy(song),
     print,

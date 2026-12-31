@@ -1,3 +1,4 @@
+import { goBack } from './goingBack.ts'
 import { Icon } from './icons.tsx'
 
 // Where the way back goes for a score read in a list: to the list, by its name.
@@ -14,6 +15,7 @@ export function BackLink({ back }: { back: Back }) {
       href={back?.to ?? '#/'}
       aria-label={back ? `Back to the list, ${name}` : 'Back to the library'}
       title={name}
+      onClick={goBack}
     >
       <Icon name="back" />
       <span>{name}</span>

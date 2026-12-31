@@ -19,6 +19,7 @@ import type { StoredBook } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
 import { setFullScreen, useFullScreen } from '../fullScreen.ts'
+import { goBackTo } from '../goingBack.ts'
 import { enlargeWithFingers } from '../larger.ts'
 import { isCovered } from '../leaving.ts'
 import { ListBar, openNeighbour, wayBack, type ReadIn } from '../ListBar.tsx'
@@ -259,7 +260,7 @@ export function PagesScreen(props: {
       else if (key === 'Escape') {
         if (writing.isByHand) writing.writeByHand(false)
         else if (isFull) setFullScreen(false)
-        else if (back) location.hash = back.to
+        else if (back) goBackTo(back.to)
       } else if (letter === 'o') setAsked(true)
       else if (key === 'F1') {
         event.preventDefault()

@@ -314,6 +314,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Back in the browser no longer returns to a score that was just left.
 - A list opens with its bar at the top, and the way back there names the list. The bar goes once a page is turned or the music plays, and an arrow back and a button that brings the bar stay in sight. It is the same for scores, pages, and songs.
 - `Esc` in a list goes back to the list once the bars are there.
 - “Full screen”, on every top bar at every width, takes the place of “Read”.
