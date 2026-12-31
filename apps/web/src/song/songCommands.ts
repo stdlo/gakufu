@@ -32,7 +32,7 @@ export function songCommands(on: {
   toggleScrolling: () => void
   // Says why nothing was done.
   refuse: (why: string) => void
-  read: () => void
+  toggleFullScreen: () => void
   give: (action: SongAction) => void
   riffs: RiffPlace[]
   takeRiff: (riff: RiffPlace) => void
@@ -109,10 +109,10 @@ export function songCommands(on: {
     })),
     ...(on.isLinked ? [] : changing),
     {
-      title: 'Read',
-      words: 'full screen stand bars hide show',
+      title: 'Full screen',
+      words: 'read stand bars hide show',
       keys: ['r'],
-      run: on.read,
+      run: on.toggleFullScreen,
     },
     {
       title: 'Next score of the list',

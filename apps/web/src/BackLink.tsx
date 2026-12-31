@@ -4,16 +4,19 @@ import { Icon } from './icons.tsx'
 // From any other, and from a piece of a book, it goes to the library.
 export type Back = { to: string; name: string } | undefined
 
-// The way back from the score, to its list or else to the library.
+// The way back from the score, to its list or else to the library, with the
+// name of where it goes.
 export function BackLink({ back }: { back: Back }) {
+  const name = back?.name ?? 'Library'
   return (
     <a
-      className="tool"
+      className="tool way-back"
       href={back?.to ?? '#/'}
-      aria-label={back ? 'Back to the list' : 'Back to the library'}
-      title={back?.name ?? 'Library'}
+      aria-label={back ? `Back to the list, ${name}` : 'Back to the library'}
+      title={name}
     >
       <Icon name="back" />
+      <span>{name}</span>
     </a>
   )
 }

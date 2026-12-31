@@ -44,7 +44,7 @@ const LENGTHS = [
 ]
 
 for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
-  test(`a note tapped offers “From here”, “Repeat”, and “Change”, which puts the fourteen that change it in the bar’s place, on a screen ${width} wide`, async () => {
+  test(`a note tapped offers “From here”, “Repeat”, and “Change”, which puts the fourteen that change it in their place, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
     const { x, y } = await notehead(page, 2)
@@ -63,9 +63,10 @@ for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
       ...['Up a step', 'Down a step', 'Sharpen', 'Flatten'],
       ...['Delete', 'Undo', 'Done'],
     ])
+    // Besides those there are the way back, Full screen, and Options.
     assert.equal(
       await page.locator(':is(button, a, input):visible').count(),
-      14,
+      17,
     )
     await assertUsable(page, 'The kit for a note')
     await press(page, 'Up a step')
@@ -88,8 +89,7 @@ test('“+” has only what the kit’s mode offers, does it and closes, and sea
   await assertUsable(page, 'What “+” has')
   await sheet.getByRole('button', { name: 'Voice 2' }).waitFor()
   // A tap beside it closes it and does nothing to the music.
-  const { x, y } = await notehead(page, 3)
-  await page.touchscreen.tap(x, y)
+  await page.locator('.heading').tap()
   assert.equal(await sheet.count(), 0)
   await press(page, 'Down a step')
   assert.deepEqual((await stored(page, 'Ode to Joy'))[0], 'D4 quarter')
@@ -575,32 +575,37 @@ function musicTop(page: Page): Promise<number> {
 }
 
 for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
-  test(`while viewing a finger has five controls in one row, and a tap on the page puts them away and brings them back with the music where it was, on a screen ${width} wide`, async () => {
+  test(`while viewing a finger has its controls in one row, and a tap on the page puts them away, but for the way back and the button that brings the rest again, with the music where it was, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
     const bar = page.getByRole('toolbar', { name: 'Score' })
     const controls = page.locator(':is(button, a, input):visible')
-    assert.equal(await controls.count(), 5)
-    assert.equal(await bar.locator('> *').count(), 5)
-    const boxes = await bar.locator('> *').evaluateAll((all) =>
-      all.map((one) => {
-        const { width: across, top } = one.getBoundingClientRect()
-        return { across: Math.round(across), top }
-      }),
-    )
-    const [first] = boxes
-    for (const { across, top } of boxes) {
-      assert.ok(first && Math.abs(across - first.across) <= 1, `${across} wide`)
-      assert.equal(top, first.top)
-    }
+    const places = () =>
+      controls.evaluateAll((all) =>
+        all.map((one) => {
+          const { left, top } = one.getBoundingClientRect()
+          return [left, top]
+        }),
+      )
+    const shown = await places()
+    assert.deepEqual(await namesIn(page.locator('.bar.top')), [
+      ...['Play', 'Fingering', 'Piano', 'Edit'],
+      ...['Full screen', 'Options'],
+    ])
+    assert.equal(shown.length, 7)
+    assert.equal(new Set(shown.map(([, top]) => top)).size, 1)
     await assertUsable(page, 'Viewing')
 
     const at = await musicTop(page)
     const line = await page.locator('.systems svg').first().elementHandle()
     // The title is on the page and is no music.
-    await page.touchscreen.tap(width / 2, 30)
-    await bar.waitFor({ state: 'detached' })
-    assert.equal(await controls.count(), 0)
+    await page.locator('.heading').tap()
+    await bar.waitFor({ state: 'hidden' })
+    const [back, , , , , toggle] = shown
+    assert.deepEqual(await places(), [back, toggle])
+    await page.getByRole('link', { name: 'Back to the library' }).waitFor()
+    await page.getByRole('button', { name: 'Show the bars' }).waitFor()
+    await assertUsable(page, 'The full screen')
     assert.equal(await musicTop(page), at)
     await page.touchscreen.tap(width / 2, height / 2)
     await bar.waitFor()
@@ -611,12 +616,15 @@ for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
   })
 }
 
-test('with issues the bar for a finger has their count at its end', async () => {
+test('with issues the bar for a finger has their count, which has the room of Fingering on a phone', async () => {
   const { page, errors } = await openApp()
   await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
-  const bar = page.getByRole('toolbar', { name: 'Score' })
+  const bar = page.locator('.bar.top')
   await bar.getByRole('button', { name: '4 issues' }).waitFor()
-  assert.equal(await bar.locator('> *').count(), 6)
+  assert.equal(
+    await bar.getByRole('button', { name: 'Fingering' }).isVisible(),
+    false,
+  )
   await assertUsable(page, 'With issues')
   await press(page, '4 issues')
   await page.getByRole('complementary', { name: 'Issues' }).waitFor()
@@ -632,14 +640,14 @@ test('a laptop with a touch screen has the bars of whichever was used last, with
   const page = await context.newPage()
   await page.goto(address)
   await openByClick(page, 'Ode to Joy')
-  const topBar = page.locator('.bar.top')
-  const touchBar = page.getByRole('toolbar', { name: 'Score' })
+  const mouseTools = page.getByRole('group', { name: 'Viewing or editing' })
+  const touchTools = page.getByRole('toolbar', { name: 'Score' })
   const by = async (pointer: 'touch' | 'mouse', y: number) => {
     const { x } = await notehead(page, 1)
     if (pointer === 'touch') await page.touchscreen.tap(x, y)
     else await page.mouse.click(x, y)
-    await (pointer === 'touch' ? touchBar : topBar).waitFor()
-    await (pointer === 'touch' ? topBar : touchBar).waitFor({
+    await (pointer === 'touch' ? touchTools : mouseTools).waitFor()
+    await (pointer === 'touch' ? mouseTools : touchTools).waitFor({
       state: 'hidden',
     })
   }

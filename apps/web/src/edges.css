@@ -19,6 +19,13 @@
     padding-top: max(var(--space-6), var(--inset-top));
   }
 
+  /* A finger's tools are high, and the bar keeps its room while the screen is
+     full, so it is no higher than they are. */
+  :root[data-pointer='touch'] .bar.top {
+    padding-top: max(var(--space-2), var(--inset-top));
+    padding-bottom: var(--space-2);
+  }
+
   .foot {
     padding-bottom: var(--inset-foot);
     background: var(--chrome);
@@ -29,7 +36,7 @@
   }
 
   /* With nothing at the foot the music has the screen to its end. */
-  .editor[data-reading] .foot:not(:has(> .list-bar)) {
+  .foot:not(:has(> :not(:empty))) {
     padding-bottom: 0;
   }
 
@@ -45,8 +52,9 @@
     }
   }
 
-  /* A bar over the pages or under them is what stands at that edge. */
-  .editor:not([data-reading]) > .pages-and-tools {
+  /* The bar over the pages is what stands at that edge, and so is one under
+     them. */
+  .pages-and-tools {
     --inset-top: 0px;
   }
 

@@ -7,7 +7,8 @@
   }
 
   /* The bars keep to icons, and the words stay for a screen reader. */
-  .bar .icon + span {
+  .bar > :not(.way-back) .icon + span,
+  .bar > .tool:not(.way-back) > .icon + span {
     position: absolute;
     width: 1px;
     height: 1px;

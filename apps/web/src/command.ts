@@ -54,6 +54,10 @@ export type Shell = {
   // Opens the next score of the list the open one is read in, or the one
   // before.
   openNeighbour: (direction: 1 | -1) => void
+  // Takes the bars away, or brings them back.
+  toggleFullScreen: () => void
+  // Brings the bars back, or where they are there goes back to the list.
+  stepOut: () => void
   openHelp: () => void
 }
 

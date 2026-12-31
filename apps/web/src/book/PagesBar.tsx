@@ -1,70 +1,48 @@
 import type { PagesPiece } from '@gakufu/pages'
-import { useRef } from 'react'
-import { HelpOpener } from '../Help.tsx'
-import { Icon } from '../icons.tsx'
-import { OptionsOpener } from '../Options.tsx'
 import type { Back } from '../BackLink.tsx'
+import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
-import { useWholeRow } from '../wholeRow.ts'
+import { PieceBar, wordsOf } from '../PieceBar.tsx'
 
 // What the bar has words on, the least needed first.
-const WORDED = ['.help-opener', '.options-opener', '.read > .tool', '.write']
-
-function leastNeededWords(bar: HTMLElement): Element[] {
-  return WORDED.map((selector) => bar.querySelector(selector)).filter(
-    (element) => element !== null,
-  )
-}
+const leastNeededWords = wordsOf([
+  '.help-opener',
+  '.full-screen',
+  '.options-opener',
+  '.write',
+])
 
 // The top bar of a score that is pages: what of the bar of any score works
 // without notes.
 export function PagesBar(props: {
   piece: PagesPiece
   back: Back
-  onRead: () => void
+  isFull: boolean
+  onFull: () => void
   // Writing with a finger or the mouse, as the pencil always does.
+  isWriting: boolean
   onWrite: () => void
 }) {
-  const { back } = props
   const { title, composer } = props.piece
-  const bar = useRef<HTMLElement>(null)
-  useWholeRow(bar, leastNeededWords)
   return (
-    <header className="bar top" ref={bar}>
-      <a
-        className="tool"
-        href={back?.to ?? '#/'}
-        aria-label={back ? 'Back to the list' : 'Back to the library'}
-        title={back?.name ?? 'Library'}
-      >
-        <Icon name="back" />
-      </a>
-      <div className="score-name">
-        <h1 title={title}>{title}</h1>
-        {composer && <span>{composer}</span>}
-      </div>
-      <div className="read">
-        <button
-          className="tool"
-          title="Read (R)"
-          onPointerDown={keepFocus}
-          onClick={props.onRead}
-        >
-          <Icon name="stand" />
-          <span>Read</span>
-        </button>
-      </div>
+    <PieceBar
+      back={props.back}
+      title={title}
+      by={composer}
+      isFull={props.isFull}
+      onFull={props.onFull}
+      leastNeeded={leastNeededWords}
+    >
       <button
         className="tool write"
         title="Write (W)"
+        aria-pressed={props.isWriting}
         onPointerDown={keepFocus}
         onClick={props.onWrite}
       >
         <Icon name="pencil" />
         <span>Write</span>
       </button>
-      <HelpOpener />
-      <OptionsOpener isNamed />
-    </header>
+    </PieceBar>
   )
 }

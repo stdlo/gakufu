@@ -31,8 +31,8 @@ export function useSongKeys(on: {
   togglePlaying: () => void
   toggleScrolling: () => void
   toggleText: () => void
-  toggleReading: () => void
-  // Leaves the text, or else the reading view.
+  toggleFullScreen: () => void
+  // Leaves the text, or else the full screen, or else for the list.
   leave: () => void
   saveCopy: () => void
   print: () => void
@@ -72,7 +72,7 @@ export function useSongKeys(on: {
       case 'e':
         return on.toggleText
       case 'r':
-        return on.toggleReading
+        return on.toggleFullScreen
       case ':':
         return on.openLine
       case 'f1':

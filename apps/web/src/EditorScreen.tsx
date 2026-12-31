@@ -6,7 +6,7 @@ import {
   type Score,
 } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
 import { ChangeBar } from './circle/ChangeBar.tsx'
@@ -17,6 +17,7 @@ import { NOTHING } from './clearOfWork.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
+import { setFullScreen, useFullScreen } from './fullScreen.ts'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
 import { arrange, type Side } from './desk.ts'
@@ -54,7 +55,14 @@ import { LookUp, LOOK_UP } from './LookUp.tsx'
 import { loadSongs } from './lazy.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, openNeighbour, wayBack, type ReadIn } from './ListBar.tsx'
-import { endTyping, isReading, isTyping, setEditing, touch } from './modes.ts'
+import {
+  endTyping,
+  isReading,
+  isTyping,
+  setEditing,
+  setReading,
+  touch,
+} from './modes.ts'
 import { duplicate } from './newScores.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
@@ -66,13 +74,14 @@ import {
   togglePlayback,
   toggleRepeating,
   usePlaying,
+  useWaiting,
 } from './playback.ts'
 import { changeInSight } from './placeInSight.ts'
 import { strike } from './piano/hand.ts'
 import { PianoWindow } from './piano/PianoWindow.tsx'
 import { typedMidi } from './piano/typedKeys.ts'
 import { PlayIn } from './PlayIn.tsx'
-import { turnPage } from './reading.ts'
+import { topMeasure, turnPage } from './reading.ts'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
 import { isBusy, isTaking } from './playInState.ts'
 import { takePrintRequest, usePrint } from './print.ts'
@@ -102,9 +111,11 @@ import {
   shownScore,
 } from './verseText.ts'
 import { TypedLine } from './TypedLine.tsx'
+import { goToMeasure } from './selection.ts'
+import { isOfSound } from './soundNotices.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import { isUnkept } from './unkept.ts'
-import { useHasKeyboard, usePointer } from './pointer.ts'
+import { pressedBy, useHasKeyboard, usePointer } from './pointer.ts'
 import { TouchBar } from './TouchBar.tsx'
 import { bothCovered } from './windowBox.ts'
 import { opensClear, useSideWidth } from './usualSizes.ts'
@@ -223,6 +234,11 @@ export function EditorScreen(props: {
   const mode = useEditor((editor) => editor.mode.name)
   const reading = useEditor(isReading)
   const typing = useEditor(isTyping)
+  // A score read in a list is read whenever it is not worked on, with the bars
+  // there or away. Any other is viewed while they are there.
+  const isToRead = props.list !== undefined && !props.list.isBook
+  const isFullScreen = useFullScreen()
+  const isFull = isFullScreen && reading
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const hasGuitar = useEditor((editor) =>
     editor.score.parts.some((part) => part.instrument === 'guitar'),
@@ -231,11 +247,14 @@ export function EditorScreen(props: {
   const [palette, setPalette] = useState<Listed>()
   const [typedLine, setTypedLine] = useState(false)
   const playing = usePlaying()
+  const waiting = useWaiting()
+  const isGoing = playing || waiting
   const source = useSource()
   // What is beside the score. The fingering starts open on a guitar score,
-  // where it shows the neck, but only where it takes nothing from the music.
+  // where it shows the neck, but only where it takes nothing from the music,
+  // and not where that is to be read.
   const [hasFingering, setHasFingering] = useState(
-    () => hasGuitar && !source?.shown && opensClear(),
+    () => hasGuitar && !isToRead && !source?.shown && opensClear(),
   )
   const [hasIssues, setHasIssues] = useState(false)
   const screen = useWindowSize()
@@ -258,10 +277,10 @@ export function EditorScreen(props: {
   const isByTouch = usePointer() === 'touch'
   const isAtMouse = useAtMouse(mode !== 'view')
   const hasKeyboard = useHasKeyboard()
-  const showsPages = source?.shown === true && !reading
-  const showsIssues = hasIssues && !reading
+  const showsPages = source?.shown === true && !isFull
+  const showsIssues = hasIssues && !isFull
   const isFingeringOn = hasFingering && !(isPhone && hasIssues)
-  const showsFingering = isFingeringOn && !reading
+  const showsFingering = isFingeringOn && !isFull
   // By touch the circle of choices takes the place of the rows of tools for
   // notes and measures. What is held has it open.
   const usesCircle = useCircle()
@@ -269,7 +288,10 @@ export function EditorScreen(props: {
   const [held, setHeld] = useState<Held>()
   const staysForFinger =
     isByTouch && mode === 'notes' && !(hasFingering && instrument === 'guitar')
-  const showsPiano = (hasPiano || staysForFinger) && !reading && !isTextOpen
+  const showsPiano = (hasPiano || staysForFinger) && !isFull && !isTextOpen
+  // Under the keys that notes are written with, a phone has room for the music
+  // or for the bar, and Done brings the bar back.
+  const hasBar = !(isPhone && isByTouch && mode === 'notes')
   const issueCount = useEditor((editor) => issuesOf(editor.score).length)
   // The import report is a way in to the list until the list is open.
   const isWayIn = !hasIssues && issueCount > 0
@@ -294,13 +316,64 @@ export function EditorScreen(props: {
   const staysAwake = reading || (props.list !== undefined && mode === 'view')
   useEffect(() => (staysAwake ? keepAwake() : undefined), [staysAwake])
 
+  function hideBars() {
+    update((editor) => setReading(editor, true))
+    setFullScreen(isReading(getEditor()))
+  }
+  function showBars() {
+    setFullScreen(false)
+    if (!isToRead) update((editor) => setReading(editor, false))
+  }
+  // Editing brings the bars back.
+  useEffect(() => {
+    if (!reading) setFullScreen(false)
+  }, [reading])
+
+  // What is open beside the score or under it was asked for, and would go with
+  // the bars.
+  const isAccompanied =
+    showsPages || showsIssues || showsFingering || showsPiano
+  // The bars go as a score is read on: its page is turned, or it plays.
+  function readOn() {
+    if (isReading(getEditor()) && !isAccompanied) setFullScreen(true)
+  }
+  const playOn = useEffectEvent(readOn)
+  useEffect(() => {
+    if (isGoing) playOn()
+  }, [isGoing])
+
   // Opens the score after this one in its list, or the one before. With none,
-  // it says so.
+  // it says so, with the bars there to go on from.
   function goToNeighbour(direction: 1 | -1) {
     const { list } = props
     if (openNeighbour(list, direction)) return
+    showBars()
     const end = direction === 1 ? 'The last of the list.' : 'The first of it.'
     update((editor) => refuse(editor, list ? end : 'Not read in a list.'))
+  }
+
+  // Why there is no sound is said with the bars.
+  const isSilent = useEditor(({ notice }) => notice && isOfSound(notice))
+  const sayWhy = useEffectEvent(() => {
+    if (isFull) showBars()
+  })
+  useEffect(() => {
+    if (isSilent) sayWhy()
+  }, [isSilent])
+
+  // Where the page stood as the score last stopped.
+  const restedAt = useRef<number>(undefined)
+  const wasPlaying = useRef(false)
+  useEffect(() => {
+    if (wasPlaying.current && !playing) restedAt.current = topMeasure()
+    wasPlaying.current = playing
+  }, [playing])
+  // A score that is read plays from the line the reader has turned to, since
+  // nothing on it is selected.
+  function selectWhatIsRead() {
+    const at = topMeasure()
+    if (!reading || isGoing || at === restedAt.current) return
+    update((editor) => goToMeasure(editor, at ?? 0))
   }
 
   // A score opened by the library's "Export PDF" is printed at once.
@@ -310,6 +383,7 @@ export function EditorScreen(props: {
 
   const shell: Shell = {
     togglePlayback: () => {
+      selectWhatIsRead()
       togglePlayback()
       if (isPlaying()) sayJumpNotice()
     },
@@ -381,10 +455,14 @@ export function EditorScreen(props: {
     turnPage: (direction) => {
       // While a list is read, the page after a score's last is the next
       // score's first. A score that is being edited is not left by a turn.
-      if (turnPage(direction) || !props.list) return
-      if (getEditor().mode.name === 'view') goToNeighbour(direction)
+      const hasTurned = turnPage(direction)
+      const isLeft = !hasTurned && props.list && mode === 'view'
+      if (hasTurned || isLeft) readOn()
+      if (isLeft) goToNeighbour(direction)
     },
     openNeighbour: goToNeighbour,
+    toggleFullScreen: () => (isFull ? showBars() : hideBars()),
+    stepOut: () => (isFull ? showBars() : shell.closeScore()),
     openHelp: () => document.getElementById('help')?.showPopover(),
   }
 
@@ -444,6 +522,10 @@ export function EditorScreen(props: {
       update((editor) => editor)
     }
     act?.(shell)
+    // What a finger has changed in a list is read on.
+    if (command.id === 'view' && isToRead && pressedBy() === 'touch') {
+      update((editor) => setReading(editor, true))
+    }
   }
 
   useEffect(() => {
@@ -508,14 +590,6 @@ export function EditorScreen(props: {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
-  const onBar = {
-    run,
-    back: wayBack(props.list),
-    sidePanel: isFingeringOn,
-    piano: showsPiano,
-    issues: hasIssues,
-  }
-
   // Where each stands. A window that floats has no place in the desk.
   const fingeringAt = useStandsAt('fingering')
   const fingeringWidth = useSideWidth('fingering')
@@ -546,13 +620,27 @@ export function EditorScreen(props: {
       className="editor"
       data-mode={mode}
       data-help={isByTouch ? 'touch' : mode}
-      data-reading={reading || undefined}
+      data-full-screen={isFull || undefined}
       data-typing={typing || undefined}
     >
-      {!isByTouch && (
-        <TopBar {...onBar} playing={playing} listing={palette !== undefined} />
+      {hasBar && (
+        <TopBar
+          run={run}
+          back={wayBack(props.list)}
+          playing={playing}
+          reading={reading}
+          isFull={isFull}
+          onFull={() => {
+            if (mode !== 'view') run(commandById('view'))
+            shell.toggleFullScreen()
+          }}
+          sidePanel={isFingeringOn}
+          piano={showsPiano}
+          issues={hasIssues}
+          listing={palette !== undefined}
+        />
       )}
-      {!isByTouch && <EditBar run={run} />}
+      {!isByTouch && !reading && <EditBar run={run} />}
       {unsaved && (
         <div className="report" role="alert">
           <p className="problem">Not saved: the browser refused to store it.</p>
@@ -602,13 +690,14 @@ export function EditorScreen(props: {
             covered={covered}
             onHold={hasCircle ? setHeld : undefined}
             onTurn={shell.turnPage}
+            onFullScreen={shell.toggleFullScreen}
             onSwipe={(direction) => {
               if (props.list) goToNeighbour(direction)
             }}
           />
           <div className="window-room" ref={room} />
           {isAtMouse && !isByTouch && !isTextOpen && <UnderBar run={run} />}
-          {isByTouch && !hasKeyboard && <Saying run={run} />}
+          {(reading || (isByTouch && !hasKeyboard)) && <Saying run={run} />}
           {hasCircle &&
             !reading &&
             !isTextOpen &&
@@ -650,7 +739,7 @@ export function EditorScreen(props: {
       </div>
       <div className="foot">
         {isTextOpen && <VerseText />}
-        {!reading && !isTextOpen && (
+        {!isFull && !isTextOpen && (
           <div className="under-score">
             {hasKit &&
               (hasCircle && (mode === 'normal' || mode === 'measures') ? (
@@ -658,7 +747,7 @@ export function EditorScreen(props: {
               ) : (
                 <Kit run={run} mode={mode} hasPiano={showsPiano} />
               ))}
-            {isByTouch && mode === 'view' && <TouchBar {...onBar} />}
+            {isByTouch && mode === 'view' && <TouchBar run={run} />}
           </div>
         )}
         {hasCircle && !reading && !isTextOpen && (
@@ -672,7 +761,7 @@ export function EditorScreen(props: {
             onClose={() => setTypedLine(false)}
           />
         )}
-        {(!isByTouch || hasKeyboard) && (
+        {!reading && (!isByTouch || hasKeyboard) && (
           <StatusLine
             hints={settings.hints === 'shown'}
             chordKeys={settings.chordKeys}

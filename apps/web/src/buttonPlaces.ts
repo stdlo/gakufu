@@ -24,7 +24,7 @@ const PLACE_WORD: Record<Place, string> = {
 
 // The same for a finger, of what it has while viewing.
 const PLACE_BY_TOUCH: Partial<Record<Place | TouchPlace, string>> = {
-  bar: 'bar under the page',
+  bar: 'top bar',
   touched: 'on a note you tap',
   score: '“This score” in Options',
   options: 'the foot of Options',

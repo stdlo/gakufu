@@ -18,6 +18,7 @@ import { keepAwake } from '../awake.ts'
 import type { StoredBook } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
+import { setFullScreen, useFullScreen } from '../fullScreen.ts'
 import { enlargeWithFingers } from '../larger.ts'
 import { isCovered } from '../leaving.ts'
 import { ListBar, openNeighbour, wayBack, type ReadIn } from '../ListBar.tsx'
@@ -79,7 +80,7 @@ function asBefore<T>(shown: T, stored: T): T {
 }
 
 // A score that is pages of a book, open to be read: page after page, or two
-// side by side, with the bars away until they are asked for.
+// side by side. The bars go once a page is turned.
 export function PagesScreen(props: {
   stored: StoredPiece
   // Given for a score read in a list: the list, and where the score is in it.
@@ -88,11 +89,12 @@ export function PagesScreen(props: {
   onImported: (id: string, report: ImportReport) => void
 }) {
   const { list } = props
+  const back = wayBack(list)
   const { id } = props.stored
   const [piece, setPiece] = useState(props.stored.piece)
   const [book, setBook] = useState<StoredBook>()
   const [worker] = useState(() => new PagesWorker())
-  const [isReading, setReading] = useState(true)
+  const isFull = useFullScreen()
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [place, setPlace] = useState<PlaceIn>(() => ({
     part: leftAt(id) ?? 0,
@@ -153,17 +155,19 @@ export function PagesScreen(props: {
     setPlace(to)
   }
 
-  // After the last page comes the first of the list's next score.
+  // After the last page comes the first of the list's next score, and after the
+  // last of all the bars are back, to go on from.
   function turn(direction: 1 | -1) {
+    if (screens.length === 0) return
     const first = screens[now + direction]?.[0]
     if (first) goTo({ part: first.part, from: first.from })
-    else if (screens.length > 0) openNeighbour(list, direction)
+    setFullScreen(first !== undefined || openNeighbour(list, direction))
   }
 
   const { isHeld, ignore, handlers } = useTouch({
     isLarger: sight !== undefined,
     onTurn: turn,
-    onMiddle: () => setReading((reading) => !reading),
+    onMiddle: () => setFullScreen(!isFull),
   })
 
   const isOther = isHeld || isAsked
@@ -227,10 +231,7 @@ export function PagesScreen(props: {
   )
   const coming = useComing(id, book, inSight)
 
-  function write() {
-    setReading(true)
-    writing.writeByHand(true)
-  }
+  const toggleWriting = () => writing.writeByHand(!writing.isByHand)
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -250,16 +251,15 @@ export function PagesScreen(props: {
       const direction = key === ' ' && isOnButton ? undefined : TURNS[key]
       if (direction) {
         event.preventDefault()
-        if (event.shiftKey && key.startsWith('Page'))
+        if (event.shiftKey && key.startsWith('Page')) {
           openNeighbour(list, direction)
-        else turn(direction)
-      } else if (letter === 'r') setReading((reading) => !reading)
-      else if (letter === 'w') {
+        } else turn(direction)
+      } else if (letter === 'r') setFullScreen(!isFull)
+      else if (letter === 'w') toggleWriting()
+      else if (key === 'Escape') {
         if (writing.isByHand) writing.writeByHand(false)
-        else write()
-      } else if (key === 'Escape') {
-        if (writing.isByHand) writing.writeByHand(false)
-        else setReading(false)
+        else if (isFull) setFullScreen(false)
+        else if (back) location.hash = back.to
       } else if (letter === 'o') setAsked(true)
       else if (key === 'F1') {
         event.preventDefault()
@@ -361,13 +361,15 @@ export function PagesScreen(props: {
     <div
       className="editor"
       data-help="pages"
-      data-reading={isReading || undefined}
+      data-full-screen={isFull || undefined}
     >
       <PagesBar
         piece={piece}
-        back={wayBack(list)}
-        onRead={() => setReading(true)}
-        onWrite={write}
+        back={back}
+        isFull={isFull}
+        onFull={() => setFullScreen(!isFull)}
+        isWriting={writing.isByHand}
+        onWrite={toggleWriting}
       />
       {(problem ?? coming.whyNot) && (
         <p className="problem" role="alert">

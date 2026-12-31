@@ -635,19 +635,20 @@ test('a line typed at a song brings its bars back, and is where the letters go',
   assert.deepEqual(errors, [])
 })
 
-test('in a list a song opens with the bars away, turns by a tap on a side, goes on to the next at its end, and is where it was left when it is gone back to', async () => {
+test('in a list a song opens with its bars, which go as it turns by a tap on a side, goes on to the next at its end, and is where it was left when it is gone back to', async () => {
   const { page, errors } = await openApp(PHONE)
   await paste(page, LONG)
   await readList(page, ['Long Song', 'Ode to Joy'])
   const bar = page.locator('.editor:not(.opening) .list-bar')
   await bar.getByText('1 of 2').waitFor()
-  assert.equal(await tools(page).isVisible(), false)
+  assert.ok(await tools(page).isVisible())
   const from = () =>
     page.locator('.song').evaluate((song) => Math.round(song.scrollTop))
   assert.equal(await from(), 0)
   await tapAt(page, 5 / 6)
   const second = await from()
   assert.ok(second > 0)
+  assert.equal(await tools(page).isVisible(), false)
   await tapAt(page, 5 / 6)
   const third = await from()
   assert.ok(third > second)
@@ -681,7 +682,6 @@ test('in a list a song is turned by the keys a pedal sends and left by Shift wit
   await page.keyboard.press('PageDown')
   assert.ok((await top()) > turned)
 
-  await page.keyboard.press('r')
   await page.getByRole('link', { name: 'Back to the list' }).click()
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page
@@ -691,7 +691,7 @@ test('in a list a song is turned by the keys a pedal sends and left by Shift wit
   assert.deepEqual(errors, [])
 })
 
-test('while it is read a song has the whole width of the screen in larger words', async () => {
+test('in the full screen a song has the whole width of the screen in larger words', async () => {
   const { page, errors } = await openApp()
   await paste(page)
   const drawn = () =>
@@ -703,7 +703,7 @@ test('while it is read a song has the whole width of the screen in larger words'
       }
     })
   const before = await drawn()
-  await button(page, 'Read').click()
+  await button(page, 'Full screen').click()
   const read = await drawn()
   assert.equal(before.width, 1100)
   assert.ok(read.width > 1240, `${read.width}`)

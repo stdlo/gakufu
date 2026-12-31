@@ -379,7 +379,7 @@ export function places(page: Page): Promise<Record<string, number>> {
       if (box.scrollTop !== 0) found[`${name} down`] = box.scrollTop
     }
     const bars =
-      '.cells, .status, .library > header, .popover:popover-open, .song-head, .song-foot'
+      '.bar.top, .cells, .status, .library > header, .popover:popover-open, .song-head, .song-foot'
     for (const bar of document.querySelectorAll(bars)) {
       const name = bar.className || bar.localName
       found[`the place of ${name}`] = bar.getBoundingClientRect().top

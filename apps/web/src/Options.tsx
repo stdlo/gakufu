@@ -6,6 +6,7 @@ import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { NewsMark } from './NewsMark.tsx'
 import { Place } from './Place.tsx'
+import { usePointer } from './pointer.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { SourceLink } from './SourceLink.tsx'
 
@@ -124,7 +125,7 @@ function Parts(props: {
 // licences of what is in it.
 export function Options(props: {
   own?: OwnOptions
-  // The ways to Help and the command list, where the bar has none.
+  // What a finger has beside Help, which its bars have no button for.
   ways?: ReactNode
   refusal?: ReactNode
   onOpen?: () => void
@@ -132,6 +133,7 @@ export function Options(props: {
 }) {
   const { own, ways } = props
   const [isOnApp, setOnApp] = useState(false)
+  const isByTouch = usePointer() === 'touch'
   return (
     <>
       <Popover
@@ -152,7 +154,14 @@ export function Options(props: {
           </div>
         )}
         <footer>
-          {ways && <div className="actions ways">{ways}</div>}
+          {own && isByTouch && (
+            <div className="actions ways">
+              <Opener popover="help" className="tool" title="Help">
+                Help
+              </Opener>
+              {ways}
+            </div>
+          )}
           <span className="build">
             Gakufu,{' '}
             <Opener popover="changelog" title="What changed">

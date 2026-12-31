@@ -1,5 +1,5 @@
-/* What a finger works the app with: the bar under the score, and what stands
-   in its place. It comes after the other styles, and says nothing of paper. */
+/* What a finger works the app with: what stands under the score. It comes after
+   the other styles, and says nothing of paper. */
 
 /* A finger drawn over what holds buttons and scrolls nothing moves nothing. It
    would else pass its swipe on to what is behind, and in Safari, which lets a
@@ -43,7 +43,7 @@
   }
 
   /* Nothing is selected while a score is read. */
-  .editor[data-reading] .sheet[data-larger] .music {
+  .sheet[data-read][data-larger] .music {
     touch-action: pan-x pan-y;
   }
 }

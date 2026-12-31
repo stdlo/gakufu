@@ -22,12 +22,12 @@ type Steps = {
 export function GoingRow(props: {
   going: Going
   song: Song
-  isReading: boolean
+  isFull: boolean
   onStop: () => void
   onSpeed: (speed: number) => void
   onDuration: (duration: number) => void
 }) {
-  const { song, isReading, onSpeed, onDuration } = props
+  const { song, isFull, onSpeed, onDuration } = props
   const { does, isWaiting, speed } = props.going
   const isScrolling = does === 'scrolling'
   const ends = isScrolling ? 'Stop' : 'Pause'
@@ -56,7 +56,7 @@ export function GoingRow(props: {
       aria-label={isScrolling ? 'Scrolling' : 'Playing'}
       onPointerDown={keepFocus}
     >
-      {isReading && (
+      {isFull && (
         <button className="tool primary" onClick={props.onStop}>
           {isWaiting ? 'Loading' : ends}
         </button>

@@ -1,6 +1,5 @@
 import type { DurationBase } from '@gakufu/core'
-import { useRef } from 'react'
-import { BackLink, type Back } from './BackLink.tsx'
+import type { Back } from './BackLink.tsx'
 import { Icon } from './icons.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { buttonWord, commandById } from './lookup.ts'
@@ -9,44 +8,46 @@ import { refuseWhileViewing } from './editor.ts'
 import { update, useEditor } from './store.ts'
 import { DotTool, FLAT, LengthTools, SHARP } from './noteTools.tsx'
 import { issuesOf } from './issues.ts'
-import { useWholeRow } from './wholeRow.ts'
 import { closingFirst, commandsAt, MenuOpener } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
-import { HelpOpener } from './Help.tsx'
 import { IssueCount } from './Issues.tsx'
 import { keepFocus } from './keepFocus.ts'
-import { OptionsOpener } from './Options.tsx'
+import { PieceBar, wordsOf } from './PieceBar.tsx'
+import { usePlaying, useWaiting } from './playback.ts'
 import { PlayTool } from './PlayTool.tsx'
+import { usePointer } from './pointer.ts'
 import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
 // What the top bar has words on, the least needed first: the count is told by
-// its number, and Help and the command list by signs that every app has.
-// Options, which has what is done to the score, keeps its word longer.
-const WORDED = [
+// its number, and Help, the command list, and the full screen by signs that
+// every app has. Options, which has what is done to the score, keeps its word
+// longer.
+const leastNeededWords = wordsOf([
   '.issue-count',
   '.help-opener',
   '.commands',
+  '.full-screen',
   '.piano',
   '.fingering',
   '.options-opener',
-  '.read',
+  '.edit-score',
   '.segmented',
-]
+])
 
-function leastNeededWords(bar: HTMLElement): Element[] {
-  return WORDED.map((selector) => bar.querySelector(selector)).filter(
-    (element) => element !== null,
-  )
-}
-
-// The bar over every score for a mouse: where you are, viewing or editing,
-// playing, and the way to everything else.
+// The bar over every score. While it is worked on with a mouse it says whether
+// the score is viewed or edited and has the way to everything else. A finger,
+// and a score that is read, have the few tools that go with reading, and those
+// that change it are a press on “Edit” away.
 export function TopBar(props: {
   run: Run
   back: Back
   playing: boolean
+  // Whether the pages are turned by a press, as in a list.
+  reading: boolean
+  isFull: boolean
+  onFull: () => void
   sidePanel: boolean
   piano: boolean
   // Whether the list of issues is shown.
@@ -54,21 +55,97 @@ export function TopBar(props: {
   // Whether the command list is open.
   listing: boolean
 }) {
-  const { run } = props
+  const { run, sidePanel, piano } = props
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
-  const viewing = useEditor((editor) => editor.mode.name === 'view')
   const left = useEditor((editor) => issuesOf(editor.score).length)
-  const isRepeating = useEditor((editor) => editor.passage !== undefined)
-  const bar = useRef<HTMLElement>(null)
-  useWholeRow(bar, leastNeededWords)
+  const isByTouch = usePointer() === 'touch'
   return (
-    <header className="bar top" ref={bar}>
-      <BackLink back={props.back} />
-      <div className="score-name">
-        <h1 title={title}>{title}</h1>
-        {composer && <span>{composer}</span>}
+    <PieceBar
+      back={props.back}
+      title={title}
+      by={composer}
+      isFull={props.isFull}
+      onFull={props.onFull}
+      leastNeeded={leastNeededWords}
+      optionsHint={hint(commandById('options'))}
+      beforeEnd={<IssueCount run={run} count={left} pressed={props.issues} />}
+    >
+      {isByTouch || props.reading ? (
+        <ReadingTools run={run} sidePanel={sidePanel} piano={piano} />
+      ) : (
+        <WorkingTools
+          run={run}
+          playing={props.playing}
+          sidePanel={sidePanel}
+          piano={piano}
+          listing={props.listing}
+        />
+      )}
+    </PieceBar>
+  )
+}
+
+function FingeringTool(props: { run: Run; sidePanel: boolean }) {
+  return (
+    <div className="fingering">
+      <Tool
+        id="panel"
+        run={props.run}
+        icon="panel"
+        text="Fingering"
+        pressed={props.sidePanel}
+      />
+    </div>
+  )
+}
+
+function PianoTool(props: { run: Run; piano: boolean }) {
+  return (
+    <div className="piano">
+      <Tool
+        id="piano"
+        run={props.run}
+        icon="piano"
+        text="Piano"
+        pressed={props.piano}
+      />
+    </div>
+  )
+}
+
+// What goes with reading a score. While a finger changes it, the kit at the
+// foot has what is needed, and these keep their places.
+function ReadingTools(props: { run: Run; sidePanel: boolean; piano: boolean }) {
+  const { run } = props
+  const playing = usePlaying()
+  const waiting = useWaiting()
+  return (
+    <div className="reading-tools" role="toolbar" aria-label="Score">
+      <div className="plays" data-going={playing || waiting || undefined}>
+        <PlayTool run={run} />
       </div>
+      <FingeringTool run={run} sidePanel={props.sidePanel} />
+      <PianoTool run={run} piano={props.piano} />
+      <div className="edit-score">
+        <Tool id="edit" run={run} icon="pencil" text="Edit" />
+      </div>
+    </div>
+  )
+}
+
+function WorkingTools(props: {
+  run: Run
+  playing: boolean
+  sidePanel: boolean
+  piano: boolean
+  listing: boolean
+}) {
+  const { run } = props
+  const viewing = useEditor((editor) => editor.mode.name === 'view')
+  const isRepeating = useEditor((editor) => editor.passage !== undefined)
+  return (
+    <>
       <div className="segmented" role="group" aria-label="Viewing or editing">
         <button
           aria-pressed={viewing}
@@ -89,9 +166,6 @@ export function TopBar(props: {
           <span>Edit</span>
         </button>
       </div>
-      <div className="read">
-        <Tool id="read" run={run} icon="stand" text="Read" />
-      </div>
       <PlayTool run={run} />
       <Tool
         id="repeat"
@@ -99,24 +173,8 @@ export function TopBar(props: {
         icon="repeat"
         pressed={props.playing && isRepeating}
       />
-      <div className="fingering">
-        <Tool
-          id="panel"
-          run={run}
-          icon="panel"
-          text="Fingering"
-          pressed={props.sidePanel}
-        />
-      </div>
-      <div className="piano">
-        <Tool
-          id="piano"
-          run={run}
-          icon="piano"
-          text="Piano"
-          pressed={props.piano}
-        />
-      </div>
+      <FingeringTool run={run} sidePanel={props.sidePanel} />
+      <PianoTool run={run} piano={props.piano} />
       <div className="commands">
         <Tool
           id="palette"
@@ -126,10 +184,7 @@ export function TopBar(props: {
           opened={props.listing}
         />
       </div>
-      <HelpOpener />
-      <IssueCount run={run} count={left} pressed={props.issues} />
-      <OptionsOpener isNamed title={hint(commandById('options'))} />
-    </header>
+    </>
   )
 }
 

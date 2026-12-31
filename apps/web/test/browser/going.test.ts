@@ -89,6 +89,7 @@ function followed(
         let isSeen = true
         const until = performance.now() + milliseconds
         const sections = [...document.querySelectorAll('.sections > section')]
+        const song = document.querySelector('.song')
         const top = document.querySelector('.song-head')
         const foot = document.querySelector('.song-foot')
         requestAnimationFrame(function look(now) {
@@ -98,7 +99,9 @@ function followed(
             const chord = `${mark.textContent} ${sections.indexOf(section) + 1}`
             if (chords.at(-1) !== chord) chords.push(chord)
             const { top: from, bottom: to } = mark.getBoundingClientRect()
-            const { bottom: over = 0 } = top?.getBoundingClientRect() ?? {}
+            const { top: edge = 0 } = song?.getBoundingClientRect() ?? {}
+            const { bottom = 0 } = top?.getBoundingClientRect() ?? {}
+            const over = Math.max(edge, bottom)
             const { top: under = 0 } = foot?.getBoundingClientRect() ?? {}
             if (from < over - 2 || to > under + 2) isSeen = false
           }

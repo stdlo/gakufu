@@ -162,8 +162,8 @@ async function readAgain(page: Page): Promise<void> {
   await page.locator('.heading').tap()
 }
 
-function isReading(page: Page): Promise<boolean> {
-  return page.locator('.editor[data-reading]').isVisible()
+function isFullScreen(page: Page): Promise<boolean> {
+  return page.locator('.editor[data-full-screen]').isVisible()
 }
 
 for (const screen of [UPRIGHT, ON_ITS_SIDE]) {
@@ -220,7 +220,7 @@ test('turned back to its start, a score shows its title again at any size of scr
   ] as const) {
     await page.setViewportSize({ width, height })
     await page.keyboard.press('r')
-    await page.locator('.editor[data-reading]').waitFor()
+    await page.locator('.editor[data-full-screen]').waitFor()
     for (let turn = 0; turn < 3; turn += 1) {
       await page.keyboard.press('PageDown')
     }
@@ -252,7 +252,7 @@ test('while reading, the text under the music is turned to its end, and back to 
   await page.getByRole('link', { name: /Explained/ }).tap()
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('r')
-  await page.locator('.editor[data-reading]').waitFor()
+  await page.locator('.editor[data-full-screen]').waitFor()
   const seen = () =>
     page.evaluate(() => {
       const sheet = document.querySelector('.sheet')
@@ -292,7 +292,6 @@ test('a list of three scores is read through forward and back, each where it was
   const { page, errors } = await openApp(UPRIGHT)
   await readLesson(page)
   assert.equal(await placeInList(page), 'First · 1 of 3')
-  assert.ok(await isReading(page))
   await tapPage(page, 'right')
   const inFirst = await wholeLines(page)
   assert.notEqual(inFirst[0], 0)
@@ -300,7 +299,6 @@ test('a list of three scores is read through forward and back, each where it was
   await tap(page, 'Next score')
   await numbered(page, '2 of 3')
   assert.equal(await placeInList(page), 'Second · 2 of 3')
-  assert.ok(await isReading(page))
   assert.equal((await wholeLines(page))[0], 0)
   await tapPage(page, 'right')
   await tapPage(page, 'right')
@@ -329,23 +327,26 @@ test('a list of three scores is read through forward and back, each where it was
   assert.deepEqual(errors, [])
 })
 
-test('the bars go while a score is read, and a tap in the middle brings them back at the same line', async () => {
+test('the bars go as a score of a list is turned, a tap in the middle brings them back with nothing moved, and Edit goes on at the line that was read', async () => {
   const { page, errors } = await openApp(ON_ITS_SIDE)
   await readLesson(page)
   const bar = page.getByRole('toolbar', { name: 'Score' })
+  assert.ok(await bar.isVisible())
+  await tapPage(page, 'right')
   assert.equal(await bar.isVisible(), false)
   assert.ok(await page.locator('.list-bar').isVisible())
   await tapPage(page, 'right')
-  await tapPage(page, 'right')
-  const [atTop] = await wholeLines(page)
+  const lines = await wholeLines(page)
+  const [atTop] = lines
   assert.ok(atTop)
   const firstMeasure = await firstMeasureOf(page, atTop)
 
   await tapPage(page, 'middle')
   await bar.waitFor()
-  assert.equal(await isReading(page), false)
-  // The line that was read is the one selected, in sight: Play and Change go
-  // on from there.
+  assert.equal(await isFullScreen(page), false)
+  assert.deepEqual(await wholeLines(page), lines)
+  assert.equal(await page.locator('.overlay').isVisible(), false)
+  await tap(page, 'Edit')
   // The mark is made anew as the page is drawn again, and has no box in that
   // instant.
   const found = await page.waitForFunction(() => {
@@ -374,9 +375,7 @@ test('the bars go while a score is read, and a tap in the middle brings them bac
     true,
   )
 
-  await readAgain(page)
-  assert.ok(await isReading(page))
-  await tapPage(page, 'middle')
+  await tap(page, 'Done')
   await page.getByRole('link', { name: 'Back to the list' }).tap()
   await page.getByRole('button', { name: 'Move First', exact: true }).waitFor()
   assert.equal(
@@ -410,13 +409,13 @@ test('the screen is kept on while a list is read, and let go when the page is hi
   await say('visible')
   await holds(page, 1)
 
-  // From score to score it is held, and with the bars back, since a list
-  // is still being read. In the list's own page nothing is.
+  // From score to score it is held, and with the bars away or there, since a
+  // list is being read. In the list's own page nothing is.
   await tap(page, 'Next score')
   await numbered(page, '2 of 2')
   await holds(page, 1)
   await tapPage(page, 'middle')
-  await page.getByRole('toolbar', { name: 'Score' }).waitFor()
+  assert.ok(await isFullScreen(page))
   assert.equal((await screenLocks(page)).held, 1)
   await page.getByRole('link', { name: 'Back to the list' }).tap()
   await page.getByRole('button', { name: 'Move First', exact: true }).waitFor()
@@ -542,7 +541,6 @@ test('a score deleted from the library is left out of its list, and a deleted li
   await page.getByRole('link', { name: /Evening/ }).tap()
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await placeInList(page), 'Jingle Bells · 1 of 1')
-  await tapPage(page, 'middle')
   await page.getByRole('link', { name: 'Back to the list' }).tap()
   await page
     .getByRole('button', { name: 'Move Jingle Bells', exact: true })
@@ -570,7 +568,6 @@ test('a list opened at a score that was deleted, or with no score left, shows it
   await tap(page, 'Read')
   await numbered(page, '1 of 1')
   const inList = page.url()
-  await tapPage(page, 'middle')
   await page.getByRole('link', { name: 'Back to the list' }).tap()
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await tap(page, 'More for Ode to Joy')
@@ -664,7 +661,6 @@ test(
     await draw(page, { x: width * 0.7, y }, { x: width * 0.3, y: y + 20 })
     await numbered(page, '2 of 3')
     assert.equal(await placeInList(page), 'Second · 2 of 3')
-    assert.ok(await isReading(page))
     await draw(page, { x: width * 0.3, y }, { x: width * 0.7, y: y - 20 })
     await numbered(page, '1 of 3')
     // Up the page it scrolls the music, and the score stays.
@@ -702,7 +698,6 @@ test('a turn past a score’s last line opens the next score of the list, one ba
   await page.keyboard.press('Shift+PageUp')
   await numbered(page, '1 of 2')
   // A score that is being edited is not left by a turn past its end.
-  await page.keyboard.press('Escape')
   await page.keyboard.press('e')
   await page.locator('.status .mode', { hasText: 'Normal' }).waitFor()
   const address = page.url()
@@ -787,7 +782,7 @@ test('the music is as large while viewing as while reading, so nothing is drawn 
   const viewed = await drawings(page)
   assert.ok(viewed.every((line) => line !== ''))
   await readAgain(page)
-  assert.ok(await isReading(page))
+  assert.ok(await isFullScreen(page))
   await laidOut(page)
   assert.deepEqual(await drawings(page), viewed)
 
@@ -894,11 +889,11 @@ test('while reading, a passage on two lines that fit the screen is brought up wh
   assert.deepEqual((await wholeLines(page)).slice(0, 2), [line, line + 1])
   // Three rounds and more.
   assert.equal((await heightsWithin(page, 3.5)).length, 1)
-  assert.ok(await isReading(page))
+  assert.ok(await isFullScreen(page))
 
   await page.keyboard.press('%')
   assert.equal(await page.locator('.passage').count(), 0)
-  assert.ok(await isReading(page))
+  assert.ok(await isFullScreen(page))
   assert.deepEqual(errors, [])
 })
 
@@ -940,7 +935,9 @@ test('a passage repeated while a list is read ends as the next score opens, and 
   await numbered(page, '2 of 2')
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await page.locator('.passage').count(), 0)
-  await tapPage(page, 'middle')
-  await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+  assert.equal(
+    await page.getByRole('button', { name: 'Pause', exact: true }).count(),
+    0,
+  )
   assert.deepEqual(errors, [])
 })

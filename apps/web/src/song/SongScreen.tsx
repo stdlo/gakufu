@@ -2,6 +2,7 @@ import type { ImportReport } from '@gakufu/core'
 import { withFields, type Song, type Told } from '@gakufu/song'
 import {
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -16,6 +17,7 @@ import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
 import { LineBox } from '../LineBox.tsx'
 import { LinkedBar } from '../LinkedBar.tsx'
+import { setFullScreen, useFullScreen } from '../fullScreen.ts'
 import { ListBar, openNeighbour, wayBack, type ReadIn } from '../ListBar.tsx'
 import { OPTIONS } from '../Options.tsx'
 import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
@@ -76,8 +78,7 @@ function showPopover(id: string): void {
 }
 
 // A song, open to be played from: its sheet with what is used most over it, and
-// the bars away once they are not wanted. Read in a list, it opens with them
-// away.
+// the bars away once they are not wanted.
 export function SongScreen(props: {
   open: OpenSong
   // Given for a song from a link that is not in the library.
@@ -97,7 +98,8 @@ export function SongScreen(props: {
   // Whether some of the text is not in the song, which closing it would lose.
   const isUnread = text?.problem !== undefined
   const [held, setHeld] = useState<ChordHeld>()
-  const [isReading, setReading] = useState(list !== undefined)
+  const back = wayBack(list)
+  const isFull = useFullScreen()
   // Whether it is asked if the text is closed all the same.
   const [asksToClose, setAsksToClose] = useState(false)
   const [typing, setTyping] = useState<'commands' | 'line'>()
@@ -113,9 +115,10 @@ export function SongScreen(props: {
   const { songSize, songShapes, songColumns } = useSettings()
   const dress = useScoreDress()
   const isByTouch = usePointer() === 'touch'
-  // On a phone or a tablet the words are as large as for reading all the time,
-  // so that the bars come and go with no word moved.
-  const [isAlwaysLarge] = useState(isHandheld)
+  // In a list, and on a phone or a tablet, the words are as large as for reading
+  // all the time, so that the bars come and go with no word moved. They then go
+  // by themselves as the song is read on.
+  const [isSteady] = useState(() => list !== undefined || isHandheld())
   const isUnsaved = useUnsaved()
   const print = usePrint(setNotice)
   useSteadyPlace(sheet, list && song.id)
@@ -149,8 +152,18 @@ export function SongScreen(props: {
   // What is said while the bars are away brings them back, for it is said there.
   function say(what: string | undefined) {
     setNotice(what)
-    if (what) setReading(false)
+    if (what) setFullScreen(false)
   }
+
+  // The bars go as the song is read on: its page is turned, or it goes by itself.
+  function readOn() {
+    if (isSteady && !text) setFullScreen(true)
+  }
+  const isGoing = going.does !== 'nothing'
+  const goOn = useEffectEvent(readOn)
+  useEffect(() => {
+    if (isGoing) goOn()
+  }, [isGoing])
 
   function edit(how: (editing: SongEditing) => SongEditing): boolean {
     // The change would write the text anew, without what is not in the song.
@@ -189,7 +202,7 @@ export function SongScreen(props: {
   }
 
   function toggleText() {
-    setReading(false)
+    setFullScreen(false)
     if (isLinked) setNotice(KEEP_FIRST)
     else if (text) closeText()
     else edit(withTextOpen)
@@ -225,19 +238,21 @@ export function SongScreen(props: {
     if (name !== undefined) play(name)
   }
 
-  // Opens what is before or after this song in its list, in this one's place,
-  // so that going back leaves the list. With none, it says so.
+  // Opens what is after this song in its list, or before it. With none, it says
+  // so.
   function goToNeighbour(direction: 1 | -1) {
     if (openNeighbour(list, direction)) return
     const end = direction === 1 ? 'The last of the list.' : 'The first of it.'
-    setNotice(list ? end : 'Not read in a list.')
+    say(list ? end : 'Not read in a list.')
   }
 
   // While a list is read, the page after a song's last is the next one's first.
   // A song that is being typed is not left by a turn.
   function turn(direction: 1 | -1) {
     const hasTurned = sheet.current && turnSheet(sheet.current, direction)
-    if (!hasTurned && list && !text) goToNeighbour(direction)
+    const isLeft = !hasTurned && list && !text
+    if (hasTurned || isLeft) readOn()
+    if (isLeft) goToNeighbour(direction)
   }
 
   // Gives the song away as it is now. What came of it is said over the sheet,
@@ -283,17 +298,18 @@ export function SongScreen(props: {
     }
   }
 
-  const toggleReading = () => setReading((reading) => !reading)
+  const toggleFullScreen = () => setFullScreen(!isFull)
   const on = {
     undo,
     redo,
     toggleText,
+    toggleFullScreen,
     openNeighbour: goToNeighbour,
     togglePlaying: goer.togglePlaying,
     toggleScrolling: goer.toggleScrolling,
     openLine() {
       // The line stands with the bars.
-      setReading(false)
+      setFullScreen(false)
       setTyping('line')
     },
     openHelp: () => showPopover('help'),
@@ -306,7 +322,6 @@ export function SongScreen(props: {
     songSize,
     change,
     refuse: setNotice,
-    read: toggleReading,
     give,
     riffs,
     takeRiff,
@@ -316,33 +331,30 @@ export function SongScreen(props: {
   useSongKeys({
     ...on,
     turn,
-    toggleReading,
     leave() {
       if (text) closeText()
-      else setReading(false)
+      else if (isFull) setFullScreen(false)
+      else if (back) location.hash = back.to
     },
     saveCopy: () => saveSongCopy(song),
     print,
     openCommands: () => setTyping('commands'),
   })
 
-  // While reading, a tap on either side turns the page, and one in the middle
-  // brings the bars back. While they are there, a finger's tap puts them away;
-  // the mouse's may be for selecting words.
+  // A tap on either side turns the page, and one in the middle takes the bars
+  // away or brings them back. With the mouse, on a song that is read in no list,
+  // it may be for selecting words while they are there.
   function onTap(event: React.MouseEvent) {
     const { target, currentTarget, clientX } = event
     const isOnControl =
       target instanceof Element &&
       target.closest('button, a, summary, form, .bar, .report') !== null
     if (isOnControl || getSelection()?.isCollapsed === false) return
-    if (!isReading) {
-      setNotice(undefined)
-      setReading(pressedBy() === 'touch')
-      return
-    }
+    setNotice(undefined)
+    if (!isFull && !list && pressedBy() !== 'touch') return
     const { left: edge, width } = currentTarget.getBoundingClientRect()
     const third = Math.floor(((clientX - edge) / width) * 3)
-    if (third === 1) setReading(false)
+    if (third === 1) toggleFullScreen()
     else turn(third < 1 ? -1 : 1)
   }
   const swipe = useSwipe((direction) => {
@@ -364,32 +376,37 @@ export function SongScreen(props: {
     />
   )
   return (
-    <div className="editor" data-help="song">
+    <div
+      className="editor"
+      data-help="song"
+      data-full-screen={isFull || undefined}
+    >
+      <SongBar
+        title={song.title}
+        artist={song.artist}
+        back={back}
+        canUndo={canUndo(editing)}
+        canRedo={editing.future.length > 0}
+        hasText={!isLinked}
+        isTextOpen={text !== undefined}
+        onUndo={undo}
+        onRedo={redo}
+        onText={toggleText}
+        isFull={isFull}
+        onFull={toggleFullScreen}
+      />
       <div className="song-work">
         <div
           className="song"
           ref={sheet}
-          data-reading={isReading || undefined}
-          data-large={isReading || isAlwaysLarge || undefined}
+          data-large={isFull || isSteady || undefined}
+          data-steady={isSteady || undefined}
           data-columns={songColumns}
           style={size}
           onClick={onTap}
-          {...(isReading && swipe)}
+          {...((isFull || isSteady) && swipe)}
         >
           <div className="song-head">
-            <SongBar
-              title={song.title}
-              artist={song.artist}
-              back={wayBack(list)}
-              canUndo={canUndo(editing)}
-              canRedo={editing.future.length > 0}
-              hasText={!isLinked}
-              isTextOpen={text !== undefined}
-              onUndo={undo}
-              onRedo={redo}
-              onText={toggleText}
-              onRead={() => setReading(true)}
-            />
             {linked && (
               <LinkedBar
                 {...linked}
@@ -409,11 +426,11 @@ export function SongScreen(props: {
             />
           </div>
           <div className="song-foot">
-            {going.does !== 'nothing' && (
+            {isGoing && (
               <GoingRow
                 going={going}
                 song={song}
-                isReading={isReading}
+                isFull={isFull}
                 onStop={goer.stop}
                 onSpeed={goer.setSpeed}
                 onDuration={setDuration}

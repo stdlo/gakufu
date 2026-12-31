@@ -9,7 +9,6 @@ import { IssuesTool } from './Issues.tsx'
 import { Offer } from './Offer.tsx'
 import { OpenKeptMark } from './OpenKeptMark.tsx'
 import { Options, OPTIONS } from './Options.tsx'
-import { Opener } from './Popover.tsx'
 import {
   DUPLICATE,
   MAKE_SONG,
@@ -17,7 +16,6 @@ import {
   UNCHANGING_ACTIONS,
 } from './scoreActions.ts'
 import { setCountIn, setSpeed, useSpeed } from './playback.ts'
-import { usePointer } from './pointer.ts'
 import { prepareToShare } from './sharing.ts'
 import { useSource } from './source.ts'
 import { Sounds } from './Sounds.tsx'
@@ -244,8 +242,8 @@ function ScoreSettings(props: { run: Run; isLinked: boolean }) {
 // each in one press, and under that what is set for it. What a press did, or
 // why it did nothing, is said under the heading, since the status line may be
 // under the panel, with the button the status line offers beside it. A finger's
-// bar has only what a score is read with, so the panel then has the ways to
-// Help and to every command.
+// bar has only what a score is read with, so the panel then has the way to every
+// command.
 export function ThisScore(props: {
   run: Run
   // Whether the score is from a link and not in the library.
@@ -257,7 +255,6 @@ export function ThisScore(props: {
   const score = useEditor((editor) => editor.score)
   const notice = useEditor((editor) => editor.notice)
   const [isOpen, setOpen] = useState(false)
-  const isByTouch = usePointer() === 'touch'
   const leaving: Run = (command, answer) => {
     const isDone = isOffered(command, whereOf(getEditor()))
     const running = isDone ? closingFirst(OPTIONS, run) : run
@@ -301,20 +298,7 @@ export function ThisScore(props: {
           </>
         ),
       }}
-      ways={
-        isByTouch && (
-          <>
-            <Opener
-              popover="help"
-              className="tool"
-              title={hint(commandById('help'))}
-            >
-              Help
-            </Opener>
-            <Tool id="palette" run={leaving} text="Commands" />
-          </>
-        )
-      }
+      ways={<Tool id="palette" run={leaving} text="Commands" />}
       refusal={
         isOpen &&
         notice && (

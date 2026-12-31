@@ -94,7 +94,7 @@
 }
 
 /* Nothing is selected to be worked on while reading, so no note is marked. */
-.editor[data-reading] .overlay {
+.sheet[data-read] .overlay {
   display: none;
 }
 

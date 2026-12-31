@@ -493,8 +493,6 @@ test('a score that is pages is read into notes from “This score”, under its 
   const { page, errors } = await keepBook()
   await button(page, 'Keep 3').click()
   await page.getByRole('link', { name: /Studies, No. 3/ }).click()
-  await page.locator('.editor[data-reading]').waitFor()
-  await page.keyboard.press('Escape')
   await button(page, 'Options').click()
   const menu = page.locator('#options')
   await menu.getByText('Read into notes').click()
@@ -566,8 +564,6 @@ test('a book that was cut opens as it was cut, and what is changed there is chan
   await button(page, 'Move Studies, No. 1').waitFor()
   // A title that a score was given by itself stays.
   await page.getByRole('link', { name: /Studies, No. 1/ }).click()
-  await page.locator('.editor[data-reading]').waitFor()
-  await page.keyboard.press('Escape')
   await button(page, 'Options').click()
   await page.getByLabel('Title').fill('Air')
   await page.getByLabel('Title').press('Enter')
@@ -852,8 +848,6 @@ test('a page that is turned is whole in every piece that has it, and one that a 
   const openMenu = async (name: string) => {
     await openInLibrary(page)
     await page.getByRole('link', { name: new RegExp(`^${name}`) }).click()
-    await page.locator('.editor[data-reading]').waitFor()
-    await page.keyboard.press('Escape')
     await button(page, 'Options').click()
   }
   const turn = menu.getByRole('button', { name: 'Page 1', exact: true })

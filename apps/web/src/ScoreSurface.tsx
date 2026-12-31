@@ -13,7 +13,7 @@ import { setAtWork, workMoved } from './atWork.ts'
 import type { Held } from './circle/circles.ts'
 import { EVENT_PLACE } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
-import { isReading, setReading, toNormal } from './modes.ts'
+import { isReading, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
 import { setLooker } from './placeInSight.ts'
 import { PassageMarks } from './PassageMarks.tsx'
@@ -87,6 +87,9 @@ export function ScoreSurface(props: {
   onHold: ((held: Held) => void) | undefined
   // A tap on a side of the page while reading: a turn on, or back.
   onTurn: (direction: 1 | -1) => void
+  // A tap in its middle while reading, or by touch round the music while
+  // viewing: the bars go, or come back.
+  onFullScreen: () => void
   // A finger drawn sideways across the page while reading: on to the next
   // score of a list, or back.
   onSwipe: (direction: 1 | -1) => void
@@ -377,16 +380,19 @@ export function ScoreSurface(props: {
   // While reading, and as reading starts or stops, the line that was at the
   // top of the screen stays there, however the page is laid out anew. As
   // reading stops, that line's first note is selected, so that playing and
-  // editing go on from what was being read.
+  // editing go on from what was being read. Where the page is laid out as for
+  // reading all the time, starting to read moves nothing.
   useLayoutEffect(() => {
     const hasStopped = wasReading.current && !reading
+    const hasStarted = !wasReading.current && reading
     wasReading.current = reading
     const at = top.current
     if ((!reading && !hasStopped) || at === undefined) return
+    if (hasStarted && isAlwaysFull) return
     const line = view.current?.lineWith(Math.min(at, score.measures.length - 1))
     if (line) showFrom(line.top)
     if (hasStopped) update((editor) => goToMeasure(editor, at))
-  }, [score, width, look, reading])
+  }, [score, width, look, reading, isAlwaysFull])
 
   useEffect(() => {
     if (!props.keepsPlace) return
@@ -403,7 +409,7 @@ export function ScoreSurface(props: {
   // turn may bring up are laid out where they are not yet, and only those
   // never yet in sight are drawn.
   useEffect(() => {
-    setTurner((direction) => {
+    const turn = (direction: 1 | -1): boolean => {
       const scroller = sheet.current
       const root = systems.current
       if (!scroller || !root || !view.current) return false
@@ -427,7 +433,8 @@ export function ScoreSurface(props: {
       if (to === undefined) return false
       showFrom((to - above) / scale)
       return true
-    })
+    }
+    setTurner({ turn, topMeasure: () => top.current })
     return () => setTurner(undefined)
   })
 
@@ -469,17 +476,17 @@ export function ScoreSurface(props: {
   // on the music goes no further than the music.
   function tapToHide(): void {
     if (mode.name !== 'view' || pressedBy() !== 'touch') return
-    update((editor) => setReading(editor, true))
+    props.onFullScreen()
   }
 
   // While reading, a tap on either side turns the page, and one in the
-  // middle brings the bars back.
+  // middle takes the bars away or brings them back.
   function tapToRead(event: React.MouseEvent<HTMLDivElement>): void {
     const { target, currentTarget, clientX } = event
     if (target instanceof Element && target.closest('button, a')) return
     const { left, width: across } = currentTarget.getBoundingClientRect()
     const third = Math.floor(((clientX - left) / across) * 3)
-    if (third === 1) update((editor) => setReading(editor, false))
+    if (third === 1) props.onFullScreen()
     else props.onTurn(third < 1 ? -1 : 1)
   }
 
@@ -570,6 +577,7 @@ export function ScoreSurface(props: {
       <div
         className={isFull ? 'sheet full' : 'sheet'}
         ref={sheet}
+        data-read={reading || undefined}
         style={covering}
         onScroll={noteTop}
         onClick={reading ? tapToRead : tapToHide}

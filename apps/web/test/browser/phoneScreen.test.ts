@@ -399,7 +399,6 @@ for (const [held, width, height, insets] of [
       await press(page, 'Close')
       await openSample(page, 'Study in A minor')
       assert.deepEqual(await covered(), [], 'viewing')
-      assert.deepEqual(await footOf('.foot'), toTheEdge)
       await press(page, 'Fingering')
       assert.deepEqual(await covered(), [], 'the fingering panel')
       await press(page, 'Fingering')
@@ -1195,7 +1194,7 @@ test('on a phone a score with four issues is walked down to none by taps', async
   const { page, errors } = await openApp()
   await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
   await page.locator('.systems svg').first().waitFor()
-  const wayIn = page.locator('.cells .issue-count')
+  const wayIn = page.locator('.bar.top .issue-count')
   assert.equal(await wayIn.textContent(), '4 issues')
   assert.deepEqual(await troubles(page), [])
   await wayIn.tap()
@@ -1238,7 +1237,7 @@ async function openMinuet(page: Page): Promise<void> {
 // Opens it with the list of its issues.
 async function checkMinuet(page: Page): Promise<Locator> {
   await openMinuet(page)
-  await page.locator('.cells .issue-count').tap()
+  await page.locator('.issue-count').tap()
   return page.getByLabel('Issues', { exact: true })
 }
 
@@ -1249,7 +1248,7 @@ for (const [width, height, hasRoom] of [
   test(`“Issues” in “This score” says how many there are and opens the list, ${hasRoom ? 'with the original page beside it' : 'over the score alone'}, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openMinuet(page)
-    const count = await page.locator('.cells .issue-count').textContent()
+    const count = await page.locator('.bar.top .issue-count').textContent()
     const pages = page.getByRole('complementary', { name: 'Original pages' })
     await press(page, 'Options')
     await page.getByRole('checkbox', { name: 'Original pages' }).tap()
@@ -1319,7 +1318,7 @@ test('the measure on the page and the line being checked stay in reach when the 
   await openMinuet(page)
   // Measure 28 is low on the page, and in the last line of the list.
   await page.locator('.source-page > div').nth(28).tap()
-  await page.locator('.cells .issue-count').tap()
+  await page.locator('.issue-count').tap()
   await change(page, 'Piano keys')
   await drawnAtWidth(page)
   assert.equal(await isInReach(page.locator('.source-page .current')), true)
@@ -1385,7 +1384,7 @@ test('on a phone “Original” puts the page in the score’s place and the sco
     [await score.isVisible(), await pages.isVisible()],
     [true, true],
   )
-  await page.locator('.cells .issue-count').tap()
+  await page.locator('.issue-count').tap()
   assert.deepEqual(
     [await score.isVisible(), await pages.isVisible()],
     [true, false],
@@ -1512,20 +1511,26 @@ for (const [width, height] of UPRIGHT) {
     await press(page, 'Read')
     await page.locator('.list-bar').getByText('1 of 1').waitFor()
 
+    // Notes are written on a phone with the music in the bar's room.
+    const overWriting = width === 390 ? [] : ['bar top', 'tool way-back']
     for (const [name, bars] of [
-      [/^Ode to Joy/, ['cells', 'tool']],
-      [/^Four issues/, ['cells', 'tool']],
-      [/^No. 1/, ['cells', 'tool', 'list-bar']],
-      [/^No notes yet/, ['side window', 'cells']],
-      [/^Paper Kites/, ['bar top', 'tool', 'bar song-tools']],
-      [/^Etude/, []],
+      [/^Ode to Joy/, ['bar top', 'tool way-back']],
+      [/^Four issues/, ['bar top', 'tool way-back']],
+      [/^No. 1/, ['bar top', 'tool way-back', 'list-bar']],
+      [/^No notes yet/, [...overWriting, 'side window', 'cells']],
+      [/^Paper Kites/, ['bar top', 'tool way-back', 'bar song-tools']],
+      [/^Etude/, ['bar top', 'tool way-back']],
     ] as const) {
       const [first, ...others] = await barsOnTheWay(page, name)
       assert.deepEqual(first?.map(namedBar), bars, String(name))
       assert.deepEqual(others, [], String(name))
     }
     const [first, ...others] = await barsOnTheWay(page, /^Ode to Joy/, list)
-    assert.deepEqual(first?.map(namedBar), ['list-bar'])
+    assert.deepEqual(first?.map(namedBar), [
+      'bar top',
+      'tool way-back',
+      'list-bar',
+    ])
     assert.deepEqual(others, [])
     assert.deepEqual(errors, [])
   })

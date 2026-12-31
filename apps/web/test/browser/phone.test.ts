@@ -263,7 +263,7 @@ test(
     await openSample(page, 'Ode to Joy')
     const third = await notehead(page, 2)
     const opened = await selectionPlaces(page)
-    const bar = page.locator('.cells')
+    const bar = page.locator('.bar.top')
     const before = await bar.boundingBox()
     await spread(third)
     assert.deepEqual(await scales(page), { page: 1, music: 3 })
@@ -315,15 +315,14 @@ test(
     })
     assert.ok((await sheet.evaluate((box) => box.scrollLeft)) > left)
 
-    // The line whose top is at the top of the screen.
+    // The line whose top is at the top of the page.
     const topLine = () =>
-      page
-        .locator('.systems .system')
-        .evaluateAll((lines) =>
-          lines.findIndex(
-            (line) => Math.abs(line.getBoundingClientRect().top) < 2,
-          ),
+      sheet.evaluate((box) => {
+        const { top } = box.getBoundingClientRect()
+        return [...box.querySelectorAll('.systems .system')].findIndex(
+          (line) => Math.abs(line.getBoundingClientRect().top - top) < 2,
         )
+      })
     await sheet.evaluate((box) => {
       box.scrollTop = 0
     })

@@ -2,12 +2,29 @@
    elsewhere on a screen this narrow. It comes after phone.css. */
 
 /* The bar is one row, the same while viewing and editing, so its buttons
-   stay put and share the room there is. The title is on the page just below. */
+   stay put, at its end. The title is on the page just below, and the way back
+   has the room that the most buttons of any bar leave it. */
 @media screen and (max-width: 660px) {
   .bar.top {
-    justify-content: space-between;
     gap: var(--space-2);
     padding: var(--space-6) var(--space-2);
+  }
+
+  .bar.top > .way-back {
+    --others: 12;
+    margin-right: auto;
+    max-width: max(
+      var(--control),
+      100% - var(--others) * (var(--control) + var(--space-4))
+    );
+  }
+
+  :root[data-pointer='touch'] .bar.top > .way-back {
+    --others: 6;
+  }
+
+  .bar.top > .full-screen {
+    margin-left: 0;
   }
 
   .bar.top .score-name {
@@ -21,14 +38,18 @@
     gap: var(--space-4);
   }
 
+  .bar.top .tool:not(.way-back) {
+    padding-inline: var(--space-4);
+  }
+
   /* The row is full, so the way to the issues stands in the place of
      Fingering for as long as there are any, and what comes after it stays
      where it is. */
-  .bar.top:has(> .issue-count) > .fingering {
+  .bar.top:has(> .issue-count) .fingering {
     display: none;
   }
 
-  .bar.top > .fingering ~ * {
+  .bar.top :is(.fingering, .reading-tools) ~ * {
     order: 1;
   }
 
@@ -158,7 +179,11 @@
 
 /* The buttons are narrower here, so that the row still holds every one. */
 @media screen and (max-width: 370px) {
-  .bar.top :is(.tool, .segmented > button) {
+  .bar.top {
+    gap: var(--space-2);
+  }
+
+  .bar.top :is(.way-back, .segmented > button) {
     padding-inline: var(--space-4);
   }
 }
@@ -166,7 +191,7 @@
 /* The narrowest windows. */
 @media screen and (max-width: 335px) {
   .bar.top {
-    gap: var(--space-2);
+    gap: 0;
     padding-inline: 0;
   }
 }

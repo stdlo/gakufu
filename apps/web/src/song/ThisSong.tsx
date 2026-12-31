@@ -10,7 +10,6 @@ import {
 import { useState } from 'react'
 import { OpenKeptMark } from '../OpenKeptMark.tsx'
 import { Options } from '../Options.tsx'
-import { usePointer } from '../pointer.ts'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
 import { TypedField } from '../TypedField.tsx'
 import { commonStrums } from './commonStrums.ts'
@@ -281,17 +280,14 @@ function SongPart(props: ThisSongProps) {
 export function ThisSong(props: ThisSongProps) {
   const { notice, onNotice } = props
   const [isOpen, setOpen] = useState(false)
-  const isByTouch = usePointer() === 'touch'
 
   return (
     <Options
       own={{ name: 'This song', holds: <SongPart {...props} /> }}
       ways={
-        isByTouch && (
-          <button className="tool" onClick={props.onCommands}>
-            Commands
-          </button>
-        )
+        <button className="tool" onClick={props.onCommands}>
+          Commands
+        </button>
       }
       refusal={
         isOpen &&

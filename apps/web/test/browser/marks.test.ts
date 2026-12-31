@@ -140,11 +140,11 @@ test(
     assert.match((await lineInHand(page).getAttribute('d')) ?? '', /^M\d/)
     await pencil.lift([310, 420])
     await haveLines(page, 1)
-    // Where a finger's tap turns the page, and where it brings the bars back.
+    // Where a finger's tap turns the page, and where it takes the bars away.
     await pencil.write([780, 600])
     await pencil.write([410, 600])
     assert.equal(await lines(page).count(), 3)
-    assert.equal(await page.locator('.editor[data-reading]').count(), 1)
+    assert.equal(await page.locator('.editor[data-full-screen]').count(), 0)
     const [x, y] = await centreOf(lines(page).nth(1))
     assert.ok(Math.hypot(x - 780, y - 600) < 1, `${x}, ${y}`)
     await shows(page, 'Page 1')
@@ -452,7 +452,7 @@ test('without a pencil, the mouse writes from when Write is pressed until Done, 
   await tools(page).waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await tools(page).count(), 0)
-  assert.equal(await page.locator('.editor[data-reading]').count(), 1)
+  assert.equal(await page.locator('.editor[data-full-screen]').count(), 1)
 })
 
 test(
@@ -548,11 +548,12 @@ test(
     const { page } = await openApp({ width: 820, height: 1500 })
     await keepPages(page, ONE_SCAN)
     const pencil = await pencilOn(page)
-    await pencil.write([300, 10], [340, 14])
+    await pencil.write([300, 60], [340, 64])
     await areStored(page, 1)
     // Once the page is laid out for the turned screen, all of whose width can
     // be written on.
     const isInSight = async () => {
+      const under = (await page.locator('.pages').boundingBox())?.y ?? NaN
       const shown = await lines(page).evaluateAll((all) =>
         all.map((line) => ({
           top: line.getBoundingClientRect().top,
@@ -560,7 +561,7 @@ test(
         })),
       )
       const [line] = shown
-      return line?.width === ON_ITS_SIDE.width && line.top > 0
+      return line?.width === ON_ITS_SIDE.width && line.top > under
     }
     await page.setViewportSize(ON_ITS_SIDE)
     await until(isInSight)
@@ -856,7 +857,6 @@ test(
 test('on the narrowest phone every tool is in sight while a finger writes', async () => {
   const { page } = await openApp(NARROW_PHONE)
   await keepPages(page, printedPdf(1))
-  await page.keyboard.press('Escape')
   const bar = await page
     .locator('.bar.top > *')
     .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().right))

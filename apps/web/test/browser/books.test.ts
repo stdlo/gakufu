@@ -65,7 +65,6 @@ test('a scanned book is told its size before it is kept, and is then a score amo
   await page.getByLabel('Composer').fill('A. Teacher')
   await button(page, 'Keep').tap()
   await shows(page, 'Page 1')
-  await page.locator('.editor[data-reading]').waitFor()
 
   await toLibrary(page)
   await page.getByRole('searchbox').fill('five')
@@ -175,7 +174,7 @@ test('pages are turned by a tap, a swipe, and a pedal’s keys, two side by side
   await page.keyboard.press('PageDown')
   await shows(page, 'Page 5')
   await page.touchscreen.tap(590, 400)
-  await page.locator('.editor:not([data-reading])').waitFor()
+  await page.locator('.editor:not([data-full-screen])').waitFor()
 })
 
 test('the next page is drawn before it is turned to, and no page is held that is not next to the one in sight', async () => {
@@ -344,11 +343,11 @@ test('what only notes can do is not there on a score that is pages, and its name
     'Cut into pieces',
     'Duplicate',
     'Export PDF',
+    'Full screen (R)',
     'Gakufu',
-    'Help (F1)',
+    'Help',
     'Options',
     'Read',
-    'Read (R)',
     'This book',
     'Turn on syncing',
     'What changed',

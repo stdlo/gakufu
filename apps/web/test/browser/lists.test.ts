@@ -1,5 +1,5 @@
 // A list of every kind of piece, pages, a piano score, a guitar score, and a
-// song, read from one to the next.
+// song, read by touch, by mouse, and by key: its bars, and the ways out of it.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -19,6 +19,11 @@ type Pointer = 'touch' | 'mouse'
 
 const press = (target: Locator, by: Pointer) =>
   by === 'touch' ? target.tap() : target.click()
+
+const wayBack = (page: Page) =>
+  page.getByRole('link', { name: `Back to the list, ${LIST}` })
+
+const fullScreen = (page: Page) => page.locator('.editor[data-full-screen]')
 
 // Resolves once this piece of the list is there, and what it shows is drawn.
 async function isOpen(page: Page, title: string): Promise<void> {
@@ -71,6 +76,136 @@ async function openPiece(
   await isOpen(page, title)
 }
 
+const isAtList = (page: Page) => button(page, 'Move Ode to Joy').waitFor()
+
+for (const by of ['touch', 'mouse'] as const) {
+  test(`by ${by} one press on the way back leaves each kind of piece for its list, with the bars there and without`, async () => {
+    const { page, errors } = await openList(by)
+    for (const title of PIECES) {
+      await openPiece(page, title, by)
+      await press(wayBack(page), by)
+      await isAtList(page)
+
+      await openPiece(page, title, by)
+      await press(button(page, 'Full screen'), by)
+      await fullScreen(page).waitFor()
+      await press(wayBack(page), by)
+      await isAtList(page)
+    }
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('by key Escape leaves each kind of piece for its list, after the full screen where that is on', async () => {
+  const { page, errors } = await openList('mouse')
+  for (const title of PIECES) {
+    await openPiece(page, title, 'mouse')
+    await page.keyboard.press('Escape')
+    await isAtList(page)
+
+    await openPiece(page, title, 'mouse')
+    await page.keyboard.press('r')
+    await fullScreen(page).waitFor()
+    await page.keyboard.press('Escape')
+    await fullScreen(page).waitFor({ state: 'detached' })
+    await isOpen(page, title)
+    await page.keyboard.press('Escape')
+    await isAtList(page)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('Escape ends what is being changed and leaves the piece open, in a list and out of one', async () => {
+  const { page, errors } = await openList('mouse')
+  await openPiece(page, 'Ode to Joy', 'mouse')
+  const inList = page.url()
+  await page.keyboard.press('e')
+  for (let press = 0; press < 4; press += 1) await page.keyboard.press('Escape')
+  assert.equal(page.url(), inList)
+  // Full screen ends it too.
+  await page.keyboard.press('e')
+  await button(page, 'Full screen').click()
+  await fullScreen(page).waitFor()
+
+  await toLibrary(page)
+  await page.getByRole('link', { name: /^Printed/ }).click()
+  await button(page, 'Write').waitFor()
+  const alone = page.url()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  assert.equal(page.url(), alone)
+  assert.deepEqual(errors, [])
+})
+
+// Where the bars, what is on them, and what is read stand, by name.
+function places(page: Page): Promise<Record<string, number[]>> {
+  return page.evaluate(() => {
+    const parts = [
+      ...['.bar.top', '.way-back', '.full-screen', '.list-bar'],
+      ...['.systems svg', '.song section', '.pages canvas'],
+    ]
+    return Object.fromEntries(
+      parts.flatMap((part) => {
+        const box = document.querySelector(part)?.getBoundingClientRect()
+        return box ? [[part, [box.x, box.y, box.width, box.height]]] : []
+      }),
+    )
+  })
+}
+
+for (const by of ['touch', 'mouse'] as const) {
+  test(`by ${by} each kind of piece of a list opens with its bars, and nothing moves as they go and come back`, async () => {
+    const { page, errors } = await openList(by)
+    for (const title of PIECES) {
+      await openPiece(page, title, by)
+      assert.ok(await button(page, 'Options').isVisible(), title)
+      const before = await places(page)
+      await press(button(page, 'Full screen'), by)
+      await button(page, 'Options').waitFor({ state: 'hidden' })
+      assert.deepEqual(await places(page), before, title)
+      await press(button(page, 'Show the bars'), by)
+      await button(page, 'Options').waitFor()
+      assert.deepEqual(await places(page), before, title)
+      await press(wayBack(page), by)
+      await isAtList(page)
+    }
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('the bars go as a page is turned and stay away from piece to piece, until the list is opened again', async () => {
+  const { page, errors } = await openList('touch')
+  await openPiece(page, 'Printed', 'touch')
+  await page.touchscreen.tap(TABLET.width * 0.9, TABLET.height / 2)
+  await fullScreen(page).waitFor()
+  for (const title of PIECES.slice(1)) {
+    await button(page, 'Next score').tap()
+    await isOpen(page, title)
+    assert.equal(await fullScreen(page).count(), 1, title)
+  }
+  await wayBack(page).tap()
+  await openPiece(page, 'Ode to Joy', 'touch')
+  assert.equal(await fullScreen(page).count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('the bars go as the music plays, with Pause left in sight, and at the end of the list they are back', async () => {
+  const { page, errors } = await openList('touch')
+  await openPiece(page, 'Ode to Joy', 'touch')
+  await button(page, 'Play').tap()
+  await fullScreen(page).waitFor()
+  await button(page, 'Pause').tap()
+  assert.equal(await fullScreen(page).count(), 1)
+
+  await wayBack(page).tap()
+  await openPiece(page, 'Paper Kites', 'touch')
+  while (!(await page.getByText('The last of the list.').isVisible())) {
+    await page.keyboard.press('PageDown')
+  }
+  assert.equal(await fullScreen(page).count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('the title at the foot of a list opens all of it, with the open piece marked, and a press goes to any other', async () => {
   const { page, errors } = await openList('touch')
   await openPiece(page, 'Printed', 'touch')
@@ -87,6 +222,6 @@ test('the title at the foot of a list opens all of it, with the open piece marke
   assert.equal(await pieces.isVisible(), false)
   // It took the place of the one before, so that Back still leaves the list.
   await page.goBack()
-  await button(page, 'Move Ode to Joy').waitFor()
+  await isAtList(page)
   assert.deepEqual(errors, [])
 })

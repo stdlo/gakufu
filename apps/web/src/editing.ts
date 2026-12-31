@@ -18,8 +18,8 @@ import { issuesOf } from './issues.ts'
 
 export { EditorScreen } from './EditorScreen.tsx'
 
-// Makes a stored score the open one, to be read as from a stand or viewed
-// with the bars, and saved as it changes, until `closing` is aborted. That
+// Makes a stored score the open one, to be read as from a stand or viewed,
+// and saved as it changes, until `closing` is aborted. That
 // may be before it has opened, and then it never does. Once it is closed,
 // `onClosed` is given its last save, which resolves when it has settled.
 // `held` is the hold that keeps syncing from replacing the score.
@@ -35,7 +35,8 @@ export async function edit(
   void loadSlashChords().catch(() => undefined)
   // Notation is measured with the music font, so nothing draws before it.
   await loadFonts()
-  await openSource(stored.id, issuesOf(stored.score).length > 0)
+  // Read in a list, its original pages wait until they are asked for.
+  await openSource(stored.id, !isRead && issuesOf(stored.score).length > 0)
   if (closing.aborted) return
   openEditor(setReading(openScore(stored.score), isRead))
   openPlayback()

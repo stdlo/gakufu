@@ -13,6 +13,7 @@ import {
   type Linked,
 } from './coming.ts'
 import { loadReport, loadScore, type KeptReport } from './db.ts'
+import { isFullScreen, setFullScreen } from './fullScreen.ts'
 import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
 import { ListOpener } from './ListOpener.tsx'
@@ -99,6 +100,8 @@ export function App() {
   const [readAs, setReadAs] = useState<{ id: string; told: Told[] }>()
 
   useEffect(() => {
+    // The list that what is open is read in.
+    let readFrom = listedAt(location.hash)?.list
     // The screen stays as it is for the moment it takes to read what comes, so
     // that every bar of what it goes over to is in its place at once.
     const onHash = async () => {
@@ -109,6 +112,9 @@ export function App() {
         if (location.hash !== hash) return
         setComing({ address: to, ...(what && { what }) })
       }
+      const listed = to ? listedAt(to)?.list : undefined
+      if (!listed || listed !== readFrom) setFullScreen(false)
+      readFrom = listed
       setAddress(to)
       setList(listPage())
       setBook(bookAt(hash))
@@ -210,7 +216,7 @@ export function App() {
       })
 
     // A score read in a list opens for reading, and one alone or in a book for
-    // viewing.
+    // viewing, unless the full screen is kept from the piece before.
     async function openFromLibrary(from: string, id: string, list?: ReadIn) {
       // Held before the score is read, so that a place's change to it is
       // either read here or left to the editor.
@@ -245,7 +251,7 @@ export function App() {
         (editing) =>
           editing.edit(
             stored,
-            list !== undefined && !list.isBook,
+            isFullScreen() || (list !== undefined && !list.isBook),
             held,
             closing.signal,
             (saved) => {

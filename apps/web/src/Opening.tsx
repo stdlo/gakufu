@@ -2,13 +2,14 @@ import type { Score } from '@gakufu/core'
 import type { Song } from '@gakufu/song'
 import { BackLink } from './BackLink.tsx'
 import type { Coming, Linked } from './coming.ts'
+import { useFullScreen } from './fullScreen.ts'
 import { hasNotes } from './hasNotes.ts'
-import { issuesOf } from './issues.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, wayBack, type ReadIn } from './ListBar.tsx'
 import { useHasKeyboard, usePointer } from './pointer.ts'
-import { PIANO_FOOT, useStandsAt, usePlace } from './windowPlace.ts'
 import { isPhoneSized } from './screenSizes.ts'
+import { useScoreDress } from './settings.ts'
+import { PIANO_FOOT, useStandsAt, usePlace } from './windowPlace.ts'
 import { SongTools, transposedBy } from './song/SongTools.tsx'
 
 const SCORE = 'Opening the score.'
@@ -28,11 +29,9 @@ export function Opening({ coming }: { coming: Coming | undefined }) {
     )
   }
   const { title, linked, list } = coming
-  if ('pages' in coming || (list && !list.isBook)) {
-    return <OpeningToRead coming={coming} />
-  }
+  if ('pages' in coming) return <OpeningPages title={title} list={list} />
   return 'song' in coming ? (
-    <OpeningSong title={title} song={coming.song} linked={linked} />
+    <OpeningSong title={title} song={coming.song} linked={linked} list={list} />
   ) : (
     <OpeningScore
       title={title}
@@ -44,65 +43,50 @@ export function Opening({ coming }: { coming: Coming | undefined }) {
 }
 
 // The page, empty, with what is said of it where no bar says it.
-function Sheet(props: { says?: string; way?: React.ReactNode }) {
+function Sheet({ says }: { says?: string }) {
   return (
     <div className="sheet">
-      {props.says && (
-        <div className="opening-says">
-          {props.way}
-          <p role="status">{props.says}</p>
-        </div>
+      {says && (
+        <p className="opening-says" role="status">
+          {says}
+        </p>
       )}
     </div>
   )
 }
 
-// A score in a list and pages open with every bar away but the list's, so the
-// way back is on the page.
-function OpeningToRead({ coming }: { coming: Coming }) {
-  const { title, list } = coming
-  const sheet = (
-    <Sheet
-      says={'song' in coming ? SONG : SCORE}
-      way={<BackLink back={wayBack(list)} />}
-    />
-  )
-  const bar = list && <ListBar title={title} list={list} />
-  return (
-    <div className="editor opening">
-      {'score' in coming ? (
-        <>
-          <div className="work">
-            <div className="stage">{sheet}</div>
-          </div>
-          <div className="foot">{bar}</div>
-        </>
-      ) : (
-        <>
-          {sheet}
-          {bar}
-        </>
-      )}
-    </div>
-  )
-}
-
+type OfPiece = { title: string; list: ReadIn | undefined }
 type OfLink = { linked: Linked | undefined }
 
-// A score alone, or a piece of a book, which has the book's bar besides.
-function OpeningScore(
-  props: { title: string; score: Score; list: ReadIn | undefined } & OfLink,
-) {
+function OpeningPages({ title, list }: OfPiece) {
+  return (
+    <div
+      className="editor opening"
+      data-full-screen={useFullScreen() || undefined}
+    >
+      <TitleBar title={title} list={list} />
+      <Sheet says={SCORE} />
+      {list && <ListBar title={title} list={list} />}
+    </div>
+  )
+}
+
+function OpeningScore(props: { score: Score } & OfPiece & OfLink) {
   const { title, score, linked, list } = props
   const isByTouch = usePointer() === 'touch'
   const hasKeyboard = useHasKeyboard()
+  const isFull = useFullScreen()
   const isEmpty = !hasNotes(score)
+  // A score in a list opens for reading, with nothing to change it with.
+  const isToRead = isFull || (list !== undefined && !list.isBook)
+  const hasStatus = hasKeyboard && !isToRead
+  const isWriting = isByTouch && isEmpty && !isToRead
   const isDocked = useStandsAt('piano') === 'bottom'
-  const hasPiano = isByTouch && isEmpty && isDocked
+  const isPhone = isPhoneSized(window.innerWidth, window.innerHeight)
   return (
-    <div className="editor opening">
-      {!isByTouch && <TitleBar title={title} />}
-      {!isByTouch && (
+    <div className="editor opening" data-full-screen={isFull || undefined}>
+      {!(isWriting && isPhone) && <TitleBar title={title} list={list} />}
+      {!isByTouch && !isToRead && (
         <div className="bar edit">
           <span className="tool" />
         </div>
@@ -112,18 +96,20 @@ function OpeningScore(
       )}
       <div className="work">
         <div className="stage">
-          <Sheet {...(!hasKeyboard && { says: SCORE })} />
+          <Sheet {...(!hasStatus && { says: SCORE })} />
         </div>
-        {hasPiano && <OpeningPiano />}
+        {isWriting && isDocked && <OpeningPiano />}
       </div>
       <div className="foot">
-        {isByTouch && (
+        {isWriting && (
           <div className="under-score">
-            {isEmpty ? <div className="cells" /> : <TouchRow score={score} />}
+            <div className="cells" />
           </div>
         )}
-        {list && !isEmpty && <ListBar title={title} list={list} />}
-        {hasKeyboard && (
+        {list && (isToRead || !isEmpty) && (
+          <ListBar title={title} list={list} />
+        )}
+        {hasStatus && (
           <footer className="status" role="status">
             {SCORE}
           </footer>
@@ -133,11 +119,12 @@ function OpeningScore(
   )
 }
 
-function OpeningSong(props: { title: string; song: Song } & OfLink) {
-  const { title, song, linked } = props
+function OpeningSong(props: { song: Song } & OfPiece & OfLink) {
+  const { title, song, linked, list } = props
   const isByTouch = usePointer() === 'touch'
+  const isFull = useFullScreen()
   // They do nothing before the song is there to change.
-  const tools = (
+  const tools = !isFull && (
     <SongTools
       semitones={transposedBy(song)}
       does="nothing"
@@ -148,9 +135,9 @@ function OpeningSong(props: { title: string; song: Song } & OfLink) {
     />
   )
   return (
-    <div className="editor opening">
+    <div className="editor opening" data-full-screen={isFull || undefined}>
+      <TitleBar title={title} list={list} />
       <div className="song-head">
-        <TitleBar title={title} />
         {linked && (
           <LinkedBar {...linked} id={song.id} onKeep={() => linked.content} />
         )}
@@ -160,32 +147,20 @@ function OpeningSong(props: { title: string; song: Song } & OfLink) {
       <div className="song-foot" inert>
         {isByTouch && tools}
       </div>
+      {list && <ListBar title={title} list={list} />}
     </div>
   )
 }
 
-function TitleBar({ title }: { title: string }) {
+function TitleBar({ title, list }: OfPiece) {
+  const dress = useScoreDress()
   return (
-    <header className="bar top">
-      <BackLink back={undefined} />
+    <header className="bar top" {...(useFullScreen() && dress)}>
+      <BackLink back={wayBack(list)} />
       <div className="score-name">
         <h1 title={title}>{title}</h1>
       </div>
     </header>
-  )
-}
-
-// The row a finger has under a score, which has a cell more, for the way to the
-// issues, where there are any.
-function TouchRow({ score }: { score: Score }) {
-  const cells = issuesOf(score).length > 0 ? 6 : 5
-  return (
-    <div
-      className="cells"
-      style={{ gridTemplateColumns: `repeat(${cells}, minmax(0, 1fr))` }}
-    >
-      <BackLink back={undefined} />
-    </div>
   )
 }
 

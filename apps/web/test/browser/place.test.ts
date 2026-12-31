@@ -889,7 +889,7 @@ const openBook = (page: Page, title: string) =>
 // Resolves once a page of the open book is in sight and drawn.
 const drawn = (page: Page, number: number) =>
   page
-    .getByRole('img', { name: new RegExp(`^Pages? ([12], )?${number}\\b`) })
+    .getByRole('img', { name: new RegExp(`^Pages? ([12], )*${number}\\b`) })
     .locator('canvas[data-drawn]')
     .first()
     .waitFor()

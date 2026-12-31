@@ -1814,7 +1814,9 @@ test('the status line says a few key hints of the mode whole, as many as there i
 // The words that are seen on the top bar, from left to right.
 function topWords(page: Page): Promise<string[]> {
   return page
-    .locator('.bar.top :is(.icon + span, .issue-count > span)')
+    .locator(
+      '.bar.top :not(.way-back) > :is(.icon + span, .issue-count > span)',
+    )
     .evaluateAll((words) =>
       words
         .filter((word) => word.getBoundingClientRect().width > 1)
@@ -1824,8 +1826,8 @@ function topWords(page: Page): Promise<string[]> {
 
 // The words the top bar can do without, the least needed first.
 const LEAST_NEEDED = [
-  ...['issues', 'Help', 'Commands', 'Piano', 'Fingering'],
-  ...['Options', 'Read', 'View', 'Edit'],
+  ...['issues', 'Help', 'Commands', 'Full screen', 'Piano'],
+  ...['Fingering', 'Options', 'View', 'Edit'],
 ]
 
 test('the top bar is whole at every width with issues or none, and drops only the words there is no room for, the least needed first', async () => {
@@ -1839,10 +1841,7 @@ test('the top bar is whole at every width with issues or none, and drops only th
     } else await openSample(page, 'Ode to Joy')
     const counts: number[] = []
     for (const width of [801, 900, 1024, 1180, 1280, 1440]) {
-      // Read has a place on the bar from 840 pixels up.
-      const all = LEAST_NEEDED.slice(hasIssues ? 0 : 1).filter(
-        (word) => word !== 'Read' || width >= 840,
-      )
+      const all = LEAST_NEEDED.slice(hasIssues ? 0 : 1)
       await page.setViewportSize({ width, height: 800 })
       await fitted(page)
       const where = `${width} wide, ${hasIssues ? 'four issues' : 'no issues'}`

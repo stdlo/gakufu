@@ -81,7 +81,7 @@ export async function openRow(
 
 // Brings the bars back and opens the score's own menu.
 export async function openMenu(page: Page): Promise<Locator> {
-  if (await page.locator('.editor[data-reading]').count()) {
+  if (await page.locator('.editor[data-full-screen]').count()) {
     await page.keyboard.press('Escape')
   }
   await button(page, 'Options').tap()

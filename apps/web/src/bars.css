@@ -22,9 +22,33 @@
   flex: none;
 }
 
-/* Options is the last of every bar, at its end. */
-.bar.top > .options-opener {
+/* Options is the last of every bar, at its end, and beside it is the button for
+   the full screen. */
+.bar.top > .full-screen {
   margin-left: auto;
+}
+
+/* Where the way back goes is always named, in one width for a name, so that
+   what comes after it keeps its place. */
+.bar.top > .way-back {
+  justify-content: start;
+  max-width: min(14rem, 24%);
+  padding-left: 0;
+}
+
+.way-back > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reading-tools {
+  display: contents;
+}
+
+/* While a finger changes the score, the kit at the foot has its tools. */
+.editor[data-mode]:not([data-mode='view']) .reading-tools {
+  visibility: hidden;
 }
 
 /* On a narrow screen a bar scrolls sideways; its buttons keep their
@@ -99,15 +123,6 @@
 .bar > .score-name {
   flex: 0 1 34ch;
   min-width: 8ch;
-}
-
-/* Read has a place on the bar only from the width at which
-   the bar holds one tool more with issues. On a narrower screen
-   a list is read as it opens, and `R` and the command list read any score. */
-@media screen and (max-width: 839px) {
-  .bar.top > .read {
-    display: none;
-  }
 }
 
 /* What the top bar has no room for the words of, which stay for a screen
@@ -304,8 +319,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-8);
   height: 100%;
+  margin: 0;
   color: var(--soft);
   animation: come-late 0s 400ms backwards;
 }
@@ -555,14 +570,31 @@
   gap: var(--space-2);
 }
 
-/* While a score is read, the bars are away, and with them what is said over
-   the score: the page is the music alone, and a tap in its middle brings
-   them back. */
-.editor[data-reading] :is(.bar, .status, .saying, .report) {
+/* In the full screen the bars are away, and with them what is said over the
+   score. The bar at the top keeps its room, as paper, so that nothing under it
+   moves, and on it the way back, the button that brings the rest again, and
+   what stops the music. */
+.editor[data-full-screen] :is(.bar.edit, .saying, .report) {
   display: none;
 }
 
-/* What a score read in a list has under it, which stays while it is read:
+.editor[data-full-screen] > .bar.top {
+  background: var(--paper);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--soft);
+}
+
+.editor[data-full-screen] > .bar.top > :not(.way-back, .full-screen),
+.editor[data-full-screen] > .bar.top > :is(.way-back, .full-screen) > span {
+  visibility: hidden;
+}
+
+.editor[data-full-screen] .plays[data-going] {
+  visibility: visible;
+}
+
+/* What a score read in a list has under it, which stays in the full screen:
    the score and its number in the list, between the ways to the one before
    and the next, each a finger wide in a corner where a thumb is. */
 .list-bar {

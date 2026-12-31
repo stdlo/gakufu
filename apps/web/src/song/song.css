@@ -6,7 +6,7 @@
   min-height: 0;
 }
 
-/* The bars lie over the sheet, at its head and its foot, and have their room in
+/* The tools lie over the sheet, at its head and its foot, and have their room in
    it, so that no word moves when they go. The sheet keeps the line that is read
    in place by itself (`useSheet.ts`), which not every browser does. */
 .song {
@@ -20,52 +20,46 @@
   overscroll-behavior: none;
 }
 
-.song[data-reading] :is(.song-head, .song-foot) {
+[data-full-screen] .song :is(.song-head, .song-foot) {
   visibility: hidden;
 }
 
-/* The paper goes on up to the top of the screen, where the bar was. */
-:root .editor .song[data-reading] > .page {
-  box-shadow: 0
-    calc(-1 * var(--space-24) - 2 * var(--control) - var(--inset-top))
-    var(--paper);
+/* The paper goes on up to the bar, where the tools were. */
+:root .editor[data-full-screen] .song > .page {
+  box-shadow: 0 calc(-1 * var(--space-24) - 2 * var(--control)) var(--paper);
 }
 
-/* With a mouse the words are laid out anew for reading, so nothing is kept of
-   the room of the bars. */
-@media not (pointer: coarse) {
-  .song[data-reading] :is(.song-head, .song-foot) {
-    display: none;
-  }
+/* Where the words are laid out anew for the full screen, nothing is kept of the
+   room of the tools. */
+[data-full-screen] .song:not([data-steady]) :is(.song-head, .song-foot) {
+  display: none;
 }
 
-/* While it is read, a press on the sheet is a tap on the page, on a chord too,
-   and a finger drawn sideways goes to another song of a list. */
-.song[data-reading] {
+/* A finger drawn sideways goes to another song of a list, and in the full
+   screen a press on the sheet is a tap on the page, on a chord too. */
+.song[data-large] {
   touch-action: pan-y;
 }
 
-.song[data-reading] > .page :is(.chord, .chord-shapes button) {
+[data-full-screen] .song > .page :is(.chord, .chord-shapes button) {
   pointer-events: none;
 }
 
-/* While the song is read, what stops it stays at the foot of the screen, over
-   the room of the bars. */
-.song[data-reading] .going {
+/* In the full screen what stops the song stays at the foot, over the room of the
+   tools. */
+[data-full-screen] .song .going {
   visibility: visible;
   position: absolute;
   inset: auto 0 0;
   padding-bottom: max(var(--space-6), var(--inset-bottom));
 }
 
-@media not (pointer: coarse) {
-  .song[data-reading] > .song-foot:has(> .going) {
-    display: block;
-  }
+[data-full-screen] .song:not([data-steady]) > .song-foot:has(> .going) {
+  display: block;
+}
 
-  .song[data-reading] > .song-foot > :not(.going) {
-    display: none;
-  }
+[data-full-screen] .song:not([data-steady]) > .song-foot > :not(.going) {
+  display: none;
 }
 
 .song-foot > .notice {
