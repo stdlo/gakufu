@@ -29,13 +29,15 @@ const QUARTER_A_SECOND = 60
 
 export type IntoScore = {
   score: Score
-  // The measures the take is in, and those of them that had notes in its voice.
+  // The measures the take is in, and those of them that had notes it replaces.
   changed: number[]
   over: number[]
   // How many measures the score got at its end.
   added: number
   // How many notes of the take are not written.
   missing: number
+  // How many are written shorter than they were held.
+  shorter: number
   // How far it was moved to be on the instrument, in octaves up.
   octaves: number
 }
@@ -83,7 +85,7 @@ export function intoScore(toWrite: ToWrite): IntoScore | undefined {
     start: note.start * quarters,
     end: note.end * quarters,
   }))
-  const before = quartersBefore(toWrite, counted)
+  const counting = quartersBefore(toWrite, counted)
   // Somebody who whistles or sings does so at any height.
   const octaves =
     played === 'voice'
@@ -93,8 +95,8 @@ export function intoScore(toWrite: ToWrite): IntoScore | undefined {
     notes: counted.map((note) => ({
       ...note,
       midi: note.midi + octaves * OCTAVE,
-      start: note.start + before,
-      end: note.end + before,
+      start: note.start + counting,
+      end: note.end + counting,
     })),
     tempo: QUARTER_A_SECOND,
     grid: worked.grid,
@@ -106,19 +108,25 @@ export function intoScore(toWrite: ToWrite): IntoScore | undefined {
       ? writeTwoHands
       : writeTake
   let written: Score
+  let shorter = 0
   try {
-    written = write(score, take, at)
+    written = write(score, take, at, {
+      onShorter: (count) => (shorter = count),
+    })
   } catch (error) {
     if (error instanceof WriteRefused) return undefined
     throw error
   }
   const staves = partAt(written, at.part).staves
-  const isNew = (staff: number, measure: number) =>
-    staves[staff]?.measures[measure] !==
-    score.parts[at.part]?.staves[staff]?.measures[measure]
+  const before = score.parts[at.part]?.staves
+  // What the take did not write is the very voice that was there.
   const places = staves.flatMap(({ measures }, staff) =>
-    measures.flatMap((_, measure) =>
-      isNew(staff, measure) ? [{ ...at, staff, measure }] : [],
+    measures.flatMap(({ voices }, measure) =>
+      voices.flatMap((events, voice) =>
+        events === before?.[staff]?.measures[measure]?.voices[voice]
+          ? []
+          : [{ ...at, staff, measure, voice }],
+      ),
     ),
   )
   const isOver = (place: VoiceRef) =>
@@ -136,6 +144,7 @@ export function intoScore(toWrite: ToWrite): IntoScore | undefined {
     over: measuresOf(places.filter(isOver)),
     added: written.measures.length - score.measures.length,
     missing: Math.max(0, take.notes.length - starts),
+    shorter,
     octaves,
   }
 }

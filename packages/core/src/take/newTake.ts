@@ -39,6 +39,9 @@ export type WrittenTake = {
   octaves: number
   // How many notes are not written, since others were brought to their place.
   missing: number
+  // How many are written shorter than they were held, since a staff has two
+  // voices and a recorder plays one note at a time.
+  shorter: number
   // The furthest that a note was moved to its place on the grid, in seconds.
   moved: number
 }
@@ -112,7 +115,7 @@ export function newTakeScore(take: Take, options: TakeScore): WrittenTake {
   const { score: empty, before } = opening(take, options)
   const [part] = empty.parts
   if (!part || take.notes.length === 0) {
-    return { score: empty, octaves: 0, missing: 0, moved: 0 }
+    return { score: empty, octaves: 0, missing: 0, shorter: 0, moved: 0 }
   }
   const octaves = octavesInto(instrumentRange(part), take.notes)
   const notes = take.notes.map((note) => ({
@@ -123,16 +126,19 @@ export function newTakeScore(take: Take, options: TakeScore): WrittenTake {
   }))
   const placed = { ...take, notes }
   const at = { part: 0, measure: 0, voice: 0 }
+  let shorter = 0
+  const writing = { onShorter: (count: number) => (shorter = count) }
   const write = {
-    piano: () => writeTwoHands(empty, placed, at),
-    guitar: () => writeTake(empty, placed, { ...at, staff: 0 }),
-    recorder: () => writeLine(empty, placed, { ...at, staff: 0 }),
+    piano: () => writeTwoHands(empty, placed, at, writing),
+    guitar: () => writeTake(empty, placed, { ...at, staff: 0 }, writing),
+    recorder: () => writeLine(empty, placed, { ...at, staff: 0 }, writing),
   }
   const score = write[options.instrument]()
   return {
     score,
     octaves,
     missing: Math.max(0, notes.length - performScore(score).notes.length),
+    shorter,
     moved: furthestMoved(score, notes),
   }
 }

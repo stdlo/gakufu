@@ -132,12 +132,14 @@ function writeMeasure(chords: WrittenChord[], bar: Bar): Event[] {
 
 // Writes a voice into a score from the measure of `ref` on, which is the
 // first of the bars. A measure is written whole where a chord sounds in
-// it, and left as it is where none does.
+// it, and left as it is where none does, unless it is one of `silent`: those
+// are written as rests.
 export function writeChords(
   score: Score,
   ref: VoiceRef,
   chords: WrittenChord[],
   bars: Bar[],
+  silent: ReadonlySet<number> = new Set(),
 ): Score {
   const inBar = bars.map((): WrittenChord[] => [])
   for (const chord of chords) {
@@ -146,14 +148,15 @@ export function writeChords(
       inBar[bar]?.push(chord)
     }
   }
+  const isWritten = (bar: number) =>
+    (inBar[bar]?.length ?? 0) > 0 || silent.has(bar)
   let written = score
   let from = 0
   while (from < bars.length) {
-    // A stretch of measures with notes, or without.
-    const isUsed = (inBar[from]?.length ?? 0) > 0
+    // A stretch of measures that are written, or that are left.
     let to = from + 1
-    while (to < bars.length && (inBar[to]?.length ?? 0) > 0 === isUsed) to += 1
-    if (isUsed) {
+    while (to < bars.length && isWritten(to) === isWritten(from)) to += 1
+    if (isWritten(from)) {
       const events = bars
         .slice(from, to)
         .flatMap((bar, index) => writeMeasure(inBar[from + index] ?? [], bar))

@@ -119,6 +119,10 @@ export function areExact(ticks: number[], bars: Bar[]): boolean {
   return exact.length >= ticks.length * 0.9
 }
 
+// The most that a note is held on into the next, however long it is, for that
+// to be a hand that was late to let go: half a beat.
+const LATE = TICKS_PER_QUARTER / 2
+
 // Notes are rarely held for all of their written length, so a note let go
 // at a time that is not exact is held to the next note, or to the beat, when
 // it goes most of the way there. One that runs into the next note a little
@@ -132,7 +136,8 @@ function likelyEnd(note: MidiNote, starts: number[], bars: Bar[]) {
     starts.slice(Math.max(0, after - 1), after + 1),
     note.end,
   )
-  if (next > note.start && isWithin(next, 1 / 4)) return next
+  const isHeldOver = note.end - next > LATE
+  if (next > note.start && isWithin(next, 1 / 4) && !isHeldOver) return next
   const { start, end } = beatEndingAt(bars, note.end)
   const beat = nearest([start, end], note.end)
   return isWithin(beat, 1 / 10) ? beat : undefined

@@ -247,6 +247,75 @@ describe('a take goes in from the measure it starts in', () => {
     ])
   })
 
+  // A bass note held for a measure under three that are struck after it.
+  const HELD: PlayedNote[] = [
+    { midi: 48, start: 0, end: 1.96 },
+    { midi: 55, start: 0.5, end: 0.97 },
+    { midi: 57, start: 1, end: 1.48 },
+    { midi: 59, start: 1.5, end: 1.97 },
+  ]
+
+  // Writes it over what a guitar has there, and says what came of it.
+  function writeHeld(before: Score) {
+    let shorter = 0
+    const take = { notes: HELD, tempo: 120, grid: 'eighth' as const }
+    const score = writeTake(before, take, FIRST, {
+      onShorter: (count) => (shorter = count),
+    })
+    return { shorter, measures: written(score) }
+  }
+
+  test('a note held under others is in the staff’s other voice, as long as it was held', () => {
+    assert.deepEqual(writeHeld(emptyScore('guitar', 1)), {
+      shorter: 0,
+      measures: [
+        [
+          ['rest quarter', 'G3 quarter', 'A3 quarter', 'B3 quarter'],
+          ['C3 whole'],
+        ],
+      ],
+    })
+  })
+
+  test('a second voice that is there already is kept, and the held note is written shorter', () => {
+    const half = { midi: 48, start: 0, end: 1 }
+    const before = writeTake(
+      emptyScore('guitar', 1),
+      { notes: [half], tempo: 120, grid: 'eighth' },
+      { ...FIRST, voice: 1 },
+    )
+    assert.deepEqual(writeHeld(before), {
+      shorter: 1,
+      measures: [
+        [
+          ['C3 quarter', 'G3 quarter', 'A3 quarter', 'B3 quarter'],
+          ['C3 half', 'rest half'],
+        ],
+      ],
+    })
+  })
+
+  test('what was written goes from a measure that only the held note sounds in', () => {
+    const before = writeTake(
+      emptyScore('guitar', 2),
+      {
+        notes: [{ midi: 64, start: 2, end: 4 }],
+        tempo: 120,
+        grid: 'eighth',
+      },
+      FIRST,
+    )
+    const notes = [
+      { midi: 48, start: 0, end: 4 },
+      { midi: 55, start: 1, end: 2 },
+    ]
+    const take = { notes, tempo: 120, grid: 'eighth' as const }
+    assert.deepEqual(written(writeTake(before, take, FIRST)), [
+      [['rest half', 'G3 half'], ['C3~ whole']],
+      [['rest whole'], ['C3 whole']],
+    ])
+  })
+
   test('it starts at the measure given, in the voice given, in the time of that measure', () => {
     const waltz = emptyScore('recorder', 2, { beats: 3, beatType: 4 })
     const alto = setRecorderSize(waltz, 0, 'alto')
@@ -822,6 +891,50 @@ describe('a take on its own', () => {
       assert.deepEqual(written(taken.score), [[['G5 quarter', 'A5 half']]])
       assert.equal(taken.missing, 0)
     }
+  })
+
+  test('keeps the longest of the notes that sound together, and counts those that are written shorter', () => {
+    // Four notes of a chord, one after another, that all ring on to the end.
+    const notes = [48, 52, 55, 59].map((midi, beat) => ({
+      midi,
+      start: beat * 0.5,
+      end: 2,
+    }))
+    const take = { notes, tempo: 120, grid: 'eighth' as const }
+    const time = { beats: 4, beatType: 4 } as const
+    const key = { fifths: 0, mode: 'major' } as const
+    const piano = newTakeScore(take, {
+      ...options,
+      instrument: 'piano',
+      time,
+      key,
+    })
+    assert.deepEqual(written(piano.score, 1), [
+      [
+        ['rest quarter', 'E3 quarter', 'G3 quarter', 'B3 quarter'],
+        ['C3 whole'],
+      ],
+    ])
+    assert.equal(piano.shorter, 2)
+    const recorder = newTakeScore(take, { ...options, time, key })
+    assert.deepEqual(written(recorder.score), [
+      [['C5 quarter', 'E5 quarter', 'G5 quarter', 'B5 quarter']],
+    ])
+    assert.equal(recorder.shorter, 3)
+  })
+
+  test('has one voice for a chord whose keys are not let go at once', () => {
+    const notes = [
+      { midi: 60, start: 0, end: 0.5 },
+      { midi: 64, start: 0.01, end: 0.27 },
+      { midi: 67, start: 0.5, end: 1.5 },
+    ]
+    const { score, shorter } = newTakeScore(
+      { notes, tempo: 120, grid: 'eighth' },
+      { ...options, instrument: 'guitar' },
+    )
+    assert.deepEqual(written(score), [[['C4+E4 quarter', 'G4 half']]])
+    assert.equal(shorter, 0)
   })
 
   test('is written in two hands for a piano', () => {

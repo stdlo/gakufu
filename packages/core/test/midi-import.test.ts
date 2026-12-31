@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
   ACCIDENTAL_TEXT,
+  exportTakeMidi,
   importMidi,
   MidiError,
   performScore,
@@ -301,6 +302,29 @@ describe('notes are written where they can be read', () => {
     ]
     assert.deepEqual(written(importMidi(fileOf(track), 'score').score), [
       [['rest quarter', 'C5 quarter', 'D5 half'], ['C4 whole']],
+    ])
+  })
+
+  test('a note held under others by a player is as long as it was held', () => {
+    const played = exportTakeMidi({
+      title: 'Held',
+      instrument: 'guitar',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      grid: 'eighth',
+      notes: [
+        { midi: 48, start: 0, end: 3.93 },
+        { midi: 55, start: 1.02, end: 1.95 },
+        { midi: 57, start: 2.03, end: 2.94 },
+        { midi: 59, start: 2.98, end: 3.9 },
+      ],
+      tempos: [{ from: 0, tempo: 120 }],
+    })
+    assert.deepEqual(written(importMidi(played, 'score').score), [
+      [
+        ['rest quarter', 'G3 quarter', 'A3 quarter', 'B3 quarter'],
+        ['C3 whole'],
+      ],
     ])
   })
 

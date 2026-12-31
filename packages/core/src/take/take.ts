@@ -11,8 +11,22 @@ import { onOneKeyboard } from '../midi/keyboard.ts'
 import { writeChords } from '../midi/notate.ts'
 import { splitHands } from '../midi/parts.ts'
 import type { MidiNote } from '../midi/read.ts'
-import { inOneVoice } from '../midi/voices.ts'
-import type { MeasureRef, Score, VoiceRef } from '../model.ts'
+import {
+  countShorter,
+  inOneVoice,
+  inTwoVoices,
+  letGoTogether,
+  passagesOf,
+  type Chord,
+} from '../midi/voices.ts'
+import {
+  isRest,
+  partAt,
+  staffMeasureAt,
+  type MeasureRef,
+  type Score,
+  type VoiceRef,
+} from '../model.ts'
 import { pitchFromMidi } from '../pitch.ts'
 import { TICKS_PER_QUARTER } from '../ticks.ts'
 import { takeBars, ticksPerSecond } from './bars.ts'
@@ -98,30 +112,90 @@ function lastEnd(notes: { end: number }[]): number {
   return notes.reduce((last, { end }) => Math.max(last, end), 0)
 }
 
-// Writes the notes of one staff as one voice, spelled in the key of the
-// measure each starts in. What an earlier take was unsure of in the
-// measures they sound in goes with its notes.
+// Which of a take's measures a chord sounds in, counted from its first.
+function barsOf({ start, end }: Chord, bars: Bar[]): number[] {
+  const first = barAt(bars, start)
+  const count = barAt(bars, end - 1) - first + 1
+  return Array.from({ length: count }, (_, index) => first + index)
+}
+
+// The notes of one staff in the two voices it has, as chords. A passage goes
+// into the voice of `at`. Where a note is held while another is struck it takes
+// both, unless the other voice has music of its own there, or the instrument
+// plays one note at a time.
+function inVoices(
+  score: Score,
+  at: VoiceRef,
+  notes: PlacedNote[],
+  bars: Bar[],
+): [Chord[], Chord[]] {
+  const voices: [Chord[], Chord[]] = [[], []]
+  const own = at.voice === 0 ? 0 : 1
+  const other = own === 0 ? 1 : 0
+  const isFree = (bar: number) => {
+    const measure = at.measure + bar
+    if (measure >= score.measures.length) return true
+    const { voices: there } = staffMeasureAt(score, { ...at, measure })
+    return there[other]?.events.every(isRest) ?? true
+  }
+  const hasTwo = partAt(score, at.part).instrument !== 'recorder'
+  for (const passage of passagesOf(notes)) {
+    const both = inTwoVoices(letGoTogether(passage), () => undefined)
+    const isHeld = both.every((chords) => chords.length > 0)
+    const fits = both[other]
+      .flatMap((chord) => barsOf(chord, bars))
+      .every(isFree)
+    if (isHeld && hasTwo && fits) {
+      voices[0].push(...both[0])
+      voices[1].push(...both[1])
+    } else {
+      voices[own].push(...inOneVoice(passage))
+    }
+  }
+  return voices
+}
+
+// Writes the notes of one staff, spelled in the key of the measure each starts
+// in, and counts those that are written shorter than they were held. What an
+// earlier take was unsure of in the measures they sound in goes with its notes.
 function writeStaff(
   score: Score,
   at: VoiceRef,
   notes: PlacedNote[],
   bars: Bar[],
-): Score {
-  const chords = inOneVoice(notes).map(({ start, end, midis }) => {
-    const meta = score.measures[at.measure + barAt(bars, start)]
-    const key = meta?.key ?? { fifths: 0, mode: 'major' }
-    return { start, end, notes: midis.map((midi) => pitchFromMidi(midi, key)) }
-  })
-  const measures = chords.flatMap(({ start, end }) => {
-    const first = barAt(bars, start)
-    const count = barAt(bars, end - 1) - first + 1
-    return Array.from({ length: count }, (_, index) => ({
-      part: at.part,
-      staff: at.staff,
-      measure: at.measure + first + index,
-    }))
-  })
-  return clearUnsure(writeChords(score, at, chords, bars), measures)
+): { score: Score; shorter: number } {
+  const voices = inVoices(score, at, notes, bars)
+  const chords = voices.flat()
+  const sounding = new Set(chords.flatMap((chord) => barsOf(chord, bars)))
+  const written = voices.reduce((before, inVoice, voice) => {
+    const spelled = inVoice.map(({ start, end, midis }) => {
+      const meta = score.measures[at.measure + barAt(bars, start)]
+      const key = meta?.key ?? { fifths: 0, mode: 'major' }
+      return {
+        start,
+        end,
+        notes: midis.map((midi) => pitchFromMidi(midi, key)),
+      }
+    })
+    // What was in the take's own voice goes, though only the other sounds.
+    const silent = voice === at.voice ? sounding : undefined
+    return writeChords(before, { ...at, voice }, spelled, bars, silent)
+  }, score)
+  const measures = [...sounding].map((bar) => ({
+    part: at.part,
+    staff: at.staff,
+    measure: at.measure + bar,
+  }))
+  return {
+    score: clearUnsure(written, measures),
+    shorter: countShorter(notes, chords),
+  }
+}
+
+export type Writing = {
+  // Told how many notes are written shorter than they were held, once all are
+  // written.
+  onShorter?: (count: number) => void
 }
 
 // Writes each staff's notes from the measure of `at` on, adding measures
@@ -134,7 +208,10 @@ function writeStaves(
   take: Take,
   at: Omit<VoiceRef, 'staff'>,
   staves: { staff: number; notes: TakenNote[] }[],
-  isLine = false,
+  {
+    onShorter = () => undefined,
+    isLine = false,
+  }: Writing & { isLine?: boolean },
 ): Score {
   const played = staves.flatMap(({ notes }) => notes)
   if (played.length === 0) return score
@@ -154,13 +231,15 @@ function writeStaves(
   const missing = at.measure + bars.length - score.measures.length
   const long =
     missing > 0 ? insertMeasures(score, score.measures.length, missing) : score
-  const written = placed.reduce(
-    (staffWritten, { staff, notes }) =>
-      notes.length > 0
-        ? writeStaff(staffWritten, { ...at, staff }, notes, bars)
-        : staffWritten,
-    long,
-  )
+  let written = long
+  let shorter = 0
+  for (const { staff, notes } of placed) {
+    if (notes.length === 0) continue
+    const onStaff = writeStaff(written, { ...at, staff }, notes, bars)
+    written = onStaff.score
+    shorter += onStaff.shorter
+  }
+  onShorter(shorter)
   const unsure = placed.flatMap(({ staff, notes }) =>
     notes
       .filter(({ isUnsure }) => isUnsure)
@@ -173,21 +252,31 @@ function writeStaves(
   return unsure.length > 0 ? markUnsure(written, unsure, 'take') : written
 }
 
-// Writes a take into one voice of one staff, from the measure of `at` on.
-// A measure in which a note of the take sounds is written anew, and one
-// with none is left as it was. Throws `WriteRefused`, leaving the score
+// Writes a take into one voice of one staff, from the measure of `at` on, and
+// into the staff's other voice where a note is held under others and that voice
+// is free. A measure in which a note of the take sounds is written anew, and
+// one with none is left as it was. Throws `WriteRefused`, leaving the score
 // as it was, when the notes can't go in over what is written there.
-export function writeTake(score: Score, take: Take, at: VoiceRef): Score {
-  return writeStaves(score, take, at, [
-    { staff: at.staff, notes: inTicks(take) },
-  ])
+export function writeTake(
+  score: Score,
+  take: Take,
+  at: VoiceRef,
+  writing: Writing = {},
+): Score {
+  const staves = [{ staff: at.staff, notes: inTicks(take) }]
+  return writeStaves(score, take, at, staves, writing)
 }
 
 // Writes a take of one line, which has no chords: where the grid brings
 // two notes together, the longer is written.
-export function writeLine(score: Score, take: Take, at: VoiceRef): Score {
+export function writeLine(
+  score: Score,
+  take: Take,
+  at: VoiceRef,
+  writing: Writing = {},
+): Score {
   const staves = [{ staff: at.staff, notes: inTicks(take) }]
-  return writeStaves(score, take, at, staves, true)
+  return writeStaves(score, take, at, staves, { ...writing, isLine: true })
 }
 
 // Writes a take played with both hands into the two staves of a piano
@@ -196,10 +285,12 @@ export function writeTwoHands(
   score: Score,
   take: Take,
   at: Omit<VoiceRef, 'staff'>,
+  writing: Writing = {},
 ): Score {
   const [upper, lower] = splitHands(inTicks(take))
-  return writeStaves(score, take, at, [
+  const staves = [
     { staff: 0, notes: upper },
     { staff: 1, notes: lower },
-  ])
+  ]
+  return writeStaves(score, take, at, staves, writing)
 }

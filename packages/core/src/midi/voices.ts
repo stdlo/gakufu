@@ -29,8 +29,8 @@ function averageMidi(chords: Chord[]): number {
 
 // Puts a chord where a voice is free for it. When none is, it joins the chord
 // that starts with it and is nearest in length, or cuts short the one that
-// would end first: that keeps every note, but not every length. Returns
-// whether it was so.
+// would end first, and of two that would end together the later: that keeps
+// every note, but not every length. Returns whether it was so.
 function addChord(voices: Chord[][], chord: Chord): boolean {
   const free = voices.find((voice) => (voice.at(-1)?.end ?? 0) <= chord.start)
   if (free) {
@@ -52,7 +52,9 @@ function addChord(voices: Chord[][], chord: Chord): boolean {
     together.last.midis.sort((a, b) => a - b)
     return true
   }
-  const [soonest] = held.toSorted((a, b) => a.last.end - b.last.end)
+  const [soonest] = held.toSorted(
+    (a, b) => a.last.end - b.last.end || b.last.start - a.last.start,
+  )
   if (soonest) {
     soonest.last.end = chord.start
     soonest.voice.push(chord)
@@ -105,4 +107,44 @@ export function inOneVoice(notes: PlacedNote[]): Chord[] {
     ...chord,
     end: Math.min(chord.end, chords[index + 1]?.start ?? chord.end),
   }))
+}
+
+// The notes in passages, over the end of each of which nothing is held.
+export function passagesOf<Note extends PlacedNote>(notes: Note[]): Note[][] {
+  const passages: Note[][] = []
+  let end = -Infinity
+  for (const note of notes.toSorted((a, b) => a.start - b.start)) {
+    if (note.start >= end) passages.push([])
+    passages.at(-1)?.push(note)
+    end = Math.max(end, note.end)
+  }
+  return passages
+}
+
+// The notes of a passage with those that are struck together, and let go before
+// the next is struck, as long as the longest of them: nobody lets go of a chord
+// all at once, and that is no second voice.
+export function letGoTogether(passage: PlacedNote[]): PlacedNote[] {
+  const starts = [...new Set(passage.map(({ start }) => start))].toSorted(
+    (a, b) => a - b,
+  )
+  return starts.flatMap((start, index) => {
+    const next = starts[index + 1] ?? Infinity
+    const struck = passage.filter((note) => note.start === start)
+    const ends = struck.map(({ end }) => end).filter((end) => end <= next)
+    const longest = Math.max(...ends)
+    return struck.map((note) =>
+      note.end <= next ? { ...note, end: longest } : note,
+    )
+  })
+}
+
+// How many of the notes end sooner in the chords they were sorted into.
+export function countShorter(notes: PlacedNote[], chords: Chord[]): number {
+  const starting = Map.groupBy(chords, ({ start }) => start)
+  return notes.filter((note) =>
+    starting
+      .get(note.start)
+      ?.some(({ midis, end }) => midis.includes(note.midi) && end < note.end),
+  ).length
 }

@@ -25,11 +25,11 @@ const HEARD_SECONDS = 0.03
 
 // What the written music says otherwise than it was played, in words.
 function rounded(music: WrittenMusic): string[] {
-  const { moved, missing, octaves, isUneven, tempo } = music
+  const { moved, isUneven, tempo } = music
   return [
     moved >= HEARD_SECONDS &&
       `Notes moved to the beat by up to ${moved.toFixed(2)} s.`,
-    ...fitted({ missing, octaves }),
+    ...fitted(music),
     isUneven && `Written at one speed: ${tempo} beats a minute.`,
   ].filter((line) => line !== false)
 }

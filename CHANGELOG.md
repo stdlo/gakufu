@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- A note held while others are played keeps its length, in a second voice, in a score made by “Record” or “Play in” for a piano or a guitar, and in one made of a MIDI file that was played. Where it can't, the screen says how many notes are written shorter.
 - A take whose first note comes a little before the click has it on the beat, in the score and in the MIDI file, which no longer starts with an empty measure.
 - More of the notes in strummed guitar chords are heard.
 - “Tools”, on the library's top line and at the foot of a score's, a song's, or a book's Options, opens a tuner, a metronome, and Record over what is open. In the library on a phone, Help is now at the foot of Options.

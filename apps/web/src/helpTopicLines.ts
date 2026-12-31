@@ -192,6 +192,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'After “Stop” put the notes right over their sound, as in “Record”. Then see the music beside what it replaces.',
     'Nothing is in the score until you press “Put in score”, which is one step for Undo.',
     'A measure you play notes in is replaced whole, in this voice. One you rest through is kept.',
+    'A note held under others goes in the second voice. Where that has music already, it is written shorter.',
     'Every take is kept in “Record” until you delete it, one you leave halfway too. Nothing of it leaves this device.',
     'A recorder, a whistle, and a voice are heard one note at a time, a guitar and a piano in chords.',
     'The same note again is heard when tongued afresh. Tongued very softly, it may be one long note.',

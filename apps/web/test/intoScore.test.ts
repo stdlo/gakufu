@@ -160,6 +160,38 @@ test('a take on a piano goes to one staff or to both', () => {
   assert.equal(written(both?.score, 1)?.[0]?.[0], 'C3 quarter')
 })
 
+test('a note held under others goes into the second voice, or is said to be shorter where that has music', () => {
+  // A C held for four quarters under three that start after it.
+  const held = [{ midi: 48, start: 1, end: 2.95 }, ...quarters(1.5, 55, 57, 59)]
+  const choice = { played: 'midi', score: blank('piano') } as const
+  const at = { ...START, staff: 1 }
+  const free = intoScore(toWrite(held, { ...choice, at }))
+  assert.deepEqual(written(free?.score, 1)?.[0], [
+    'rest quarter',
+    'G3 quarter',
+    'A3 quarter',
+    'B3 quarter',
+  ])
+  const second = free?.score.parts[0]?.staves[1]?.measures[0]?.voices[1]
+  assert.equal(second?.events[0]?.duration.base, 'whole')
+  assert.deepEqual(free?.changed, [0])
+  assert.deepEqual(free.over, [])
+  assert.equal(free.missing, 0)
+  assert.equal(free.shorter, 0)
+
+  const again = intoScore(toWrite(held, { ...choice, at, score: free.score }))
+  assert.deepEqual(written(again?.score, 1)?.[0], [
+    'C3 quarter',
+    'G3 quarter',
+    'A3 quarter',
+    'B3 quarter',
+  ])
+  assert.equal(again?.score.parts[0]?.staves[1]?.measures[0]?.voices[1], second)
+  assert.deepEqual(again?.over, [0])
+  assert.equal(again.missing, 0)
+  assert.equal(again.shorter, 1)
+})
+
 test('a picture of some measures has those of the one part alone', () => {
   const into = intoScore(
     toWrite(quarters(1, 79, 81, 83, 84), { at: { ...START, measure: 2 } }),

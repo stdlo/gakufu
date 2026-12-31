@@ -339,8 +339,8 @@ const LENGTHS_CHANGED: Record<string, string[]> = {
     '107.692 64: 0.769, played 0.256',
     '134.367 71: 0.129, played 0.259',
     '138.505 59: 0.129, played 0.259',
-    '179.237 40: 0.776, played 2.069',
     '179.496 47: 0.259, played 1.293',
+    '179.755 50: 0.259, played 1.552',
     '183.634 59: 0.259, played 1.293',
     '675.031 83: 1.795, played 2.566',
     '675.031 75: 1.538, played 2.053',
@@ -361,7 +361,7 @@ const LENGTHS_CHANGED: Record<string, string[]> = {
     '0.000 60: 0.870, played 1.739',
   ],
   'quilter-prelude': [
-    '4.348 63: 1.304, played 2.609',
+    '5.217 59: 0.435, played 1.739',
     '26.087 49: 3.043, played 2.609',
   ],
 }
