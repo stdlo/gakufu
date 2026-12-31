@@ -3,7 +3,7 @@
    drawn there, so what they said is said with the system's colours and an
    outline. It outranks every look, whose own marks are of those kinds. */
 @media (forced-colors: active) {
-  :focus-visible,
+  :focus-visible:not(body),
   .pictures > label:has(> input:focus-visible) {
     outline: 3px solid Highlight !important;
     outline-offset: 2px !important;

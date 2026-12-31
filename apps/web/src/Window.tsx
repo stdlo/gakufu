@@ -1,34 +1,54 @@
+import type { Instrument } from '@gakufu/core'
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
+import { NOTHING, useClearOfWork } from './clearOfWork.ts'
 import type { Desk, Side } from './desk.ts'
 import type { HelpEntry } from './helpOn.ts'
-import { Icon } from './icons.tsx'
-import { isHandheld } from './pointer.ts'
-import { keepFocus } from './keepFocus.ts'
 import { useHeldHeight } from './heldHeight.ts'
-import { useWindowMoves } from './windowMoves.ts'
+import { Icon } from './icons.tsx'
+import { keepFocus } from './keepFocus.ts'
 import {
   clearOf,
-  coveredBy,
   fitIn,
   usualSpot,
   type Box,
   type Covered,
   type Size,
 } from './windowBox.ts'
-import { useDocked, usePlace } from './windowPlace.ts'
+import { WindowFits } from './windowFits.ts'
+import { useWindowMoves } from './windowMoves.ts'
+import {
+  useDocked,
+  usePlace,
+  useWindowSize,
+  usualFloatWidth,
+  usualFootHeight,
+} from './windowPlace.ts'
+import { shapeOf, type Shape } from './windowShape.ts'
 import './window.css'
+
+// How low a window that fits what is in it is made for a line of music to fit
+// beside it: the drawings are then smaller, and still easy to read.
+const LEAST_OF_FITTING = 0.75
+
+const DOCK_ICON = {
+  left: 'panelLeft',
+  right: 'panel',
+  bottom: 'panelFoot',
+} as const
 
 // What the window has to fit: the room it floats in, how high the score's
 // place is with the foot that a bar may lie over, how high the window is with
-// all that is in it in sight, and what is open over the score.
+// every drawing in it at its usual size, and what is open over the score.
 type Measured = {
   room: Size
   stageHeight: number
@@ -46,6 +66,17 @@ function openPopovers(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('.popover:popover-open')]
 }
 
+// How much higher or lower the drawings in a window are than at their usual
+// size, which their style names as what they start from.
+function drawnLower(box: HTMLElement): number {
+  return [...box.querySelectorAll('.drawing')].reduce((lower, drawing) => {
+    const usual = Number.parseFloat(getComputedStyle(drawing).flexBasis)
+    return Number.isNaN(usual)
+      ? lower
+      : lower + usual - drawing.getBoundingClientRect().height
+  }, 0)
+}
+
 function measure(room: HTMLElement, box: HTMLElement): Measured {
   const from = room.getBoundingClientRect()
   const body = box.querySelector('.window-body')
@@ -54,7 +85,9 @@ function measure(room: HTMLElement, box: HTMLElement): Measured {
     room: { width: room.clientWidth, height: room.clientHeight },
     stageHeight: room.parentElement?.clientHeight ?? room.clientHeight,
     // Rounded up, so that this height set as its greatest cuts nothing off.
-    height: Math.ceil(box.getBoundingClientRect().height) + unseen,
+    height: Math.ceil(
+      box.getBoundingClientRect().height + unseen + drawnLower(box),
+    ),
     others: openPopovers().map((other) => {
       const { left, top, width, height } = other.getBoundingClientRect()
       return { left: left - from.left, top: top - from.top, width, height }
@@ -63,21 +96,29 @@ function measure(room: HTMLElement, box: HTMLElement): Measured {
 }
 
 // Measures again whenever any of it has another size, or something else opens
-// or closes, and before that is on the screen.
+// or closes, or it shows something else, and before that is on the screen.
 function useMeasured(
   room: RefObject<HTMLElement | null>,
   box: RefObject<HTMLElement | null>,
+  shows: string,
 ): Measured | undefined {
   const [measured, setMeasured] = useState<Measured>()
   useLayoutEffect(() => {
     const inRoom = room.current
     const ofBox = box.current
     if (!inRoom || !ofBox) return
-    const look = () =>
+    // While an edge is dragged only the pointer says how large it is.
+    const look = () => {
+      if (ofBox.dataset.resizing !== undefined) return
+      const now = measure(inRoom, ofBox)
       setMeasured((before) => {
-        const now = measure(inRoom, ofBox)
-        return before && isSame(before, now) ? before : now
+        // How high it is made narrower for a while says nothing of its own.
+        const isNarrower = ofBox.dataset.narrower !== undefined
+        const height = (isNarrower && before?.height) || now.height
+        const next = { ...now, height }
+        return before && isSame(before, next) ? before : next
       })
+    }
     look()
     const observer = new ResizeObserver(() => flushSync(look))
     observer.observe(inRoom)
@@ -96,16 +137,15 @@ function useMeasured(
       observer.disconnect()
       document.removeEventListener('toggle', onToggle, true)
     }
-  }, [room, box])
+  }, [room, box, shows])
   return measured
 }
 
-const NOTHING: Covered = { top: 0, bottom: 0 }
-
 // A small window that is docked at an edge of the screen, where it has a place
-// of its own, or floats over the score. It is as large as what is in it, up to
-// the room there is, and then what is in it scrolls. It is moved by its title
-// and resized from its edges, by a pointer or by the arrow keys on the title.
+// of its own, or floats over the score. It fits what is in it, up to the room
+// there is, until it is made another size by hand, and what is in it then fills
+// that. It is moved by its title and resized from its edges, by a pointer or by
+// the arrow keys on the title.
 export function Window(props: {
   title: string
   about: HelpEntry
@@ -119,8 +159,10 @@ export function Window(props: {
   deskWith: (side: Side) => Desk
   // What is chosen about what it shows.
   options: ReactNode
+  // The instruments that it has a drawing for, in order.
+  drawn: Instrument[]
   // Names what it shows. While that is the same it holds the height of the
-  // highest it has been.
+  // highest it has been, where it is as high as what is in it.
   shows: string
   // Hears how much of the page's height it lies over.
   onCovers: (covered: Covered) => void
@@ -129,78 +171,147 @@ export function Window(props: {
 }) {
   const { title, room, isMovable, desk, shows, onCovers } = props
   const box = useRef<HTMLElement>(null)
-  const { at } = useDocked()
+  const { at: asked } = useDocked()
+  const at = asked === 'float' ? 'float' : (desk.at.fingering ?? asked)
   const place = usePlace()
-  const measured = useMeasured(room, box)
-  const held = useHeldHeight(shows)
-  const isFloating = at === 'float'
-  // A height that it was made less by hand holds for what it then showed.
-  const [lowered, setLowered] = useState<{ shows: string; height?: number }>()
-  const most = lowered?.shows === shows ? lowered.height : undefined
+  const screen = useWindowSize()
+  const measured = useMeasured(room, box, shows)
+  const held = useHeldHeight(isMovable ? undefined : shows)
+  const inRoom = measured?.room
+  const wholeHeight = place.size?.height ?? measured?.height ?? 0
 
-  // Until it is measured it is drawn where it is not seen.
-  const width = Math.min(place.width, measured?.room.width ?? place.width)
-  const floats = (): Box | undefined => {
-    if (!measured) return undefined
-    const { height, others } = measured
-    const spot = place.spot ?? usualSpot(measured.room, width)
-    const whole = Math.min(height, most ?? height)
-    return others.reduce(
-      (now, other) => clearOf(measured.room, now, other),
-      fitIn(measured.room, { ...spot, width, height: whole }),
-    )
-  }
-  const shown = isFloating ? floats() : undefined
+  const width =
+    place.size?.width ??
+    usualFloatWidth(inRoom ?? { width: screen.width, height: screen.height })
+  const home =
+    asked === 'float' && inRoom
+      ? fitIn(inRoom, {
+          ...(place.spot ?? usualSpot(inRoom, width)),
+          width,
+          height: wholeHeight,
+        })
+      : undefined
+  const { stands, covers } = useClearOfWork({
+    room,
+    size: inRoom,
+    pageHeight: measured?.stageHeight ?? 0,
+    home,
+    leastHeight: (home?.height ?? 0) * (place.size ? 1 : LEAST_OF_FITTING),
+  })
+  const clear =
+    inRoom &&
+    stands &&
+    measured.others.reduce((now, other) => clearOf(inRoom, now, other), stands)
   const moves = useWindowMoves({
     box,
     room,
-    shown,
+    home,
+    clear,
+    wholeHeight,
     at,
-    whole: measured?.height ?? 0,
-    onLower: (height) => setLowered({ shows, height }),
+    desk,
   })
+  const { resize, shown, isMoving } = moves
 
-  const covered =
-    shown && measured && !moves.isMoving
-      ? coveredBy(
-          { ...measured.room, height: measured.stageHeight },
-          shown,
-          isHandheld(),
-        )
-      : NOTHING
-  const { top, bottom } = covered
+  const { top, bottom } = isMoving ? NOTHING : covers
   useEffect(() => onCovers({ top, bottom }), [onCovers, top, bottom])
   useEffect(() => () => onCovers(NOTHING), [onCovers])
 
+  // How high it is docked with a height of its own.
+  const isUnder = desk.under.includes('fingering')
+  const usualFoot = usualFootHeight(screen.height)
+  const byHand = isUnder ? place.underHeight : place.footHeight
+  const ownHeight = byHand && Math.min(byHand, desk.most.height)
+  const footHeight = ownHeight ?? usualFoot
+  const dockedHeight = at === 'bottom' ? footHeight : ownHeight
+
+  // It fits what is in it with the hands one under another, and at a size of
+  // its own it has them as they are the largest.
+  const [shape, setShape] = useState<Shape>('tall')
+  const isSized = place.size !== undefined || resize !== undefined
+  const size =
+    at === 'float'
+      ? isSized && shown
+      : at === 'bottom' && {
+          width: screen.width,
+          height: resize?.to.height ?? footHeight,
+        }
+  const suited = size ? shapeOf(size, props.drawn, shape) : 'tall'
+  if (suited !== shape) setShape(suited)
+
+  const isResizing = resize !== undefined
+  const fits = useMemo(
+    () => ({ isFilled: isMovable, isResizing }),
+    [isMovable, isResizing],
+  )
+
+  // While an edge is dragged a docked window lies over what is beside it, whose
+  // place is another once the edge is let go: a long score is laid out anew
+  // then, and not at each step.
+  function styleDocked(): CSSProperties | undefined {
+    if (!isMovable) return undefined
+    if (!resize) return { height: dockedHeight }
+    const { from, to } = resize
+    const isHigher = to.height !== from.height || at === 'bottom'
+    return isHigher
+      ? { height: to.height, marginTop: from.height - to.height }
+      : {
+          height: dockedHeight,
+          width: to.width,
+          [at === 'left' ? 'marginRight' : 'marginLeft']: from.width - to.width,
+        }
+  }
+
+  function styleFloating(): CSSProperties {
+    // Until it is measured it is drawn where it is not seen.
+    if (!shown) return { width, visibility: 'hidden' }
+    const { left, top, width: wide, height } = shown
+    return {
+      left,
+      top,
+      width: wide,
+      ...(isSized ? { height } : { maxHeight: height }),
+    }
+  }
+
   const docksAt = moves.edge && props.deskWith(moves.edge)
   const docksOn = docksAt?.at.fingering
+  const isDocked = at !== 'float'
   return (
     <>
       <aside
         className="side window"
         aria-label={title}
         data-help={props.about}
-        data-at={isFloating ? 'float' : desk.at.fingering}
-        data-under={desk.under.includes('fingering') || undefined}
-        data-moving={moves.isMoving || undefined}
+        data-at={at}
+        data-under={isUnder || undefined}
+        data-shape={isMovable ? shape : undefined}
+        data-sized={isSized || (isDocked && ownHeight) ? '' : undefined}
+        data-narrower={(shown && shown.width < width) || undefined}
+        data-moving={isMoving || undefined}
+        data-resizing={isResizing || undefined}
         ref={box}
-        style={
-          isFloating
-            ? {
-                left: shown?.left,
-                top: shown?.top,
-                width: shown?.width ?? width,
-                maxHeight: shown?.height,
-                visibility: shown ? undefined : 'hidden',
-              }
-            : undefined
-        }
+        style={at === 'float' ? styleFloating() : styleDocked()}
       >
         <header {...(isMovable && moves.title)}>
-          <h2 {...(isMovable && { ...moves.keys, tabIndex: 0 })}>{title}</h2>
+          <h2 {...(isMovable && { ...moves.keys, tabIndex: 0 })}>
+            {isMovable && <Icon name="dots" />}
+            {title}
+          </h2>
           <div className="window-options">{props.options}</div>
+          {isMovable && (
+            <button
+              className="tool dock"
+              aria-label={isDocked ? 'Float' : 'Dock'}
+              title={isDocked ? 'Float' : 'Dock'}
+              onPointerDown={keepFocus}
+              onClick={moves.dockOrFloat}
+            >
+              <Icon name={isDocked ? 'float' : DOCK_ICON[place.dock]} />
+            </button>
+          )}
           <button
-            className="tool"
+            className="tool hide"
             aria-label="Hide"
             title="Hide"
             onPointerDown={keepFocus}
@@ -210,7 +321,9 @@ export function Window(props: {
           </button>
         </header>
         <div className="window-body">
-          <div ref={held}>{props.children}</div>
+          <div ref={held}>
+            <WindowFits value={fits}>{props.children}</WindowFits>
+          </div>
         </div>
         {isMovable &&
           moves.edges.map((edge) => (
@@ -228,7 +341,10 @@ export function Window(props: {
           data-at={docksOn}
           data-under={docksAt.under.includes('fingering') || undefined}
           style={{
-            height: measured?.height,
+            height:
+              docksOn === 'bottom'
+                ? (place.footHeight ?? usualFoot)
+                : measured?.height,
             width:
               docksOn === 'left' || docksOn === 'right'
                 ? docksAt.widths[docksOn]

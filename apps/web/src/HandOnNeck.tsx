@@ -5,6 +5,7 @@ import {
   pitchFromMidi,
   setChordSymbol,
   staffMeasureAt,
+  STANDARD_GUITAR_TUNING,
   type Note,
   type Score,
   type TabPosition,
@@ -95,6 +96,9 @@ export function HandOnNeck(props: {
     [part, staff, guitar],
   )
   const { hands, present, next } = useHands(looking, shapesIn)
+  // Such a guitar has a line for what a shape sounds as, filled or not.
+  const isStandard =
+    guitar.capo === 0 && guitar.tuning.join() === STANDARD_GUITAR_TUNING.join()
   // Notes of several shapes selected together are shown as they are, and no
   // one shape with them.
   const isOne = present === handAt(hands, to)
@@ -110,11 +114,12 @@ export function HandOnNeck(props: {
     noteAt(guitar, place, score, from.measure)
   return (
     <HandSection
+      instrument="guitar"
       title={guitar.capo > 0 ? `Guitar, capo ${guitar.capo}` : 'Guitar'}
       name={props.name}
       says={
         <>
-          {props.says}
+          {!isStandard && <p>{props.says}</p>}
           {canPick && <p>Press a string at a fret to put the note there.</p>}
         </>
       }

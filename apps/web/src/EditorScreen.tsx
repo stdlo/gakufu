@@ -254,7 +254,8 @@ export function EditorScreen(props: {
   const hasKeyboard = useHasKeyboard()
   const showsPages = source?.shown === true && !reading
   const showsIssues = hasIssues && !reading
-  const showsFingering = hasFingering && !reading && !(isPhone && hasIssues)
+  const isFingeringOn = hasFingering && !(isPhone && hasIssues)
+  const showsFingering = isFingeringOn && !reading
   // By touch the circle of choices takes the place of the rows of tools for
   // notes and measures, by a setting. What is held has it open.
   const hasCircle = isByTouch && settings.circle === 'on'
@@ -328,7 +329,7 @@ export function EditorScreen(props: {
     },
     openKeys: () => setPalette('keys'),
     openLine: () => setTypedLine(true),
-    toggleSidePanel: () => show('fingering', !hasFingering),
+    toggleSidePanel: () => show('fingering', !isFingeringOn),
     toggleIssues: () => {
       if (!hasIssues && issueCount > 0) showSourceBeside()
       show('issues', !hasIssues)
@@ -495,7 +496,7 @@ export function EditorScreen(props: {
     run,
     back: wayBack(props.list),
     playing,
-    sidePanel: hasFingering,
+    sidePanel: isFingeringOn,
     issues: hasIssues,
   }
 

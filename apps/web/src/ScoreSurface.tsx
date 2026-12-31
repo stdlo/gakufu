@@ -8,6 +8,8 @@ import {
   useState,
   type CSSProperties,
 } from 'react'
+import { flushSync } from 'react-dom'
+import { setAtWork, workMoved } from './atWork.ts'
 import type { Held } from './circle/circles.ts'
 import { EVENT_PLACE } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
@@ -58,6 +60,9 @@ const PAST_STAFF = 8
 // The marks where nothing repeats: one list, so that an edit then draws the
 // surface no second time.
 const NOT_REPEATING: PassageLine[] = []
+
+// The mark on what is worked on: the selected measure or note, or the cursor.
+const WORKED_ON = '.measure, .selected, .cursor'
 
 // How much of the page is under a window or a bar, at its top and at its foot,
 // for which it has a scroll padding. Where there is none that is `auto`.
@@ -262,8 +267,27 @@ export function ScoreSurface(props: {
           (isLaidOutAnew || !staysThere),
         pressIssue,
       )
+      workMoved()
     }
   }, [score, width, look, selection, cursor, mode, issue, reading])
+
+  useEffect(
+    () =>
+      setAtWork(() => {
+        const mark = follower.current
+          ? playheadMark.current
+          : overlay.current?.querySelector(WORKED_ON)
+        const box = mark?.checkVisibility() && mark.getBoundingClientRect()
+        const root = systems.current
+        const lines = view.current?.lines() ?? []
+        const highest = Math.max(0, ...lines.map((l) => l.bottom - l.top))
+        return {
+          box: box || undefined,
+          line: root ? highest * scaleOf(root) : 0,
+        }
+      }),
+    [],
+  )
 
   // What is worked on comes out from under a window that opens over it, or that
   // is put or grows there. What the reader has scrolled
@@ -271,13 +295,14 @@ export function ScoreSurface(props: {
   // what sounds is kept in sight then.
   useEffect(() => {
     const scroller = sheet.current
-    const mark = overlay.current?.querySelector('.measure, .selected, .cursor')
+    const mark = overlay.current?.querySelector(WORKED_ON)
     if (coveredTop === 0 && coveredFoot === 0) return
     if (follower.current || isStill.current || !scroller || !mark) return
     const { top, bottom } = mark.getBoundingClientRect()
     const screen = scroller.getBoundingClientRect()
     if (bottom > screen.top && top < screen.bottom) {
       mark.scrollIntoView({ block: 'nearest' })
+      workMoved()
     }
   }, [coveredTop, coveredFoot, pointer])
 
@@ -522,6 +547,8 @@ export function ScoreSurface(props: {
           height: high + 2 * PAST_STAFF,
         })
         if (!isDrawingEnd) follower.current?.followZoomed(mark)
+        // A window goes out of its way in the frame that has the line there.
+        flushSync(workMoved)
       }
       frame = requestAnimationFrame(follow)
     })

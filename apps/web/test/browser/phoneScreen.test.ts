@@ -1321,6 +1321,19 @@ test('the measure on the page and the line being checked stay in reach when the 
   assert.deepEqual(errors, [])
 })
 
+// Where everything is once a tap has been drawn. The browser says that a box has
+// another size as it draws, and the list of issues brings its line into sight
+// then, which a test can be ahead of.
+async function drawnPlaces(page: Page): Promise<Record<string, number>> {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      }),
+  )
+  return places(page)
+}
+
 test('on a phone “Original” puts the page in the score’s place and the score back where it was, and a tap on a measure of the page goes to it in the score', async () => {
   const { page, errors } = await openApp()
   const list = await checkMinuet(page)
@@ -1332,7 +1345,7 @@ test('on a phone “Original” puts the page in the score’s place and the sco
     [await score.isVisible(), await pages.isVisible()],
     [true, false],
   )
-  const before = await places(page)
+  const before = await drawnPlaces(page)
   await original.tap()
   assert.equal(await original.getAttribute('aria-pressed'), 'true')
   assert.deepEqual(
@@ -1342,7 +1355,7 @@ test('on a phone “Original” puts the page in the score’s place and the sco
   await original.tap()
   assert.equal(await original.getAttribute('aria-pressed'), 'false')
   assert.equal(await score.isVisible(), true)
-  assert.deepEqual(moved(before, await places(page)), [])
+  assert.deepEqual(moved(before, await drawnPlaces(page)), [])
 
   await original.tap()
   await page.locator('.source-page > div').nth(3).tap()

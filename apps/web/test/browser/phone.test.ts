@@ -274,9 +274,13 @@ test(
 
     // A tap is on the note that is seen under it.
     await page.touchscreen.tap(now.x, now.y)
-    const mark = page.locator('.overlay .selected')
-    await mark.waitFor()
-    const selected = await mark.boundingBox()
+    // The mark is drawn anew with the page, so its place is read in one step.
+    const drawn = await page.waitForFunction(() => {
+      const mark = document.querySelector('.overlay .selected')
+      const { x = 0, width = 0 } = mark?.getBoundingClientRect() ?? {}
+      return width > 0 && { x, width }
+    })
+    const selected = await drawn.jsonValue()
     assert.ok(selected && selected.x < now.x)
     assert.ok(selected.x + selected.width > now.x)
     await swipe(

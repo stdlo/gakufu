@@ -15,12 +15,9 @@ const DOCKS_WITHIN = 32
 // of the desk on both sides of it.
 const PAGE = 1100
 export const SHEET = PAGE + 2 * 32
-// The least height of music that is worth scrolling to, a staff with what is
-// over it and under it.
-const LEAST_MUSIC = 120
 // The smallest a window is made by hand.
 export const LEAST_WIDTH = 300
-const LEAST_HEIGHT = 140
+export const LEAST_HEIGHT = 140
 
 const right = ({ left, width }: Box): number => left + width
 const bottom = ({ top, height }: Box): number => top + height
@@ -51,8 +48,8 @@ export function fitIn(room: Size, box: Box): Box {
 }
 
 // The box moved the least that has it clear of another. Where the room has no
-// such place it is made lower to fit over that or under it, and it stays where
-// it is when even that leaves too little.
+// such place it is made narrower to fit beside that, or else lower to fit over
+// it or under it, and it stays where it is when even that leaves too little.
 export function clearOf(room: Size, box: Box, other: Box): Box {
   if (!overlaps(box, other)) return box
   const places = [
@@ -68,6 +65,12 @@ export function clearOf(room: Size, box: Box, other: Box): Box {
     Math.abs(left - box.left) + Math.abs(top - box.top)
   const nearest = places.toSorted((a, b) => movedBy(a) - movedBy(b))[0]
   if (nearest) return nearest
+  const before = other.left - 2 * GAP
+  const after = room.width - right(other) - 2 * GAP
+  const width = Math.max(before, after)
+  if (width >= LEAST_WIDTH) {
+    return { ...box, width, left: before > after ? GAP : right(other) + GAP }
+  }
   const over = other.top - 2 * GAP
   const under = room.height - bottom(other) - 2 * GAP
   const height = Math.max(over, under)
@@ -106,6 +109,14 @@ export function usualSpot(
   return { left: room.width, top: hasDeskFor(room, width) ? 0 : room.height }
 }
 
+// How wide a window is that nobody has resized: as wide as is easy to read, or
+// as the desk beside the sheet is, where that holds one no narrower than the
+// least that shows a neck well.
+export function usualWidth(room: Size, usual: number, least: number): number {
+  const onDesk = deskBeside(room, false) - 2 * GAP
+  return onDesk >= least ? Math.min(usual, onDesk) : usual
+}
+
 // Whether a window that floats lies over none of the sheet.
 export function isOnDesk(
   room: Size,
@@ -118,30 +129,72 @@ export function isOnDesk(
 
 export type Covered = { top: number; bottom: number }
 
+// Whether what is worked on can be scrolled out from under a window: it is in
+// a line of music, and all of that line fits over the window or under it.
+export function leavesLine(room: Size, box: Box, line: number): boolean {
+  return Math.max(box.top, room.height - bottom(box)) >= line
+}
+
 // How much of the page's height, from its top or up from its foot, is not to
 // be scrolled to, since a window lies over the music there: all but the larger
 // part that the window leaves over it or under it.
-export function coveredBy(room: Size, box: Box, isFull: boolean): Covered {
-  const under = room.height - bottom(box)
-  if (isOnDesk(room, box, isFull) || Math.max(box.top, under) < LEAST_MUSIC) {
+export function coveredBy(
+  room: Size,
+  box: Box,
+  line: number,
+  isFull: boolean,
+): Covered {
+  if (isOnDesk(room, box, isFull) || !leavesLine(room, box, line)) {
     return { top: 0, bottom: 0 }
   }
-  return box.top >= under
+  return nearerEnd(room, box) === 'foot'
     ? { top: 0, bottom: Math.round(room.height - box.top) }
     : { top: Math.round(bottom(box)), bottom: 0 }
+}
+
+// Whether the room has a place at either side of a window for what is worked
+// on, wherever along a line that is.
+export function canStepAside(room: Size, { width }: Box): boolean {
+  return 2 * (width + 2 * GAP) <= room.width
+}
+
+// The box at a side of its room, as high up as it was.
+export function atSide(room: Size, box: Box, side: 'left' | 'right'): Box {
+  return { ...box, left: side === 'left' ? GAP : room.width - box.width - GAP }
+}
+
+// The box at the top or the foot of its room, and low enough there for a line
+// of music to fit under it or over it.
+export function madeLower(
+  room: Size,
+  box: Box,
+  line: number,
+  end: 'top' | 'foot',
+): Box {
+  const most = Math.max(LEAST_HEIGHT, room.height - line - GAP)
+  const height = Math.min(box.height, most)
+  return {
+    ...box,
+    height,
+    top: end === 'top' ? GAP : room.height - height - GAP,
+  }
+}
+
+// The end of its room that a box is nearer to.
+export function nearerEnd(room: Size, box: Box): 'top' | 'foot' {
+  return box.top >= room.height - bottom(box) ? 'foot' : 'top'
 }
 
 // What a window is resized from: an edge, or the corner of two.
 export type Edge = 'n' | 'e' | 's' | 'w' | 'ne' | 'se' | 'sw' | 'nw'
 
-// The box with an edge or a corner of it drawn along, and the others where they
-// were. It gets no higher than all that is in it needs, which is `whole`.
+// The box with an edge or a corner of it drawn along, up to the edge of its
+// room, and the others where they were.
 export function resized(
   room: Size,
   from: Box,
   by: Edge,
   { x, y }: { x: number; y: number },
-  whole: number,
 ): Box {
   const isFromLeft = by.includes('w')
   const isFromTop = by.includes('n')
@@ -155,7 +208,7 @@ export function resized(
     ? between(LEAST_WIDTH, from.width + wider, mostWide)
     : from.width
   const height = isHigher
-    ? between(LEAST_HEIGHT, from.height + higher, Math.min(whole, mostHigh))
+    ? between(LEAST_HEIGHT, from.height + higher, mostHigh)
     : from.height
   return {
     width,

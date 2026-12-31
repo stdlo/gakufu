@@ -113,3 +113,16 @@ test('a phone has the fingering at the bottom wherever it was given a place, and
     "'score' minmax(0, 1fr) 'issues' 42% / minmax(0, 1fr)",
   )
 })
+
+test('the fingering is made no wider by hand than leaves it at the side it was given, and has no width of its own under the original pages', () => {
+  const both: Asked = { ...ALONE, pages: true, fingering: 'right' }
+  const { most } = arrange({ ...both, width: 1280 })
+  assert.equal(most.width, 400)
+  const widest = arrange({ ...both, width: 1280, fingeringWidth: 400 })
+  assert.equal(widest.at.fingering, 'right')
+  const wider = arrange({ ...both, width: 1280, fingeringWidth: 401 })
+  assert.equal(wider.at.fingering, 'left')
+  assert.equal(wider.most.width, undefined)
+  assert.equal(arrange({ ...ALONE, fingering: 'left' }).most.width, 720)
+  assert.equal(arrange({ ...ALONE, fingering: 'bottom' }).most.width, undefined)
+})

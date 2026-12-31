@@ -1,16 +1,19 @@
-// Changing the score by a finger that drags a note, which goes up and down with
-// it. How far is tested by itself, in `test/noteDrag.test.ts`.
+// Changing the score by a finger or a mouse that drags a note, which goes up and
+// down with it. How far a finger moves it is tested by itself, in `test/noteDrag.test.ts`.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { chromiumOnly } from '@gakufu/test-browser'
 import {
   fingerOn,
   notehead,
   openApp as openPhone,
   openSample,
   press,
+  scales,
   scrolled,
   stored,
+  swipe,
 } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
 
@@ -94,3 +97,43 @@ test('a finger that slips, one beside what is selected, and one that a second jo
   assert.ok((await scrolled(page)) > 0)
   assert.deepEqual(errors, [])
 })
+
+for (const pointer of ['finger', 'mouse'] as const) {
+  test(
+    `a note dragged with a ${pointer} on music made four times as large goes no further than it does`,
+    chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+    async () => {
+      const { page, errors, finger } = await openApp()
+      const { x, y } = await notehead(page, 1)
+      await swipe(
+        page,
+        { from: { x, y: y - 20 }, to: { x, y: y - 80 } },
+        { from: { x, y: y + 20 }, to: { x, y: y + 80 } },
+      )
+      assert.equal((await scales(page)).music, 4)
+      const seen = await notehead(page, 1)
+      await page.touchscreen.tap(seen.x, seen.y)
+      if (pointer === 'finger') {
+        await finger.down(seen)
+        await finger.by(0, -70)
+        await finger.up()
+      } else {
+        await press(page, 'Change')
+        const note = await notehead(page, 1)
+        await page.mouse.move(note.x, note.y)
+        await page.mouse.down()
+        await page.mouse.move(note.x, note.y - 70, { steps: 5 })
+        await page.mouse.up()
+      }
+      assert.equal((await stored(page, ODE))[1], 'A4 quarter')
+      // The note before it is as high as it was. Three steps of the staff are
+      // 60 pixels here.
+      const [before, dragged] = [
+        await notehead(page, 0),
+        await notehead(page, 1),
+      ]
+      assert.equal(Math.round(before.y - dragged.y), 60)
+      assert.deepEqual(errors, [])
+    },
+  )
+}

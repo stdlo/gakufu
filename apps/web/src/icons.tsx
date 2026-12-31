@@ -16,6 +16,8 @@ const PATHS = {
   redo: 'M15 4l5 5-5 5M20 9H10a5.5 5.5 0 0 0 0 11h3',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
   panel: 'M3 5h18v14H3zM15 5v14',
+  panelLeft: 'M3 5h18v14H3zM9 5v14',
+  panelFoot: 'M3 5h18v14H3zM3 13h18',
   close: 'M6 6l12 12M18 6L6 18',
   sheet: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
   pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
@@ -30,6 +32,8 @@ const PATHS = {
   note: 'M10 18.5a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zM10 18.5V5l8-2v4l-8 2',
   stand: 'M5 4h14v10H5zM12 14v6M8 20h8',
   grip: 'M5 9h14M5 15h14',
+  dots: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  float: 'M3 9V5h18v14h-6M3 13h8v7H3z',
   import: 'M12 3v12M7 10l5 5 5-5M4 16v4h16v-4',
   // An open book, seen from the front.
   book: 'M12 6.5C10 5 7 4.5 3 4.5v13c4 0 7 .5 9 2 2-1.5 5-2 9-2v-13c-4 0-7 .5-9 2zM12 6.5v13',

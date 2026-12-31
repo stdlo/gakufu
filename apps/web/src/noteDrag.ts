@@ -44,7 +44,8 @@ export function putBack(drag: NoteDrag): void {
 }
 
 // How far, in CSS pixels, a finger goes up or down before it moves a note, so
-// that one that slips as it taps moves none, and how far for each step after.
+// that one that slips as it taps moves none, and how far at the least for each
+// step after.
 export const FINGER_START = 16
 const FINGER_STEP = 12
 // How much further than half a step a finger goes on to the next one, so that
@@ -52,10 +53,15 @@ const FINGER_STEP = 12
 const STEADY = 0.2
 
 // How many steps a finger has moved a note that has gone `up` pixels, from as
-// many as it had before.
-export function stepsOfFinger(up: number, before: number): number {
+// many as it had before. A step is no shorter than one of the staff is on the
+// screen, `stepHeight`, so that the note never outruns the finger.
+export function stepsOfFinger(
+  up: number,
+  before: number,
+  stepHeight: number,
+): number {
   const past = Math.max(0, Math.abs(up) - (FINGER_START - FINGER_STEP))
-  const exact = (Math.sign(up) * past) / FINGER_STEP
+  const exact = (Math.sign(up) * past) / Math.max(FINGER_STEP, stepHeight)
   if (Math.abs(exact - before) <= 0.5 + STEADY) return before
   // Never -0, which is no fewer steps than 0.
   return Math.round(exact) + 0
@@ -113,9 +119,14 @@ function soundSoftly(editor: Editor): void {
 }
 
 // Moves what a finger holds as far as the finger has gone `up`, and sounds each
-// pitch as it comes to it.
-export function followFinger(drag: NoteDrag, up: number): void {
-  const steps = stepsOfFinger(up, drag.steps)
+// pitch as it comes to it. `stepHeight` is how far one step of the staff is on
+// the screen.
+export function followFinger(
+  drag: NoteDrag,
+  up: number,
+  stepHeight: number,
+): void {
+  const steps = stepsOfFinger(up, drag.steps, stepHeight)
   if (steps === drag.steps) return
   const before = heldName()
   dragTo(drag, steps)

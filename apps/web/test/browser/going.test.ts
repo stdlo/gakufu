@@ -3,8 +3,9 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
-import { swipeToRest } from './phonePage.ts'
+import { coverEdges, swipeToRest } from './phonePage.ts'
 import {
   button,
   openApp,
@@ -225,6 +226,24 @@ test('a song waits for a finger that is on it and goes on from where that leaves
   await going(page).waitFor({ state: 'hidden' })
   assert.deepEqual(errors, [])
 })
+
+test(
+  'while a song is read, what stops it and sets its time is clear of the bar at the foot of a phone',
+  chromiumOnly('Only Chromium can be told of what covers the screen'),
+  async () => {
+    const { page, errors } = await openApp(PHONE)
+    await coverEdges(page, { bottom: 34 })
+    await paste(page, songOf(20, '{duration: 1:00}'))
+    await press(button(page, 'Scroll'))
+    await page.touchscreen.tap(380, 400)
+    await button(page, 'Undo').waitFor({ state: 'hidden' })
+    for (const name of ['Stop', 'Slower', 'Faster']) {
+      const box = await button(page, name).boundingBox()
+      assert.ok(box && box.y + box.height <= PHONE.height - 34, name)
+    }
+    assert.deepEqual(errors, [])
+  },
+)
 
 test('the wheel moves a song that scrolls, and it goes on from there', async () => {
   const { page, errors } = await openApp()

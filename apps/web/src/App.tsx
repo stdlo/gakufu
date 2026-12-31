@@ -323,6 +323,18 @@ export function App() {
     }
   }, [address])
 
+  // The library, a list, and the page where a book is cut scroll in the body
+  // where there is a touch screen, and keys scroll only what has the focus. An
+  // open score takes its keys itself, and there the body can't have the focus:
+  // React would take it back there from the button a closing circle gives it to.
+  useEffect(() => {
+    if (address) return
+    const { body } = document
+    body.tabIndex = -1
+    if (document.activeElement === body) body.focus({ preventScroll: true })
+    return () => body.removeAttribute('tabindex')
+  }, [address, list, book])
+
   // Opens a score that was just imported, whose report is stored.
   function showImported(id: string, report: ImportReport) {
     setImported({ id, report })

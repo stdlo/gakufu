@@ -298,7 +298,9 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'The list in the window adds another instrument, for this score alone.',
     'The button beside the speaker shows other ways to play the notes.',
     'Drag the window by its title. At the left, the right, or the bottom it docks, and dragged off it floats.',
-    'Its edges and corners resize it. Where you put it is kept on this device.',
+    'The button on its title docks it, or has it float again.',
+    'Any edge or corner resizes it, and what is in it grows with it. A double press on an edge has it fit again.',
+    'Where you put it and how large are kept on this device.',
     'With the keyboard on its title the arrows move it, one more at an edge docks it, and Shift with them resizes it.',
   ],
 }

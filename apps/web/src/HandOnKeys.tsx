@@ -60,6 +60,7 @@ export function HandOnKeys(props: {
   const ofHand = side === 'right' ? 'Right hand' : 'Left hand'
   return (
     <HandSection
+      instrument="piano"
       title={isOwn ? ofHand : 'Piano'}
       name={props.name}
       ways={props.ways}
