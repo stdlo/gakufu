@@ -295,6 +295,63 @@ test('a deleted list can be put back for two days, and nothing of it is kept onc
   assert.deepEqual(errors, [])
 })
 
+test('by touch several rows are chosen from the menu of one and deleted at once, a book as one thing, and one Undo puts them all back', async () => {
+  const { page, errors } = await openLibrary(PHONE)
+  await putBook(page, 'Studies', 3)
+  const before = await rows(page)
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).tap()
+  await page.getByRole('menuitem', { name: 'Select' }).tap()
+  const box = (name: string) =>
+    page.getByRole('checkbox', { name: new RegExp(`^${name}`) })
+  assert.equal(await box('Ode to Joy').isChecked(), true)
+  await page.getByText('Jingle Bells').tap()
+  await page.getByText('Studies', { exact: true }).tap()
+  await page.getByRole('button', { name: 'Delete 3', exact: true }).tap()
+
+  await page.getByText('Deleted 3 things.').waitFor()
+  assert.deepEqual(await rows(page), ['Study in A minor'])
+  await trashOf(page).getByText('3 things').waitFor()
+  await page.getByRole('button', { name: 'Undo' }).tap()
+  await trashOf(page).waitFor({ state: 'detached' })
+  assert.deepEqual(await rows(page), before)
+  assert.deepEqual(errors, [])
+})
+
+test('some pieces of a book are chosen and deleted each by itself, “All” is all that the search shows, and Escape chooses nothing', async () => {
+  const { page, errors } = await openLibrary()
+  await putBook(page, 'Studies', 4)
+  await page.getByText('Studies', { exact: true }).click()
+  await choose(page, 'No. 1', 'Select')
+  const box = (name: string) => page.getByRole('checkbox', { name })
+  await box('No. 3').check()
+  const isPartly = () =>
+    box('Studies').evaluate(
+      (input) => input instanceof HTMLInputElement && input.indeterminate,
+    )
+  assert.equal(await isPartly(), true)
+  await page.getByRole('button', { name: 'Delete 2', exact: true }).click()
+  await openTrash(page)
+  assert.deepEqual(await inTrash(page).locator('.title').allTextContents(), [
+    'Studies, No. 1',
+    'Studies, No. 3',
+  ])
+  assert.deepEqual(await inBook(page), ['No. 2', 'No. 4'])
+
+  await page.getByRole('searchbox').fill('joy')
+  await choose(page, 'Ode to Joy', 'Select')
+  await box('Ode to Joy').uncheck()
+  await box('All').check()
+  await page.getByRole('searchbox').fill('')
+  await page.getByRole('button', { name: 'Delete 1', exact: true }).waitFor()
+  await box('Jingle Bells').check()
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('checkbox').count(), 0)
+  assert.equal(await inTrash(page).count(), 0)
+  await openTrash(page)
+  assert.equal(await inTrash(page).count(), 2)
+  assert.deepEqual(errors, [])
+})
+
 test('a piece in a closed book is found, and shown with the name of its book', async () => {
   const { page, errors } = await openLibrary()
   await putBook(page, 'Études', 12)

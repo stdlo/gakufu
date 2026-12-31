@@ -45,6 +45,8 @@ export function ScoreRow(props: {
   // The score was read again as it is stored now, or is no longer there.
   onRead: (stored: Stored | undefined) => Promise<void>
   onDeleted: (ids: string[]) => Promise<void>
+  // Several are to be chosen, this one first.
+  onSelect: () => void
   // A part of the score is to be made a new one, for the instrument it was to
   // be changed to, if it was.
   onTakePart: (score: Score, instrument?: Instrument) => Promise<void>
@@ -181,6 +183,8 @@ export function ScoreRow(props: {
         return { label, run: () => withScore(makeSong) }
       case 'duplicate':
         return { label, run: () => withScore(makeCopy) }
+      case 'select':
+        return { label, run: props.onSelect }
       case 'delete':
         return {
           label,

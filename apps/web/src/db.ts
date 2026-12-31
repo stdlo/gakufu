@@ -837,14 +837,24 @@ async function changeAny(
   })
 }
 
-// Takes scores out of the library, all at one time, which tells them from any
-// that were deleted before or after. They are kept with their pages, to be put
-// back, until they are deleted for good or `clearDeleted` finds they were
-// deleted long enough ago.
-export async function deleteScores(ids: string[]): Promise<void> {
+// Takes things out of the library in one step, each the scores that are put back
+// together: a book's, or one alone. A thing's scores have one time, which tells
+// them from any other, and the first thing has the latest. They are kept with
+// their pages, to be put back, until they are deleted for good or `clearDeleted`
+// finds they were deleted long enough ago.
+export async function deleteThings(things: string[][]): Promise<void> {
   const now = Date.now()
-  await changeAny(ids, (record) => deletedNow(record, now))
+  const times = new Map(
+    things.flatMap((ids, index) => ids.map((id) => [id, now - index] as const)),
+  )
+  await changeAny([...times.keys()], (record) =>
+    deletedNow(record, times.get(record.id)),
+  )
   tellOfChange()
+}
+
+export function deleteScores(ids: string[]): Promise<void> {
+  return deleteThings([ids])
 }
 
 export function deleteScore(id: string): Promise<void> {

@@ -4,8 +4,11 @@ import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { BookRow } from './BookRow.tsx'
 import { PagesRow } from './book/PagesRow.tsx'
+import { ChoosingRows } from './ChoosingRows.tsx'
 import {
   deleteForGood,
+  deleteList,
+  deleteThings,
   restoreList,
   restoreScores,
   type Listed,
@@ -21,11 +24,14 @@ import type { useAtPlace } from './Place.tsx'
 import { ScoreRow } from './ScoreRow.tsx'
 import { useSettings } from './settings.ts'
 import {
+  idsOf,
   shelfOf,
+  thingsIn,
   type BookShown,
   type Deleted,
   type Row,
   type ScoreShown,
+  type Things,
 } from './shelf.ts'
 import { SongRow } from './song/SongRow.tsx'
 import { isOfNotes, markOf } from './stored.ts'
@@ -58,8 +64,18 @@ export function Shelf(props: {
 }) {
   const { held, search, atPlace, onHeld, onRefused: refuse } = props
   const { bookIds } = held
-  // The ids of what was deleted last, while Undo stands for it.
-  const [justDeleted, setJustDeleted] = useState<string[]>([])
+  // What was deleted last, while Undo stands for it: the ids of its scores and
+  // of its lists. For what was chosen it is where that was done, under the rows,
+  // and for one thing where that was.
+  const [justDeleted, setJustDeleted] = useState<{
+    ids: string[]
+    wereChosen: boolean
+  }>()
+  // The ids that are chosen to be deleted together, and those it began with.
+  const [choosing, setChoosing] = useState<{
+    chosen: ReadonlySet<string>
+    first: string[]
+  }>()
   // A score that is opened leaves the library, so this is read once.
   const [opened] = useState(openedTimes)
   const [open, setOpen] = useState(openBooks)
@@ -67,11 +83,22 @@ export function Shelf(props: {
   const { libraryOrder } = useSettings()
   const listAll = () => readHeld().then(onHeld)
 
-  const { rows: shown, trash } = shelfOf(
-    { ...held, opened, openBooks: open, justDeleted },
-    libraryOrder,
-    search,
-  )
+  const { ids: lastIds = [], wereChosen = false } = justDeleted ?? {}
+  const shelf = {
+    ...held,
+    opened,
+    openBooks: open,
+    justDeleted: wereChosen ? [] : lastIds,
+  }
+  const { rows: shown, trash } = shelfOf(shelf, libraryOrder, search)
+  const chosenAndDeleted = wereChosen
+    ? trash.filter(({ id }) => lastIds.includes(id))
+    : []
+  const endUndo = () => setJustDeleted(undefined)
+
+  function focusRows() {
+    rows.current?.focus({ preventScroll: true })
+  }
 
   // Shows the library as it is stored, once some of the trash was taken out of
   // it. The keyboard goes to the list where its button is gone with the trash.
@@ -79,9 +106,7 @@ export function Shelf(props: {
     const left = await readHeld()
     flushSync(() => onHeld(left))
     const isLost = document.activeElement === document.body
-    if (isLost && !document.querySelector('.trash')) {
-      rows.current?.focus({ preventScroll: true })
-    }
+    if (isLost && !document.querySelector('.trash')) focusRows()
     return left
   }
 
@@ -128,7 +153,7 @@ export function Shelf(props: {
         <Undo
           what={named([deleted])}
           onUndo={() => void putBack([deleted])}
-          onOver={() => setJustDeleted([])}
+          onOver={endUndo}
         />
       </li>
     )
@@ -143,8 +168,35 @@ export function Shelf(props: {
 
   async function listDeleted(ids: string[]) {
     props.onDeleted()
-    setJustDeleted(ids)
+    setJustDeleted({ ids, wereChosen: false })
     await listAll()
+  }
+
+  function beginChoosing(ids: string[]) {
+    endUndo()
+    setChoosing({ chosen: new Set(ids), first: ids })
+  }
+
+  function endChoosing() {
+    flushSync(() => setChoosing(undefined))
+    focusRows()
+  }
+
+  async function deleteChosen({ scores, lists }: Things) {
+    props.onDeleted()
+    try {
+      if (scores.length > 0) await deleteThings(scores)
+      for (const id of lists) await deleteList(id)
+      await listAll()
+      setChoosing(undefined)
+      setJustDeleted({ ids: [...scores.flat(), ...lists], wereChosen: true })
+    } catch (error) {
+      refuse(
+        'Not all is deleted. ' +
+          (error instanceof Error ? error.message : String(error)),
+      )
+      await listAll()
+    }
   }
 
   function openBook(id: string, isOpen: boolean) {
@@ -165,6 +217,7 @@ export function Shelf(props: {
         isKept,
         onChanged: listAll,
         onDeleted: listDeleted,
+        onSelect: () => beginChoosing([listed.id]),
       }
       return listed.song ? (
         <SongRow key={listed.id} {...row} onImported={props.onImported} />
@@ -183,6 +236,7 @@ export function Shelf(props: {
         onTakePart={props.onTakePart}
         onSongRead={props.onSongRead}
         onDeleted={listDeleted}
+        onSelect={() => beginChoosing([listed.id])}
       />
     )
   }
@@ -199,6 +253,7 @@ export function Shelf(props: {
         onOpen={(isOpen) => openBook(list.id, isOpen)}
         onChanged={listAll}
         onDeleted={listDeleted}
+        onSelect={() => beginChoosing(idsOf(book))}
         onRefused={refuse}
       >
         {book.rows.map((row) =>
@@ -225,8 +280,35 @@ export function Shelf(props: {
         shown={shown}
         time={time}
         onDeleted={listDeleted}
+        onSelect={() => beginChoosing(idsOf(shown))}
         onRefused={refuse}
       />
+    )
+  }
+
+  const nothing = shown.length === 0 && (
+    <p className="empty">
+      {search.trim() ? 'Nothing matches.' : 'Nothing here yet.'}
+    </p>
+  )
+
+  if (choosing) {
+    const { chosen, first } = choosing
+    const things = thingsIn(chosen, shelf)
+    return (
+      <>
+        {nothing}
+        <ChoosingRows
+          rows={shown}
+          chosen={chosen}
+          first={first}
+          count={things.scores.length + things.lists.length}
+          onChoose={(ids) => setChoosing({ chosen: ids, first })}
+          onOpenBook={openBook}
+          onDelete={() => void deleteChosen(things)}
+          onCancel={endChoosing}
+        />
+      </>
     )
   }
 
@@ -235,10 +317,15 @@ export function Shelf(props: {
       <ul className="rows" ref={rows} tabIndex={-1}>
         {shown.map(row)}
       </ul>
-      {shown.length === 0 && (
-        <p className="empty">
-          {search.trim() ? 'Nothing matches.' : 'Nothing here yet.'}
-        </p>
+      {nothing}
+      {chosenAndDeleted.length > 0 && (
+        <div className="choosing-bar">
+          <Undo
+            what={named(chosenAndDeleted)}
+            onUndo={() => void putBack(chosenAndDeleted)}
+            onOver={endUndo}
+          />
+        </div>
       )}
       {trash.length > 0 && (
         <Trash

@@ -91,6 +91,7 @@ export function ListRow(props: {
   shown: ListShown
   time: number | undefined
   onDeleted: (ids: string[]) => Promise<void>
+  onSelect: () => void
   onRefused: (why: string) => void
 }) {
   const { shown, time } = props
@@ -124,6 +125,7 @@ export function ListRow(props: {
           },
           ...here.keeping,
           ...here.removing,
+          { label: 'Select', run: props.onSelect },
           deletingList(id, props),
         ]}
         onOpen={() => undefined}

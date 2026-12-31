@@ -78,11 +78,11 @@ export const DUPLICATE: ScoreAction = {
 // Everything the library offers for one of its scores, in its order, from the
 // instrument of each of its parts: the library lists a score without reading
 // it. A score of several parts is changed part by part, in its own menu.
-// Deleting is the library's alone, since an open score is not deleted from
-// under its editor.
+// Selecting is of the library's rows, and deleting is the library's alone, since
+// an open score is not deleted from under its editor.
 export function libraryActions(
   instruments: Instrument[],
-): (ScoreAction | { label: string; does: 'delete' })[] {
+): (ScoreAction | { label: string; does: 'select' | 'delete' })[] {
   const [only, ...others] = instruments
   return [
     ...(only && others.length === 0 ? instrumentActions(only) : []),
@@ -90,6 +90,7 @@ export function libraryActions(
     MAKE_SONG,
     DUPLICATE,
     ...UNCHANGING_ACTIONS,
+    { label: 'Select', does: 'select' },
     { label: 'Delete', does: 'delete' },
   ]
 }

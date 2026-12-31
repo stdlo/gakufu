@@ -452,7 +452,7 @@
   }
 }
 
-.library :is(.rows, .in-book) > li > a,
+.library :is(.rows, .in-book) > li > :is(a, label),
 .library .rows summary {
   flex: 1 1 0;
   min-width: 0;
@@ -466,15 +466,16 @@
 }
 
 /* The sign stands before the name and what is said under it. */
-.library .rows :is(a, summary):has(> .title):has(> .icon) {
+.library .rows :is(a, summary, label):has(> .title):has(> :is(.icon, input)) {
   grid-template-columns: auto minmax(0, 1fr);
 }
 
-.library .rows :is(a, summary) > .icon:first-child {
+.library .rows :is(a, summary, label) > :is(.icon, input):first-child {
   grid-row: span 2;
   align-self: center;
   width: 22px;
   height: 22px;
+  margin: 0;
   color: var(--soft);
   stroke-width: 1.6;
 }
@@ -560,7 +561,8 @@
   color: var(--soft);
 }
 
-.library .rows details[open] > summary > .icon:last-child {
+.library .rows details[open] > summary > .icon:last-child,
+.library .book > .fold[aria-expanded='true'] > .icon {
   rotate: 180deg;
 }
 
@@ -577,7 +579,7 @@
   border-top: var(--line) solid var(--edge);
 }
 
-.library .in-book > li > a {
+.library .in-book > li > :is(a, label) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -590,6 +592,68 @@
 
 .library .in-book > li .title {
   font-weight: 400;
+}
+
+/* While several rows are chosen, each is where it was, and a press anywhere on
+   one ticks the box that is there in place of its sign. */
+.library .choosing .rows label {
+  cursor: pointer;
+}
+
+.library .choosing .book > .fold {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  min-width: var(--control);
+  min-height: var(--row);
+  margin-right: var(--space-4);
+  padding: 0;
+  color: var(--soft);
+  background: none;
+  border-color: transparent;
+}
+
+.library .choosing .in-book {
+  grid-column: 1 / -1;
+}
+
+.library .choosing .in-book .title {
+  margin-right: auto;
+}
+
+/* What is done with the chosen rows, and Undo of it, stays at the foot of the
+   screen, however many rows are under it. */
+.library .choosing-bar {
+  position: sticky;
+  bottom: max(var(--space-8), var(--inset-bottom));
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: calc(var(--control) + 2 * var(--space-8));
+  margin-bottom: var(--space-16);
+  padding: var(--space-6) var(--space-12);
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--round-large);
+
+  > label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    min-height: var(--control);
+    margin-right: auto;
+  }
+
+  > .row-note:first-child {
+    padding: 0;
+  }
+
+  input {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
 }
 
 /* The trash is a row like a book's, with what can be done about each thing in it

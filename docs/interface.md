@@ -40,6 +40,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - Treatise numbers the scores on a list's own page, where the order is a person's own, and not the library, where a number would say nothing.
 - What is deleted is in the trash, and nowhere else but where Undo stands for it: one row at the foot of the library, there only while something is in it, that says how many things it holds and opens where it stands, as a book does. Each thing in it says what it is and the day it goes by itself. A book is one thing, deleted, counted, and put back as one, and a piece deleted alone is one too. A search leaves the trash as it is.
 - Undo stands where the thing was, for ten seconds, and for the last thing alone. It waits while the keyboard is on it, and while a menu or the trash is open, so that no button moves from under a finger.
+- Several rows are deleted at once from “Select”, in the menu of any row beside Delete, where whoever has many to delete finds it at the first. Each row stays where it is with a box to tick in place of its sign, and is ticked by a press anywhere on it, and a bar at the foot of the screen has All, Cancel, and Delete with how many things go. “All” is all that is shown, so that a search and “All” choose what it finds. Undo of them all then stands where the bar was, away from where Delete was pressed. Escape cancels.
 
 ## Colour
 

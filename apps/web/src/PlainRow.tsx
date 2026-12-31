@@ -7,6 +7,8 @@ import { Menu, type MenuItem } from './Menu.tsx'
 type Changes = {
   onChanged: () => Promise<void>
   onDeleted: (ids: string[]) => Promise<void>
+  // Several are to be chosen, what the row is of first.
+  onSelect: () => void
 }
 
 export type RowProps = Changes & {
@@ -21,7 +23,7 @@ export type RowProps = Changes & {
 // and resolves with what takes them back.
 export function useActionsOn(
   ids: string[],
-  { onChanged, onDeleted }: Changes,
+  { onChanged, onDeleted, onSelect }: Changes,
   duplicate: () => Promise<() => Promise<void>>,
 ) {
   const [problem, setProblem] = useState<string>()
@@ -47,6 +49,7 @@ export function useActionsOn(
         await onChanged()
       }),
   }
+  const selecting: MenuItem = { label: 'Select', run: onSelect }
   const deleting: MenuItem = {
     label: 'Delete',
     run: () =>
@@ -79,7 +82,7 @@ export function useActionsOn(
       )}
     </>
   )
-  return { run, duplicating, deleting, said }
+  return { run, duplicating, selecting, deleting, said }
 }
 
 // The same for a row of one score. `duplicate` resolves with the copy's id.

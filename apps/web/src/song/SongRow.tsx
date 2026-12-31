@@ -33,7 +33,10 @@ export function SongRow(
 ) {
   const { listed, face, isKept } = props
   const { id } = listed
-  const { run, duplicating, deleting, said } = useRowActions(props, duplicate)
+  const { run, duplicating, selecting, deleting, said } = useRowActions(
+    props,
+    duplicate,
+  )
   // What gives the song away and the song itself, read as the menu opens: a
   // phone may refuse a file and a link that come later than the tap.
   const reading = useRef<ReturnType<typeof read>>(undefined)
@@ -77,6 +80,7 @@ export function SongRow(
           label: action.label,
           run: () => void run(() => give(action)),
         })),
+        selecting,
         deleting,
       ]}
       onOpen={makeReady}

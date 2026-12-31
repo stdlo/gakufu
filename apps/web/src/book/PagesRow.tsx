@@ -17,7 +17,10 @@ async function duplicate(id: string): Promise<string> {
 // In its book's row, that says why the book's pages are not synced.
 export function PagesRow(props: RowProps & { isInBook: boolean }) {
   const { listed, face, isInBook } = props
-  const { run, duplicating, deleting, said } = useRowActions(props, duplicate)
+  const { run, duplicating, selecting, deleting, said } = useRowActions(
+    props,
+    duplicate,
+  )
   const pdf = usePdfExport(run, read)
   const here = useHere([listed.id], run)
 
@@ -49,6 +52,7 @@ export function PagesRow(props: RowProps & { isInBook: boolean }) {
         { label: 'Export PDF', run: () => void run(pdf.start) },
         ...here.keeping,
         ...here.removing,
+        selecting,
         deleting,
       ]}
     >

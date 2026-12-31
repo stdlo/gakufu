@@ -186,6 +186,48 @@ function deletedOf({ scores, lists, deletedLists }: Held): Deleted[] {
   )
 }
 
+// The ids that choosing a row chooses. A list that is only taken for a book is
+// deleted as a list is, and its scores stay.
+export function idsOf(row: Row): string[] {
+  switch (row.kind) {
+    case 'score':
+      return [row.listed.id]
+    case 'book':
+      return row.list.book?.isGuessed
+        ? [row.list.id]
+        : row.own.map(({ id }) => id)
+    case 'list':
+      return [row.list.id]
+    case 'deleted':
+      return []
+  }
+}
+
+// What is deleted at one time: the things that scores are, each by the ids that
+// are deleted together, and the ids of the lists.
+export type Things = { scores: string[][]; lists: string[] }
+
+// The things that chosen ids are, each: a book all of whose own scores are chosen
+// is one, and so is each other score.
+export function thingsIn(chosen: ReadonlySet<string>, held: Held): Things {
+  const { scores, lists } = held
+  const there = new Set(scores.filter(isThere).map(({ id }) => id))
+  const alone = new Set([...chosen].filter((id) => there.has(id)))
+  const books: string[][] = []
+  for (const list of lists) {
+    const book = bookShown(list, held)
+    if (!book || list.book?.isGuessed) continue
+    const own = book.own.map(({ id }) => id)
+    if (!own.every((id) => alone.has(id))) continue
+    books.push(own)
+    for (const id of own) alone.delete(id)
+  }
+  return {
+    scores: [...books, ...[...alone].map((id) => [id])],
+    lists: lists.map(({ id }) => id).filter((id) => chosen.has(id)),
+  }
+}
+
 // The pieces of a book that are looked for: by the book's name and their own
 // together, or where the book's name alone has every word, which finds the book,
 // by their own. One in a book that is found and open stands there already.

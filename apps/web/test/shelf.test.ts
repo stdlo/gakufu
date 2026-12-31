@@ -7,7 +7,13 @@ import type { DeletedList } from '../src/deletedLists.ts'
 import type { ScoreList } from '../src/lists.ts'
 import type { OpenedTimes } from '../src/opened.ts'
 import type { Settings } from '../src/settings.ts'
-import { shelfOf, type Deleted, type Row } from '../src/shelf.ts'
+import {
+  idsOf,
+  shelfOf,
+  thingsIn,
+  type Deleted,
+  type Row,
+} from '../src/shelf.ts'
 import type { Listed } from '../src/stored.ts'
 
 function score(id: string, title: string, updated: number): Listed {
@@ -45,6 +51,14 @@ const PIECES = [
   score('no3', 'Studies, No. 3', 5),
 ]
 
+const NOTHING = {
+  lists: [],
+  opened: {},
+  openBooks: [],
+  deletedLists: [],
+  justDeleted: [],
+}
+
 function shelf(
   held: {
     scores: Listed[]
@@ -57,14 +71,7 @@ function shelf(
   order: Settings['libraryOrder'] = 'opened',
   search = '',
 ) {
-  const nothing = {
-    lists: [],
-    opened: {},
-    openBooks: [],
-    deletedLists: [],
-    justDeleted: [],
-  }
-  return shelfOf({ ...nothing, ...held }, order, search)
+  return shelfOf({ ...NOTHING, ...held }, order, search)
 }
 
 function nameOf(row: Row | Deleted): string {
@@ -340,4 +347,36 @@ test('a deleted list is in the trash among the scores, what went last first, and
   assert.deepEqual(names(rows), ['Minuet', 'Waltz'])
   const now = shelf({ ...held, justDeleted: ['lesson'] })
   assert.deepEqual(names(now.rows), ['Minuet', 'Lesson', 'Waltz'])
+})
+
+test('what is chosen is deleted as a book where all of it is chosen, else score by score, and nothing that is there no longer', () => {
+  const lesson = { id: 'lesson', name: 'Lesson', scores: ['waltz'] }
+  const held = {
+    ...NOTHING,
+    scores: [MINUET, WALTZ, deletedAt(ETUDE, 50), ...PIECES],
+    lists: [STUDIES, lesson],
+  }
+  const book = ['all', 'no1', 'no2', 'no3']
+  assert.deepEqual(
+    thingsIn(new Set(['minuet', 'etude', 'lesson', ...book]), held),
+    { scores: [book, ['minuet']], lists: ['lesson'] },
+  )
+  assert.deepEqual(thingsIn(new Set(['no3', 'no1']), held), {
+    scores: [['no3'], ['no1']],
+    lists: [],
+  })
+})
+
+test('a list that is only taken for a book is deleted alone, and its scores stay', () => {
+  const guessed: ScoreList = {
+    ...STUDIES,
+    book: { pieces: ['no1', 'no2', 'no3'], isGuessed: true },
+  }
+  const held = { ...NOTHING, scores: PIECES, lists: [guessed] }
+  const book = onlyBook(shelf(held).rows)
+  assert.deepEqual(idsOf(book), ['studies'])
+  assert.deepEqual(thingsIn(new Set(idsOf(book)), held), {
+    scores: [],
+    lists: ['studies'],
+  })
 })

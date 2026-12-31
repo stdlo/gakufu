@@ -1380,7 +1380,7 @@ test('a score is printed as ink on white paper in every look', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('an open score’s part of Options offers what its menu in the library does, but Delete, and the app’s part has nothing of the score', async () => {
+test('an open score’s part of Options offers what its menu in the library does, but Select and Delete, and the app’s part has nothing of the score', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
@@ -1396,6 +1396,7 @@ test('an open score’s part of Options offers what its menu in the library does
     'Export MusicXML',
     'Export MIDI',
     'Export PDF',
+    'Select',
     'Delete',
   ])
   await page.keyboard.press('Escape')

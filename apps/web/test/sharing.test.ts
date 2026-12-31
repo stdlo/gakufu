@@ -70,6 +70,7 @@ test('nothing offered for a score from a link works on the library', () => {
       'Export MusicXML',
       'Export MIDI',
       'Export PDF',
+      'Select',
       'Delete',
     ],
   )

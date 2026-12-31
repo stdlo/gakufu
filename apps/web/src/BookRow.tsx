@@ -23,6 +23,7 @@ export function BookRow(props: {
   onChanged: () => Promise<void>
   // Its scores were deleted, or it alone, as the list it may be.
   onDeleted: (ids: string[]) => Promise<void>
+  onSelect: () => void
   onRefused: (why: string) => void
   // The rows of its pieces.
   children: ReactNode
@@ -31,7 +32,7 @@ export function BookRow(props: {
   const { list, isOpen, count, own, last } = book
   const { id, name } = list
   const pieces = own.filter((one) => one.id !== list.book?.whole).length
-  const { run, duplicating, deleting, said } = useActionsOn(
+  const { run, duplicating, selecting, deleting, said } = useActionsOn(
     own.map((one) => one.id),
     props,
     async () => {
@@ -99,6 +100,7 @@ export function BookRow(props: {
           duplicating,
           ...here.keeping,
           ...here.removing,
+          selecting,
           list.book?.isGuessed
             ? deletingList(id, props)
             : { ...deleting, label: `Delete ${pieces} pieces` },
