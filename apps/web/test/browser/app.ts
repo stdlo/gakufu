@@ -95,9 +95,13 @@ export function newContext(
   return browser.newContext({ serviceWorkers: 'block', ...options })
 }
 
-// Resolves once the library is on the page with what it holds listed. Its
-// heading is there sooner, while the library is still being read: a row
-// that is counted then, or looked for and not found, is not there yet.
+// Resolves once the library is on the page with what it holds listed, or
+// says that it could not be opened. Its heading is there sooner, while the
+// library is still being read: a row that is counted then, or looked for
+// and not found, is not there yet.
 export async function libraryListed(page: Page): Promise<void> {
-  await page.locator('main.library > :is(ul.rows, p.empty)').waitFor()
+  await page
+    .locator('main.library > :is(ul.rows, p.empty)')
+    .or(page.getByText(/^The library could not be opened\./))
+    .waitFor()
 }
