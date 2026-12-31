@@ -17,6 +17,7 @@ import type { Layout } from '@gakufu/omr-client'
 import type { Content } from '@gakufu/place'
 import { withUnsureOfPages } from '@gakufu/reader/pages'
 import {
+  allScans,
   BESIDES,
   besideOfBook,
   besideOfMarks,
@@ -26,6 +27,7 @@ import {
   marksOf,
   now,
   scanId,
+  isOfScan,
   type Beside,
 } from './besides.ts'
 import { BOOK_BYTES, keysOf } from './book/bookKeys.ts'
@@ -394,8 +396,28 @@ export async function run<T>(
 
 // What the library shows of every score, those included that were deleted
 // and can be put back.
-export function listScores(): Promise<Listed[]> {
-  return run<Listed[]>('listed', 'readonly', (store) => store.getAll())
+export async function listScores(): Promise<Listed[]> {
+  const database = await library()
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(['listed', BESIDES], 'readonly')
+    const scores: IDBRequest<Listed[]> = transaction
+      .objectStore('listed')
+      .getAll()
+    const besides: IDBRequest<Beside[]> = transaction
+      .objectStore(BESIDES)
+      .getAll(allScans())
+    transaction.oncomplete = () => {
+      const withPages = new Set(
+        besides.result.filter(isOfScan).map(({ of }) => of),
+      )
+      resolve(
+        scores.result.map((listed) =>
+          withPages.has(listed.id) ? { ...listed, hasPages: true } : listed,
+        ),
+      )
+    }
+    transaction.onabort = () => reject(transaction.error)
+  })
 }
 
 // The notes of those scores that are here no longer.

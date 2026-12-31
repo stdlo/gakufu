@@ -63,6 +63,17 @@ export function marksOf(book: string): IDBKeyRange {
   return IDBKeyRange.bound(`marks.${book}.`, `marks.${book}.\uffff`)
 }
 
+// The records of every score's scan.
+export function allScans(): IDBKeyRange {
+  return IDBKeyRange.bound('scan.', 'scan.\uffff')
+}
+
+// Whether it is the record of a scan that a score still has.
+export function isOfScan(beside: Beside): boolean {
+  if (beside.kind !== 'scan') return false
+  return beside.scan !== undefined || beside.held !== undefined
+}
+
 // When something is written, and the mark of that.
 export const now = () => ({ updated: Date.now(), written: newMark() })
 

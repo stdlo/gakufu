@@ -67,7 +67,10 @@ export function withRead(held: Held, stored: Stored): Held {
     ...held,
     scores: held.scores.map((listed) =>
       listed.id === stored.id && markOf(listed) !== markOf(stored)
-        ? listingOf(stored)
+        ? {
+            ...listingOf(stored),
+            ...(listed.hasPages && { hasPages: listed.hasPages }),
+          }
         : listed,
     ),
   }

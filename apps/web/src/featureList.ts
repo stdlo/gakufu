@@ -13,6 +13,11 @@ export type Feature = {
 // A feature that became a part of the app, or is gone, leaves this list, and
 // its name is never used for another: a server may still have what was set.
 export const FEATURES = {
+  compareMeasures: {
+    title: 'Compare with the page',
+    does: 'Tick each measure you compared with its original page.',
+    isOn: false,
+  },
   circleMenu: {
     title: 'Circle menu',
     does: 'By touch, a note you hold has its choices in a circle.',

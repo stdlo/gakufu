@@ -1,4 +1,5 @@
 import { pagesInWords } from './book/inWords.ts'
+import { TRUE_COPY } from './comparedWords.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { INSTRUMENT_NAMES } from './instrument.ts'
 import { listAddress } from './lists.ts'
@@ -43,14 +44,28 @@ function issuesLeft(count: number): string {
   return count === 1 ? '1 issue' : `${count} issues`
 }
 
+// How many measures a score has, and of one with original pages, for whoever is
+// offered to compare it with them, how many are compared.
+function measuresOf(
+  { measures, compared = 0, hasPages }: Listed,
+  isCompareOffered: boolean,
+): string[] {
+  const all = `${measures} ${measures === 1 ? 'measure' : 'measures'}`
+  if (!hasPages || !isCompareOffered) return [all]
+  // What is said last is cut short on a phone.
+  return compared === measures
+    ? [TRUE_COPY, all]
+    : [`${compared} of ${measures} compared`]
+}
+
 // What a score of the library is, in a few facts.
-export function factsOf(listed: Listed): string[] {
-  const { pages = 0, song, instruments, measures, issues } = listed
+export function factsOf(listed: Listed, isCompareOffered = false): string[] {
+  const { pages = 0, song, instruments, issues } = listed
   if (song) return [song.artist ? `Song by ${song.artist}` : 'Song']
   if (!isOfNotes(listed)) return [pagesInWords(pages)]
   return [
     instruments.map((name) => INSTRUMENT_NAMES[name]).join(', '),
-    `${measures} ${measures === 1 ? 'measure' : 'measures'}`,
+    ...measuresOf(listed, isCompareOffered),
     ...(typeof issues === 'number' ? [issuesLeft(issues)] : []),
   ]
 }

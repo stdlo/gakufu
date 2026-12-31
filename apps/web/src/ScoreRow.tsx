@@ -13,6 +13,7 @@ import { rangeNotice } from './instrument.ts'
 import { saveCopy } from './download.ts'
 import { useHere } from './book/useHere.tsx'
 import { loadSongs } from './lazy.ts'
+import { useTried } from './features.ts'
 import { factsOf, RowLink, type Face } from './LibraryRow.tsx'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { duplicate } from './newScores.ts'
@@ -197,6 +198,7 @@ export function ScoreRow(props: {
     }
   })
 
+  const isCompareOffered = useTried('compareMeasures')
   // The scan it was read from may be on this device only, or not on it.
   const here = useHere([id], run)
 
@@ -205,7 +207,7 @@ export function ScoreRow(props: {
       <RowLink
         face={face}
         sign="note"
-        facts={[...factsOf(listed), here.where]}
+        facts={[...factsOf(listed, isCompareOffered), here.where]}
         isKept={props.isKept}
       />
       <Menu

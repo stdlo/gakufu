@@ -2,7 +2,12 @@
 // sheet, what syncing with a place notes of it, and what each thing its owner
 // does to it makes of the record. Nothing here touches the browser's storage.
 
-import { wasUnsureFrom, type Instrument, type Score } from '@gakufu/core'
+import {
+  comparedCount,
+  wasUnsureFrom,
+  type Instrument,
+  type Score,
+} from '@gakufu/core'
 import type { PagesPiece } from '@gakufu/pages'
 import type { Content } from '@gakufu/place'
 import type { Song } from '@gakufu/song'
@@ -52,6 +57,12 @@ export type Listed = {
   // of its pages was in doubt of. What counts them is not there each time a score
   // is stored, so they are counted once the library shows it.
   issues?: number | 'uncounted'
+  // How many of its measures were compared with the original pages, for a score
+  // where any was.
+  compared?: number
+  // Whether it has original pages. It is known from the record of those, and is
+  // said as the list is read.
+  hasPages?: true
   // How many pages it is on, for a score that is pages and has no notes, and of
   // which book.
   pages?: number
@@ -69,7 +80,7 @@ function heldIn(
   stored: Kept,
 ): Pick<
   Listed,
-  'instruments' | 'measures' | 'issues' | 'pages' | 'book' | 'song'
+  'instruments' | 'measures' | 'issues' | 'compared' | 'pages' | 'book' | 'song'
 > {
   if ('piece' in stored) {
     const { piece, pages } = stored
@@ -79,10 +90,12 @@ function heldIn(
     const { artist } = stored.song
     return { instruments: [], measures: 0, song: { ...(artist && { artist }) } }
   }
+  const compared = comparedCount(stored.score)
   return {
     instruments: stored.score.parts.map((part) => part.instrument),
     measures: stored.score.measures.length,
     ...(wasUnsureFrom(stored.score, 'page') && { issues: 'uncounted' }),
+    ...(compared > 0 && { compared }),
   }
 }
 
