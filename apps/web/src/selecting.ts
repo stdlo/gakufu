@@ -17,7 +17,7 @@ import {
 } from './editor.ts'
 import { TEXT_BOXES } from './command.ts'
 import { measuresDetail } from './measures.ts'
-import { setEditing, toNormal } from './modes.ts'
+import { endTyping, isTyping, setEditing, toNormal } from './modes.ts'
 import { countInWords } from './selection.ts'
 import type { By } from './pointer.ts'
 
@@ -73,12 +73,13 @@ export function backToNormal(editor: Editor): Editor {
 }
 
 // Goes back one step: from one note of a chord to the whole chord, or else
-// out of selecting, or else from a mode to Normal, or else from editing to
-// viewing, where it stays.
+// out of selecting, or else out of musical typing, or else from a mode to
+// Normal, or else from editing to viewing, where it stays.
 export function stepBack(editor: Editor): Editor {
   const picked = pickedNote(editor)
   if (picked) return { ...editor, selection: single(picked.at) }
   if (isSelecting(editor)) return endSelecting(editor)
+  if (isTyping(editor)) return endTyping(editor)
   return editor.mode.name === 'normal'
     ? setEditing(editor, false)
     : toNormal(editor)

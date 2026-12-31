@@ -3,8 +3,9 @@ import { partAtSelection } from '../editor.ts'
 import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
 import { keepingTyped } from '../keepingTyped.ts'
-import { toggleNotes } from '../modes.ts'
+import { isTyping, toggleNotes } from '../modes.ts'
 import { DotTool, LengthTools, REST } from '../noteTools.tsx'
+import { useHasKeyboard } from '../pointer.ts'
 import { goToStaff } from '../selection.ts'
 import { useEditor } from '../store.ts'
 import { Tool, type Run } from '../Tool.tsx'
@@ -71,7 +72,7 @@ function Hands() {
 }
 
 // What the piano is worked with, on its title: what a key writes, the hand it
-// writes for, and an octave down or up.
+// writes for, an octave down or up, and the computer's keys as a piano's.
 export function PianoTools(props: {
   run: Run
   // Whether a finger has a kit under the piano, which has Tie and Delete.
@@ -80,6 +81,8 @@ export function PianoTools(props: {
 }) {
   const { run, hasKit, onOctave } = props
   const isEditing = useEditor(({ mode }) => mode.name !== 'view')
+  const typing = useEditor(isTyping)
+  const hasKeyboard = useHasKeyboard()
   return (
     <>
       {isEditing && <WritingTools run={run} hasKit={hasKit} />}
@@ -97,6 +100,15 @@ export function PianoTools(props: {
             <Icon name={by === 1 ? 'right' : 'left'} />
           </button>
         ))}
+        {isEditing && hasKeyboard && (
+          <Tool
+            id="typing"
+            run={run}
+            icon="keyboard"
+            label="Musical typing"
+            pressed={typing}
+          />
+        )}
       </div>
     </>
   )

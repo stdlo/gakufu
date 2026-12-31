@@ -74,8 +74,9 @@ export type EditingMode =
   // move takes the selection on to where it goes.
   | { name: 'normal'; selecting?: true }
   // Notes typed go in at the cursor. While stacking, notes typed, clicked,
-  // or picked go into the selected note or chord.
-  | { name: 'notes'; stacking: boolean }
+  // or picked go into the selected note or chord. While `typing`, the letters
+  // of a computer's keyboard are the keys of the piano.
+  | { name: 'notes'; stacking: boolean; typing?: true }
   // Digits, and on a guitar letters, finger the selected note and go on.
   // With `otherSide`, the next number goes on the side of the staff that is
   // not its hand's.

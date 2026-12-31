@@ -92,8 +92,29 @@ export function toggleStacking(editor: Editor): Editor {
   if (mode.name !== 'notes') return editor
   return {
     ...editor,
-    mode: { name: 'notes', stacking: !mode.stacking },
+    mode: { ...mode, stacking: !mode.stacking },
   }
+}
+
+export function isTyping({ mode }: Pick<Editor, 'mode'>): boolean {
+  return mode.name === 'notes' && mode.typing === true
+}
+
+// Has the letters of a computer's keyboard be a piano's keys in Notes mode, or
+// ends that. Notes stays on.
+export function toggleTyping(editor: Editor): Editor {
+  if (isTyping(editor)) return endTyping(editor)
+  const { mode } = editor
+  const writing = mode.name === 'notes' ? editor : toggleNotes(editor)
+  return writing.mode.name === 'notes'
+    ? { ...writing, mode: { ...writing.mode, typing: true } }
+    : writing
+}
+
+export function endTyping(editor: Editor): Editor {
+  return isTyping(editor)
+    ? { ...editor, mode: { name: 'notes', stacking: isStacking(editor) } }
+    : editor
 }
 
 // Starts typing the words under the selected note, in the first verse. From

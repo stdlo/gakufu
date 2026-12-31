@@ -81,6 +81,7 @@ import {
   setEditing,
   setReading,
   toggleStacking,
+  toggleTyping,
   touch,
   toggleNotes,
   toNormal,
@@ -461,6 +462,28 @@ test('a piano key pressed in Normal goes to Notes, writes there, and says so', (
     'Notes is on: the piano’s keys write. Esc ends it.',
   )
   assert.equal(typeKeys(editor, [67]).notice, undefined)
+})
+
+test('in musical typing the letters are the piano’s and no commands, and Escape ends it and leaves Notes on', () => {
+  const editor = toggleTyping(blank())
+  const where = whereOf(editor)
+  const titleOf = (key: string, held?: { shift?: true; ctrl?: true }) =>
+    commandFor(press(key, held), where)?.title
+  assert.equal(statusOf(editor, 'keys').part, 'Musical typing')
+  for (const letter of ['a', 'w', 'i', 't', 'e', ';']) {
+    assert.equal(titleOf(letter), undefined, letter)
+  }
+  assert.equal(titleOf('z'), 'Piano an octave lower')
+  assert.equal(titleOf('x'), 'Piano an octave higher')
+  assert.equal(titleOf('Tab'), 'Tie, in musical typing')
+  assert.equal(titleOf('4'), 'Length: eighth note')
+  assert.equal(titleOf('0'), 'Rest')
+  assert.equal(titleOf('s', { shift: true }), 'Staccato')
+  assert.equal(titleOf('z', { ctrl: true }), 'Undo')
+  assert.equal(unboundNotice(press('q'), where), 'Q is no key of the piano.')
+  const ended = keyed(editor, 'Escape')
+  assert.deepEqual(ended.mode, { name: 'notes', stacking: false })
+  assert.equal(commandFor(press('z'), whereOf(ended))?.title, 'View mode')
 })
 
 // Notes given as 'G3 C4 E4'.

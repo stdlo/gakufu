@@ -193,6 +193,42 @@
   }
 }
 
+/* In musical typing each key has the letter that plays it. The name of a C
+   stands under its letter, and the other letters are as high. */
+.entry-piano kbd {
+  justify-self: center;
+  color: inherit;
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.entry-piano .white > span:has(kbd) {
+  grid-template-rows: auto 1lh;
+}
+
+.entry-piano .black kbd {
+  color: var(--key-white);
+}
+
+/* The title and the status line have the mode's colour then: a letter is a note
+   and no command. What stands on them is drawn in the two colours turned
+   round, whatever the look. */
+.editor[data-typing] :is(.window[data-name='piano'] > header, .status) {
+  --ink: var(--on-accent);
+  --soft: var(--on-accent);
+  --accent: var(--on-accent);
+  --edge: var(--on-accent);
+  --paper: var(--mode);
+  --chrome: var(--mode);
+  color: var(--ink);
+  background: var(--mode);
+
+  button:is([aria-pressed='true'], [aria-expanded='true']) {
+    color: var(--mode);
+    background: var(--on-accent);
+  }
+}
+
 /* On a phone seven lengths are as wide as fingers, up to its edges. */
 @media (max-width: 520px) {
   .window[data-name='piano'] > header {

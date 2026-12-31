@@ -13,6 +13,7 @@ import {
   isOffered,
   isOwn,
   keyAt,
+  isPlayed,
   keyOf,
   keysNow,
   keysOf,
@@ -117,11 +118,13 @@ function meaningElsewhere(key: string, where: Where): Command | undefined {
 }
 
 // The command to offer beside what a key that runs nothing is told: Edit
-// while viewing, and otherwise the mode where the key does its work.
+// while viewing, in musical typing the way out of it, and otherwise the mode
+// where the key does its work.
 export function unboundOffer(
   event: KeyPress,
   where: Where,
 ): string | undefined {
+  if (isPlayed(keyAt(event, where), where)) return 'typing'
   const elsewhere = meaningElsewhere(keyAt(event, where), where)
   if (!elsewhere) return undefined
   if (where.mode === 'view') return 'edit'
@@ -149,6 +152,7 @@ export function unboundNotice(
   // It is named as it was pressed, whatever it counts as.
   const pressed = keyInWords(keyOf(event))
   if (event.key === 'Tab') return undefined
+  if (isPlayed(key, where)) return `${pressed} is no key of the piano.`
   const elsewhere = meaningElsewhere(key, where)
   if (where.mode === 'view' && elsewhere) return inWords(VIEW_ONLY)
   const mode = MODE_WORD[where.mode]

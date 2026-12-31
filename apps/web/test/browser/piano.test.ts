@@ -1,5 +1,5 @@
-// The piano's window: where it stands, and writing with it by a mouse,
-// and a chord in other inversions.
+// The piano's window: where it stands, and writing with it by a mouse and
+// by the computer's own keys, and a chord in other inversions.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -97,6 +97,42 @@ test('with a mouse, keys kept down with Shift are one chord, and what is beside 
     'C4+E4+G4 quarter, rest quarter, D4 quarter, D4 quarter',
     'C3 quarter, rest quarter, rest half',
   ])
+  assert.deepEqual(errors, [])
+})
+
+test('in musical typing the computer’s keys play the piano, with their letters on it, and Escape gives the letters back', async () => {
+  const { page, errors } = await openApp()
+  await newPianoScore(page, 'Typed')
+  await switchPiano(page)
+  await pianoOf(page).getByRole('button', { name: 'Musical typing' }).click()
+  await page
+    .locator('.status')
+    .getByText('Letters are the piano’s keys.')
+    .waitFor()
+  assert.equal(await keyOf(page, 'C4').locator('kbd').textContent(), 'A')
+  assert.equal(await keyOf(page, 'F♯4').locator('kbd').textContent(), 'T')
+
+  // F sharp, then C E G held together, an octave higher an eighth, and a rest.
+  await page.keyboard.press('t')
+  for (const key of ['a', 'd', 'g']) await page.keyboard.down(key)
+  for (const key of ['a', 'd', 'g']) await page.keyboard.up(key)
+  for (const key of ['x', '4', 'a', '0']) await page.keyboard.press(key)
+  assert.equal(
+    (await firstMeasures(page, 'Typed'))[0],
+    [
+      ...['F4 quarter', 'C4+E4+G4 quarter', 'C5 eighth', 'rest eighth'],
+      'rest quarter',
+    ].join(', '),
+  )
+
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.entry-piano kbd').count(), 0)
+  assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
+  await page.keyboard.press('a')
+  assert.equal(
+    (await firstMeasures(page, 'Typed'))[0]?.split(', ')[4],
+    'A4 eighth',
+  )
   assert.deepEqual(errors, [])
 })
 

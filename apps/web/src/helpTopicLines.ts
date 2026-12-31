@@ -302,6 +302,8 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Keys held together are one chord. With the mouse, hold Shift, press the keys, and let go of Shift.',
     'Beside the keys: the length of the next note, the dot, a rest, a tie, and back one step.',
     '“Left” and “Right” choose the hand whose staff is written on. The arrows go an octave down or up.',
+    '“Musical typing”: the row from A is the white keys, the row over it the black ones, and Z and X move an octave.',
+    'In it the numbers choose the length, 0 is a rest, Tab ties, Backspace goes back a step, and Esc ends it.',
     'It docks at the bottom or floats, as the dots on its title say. A larger one shows more octaves.',
   ],
 }

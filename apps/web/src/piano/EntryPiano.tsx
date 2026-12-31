@@ -13,9 +13,16 @@ import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { partAtSelection, selected, type Editor } from '../editor.ts'
 import { clefHere, nearPitch, pitchName } from '../entry.ts'
 import { keepFocus } from '../keepFocus.ts'
+import { isTyping } from '../modes.ts'
 import { useSounding } from '../sounding.ts'
 import { getEditor, useEditor } from '../store.ts'
 import { drop, lift, measureOf, strike, strikeKept, useHeld } from './hand.ts'
+import {
+  TYPED_SPAN,
+  typeNear,
+  useKeyLetters,
+  useTypedFrom,
+} from './typedKeys.ts'
 
 const BLACK_KEYS = new Set([1, 3, 6, 8, 10])
 
@@ -47,10 +54,12 @@ const Key = memo(function Key(props: {
   midi: number
   from: number
   name: string
+  // The letter that plays it in musical typing.
+  letter: string | undefined
   isLit: boolean
   isDown: boolean
 }) {
-  const { midi, from, name, isLit, isDown } = props
+  const { midi, from, name, letter, isLit, isDown } = props
   const pointer = useRef<number>(undefined)
   const callOff = () => {
     if (pointer.current === undefined) return
@@ -94,7 +103,10 @@ const Key = memo(function Key(props: {
         lift(midi, event.timeStamp)
       }}
     >
-      <span>{midi % 12 === 0 && <small>{name}</small>}</span>
+      <span>
+        {letter && <kbd>{letter}</kbd>}
+        {midi % 12 === 0 && <small>{name}</small>}
+      </span>
     </button>
   )
 })
@@ -187,6 +199,9 @@ export function EntryPiano({ box }: { box: RefObject<HTMLDivElement | null> }) {
   const { lowest, highest } = range
   const sounding = useSounding()
   const held = useHeld()
+  const typing = useEditor(isTyping)
+  const typedFrom = useTypedFrom()
+  const letters = useKeyLetters()
 
   const keys = useMemo(() => {
     const key: KeySignature = { fifths, mode }
@@ -219,10 +234,18 @@ export function EntryPiano({ box }: { box: RefObject<HTMLDivElement | null> }) {
     )
   }
   // On another staff, under another clef, or for another instrument, it goes to
-  // the octave that the next note is likely in.
+  // the octave that the next note is likely in, and the letters with it.
   useLayoutEffect(() => {
-    if (box.current) show(box.current, [startingKey(getEditor())])
+    const key = startingKey(getEditor())
+    typeNear(key, { lowest, highest })
+    if (box.current) show(box.current, [key])
   }, [box, partIndex, staff, clef, lowest, highest])
+  // The keys that the letters play are brought into sight as they change.
+  useLayoutEffect(() => {
+    if (!box.current || !typing) return
+    const last = typedFrom + TYPED_SPAN - 1
+    show(box.current, [Math.max(typedFrom, lowest), Math.min(last, highest)])
+  }, [box, typing, typedFrom, lowest, highest])
   // The lit keys are brought into sight as they change, but not from under a
   // finger, which is still down as the key it pressed writes a note. Where
   // there is no room for all, the highest that sounds is, which is most often
@@ -253,6 +276,7 @@ export function EntryPiano({ box }: { box: RefObject<HTMLDivElement | null> }) {
             midi={midi}
             from={from}
             name={name}
+            letter={typing ? letters[midi - typedFrom] : undefined}
             isLit={lit.includes(midi)}
             isDown={held.some((one) => one.midi === midi)}
           />

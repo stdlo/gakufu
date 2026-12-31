@@ -4,6 +4,7 @@ import { currentIssue } from './issueActions.ts'
 import { holdsSelecting } from './editor.ts'
 import { hintsIn } from './keys.ts'
 import { commandById, whereOf, type Where } from './lookup.ts'
+import { isTyping } from './modes.ts'
 import { Offer } from './Offer.tsx'
 import { Opener } from './Popover.tsx'
 import { pressedBy, usePointer, type By, type Told } from './pointer.ts'
@@ -113,13 +114,20 @@ export function StatusLine(props: {
   )
   // The keys of the lyric box are not those of the verses' text.
   const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
+  const isLetters = useEditor(isTyping)
   const isHinting = props.hints && !isTextOpen
   const hints = useMemo(
     () =>
       isHinting
-        ? hintsIn({ mode, instrument, hasSeveralWords, chordKeys })
+        ? hintsIn({
+            mode,
+            instrument,
+            hasSeveralWords,
+            chordKeys,
+            isTyping: isLetters,
+          })
         : undefined,
-    [isHinting, mode, instrument, hasSeveralWords, chordKeys],
+    [isHinting, mode, instrument, hasSeveralWords, chordKeys, isLetters],
   )
   const notice = useEditor((editor) => editor.notice)
   // A finger is told what a tap does, and a keyboard its keys.

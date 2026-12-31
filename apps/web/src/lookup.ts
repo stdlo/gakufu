@@ -13,7 +13,7 @@ import {
   type ModeName,
 } from './editor.ts'
 import { keyName } from './keyNames.ts'
-import { isReading } from './modes.ts'
+import { isReading, isTyping } from './modes.ts'
 import { pressedBy } from './pointer.ts'
 
 // A command's keys, the first before the one nearer the hand.
@@ -87,8 +87,8 @@ export type KeyPress = Pick<
 // Where a key is pressed, as far as it decides what the key does: the
 // mode, the instrument of the part the selection is in, in Lyrics whether
 // the note has several words already, as those of a chord sheet do, how
-// Options has one note of a chord reached and the arrow keys read, and
-// whether the score is being read.
+// Options has one note of a chord reached and the arrow keys read, whether
+// the score is being read, and whether the letters are a piano's keys.
 export type Where = {
   mode: ModeName
   instrument: Instrument
@@ -96,6 +96,13 @@ export type Where = {
   chordKeys?: 'own' | 'staff'
   arrows?: 'notation' | 'letters'
   isReading?: boolean
+  isTyping?: boolean
+}
+
+// Whether a key is a letter, or a sign on the row of the piano's white keys,
+// which in musical typing is a note or nothing.
+export function isPlayed(key: string, where: Where): boolean {
+  return where.isTyping === true && /^[A-Z;']$/.test(key)
 }
 
 // What an arrow key counts as while Options has the arrows do what the
@@ -129,6 +136,7 @@ export function whereOf(editor: Editor): Where {
   const { score, mode, selection } = editor
   const { instrument } = partAt(score, partAtSelection(editor))
   if (isReading(editor)) return { mode: mode.name, instrument, isReading: true }
+  if (isTyping(editor)) return { mode: mode.name, instrument, isTyping: true }
   if (mode.name !== 'lyrics' || !selection) {
     return { mode: mode.name, instrument }
   }
@@ -214,6 +222,7 @@ export function isOffered(command: Command, where: Where): boolean {
   if (command.isForOneWord && where.hasSeveralWords) return false
   if (command.chordKeys && command.chordKeys !== where.chordKeys) return false
   if (command.reading && !where.isReading) return false
+  if (command.typing && !where.isTyping) return false
   if (command.in === 'any') return true
   if (command.in === undefined) return where.mode !== 'view'
   return [command.in].flat().includes(where.mode)
@@ -221,11 +230,15 @@ export function isOffered(command: Command, where: Where): boolean {
 
 // The command a key runs where the editor is, if it runs one. A lyric or
 // chord box has the keyboard for its text, so only its own keys are
-// commands there.
+// commands there, and in musical typing a letter is a note.
 export function commandOn(key: string, where: Where): Command | undefined {
   const offered = COMMANDS.filter(
     (command) => keysOf(command).includes(key) && isOffered(command, where),
   )
+  if (where.isTyping) {
+    const typing = offered.find((command) => command.typing)
+    if (typing || isPlayed(key, where)) return typing
+  }
   const own = offered.find(isOwn)
   return TEXT_BOXES.includes(where.mode) ? own : (own ?? offered[0])
 }

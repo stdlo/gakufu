@@ -96,11 +96,13 @@ function buttonTold(command: Command): string | undefined {
 }
 
 // The commands for whoever has a keyboard: the typed line, the list of keys,
-// and the ways back to Normal.
-const FOR_KEYBOARD = ['line', 'keys', 'normal', 'back']
+// musical typing with what is in it, and the ways back to Normal.
+const FOR_KEYBOARD = ['line', 'keys', 'typing', 'normal', 'back']
 
 function isForKeyboard({ commands }: Line): boolean {
-  return commands.some(({ id = '' }) => FOR_KEYBOARD.includes(id))
+  return commands.some(
+    ({ id = '', typing }) => typing || FOR_KEYBOARD.includes(id),
+  )
 }
 
 // What is typed on the line to run a command: its own word, or its choice's

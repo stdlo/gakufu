@@ -31,6 +31,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - “Piano”, or `Y`, opens a piano beside “Fingering” on the top bar and on a finger’s bar: a window that docks at the bottom or floats, with the lengths, a rest, Tie, and a step back beside its keys, and the hand they write for.
 - A piano key pressed in any mode of editing goes to Notes and writes, and keys held together, by fingers or with `Shift` and a mouse, are one chord and one step for Undo.
+- “Musical typing” on the piano has the computer’s keys play it: `A` to `L` are white keys and the row over them black, `Z` and `X` go an octave, `Tab` ties, and `Esc` ends it.
 - `Shift+I` and `Shift+Q` turn the selected chords of a piano to their next and previous inversion, and play them.
 - Going from viewing to editing, back, or from mode to mode no longer moves the page: the editing bar stands dimmed while viewing, a floating Fingering window stays where it is, and a mode begins where you are looking.
 - While viewing, the place in the music is a band over its staff, easy to find from a distance.

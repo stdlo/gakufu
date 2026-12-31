@@ -1,18 +1,23 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import type { Desk, Side } from '../desk.ts'
+import { isTyping } from '../modes.ts'
+import { getEditor } from '../store.ts'
 import type { Run } from '../Tool.tsx'
 import type { Covered } from '../windowBox.ts'
 import { Window } from '../Window.tsx'
 import { EntryPiano } from './EntryPiano.tsx'
-import { dropAll, liftKept } from './hand.ts'
+import { dropAll, lift, liftKept } from './hand.ts'
 import { PianoTools } from './PianoTools.tsx'
+import { shiftTyped, typedMidi } from './typedKeys.ts'
 
-// Lets go of what Shift keeps. A key that comes up while the page has not the
-// focus is not heard of.
+// Lets go of the computer's keys and of what Shift keeps. A key that comes up
+// while the page has not the focus is not heard of.
 function useLetsGo(): void {
   useEffect(() => {
-    const onKeyUp = ({ key }: KeyboardEvent) => {
+    const onKeyUp = ({ key, code, timeStamp }: KeyboardEvent) => {
       if (key === 'Shift') liftKept()
+      const midi = typedMidi(code)
+      if (midi !== undefined && isTyping(getEditor())) lift(midi, timeStamp)
     }
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', dropAll)
@@ -42,6 +47,10 @@ export function PianoWindow(props: {
   useLetsGo()
 
   function goAnOctave(by: 1 | -1) {
+    if (isTyping(getEditor())) {
+      shiftTyped(by)
+      return
+    }
     const box = keys.current
     const white = box?.querySelector<HTMLElement>('.white')
     if (box && white) box.scrollLeft += by * 7 * white.offsetWidth

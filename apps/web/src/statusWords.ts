@@ -7,7 +7,7 @@ import { pitchName } from './entry.ts'
 import { fingersDetail } from './fingers.ts'
 import { keyName } from './keyNames.ts'
 import { measuresDetail } from './measures.ts'
-import { isStacking } from './modes.ts'
+import { isStacking, isTyping } from './modes.ts'
 import type { By, Told } from './pointer.ts'
 import { selectingInWords } from './selecting.ts'
 import { KEEP_TEXT, openText } from './verseText.ts'
@@ -16,8 +16,8 @@ export type Status = {
   // The mode's word, or Select while selecting in Normal or Measures.
   word: string
   isSelecting: boolean
-  // What of the mode is on, after its word in the block: Stack, Select, or
-  // One note.
+  // What of the mode is on, after its word in the block: Stack, Musical typing,
+  // Select, or One note.
   part?: string
   // What of the state can differ while it holds, as a label.
   detail?: string
@@ -29,6 +29,11 @@ export type Status = {
 const PICKED_ENDS: Told = {
   keys: 'Esc: the whole chord.',
   touch: 'Tap it again: the whole chord.',
+}
+
+const TYPING = {
+  does: 'Letters are the piano’s keys.',
+  ends: 'Esc ends.',
 }
 
 // What is said of the one picked note of a chord: its name, and where in
@@ -88,6 +93,7 @@ export function statusOf(editor: Editor, by: By): Status {
   const picked = pickedInWords(editor, by)
   const parts = [
     isStacking(editor) ? 'Stack' : undefined,
+    isTyping(editor) ? 'Musical typing' : undefined,
     selecting && 'Select',
     picked?.part,
   ]
@@ -95,6 +101,7 @@ export function statusOf(editor: Editor, by: By): Status {
   return {
     word: MODE_WORD[name],
     isSelecting: false,
+    ...(isTyping(editor) && TYPING),
     ...(selecting && { does: selecting.does, ends: selecting.ends }),
     ...picked,
     detail:

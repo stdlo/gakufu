@@ -54,7 +54,7 @@ import { loadSongs } from './lazy.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, wayBack, type ReadIn } from './ListBar.tsx'
 import { listAddress } from './lists.ts'
-import { isReading, setEditing, touch } from './modes.ts'
+import { endTyping, isReading, isTyping, setEditing, touch } from './modes.ts'
 import { duplicate } from './newScores.ts'
 import { Palette, type Listed } from './Palette.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
@@ -68,7 +68,9 @@ import {
   usePlaying,
 } from './playback.ts'
 import { changeInSight } from './placeInSight.ts'
+import { strike } from './piano/hand.ts'
 import { PianoWindow } from './piano/PianoWindow.tsx'
+import { typedMidi } from './piano/typedKeys.ts'
 import { PlayIn } from './PlayIn.tsx'
 import { turnPage } from './reading.ts'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
@@ -195,6 +197,10 @@ function belongsToControl(event: KeyboardEvent): boolean {
   )
 }
 
+function isPlainKey(event: KeyboardEvent): boolean {
+  return !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+}
+
 function sayRefused(why: string): void {
   update((editor) => refuse(editor, why))
 }
@@ -216,6 +222,7 @@ export function EditorScreen(props: {
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   const mode = useEditor((editor) => editor.mode.name)
   const reading = useEditor(isReading)
+  const typing = useEditor(isTyping)
   const instrument = useEditor((editor) => whereOf(editor).instrument)
   const hasGuitar = useEditor((editor) =>
     editor.score.parts.some((part) => part.instrument === 'guitar'),
@@ -337,6 +344,7 @@ export function EditorScreen(props: {
       if (staysForFinger) update((editor) => refuse(editor, ALWAYS_PIANO))
       else show('piano', !hasPiano)
     },
+    showPiano: () => show('piano', true),
     hearSelected,
     openLookUp: () => document.getElementById(LOOK_UP)?.showPopover(),
     openOptions: () => document.getElementById(OPTIONS)?.showPopover(),
@@ -389,6 +397,11 @@ export function EditorScreen(props: {
   useEffect(() => {
     if (hasKit) stopPlayback()
   }, [hasKit, mode])
+
+  // The letters are the keys of a piano that is shown.
+  useEffect(() => {
+    if (!showsPiano) update((editor) => endTyping(editor))
+  }, [showsPiano])
 
   // A take or step entry ends with the score it is played into.
   useEffect(() => dropPlayIn, [])
@@ -474,6 +487,13 @@ export function EditorScreen(props: {
         return
       }
       const where = whereNow()
+      const played =
+        isPlainKey(event) && where.isTyping && typedMidi(event.code)
+      if (typeof played === 'number') {
+        event.preventDefault()
+        if (!event.repeat) strike(played, event.timeStamp)
+        return
+      }
       const command = commandFor(event, where)
       if (!command) {
         // A key that does nothing here says so.
@@ -530,6 +550,7 @@ export function EditorScreen(props: {
       data-mode={mode}
       data-help={isByTouch ? 'touch' : mode}
       data-reading={reading || undefined}
+      data-typing={typing || undefined}
     >
       {!isByTouch && (
         <TopBar {...onBar} playing={playing} listing={palette !== undefined} />
@@ -698,6 +719,7 @@ export function EditorScreen(props: {
             chordKeys: settings.chordKeys,
             arrows: settings.arrows,
             isReading: reading,
+            isTyping: typing,
           }}
           onRun={run}
           onClose={() => setPalette(undefined)}

@@ -11,11 +11,13 @@ import {
   startWords,
   toggleNotes,
   toggleStacking,
+  toggleTyping,
 } from './modes.ts'
 import { type Editor } from './editor.ts'
 import { moveMeasure, selectMeasure } from './selection.ts'
 import { backToNormal, stepBack, toggleSelecting } from './selecting.ts'
-import { typeLetter, typeRest } from './entry.ts'
+import { tie, typeLetter, typeRest } from './entry.ts'
+import { shiftTyped } from './piano/typedKeys.ts'
 import { enterFingers } from './fingers.ts'
 import { TEXT_BOX_COMMANDS } from './textBoxCommands.ts'
 import { openVerseText } from './verseText.ts'
@@ -247,6 +249,48 @@ export const MODE_COMMANDS: Command[] = [
     said: 'piano',
     key: 'Y',
     act: (shell) => shell.togglePiano(),
+  },
+  {
+    kind: 'notes',
+    button: 'piano',
+    id: 'typing',
+    title: 'Musical typing',
+    words: 'computer keyboard letters play as a piano',
+    said: 'musical typing',
+    edit: toggleTyping,
+    act: (shell) => shell.showPiano(),
+  },
+  {
+    kind: 'notes',
+    button: 'piano',
+    typing: true,
+    in: 'notes',
+    title: 'Piano an octave lower',
+    words: 'musical typing',
+    key: 'Z',
+    hint: 'an octave',
+    act: () => shiftTyped(-1),
+  },
+  {
+    kind: 'notes',
+    button: 'piano',
+    typing: true,
+    in: 'notes',
+    title: 'Piano an octave higher',
+    words: 'musical typing',
+    key: 'X',
+    hint: 'an octave',
+    act: () => shiftTyped(1),
+  },
+  {
+    kind: 'lengths',
+    via: 'tie',
+    typing: true,
+    in: 'notes',
+    title: 'Tie, in musical typing',
+    key: 'Tab',
+    hint: 'a tie',
+    edit: tie,
   },
   {
     kind: 'rests',

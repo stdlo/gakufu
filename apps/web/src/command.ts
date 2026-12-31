@@ -23,6 +23,7 @@ export type Shell = {
   toggleSidePanel: () => void
   // Shows the piano's window, or hides it.
   togglePiano: () => void
+  showPiano: () => void
   // Plays the chord that is selected, as it now is.
   hearSelected: () => void
   // Opens the look-up of a chord by its name.
@@ -124,6 +125,9 @@ export type Command = {
   // It is offered only while reading, where the keys a page-turning pedal
   // sends turn the page.
   reading?: true
+  // It is offered only in musical typing, where the letters are notes and no
+  // other command has one.
+  typing?: true
   title: string
   kind: Kind
   // Where its button stands. Moving and selecting have none, since a
