@@ -124,6 +124,11 @@ export function selectedCount(page: Page): Promise<number> {
   return page.locator('.overlay .selected').count()
 }
 
+// How far the music is scrolled down.
+export function scrolled(page: Page): Promise<number> {
+  return page.locator('.sheet').evaluate((sheet) => sheet.scrollTop)
+}
+
 // The middle of the nth notehead of the page.
 export async function notehead(page: Page, index: number) {
   const box = await page
@@ -135,6 +140,38 @@ export async function notehead(page: Page, index: number) {
 }
 
 export type Point = { x: number; y: number }
+
+// A finger that comes down, goes on, and is lifted when it is told to, as a
+// touch screen reports it, and a second one beside it.
+export async function fingerOn(page: Page) {
+  const session = await page.context().newCDPSession(page)
+  let at: Point = { x: 0, y: 0 }
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', on: Point[]) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: on.map((point, id) => ({ ...point, id })),
+    })
+  const goTo = async (to: Point) => {
+    const from = at
+    for (let step = 1; step <= 5; step += 1) {
+      at = {
+        x: from.x + ((to.x - from.x) * step) / 5,
+        y: from.y + ((to.y - from.y) * step) / 5,
+      }
+      await send('touchMove', [at])
+    }
+  }
+  return {
+    goTo,
+    by: (x: number, y: number) => goTo({ x: at.x + x, y: at.y + y }),
+    down: async (point: Point) => {
+      at = point
+      await send('touchStart', [at])
+    },
+    second: (point: Point) => send('touchStart', [at, point]),
+    up: () => send('touchEnd', []),
+  }
+}
 
 // The seconds between two frames of a screen that draws sixty a second.
 const FRAME = 1 / 60

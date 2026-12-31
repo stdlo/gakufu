@@ -29,6 +29,7 @@ import { PrintedScore } from './PrintedScore.tsx'
 import { setTurner } from './reading.ts'
 import { goToMeasure } from './selection.ts'
 import { SCORE_SCALE, useScoreDress, useSettings } from './settings.ts'
+import { isFingerTaken } from './stillPage.ts'
 import { getEditor, isBrought, update, useEditor } from './store.ts'
 import { useSwipe } from './swiping.ts'
 import { TextEntry } from './TextEntry.tsx'
@@ -155,7 +156,10 @@ export function ScoreSurface(props: {
   )
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
-  const { ghost, handlers } = useScorePointer({ view, systems })
+  const { ghost, passing, handlers } = useScorePointer({
+    view,
+    systems,
+  })
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()
@@ -193,7 +197,7 @@ export function ScoreSurface(props: {
       lastHeight = scroller.clientHeight
       if (!isLower || !overlay.current || isReading(getEditor())) return
       if (isStill.current) return
-      const isIdle = follower.current === undefined
+      const isIdle = follower.current === undefined && !isFingerTaken()
       drawOverlay(created, overlay.current, getEditor(), isIdle, pressIssue)
       const { activeElement } = document
       if (activeElement?.matches('.text-entry')) {
@@ -221,7 +225,8 @@ export function ScoreSurface(props: {
   // reader has it, which may be far from what is selected. So does a page laid
   // out anew while the score plays: what sounds is kept in sight then. Going
   // from mode to mode with keys or a mouse, and what is begun or ended in a
-  // mode at one place, as selecting is, move nothing on the screen.
+  // mode at one place, as selecting is, move nothing on the screen. Nor does it
+  // move under a finger that is changing what is there.
   const drawn = useRef({ score, width, look, issue, mode, selection, cursor })
   useLayoutEffect(() => {
     const before = drawn.current
@@ -249,6 +254,7 @@ export function ScoreSurface(props: {
         !reading &&
           !isBroughtNow &&
           !isSoundKept &&
+          !isFingerTaken() &&
           (isLaidOutAnew || !staysThere),
         pressIssue,
       )
@@ -272,7 +278,10 @@ export function ScoreSurface(props: {
   }, [coveredTop, coveredFoot, pointer])
 
   useEffect(
-    () => (sheet.current ? enlargeWithFingers(sheet.current) : undefined),
+    () =>
+      sheet.current
+        ? enlargeWithFingers(sheet.current, isFingerTaken)
+        : undefined,
     [],
   )
 
@@ -526,63 +535,66 @@ export function ScoreSurface(props: {
   const verse = mode.name === 'lyrics' ? mode.verse : 1
 
   return (
-    <div
-      className={isFull ? 'sheet full' : 'sheet'}
-      ref={sheet}
-      style={covering}
-      onScroll={noteTop}
-      onClick={reading ? tapToRead : tapToHide}
-      {...(reading && swipeHandlers)}
-    >
-      <div className="page" {...dress}>
-        <header className="heading">
-          <h2>{title}</h2>
-          {composer && <p>{composer}</p>}
-        </header>
-        {score.textAbove && <p className="page-text">{score.textAbove}</p>}
-        <div
-          className={mode.name === 'notes' ? 'music entry' : 'music'}
-          // While reading, a press on the music is a tap on the page.
-          {...(!reading && handlers)}
-        >
-          <div className="systems" ref={systems} />
-          <div className="overlay" ref={overlay} />
-          <div className="ghost" ref={ghost} hidden />
-          {repeating.length > 0 && (
-            <PassageMarks
-              lines={repeating}
-              view={view}
-              systems={systems}
-              onDrawing={setDrawingEnd}
-            />
-          )}
-          <div className="playhead" ref={playheadMark} hidden />
-          {(mode.name === 'lyrics' || mode.name === 'chords') &&
-            !isTextOpen &&
-            head &&
-            textBox && (
-              <TextEntry
-                key={[
-                  mode.name,
-                  verse,
-                  ...EVENT_PLACE.map((field) => head[field]),
-                ].join()}
-                kind={mode.name}
-                at={head}
-                box={textBox}
-                verse={verse}
-                isStill={isStill}
-                onDone={() => update(toNormal)}
+    <>
+      <div
+        className={isFull ? 'sheet full' : 'sheet'}
+        ref={sheet}
+        style={covering}
+        onScroll={noteTop}
+        onClick={reading ? tapToRead : tapToHide}
+        {...(reading && swipeHandlers)}
+      >
+        <div className="page" {...dress}>
+          <header className="heading">
+            <h2>{title}</h2>
+            {composer && <p>{composer}</p>}
+          </header>
+          {score.textAbove && <p className="page-text">{score.textAbove}</p>}
+          <div
+            className={mode.name === 'notes' ? 'music entry' : 'music'}
+            // While reading, a press on the music is a tap on the page.
+            {...(!reading && handlers)}
+          >
+            <div className="systems" ref={systems} />
+            <div className="overlay" ref={overlay} />
+            <div className="ghost" ref={ghost} hidden />
+            {repeating.length > 0 && (
+              <PassageMarks
+                lines={repeating}
+                view={view}
+                systems={systems}
+                onDrawing={setDrawingEnd}
               />
             )}
+            <div className="playhead" ref={playheadMark} hidden />
+            {(mode.name === 'lyrics' || mode.name === 'chords') &&
+              !isTextOpen &&
+              head &&
+              textBox && (
+                <TextEntry
+                  key={[
+                    mode.name,
+                    verse,
+                    ...EVENT_PLACE.map((field) => head[field]),
+                  ].join()}
+                  kind={mode.name}
+                  at={head}
+                  box={textBox}
+                  verse={verse}
+                  isStill={isStill}
+                  onDone={() => update(toNormal)}
+                />
+              )}
+          </div>
+          <PrintedScore score={score} look={look} />
+          {score.textBelow && (
+            <p className="page-text" ref={textUnder}>
+              {score.textBelow}
+            </p>
+          )}
         </div>
-        <PrintedScore score={score} look={look} />
-        {score.textBelow && (
-          <p className="page-text" ref={textUnder}>
-            {score.textBelow}
-          </p>
-        )}
       </div>
-    </div>
+      <div className="passing-name" ref={passing} hidden />
+    </>
   )
 }

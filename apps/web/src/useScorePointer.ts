@@ -3,6 +3,7 @@
 // finger that rests selects on to a note.
 
 import { cursorAt } from '@gakufu/core'
+import { expectSound } from '@gakufu/playback'
 import type { Hit } from '@gakufu/render'
 import { useEffect, useRef } from 'react'
 import {
@@ -18,7 +19,11 @@ import { placeNote } from './entry.ts'
 import { touch } from './modes.ts'
 import {
   dragTo,
+  FINGER_START,
+  followFinger,
   isDragOver,
+  isOnMovable,
+  namePassing,
   putBack,
   takeSelected,
   type NoteDrag,
@@ -31,18 +36,24 @@ import {
   selectMeasureTowards,
   selectTowards,
 } from './selection.ts'
+import { isFingerTaken, keepPageStill, takeFinger } from './stillPage.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import { lookUnder, modeOf, refAt, type Drawn } from './underPointer.ts'
 import { openText } from './verseText.ts'
 
-// A finger or a pen on the score, from when it comes down.
+// A finger or a pen on the score, from when it comes down. `note` is there
+// where it came down on what is selected, for a drag up or down to move, and
+// `isMoving` once one does.
 type Contact = {
   pointerId: number
+  isPen: boolean
   x: number
   y: number
   time: number
   hasMoved: boolean
   isSelecting: boolean
+  note?: NoteDrag
+  isMoving: boolean
 }
 
 // A mouse that is down on the music: where it went down, and what its drag
@@ -84,13 +95,15 @@ function extendTo(hit: Hit | undefined): void {
   )
 }
 
-// The handlers for the element that holds the music, and the element that
-// marks the note a click would write.
+// The handlers for the element that holds the music, the element that marks
+// the note a click would write, and the one that names the note a finger moves.
 export function useScorePointer(drawn: Drawn) {
   const { view } = drawn
+  const under = lookUnder(drawn)
   const { hitAt, headUnder, stepHeightAt, isOnHead, isOnMusic, writtenAt } =
-    lookUnder(drawn)
+    under
   const ghost = useRef<HTMLDivElement>(null)
+  const passing = useRef<HTMLDivElement>(null)
   const mode = useEditor((editor) => editor.mode.name)
   // Undefined while a mouse is used, and once two fingers are down.
   const contact = useRef<Contact>(undefined)
@@ -110,16 +123,50 @@ export function useScorePointer(drawn: Drawn) {
   // caught before the page's own keys, for which it leaves the mode.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      const drag = mouseDrag.current
-      if (event.key !== 'Escape' || drag?.kind !== 'pitch') return
+      const isMoving =
+        mouseDrag.current?.kind === 'pitch' || contact.current?.isMoving
+      if (event.key !== 'Escape' || !isMoving) return
       event.preventDefault()
       event.stopImmediatePropagation()
-      mouseDrag.current = undefined
-      putBack(drag.note)
+      putNoteBack()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [])
+
+  // So does a second finger, wherever it comes down, and it presses nothing. The
+  // first then does nothing more, whatever it was at. The hand that holds a
+  // pencil does nothing.
+  useEffect(() => {
+    function onSecondFinger(event: PointerEvent) {
+      const { isPen = false, isMoving = false } = contact.current ?? {}
+      if (isPen && isMoving && event.pointerType === 'touch') {
+        event.stopPropagation()
+        return
+      }
+      if (event.isPrimary) return
+      if (contact.current?.isMoving) {
+        event.stopPropagation()
+        putNoteBack()
+      }
+      contact.current = undefined
+    }
+    window.addEventListener('pointerdown', onSecondFinger, true)
+    return () => window.removeEventListener('pointerdown', onSecondFinger, true)
+  }, [])
+
+  function putNoteBack() {
+    const note = contact.current?.note ?? mouseDrag.current?.note
+    if (note) putBack(note)
+    mouseDrag.current = undefined
+    letNoteGo()
+  }
+
+  // The finger that moved a note does nothing more.
+  function letNoteGo() {
+    contact.current = undefined
+    if (passing.current) passing.current.hidden = true
+  }
 
   // Selects the note at a click or a tap. In Notes mode a click writes one
   // where there is no head under it, which the ghost note has shown. A tap,
@@ -226,6 +273,14 @@ export function useScorePointer(drawn: Drawn) {
     dragTo(drag.note, steps)
   }
 
+  // Moves the note a finger holds as far as the finger has gone, and says its
+  // name.
+  function moveNote(event: React.PointerEvent, from: Contact, note: NoteDrag) {
+    if (isDragOver(note)) return letNoteGo()
+    followFinger(note, from.y - event.clientY)
+    if (passing.current) namePassing(passing.current, event)
+  }
+
   function onPointerDown(event: React.PointerEvent) {
     contact.current = undefined
     mouseDrag.current = undefined
@@ -247,14 +302,19 @@ export function useScorePointer(drawn: Drawn) {
     }
     // A finger or a pen that comes down may be about to scroll, so it does
     // nothing until the browser calls it a click, or until it is lifted
-    // where it rested.
+    // where it rested. On what is selected it scrolls nothing.
+    const note = isOnMovable(under, event) ? takeSelected() : undefined
+    if (note) keepPageStill(event.target)
     contact.current = {
       pointerId: event.pointerId,
+      isPen: event.pointerType === 'pen',
       x: event.clientX,
       y: event.clientY,
       time: event.timeStamp,
       hasMoved: false,
       isSelecting: false,
+      ...(note && { note }),
+      isMoving: false,
     }
   }
 
@@ -272,6 +332,12 @@ export function useScorePointer(drawn: Drawn) {
   function onPointerUp(event: React.PointerEvent) {
     const from = contact.current
     if (from?.pointerId !== event.pointerId) return
+    if (from.isMoving) {
+      // The browser lets only the end of a touch turn the sound on, for the
+      // next note that is moved where this one was not heard.
+      expectSound()
+      return letNoteGo()
+    }
     offerRun()
     const { name } = getEditor().mode
     const isResting =
@@ -347,8 +413,10 @@ export function useScorePointer(drawn: Drawn) {
   }
 
   function onClick(event: React.MouseEvent) {
-    // A mouse has already pressed, and a drag has selected.
+    // A mouse has already pressed, and a drag has selected or moved a note.
     if (!contact.current || contact.current.isSelecting) return
+    // The next drag may sound a note, and only a tap may turn the sound on.
+    expectSound()
     if (getEditor().mode.name === 'view') {
       const written = writtenAt(event)
       if (written) {
@@ -383,11 +451,18 @@ export function useScorePointer(drawn: Drawn) {
 
   // A finger drawn sideways selects from the note it came down on to the
   // one it is over, or while selecting is held on, from what is selected. Up
-  // and down, it scrolls the page.
+  // and down, it moves what is selected where it came down on that, and scrolls
+  // the page from anywhere else.
   function onContactMove(event: React.PointerEvent, from: Contact) {
     const across = Math.abs(event.clientX - from.x)
     const along = Math.abs(event.clientY - from.y)
     if (Math.max(across, along) >= DRAG_START) from.hasMoved = true
+    const isUpOrDown = along >= FINGER_START && along > across
+    if (from.note && !from.isMoving && !from.isSelecting && isUpOrDown) {
+      from.isMoving = true
+      takeFinger()
+    }
+    if (from.note && from.isMoving) return moveNote(event, from, from.note)
     if (getEditor().mode.name === 'notes') return
     if (!from.isSelecting) {
       if (across < DRAG_START || across < along) return
@@ -445,17 +520,18 @@ export function useScorePointer(drawn: Drawn) {
       mouseDrag.current = undefined
     },
     onPointerCancel: () => {
+      if (contact.current?.isMoving) return putNoteBack()
       offerRun()
       contact.current = undefined
     },
     // A finger resting on a note selects, and opens no menu of the
     // browser's.
     onContextMenu: (event: React.MouseEvent) => {
-      if (contact.current) event.preventDefault()
+      if (contact.current || isFingerTaken()) event.preventDefault()
     },
     onPointerLeave: () => {
       if (ghost.current) ghost.current.hidden = true
     },
   }
-  return { ghost, handlers }
+  return { ghost, passing, handlers }
 }

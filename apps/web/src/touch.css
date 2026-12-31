@@ -48,6 +48,23 @@
   }
 }
 
+/* The name of the note a finger moves, over the finger. It stands on the
+   screen and not on the page, which may be made larger. */
+.passing-name {
+  position: fixed;
+  z-index: 2;
+  padding: var(--space-4) var(--space-12);
+  translate: -50% -50%;
+  border: var(--line) solid var(--accent);
+  border-radius: var(--round-large);
+  background: var(--paper);
+  box-shadow: 0 4px 20px var(--shadow-over);
+  color: var(--ink);
+  font-size: 1.5rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* The foot of the screen, which holds all of it, so that the page over it
    stays where it is whatever comes and goes there. */
 .foot {

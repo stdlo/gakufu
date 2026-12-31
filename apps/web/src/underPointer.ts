@@ -16,12 +16,12 @@ export type Drawn = {
 }
 
 // A place on the screen, as a mouse or pointer event gives it.
-type Point = { clientX: number; clientY: number }
+export type Point = { clientX: number; clientY: number }
 
 // How far beside a note's drawing a press is still on its head.
 const HEAD_REACH = 3
 // How far from a note's head a finger is still on it while writing.
-const FINGER_REACH = 12
+export const FINGER_REACH = 12
 // How far from a note or a staff a finger is still on it while viewing, where
 // a tap on the empty page puts the bars away.
 const PAGE_REACH = 14
@@ -56,6 +56,8 @@ export function refAt(
 }
 
 // What finds what is under a pointer on the drawn music.
+export type Under = ReturnType<typeof lookUnder>
+
 export function lookUnder({ view, systems }: Drawn) {
   function pointIn(point: Point): { x: number; y: number } | undefined {
     if (!systems.current) return undefined
@@ -179,6 +181,7 @@ export function lookUnder({ view, systems }: Drawn) {
     stepHeightAt,
     isOnHead,
     isOnMusic,
+    awayFrom,
     writtenAt,
   }
 }
