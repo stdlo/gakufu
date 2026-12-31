@@ -115,6 +115,38 @@ test('by key Escape leaves each kind of piece for its list, after the full scree
   assert.deepEqual(errors, [])
 })
 
+test('`?` opens Help in the library, over a tool, on the page of a list, and over its pages and its song, and Escape closes Help alone', async () => {
+  const { page, errors } = await openList('mouse')
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const opensHelp = async () => {
+    await page.keyboard.press('?')
+    await help.getByLabel('Search Help').waitFor()
+    // Typed in its search it is a letter as any other.
+    await page.keyboard.press('?')
+    assert.equal(await help.getByLabel('Search Help').inputValue(), '?')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Escape')
+    await help.waitFor({ state: 'hidden' })
+  }
+  await button(page, 'Move Ode to Joy').focus()
+  await opensHelp()
+  await isAtList(page)
+  for (const title of ['Printed', 'Paper Kites']) {
+    await openPiece(page, title, 'mouse')
+    await opensHelp()
+    await isOpen(page, title)
+    await wayBack(page).click()
+    await isAtList(page)
+  }
+  await toLibrary(page)
+  await opensHelp()
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('group', { name: 'Tools' }).waitFor()
+  await opensHelp()
+  await page.getByRole('group', { name: 'Tools' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('Escape ends what is being changed and leaves the piece open, in a list and out of one', async () => {
   const { page, errors } = await openList('mouse')
   await openPiece(page, 'Ode to Joy', 'mouse')

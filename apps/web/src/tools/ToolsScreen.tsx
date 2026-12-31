@@ -6,7 +6,7 @@ import {
   type ComponentType,
 } from 'react'
 import { goBack, pageBefore } from '../goingBack.ts'
-import { Help, useHelpEntries } from '../HelpPopover.tsx'
+import { HelpWithKeys } from '../HelpPopover.tsx'
 import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
 import { Options, OptionsOpener } from '../Options.tsx'
@@ -96,8 +96,6 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
     location.hash === PLAYED_IN ? getPlayedIn() : undefined,
   )
   const screen = useRef<HTMLDivElement>(null)
-  const [refusal, setRefusal] = useState<string>()
-  const { Entries, fetchEntries } = useHelpEntries(setRefusal)
 
   useEffect(() => {
     // What was open over the screen under them would be open again after.
@@ -163,20 +161,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
       <Options
         {...(!playedIn && { own: { name: tool.name, holds: <Settings /> } })}
       />
-      <Help
-        Entries={Entries}
-        refusal={
-          refusal && (
-            <p className="problem" role="alert">
-              {refusal}
-            </p>
-          )
-        }
-        onOpen={() => {
-          setRefusal(undefined)
-          fetchEntries()
-        }}
-      />
+      <HelpWithKeys />
     </div>
   )
 }

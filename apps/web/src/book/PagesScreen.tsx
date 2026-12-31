@@ -17,7 +17,7 @@ import {
 import { keepAwake } from '../awake.ts'
 import type { StoredBook } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
-import { Help } from '../HelpPopover.tsx'
+import { Help, useHelpKeys } from '../HelpPopover.tsx'
 import { setFullScreen, useFullScreen } from '../fullScreen.ts'
 import { goBackTo } from '../goingBack.ts'
 import { enlargeWithFingers } from '../larger.ts'
@@ -249,6 +249,8 @@ export function PagesScreen(props: {
   )
   const coming = useComing(id, book, inSight)
 
+  useHelpKeys()
+
   const toggleWriting = () => writing.writeByHand(!writing.isByHand)
 
   useEffect(() => {
@@ -279,10 +281,6 @@ export function PagesScreen(props: {
         else if (isFull) setFullScreen(false)
         else if (back) goBackTo(back.to)
       } else if (letter === 'o') setAsked(true)
-      else if (key === 'F1') {
-        event.preventDefault()
-        document.getElementById('help')?.showPopover()
-      }
     }
     const onKeyUp = () => setAsked(false)
     window.addEventListener('keydown', onKeyDown)

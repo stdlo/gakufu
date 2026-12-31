@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { changeList, listScores, loadList, type Listed } from './db.ts'
 import { goBack } from './goingBack.ts'
+import { HelpWithKeys } from './HelpPopover.tsx'
 import { Icon } from './icons.tsx'
 import { loadPages } from './lazy.ts'
 import {
@@ -231,6 +232,7 @@ export function ListPage(props: { id: string }) {
           </ul>
         </section>
       )}
+      <HelpWithKeys />
     </main>
   )
 }
