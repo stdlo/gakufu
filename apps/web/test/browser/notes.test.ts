@@ -1899,7 +1899,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
   assert.deepEqual(errors, [])
 })
 
-test('a library that kept a list of its scores, and the measures passed as right apart from them, has those marked in its scores, and its list and its pages are as they were', async () => {
+test('a library that kept a list of its scores, and the measures passed as right apart from them, has those marked in its scores and the issues left counted, and its list and its pages are else as they were', async () => {
   const { read, layout } = readFromAPage()
   const { id, title } = read
   const listed = [
@@ -1913,12 +1913,13 @@ test('a library that kept a list of its scores, and the measures passed as right
   })
   await page.goto(address)
   const row = page.getByRole('listitem').filter({ hasText: title })
-  await row.getByText('piano · 16 measures').waitFor()
+  // The issues are counted once the row stands.
+  await row.getByText('piano · 16 measures · 1 issue').waitFor()
   const { scores, ...others } = await libraryNow(page)
   assert.deepEqual(others, {
     ...NO_BOOKS_OR_SONGS,
     ...withScan(id),
-    listed,
+    listed: listed.map((one) => ({ ...one, issues: 1 })),
     lists: [],
     noted: [],
     reports: [],
