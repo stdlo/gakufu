@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { turnedBack, turnedOn, type Line } from '../src/turning.ts'
+import { lastScreen, turnedBack, turnedOn, type Line } from '../src/turning.ts'
 
 // Lines of one height that follow one another from under the title.
 function linesOf(count: number, height: number, first = 100): Line[] {
@@ -31,6 +31,15 @@ test('a turn back shows the line that was at the top as the last whole line', ()
   assert.equal(turnedBack(lines, 1500, 1000), 700)
   // The first line is on the screen with it, so the title is too.
   assert.equal(turnedBack(lines, 700, 1000), 0)
+})
+
+test('the last screen ends with the last line, or with the text under it, and has the title where all of it fits', () => {
+  // Lines of 200 from 100 to 2500: a screen of 1000 holds the last five.
+  const lines = linesOf(12, 200)
+  assert.equal(lastScreen(lines, 1000, 2500), 1500)
+  assert.equal(lastScreen(lines, 1000, 2700), 1700)
+  assert.equal(lastScreen(linesOf(4, 200), 1000, 900), 0)
+  assert.equal(lastScreen([], 1000, 0), 0)
 })
 
 test('from the first line a turn back goes to the page’s top, and to that line first where the title would leave no room for all of it', () => {

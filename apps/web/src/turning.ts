@@ -41,6 +41,12 @@ export function turnedOn(
   return next && next.top <= top + height ? next.top : top + STEP * height
 }
 
+// Where the last screen starts, which a turn back past the top of the next score
+// of a list goes to: as a turn back does from under all there is.
+export function lastScreen(lines: Line[], height: number, end: number): number {
+  return turnedBack(lines, end, height) ?? 0
+}
+
 // Where it starts after a turn back: where the line at its top is the last
 // whole line, or at the line before when the two do not fit one screen. From the
 // text under the last line it goes back by most of a screen, until that line

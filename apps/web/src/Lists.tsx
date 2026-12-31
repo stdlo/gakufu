@@ -3,6 +3,7 @@ import { deleteList, newId, saveList } from './db.ts'
 import { RowLink } from './LibraryRow.tsx'
 import { listAddress, newList } from './lists.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
+import { keepPlace } from './places.ts'
 import { Opener } from './Popover.tsx'
 import type { ListShown } from './shelf.ts'
 import type { Listed } from './stored.ts'
@@ -113,6 +114,8 @@ export function ListRow(props: {
         face={{ name, address: listAddress(id, scores[0]?.id), time }}
         sign="list"
         facts={[countInWords(scores), here.where]}
+        // A list is read from its start.
+        onOpen={() => scores[0] && keepPlace(scores[0].id, undefined)}
       />
       <Menu
         label={`More for ${name}`}

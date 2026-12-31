@@ -55,7 +55,13 @@ import { isCovered, staysOver } from './leaving.ts'
 import { LookUp, LOOK_UP } from './LookUp.tsx'
 import { loadSongs } from './lazy.ts'
 import { LinkedBar } from './LinkedBar.tsx'
-import { ListBar, openNeighbour, wayBack, type ReadIn } from './ListBar.tsx'
+import {
+  ListBar,
+  openNeighbour,
+  turnToNeighbour,
+  wayBack,
+  type ReadIn,
+} from './ListBar.tsx'
 import {
   endTyping,
   isReading,
@@ -346,9 +352,9 @@ export function EditorScreen(props: {
 
   // Opens the score after this one in its list, or the one before. With none,
   // it says so, with the bars there to go on from.
-  function goToNeighbour(direction: 1 | -1) {
+  function goToNeighbour(direction: 1 | -1, open = openNeighbour) {
     const { list } = props
-    if (openNeighbour(list, direction)) return
+    if (open(list, direction)) return
     showBars()
     const end = direction === 1 ? 'The last of the list.' : 'The first of it.'
     update((editor) => refuse(editor, list ? end : 'Not read in a list.'))
@@ -457,13 +463,14 @@ export function EditorScreen(props: {
     },
     turnPage: (direction) => {
       // While a list is read, the page after a score's last is the next
-      // score's first. A score that is being edited is not left by a turn.
+      // score's first, and the page before its first the last of the score
+      // before. A score that is being edited is not left by a turn.
       const hasTurned = turnPage(direction)
       const isLeft = !hasTurned && props.list && mode === 'view'
       if (hasTurned || isLeft) readOn()
-      if (isLeft) goToNeighbour(direction)
+      if (isLeft) goToNeighbour(direction, turnToNeighbour)
     },
-    openNeighbour: goToNeighbour,
+    openNeighbour: (direction) => goToNeighbour(direction),
     toggleFullScreen: () => (isFull ? showBars() : hideBars()),
     stepOut: () => (isFull ? showBars() : shell.closeScore()),
     openHelp: () => document.getElementById('help')?.showPopover(),
@@ -705,7 +712,7 @@ export function EditorScreen(props: {
               show('issues', true)
               goTo(issue)
             }}
-            keepsPlace={props.list !== undefined}
+            keepsPlace={props.linked === undefined}
             covered={lineCovers ?? covered}
             onHold={hasCircle ? setHeld : undefined}
             onTurn={shell.turnPage}

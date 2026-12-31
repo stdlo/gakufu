@@ -30,7 +30,7 @@ import {
 import { takePlayhead, useTakeUnderWay } from './playInTake.ts'
 import { PrintedScore } from './PrintedScore.tsx'
 import { setTurner } from './reading.ts'
-import { goToMeasure } from './selection.ts'
+import { goToMeasure, openedAt } from './selection.ts'
 import { SCORE_SCALE, useScoreDress, useSettings } from './settings.ts'
 import { isFingerTaken } from './stillPage.ts'
 import { usePreviewed } from './preview.ts'
@@ -39,7 +39,7 @@ import { useSwipe } from './swiping.ts'
 import { TextEntry } from './TextEntry.tsx'
 import type { Issue } from './issues.ts'
 import type { Covered } from './windowBox.ts'
-import { turnedBack, turnedOn } from './turning.ts'
+import { lastScreen, turnedBack, turnedOn } from './turning.ts'
 import { useScorePointer } from './useScorePointer.ts'
 import { openText, shownScore } from './verseText.ts'
 
@@ -79,7 +79,7 @@ export function ScoreSurface(props: {
   // A press on the mark of an issue.
   onIssue: (issue: Issue) => void
   // Whether the place the page is left at is kept, and opened at again, as
-  // for a score read in a list.
+  // for a score of the library.
   keepsPlace: boolean
   // How much of the page's height is under a window that floats over it.
   covered: Covered | undefined
@@ -123,11 +123,13 @@ export function ScoreSurface(props: {
   const playheadMark = useRef<HTMLDivElement>(null)
   const view = useRef<ScoreView>(undefined)
   // The first measure of the line at the top of the screen, or nothing while
-  // the page's own top is there. It starts where the score was left.
+  // the page's own top is there.
+  const top = useRef<number>(undefined)
+  // Where the score was left, until the page is brought there.
   const [leftAtOpening] = useState(() =>
     props.keepsPlace ? leftAt(id) : undefined,
   )
-  const top = useRef(leftAtOpening)
+  const opensAt = useRef(leftAtOpening)
   const wasReading = useRef(reading)
   // On a phone or a tablet the page is laid out as for reading all the time,
   // so that the bars come and go with nothing drawn anew.
@@ -359,6 +361,40 @@ export function ScoreSurface(props: {
     return above + scroller.scrollTop - scroller.clientTop
   }
 
+  // The lines laid out so far and where the page ends, with the text under the
+  // last, as a turn goes by them: counted from the page's top, where the title
+  // is.
+  function turnedLines(
+    scroller: HTMLElement,
+    root: HTMLElement,
+    drawn: ScoreView,
+  ) {
+    const above = viewTop(scroller, root)
+    const scale = scaleOf(root)
+    const lines = drawn.lines().map(({ top, bottom }) => ({
+      top: above + top * scale,
+      bottom: above + bottom * scale,
+    }))
+    const under = textUnder.current
+    const end = under
+      ? viewTop(scroller, under) + under.offsetHeight * scale
+      : (lines.at(-1)?.bottom ?? 0)
+    return { lines, end, above, scale }
+  }
+
+  // Brings the last screen of a score up whose lines are all laid out.
+  function showLastScreen(): void {
+    const scroller = sheet.current
+    const root = systems.current
+    if (!scroller || !root || !view.current) return
+    const { lines, end, above, scale } = turnedLines(
+      scroller,
+      root,
+      view.current,
+    )
+    showFrom((lastScreen(lines, scroller.clientHeight, end) - above) / scale)
+  }
+
   // Brings a line of the score to the top of the screen, or of what a window
   // leaves of it, drawn before it is there.
   function showFrom(lineTop: number): void {
@@ -410,6 +446,27 @@ export function ScoreSurface(props: {
     if (short > 0) scroller.style.setProperty('--held', `${short}px`)
   }, [pointer])
 
+  // The page opens where it was left as soon as it has a width to be laid out
+  // for. While viewing, its first line there has the selection, which would
+  // else bring the page's top back. A score that opens to be written is at its
+  // start.
+  useLayoutEffect(() => {
+    const at = opensAt.current
+    const drawn = view.current
+    if (at === undefined || !drawn || !systems.current?.clientWidth) return
+    opensAt.current = undefined
+    if (getEditor().mode.name !== 'view') return
+    const last = score.measures.length - 1
+    const line = drawn.lineWith(at === 'end' ? last : Math.min(at, last))
+    if (at === 'end') showLastScreen()
+    else if (line) showFrom(line.top)
+    noteTop()
+    const measure = top.current
+    if (!reading && measure !== undefined) {
+      update((editor) => openedAt(editor, measure))
+    }
+  }, [score, width, reading])
+
   // While reading, and as reading starts or stops, the line that was at the
   // top of the screen stays there, however the page is laid out anew. As
   // reading stops, that line's first note is selected, so that playing and
@@ -429,7 +486,8 @@ export function ScoreSurface(props: {
 
   useEffect(() => {
     if (!props.keepsPlace) return
-    const keep = () => keepPlace(id, top.current)
+    // One that is left before it was drawn is where it was.
+    const keep = () => keepPlace(id, opensAt.current ?? top.current)
     // A tab that is put away may be reloaded when it is come back to.
     window.addEventListener('pagehide', keep)
     return () => {
@@ -447,18 +505,12 @@ export function ScoreSurface(props: {
       const root = systems.current
       if (!scroller || !root || !view.current) return false
       view.current.layOutAroundScreen()
-      // The lines are counted from the page's top, where the title is.
-      const above = viewTop(scroller, root)
-      const scale = scaleOf(root)
-      const lines = view.current.lines().map(({ top, bottom }) => ({
-        top: above + top * scale,
-        bottom: above + bottom * scale,
-      }))
+      const { lines, end, above, scale } = turnedLines(
+        scroller,
+        root,
+        view.current,
+      )
       const { scrollTop, clientHeight } = scroller
-      const under = textUnder.current
-      const end = under
-        ? viewTop(scroller, under) + under.offsetHeight * scale
-        : (lines.at(-1)?.bottom ?? 0)
       const to =
         direction === 1
           ? turnedOn(lines, scrollTop, clientHeight, end)

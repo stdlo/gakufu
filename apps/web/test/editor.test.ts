@@ -93,6 +93,7 @@ import {
   move,
   moveMeasure,
   moveStaff,
+  openedAt,
   select,
   selectBothStaves,
   selectMeasure,
@@ -1154,6 +1155,9 @@ test('N in a score where nothing was selected since it opened goes on after its 
     'E5:quarter',
     'r:half',
   ])
+  // One that opens where it was left was gone to nowhere either.
+  const later = keyed(openedAt(opened, 1), 'n', 'e')
+  assert.deepEqual(written(later.score, 1), written(editor.score, 1))
   // The first note is written over once it has been gone to.
   const gone = keyed(opened, 'Home', 'n', 'e')
   assert.equal(written(gone.score, 0)[0], 'E4:quarter')

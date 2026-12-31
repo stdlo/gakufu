@@ -119,6 +119,8 @@ export function RowLink(props: {
   sign: IconName
   facts: readonly (string | false | undefined)[]
   isKept?: boolean | undefined
+  // Done before it opens.
+  onOpen?: () => void
 }) {
   const { face, sign, facts, isKept } = props
   return (
@@ -128,6 +130,7 @@ export function RowLink(props: {
       // the menu was over.
       onClick={(event) => {
         if (event.detail > 1) event.preventDefault()
+        else props.onOpen?.()
       }}
     >
       <RowText

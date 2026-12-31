@@ -12,6 +12,7 @@ import {
   type ScoreList,
 } from './lists.ts'
 import { onSynced } from './place.ts'
+import { keepPlace } from './places.ts'
 
 // A list's own page: its name, its scores in their order, each opened in the
 // list from here, moved by its handle, or taken out, and under them the rest
@@ -154,6 +155,8 @@ export function ListPage(props: { id: string }) {
           <button
             className="primary"
             onClick={() => {
+              // A list is read from its start.
+              keepPlace(first.id, undefined)
               location.hash = listAddress(id, first.id)
             }}
           >
