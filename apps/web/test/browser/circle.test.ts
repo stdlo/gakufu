@@ -407,6 +407,9 @@ test('a keyboard goes round the circle with its arrows and out of it with Escape
   assert.equal(await focused(), 'Finger')
   await page.keyboard.press('Enter')
   await choice(page, 'Finger 1').waitFor()
+  assert.equal(await focused(), 'Finger')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await focused(), 'Finger 1')
   // Back a circle, and then to the page.
   await page.keyboard.press('Escape')
   await choice(page, 'Sharp').waitFor()

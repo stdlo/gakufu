@@ -460,6 +460,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- The arrow keys go round the second circle too, and no longer change the note under it.
 - “Delete the finger” on the circle takes the number you hold, and leaves the others of its chord.
 - A hand that rests on the screen beside a pencil does nothing.
 - A note you drag off the music goes on with your finger, and its name goes away with it.

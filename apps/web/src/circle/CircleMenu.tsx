@@ -56,17 +56,17 @@ export function CircleMenu(props: {
   const [ring, setRing] = useState<Ring>()
 
   // It is placed before the browser paints, and has the keyboard while it is
-  // open.
+  // open, each circle of it anew, since what was pressed goes with its circle.
   useLayoutEffect(() => {
     if (!layer.current) return
     const middle = middleNear(layer.current, held.at)
     setRing({ choices, middle, origin: held.at })
     const before = document.activeElement
-    layer.current.focus({ preventScroll: true })
     return () => {
       if (before instanceof HTMLElement) before.focus({ preventScroll: true })
     }
   }, [held, choices])
+  useLayoutEffect(() => layer.current?.focus({ preventScroll: true }), [ring])
 
   function go(goal: () => Point, chosen?: Choice) {
     if (!circle.current || !ring) return
