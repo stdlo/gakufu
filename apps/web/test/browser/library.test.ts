@@ -313,3 +313,43 @@ test('every button of the phone’s one line is as large as a fingertip and has 
     }
   }
 })
+
+// A computer with a touch screen, whose window is lower than any list here.
+const LOW = { viewport: { width: 1024, height: 200 }, hasTouch: true }
+
+// Presses the key that turns a page down, and waits until the page has gone
+// down.
+async function pageDown(page: Page): Promise<void> {
+  assert.equal(await page.evaluate(() => document.body.scrollTop), 0)
+  await page.keyboard.press('PageDown')
+  await page.waitForFunction(() => document.body.scrollTop > 0)
+}
+
+test('on a computer with a touch screen the keys scroll the library and a list as each opens, with no line round the page', async () => {
+  const { page, errors } = await openLibrary(LOW)
+  await pageDown(page)
+  for (const forcedColors of ['none', 'active'] as const) {
+    await page.emulateMedia({ forcedColors })
+    assert.equal(
+      await page.evaluate(() => getComputedStyle(document.body).outlineStyle),
+      'none',
+      `forced colours ${forcedColors}`,
+    )
+  }
+  await putBook(page, 'Studies', 11)
+  await page.goto(`${address}#/list/book`)
+  await page.reload()
+  await page.getByRole('button', { name: 'Read', exact: true }).waitFor()
+  await pageDown(page)
+  assert.deepEqual(errors, [])
+})
+
+test('on a computer with a touch screen the keys scroll the library again once a panel that no button opened is closed', async () => {
+  const { page, errors } = await openLibrary(LOW)
+  // As a tab that is pasted on the page opens it.
+  await page.evaluate(() => document.getElementById('paste-tab')?.showPopover())
+  await page.getByRole('textbox', { name: 'Tab or chord sheet' }).waitFor()
+  await page.keyboard.press('Escape')
+  await pageDown(page)
+  assert.deepEqual(errors, [])
+})

@@ -234,6 +234,18 @@ for (const phone of [PHONE, NARROW_PHONE]) {
   })
 }
 
+test('on a computer with a touch screen the keys scroll the pages as they open', async () => {
+  const { page, errors } = await openBook({
+    viewport: { width: 1024, height: 600 },
+    hasTouch: true,
+  })
+  await page.reload()
+  await page.getByLabel('Name of the book').waitFor()
+  await page.keyboard.press('PageDown')
+  await page.waitForFunction(() => document.body.scrollTop > 0)
+  assert.deepEqual(errors, [])
+})
+
 test('“End” ends a piece before the next one, its end is moved with the keys, and “Join” takes it away', async () => {
   const { page, errors } = await openBook()
   const end = page.getByText('End of No. 2')

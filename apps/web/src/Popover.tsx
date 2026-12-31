@@ -273,6 +273,8 @@ export function Popover(props: {
     const focused = document.activeElement
     if (!(focused instanceof HTMLElement) || !box.contains(focused)) return
     focused.blur()
+    // Where the body can have the focus, its keys scroll it.
+    document.body.focus({ preventScroll: true })
     opened.get(box)?.before?.focus()
   }
 
