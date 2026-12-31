@@ -158,13 +158,12 @@ function Choosing() {
     const { address, code } = step
     return (
       <>
-        <p>
-          Your scores here will be on the other device too, and its scores here.
-          Go on only if that device is yours.
-        </p>
+        <p>This device and the other will have each other’s scores.</p>
+        <p>Go on only if the other is yours.</p>
         {address !== OWN_PLACE && (
           <p>
-            They go to <span className="typed">{new URL(address).host}</span>.
+            Your scores go to{' '}
+            <span className="typed">{new URL(address).host}</span>.
           </p>
         )}
         <button

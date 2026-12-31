@@ -32,10 +32,10 @@ function PagesAway() {
   }, [])
   if (!isSo) return null
   return (
-    <p>
-      Some pages aren’t on this device. Before you stop, choose “Keep on this
-      device” in their menu.
-    </p>
+    <>
+      <p>Some pages aren’t on this device.</p>
+      <p>Before you stop: “Keep on this device”, in their menu.</p>
+    </>
   )
 }
 
@@ -69,7 +69,7 @@ function WordsCheck(props: { kept: Kept }) {
         Check them
       </button>
       {refusal}
-      <p>Lost them? Stop syncing, then start again with a new invite code.</p>
+      <p>Lost them? Stop, then start with a new invite code.</p>
     </form>
   )
 }

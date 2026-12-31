@@ -844,7 +844,7 @@ test('the pages of a book, or of all in a list, are kept on a device ahead, and 
   await openPanel(phone)
   await inPanel(
     phone,
-    'Before you stop, choose “Keep on this device” in their menu.',
+    'Before you stop: “Keep on this device”, in their menu.',
   ).waitFor()
   await closePanel(phone)
   await chooseFor(phone, 'Finger book', 'Keep on this device')
@@ -3083,7 +3083,7 @@ test('where the camera is refused the code is typed instead, and one that was us
   await other
     .getByRole('alert')
     .getByText(
-      'That code is wrong, used, or too old. Get a new one on your synced device.',
+      'That code is no good now. Show a new one on your synced device.',
     )
     .waitFor()
   assert.equal(
@@ -3108,7 +3108,7 @@ test('a device with scores of its own says where they will be before a code is u
   const letters = await showCode(desk)
   const made = requestsOf(phone.context())
   await typeCode(phone, letters)
-  await inPanel(phone, 'Go on only if that device is yours.').waitFor()
+  await inPanel(phone, 'Go on only if the other is yours.').waitFor()
   await inPanel(phone, new URL(place.address).host).waitFor()
   const asked = () => made.filter(({ origin }) => origin === place.address)
   assert.deepEqual(
@@ -3121,7 +3121,7 @@ test('a device with scores of its own says where they will be before a code is u
 
   await closePanel(phone)
   await typeCode(phone, letters)
-  await inPanel(phone, 'Go on only if that device is yours.').waitFor()
+  await inPanel(phone, 'Go on only if the other is yours.').waitFor()
   await phone.getByRole('button', { name: 'Start syncing' }).click()
   await inPanel(phone, 'Synced.').waitFor()
   await until(async () => {
