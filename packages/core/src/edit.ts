@@ -323,6 +323,31 @@ function dropSlash(event: Draft<Event>): void {
   delete event.slashTied
 }
 
+// Gives chords other notes to be played as, such as another inversion. The notes
+// of a name keep the marks they had, but not the fingers, since the hand takes
+// another shape. A chord that is tied whole stays so.
+export function revoiceEvents(
+  score: Score,
+  refs: EventRef[],
+  voiced: (notes: Note[]) => Note[],
+): Score {
+  return repitchEvents(score, refs, (event) => {
+    const { notes } = event
+    const isTied = notes.every((note) => note.tieToNext)
+    event.notes = voiced(notes).map((note) => {
+      const was = notes.find(
+        ({ step, alter }) => step === note.step && alter === note.alter,
+      )
+      return {
+        ...(was && repitched(was, note, 'guitar')),
+        ...(isTied && { tieToNext: true }),
+        ...note,
+      }
+    })
+    sortLowToHigh(event.notes)
+  })
+}
+
 // Gives an event these notes in place of its own, lowest first. Its
 // length, its lyrics, and its marks stay.
 export function setNotes(score: Score, ref: EventRef, notes: Note[]): Score {

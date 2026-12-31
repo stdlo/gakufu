@@ -27,7 +27,7 @@ export type PianoShape = {
 }
 
 // Notes stacked upward, each the first of its name above the one before.
-function stack(names: PitchClass[], from: number): Pitch[] {
+export function stackFrom(names: PitchClass[], from: number): Pitch[] {
   const pitches: Pitch[] = []
   for (const name of names) {
     const below = pitches.at(-1)
@@ -61,7 +61,7 @@ function fitsOneHand(pitches: Pitch[]): boolean {
 // Either hand plays a shape that one can hold. Of any other the left hand
 // takes the lowest note, with its little finger, and more when the rest is
 // still too much for the right hand.
-function shared(
+export function sharedByHands(
   pitches: Pitch[],
 ): Pick<PianoShape, 'left' | 'right' | 'hands'> {
   const split = pitches.findIndex((_, index) =>
@@ -96,14 +96,14 @@ export function keyboardStart(pitches: Pitch[]): number {
     : keyAtOrBelow(5, lowest)
 }
 
-function fitsKeyboard(pitches: Pitch[]): boolean {
+export function fitsKeyboard(pitches: Pitch[]): boolean {
   const end = keyboardStart(pitches) + KEYS_SHOWN
   return pitches.every((pitch) => midiNumber(pitch) < end)
 }
 
 // The tones in root position with the lowest ones moved up an octave.
 function invert(tones: PitchClass[], inversion: number): Pitch[] {
-  const root = stack(tones, MIDDLE_C)
+  const root = stackFrom(tones, MIDDLE_C)
   return lowToHigh([
     ...root.slice(inversion),
     ...root.slice(0, inversion).map((pitch) => moveOctaves(pitch, 1)),
@@ -121,8 +121,8 @@ export function pianoShapes(chord: Chord): PianoShape[] {
     .map((_, inversion) => {
       const upper = invert(chord.tones, inversion)
       const names = hasOwnBass ? upper : [chord.bass, ...upper]
-      const pitches = stack(names, MIDDLE_C)
-      return { inversion, pitches, ...shared(pitches) }
+      const pitches = stackFrom(names, MIDDLE_C)
+      return { inversion, pitches, ...sharedByHands(pitches) }
     })
     .filter(({ pitches }) => fitsKeyboard(pitches))
     .toSorted((a, b) => Number(startsOn(b, bass)) - Number(startsOn(a, bass)))
