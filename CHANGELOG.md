@@ -376,6 +376,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Deleted scores no longer count toward the most scores the server takes from you, so deleting always makes room.
 - `?` and `F1` open Help in the library, on a list’s page, where a book is cut, over its pages, and in the tools too.
 - A list is read from its start each time: opening it and turning on open each piece at its top, and turning back opens the one before at its end.
 - A score, a song, or a book opened from the library is where you left it, until the tab is closed.

@@ -7,7 +7,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { after, before, describe, test } from 'node:test'
+import { after, before, describe, test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   checkInvite,
@@ -21,10 +21,14 @@ import {
 } from '@gakufu/place'
 import type { Asked, Reason } from '@gakufu/place/protocol'
 import { MovedOn, takeHandover } from '../../../packages/place/src/client.ts'
+import { createPlace } from '../src/place.ts'
+import { readSettings } from '../src/settings.ts'
 import {
   askSigned,
   madeInvites,
   someoneAt,
+  letIn,
+  madeUpTo,
   startOldOnNode,
   startOldOnWorker,
   startOnNode,
@@ -191,20 +195,28 @@ for (const [runtime, start, addressHeader] of [
         isDeleted: false,
         body: bytes(5),
       })
+      // Two devices' changes are joined from the version before them, and there
+      // is nothing in a deletion to join them from.
+      assert.equal(await hers.read('a', 2), undefined)
     })
 
     test('keeps what a score held before each of its last ten writes, and nothing older', async () => {
-      const hers = placeOf(place.address, await someone())
+      const identity = await someone()
+      const hers = placeOf(place.address, identity)
       await hers.write('a', bytes(1), undefined, false)
       for (let rev = 1; rev <= 11; rev += 1) {
-        await hers.write('a', bytes(rev + 1), rev, false)
+        await hers.write('a', new Uint8Array(rev + 1).fill(rev + 1), rev, false)
       }
       assert.deepEqual(await hers.read('a', 2), {
         rev: 2,
         isDeleted: false,
-        body: bytes(2),
+        body: bytes(2, 2),
       })
+      assert.equal((await hers.read('a', 11))?.body.length, 11)
       assert.equal(await hers.read('a', 1), undefined)
+      // Itself, of 12 bytes, and the ten before it, of 2 to 11.
+      const room = await roomAt(place.address, identity)
+      assert.equal(room?.scores.used, 77)
     })
 
     test('keeps nothing of what was written on a page before its last write, however often that was', async () => {
@@ -316,7 +328,7 @@ for (const [runtime, start, addressHeader] of [
       assert.equal(misspelt.headers.get('Access-Control-Allow-Origin'), '*')
     })
 
-    test('holds the word that a score was deleted to its size, and one key to twice its scores with the deleted ones counted', async () => {
+    test('holds the word that a score was deleted to its size', async () => {
       const hers = placeOf(place.address, await someone())
       await hers.write('a', bytes(1), undefined, false)
       await assert.rejects(
@@ -324,14 +336,22 @@ for (const [runtime, start, addressHeader] of [
         (error) => error instanceof PlaceError && error.status === 413,
       )
       await hers.write('a', new Uint8Array(128), 1, true)
-      for (const id of ['b', 'c', 'd', 'e', 'f', 'g', 'h']) {
-        await hers.write(id, bytes(1), undefined, false)
-        await hers.write(id, bytes(0), 1, true)
+    })
+
+    test('counts what is deleted in the bytes of a key, and toward no number of scores, however much was deleted', async () => {
+      const identity = await someone()
+      const hers = placeOf(place.address, identity)
+      for (let number = 1; number <= 20; number += 1) {
+        await hers.write(`${number}`, bytes(1), undefined, false)
+        await hers.write(`${number}`, new Uint8Array(30), 1, true)
       }
-      await assert.rejects(
-        hers.write('i', bytes(1), undefined, false),
-        (error) => error instanceof PlaceError && error.status === 507,
-      )
+      for (const id of ['a', 'b', 'c', 'd']) {
+        await hers.write(id, bytes(1), undefined, false)
+      }
+      const room = await roomAt(place.address, identity)
+      assert.equal(room?.scores.count, 4)
+      assert.equal(room?.scores.used, 20 * 30 + 4)
+      assert.equal((await hers.changes(0)).changes.length, 24)
     })
 
     test('refuses one score more than one key may have, a new one and a deleted one that is put back', async () => {
@@ -665,6 +685,79 @@ test('what a place held of passkeys is gone once it is brought up to date', asyn
     'store',
     'tries',
   ])
+})
+
+test('a place that kept deletions as versions, and counted no scores, has none of the first and the right number of the second once it is brought up to date', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'gakufu-place-'))
+  t.after(() => rm(folder, { recursive: true }))
+  const file = join(folder, 'place.sqlite')
+  const identity = await stranger()
+  const database = new DatabaseSync(file)
+  // A score that was changed, deleted, and put back, one that is deleted, and
+  // one that is as it was made. The word of a deletion is 30 bytes.
+  database.exec(`${await madeUpTo(7)}
+    PRAGMA user_version = 7;
+    ${letIn(identity.key)};
+    INSERT INTO library (owner, id, rev, seq, body, written, deleted) VALUES
+      ('${identity.key}', 'back', 4, 4, zeroblob(200), 0, 0),
+      ('${identity.key}', 'gone', 2, 6, zeroblob(30), 0, 1),
+      ('${identity.key}', 'new', 1, 7, zeroblob(150), 0, 0);
+    INSERT INTO library_versions (owner, id, rev, body, written) VALUES
+      ('${identity.key}', 'back', 1, zeroblob(100), 0),
+      ('${identity.key}', 'back', 2, zeroblob(110), 0),
+      ('${identity.key}', 'back', 3, zeroblob(30), 0);`)
+  database.close()
+
+  const place = await startOnNode({}, file)
+  t.after(() => place.stop())
+  const hers = placeOf(place.address, identity)
+  assert.equal(await hers.read('back', 3), undefined)
+  assert.equal((await hers.read('back', 2))?.body.length, 110)
+  assert.equal((await hers.read('gone'))?.isDeleted, true)
+  const room = await roomAt(place.address, identity)
+  assert.equal(room?.scores.count, 2)
+  assert.equal(room?.scores.used, 200 + 30 + 150 + 100 + 110)
+})
+
+// A database in memory with a place's tables and one person in it.
+async function inMemory(t: TestContext) {
+  const database = new DatabaseSync(':memory:')
+  t.after(() => database.close())
+  const identity = await stranger()
+  database.exec(`${await madeUpTo(8)} ${letIn(identity.key)};`)
+  return { database, hers: placeOf('https://place.example', identity) }
+}
+
+// Has `answer` answer what is asked of any address for the time of a test.
+function answering(
+  t: TestContext,
+  answer: (request: Request) => Promise<Response>,
+): void {
+  t.mock.method(globalThis, 'fetch', (url: string, init?: RequestInit) =>
+    answer(new Request(url, init)),
+  )
+}
+
+test('an edit writes as many rows once a score has all its earlier versions as before', async (t) => {
+  const { database, hers } = await inMemory(t)
+  const place = createPlace(
+    {
+      all: async (sql, ...values) => database.prepare(sql).all(...values),
+      run: async (sql, ...values) =>
+        Number(database.prepare(sql).run(...values).changes),
+    },
+    readSettings({}),
+  )
+  answering(t, (request) => place(request))
+  const written = () =>
+    Number(database.prepare('SELECT total_changes() AS rows').get()?.rows)
+  await hers.write('a', bytes(1), undefined, false)
+  for (let rev = 1; rev <= 12; rev += 1) {
+    const before = written()
+    await hers.write('a', bytes(1), rev, false)
+    // The score, what it held before, and the bytes of its owner for each.
+    assert.equal(written() - before, 4)
+  }
 })
 
 test('a backup put back on Node is a store with the same scores and a new id, and is written over no file that is there', async (t) => {

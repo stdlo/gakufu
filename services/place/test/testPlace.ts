@@ -2,7 +2,15 @@
 
 import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -80,7 +88,7 @@ export async function askSigned(
 export const newFolder = () => mkdtemp(join(tmpdir(), 'gakufu-place-'))
 
 // The statement that lets a person in, without a code.
-const letIn = (key: string) =>
+export const letIn = (key: string) =>
   `INSERT INTO owners (key, first_seen) VALUES ('${key}', unixepoch())
    ON CONFLICT DO NOTHING`
 
@@ -255,14 +263,24 @@ export async function startOnWorker(
   throw new Error(`The Worker did not start: ${said}`)
 }
 
+const MIGRATIONS = join(SERVICE, 'migrations')
 const FIRST = '0001_library.sql'
+
+// The statements that make the tables of a place as they were after so many
+// migrations.
+export async function madeUpTo(version: number): Promise<string> {
+  const files = (await readdir(MIGRATIONS)).toSorted().slice(0, version)
+  const statements = await Promise.all(
+    files.map((file) => readFile(join(MIGRATIONS, file), 'utf8')),
+  )
+  return statements.join('\n')
+}
 
 // The first migration, and what a place from before there were invite codes
 // then held of the person with that key: one score, and their secret
 // wrapped by a passkey.
 async function oldPlace(key: string): Promise<string> {
-  const first = await readFile(join(SERVICE, 'migrations', FIRST), 'utf8')
-  return `${first}
+  return `${await madeUpTo(1)}
     INSERT INTO owners (key, first_seen) VALUES ('${key}', 0);
     INSERT INTO library (owner, id, rev, seq, body, written)
       VALUES ('${key}', 'a', 1, 1, X'07', 0);

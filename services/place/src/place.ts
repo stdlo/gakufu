@@ -25,7 +25,7 @@ import { featuresIn } from './features.ts'
 import type { FileStore } from './fileStore.ts'
 import { ARE_ALL_THERE, filesIn, namedIn, statedHash } from './files.ts'
 import { handoversIn } from './handovers.ts'
-import { ENTRIES, peopleIn, scoreRoomOf } from './people.ts'
+import { peopleIn, scoreRoomOf } from './people.ts'
 import { senderOf } from './sender.ts'
 import type { Settings } from './settings.ts'
 
@@ -39,11 +39,9 @@ const KEPT_VERSIONS = 10
 const TRIES_A_MINUTE = 20
 const LONGEST_ID = 128
 // The most bytes of the sealed word that a score was deleted, which is
-// about 30. That word is kept for good, so it is held to its size.
+// about 30. That word is kept for good, so that a device that was away for
+// months still learns of it, and counts in the key's bytes alone.
 const MOST_DELETED_BYTES = 128
-// How many scores a key may have, the deleted ones counted, for each score
-// it may have that is not: a deleted score's entry is kept for good too.
-const ENTRIES_A_SCORE = 2
 
 // How many earlier revisions are kept of what has that id. Of what is written on
 // a page there are none: two devices' lines are joined with nothing but the
@@ -285,11 +283,11 @@ export function createPlace(
     return bytes(bytesOf(row.body), Number(row.rev), row.deleted ? 410 : 200)
   }
 
-  // Refuses one more score that is not deleted than a key may have.
+  // Refuses one more score than a key may have. What is deleted is not counted:
+  // deleting must make room.
   async function refuseOneMore(key: string): Promise<void> {
     const scores = await count(
-      `SELECT COUNT(*) AS count FROM library
-       WHERE owner = ? AND deleted = 0`,
+      'SELECT entries AS count FROM owners WHERE key = ?',
       key,
     )
     if (scores >= limits.scores) {
@@ -308,7 +306,8 @@ export function createPlace(
   }
 
   // Keeps what a score holds as revision `base`, with the files that names,
-  // before a write takes its place.
+  // before a write takes its place. A deletion is no version of it: there is
+  // nothing in one to join two devices' changes from.
   async function keepEarlier(
     key: string,
     id: string,
@@ -317,15 +316,33 @@ export function createPlace(
     await database.run(
       `INSERT OR IGNORE INTO library_version_files
        SELECT owner, id, rev, files FROM library
-       WHERE owner = ? AND id = ? AND rev = ? AND files IS NOT NULL`,
+       WHERE owner = ? AND id = ? AND rev = ? AND deleted = 0
+         AND files IS NOT NULL`,
       key,
       id,
       base,
     )
+    // The oldest makes way for it in its own row, which writes a quarter fewer
+    // rows than a new one and a deletion: a day has only so many.
+    const replaced = await database.run(
+      `UPDATE OR IGNORE library_versions
+       SET rev = library.rev, body = library.body, written = library.written
+       FROM library
+       WHERE library_versions.owner = ? AND library_versions.id = ?
+         AND library_versions.rev = ?
+         AND library.owner = library_versions.owner
+         AND library.id = library_versions.id
+         AND library.rev = ? AND library.deleted = 0`,
+      key,
+      id,
+      base - KEPT_VERSIONS,
+      base,
+    )
+    if (replaced > 0) return
     await database.run(
       `INSERT OR IGNORE INTO library_versions
        SELECT owner, id, rev, body, written FROM library
-       WHERE owner = ? AND id = ? AND rev = ?`,
+       WHERE owner = ? AND id = ? AND rev = ? AND deleted = 0`,
       key,
       id,
       base,
@@ -367,13 +384,6 @@ export function createPlace(
     let changed: number
     if (isNew) {
       await refuseOneMore(key)
-      const entries = await count(
-        'SELECT COUNT(*) AS count FROM library WHERE owner = ?',
-        key,
-      )
-      if (entries >= limits.scores * ENTRIES_A_SCORE) {
-        throw new Refusal(507, 'This key has no room for another entry here')
-      }
       changed = await database.run(
         `INSERT INTO library (owner, id, rev, seq, body, written, files)
          SELECT ?, ?, 1, ${nextSeq}, ?, ?, NULLIF(?, '[]')
@@ -443,8 +453,7 @@ export function createPlace(
   // What a key uses of the place, and the most it may.
   async function room(key: string): Promise<Response> {
     const [row] = await database.all(
-      `SELECT score_bytes, file_bytes, room, is_admin, ${ENTRIES} AS entries
-       FROM owners WHERE key = ?`,
+      'SELECT score_bytes, file_bytes, room, is_admin, entries FROM owners WHERE key = ?',
       key,
     )
     if (!row) throw notKnown()

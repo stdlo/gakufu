@@ -29,7 +29,7 @@ const IS_SCORE = BESIDE_KINDS.map((kind) => `id NOT GLOB '${kind}.*'`).join(
 )
 
 // What an account uses for its scores and what syncs beside them, by its row of
-// `owners` with the `entries` it has.
+// `owners`.
 export function scoreRoomOf(owner: Row, limits: Limits): ScoreRoom {
   return {
     used: Number(owner.score_bytes),
@@ -38,10 +38,6 @@ export function scoreRoomOf(owner: Row, limits: Limits): ScoreRoom {
     most: limits.scores,
   }
 }
-
-// How many rows of `library` that are not deleted an owner has.
-export const ENTRIES = `(
-  SELECT COUNT(*) FROM library WHERE owner = owners.key AND deleted = 0)`
 
 function sealedName(name: unknown): { name?: string } {
   return name === null ? {} : { name: toBase64Url(bytesOf(name)) }
@@ -122,8 +118,7 @@ export function peopleIn(
   async function list(): Promise<Response> {
     const owners = await database.all(
       `SELECT key, first_seen, seen, blocked, is_admin, room, name,
-              score_bytes, score_bytes + file_bytes AS used,
-              ${ENTRIES} AS entries,
+              score_bytes, score_bytes + file_bytes AS used, entries,
               (SELECT COUNT(*) FROM library
                WHERE owner = owners.key AND deleted = 0
                  AND ${IS_SCORE}) AS scores

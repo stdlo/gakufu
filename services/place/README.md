@@ -16,7 +16,7 @@ What has run: the Worker on Cloudflare, but for its files and its admin, and all
 | `POST /v1/invite` | no | Whether the invite code in the body would let someone in, without using it. `403` where it would not. |
 | `PUT /v1/library` | yes | Makes the key known, by the invite code in the body, which then lets nobody else in. A key that is known needs no code. `403` where it is not let in. |
 | `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted, 500 at most; the number of the key's last change; the id of the store; whether the server knows the key; and for a key it knows, which of the features being tried are on, of those that were set. |
-| `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes, but for what is written on a page, of which nothing earlier is kept. |
+| `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes, but for a deletion, and for what is written on a page, of which nothing earlier is kept. |
 | `PUT /v1/handover/<name>` | yes | Leaves the key's sealed secret, of 128 bytes at most, for a new device to take under that name within five minutes, in the place of what the key left before. |
 | `POST /v1/handover/<name>` | no | Gives out what was left under that name, once. `404` for none: it never was, was taken, or its time is up. |
 | `GET /v1/handover/<name>` | yes | Whether a device has taken what the key left under that name, until a minute after its time is up. |
@@ -51,7 +51,7 @@ The server checks them against the request as it arrived and against its own add
 
 The protocol's version is `protocol` in the description and in every refusal, and the app uses no server that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`, `noFiles`, `roomFull`, `serverFull`, `manyFiles`, `noFile`, `wrongInvite`, `usedInvite`, `tooManyTries`, `noHandover`); and `rev`, the revision a score is at when a write named another.
 
-A key that is not known is refused every write. One key may have twice as many entries as `PLACE_MOST_SCORES` when the deleted ones are counted: a deleted score's entry is kept for good.
+A key that is not known is refused every write. A deleted score's entry is kept for good, so that a device that was away for months still learns of it. It counts toward no number of scores, and in the key's bytes with the 30 it holds: a key that did nothing but make and delete scores would fill its 20 MB with some 700,000 of them.
 
 ## Files
 
