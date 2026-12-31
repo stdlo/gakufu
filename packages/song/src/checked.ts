@@ -24,8 +24,8 @@ import { startsOfCharacters } from './columns.ts'
 import { writtenLine, writtenRemark } from './read/explicit.ts'
 import { chordsLine, LONGEST_LINE, typedLine, wordsLine } from './read/line.ts'
 import {
-  SONG_VERSION,
   SongError,
+  versionFor,
   type ChordShape,
   type ChordsLine,
   type Line,
@@ -377,7 +377,7 @@ export function checkedSong(value: unknown, id: string): Song {
   }
   return {
     id,
-    schemaVersion: SONG_VERSION,
+    schemaVersion: versionFor({ duration }),
     title: nameOf(value.title, LONGEST.title, 'the title'),
     ...(artist && { artist }),
     ...(key && { key }),
