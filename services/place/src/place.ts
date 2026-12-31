@@ -8,6 +8,7 @@
 // revision it replaces, so of two devices writing at once one is refused.
 
 import {
+  besideKindOf,
   conditionOf,
   inviteHash,
   MOST_CHANGES,
@@ -42,6 +43,13 @@ const MOST_DELETED_BYTES = 128
 // How many scores a key may have, the deleted ones counted, for each score
 // it may have that is not: a deleted score's entry is kept for good too.
 const ENTRIES_A_SCORE = 2
+
+// How many earlier revisions are kept of what has that id. Of what is written on
+// a page there are none: two devices' lines are joined with nothing but the
+// lines, and a page is written on many times.
+function keptOf(id: string): number {
+  return besideKindOf(id) === 'marks' ? 0 : KEPT_VERSIONS
+}
 
 function notKnown(): Refusal {
   return new Refusal(403, 'This place does not know this key', {
@@ -292,6 +300,31 @@ export function createPlace(
     return deleted > 0
   }
 
+  // Keeps what a score holds as revision `base`, with the files that names,
+  // before a write takes its place.
+  async function keepEarlier(
+    key: string,
+    id: string,
+    base: number,
+  ): Promise<void> {
+    await database.run(
+      `INSERT OR IGNORE INTO library_version_files
+       SELECT owner, id, rev, files FROM library
+       WHERE owner = ? AND id = ? AND rev = ? AND files IS NOT NULL`,
+      key,
+      id,
+      base,
+    )
+    await database.run(
+      `INSERT OR IGNORE INTO library_versions
+       SELECT owner, id, rev, body, written FROM library
+       WHERE owner = ? AND id = ? AND rev = ?`,
+      key,
+      id,
+      base,
+    )
+  }
+
   async function write(
     key: string,
     id: string,
@@ -310,6 +343,7 @@ export function createPlace(
     // Of a deleted score nothing is left that names a file.
     const named = isDelete ? [] : namedIn(url)
     const list = JSON.stringify(named ?? [])
+    const kept = isDelete ? 0 : keptOf(id)
     const areAllThere = [key, list, list]
     if (!isDelete) {
       const used = await count(
@@ -349,22 +383,7 @@ export function createPlace(
       // A deleted score that is put back is one more as well.
       if (!isDelete && (await isDeleted(key, id))) await refuseOneMore(key)
       await files.mark(key, id)
-      await database.run(
-        `INSERT OR IGNORE INTO library_version_files
-         SELECT owner, id, rev, files FROM library
-         WHERE owner = ? AND id = ? AND rev = ? AND files IS NOT NULL`,
-        key,
-        id,
-        base,
-      )
-      await database.run(
-        `INSERT OR IGNORE INTO library_versions
-         SELECT owner, id, rev, body, written FROM library
-         WHERE owner = ? AND id = ? AND rev = ?`,
-        key,
-        id,
-        base,
-      )
+      if (kept > 0) await keepEarlier(key, id, base)
       // This one statement decides between two devices: it changes the row
       // only while the row is at the revision the writer names. A writer
       // that doesn't say which files the score names is from before there
@@ -402,19 +421,14 @@ export function createPlace(
     }
     // Nothing is kept of a deleted score but the word that it was, so that
     // deleting makes room.
-    await database.run(
-      'DELETE FROM library_versions WHERE owner = ? AND id = ? AND rev <= ?',
-      key,
-      id,
-      isDelete ? base : base - KEPT_VERSIONS,
-    )
-    await database.run(
-      `DELETE FROM library_version_files
-       WHERE owner = ? AND id = ? AND rev <= ?`,
-      key,
-      id,
-      isDelete ? base : base - KEPT_VERSIONS,
-    )
+    for (const table of ['library_versions', 'library_version_files']) {
+      await database.run(
+        `DELETE FROM ${table} WHERE owner = ? AND id = ? AND rev <= ?`,
+        key,
+        id,
+        base - kept,
+      )
+    }
     await files.sweep()
     return bytes(new Uint8Array(), base + 1)
   }

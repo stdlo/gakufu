@@ -16,7 +16,7 @@ What has run: the Worker on Cloudflare, but for its files and its admin, and all
 | `POST /v1/invite` | no | Whether the invite code in the body would let someone in, without using it. `403` where it would not. |
 | `PUT /v1/library` | yes | Makes the key known, by the invite code in the body, which then lets nobody else in. A key that is known needs no code. `403` where it is not let in. |
 | `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted, 500 at most; the number of the key's last change; the id of the store; and whether the server knows the key. |
-| `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes. |
+| `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes, but for what is written on a page, of which nothing earlier is kept. |
 | `PUT /v1/handover/<name>` | yes | Leaves the key's sealed secret, of 128 bytes at most, for a new device to take under that name within five minutes, in the place of what the key left before. |
 | `POST /v1/handover/<name>` | no | Gives out what was left under that name, once. `404` for none: it never was, was taken, or its time is up. |
 | `GET /v1/handover/<name>` | yes | Whether a device has taken what the key left under that name. |

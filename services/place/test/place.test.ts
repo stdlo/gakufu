@@ -205,6 +205,18 @@ for (const [runtime, start, addressHeader] of [
       assert.equal(await hers.read('a', 1), undefined)
     })
 
+    test('keeps nothing of what was written on a page before its last write, however often that was', async () => {
+      const identity = await someone()
+      const hers = placeOf(place.address, identity)
+      await hers.write('marks.b.1', new Uint8Array(100), undefined, false)
+      for (let rev = 1; rev <= 20; rev += 1) {
+        await hers.write('marks.b.1', new Uint8Array(100), rev, false)
+      }
+      assert.equal(await hers.read('marks.b.1', 20), undefined)
+      const room = await roomAt(place.address, identity)
+      assert.equal(room?.scores.used, 100)
+    })
+
     test('refuses a request signed for another path, another place, another condition, or another body, and stores nothing', async () => {
       const identity = await someone()
       const body = bytes(1)
