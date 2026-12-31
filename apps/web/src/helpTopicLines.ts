@@ -29,7 +29,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'On the new one: Options, “Turn on syncing”, “Scan a code”. With no camera, type the code there.',
     'A code adds one device, within five minutes. Show it to nobody: whoever uses it has your scores.',
     'Or choose “Type the words” on the new one. “Show the words”, on a synced one, has them again.',
-    'If a device was added that isn’t yours: stop syncing, start with a new invite code, and tell who runs the server.',
+    'If someone else used a code: stop syncing on all devices, tell who runs the server, and start with a new invite code.',
     'A score is sealed here before it is sent, so the server can’t read it.',
     'A ✓ marks a score that is synced. A sample is synced once you change it.',
     'A score changed on two devices while apart is kept as two. Delete the one you don’t want.',

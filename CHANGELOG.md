@@ -378,6 +378,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - While you write, a score is synced once a minute and when you leave it, and where a server did all it can in a day the app says when it goes on.
 - A song or a score that a newer Gakufu wrote, or that can’t be opened, is fetched once and not each minute.
+- “The code was used.” says what to do if somebody else used it, and a code for a server other than the usual one asks before it is used.
 - Another device’s version of a score is kept though you deleted the copy that was made of it before: it comes back out of the trash.
 - Deleted scores no longer count toward the most scores the server takes from you, so deleting always makes room.
 - A piece that was deleted and put back is synced again when two devices changed it, and is no longer stuck at “a wrong answer”.

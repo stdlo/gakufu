@@ -29,7 +29,8 @@ const OWN_PLACE = 'https://place.gakufu.workers.dev'
 type Step =
   | { at: 'code' }
   | { at: 'scan' }
-  // A code of another device was read, and this one has scores of its own.
+  // A code of another device was read, and this one has scores of its own, or
+  // the server is not the usual one.
   | { at: 'asking'; address: string; code: string }
   | { at: 'words' }
   | {
@@ -152,8 +153,9 @@ function Choosing() {
     await joinPlace(address, await secretLeft(address, code))
   }
 
-  // The picture of somebody else's code would send them all that is here, so
-  // that is said before anything is taken or sent.
+  // The picture of somebody else's code would send them all that is here, or
+  // all that will be, to a server of theirs as well, so that is said before
+  // anything is taken or sent.
   if (step.at === 'asking') {
     const { address, code } = step
     return (
@@ -189,7 +191,7 @@ function Choosing() {
             void run(async () => {
               const asked = handoverOf(code)
               const at = await placeAt(address)
-              if (await hasOwnScores()) {
+              if (at !== OWN_PLACE || (await hasOwnScores())) {
                 setStep({ at: 'asking', address: at, code: asked })
               } else await joinBy(asked, at)
             })

@@ -3175,11 +3175,18 @@ test('a new device is added by scanning the code a synced one shows, and then ha
     (shown) => window.camera.sees(shown),
     `data:image/png;base64,${picture.toString('base64')}`,
   )
+  await goOnWithCode(phone)
   await inPanel(phone, 'Synced.').waitFor()
   assert.deepEqual(await cameraOf(phone), { asked: 1, isOn: false })
+  await inPanel(desk, 'By your new device? Then you’re done.').waitFor()
+  // Nobody can tell from here whose device it was.
   await inPanel(
     desk,
-    'The code was used. Nothing on the new device? Show another.',
+    'Someone else? They can see, change, and delete all your scores.',
+  ).waitFor()
+  await inPanel(
+    desk,
+    'Press “Stop syncing” on all your devices, now.',
   ).waitFor()
 
   await phone.getByRole('button', { name: 'Show the words' }).click()
@@ -3212,7 +3219,7 @@ test('the camera is let go when the panel is closed while it looks', async () =>
   await until(async () => !(await cameraOf(page)).isOn)
 })
 
-test('where the camera is refused the code is typed instead, and one that was used adds no other device', async () => {
+test('where the camera is refused the code is typed instead, one for a server that isn’t the usual one asks first on a device with nothing of its own too, and one that was used adds no other device', async () => {
   const [desk, phone, other] = [await device(), await device(), await device()]
   await startKeeping(desk)
   const letters = await showCode(desk)
@@ -3232,20 +3239,34 @@ test('where the camera is refused the code is typed instead, and one that was us
     await page
       .getByLabel('Or type the code')
       .fill(letters.toLowerCase().replaceAll('-', ' '))
+    const made = requestsOf(page.context())
     await page.getByRole('button', { name: 'Start syncing' }).click()
+    await inPanel(page, 'Go on only if the other is yours.').waitFor()
+    assert.deepEqual(
+      made
+        .filter(({ origin }) => origin === place.address)
+        .map(({ path }) => path),
+      ['/v1/place'],
+    )
+    await goOnWithCode(page)
     if (page === phone) await inPanel(page, 'Synced.').waitFor()
   }
   await other
     .getByRole('alert')
-    .getByText(
-      'That code is no good now. Show a new one on your synced device.',
-    )
+    .getByText('That code is no good now. See what your synced device says.')
     .waitFor()
   assert.equal(
     await other.evaluate(() => localStorage.getItem('gakufu.place')),
     null,
   )
 })
+
+// Goes on with a code that was read, at a server that is not the usual one.
+async function goOnWithCode(page: Page): Promise<void> {
+  await inPanel(page, 'Go on only if the other is yours.').waitFor()
+  await inPanel(page, new URL(place.address).host).waitFor()
+  await page.getByRole('button', { name: 'Start syncing' }).click()
+}
 
 // Types the letters of a code on a device whose camera there is none of.
 async function typeCode(page: Page, letters: string): Promise<void> {
@@ -3276,8 +3297,7 @@ test('a device with scores of its own says where they will be before a code is u
 
   await closePanel(phone)
   await typeCode(phone, letters)
-  await inPanel(phone, 'Go on only if the other is yours.').waitFor()
-  await phone.getByRole('button', { name: 'Start syncing' }).click()
+  await goOnWithCode(phone)
   await inPanel(phone, 'Synced.').waitFor()
   await until(async () => {
     const { changes } = await placeOf(
@@ -3306,6 +3326,7 @@ test('a code is good for nothing once it is no longer shown, and says which serv
     if (leave === 'Back') await closePanel(desk)
     const other = await device()
     await typeCode(other, letters)
+    await goOnWithCode(other)
     await other
       .getByRole('alert')
       .getByText('That code is no good now.')
