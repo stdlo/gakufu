@@ -255,12 +255,9 @@
   }
 }
 
-/* In the corner of the page, over the bars at the foot, and clear of a panel
-   that stands there. Last in order it lies over the page wherever the panel has
-   that, and under a notice. */
+/* In the corner of the music, over the bars at the foot and under a notice. */
 .circle-button {
   position: absolute;
-  order: 3;
   bottom: var(--space-12);
   display: grid;
   place-items: center;
@@ -285,20 +282,6 @@
   > .icon {
     width: 26px;
     height: 26px;
-  }
-}
-
-@media screen {
-  .work:has(> .hands[data-side='bottom']) > .circle-button {
-    bottom: calc(var(--hands-most) + var(--space-12));
-  }
-
-  .work:has(> .hands[data-side='right']) > .circle-button[data-thumb='right'] {
-    right: calc(var(--side) + 2 * var(--space-24));
-  }
-
-  .work:has(> .hands[data-side='left']) > .circle-button[data-thumb='left'] {
-    left: calc(var(--side) + 2 * var(--space-24));
   }
 }
 
