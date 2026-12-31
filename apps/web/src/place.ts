@@ -65,6 +65,14 @@ export function usePlace(): State {
   return useSyncExternalStore(subscribe, () => state)
 }
 
+export function addressNow(): string | undefined {
+  return state.address
+}
+
+// Tells of a place that is chosen or left, of how syncing stands, and of each
+// score that is let go.
+export const onPlaceChange = subscribe
+
 export function hasPlace(): boolean {
   return state.address !== undefined
 }
@@ -178,6 +186,10 @@ async function heldForEditor(name: string): Promise<() => void> {
 // the next is opened while the last is still being stored.
 let heldOpen = 0
 
+export function isAnyHeld(): boolean {
+  return heldOpen > 0
+}
+
 // A score that is held open. `letGo` ends that. `renew` lets it go and holds
 // it again, after a sync that waits to replace it has.
 export type Held = { letGo: () => void; renew: () => Promise<void> }
@@ -197,6 +209,7 @@ export async function holdOpen(id: string): Promise<Held> {
     letGo() {
       heldOpen -= 1
       letLockGo()
+      for (const listener of listeners) listener()
       syncSoon()
     },
     async renew() {

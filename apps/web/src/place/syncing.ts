@@ -45,6 +45,7 @@ import {
 import { loadPiece } from '../book/books.ts'
 import { loadSong } from '../song/songs.ts'
 import type { Beside } from '../besides.ts'
+import { noteFeatures } from '../features.ts'
 import { askAside } from '../stepAside.ts'
 import {
   changeKept,
@@ -310,14 +311,23 @@ function libraryWhile(
   return withBesides(scores, goOn, stopped)
 }
 
-// A place that is asked only where the sync may still go on.
-function placeWhile(place: Place, goOn: () => Promise<void>): Place {
+// The place at `address`, asked only where the sync may still go on. What it
+// says of the features being tried comes with what changed.
+function placeWhile(
+  address: string,
+  place: Place,
+  goOn: () => Promise<void>,
+): Place {
   async function asked<T>(ask: () => Promise<T>): Promise<T> {
     await goOn()
     return ask()
   }
   return {
-    changes: (since) => asked(() => place.changes(since)),
+    async changes(since) {
+      const listed = await asked(() => place.changes(since))
+      noteFeatures(address, listed.features)
+      return listed
+    },
     read: (...read) => asked(() => place.read(...read)),
     write: (...written) => asked(() => place.write(...written)),
   }
@@ -363,9 +373,9 @@ async function syncOnce(
     const found = goesOn && last ? last.found : nothingFound()
     last = undefined
     const goOn = goingOn(kept, found, stop)
-    const place = placeWhile(placeOf(kept.address, kept, stopped), goOn)
-    const library = libraryWhile(goOn, stopped)
     const { address, sealing } = kept
+    const place = placeWhile(address, placeOf(address, kept, stopped), goOn)
+    const library = libraryWhile(goOn, stopped)
     const note: NoteReached = async (reached) => {
       await goOn()
       await changeKept(address, reached)
