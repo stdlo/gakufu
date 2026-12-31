@@ -1,6 +1,13 @@
 import { ScoreView, type Box, type Look } from '@gakufu/render'
 import { scaleOf } from '@gakufu/render/scale'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import { EVENT_PLACE } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
 import { isReading, setReading, toNormal } from './modes.ts'
@@ -25,6 +32,7 @@ import { getEditor, isBrought, update, useEditor } from './store.ts'
 import { useSwipe } from './swiping.ts'
 import { TextEntry } from './TextEntry.tsx'
 import type { Issue } from './issues.ts'
+import type { Covered } from './windowBox.ts'
 import { turnedBack, turnedOn } from './turning.ts'
 import { useScorePointer } from './useScorePointer.ts'
 import { openText, shownScore } from './verseText.ts'
@@ -48,14 +56,24 @@ const PAST_STAFF = 8
 // surface no second time.
 const NOT_REPEATING: PassageLine[] = []
 
+// How much of the page is under a window or a bar, at its top and at its foot,
+// for which it has a scroll padding. Where there is none that is `auto`.
+function coveredOf(scroller: HTMLElement): { over: number; under: number } {
+  const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(scroller)
+  return {
+    over: Number.parseFloat(scrollPaddingTop) || 0,
+    under: Number.parseFloat(scrollPaddingBottom) || 0,
+  }
+}
+
 export function ScoreSurface(props: {
   // A press on the mark of an issue.
   onIssue: (issue: Issue) => void
   // Whether the place the page is left at is kept, and opened at again, as
   // for a score read in a list.
   keepsPlace: boolean
-  // Whether the foot of the page is under a panel that lies over it.
-  isFootCovered: boolean
+  // How much of the page's height is under a window that floats over it.
+  covered: Covered | undefined
   // A tap on a side of the page while reading: a turn on, or back.
   onTurn: (direction: 1 | -1) => void
   // A finger drawn sideways across the page while reading: on to the next
@@ -79,6 +97,7 @@ export function ScoreSurface(props: {
     onIssue.current = props.onIssue
   })
   const pressIssue = (issue: Issue) => onIssue.current(issue)
+  const { top: coveredTop = 0, bottom: coveredFoot = 0 } = props.covered ?? {}
   const isPlaying = usePlaying()
   const isTaking = useTakeUnderWay()
   const sheet = useRef<HTMLDivElement>(null)
@@ -202,20 +221,21 @@ export function ScoreSurface(props: {
     }
   }, [score, width, look, selection, cursor, mode, issue, reading])
 
-  // What is worked on comes out from under a panel that opens over it, and that
-  // is higher once a finger can put notes on it. What the reader has scrolled
+  // What is worked on comes out from under a window that opens over it, or that
+  // is put or grows there. What the reader has scrolled
   // away from stays where it is, and so does all of it while the score plays:
   // what sounds is kept in sight then.
   useEffect(() => {
     const scroller = sheet.current
     const mark = overlay.current?.querySelector('.measure, .selected, .cursor')
-    if (!props.isFootCovered || follower.current || !scroller || !mark) return
+    if (coveredTop === 0 && coveredFoot === 0) return
+    if (follower.current || !scroller || !mark) return
     const { top, bottom } = mark.getBoundingClientRect()
     const screen = scroller.getBoundingClientRect()
     if (bottom > screen.top && top < screen.bottom) {
       mark.scrollIntoView({ block: 'nearest' })
     }
-  }, [props.isFootCovered, isViewing, pointer])
+  }, [coveredTop, coveredFoot, isViewing, pointer])
 
   useEffect(
     () => (sheet.current ? enlargeWithFingers(sheet.current) : undefined),
@@ -231,35 +251,33 @@ export function ScoreSurface(props: {
     return above + scroller.scrollTop - scroller.clientTop
   }
 
-  // Brings a line of the score to the top of the screen, drawn before it is
-  // there.
+  // Brings a line of the score to the top of the screen, or of what a window
+  // leaves of it, drawn before it is there.
   function showFrom(lineTop: number): void {
     const scroller = sheet.current
     const root = systems.current
     if (!scroller || !root) return
     view.current?.drawBetween(lineTop, lineTop + scroller.clientHeight)
-    scroller.scrollTop = viewTop(scroller, root) + lineTop * scaleOf(root)
+    const { over } = coveredOf(scroller)
+    const top = viewTop(scroller, root) + lineTop * scaleOf(root)
+    scroller.scrollTop = top - over
   }
 
   // What of the score is on the screen, down its own lines: all but what is
-  // under a panel or a bar over the page's foot, for which `hands.css` and
-  // `bars.css` give the page a padding, as a share of its height or in pixels.
+  // under a window or a bar over the page, for which the page has a scroll
+  // padding.
   function screen(): { top: number; bottom: number } {
     const scroller = sheet.current
     const root = systems.current
     if (!scroller || !root) return { top: 0, bottom: 0 }
     const { scrollTop, clientHeight } = scroller
-    const { scrollPaddingBottom } = getComputedStyle(scroller)
-    const padding =
-      scrollPaddingBottom === 'auto'
-        ? 0
-        : Number.parseFloat(scrollPaddingBottom)
-    const covered = scrollPaddingBottom.endsWith('%')
-      ? (clientHeight * padding) / 100
-      : padding
+    const { over, under } = coveredOf(scroller)
     const scale = scaleOf(root)
-    const top = (scrollTop - viewTop(scroller, root)) / scale
-    return { top, bottom: top + (clientHeight - covered) / scale }
+    const top = scrollTop - viewTop(scroller, root)
+    return {
+      top: (top + over) / scale,
+      bottom: (top + clientHeight - under) / scale,
+    }
   }
 
   // The bars a mouse has are over the page and a finger's under it. The music
@@ -418,7 +436,7 @@ export function ScoreSurface(props: {
   }, [isFollowing])
   useEffect(() => {
     follower.current?.lookAgain()
-  }, [width, height, look, props.isFootCovered])
+  }, [width, height, look, coveredTop, coveredFoot])
   useEffect(() => {
     const mark = playheadMark.current
     if (!isFollowing || !mark) return
@@ -445,6 +463,10 @@ export function ScoreSurface(props: {
     }
   }, [isFollowing, isDrawingEnd])
 
+  const covering: CSSProperties & Record<`--covered-${string}`, string> = {
+    '--covered-top': `${coveredTop}px`,
+    '--covered-foot': `${coveredFoot}px`,
+  }
   const head = selection?.head
   const verse = mode.name === 'lyrics' ? mode.verse : 1
 
@@ -452,6 +474,7 @@ export function ScoreSurface(props: {
     <div
       className={isFull ? 'sheet full' : 'sheet'}
       ref={sheet}
+      style={covering}
       onScroll={noteTop}
       onClick={reading ? tapToRead : tapToHide}
       {...(reading && swipeHandlers)}

@@ -34,12 +34,13 @@ export function HandOnKeys(props: {
   shape: PianoShape | undefined
   // Whether they are played one after another.
   isPassage: boolean
-  octaves: number
   // The other ways to play them, once they are asked for.
   ways: (() => ReactNode) | undefined
+  showsWays: boolean
+  onWays: () => void
   onHear: (notes: Note[]) => void
 }) {
-  const { looking, part, staff, isOwn, notes, shape, octaves } = props
+  const { looking, part, staff, isOwn, notes, shape } = props
   const showsNames = useSettings().panelNames === 'shown'
   const side = handOf(partAt(looking.score, part), staff)
   const shapesIn = useCallback(
@@ -63,14 +64,15 @@ export function HandOnKeys(props: {
       title={isOwn ? ofHand : 'Piano'}
       name={props.name}
       ways={props.ways}
-      hasNames
+      waysName="Inversions"
+      showsWays={props.showsWays}
+      onWays={props.onWays}
       onHear={canHear ? () => props.onHear(notes) : undefined}
     >
       <HandKeys
         now={notes}
         hand={ofChord ?? hand?.keys ?? alone}
         next={goesOn ? next.keys : []}
-        octaves={octaves}
         hasNames={showsNames}
       />
     </HandSection>

@@ -452,7 +452,7 @@ test('a chord symbol over a melody’s note or a rest has its chord on the keys,
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('p')
   const hand = page.getByRole('region', { name: 'Right hand' })
-  const hear = hand.getByRole('button', { name: 'Hear' })
+  const hear = hand.getByRole('button', { name: 'Play this' })
   for (const keys of [
     'C4 finger 1, E4 finger 2, G4 finger 3, B4 finger 5',
     'A4 finger 1, C5 finger 2, E5 finger 3, G5 finger 5',
@@ -503,7 +503,7 @@ test('a recorder’s other ways for a chord leave out the note that is drawn alr
   await page.keyboard.press('j')
   const recorder = page.getByRole('region', { name: 'Recorder' })
   await recorder.locator('[aria-current]').getByText('G5').waitFor()
-  await recorder.getByRole('button', { name: 'Other ways' }).click()
+  await recorder.getByRole('button', { name: 'Other fingerings' }).click()
   assert.deepEqual(
     await recorder.locator('.other-ways strong').allTextContents(),
     ['C5', 'E5'],
@@ -608,11 +608,11 @@ test('the names of the notes, how they sound, and the other ways to play them ar
   const hand = page.getByRole('region', { name: 'Left hand' })
   await hand.getByText('C', { exact: true }).first().waitFor()
   assert.equal(await hand.getByText('E', { exact: true }).count(), 0)
-  await hand.getByRole('button', { name: 'Names' }).click()
+  await page.getByRole('button', { name: 'Names' }).click()
   await hand.getByText('E', { exact: true }).first().waitFor()
 
-  await hand.getByRole('button', { name: 'Hear' }).click()
-  await hand.getByRole('button', { name: 'Other ways' }).click()
+  await hand.getByRole('button', { name: 'Play this' }).click()
+  await hand.getByRole('button', { name: 'Inversions' }).click()
   // The way that is on the keys is not drawn again.
   assert.equal(
     await hand.getByRole('button', { name: /Root position/ }).count(),
@@ -628,59 +628,6 @@ test('the names of the notes, how they sound, and the other ways to play them ar
   assert.deepEqual(errors, [])
 })
 
-test('the fingering panel takes no room from the score until it is asked to, and stands where each kind of screen was last given it', async () => {
-  const { page, errors } = await openApp()
-  await page.setViewportSize({ width: 1180, height: 820 })
-  await openSample(page, 'Ode to Joy')
-  const panel = page.getByRole('complementary', { name: 'Fingering' })
-  const press = (name: string) => panel.getByRole('button', { name }).click()
-  const widths = () =>
-    page.evaluate(() =>
-      ['.sheet', '.side'].map(
-        (part) => document.querySelector(part)?.clientWidth,
-      ),
-    )
-  const sideIs = (side: string) =>
-    page.locator(`.side[data-side="${side}"]`).waitFor()
-  await page.keyboard.press('p')
-  await sideIs('bottom')
-  assert.deepEqual(await widths(), [1180, 1180])
-  const keysAtTheBottom = await page.locator('.hand-keys .white').count()
-
-  await press('On the right')
-  await sideIs('right')
-  assert.equal((await widths())[0], 1180)
-  assert.ok((await page.locator('.hand-keys .white').count()) < keysAtTheBottom)
-  await press('Beside the music')
-  await page.waitForFunction(
-    () => (document.querySelector('.sheet')?.clientWidth ?? 1180) <= 820,
-  )
-
-  // Turned upright it is where an upright screen has it.
-  await page.setViewportSize({ width: 820, height: 1180 })
-  await sideIs('bottom')
-  assert.equal((await widths())[0], 820)
-  await press('On the left')
-  await sideIs('left')
-  await page.setViewportSize({ width: 1180, height: 820 })
-  await sideIs('right')
-  await page.reload()
-  await page.locator('.systems svg').first().waitFor()
-  await page.keyboard.press('p')
-  await sideIs('right')
-
-  // A phone has it at the bottom alone.
-  await page.setViewportSize({ width: 390, height: 844 })
-  await sideIs('bottom')
-  assert.equal(
-    await panel.getByRole('button', { name: 'On the left' }).count(),
-    0,
-  )
-  await press('Hide')
-  await panel.waitFor({ state: 'detached' })
-  assert.deepEqual(errors, [])
-})
-
 test('beside a page with a wide enough margin the fingering panel is on the margin, clear of the page, and a guitar’s score opens with it', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1920, height: 1000 })
@@ -691,39 +638,8 @@ test('beside a page with a wide enough margin the fingering panel is on the marg
   )
   assert.ok(paper && panel)
   assert.ok(paper.x + paper.width <= panel.x)
-  assert.equal(await page.getByRole('group', { name: 'Room' }).count(), 0)
   assert.deepEqual(errors, [])
 })
-
-for (const [width, side] of [
-  [1180, 'On the right'],
-  [1700, 'On the left'],
-] as const) {
-  test(`the bar that a click on the music opens covers nothing to press in a fingering panel beside a score with its original pages, ${width} wide`, async () => {
-    const { page, errors } = await openApp()
-    await page.setViewportSize({ width, height: 820 })
-    await page
-      .locator('input[type=file]')
-      .setInputFiles([minuetPages, minuetScore])
-    await assertPageShown(page)
-    await page.keyboard.press('p')
-    const panel = page.getByRole('complementary', { name: 'Fingering' })
-    for (const name of [side, 'Beside the music']) {
-      await panel.getByRole('button', { name }).click()
-    }
-    await page.keyboard.press('e')
-    await page.locator('.systems .vf-notehead').nth(2).click({ force: true })
-    const [bar, last] = await Promise.all(
-      [
-        page.locator('.bar.under'),
-        panel.getByRole('button', { name: 'Look up a chord' }),
-      ].map((part) => part.boundingBox()),
-    )
-    assert.ok(bar && last)
-    assert.ok(last.y + last.height <= bar.y || last.x + last.width <= bar.x)
-    assert.deepEqual(errors, [])
-  })
-}
 
 test('the note worked on is brought out from under a panel that opens over it', async () => {
   const { page, errors } = await openApp()
@@ -2848,7 +2764,7 @@ test('a whole measure selected with M is fingered note by note for guitar and re
   await page.keyboard.press('m')
   await page
     .getByRole('region', { name: 'Guitar' })
-    .getByRole('button', { name: 'Other ways' })
+    .getByRole('button', { name: 'Tablature' })
     .click()
   await page
     .getByRole('img', {

@@ -14,7 +14,7 @@
   .popover-heading,
   .library > header,
   .issues header,
-  .hands > :is(.dock, .more),
+  .window > header,
   .song-text > :not(textarea)
 ) {
   touch-action: none;
@@ -158,7 +158,7 @@
    moves. */
 .saying {
   position: absolute;
-  inset: auto 0 100%;
+  inset: auto 0 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

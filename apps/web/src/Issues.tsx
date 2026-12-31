@@ -7,6 +7,7 @@ import {
   TAGS,
 } from './issueActions.ts'
 import type { KeptReport } from './db.ts'
+import type { Side } from './desk.ts'
 import type { Editor } from './editor.ts'
 import { useInSight } from './inSight.ts'
 import { ImportedItems } from './ImportedItems.tsx'
@@ -74,6 +75,9 @@ function showLine(lines: HTMLElement): void {
 // at once, “Original” gives the one the other's place; the score has it when
 // the list opens. A button there works while viewing too, and turns editing on.
 export function IssuesPanel(props: {
+  // The edge of the screen it is at, and whether something is over it there.
+  at: Side | 'top' | undefined
+  isUnder: boolean
   // What came of the score's import, for one that was imported.
   report: KeptReport | undefined
   onGo: (issue: Issue) => void
@@ -90,7 +94,13 @@ export function IssuesPanel(props: {
   useEffect(turnToScore, [])
 
   return (
-    <aside className="side issues" aria-label="Issues" data-help="issues">
+    <aside
+      className="side issues"
+      aria-label="Issues"
+      data-help="issues"
+      data-at={props.at}
+      data-under={props.isUnder || undefined}
+    >
       <header>
         <h2>Issues</h2>
         {source && (

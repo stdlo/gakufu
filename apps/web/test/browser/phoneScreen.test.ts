@@ -1305,32 +1305,6 @@ for (const [width, height, music] of [
   })
 }
 
-for (const [width, height, side] of [
-  [1180, 820, 'On the right'],
-  [900, 700, 'On the left'],
-] as const) {
-  test(`the fingering panel beside a score read from a page stands under the page, and the score keeps its width, on a screen ${width} by ${height}`, async () => {
-    const { page, errors } = await openApp(width, height)
-    await openMinuet(page)
-    await press(page, 'Fingering', side)
-    const sheet = page.locator('.sheet')
-    const before = await sheet.boundingBox()
-    await press(page, 'Beside the music')
-    await page.locator('.hands[data-lies="beside"]').waitFor()
-    const [score, pages, panel] = await Promise.all(
-      [sheet, page.locator('.source'), page.locator('.hands')].map((part) =>
-        part.boundingBox(),
-      ),
-    )
-    assert.ok(before && score && pages && panel)
-    assert.equal(score.width, before.width)
-    assert.ok(score.width > width / 2)
-    assert.ok(panel.y >= pages.y + pages.height)
-    assert.ok(panel.x + panel.width <= score.x)
-    assert.deepEqual(errors, [])
-  })
-}
-
 test('the measure on the page and the line being checked stay in reach when the list and the piano keys take room from them', async () => {
   const { page, errors } = await openApp(1180, 820)
   await openMinuet(page)

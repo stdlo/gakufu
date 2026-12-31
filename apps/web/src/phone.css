@@ -2,10 +2,6 @@
    styles, which it changes, and says nothing of paper. */
 
 @media (max-width: 800px) {
-  .work {
-    flex-direction: column;
-  }
-
   .score-name span {
     display: none;
   }
@@ -36,55 +32,24 @@
   .bar > .score-name {
     min-width: 0;
   }
-
-  .source {
-    flex: 0 0 38%;
-    border-right: none;
-    border-bottom: var(--line) solid var(--edge);
-  }
-
-  .side {
-    flex: 0 0 42%;
-    border-left: none;
-    border-top: var(--line) solid var(--edge);
-  }
 }
 
 /* A phone, upright or on its side, has no room for the score and the original
    page beside the list of issues. They take turns in one place, and
    the one that waits keeps its size and where it was scrolled to. */
-@media screen and (max-width: 800px), screen and (max-height: 500px) {
-  .work:has(> .source):has(> .issues) {
-    display: grid;
-    grid-template: 'music list' minmax(0, 1fr) / minmax(0, 1fr) 42%;
-  }
-
-  .work:has(> .issues) > .source {
-    grid-area: music;
+.work[data-turns] {
+  > .source {
+    grid-area: score;
     border: none;
   }
 
-  .work:has(> .issues) > .sheet {
-    grid-area: music;
-  }
-
-  .work > .source ~ .issues {
-    grid-area: list;
-  }
-
-  .work:has(> .issues) > .source:not(.in-front),
-  .work:has(> .issues) > .in-front + .sheet {
+  > .source:not(.in-front),
+  > .in-front + .stage {
     visibility: hidden;
   }
 
   .issues .original {
     display: block;
-  }
-}
-
-@media screen and (max-width: 800px) and (min-height: 501px) {
-  .work:has(> .source):has(> .issues) {
-    grid-template: 'music' minmax(0, 1fr) 'list' 42% / minmax(0, 1fr);
   }
 }
 

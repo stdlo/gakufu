@@ -37,6 +37,8 @@ export type StaffGeometry = {
   // The y of the top staff line, and the distance between two lines.
   top: number
   spacing: number
+  // The y of its last line, or of its tablature's where it has any.
+  bottom: number
   // For each voice, each event.
   voices: EventGeometry[][]
   // What is written at its events, once it is drawn.
@@ -76,6 +78,7 @@ export function movedGeometry(staff: StaffGeometry, by: number): StaffGeometry {
   return {
     ...staff,
     top: staff.top + by,
+    bottom: staff.bottom + by,
     voices: staff.voices.map((events) =>
       events.map((event) => ({
         ...event,

@@ -73,7 +73,9 @@ function OpeningToRead({ coming }: { coming: Coming }) {
     <div className="editor opening">
       {'score' in coming ? (
         <>
-          <div className="work">{sheet}</div>
+          <div className="work">
+            <div className="stage">{sheet}</div>
+          </div>
           <div className="foot">{bar}</div>
         </>
       ) : (
@@ -113,7 +115,9 @@ function OpeningScore(
         <LinkedBar {...linked} id={score.id} onKeep={() => linked.content} />
       )}
       <div className="work">
-        <Sheet {...(!hasKeyboard && { says: SCORE })} />
+        <div className="stage">
+          <Sheet {...(!hasKeyboard && { says: SCORE })} />
+        </div>
       </div>
       <div className="foot">
         {isByTouch && (

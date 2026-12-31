@@ -156,7 +156,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing
 
-- The line that moves with the sound reaches across every staff, where it had crossed only the first.
+- The line that moves with the sound reaches across every staff and a guitar's tablature, where it had crossed only the first.
 - While a score plays the page keeps still and turns once a screenful, with every staff of the line that sounds in sight, where it shook sideways at the end of each line and showed only the top staff at the foot of the screen; and it leaves the page alone when you scroll away, until what sounds is on the screen again.
 - How fast a score is played is set in “This score”, beside a field for the tempo it opens at, and no longer on the top bar.
 - “Import a sound” in “This score” brings a sound for a part from a soundfont on the device, an `.sf2` or an `.sf3`: each sound in it is heard before it is chosen, and the file is kept in the browser for use with no network. The score has the sound’s name, and plays in the app’s own sound where the soundfont is missing.
@@ -250,11 +250,15 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
-- The fingering panel shows the score’s own instrument, once: a guitar on a piano score, or any other, is chosen in one list on the panel and kept for that score.
-- The fingering panel stands on the left, at the bottom, or on the right, over the music or beside it, chosen on the panel and kept for an upright screen and a wide one apart. It opens over the page’s margin or the foot of the music and takes no width from the score until told to. Beside the music it stands under the original pages where those are open, and the score keeps its width.
-- At the bottom of the screen the fingering panel has a longer neck and more keys, as wide as the screen.
+- The fingering window shows the score’s own instrument, once: a guitar on a piano score, or any other, is chosen in one list in it and kept for that score.
+- Fingering is a small window as large as what is in it: drag it by its title, dock it at the left, the right, or the bottom, or let it float, resize it from its edges, and do the same with the arrow keys on its title. It stays where you put it.
+- The fingering window, the original pages, and Issues each have a place of their own, and no bar or box that stays open covers them.
+- Issues and the fingering window can be open together.
+- A score is printed without the fingering window, which had stood over its last lines while it was open.
+- The bar that a click on the music opens has all its buttons in sight beside the original pages, in two lines where the score is narrow.
+- At the bottom of the screen the fingering window has a longer neck and more keys, as wide as the screen.
 - “Hear”, “Names”, and “Other ways” over the neck and the keys sound what is played, name its notes, and show other shapes for it.
-- Looking up a chord, and moving it by semitones, is behind “Chord” on the fingering panel, “Look up a chord” in `Ctrl+K`, and `chord` on the typed line.
+- Looking up a chord, and moving it by semitones, is behind “Chord” on the fingering window, “Look up a chord” in `Ctrl+K`, and `chord` on the typed line.
 - While a passage repeats, the shape, the keys, and the fingering marked as next at its last measure are those of its first, where they were those of the measure after it, and the row of shapes by the neck has that shape at its end.
 - A chord symbol over a melody’s note or a rest has its chord on the panel’s keys, and “Hear” plays it.
 - A piano part has one staff or two: “Piano staves” under “Layout” in “This score”, or `staves 1` and `staves 2`, takes away the staff with nothing on it or adds an empty one, and a recorder’s or a guitar’s part changed to a piano’s keeps its one staff.

@@ -33,12 +33,6 @@
     padding-bottom: 0;
   }
 
-  .editor[data-reading]
-    .work:not(:has(~ .foot > .list-bar))
-    > .hands[data-side='bottom'] {
-    padding-bottom: var(--inset-bottom);
-  }
-
   .library {
     padding-top: max(var(--space-24), var(--inset-top));
     padding-bottom: max(var(--space-24), var(--inset-bottom));
@@ -72,7 +66,8 @@
   .plus-sheet,
   .issues header,
   .issues .lines,
-  .work > .hands > :is(.dock, .more, .each-hand),
+  .work > .window > header,
+  .work > .window .each-hand,
   .editor > .status,
   .sheet.full .page {
     padding-right: max(var(--space-12), var(--inset-right));
@@ -110,41 +105,22 @@
     padding-left: max(var(--space-16), var(--inset-left));
   }
 
-  /* A card stands clear of the edge as a whole. */
-  .work > .hands:is([data-lies='clear'], [data-lies='over']) {
-    &[data-side='right'] {
-      right: max(var(--space-24), var(--inset-right));
-    }
-
-    &[data-side='left'] {
-      left: max(var(--space-24), var(--inset-left));
-    }
-
-    &:not([data-side='bottom']) > * {
-      --inset-right: 0px;
-      --inset-left: 0px;
-    }
-  }
-
   /* Of two rows of keys side by side the second is at the right. */
   .writing > .cells ~ .cells {
     --inset-left: 0px;
   }
 }
 
-/* What stands beside something else in a row reaches the edge at one side. */
-@media screen and (min-width: 801px) {
-  .work:has(> .source) > .sheet,
-  .work:has(> .hands[data-side='left'][data-lies='beside']) > .sheet,
-  .work > .side:not([data-side='left'], [data-side='bottom']) {
+/* What `desk.ts` puts beside something else reaches the edge at one side, and a
+   window that floats at none. */
+@media screen {
+  .work > :is([data-at='right'], [data-at='float']),
+  .work:not([data-turns]):has(> [data-at='left']) > .stage {
     --inset-left: 0px;
   }
 
-  .work:has(
-      > .side:not([data-side='left'], [data-side='bottom'], [data-lies='over'])
-    )
-    > .sheet,
-  .work > .hands[data-side='left'] {
+  .work > :is([data-at='left'], [data-at='float']),
+  .work:has(> [data-at='right']) > .stage {
     --inset-right: 0px;
   }
 }

@@ -85,8 +85,8 @@
     color: var(--ink);
   }
 
-  /* A drawing of the fingering panel is in the look's inks, so it stands on
-     the look's ground and not on the system's, which the panel has. */
+  /* A drawing of the fingering window is in the look's inks, so it stands on
+     the look's ground and not on the system's, which the window has. */
   :is(.side, .chord-look-up) svg {
     background: var(--chrome);
   }

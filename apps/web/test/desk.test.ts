@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { arrange, type Asked } from '../src/desk.ts'
+
+const ALONE: Asked = {
+  width: 1440,
+  height: 900,
+  pages: false,
+  issues: false,
+  fingering: undefined,
+  fingeringWidth: 360,
+}
+
+// The rows of the grid that a template names, each as its areas.
+function rowsOf(template: string): string[][] {
+  return [...template.matchAll(/'([^']+)'/g)].map(([, row = '']) =>
+    row.split(' '),
+  )
+}
+
+test('all that is asked for has a place of its own beside the score, on every screen', () => {
+  const sizes = [
+    [390, 844],
+    [844, 390],
+    [820, 1180],
+    [1180, 820],
+    [1280, 720],
+    [1920, 1080],
+    [2560, 1440],
+  ] as const
+  const yesOrNo = [true, false]
+  for (const [width, height] of sizes) {
+    for (const fingering of ['left', 'right', 'bottom', undefined] as const) {
+      for (const pages of yesOrNo) {
+        for (const issues of yesOrNo) {
+          const asked = { ...ALONE, width, height, pages, issues, fingering }
+          const { template, at, takesTurns } = arrange(asked)
+          const rows = rowsOf(template)
+          const shown = [
+            'score',
+            ...(pages && !takesTurns ? ['pages'] : []),
+            ...(issues ? ['issues'] : []),
+            ...(fingering ? ['fingering'] : []),
+          ]
+          const about = `${template} for ${JSON.stringify(asked)}`
+          assert.deepEqual(
+            [...new Set(rows.flat())].toSorted(),
+            shown.toSorted(),
+            about,
+          )
+          // A name in cells that make no rectangle has the grid refused.
+          for (const name of shown) {
+            const has = rows.filter((row) => row.includes(name))
+            const cells = rows.flat().filter((cell) => cell === name).length
+            const across = has[0]?.filter((cell) => cell === name).length ?? 0
+            assert.equal(cells, across * has.length, about)
+          }
+          assert.equal(at.fingering === undefined, fingering === undefined)
+        }
+      }
+    }
+  }
+})
+
+test('the fingering is docked at the side it was given, as wide as it was made, and at the bottom it is as wide as the screen', () => {
+  assert.equal(
+    arrange({ ...ALONE, fingering: 'right', fingeringWidth: 420 }).template,
+    "'score fingering' minmax(0, 1fr) / minmax(0, 1fr) 420px",
+  )
+  assert.equal(
+    arrange({ ...ALONE, fingering: 'left' }).template,
+    "'fingering score' minmax(0, 1fr) / 360px minmax(0, 1fr)",
+  )
+  assert.equal(
+    arrange({ ...ALONE, fingering: 'bottom', issues: true }).template,
+    "'score issues' minmax(0, 1fr) 'fingering fingering' fit-content(60%) / minmax(0, 1fr) 360px",
+  )
+})
+
+test('two that are at the same side share its column, the fingering under the other', () => {
+  const { template, under } = arrange({
+    ...ALONE,
+    fingering: 'right',
+    issues: true,
+  })
+  assert.equal(
+    template,
+    "'score issues' minmax(0, 1fr) 'score fingering' fit-content(60%) / minmax(0, 1fr) 360px",
+  )
+  assert.deepEqual(under, ['fingering'])
+})
+
+test('the original pages give way to a fingering window at the right, down to where they are too narrow to read', () => {
+  const both: Asked = { ...ALONE, pages: true, fingering: 'right' }
+  assert.deepEqual(arrange({ ...both, width: 1280 }).widths, {
+    left: 320,
+    right: 360,
+  })
+  const narrow = arrange({ ...both, width: 1180 })
+  assert.deepEqual(narrow.at, { pages: 'left', fingering: 'left' })
+  assert.deepEqual(narrow.under, ['fingering'])
+})
+
+test('a phone has the fingering at the bottom wherever it was given a place, and shows the pages and the score by turns beside the list', () => {
+  const phone: Asked = { ...ALONE, width: 390, height: 844 }
+  assert.deepEqual(arrange({ ...phone, fingering: 'left' }).at, {
+    fingering: 'bottom',
+  })
+  const checking = arrange({ ...phone, pages: true, issues: true })
+  assert.equal(checking.takesTurns, true)
+  assert.equal(
+    checking.template,
+    "'score' minmax(0, 1fr) 'issues' 42% / minmax(0, 1fr)",
+  )
+})

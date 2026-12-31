@@ -38,7 +38,6 @@
      measure its reader was unsure of. */
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
-  --side: 360px;
   --control: max(28px, 2rem);
   /* The thin line round a control and between what stands side by side. */
   --line: 1px;

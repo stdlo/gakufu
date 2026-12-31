@@ -147,7 +147,7 @@
     color: var(--on-pressed);
   }
 
-  /* In the fingering panel, which stands beside the music, it is the heavy
+  /* In the fingering window, which stands beside the music, it is the heavy
      line alone, so that the notes stay the blackest thing on the page. */
   [data-look='treatise'] .editor .side button[aria-pressed='true'] {
     background: none;

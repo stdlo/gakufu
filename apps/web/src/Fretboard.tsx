@@ -3,6 +3,7 @@ import type { HandPlace } from '@gakufu/theory'
 import { useEffect, useRef } from 'react'
 import { markClass, type HandMark } from './handMarks.ts'
 import { usePointer } from './pointer.ts'
+import { useWidth } from './width.ts'
 
 // The neck is drawn to the twelfth fret, or as far as the highest note.
 const FRETS = 12
@@ -25,19 +26,23 @@ type Size = {
   numbers: number
 }
 
-// Drawn as wide as the panel, to see it all at once.
-const WHOLE: Size = {
+// Drawn whole, with the frets as wide as the room for them makes them, so that
+// a longer neck is hardly higher.
+const WHOLE: Omit<Size, 'fretWidth'> = {
   nut: 30,
   openWidth: 14,
-  fretWidth: 24,
   stringGap: 19,
   top: 14,
   dot: 7.5,
   numbers: 10,
 }
-// Drawn as wide as the screen is: a longer neck, which is no higher for it.
-const LONG: Size = { ...WHOLE, nut: 34, openWidth: 18, fretWidth: 62 }
-// Drawn at this size in pixels, whatever the panel's width: every place on a
+// How wide the shortest neck is, and one that is drawn larger from there on.
+const SHORTEST = 326
+const LONG = 786
+// How large it is drawn between the two.
+const USUAL_SCALE = 1.05
+
+// Drawn at this size in pixels, whatever the window's width: every place on a
 // string is as large as a fingertip, and the rest of the neck is slid to.
 const FOR_FINGERS: Size = {
   nut: 64,
@@ -48,9 +53,18 @@ const FOR_FINGERS: Size = {
   dot: 13,
   numbers: 16,
 }
-
 // The same with room for a longer neck, which more of is in sight then.
 const LONG_FOR_FINGERS: Size = { ...FOR_FINGERS, fretWidth: 60 }
+const ROOM_FOR_LONG = 800
+
+// What is past the last fret.
+const PAST_FRETS = 8
+
+function wholeSize(room: number, frets: number): Size {
+  const scale = Math.min(room / SHORTEST, Math.max(USUAL_SCALE, room / LONG))
+  const width = room > 0 ? room / scale : SHORTEST
+  return { ...WHOLE, fretWidth: (width - WHOLE.nut - PAST_FRETS) / frets }
+}
 
 const NOTE_NAMES = [
   'C',
@@ -85,29 +99,28 @@ export function Fretboard(props: {
   // Every place the hand holds, those of the selected notes too.
   hand: HandPlace[] | undefined
   next: HandPlace[] | undefined
-  // Whether it stands where it can be as wide as the screen.
-  isLong: boolean
   // What a mark says in place of its finger: with none, the finger.
   nameOf: ((position: TabPosition) => string) | undefined
   onPick: ((position: TabPosition) => void) | undefined
 }) {
   const { tuning, capo, positions, hand = [], next = [], onPick } = props
-  const { isLong, nameOf } = props
+  const { nameOf } = props
   const isForFingers = usePointer() === 'touch' && onPick !== undefined
-  const whole = isLong ? LONG : WHOLE
-  const forFingers = isLong ? LONG_FOR_FINGERS : FOR_FINGERS
-  const { nut, openWidth, fretWidth, stringGap, top, dot, numbers } =
-    isForFingers ? forFingers : whole
-  const fretX = (fret: number) => nut + fret * fretWidth
-  const strings = tuning.length
-  const height = top * 2 + (strings - 1) * stringGap + numbers
-  const stringY = (string: number) => top + (string - 1) * stringGap
+  const sliding = useRef<HTMLDivElement>(null)
+  const room = useWidth(sliding)
   // A fret is counted from the capo, and drawn where it is on the neck.
   const frets = Math.max(
     FRETS,
     ...[...positions, ...hand, ...next].map((p) => p.fret + capo),
   )
-  const width = fretX(frets) + 8
+  const forFingers = room >= ROOM_FOR_LONG ? LONG_FOR_FINGERS : FOR_FINGERS
+  const { nut, openWidth, fretWidth, stringGap, top, dot, numbers } =
+    isForFingers ? forFingers : wholeSize(room, frets)
+  const fretX = (fret: number) => nut + fret * fretWidth
+  const strings = tuning.length
+  const height = top * 2 + (strings - 1) * stringGap + numbers
+  const stringY = (string: number) => top + (string - 1) * stringGap
+  const width = fretX(frets) + PAST_FRETS
 
   const fingerAt = ({ string, fret }: TabPosition) =>
     hand.find((one) => one.string === string && one.fret === fret)?.finger
@@ -131,7 +144,6 @@ export function Fretboard(props: {
   }
 
   // The selected notes are slid into sight when they are out of it.
-  const sliding = useRef<HTMLDivElement>(null)
   const places = positions.map(({ fret }) => fret + capo)
   const lowest = nut + (Math.min(...places) - 1) * fretWidth
   const highest = nut + Math.max(...places) * fretWidth

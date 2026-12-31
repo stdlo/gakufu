@@ -15,22 +15,23 @@
    the page, which `Popover` says the place of, and stays on the screen. Its
    heading and Close stay in sight while what is under them scrolls. */
 .popover {
-  /* How near it comes to the edges of the screen. */
-  --clear-right: max(8px, var(--inset-right));
-  --clear-bottom: max(8px, var(--inset-bottom));
-  --clear-left: max(8px, var(--inset-left));
-  --popover-width: min(380px, 100% - var(--clear-left) - var(--clear-right));
+  /* Between where it may lie: in the score's place, where there is one, and
+     clear of a phone's round corners. */
+  --from: max(var(--free-left, 0px) + 8px, var(--inset-left));
+  --to: min(var(--free-right, 100%) - 8px, 100% - var(--inset-right));
+  --popover-width: min(380px, var(--to) - var(--from));
   position: fixed;
   inset: auto;
   top: calc(var(--opener-bottom, 0px) + 4px);
   left: clamp(
-    var(--clear-left),
+    var(--from),
     var(--popover-left, 100%),
-    100% - var(--popover-width) - var(--clear-right)
+    var(--to) - var(--popover-width)
   );
   width: var(--popover-width);
   max-height: calc(
-    100dvh - var(--opener-bottom, 0px) - 4px - var(--clear-bottom)
+    min(var(--free-foot, 100dvh) - 8px, 100dvh - var(--inset-bottom)) -
+      var(--opener-bottom, 0px) - 4px
   );
   margin: 0;
   padding: 0;
@@ -40,7 +41,10 @@
 .popover[data-over] {
   top: auto;
   bottom: calc(100dvh - var(--opener-top, 100dvh) + 4px);
-  max-height: calc(var(--opener-top, 100dvh) - 12px - var(--inset-top));
+  max-height: calc(
+    var(--opener-top, 100dvh) - max(var(--free-top, 0px), var(--inset-top)) -
+      12px
+  );
 }
 
 .popover:popover-open {
@@ -67,7 +71,7 @@
 
 /* For text that is written or read in long lines. */
 .popover.wide {
-  --popover-width: min(640px, 100% - var(--clear-left) - var(--clear-right));
+  --popover-width: min(640px, var(--to) - var(--from));
 }
 
 .popover-heading {

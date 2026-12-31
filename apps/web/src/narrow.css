@@ -136,7 +136,9 @@
   /* A long popover reaches the foot of the screen, with no strip of the page
      left under it but what the system's bar lies over. */
   .popover {
-    --clear-bottom: var(--inset-bottom);
+    max-height: calc(
+      100dvh - var(--opener-bottom, 0px) - 4px - var(--inset-bottom)
+    );
   }
 
   /* Room is left under it for a phone's keyboard. */
