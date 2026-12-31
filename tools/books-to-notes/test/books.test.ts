@@ -8,7 +8,7 @@ import type { SecondLook } from '@gakufu/reader/unlike'
 import { issuesOf } from '@gakufu/web/issues'
 import {
   fileOfPiece,
-  loadPieces,
+  loadBook,
   piecesLeft,
   saveBook,
   type Book,
@@ -24,6 +24,7 @@ function bookIn(folder: string): Book {
     name: 'Études & <airs>',
     folder,
     bytes: 1000,
+    oneStaffPart: 'Piano',
     pieces: [
       {
         title: 'Études, No. 1/2',
@@ -43,12 +44,11 @@ test('a book that was stopped goes on with the pieces it has not read, and reads
   assert.equal(fileOfPiece(book, 0), join(folder, '1 Études, No. 1 2.gakufu'))
   await writeFile(fileOfPiece(book, 0), '{}')
   await saveBook(book)
-  const pieces = (await loadPieces(folder, 1000)) ?? []
-  assert.deepEqual(piecesLeft({ ...book, pieces }), [1])
+  const kept = await loadBook(folder)
+  assert.ok(kept)
+  assert.deepEqual(piecesLeft(kept), [1])
   await rm(fileOfPiece(book, 0))
-  assert.deepEqual(piecesLeft({ ...book, pieces }), [0, 1])
-  // Another PDF of the same name is another book.
-  assert.equal(await loadPieces(folder, 1001), undefined)
+  assert.deepEqual(piecesLeft(kept), [0, 1])
 })
 
 test('the page of all pieces says of each where it is, how many issues it has, or why it is not there', () => {

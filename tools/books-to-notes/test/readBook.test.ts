@@ -7,8 +7,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import workerThreads from 'node:worker_threads'
 import type { ReadPages, ToRead } from '@gakufu/reader/page'
-import { cutBook, fileOfPiece, loadPieces, type Book } from '../src/book.ts'
-import { openBookPages } from '../src/bookPages.ts'
+import { fileOfPiece, loadBook, openBook, type Book } from '../src/book.ts'
 import { readBook } from '../src/readPieces.ts'
 import type { FromReader } from '../src/reading.worker.ts'
 import { readingOf } from './reading.ts'
@@ -38,18 +37,21 @@ function pdfOf(pages: number[]): string {
   return ['%PDF-1.7', ...body, 'trailer << /Root 1 0 R >>'].join('\n')
 }
 
+// Opens a book whose PDF has these pages.
 async function bookOf(
   context: TestContext,
   pages: number[],
+  oneStaffPart?: string,
 ): Promise<{ book: Book; pdf: string }> {
   const folder = await mkdtemp(join(tmpdir(), 'gakufu-book-'))
   context.after(() => rm(folder, { recursive: true }))
-  const pdf = join(folder, 'book.pdf')
-  await writeFile(pdf, pdfOf(pages))
-  const drawn = await openBookPages(pdf)
-  const pieces = await cutBook('Book', drawn)
-  await drawn.close()
-  return { book: { name: 'Book', folder, bytes: 1000, pieces }, pdf }
+  const path = join(folder, 'Book.pdf')
+  await writeFile(path, pdfOf(pages))
+  const book = await openBook({ name: 'Book', path, bytes: 1000 }, folder, {
+    oneStaffPart,
+    say: () => undefined,
+  })
+  return { book, pdf: path }
 }
 
 type Answer = ReadPages | undefined | 'stops'
@@ -117,6 +119,22 @@ test('a piece that the reader stopped at is read the next time, and one with no 
   await rm(fileOfPiece(book, 0))
   reader.answer = () => undefined
   await readBook(book, pdf, NOTHING_DONE)
-  const kept = await loadPieces(book.folder, 1000)
-  assert.equal(kept?.[0]?.unread, 'No staves found.')
+  const kept = await loadBook(book.folder)
+  assert.equal(kept?.pieces[0]?.unread, 'No staves found.')
+})
+
+test('music on one staff is read for a piano unless another instrument was asked for, both times it is read', async (context) => {
+  const reader = readerIn(context)
+  const askedFor = () => reader.asked.map(({ oneStaffPart }) => oneStaffPart)
+  const { book, pdf } = await bookOf(context, [1])
+  await readBook(book, pdf, NOTHING_DONE)
+  assert.deepEqual(askedFor(), ['Piano', 'Piano'])
+
+  reader.asked.length = 0
+  const other = await bookOf(context, [1], 'Recorder')
+  // It goes on so where the instrument isn't said again.
+  const kept = await loadBook(other.book.folder)
+  assert.ok(kept)
+  await readBook(kept, other.pdf, NOTHING_DONE)
+  assert.deepEqual(askedFor(), ['Recorder', 'Recorder'])
 })

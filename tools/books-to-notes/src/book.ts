@@ -3,8 +3,8 @@
 // there.
 
 import { existsSync } from 'node:fs'
-import { readFile, rename, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { textThatFits } from '@gakufu/core'
 import {
   namesIn,
@@ -13,7 +13,10 @@ import {
   titleIn,
   type Part,
 } from '@gakufu/pages'
-import { linesOf, type BookPages } from './bookPages.ts'
+import { linesOf, openBookPages, type BookPages } from './bookPages.ts'
+
+// A PDF that is to be read, and what its book is called.
+export type Pdf = { name: string; path: string; bytes: number }
 
 export type Piece = {
   title: string
@@ -30,6 +33,9 @@ export type Book = {
   folder: string
   // How large its PDF is, by which a file put in its place is told from it.
   bytes: number
+  // What plays its lines of one staff, by the name MusicXML gives that. The
+  // pages don't say it.
+  oneStaffPart: string
   pieces: Piece[]
 }
 
@@ -58,29 +64,23 @@ export function piecesLeft(book: Book): number[] {
   })
 }
 
-export async function saveBook({ folder, bytes, pieces }: Book): Promise<void> {
-  await writeWhole(join(folder, KEPT), JSON.stringify({ bytes, pieces }))
+export async function saveBook(book: Book): Promise<void> {
+  const { name: _, folder, ...kept } = book
+  await writeWhole(join(folder, KEPT), JSON.stringify(kept))
 }
 
-// The pieces of a book as they were kept, or nothing where it was not begun or
-// its PDF is another by now.
-export async function loadPieces(
-  folder: string,
-  bytes: number,
-): Promise<Piece[] | undefined> {
+// A book as it was kept in its folder, or nothing where none was begun there.
+export async function loadBook(folder: string): Promise<Book | undefined> {
   const path = join(folder, KEPT)
   if (!existsSync(path)) return undefined
-  const kept: Pick<Book, 'bytes' | 'pieces'> = JSON.parse(
+  const kept: Omit<Book, 'name' | 'folder'> = JSON.parse(
     await readFile(path, 'utf8'),
   )
-  return kept.bytes === bytes ? kept.pieces : undefined
+  return { ...kept, name: basename(folder), folder }
 }
 
 // Finds where each piece of a book begins, by drawing every page of it once.
-export async function cutBook(
-  name: string,
-  pages: BookPages,
-): Promise<Piece[]> {
+async function cutBook(name: string, pages: BookPages): Promise<Piece[]> {
   const found: ReturnType<typeof linesOf>[] = []
   for (let number = 1; number <= pages.count; number += 1) {
     found.push(linesOf((await pages.draw(number)).picture))
@@ -92,4 +92,45 @@ export async function cutBook(
     title: textThatFits('title', titleIn(name, names[index] ?? '')),
     parts,
   }))
+}
+
+// Opens a book as it was left in its folder in `to`, or cuts it into its pieces.
+// `oneStaffPart` is what the music on one staff was said to be for, if it was. A
+// book that was begun is read on for what it was begun for.
+export async function openBook(
+  { name, path, bytes }: Pdf,
+  to: string,
+  {
+    oneStaffPart,
+    say,
+  }: { oneStaffPart: string | undefined; say: (line: string) => void },
+): Promise<Book> {
+  const folder = join(to, name)
+  const known = await loadBook(folder)
+  if (known?.bytes === bytes) {
+    const begunFor = known.oneStaffPart
+    if (oneStaffPart !== undefined && oneStaffPart !== begunFor) {
+      say(
+        `${name}: its single staves were begun as ${begunFor}, and are read on so. ` +
+          'To change that, delete its folder.',
+      )
+    }
+    return known
+  }
+  const pages = await openBookPages(path)
+  say(`${name}: finding its pieces`)
+  const pieces = await cutBook(name, pages)
+  await pages.close()
+  // A page doesn't say what plays a single staff, and most of these books are
+  // for the piano.
+  const book = {
+    name,
+    folder,
+    bytes,
+    oneStaffPart: oneStaffPart ?? 'Piano',
+    pieces,
+  }
+  await mkdir(folder, { recursive: true })
+  await saveBook(book)
+  return book
 }

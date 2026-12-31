@@ -1,26 +1,25 @@
 // Turns books of printed music into notes: `pnpm books <a folder, or PDFs>`.
 // README.md beside this folder says how it is used.
 
-import { mkdir, readdir, stat } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
 import { constants, setPriority } from 'node:os'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { downloadsLacking, readerFiles } from '@gakufu/reader/fetch'
-import { cutBook, loadPieces, saveBook, writeWhole, type Book } from './book.ts'
-import { openBookPages } from './bookPages.ts'
+import { openBook, writeWhole, type Book, type Pdf } from './book.ts'
 import { listPage, whatCameOf } from './listPage.ts'
 import { readBook } from './readPieces.ts'
 
-const USAGE = `pnpm books <a folder, or PDFs> [--to <folder>] [--fetch]
+const USAGE = `pnpm books <a folder, or PDFs> [--recorder | --guitar]
+    [--to <folder>] [--fetch]
 
 Reads each PDF as a book, and writes its pieces as Gakufu files into a folder
 of its own, in “Gakufu” beside the PDFs or in the folder after --to.
+Music on one staff is a piano's, unless --recorder or --guitar says whose.
 --fetch first fetches what reads music, once.`
 
 const STOPPED =
   'The reader stopped at it. Run the same command again to try it again.'
-
-type Pdf = { name: string; path: string; bytes: number }
 
 function isPdf(path: string): boolean {
   return extname(path).toLowerCase() === '.pdf'
@@ -81,19 +80,13 @@ function whyOf(error: unknown): string {
   return cause === undefined ? message : `${message}. ${whyOf(cause)}`
 }
 
-// Opens a book as it was left, or cuts it into its pieces.
-async function openBook({ name, path, bytes }: Pdf, to: string): Promise<Book> {
-  const folder = join(to, name)
-  const known = await loadPieces(folder, bytes)
-  if (known) return { name, folder, bytes, pieces: known }
-  const pages = await openBookPages(path)
-  say(`${name}: finding the pieces on ${pages.count} pages`)
-  const pieces = await cutBook(name, pages)
-  await pages.close()
-  const book = { name, folder, bytes, pieces }
-  await mkdir(folder, { recursive: true })
-  await saveBook(book)
-  return book
+// What plays single staves by the words on the command line, if they say so.
+function playerIn(words: { recorder: boolean; guitar: boolean }) {
+  if (words.recorder && words.guitar) {
+    throw new Error('Give one of --recorder and --guitar')
+  }
+  if (words.recorder) return 'Recorder'
+  return words.guitar ? 'Guitar' : undefined
 }
 
 async function main(): Promise<void> {
@@ -102,8 +95,11 @@ async function main(): Promise<void> {
     options: {
       to: { type: 'string' },
       fetch: { type: 'boolean', default: false },
+      recorder: { type: 'boolean', default: false },
+      guitar: { type: 'boolean', default: false },
     },
   })
+  const asked = playerIn(values)
   const [first] = positionals
   if (first === undefined) return say(USAGE)
   const pdfs = (await Promise.all(positionals.map(pdfsIn))).flat()
@@ -126,7 +122,7 @@ async function main(): Promise<void> {
   const books: Book[] = []
   for (const pdf of pdfs) {
     try {
-      const book = await openBook(pdf, to)
+      const book = await openBook(pdf, to, { oneStaffPart: asked, say })
       books.push(book)
       await readBook(book, pdf.path, {
         async onDone(index) {

@@ -1,6 +1,6 @@
 # Books to notes
 
-Turns PDFs of piano books into notes, on your own computer: each piece a Gakufu file with its page beside it, and each place that may be wrong an issue. It is Gakufu's own reader, run without a browser over as many files as you give it. Nothing of yours is sent anywhere.
+Turns PDFs of music books into notes, on your own computer: each piece a Gakufu file with its page beside it, and each place that may be wrong an issue. It is Gakufu's own reader, run without a browser over as many files as you give it. Nothing of yours is sent anywhere.
 
 **It makes mistakes, and it can't tell you of all of them.** Settle every issue, and then still compare each measure with its page before you rely on it. How often it is wrong is under [How right it is](#how-right-it-is).
 
@@ -19,6 +19,15 @@ pnpm books ~/Books
 ```fish
 pnpm books ~/Books --fetch
 ```
+
+A page doesn't say what plays a line of one staff. It is read as a piano's; for a book of recorder or guitar music, say so:
+
+```fish
+pnpm books ~/Books/Recorder --recorder
+pnpm books ~/Books/Guitar --guitar
+```
+
+A book is read on for what it was begun for. To change that, delete its folder. A piece that is in Gakufu already keeps its instrument when its folder is brought in again; it is changed in the menu of its row.
 
 It then reads one book after another, and says of each piece how many issues it has. In `~/Books/Gakufu`, or the folder given after `--to`, it writes:
 

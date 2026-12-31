@@ -13,7 +13,7 @@ import type { Part } from '@gakufu/pages'
 import { pngOf, sixteenGrays } from '@gakufu/pages/files'
 import { engravedMeasures } from '@gakufu/reader/engravedNotes'
 import type { PagePicture } from '@gakufu/reader/pdfPage'
-import type { ReadPages } from '@gakufu/reader/page'
+import type { ReadPages, ToRead } from '@gakufu/reader/page'
 import { pieceToFile, type Original } from '@gakufu/reader/pieceFile'
 import { tieToPages } from '@gakufu/reader/score'
 import { signsBetween, type Signs } from '@gakufu/reader/signs'
@@ -167,12 +167,12 @@ export async function scoreOf(
 // Has one worker read the pieces in turn, until it has been through them all or
 // breaks.
 function readUntilItEnds(
-  pieces: PagePicture[][],
+  workerData: Required<ToRead>,
   onRead: (read: ReadPages | undefined) => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./reading.worker.ts', import.meta.url), {
-      workerData: { pieces },
+      workerData,
     })
     let hasBegun = false
     worker.on('message', (message: FromReader) => {
@@ -191,10 +191,14 @@ type Read = ReadPages | { unread: string } | 'stopped'
 
 // Reads each piece as a score of its own. One that the reader stops at is passed
 // over, and a new worker goes on with those after it.
-async function readAll(pieces: PagePicture[][]): Promise<Read[]> {
+async function readAll({
+  pieces,
+  oneStaffPart,
+}: Required<ToRead>): Promise<Read[]> {
   const all: Read[] = []
   while (all.length < pieces.length) {
-    await readUntilItEnds(pieces.slice(all.length), (read) => {
+    const left = { pieces: pieces.slice(all.length), oneStaffPart }
+    await readUntilItEnds(left, (read) => {
       all.push(read ?? { unread: NO_MUSIC })
     })
     if (all.length < pieces.length) all.push('stopped')
@@ -205,11 +209,12 @@ async function readAll(pieces: PagePicture[][]): Promise<Read[]> {
 // What a second look at each piece says is in it, unless the reader stopped.
 async function lookAgain(
   drawn: DrawnPiece[],
+  oneStaffPart: string,
 ): Promise<(SecondLook | 'stopped')[]> {
   const again = drawn.flatMap(({ check }) =>
     'again' in check ? [check.again] : [],
   )
-  const second = (await readAll(again)).values()
+  const second = (await readAll({ pieces: again, oneStaffPart })).values()
   return drawn.map(({ check }) => {
     if ('engraved' in check) return check
     const read = second.next().value
@@ -242,8 +247,10 @@ export async function readBook(
     const pages = await openBookPages(file)
     const drawn = await drawPieces(pages, asked)
     await pages.close()
-    const readings = await readAll(drawn.map((piece) => piece.pages))
-    const looks = await lookAgain(drawn)
+    const { oneStaffPart } = book
+    const first = drawn.map((piece) => piece.pages)
+    const readings = await readAll({ pieces: first, oneStaffPart })
+    const looks = await lookAgain(drawn, oneStaffPart)
 
     for (const [at, piece] of asked.entries()) {
       const read = readings[at]
