@@ -55,9 +55,9 @@ export type PageRead = { reading: PageReading; width: number; height: number }
 // higher.
 const UNSURE_PROBABILITY = 0.8
 
-// A measure that doesn't add up was misread somewhere, however sure the
-// model was of each note.
-const MOST_WHEN_UNEVEN = 0.5
+// A measure that doesn't add up, or that differs from what the page is known to
+// have, was misread somewhere, however sure the model was of each note.
+const MOST_WHEN_DOUBTED = 0.5
 
 type System = {
   left: number
@@ -168,7 +168,7 @@ function edgesOf(system: System, line: PageReading['measures']): number[] {
 // been, where `UNSURE` or less is shown.
 function confidenceOf(
   notes: NoteReading[],
-  isUneven: boolean,
+  isDoubted: boolean,
 ): number | undefined {
   const probabilities = notes.flatMap((note) => note.probability ?? [])
   const lowest =
@@ -177,14 +177,14 @@ function confidenceOf(
     lowest === undefined
       ? undefined
       : Math.min(1, (lowest * UNSURE) / UNSURE_PROBABILITY)
-  if (!isUneven) return sure
-  return Math.min(sure ?? MOST_WHEN_UNEVEN, MOST_WHEN_UNEVEN)
+  if (!isDoubted) return sure
+  return Math.min(sure ?? MOST_WHEN_DOUBTED, MOST_WHEN_DOUBTED)
 }
 
 function pageLayout(
   page: PageRead,
   firstMeasure: number,
-  uneven: ReadonlySet<number>,
+  doubted: ReadonlySet<number>,
 ): PageLayout {
   const systems = page.reading.systems.flatMap(
     (staves) => systemOf(staves) ?? [],
@@ -207,7 +207,7 @@ function pageLayout(
       if (system && left !== undefined && right !== undefined) {
         // Notes stand over and under a staff, with their stems.
         const room = 3 * system.unit
-        const confidence = confidenceOf(measure.notes, uneven.has(number))
+        const confidence = confidenceOf(measure.notes, doubted.has(number))
         measures.push({
           measure: number,
           left: Math.round(left),
@@ -243,16 +243,17 @@ export function withPageStarts(score: Score, pages: PageRead[]): Score {
   }
 }
 
-// `uneven` is the measures of the score, counted from 0 over all pages,
-// whose notes don't add up to their time signature.
+// `doubted` is the measures of the score, counted from 0 over all pages, that
+// are in doubt whatever homr says of them, as those whose notes don't add up to
+// their time signature.
 export function layoutOf(
   pages: PageRead[],
-  uneven: ReadonlySet<number>,
+  doubted: ReadonlySet<number>,
 ): Layout {
   let first = 0
   return {
     pages: pages.map((page) => {
-      const layout = pageLayout(page, first, uneven)
+      const layout = pageLayout(page, first, doubted)
       first += page.reading.measures.length
       return layout
     }),

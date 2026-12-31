@@ -39,17 +39,16 @@ import { isPdf } from '@gakufu/reader'
 import {
   contextOf,
   faultOf,
-  MOST_PIXELS,
   pictureOf,
   type PagePicture,
 } from '@gakufu/reader/pdf'
+import { MOST_PIXELS, type Change } from '@gakufu/reader/pdfPage'
 import { PDF_PIECE, saveBytes } from './bookBytes.ts'
 import {
   openCameAs,
   openStoredPdf,
   type BookKey,
   type CameAs,
-  type Change,
 } from './cameAs.ts'
 import {
   hearNotHere,

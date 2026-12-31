@@ -15,6 +15,7 @@ import {
 } from '@gakufu/core'
 import type { Layout } from '@gakufu/omr-client'
 import type { Content } from '@gakufu/place'
+import { withUnsureOfPages } from '@gakufu/reader/pages'
 import {
   BESIDES,
   besideOfBook,
@@ -45,7 +46,6 @@ import {
 import { withMade, withoutGone, type ScoreList } from './lists.ts'
 import { keepOpen } from './openBooks.ts'
 import { forgetOpened } from './opened.ts'
-import { withUnsureOfPages } from './pages.ts'
 import { keepPlace } from './places.ts'
 import {
   deletedNow,

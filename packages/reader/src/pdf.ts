@@ -6,30 +6,19 @@ import {
   GlobalWorkerOptions,
   InvalidPDFException,
   PasswordException,
-  type PageViewport,
   type PDFDocumentProxy,
-  type PDFPageProxy,
 } from 'pdfjs-dist/legacy/build/pdf.mjs'
-// What else of pdf.js a document is opened and looked through with.
-export { OPS, PDFDataRangeTransport } from 'pdfjs-dist/legacy/build/pdf.mjs'
-export type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+// What else of pdf.js a document is opened with.
+export { PDFDataRangeTransport } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api.js'
 import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?worker'
 import { PDFJS, PDFJS_FONTS } from './files.ts'
+import { MOST_PIXELS, wordsOn } from './pdfPage.ts'
 import type { Word } from './words.ts'
 
 // What homr itself draws a PDF at, in dots an inch. A PDF's own unit is
 // 1/72 inch.
 const DOTS_PER_INCH = 300
-// The fonts notation programs draw the signs of music with. Type3 is a
-// font of drawings, which abcm2ps makes its signs as.
-const MUSIC_FONTS =
-  /emmentaler|feta|aybabtu|bravura|leland|maestro|opus|petrucci|sonata|gonville|petaluma|musejazz|mscore|finale|november|inkpen|^type3$/i
-// Text with a control character or one of no script, or with no letter or
-// number that is not the hyphen between two syllables: a sign, not a word.
-const SIGN = /[\p{Cc}\p{Co}]|^(?![-‐‑–—]+$)[^\p{L}\p{N}]+$/u
-// A phone's browser gives no canvas of more pixels than this.
-export const MOST_PIXELS = 16_000_000
 
 export type PagePicture = {
   picture: Blob
@@ -124,42 +113,6 @@ export function openDocument(
     // The names of the fonts, by which the fonts of music are told.
     fontExtraProperties: true,
   }).promise
-}
-
-// The words a page holds as text, by where they are in a viewport of it. It is
-// asked for once the page is drawn, which brings its fonts, told by their names.
-export async function wordsOn(
-  page: PDFPageProxy,
-  viewport: PageViewport,
-): Promise<Word[]> {
-  const text = await page.getTextContent()
-  return text.items.flatMap((item): Word[] => {
-    // Words that stand upright, which marked content and turned text
-    // are not.
-    if (!('str' in item) || item.str.trim() === '') return []
-    const [across, up, , , x, y] = item.transform
-    if (up !== 0 || across <= 0) return []
-    // A notation program draws notes and clefs as the letters of a
-    // font of its own, which are no words.
-    const font: { name?: string } | undefined = page.commonObjs.has(
-      item.fontName,
-    )
-      ? page.commonObjs.get(item.fontName)
-      : undefined
-    if (MUSIC_FONTS.test(font?.name ?? '') || SIGN.test(item.str.trim())) {
-      return []
-    }
-    const [left, baseline] = viewport.convertToViewportPoint(x, y)
-    return [
-      {
-        text: item.str,
-        left,
-        right: left + item.width * viewport.scale,
-        baseline,
-        size: item.height * viewport.scale,
-      },
-    ]
-  })
 }
 
 // Opens a PDF. `base` is the address of the app's `reader/`.

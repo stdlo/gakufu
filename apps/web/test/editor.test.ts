@@ -174,7 +174,7 @@ import {
 } from '../src/issueActions.ts'
 import { wrongLength } from '../src/findings.ts'
 import { issuesOf } from '../src/issues.ts'
-import { tiedToPages, withUnsureOfPages } from '../src/pages.ts'
+import { tiedToPages, withUnsureOfPages } from '@gakufu/reader/pages'
 import {
   caretAt,
   changeVerse,

@@ -13,6 +13,9 @@
     "./served": "./src/servedFiles.ts",
     "./kept": "./src/keptFiles.ts",
     "./layout": "./src/layout.ts",
+    "./pages": "./src/pages.ts",
+    "./pdfPage": "./src/pdfPage.ts",
+    "./score": "./src/scoreOfPages.ts",
     "./words": "./src/words.ts"
   },
   "scripts": {

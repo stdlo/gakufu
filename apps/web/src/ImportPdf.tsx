@@ -11,7 +11,7 @@ import {
   type ImportService,
 } from './importService.ts'
 import { loadPages, loadReaders } from './lazy.ts'
-import { tiedToPages, withUnsureOfPages } from './pages.ts'
+import { tiedToPages, withUnsureOfPages } from '@gakufu/reader/pages'
 import { ReadInPage } from './ReadInPage.tsx'
 
 type Pages = Awaited<ReturnType<typeof loadPages>>

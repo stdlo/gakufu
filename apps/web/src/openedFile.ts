@@ -6,10 +6,10 @@ import {
   textThatFits,
   type ImportReport,
 } from '@gakufu/core'
+import { tiedToPages, withUnsureOfPages } from '@gakufu/reader/pages'
 import type { Song, Told } from '@gakufu/song'
 import { newId, saveRecord, saveScore, saveSource } from './db.ts'
 import { loadReaders } from './lazy.ts'
-import { tiedToPages, withUnsureOfPages } from './pages.ts'
 import { storedSong } from './stored.ts'
 
 const MEGABYTE = 1024 * 1024

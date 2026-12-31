@@ -2,17 +2,14 @@
 
 import {
   textThatFits,
-  unevenMeasures,
   type ImportReport,
   type ImportReportItem,
   type Score,
 } from '@gakufu/core'
-import { layoutOf, measuresIn, withPageStarts } from '@gakufu/reader/layout'
 import type { ReadPages } from '@gakufu/reader/page'
-import { placeWords } from '@gakufu/reader/words'
+import { tieToPages } from '@gakufu/reader/score'
 import { deleteSource, newId, saveScore, saveSource } from './db.ts'
 import { loadReaders } from './lazy.ts'
-import { tiedToPages, withUnsureOfPages } from './pages.ts'
 
 const NOT_MATCHED = 'Pages and their words: measures couldn’t be matched'
 const NO_ROOM = 'Pages: the browser had no room to keep them'
@@ -29,37 +26,29 @@ async function saveWithPages(
   pages: ReadPages['pages'],
   isNamed: boolean,
 ): Promise<ImportReportItem[]> {
-  if (measuresIn(pages) !== score.measures.length) {
+  const tied = tieToPages(score, pages, { isNamed })
+  if (!tied) {
     await saveScore(score)
     return [left(NOT_MATCHED)]
   }
-  const layout = layoutOf(pages, new Set(unevenMeasures(score)))
-  const placed = placeWords(withPageStarts(score, pages), pages, layout)
-  const worded = isNamed
-    ? {
-        ...placed.score,
-        title: score.title,
-        ...(score.composer && { composer: score.composer }),
-      }
-    : placed.score
   try {
     // The pages first: they are what may not fit in the browser's storage.
     await saveSource({
       id: score.id,
       pages: pages.map((page) => page.picture),
-      layout,
+      layout: tied.layout,
     })
   } catch {
-    await saveScore(worded)
-    return [...placed.items, left(NO_ROOM)]
+    await saveScore(tied.unmarked)
+    return [...tied.items, left(NO_ROOM)]
   }
   try {
-    await saveScore(withUnsureOfPages(tiedToPages(worded), layout))
+    await saveScore(tied.score)
   } catch (error) {
     await deleteSource(score.id)
     throw error
   }
-  return placed.items
+  return tied.items
 }
 
 // What a score that was read is called where its pages hold no title, or in any
