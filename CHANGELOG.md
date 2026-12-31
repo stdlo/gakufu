@@ -460,6 +460,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- While you write notes, a choice on the circle changes the note you hold, and writing goes on where it was.
 - A quick turn to a length on the circle keeps it when your finger stops short.
 - Triplet is no longer on the circle of lengths, where it changed nothing.
 - The arrow keys go round the second circle too, and no longer change the note under it.

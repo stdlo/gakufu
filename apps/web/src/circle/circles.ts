@@ -58,6 +58,9 @@ export type Held = {
   at: Point
   // The finger or the pencil that is down on it.
   by?: { pointerId: number }
+  // The editor as it was before, where notes were being written, for that to go
+  // on where it was.
+  writing?: Editor
 }
 
 // What stands in a choice: an icon, a character of the music font, or a letter.
@@ -358,7 +361,8 @@ export function kindSelected(
   return { kind: isOnRest ? 'rest' : 'note', verse: 1 }
 }
 
-// The mode that a choice is made in.
+// The mode that a choice is made in, whatever the score is in: a choice is for
+// what is held, and while notes are written a command is for the next one.
 export function modeFor(
   { kind }: Pick<Held, 'kind'>,
   editor: Editor,
@@ -368,5 +372,5 @@ export function modeFor(
       ? editor.mode
       : { name: 'measures', staves: 'one' }
   }
-  return editor.mode.name === 'notes' ? editor.mode : NORMAL
+  return NORMAL
 }

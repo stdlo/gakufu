@@ -11,6 +11,7 @@ import {
   coverEdges,
   fingerOn,
   modeNow,
+  newScore,
   notehead,
   openApp as openPhone,
   openSample,
@@ -160,6 +161,46 @@ test('back in the middle, with a second finger down, or by a tap beside it, the 
   assert.equal(await choice(page, 'Sharp').isVisible(), true)
   await page.touchscreen.tap(ASIDE.x, ASIDE.y)
   await closed('a tap beside it')
+})
+
+test('while notes are written, each choice is for what is held, and writing goes on where it was', async () => {
+  const { page, errors } = await openPhone(390, 844, 'on')
+  await newScore(page, 'Mine')
+  const finger = await holderOn(page)
+  const mine = (measure = 0) => stored(page, 'Mine', measure)
+  await pressButton(page)
+  await choice(page, 'Note').tap()
+  assert.equal(await modeNow(page), 'notes')
+  assert.equal((await mine())[0], 'B4 whole')
+
+  await page.keyboard.type('cdef')
+  assert.deepEqual(await mine(), [
+    'C5 quarter',
+    'D5 quarter',
+    'E5 quarter',
+    'F5 quarter',
+  ])
+  await finger.choose(await notehead(page, 2), 'Delete')
+  await finger.hold(await notehead(page, 1))
+  await finger.up()
+  await choice(page, 'Length').tap()
+  await choice(page, 'Eighth').tap()
+  // A circle that is closed leaves writing where it was too.
+  await finger.hold(await notehead(page, 0))
+  await finger.up()
+  await page.keyboard.press('Escape')
+  await circleOn(page).waitFor({ state: 'detached' })
+  assert.equal(await modeNow(page), 'notes')
+  await page.keyboard.type('g')
+  assert.deepEqual(await mine(), [
+    'C5 quarter',
+    'D5 eighth',
+    'rest eighth',
+    'rest quarter',
+    'F5 quarter',
+  ])
+  assert.equal((await mine(1))[0], 'G5 quarter')
+  assert.deepEqual(errors, [])
 })
 
 // A pencil that is down on a place, as the browser's own input.

@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import type { Command } from '../command.ts'
+import type { Editor } from '../editor.ts'
 import { setEditing } from '../modes.ts'
 import { PlusSheet } from '../PlusSheet.tsx'
 import { useSettings } from '../settings.ts'
@@ -16,6 +18,7 @@ import {
   type Held,
 } from './circles.ts'
 import { SignOf } from './SignOf.tsx'
+import { goOnWriting } from './writing.ts'
 import './circle.css'
 
 const NAMED: Record<CircleKind, string> = {
@@ -34,12 +37,13 @@ export function CircleButton(props: { onHold: (held: Held) => void }) {
   const selected = useEditor((editor) => kindSelected(editor)?.kind)
   if (!selected) return null
   function open(button: Element, by?: Held['by']) {
-    const kind = kindSelected(getEditor())
+    const editor = getEditor()
+    const kind = kindSelected(editor)
     const { left, top, width, height } = button.getBoundingClientRect()
     const at = { x: left + width / 2, y: top + height / 2 }
-    if (kind) {
-      props.onHold({ ...kind, at, ...(by && { by }) })
-    }
+    if (!kind) return
+    const writing = editor.mode.name === 'notes' && { writing: editor }
+    props.onHold({ ...kind, at, ...(by && { by }), ...writing })
   }
   return (
     <button
@@ -72,30 +76,74 @@ export function CircleTools(props: {
 }) {
   const { run, held, onHold } = props
   const [hasMore, setMore] = useState(false)
+  // The writing that goes on once what is held has been changed.
+  const writing = useRef<Editor>(undefined)
   const choices = useMemo(
     () => (held ? choicesFor(getEditor(), held) : []),
     [held],
   )
-  function choose(choice: Choice) {
-    if (!held) return
+
+  // Goes on writing, unless a choice has gone on to another mode, as to type a
+  // word. What was said of the choice stays.
+  function goOn() {
+    const was = writing.current
+    writing.current = undefined
+    const { mode, notice, offer } = getEditor()
+    if (!was || (mode.name !== 'normal' && mode.name !== 'notes')) return
+    update((editor) => ({ ...goOnWriting(editor, was), notice, offer }))
+  }
+
+  function letGo() {
+    writing.current = held?.writing
     onHold(undefined)
+  }
+
+  function choose({ command }: Choice) {
+    if (!held) return
+    letGo()
     update((editor) => ({
       ...setEditing(editor, true),
       mode: modeFor(held, editor),
     }))
-    if (choice.command) run(choice.command)
-    else setMore(true)
+    if (!command) {
+      setMore(true)
+      return
+    }
+    run(command)
+    goOn()
   }
+
+  // A menu that “More” opened, and the search of every command, are for what
+  // was held as well. Writing goes on once the menu is closed, and is left for
+  // the search.
+  function closeMore(chosen?: Command) {
+    setMore(false)
+    const menu = document.querySelector<HTMLElement>(
+      '[popover=auto]:popover-open',
+    )
+    if (chosen?.id === 'palette') writing.current = undefined
+    else if (menu) {
+      menu.addEventListener('toggle', function onToggle({ newState }) {
+        if (newState !== 'closed') return
+        menu.removeEventListener('toggle', onToggle)
+        goOn()
+      })
+    } else goOn()
+  }
+
   return (
     <>
-      {hasMore && <PlusSheet run={run} onClose={() => setMore(false)} />}
+      {hasMore && <PlusSheet run={run} onClose={closeMore} />}
       {held && (
         <CircleMenu
           held={held}
           label={NAMED[held.kind]}
           choices={choices}
           onChoose={choose}
-          onClose={() => onHold(undefined)}
+          onClose={() => {
+            letGo()
+            goOn()
+          }}
         />
       )}
     </>

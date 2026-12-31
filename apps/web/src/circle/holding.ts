@@ -74,11 +74,12 @@ function findUnder(
 // Selects what a finger has rested on, for the circle to open for it, or finds
 // nothing there that has one. While viewing, it is touched as by a tap. A finger
 // does nothing so while words are typed, or while selecting is held on, when it
-// takes more or fewer notes.
+// takes more or fewer notes. While notes are written that stays on, so that no
+// key of the piano goes from under a finger.
 export function takeHold(
   under: Under,
   point: Point,
-): Pick<Held, 'kind' | 'verse'> | undefined {
+): Omit<Held, 'at' | 'by'> | undefined {
   const editor = getEditor()
   const { name } = editor.mode
   const isTyping = name === 'lyrics' || name === 'chords'
@@ -88,10 +89,14 @@ export function takeHold(
   const { selecting, mode } = found
   const held = kindSelected({ ...selecting, mode })
   if (!held) return undefined
-  update(() =>
-    name === 'view'
-      ? touch(selecting, mode)
-      : { ...selecting, mode: modeFor(held, selecting) },
-  )
+  if (name === 'view') {
+    update(() => touch(selecting, mode))
+    return held
+  }
+  if (name === 'notes') {
+    update(() => selecting)
+    return { ...held, writing: editor }
+  }
+  update(() => ({ ...selecting, mode: modeFor(held, selecting) }))
   return held
 }

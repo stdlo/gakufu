@@ -1,7 +1,15 @@
-// Where the circle of choices stands, and what a finger on it means.
+// Where the circle of choices stands, what a finger on it means, and how writing
+// goes on after a choice.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import {
+  odeToJoy,
+  staffMeasureAt,
+  TICKS_PER_QUARTER,
+  type EventRef,
+} from '@gakufu/core'
+import { remove } from '../src/changes.ts'
 import {
   hasTurned,
   isOnCircle,
@@ -14,6 +22,11 @@ import {
   type Point,
   type Way,
 } from '../src/circle/ring.ts'
+import { goOnWriting } from '../src/circle/writing.ts'
+import { NORMAL, openScore, undo, type Editor } from '../src/editor.ts'
+import { setBase } from '../src/lengths.ts'
+import { setEditing, toggleNotes } from '../src/modes.ts'
+import { select } from '../src/selection.ts'
 
 const PHONE = { left: 0, top: 0, right: 390, bottom: 844 }
 
@@ -118,4 +131,57 @@ test('a tap is on an open circle as far out as its words, and beside it from the
   const middle = { x: 200, y: 400 }
   assert.equal(isOnCircle({ x: 340, y: 400 }, middle), true)
   assert.equal(isOnCircle({ x: 200, y: 570 }, middle), false)
+})
+
+// An event of the first measure of Ode to Joy, whose upper staff has the
+// quarters E E F G there.
+function eventOf(event: number): EventRef {
+  return { part: 0, staff: 0, measure: 0, voice: 0, event }
+}
+
+function written({ score }: Editor): string[] {
+  const { voices } = staffMeasureAt(score, eventOf(0))
+  return (voices[0]?.events ?? []).map(
+    ({ notes, duration }) => `${notes[0]?.step ?? 'rest'} ${duration.base}`,
+  )
+}
+
+// What a choice leaves that is made for a note while notes are written.
+function madeAt(
+  writing: Editor,
+  event: number,
+  change: (editor: Editor) => Editor,
+): Editor {
+  const holding = { ...select(writing, eventOf(event)), mode: NORMAL }
+  return goOnWriting(change(holding), writing)
+}
+
+test('after a choice, and after an undo of it, writing goes on where it was', () => {
+  const ode = setEditing(openScore(odeToJoy()), true)
+  const writing = toggleNotes(select(ode, eventOf(3)))
+  const deleted = madeAt(writing, 1, remove)
+  assert.deepEqual(written(deleted), [
+    'E quarter',
+    'rest quarter',
+    'F quarter',
+    'G quarter',
+  ])
+  const undone = undo(deleted)
+  assert.deepEqual(written(undone), written(writing))
+  const untouched = madeAt(writing, 1, (editor) => editor)
+  for (const { mode, cursor, selection } of [deleted, undone, untouched]) {
+    assert.equal(mode.name, 'notes')
+    assert.equal(cursor.tick, 3 * TICKS_PER_QUARTER)
+    assert.deepEqual(selection?.head, eventOf(3))
+  }
+})
+
+test('writing goes on after a note that a choice makes last over the place it was at', () => {
+  const ode = setEditing(openScore(odeToJoy()), true)
+  const gap = remove(select(ode, eventOf(2)))
+  const writing = toggleNotes(select(gap, eventOf(2)))
+  assert.equal(writing.cursor.tick, 2 * TICKS_PER_QUARTER)
+  const longer = madeAt(writing, 1, (editor) => setBase(editor, 'half'))
+  assert.deepEqual(written(longer), ['E quarter', 'E half', 'G quarter'])
+  assert.equal(longer.cursor.tick, 3 * TICKS_PER_QUARTER)
 })

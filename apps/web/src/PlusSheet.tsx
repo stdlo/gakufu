@@ -15,14 +15,19 @@ import { TransposeOpener } from './Transpose.tsx'
 // search of every command for the rest. The table of commands says what is in it. It has only what
 // the mode offers and the kit has no button for, the ways to other kits
 // first, and closes at a choice.
-export function PlusSheet(props: { run: Run; onClose: () => void }) {
+export function PlusSheet(props: {
+  run: Run
+  // Closed by a choice, which it then says, or without one.
+  onClose: (chosen?: Command) => void
+}) {
   const { onClose } = props
   const box = useRef<HTMLDivElement>(null)
-  useLeaving(box, true, onClose, onClose)
+  const leave = () => onClose()
+  useLeaving(box, true, leave, leave)
   const where = whereOf(getEditor())
   const run: Run = (command, answer) => {
-    onClose()
     props.run(command, answer)
+    onClose(command)
   }
   const toolsIn = (part: TouchPlace) =>
     COMMANDS.filter(
