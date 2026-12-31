@@ -829,7 +829,7 @@ test("each mode's word is on the status line in its colour, and the cursor has t
     for (const key of keys) await page.keyboard.press(key)
     shown.push(await modeShown(page, mark, paint))
   }
-  await enter([], '.selected', 'outline-color')
+  await enter([], '.selected', 'border-bottom-color')
   await enter(['e'], '.selected', 'background-color')
   await enter(['n'], '.cursor', 'border-left-color')
   await enter(['#'], '.slot', 'border-top-color')
@@ -976,6 +976,21 @@ test('a mode begins at the first whole line on the screen where the selected not
   assert.ok(mark && sheet)
   assert.ok(mark.y >= sheet.y)
   assert.ok(mark.y + mark.height <= sheet.y + sheet.height)
+  assert.deepEqual(errors, [])
+})
+
+test('while viewing, the selected note has a band over its whole staff, and the editing bar is dimmed and says how to edit', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const band = await page.locator('.overlay .selected').boundingBox()
+  const lines = await page.locator('.systems .vf-stave').first().boundingBox()
+  assert.ok(band && lines)
+  assert.ok(band.y < lines.y)
+  assert.ok(band.y + band.height > lines.y + lines.height)
+  const notes = page.getByRole('button', { name: 'Notes', exact: true })
+  assert.equal(await notes.getAttribute('aria-disabled'), 'true')
+  await notes.click({ force: true })
+  await page.getByText('Viewing. E to edit.').waitFor()
   assert.deepEqual(errors, [])
 })
 

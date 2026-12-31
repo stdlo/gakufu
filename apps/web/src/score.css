@@ -171,16 +171,18 @@
 }
 
 /* The cursor on the page has the mode's colour and a shape of its own in
-   each mode: a tint over what is selected, and while viewing only its
-   outline. */
+   each mode: a tint over what is selected, and while viewing a band in the grey
+   of small print over all of the staff, on a thick foot that is clear of the
+   notes, since a line under a note alone would read as a mark on it. */
 .selected {
   background: var(--mode-soft);
   border-radius: var(--round-small);
 }
 
 .editor[data-mode='view'] .selected {
-  background: none;
-  outline: 1px solid var(--mode);
+  background: color-mix(in srgb, var(--mode) 36%, transparent);
+  border-bottom: 4px solid var(--mode);
+  border-radius: 0;
 }
 
 /* In Measures, a box round each selected measure, barline to barline. */
