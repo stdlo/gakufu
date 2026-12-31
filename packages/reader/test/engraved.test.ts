@@ -145,19 +145,21 @@ test('a page whose signs are in no font that says which they are gives no measur
   assert.deepEqual((await measuresOf(lines)).flat(2), [])
 })
 
-// A score of one staff with these notes, a quarter each, in each measure.
-function scoreOf(measures: string[]) {
-  const note = (name: string) =>
-    `<note><pitch><step>${name}</step><octave>4</octave></pitch>` +
-    '<duration>1</duration><type>quarter</type></note>'
+const pitched = (name: string) =>
+  `<pitch><step>${name}</step><octave>4</octave></pitch>`
+const QUARTER = '<duration>1</duration><type>quarter</type>'
+const note = (name: string) => `<note>${pitched(name)}${QUARTER}</note>`
+
+// A score of one staff with what is in each measure, in MusicXML.
+function scoreIn(measures: string[]) {
   const { score } = importMusicXml(
     '<score-partwise version="4.0"><part-list><score-part id="P1"/></part-list>' +
       `<part id="P1">${measures
         .map(
-          (names, index) =>
+          (inside, index) =>
             `<measure number="${index + 1}"><attributes><divisions>1</divisions>` +
             '<time><beats>2</beats><beat-type>4</beat-type></time></attributes>' +
-            `${[...names].map(note).join('')}</measure>`,
+            `${inside}</measure>`,
         )
         .join('')}</part></score-partwise>`,
     'read',
@@ -165,16 +167,67 @@ function scoreOf(measures: string[]) {
   return score
 }
 
+// The same with these notes, a quarter each, in each measure.
+const scoreOf = (measures: string[]) =>
+  scoreIn(measures.map((names) => [...names].map(note).join('')))
+
 const engraved = (measures: string[]) =>
   measures.map((names) => ({
     staves: [[...names].map((name) => `${name.toLowerCase()}4 4`)],
   }))
 
 test('a measure is doubted where its notes are not those of the engraving, and on either side of one that was not read', () => {
-  const page = engraved(['CD', 'EF', 'GA', 'CC', 'DD'])
+  const page = { engraved: engraved(['CD', 'EF', 'GA', 'CC', 'DD']) }
   const doubted = (read: string[]) => [...measuresUnlike(scoreOf(read), page)]
   assert.deepEqual(doubted(['CD', 'EF', 'GA', 'CC', 'DD']), [])
   assert.deepEqual(doubted(['CD', 'EF', 'GB', 'CC', 'DD']), [2])
   assert.deepEqual(doubted(['CD', 'EF', 'CC', 'DD']), [1, 2])
   assert.deepEqual(doubted(['CD', 'EF', 'GA', 'EE', 'CC', 'DD']), [3])
+})
+
+const REST = `<note><rest/>${QUARTER}</note>`
+const small = (name: string) =>
+  `<note><grace/>${pitched(name)}<type>eighth</type></note>`
+const atBarLine = (inside: string) => `<barline>${inside}</barline>`
+const [C, D] = [note('C'), note('D')]
+const TIED_C =
+  `<note>${pitched('C')}<duration>1</duration><tie type="start"/>` +
+  '<type>quarter</type></note>'
+const BACK = '<backup><duration>2</duration></backup>'
+const inSecondVoice = (inside: string) =>
+  inside.replaceAll('<type>', '<voice>2</voice><type>')
+const FIRST_TIME = atBarLine('<ending number="1" type="start"/>')
+const THEN_BACK = atBarLine('<ending number="1" type="stop"/>')
+
+// What one reading has in a measure, and another in its place.
+const READ_OTHERWISE: [what: string, one: string, other: string][] = [
+  ['a small note', small('B') + C + D, C + D],
+  ['the pitch of a small note', small('B') + C + D, small('A') + C + D],
+  ['the order of two notes', C + D, D + C],
+  ['the order of a note and a rest', C + REST, REST + C],
+  ['a tie', TIED_C + C, C + C],
+  ['a repeat', C + D + atBarLine('<repeat direction="backward"/>'), C + D],
+  ['an ending', FIRST_TIME + C + D + THEN_BACK, C + D],
+  [
+    'which voice has a note',
+    C + D + BACK + inSecondVoice(note('A') + note('B')),
+    C + note('B') + BACK + inSecondVoice(note('A') + D),
+  ],
+]
+
+for (const [what, one, other] of READ_OTHERWISE) {
+  test(`a measure is doubted where a second reading differs in ${what}`, () => {
+    const readings = [one, other].map((second) =>
+      scoreIn([C + D, second, D + D]),
+    )
+    const [first, again] = readings
+    assert.ok(first && again)
+    assert.deepEqual([...measuresUnlike(first, { again })], [1])
+    assert.deepEqual([...measuresUnlike(first, { again: first })], [])
+  })
+}
+
+test('every measure is doubted where a second reading found nothing', () => {
+  const read = scoreOf(['CD', 'EF'])
+  assert.deepEqual([...measuresUnlike(read, { again: undefined })], [0, 1])
 })

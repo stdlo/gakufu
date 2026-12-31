@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { ReadPages } from '@gakufu/reader/page'
-import type { MeasureNotes } from '@gakufu/reader/unlike'
+import type { SecondLook } from '@gakufu/reader/unlike'
 import { issuesOf } from '@gakufu/web/issues'
 import {
   fileOfPiece,
@@ -105,19 +105,20 @@ function readPages(measuresFound: number): ReadPages {
   }
 }
 
-// The same line as something else has it.
-const others = (notes: string[]) =>
-  notes.map((note) => ({ staves: [[`${note}5 1`]] }))
+// The same line as the signs on its page have it.
+const signs = (notes: string[]) => ({
+  engraved: notes.map((note) => ({ staves: [[`${note}5 1`]] })),
+})
 
-async function issuesIn(read: ReadPages, found: MeasureNotes[]) {
-  const made = await scoreOf(read, 'Study', found)
+async function issuesIn(read: ReadPages, look: SecondLook) {
+  const made = await scoreOf(read, 'Study', look)
   assert.ok(made)
   return issuesOf(made.score).map(({ says }) => says)
 }
 
 test('a measure whose notes are not those of the second look at its page is an issue, however sure homr was', async () => {
-  assert.deepEqual(await issuesIn(readPages(3), others(['c', 'd', 'e'])), [])
-  assert.deepEqual(await issuesIn(readPages(3), others(['c', 'c', 'e'])), [
+  assert.deepEqual(await issuesIn(readPages(3), signs(['c', 'd', 'e'])), [])
+  assert.deepEqual(await issuesIn(readPages(3), signs(['c', 'c', 'e'])), [
     'Measure 2: notes may be misread.',
   ])
 })
@@ -130,19 +131,19 @@ test('a measure with more voices than a score has room for is an issue', async (
     `<voice>${number}</voice><type>whole</type></note>`
   const third = '</measure><measure number="3">'
   const musicXml = read.musicXml.replace(third, voice(2) + voice(3) + third)
-  const found = [
+  const engraved = [
     { staves: [['c5 1']] },
     { staves: [['d5 1', 'd5 1']] },
     { staves: [['e5 1']] },
   ]
-  assert.deepEqual(await issuesIn({ ...read, musicXml }, found), [
+  assert.deepEqual(await issuesIn({ ...read, musicXml }, { engraved }), [
     'Measure 2: notes may be misread.',
   ])
 })
 
 test('where the measures can’t be matched to the page, every one is an issue', async () => {
-  const found = others(['c', 'd', 'e'])
-  const made = await scoreOf(readPages(2), 'Study', found)
+  const look = signs(['c', 'd', 'e'])
+  const made = await scoreOf(readPages(2), 'Study', look)
   assert.ok(made)
   assert.equal(issuesOf(made.score).length, 3)
   assert.deepEqual(made.original, {

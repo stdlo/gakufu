@@ -11,20 +11,13 @@ import {
 } from '@gakufu/core'
 import type { Part } from '@gakufu/pages'
 import { pngOf, sixteenGrays } from '@gakufu/pages/files'
-import {
-  engravedMeasures,
-  type EngravedMeasure,
-} from '@gakufu/reader/engravedNotes'
+import { engravedMeasures } from '@gakufu/reader/engravedNotes'
 import type { PagePicture } from '@gakufu/reader/pdfPage'
 import type { ReadPages } from '@gakufu/reader/page'
 import { pieceToFile, type Original } from '@gakufu/reader/pieceFile'
 import { tieToPages } from '@gakufu/reader/score'
 import { signsBetween, type Signs } from '@gakufu/reader/signs'
-import {
-  measuresUnlike,
-  notesOf,
-  type MeasureNotes,
-} from '@gakufu/reader/unlike'
+import { measuresUnlike, type SecondLook } from '@gakufu/reader/unlike'
 import type { Word } from '@gakufu/reader/words'
 import { issuesOf } from '@gakufu/web/issues'
 import {
@@ -55,7 +48,7 @@ type DrawnPiece = {
   pages: PagePicture[]
   // The notes that the signs of a notation program say it has, where one drew
   // it, and else its pages as another picture, for a second reading.
-  check: { engraved: EngravedMeasure[] } | { again: PagePicture[] }
+  check: Extract<SecondLook, { engraved: unknown }> | { again: PagePicture[] }
 }
 
 async function pictureOf(picture: Gray): Promise<PagePicture> {
@@ -132,12 +125,12 @@ function scoreIn({ musicXml }: ReadPages) {
 
 // Gives a score that was read its title, and marks every measure in doubt:
 // those that homr was unsure of, those that don't add up, those with more
-// voices than a score has room for, and those whose notes are not the ones that
-// `others` has.
+// voices than a score has room for, and those that a second look at the pages
+// has otherwise.
 export async function scoreOf(
   read: ReadPages,
   title: string,
-  others: MeasureNotes[],
+  look: SecondLook,
 ): Promise<{ score: Score; original: Original } | undefined> {
   const made = scoreIn(read)
   if (!made) return undefined
@@ -145,7 +138,7 @@ export async function scoreOf(
   const score = { ...made.score, title }
   const doubted = [
     ...measuresWithLostNotes(made.report),
-    ...measuresUnlike(score, others),
+    ...measuresUnlike(score, look),
   ]
   const tied = tieToPages(score, pages, { isNamed: true, doubted })
   const pictures = await Promise.all(
@@ -208,18 +201,17 @@ async function readAll(pieces: PagePicture[][]): Promise<Read[]> {
   return all
 }
 
-// The notes that a second look at each piece says it has.
-async function checksOf(drawn: DrawnPiece[]): Promise<MeasureNotes[][]> {
+// What a second look at each piece says is in it.
+async function lookAgain(drawn: DrawnPiece[]): Promise<SecondLook[]> {
   const again = drawn.flatMap(({ check }) =>
     'again' in check ? [check.again] : [],
   )
   const second = (await readAll(again)).values()
   return drawn.map(({ check }) => {
-    if ('engraved' in check) return check.engraved
+    if ('engraved' in check) return check
     const read = second.next().value
     const made = read && 'musicXml' in read ? scoreIn(read) : undefined
-    // With nothing read, every measure of the first reading is in doubt.
-    return made ? notesOf(made.score) : []
+    return { again: made?.score }
   })
 }
 
@@ -237,16 +229,15 @@ export async function readBook(
     const drawn = await drawPieces(pages, asked)
     await pages.close()
     const readings = await readAll(drawn.map((piece) => piece.pages))
-    const checks = await checksOf(drawn)
+    const looks = await lookAgain(drawn)
 
     for (const [at, piece] of asked.entries()) {
       const read = readings[at]
+      const look = looks[at]
       const index = now[at]
-      if (!read || index === undefined) continue
+      if (!read || !look || index === undefined) continue
       const made =
-        'unread' in read
-          ? undefined
-          : await scoreOf(read, piece.title, checks[at] ?? [])
+        'unread' in read ? undefined : await scoreOf(read, piece.title, look)
       if (made) {
         const { score, original } = made
         await writeWhole(fileOfPiece(book, index), pieceToFile(score, original))

@@ -1,52 +1,107 @@
-// Whether a score that was read from pictures of its pages has the notes that
-// something else says are on them: a notation program's own signs, or a second
-// reading.
+// Whether a score that was read from pictures of its pages has what something
+// else says is on them: the notes that a notation program's own signs show, or
+// all of a second reading.
 
-import { DURATION_BASES, type Score } from '@gakufu/core'
+import {
+  DURATION_BASES,
+  eventStarts,
+  type Duration,
+  type MeasureMeta,
+  type Pitch,
+  type Score,
+} from '@gakufu/core'
 import { MARKS, type EngravedMeasure } from './engravedNotes.ts'
 
-// The notes of each staff in a measure, in the words that an engraved measure
-// has them in.
-export type MeasureNotes = Pick<EngravedMeasure, 'staves'>
+// What is written in a measure, each thing in words, staff by staff and in no
+// order.
+type InWords = Pick<EngravedMeasure, 'staves'>
 
-export function notesOf(score: Score): MeasureNotes[] {
+// What a score is compared with. A second reading of pages in which nothing was
+// read is none.
+export type SecondLook = { engraved: InWords[] } | { again: Score | undefined }
+
+const pitchInWords = ({ step, alter, octave }: Pitch) =>
+  step.toLowerCase() + MARKS[alter] + octave
+
+const lengthInWords = ({ base, dots }: Duration) =>
+  2 ** DURATION_BASES.indexOf(base) + '.'.repeat(dots)
+
+// The notes of each measure in the words that an engraved measure has them in,
+// which say nothing of voices, of time, or of any sign but a note's own.
+function notesOf(score: Score): InWords[] {
   const staves = score.parts.flatMap((part) => part.staves)
   return score.measures.map((_, measure) => ({
     staves: staves.map((staff) =>
       (staff.measures[measure]?.voices ?? []).flatMap(({ events }) =>
-        events.flatMap(({ duration: { base, dots }, notes }) => {
-          const length = 2 ** DURATION_BASES.indexOf(base) + '.'.repeat(dots)
-          return notes.map(
-            ({ step, alter, octave }) =>
-              `${step.toLowerCase()}${MARKS[alter]}${octave} ${length}`,
-          )
-        }),
+        events.flatMap(({ duration, notes }) =>
+          notes.map(
+            (note) => `${pitchInWords(note)} ${lengthInWords(duration)}`,
+          ),
+        ),
       ),
     ),
   }))
 }
 
-// How many notes two lists share.
+function repeatsIn(meta: MeasureMeta): string[] {
+  const { repeatStart, repeatEnd, ending = [] } = meta
+  return [
+    ...(repeatStart ? ['repeat from'] : []),
+    ...(repeatEnd ? ['repeat to'] : []),
+    ...ending.map((pass) => `ending ${pass}`),
+  ]
+}
+
+// All that is compared of two readings: each note with its tie, the small notes
+// before it, and each rest, in its voice and at its time, and the repeats. As
+// each has its time, two voices with the same words have them in the same order.
+function eventsOf(score: Score): InWords[] {
+  const staves = score.parts.flatMap((part) => part.staves)
+  return score.measures.map((meta, measure) => ({
+    staves: [
+      ...staves.map((staff) =>
+        (staff.measures[measure]?.voices ?? []).flatMap((voice, number) => {
+          const starts = eventStarts(voice)
+          return voice.events.flatMap((event, index) => {
+            const { duration, notes, grace, hidden } = event
+            if (hidden) return []
+            const at = `voice ${number} at ${starts[index]}:`
+            const length = lengthInWords(duration)
+            if (notes.length === 0) return [`${at} rest ${length}`]
+            const small = grace?.pitches.map(pitchInWords) ?? []
+            return [
+              ...(small.length > 0 ? [`${at} small ${small.join(' ')}`] : []),
+              ...notes.map((note) => {
+                const tie = note.tieToNext ? ' tied' : ''
+                return `${at} ${pitchInWords(note)} ${length}${tie}`
+              }),
+            ]
+          })
+        }),
+      ),
+      repeatsIn(meta),
+    ],
+  }))
+}
+
+// How many words two lists share.
 function shared(one: string[], other: string[]): number {
   const left = [...other]
-  return one.filter((note) => {
-    const at = left.indexOf(note)
+  return one.filter((word) => {
+    const at = left.indexOf(word)
     if (at !== -1) left.splice(at, 1)
     return at !== -1
   }).length
 }
 
-// How far apart two measures are, from 0 for the same notes to 1 for none
-// shared. A line of music may leave out a staff that is silent, and its notes
+// How far apart two measures are, from 0 for the same words to 1 for none
+// shared. A line of music may leave out a staff that is silent, and its words
 // are then compared without regard to their staves.
-function apart(
-  { staves: one }: MeasureNotes,
-  { staves: other }: MeasureNotes,
-): number {
+function apart({ staves: one }: InWords, { staves: other }: InWords): number {
   const [first, second] =
     one.length === other.length ? [one, other] : [[one.flat()], [other.flat()]]
   const both = first.reduce(
-    (sum, notes, staff) => sum + shared(notes, second[staff] ?? []),
+    (sum, words, staff) => sum + shared(words, second[staff] ?? []),
     0,
   )
   const all = one.flat().length + other.flat().length
@@ -54,17 +109,18 @@ function apart(
 }
 
 // A measure that is in only one of the two costs as much as one that shares no
-// note with the other's.
+// word with the other's.
 const LEFT_OUT = 1
 
-// The measures of a score, from 0, that don't have the notes of the others, once
+// The measures of a score, from 0, that are not as the second look has them, once
 // the two are laid beside each other so that they agree the most. A measure on
-// either side of one that the score has none for is among them.
-export function measuresUnlike(
-  score: Score,
-  others: MeasureNotes[],
-): Set<number> {
-  const read = notesOf(score)
+// either side of one that the score has none for is among them. Where the second
+// look has nothing, all are.
+export function measuresUnlike(score: Score, look: SecondLook): Set<number> {
+  const [read, others] =
+    'engraved' in look
+      ? [notesOf(score), look.engraved]
+      : [eventsOf(score), look.again ? eventsOf(look.again) : []]
   const differences = read.map((measure) =>
     others.map((other) => apart(measure, other)),
   )

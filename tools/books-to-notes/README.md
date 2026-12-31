@@ -36,7 +36,7 @@ In Gakufu's library press “Import”, then “Open a folder”, and choose a b
 1. Each page is drawn. One that is a scan is cleaned and held straight, as in the app.
 2. The pieces are found as "Import PDF" finds them, by their final bar lines, numbers, and names. A book with none of those stays one piece.
 3. homr reads each piece.
-4. Something else then says what notes the piece has. Where a notation program made the page, that is the page itself: its noteheads, accidentals, and clefs are characters of a music font, and are read as what they are. Otherwise homr reads the page a second time, made a little smaller.
+4. Something else then says what notes the piece has. Where a notation program made the page, that is the page itself: its noteheads, accidentals, and clefs are characters of a music font, and are read as what they are. Otherwise homr reads the page a second time, made a little smaller, and the two readings are compared note by note, voice by voice, in their order, with their rests, ties, small notes, and repeats.
 5. A measure is in doubt when homr was unsure of a note in it, when its notes don't add up, or when the two of step 4 differ. Where the measures can't be matched to the page at all, every one is.
 
 ## How right it is
@@ -45,13 +45,14 @@ Measured on music whose every note is known. A measure is wrong when any note in
 
 | Pages | Measures | Wrong | Wrong and marked | Wrong and not marked | Marked |
 |---|---|---|---|---|---|
-| A scanned book of piano pieces, 7 pages | 191 | 44 | 41 | 3 | 49% |
-| 16 piano scores as clean scans, 32 pages | 606 | 34 | 28 | 6 | 20% |
+| A scanned book of piano pieces, 7 pages | 191 | 44 | 41 | 3 | 50% |
+| 16 piano scores as clean scans, 32 pages | 606 | 37 | 32 | 5 | 20% |
 | The same 16 as MuseScore's PDFs, notes alone | 606 | 19 | 19 | 0 | 15% |
 
-- On a scan about one wrong measure in nine has no mark. So a score whose issues are all settled can still be wrong.
+- On a scan about one wrong measure in ten has no mark. So a score whose issues are all settled can still be wrong.
+- homr mostly makes the same mistake in both readings of a scan. With voices, times, rests, ties, small notes, and repeats counted too, 109 measures of the 16 scores were wrong, and 38 of those had no mark.
 - In MuseScore's PDFs the notes were caught each time, but not when each is played: 24 more measures had the right notes at a wrong time, as a wrong figure on a group of three, and 2 of those had no mark.
-- Slurs, dynamics, fingerings, and words are not compared with anything. A scan's words are not read at all, so its pieces are named by the book and their number.
+- Nothing checks slurs, dynamics, fingerings, ornaments, or words on any page, nor, on a page a notation program made, when a note is played, its voice, rests, ties, small notes, or repeats. A scan's words are not read at all, so its pieces are named by the book and their number.
 
 The page's own signs are read where its font follows SMuFL, the standard that names the signs of a music font, and the PDF says which character each is. MuseScore's PDFs do, in each of its fonts tried: Leland, Bravura, Petaluma, Gonville, and Emmentaler. LilyPond's do not say it, and PDFs from Finale, Sibelius, and Dorico have not been tried. Those are read twice, as a scan is.
 
