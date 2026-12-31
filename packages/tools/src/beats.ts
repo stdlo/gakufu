@@ -18,8 +18,9 @@ export type Pace = {
   between: Between
 }
 
-// Beats at a pace, counted from one that falls at `from`, in seconds, and is
-// the measure's `first`, with 0 for its downbeat.
+// Ticks at a pace, counted from one that falls at `from`, in seconds, and is
+// the measure's `first`, with 0 for its downbeat. The parts of the beats count
+// too.
 export type Counting = Pace & { from: number; first: number }
 
 export type Tick = ClickBeat & { isBetween: boolean }
@@ -28,39 +29,69 @@ export type Tick = ClickBeat & { isBetween: boolean }
 // is over, from 0 up to 1.
 export type BeatNow = { beat: number; share: number }
 
+function secondsBetween({ tempo, between }: Pace): number {
+  return 60 / tempo / between
+}
+
+function timeOf(counting: Counting, index: number): number {
+  return counting.from + index * secondsBetween(counting)
+}
+
+// Which tick, counted from the one at `from`, is the first that is not before
+// a time.
+function firstFrom(counting: Counting, time: number): number {
+  const near = Math.floor((time - counting.from) / secondsBetween(counting))
+  let index = Math.max(0, near - 1)
+  while (timeOf(counting, index) < time) index += 1
+  return index
+}
+
 // The ticks from one time up to, but not at, another.
 export function ticksIn(counting: Counting, from: number, to: number): Tick[] {
-  const { tempo, beats, between, first } = counting
-  const seconds = 60 / tempo / between
+  const { beats, between, first } = counting
   const ticks: Tick[] = []
-  const start = Math.floor((from - counting.from) / seconds)
-  for (let index = Math.max(0, start); ; index += 1) {
-    const time = counting.from + index * seconds
+  for (let index = firstFrom(counting, from); ; index += 1) {
+    const time = timeOf(counting, index)
     if (time >= to) return ticks
-    if (time < from) continue
-    const isBetween = index % between !== 0
-    const beat = (first + index / between) % beats
-    ticks.push({ time, isDownbeat: !isBetween && beat === 0, isBetween })
+    const tick = (first + index) % (beats * between)
+    ticks.push({
+      time,
+      isDownbeat: tick === 0,
+      isBetween: tick % between !== 0,
+    })
   }
 }
 
 export function beatAt(counting: Counting, time: number): BeatNow | undefined {
-  if (time < counting.from) return undefined
-  const passed = ((time - counting.from) * counting.tempo) / 60
+  const { from, first, beats, between } = counting
+  if (time < from) return undefined
+  const passed = (first + (time - from) / secondsBetween(counting)) / between
   const whole = Math.floor(passed)
-  return {
-    beat: (counting.first + whole) % counting.beats,
-    share: passed - whole,
-  }
+  return { beat: whole % beats, share: passed - whole }
 }
 
-// The same beats at another pace from a time on: the beat that sounds then
-// stands, and the next one comes as the new pace has it.
+// The same beats at another pace from a time on, whose own tick is still to
+// come. What has sounded stands, and the next tick is the one that comes after
+// it, at once where the new pace would have had it already. Where the beats are
+// divided anew it goes by the beat. A beat that the measure no longer has is
+// its last, so that the next one is the first.
 export function paced(counting: Counting, pace: Pace, time: number): Counting {
-  const now = beatAt(counting, time)
-  if (!now) return { ...counting, ...pace }
-  const from = time - (now.share * 60) / counting.tempo
-  return { ...pace, from, first: now.beat % pace.beats }
+  if (time < counting.from) return { ...counting, ...pace }
+  const { beats, between } = counting
+  const last = firstFrom(counting, time) - 1
+  const tick = (counting.first + last + beats * between) % (beats * between)
+  const part = tick % between
+  const isDividedAnew = pace.between !== between
+  const beat = Math.min((tick - part) / between, pace.beats - 1)
+  const sounded: Counting = {
+    ...pace,
+    from: timeOf(counting, isDividedAnew ? last - part : last),
+    first: beat * pace.between + (isDividedAnew ? 0 : part),
+  }
+  const next = isDividedAnew ? pace.between : 1
+  return timeOf(sounded, next) < time
+    ? { ...pace, from: time, first: sounded.first + next }
+    : sounded
 }
 
 // A tempo by taps, from the last few of them.

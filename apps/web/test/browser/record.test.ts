@@ -147,6 +147,9 @@ test('a take that is recorded can only be stopped or left, and is the one that i
     .evaluateAll((controls) => controls.map((control) => control.textContent))
   assert.deepEqual(enabled, ['', 'Tuner', 'Metronome', 'Record', 'Stop'])
   assert.equal(await page.getByRole('link', { name: 'Back' }).isVisible(), true)
+  const help = page.getByRole('dialog', { name: 'Help' })
+  await page.keyboard.press('F1')
+  assert.equal(await help.isVisible(), false)
   await page.evaluate(() => {
     const { audio, play } = window.standIn
     const now = audio?.currentTime ?? 0
@@ -157,6 +160,8 @@ test('a take that is recorded can only be stopped or left, and is the one that i
   await says(page, '1 note')
   assert.deepEqual(await stepsOpen(page), ['Take', 'Notes', 'Beat', 'Score'])
   assert.equal(await button(page, 'Help').isEnabled(), true)
+  await page.keyboard.press('F1')
+  await help.waitFor()
   assert.deepEqual(errors, [])
 })
 

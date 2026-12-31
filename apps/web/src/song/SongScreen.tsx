@@ -27,7 +27,13 @@ import { LineBox } from '../LineBox.tsx'
 import { LinkedBar } from '../LinkedBar.tsx'
 import { setFullScreen, useFullScreen } from '../fullScreen.ts'
 import { goBackTo } from '../goingBack.ts'
-import { ListBar, openNeighbour, wayBack, type ReadIn } from '../ListBar.tsx'
+import {
+  ListBar,
+  openNeighbour,
+  turnToNeighbour,
+  wayBack,
+  type ReadIn,
+} from '../ListBar.tsx'
 import { OPTIONS } from '../Options.tsx'
 import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
 import { takePrintRequest, usePrint } from '../print.ts'
@@ -130,7 +136,7 @@ export function SongScreen(props: {
   const [isSteady] = useState(() => list !== undefined || isHandheld())
   const isUnsaved = useUnsaved()
   const print = usePrint(setNotice)
-  useSteadyPlace(sheet, list && song.id)
+  useSteadyPlace(sheet, isLinked ? undefined : song.id)
   const timbre = useTimbre()
   const { goer, going } = useGoer(
     sheet,
@@ -268,19 +274,20 @@ export function SongScreen(props: {
 
   // Opens what is after this song in its list, or before it. With none, it says
   // so.
-  function goToNeighbour(direction: 1 | -1) {
-    if (openNeighbour(list, direction)) return
+  function goToNeighbour(direction: 1 | -1, open = openNeighbour) {
+    if (open(list, direction)) return
     const end = direction === 1 ? 'The last of the list.' : 'The first of it.'
     say(list ? end : 'Not read in a list.')
   }
 
-  // While a list is read, the page after a song's last is the next one's first.
+  // While a list is read, the page after a song's last is the next one's first,
+  // and the page before its first the last of the one before.
   // A song that is being typed is not left by a turn.
   function turn(direction: 1 | -1) {
     const hasTurned = sheet.current && turnSheet(sheet.current, direction)
     const isLeft = !hasTurned && list && !text
     if (hasTurned || isLeft) readOn()
-    if (isLeft) goToNeighbour(direction)
+    if (isLeft) goToNeighbour(direction, turnToNeighbour)
   }
 
   // Gives the song away as it is now. What came of it is said over the sheet,
@@ -332,7 +339,7 @@ export function SongScreen(props: {
     redo,
     toggleText,
     toggleFullScreen,
-    openNeighbour: goToNeighbour,
+    openNeighbour: (direction: 1 | -1) => goToNeighbour(direction),
     togglePlaying: goer.togglePlaying,
     toggleScrolling: goer.toggleScrolling,
     openLine() {

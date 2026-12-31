@@ -1,5 +1,5 @@
-// Slashes put in place of what is written, and taken off again. Each returns
-// a new score and what marks went, so that whoever asked can be told in words.
+// Slashes put in place of what is written. Each returns a new score and what
+// marks went, so that whoever asked can be told in words.
 
 import { produce } from 'immer'
 import { dropUnfitMarks, keepPieceMarks } from './markTable.ts'
@@ -194,20 +194,6 @@ export function slashRhythm(score: Score, refs: EventRef[]): Slashed {
       if (isTiedOn(event)) slash.slashTied = true
       dropUnfitMarks(slash, partAt(score, ref.part).instrument)
       voiceAt(draft, ref).events[ref.event] = slash
-    }
-  })
-  return settled(score, edited, refs)
-}
-
-// Makes each of these slashes a rest, under the chord's name and the other
-// marks that a rest can have.
-export function removeSlashes(score: Score, refs: EventRef[]): Slashed {
-  const edited = produce(score, (draft) => {
-    for (const ref of refs) {
-      const event = eventAt(draft, ref)
-      delete event.slash
-      delete event.slashTied
-      dropPlaying(event)
     }
   })
   return settled(score, edited, refs)

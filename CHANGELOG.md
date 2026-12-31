@@ -20,6 +20,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A take that is recorded up to its five minutes no longer has its last second twice.
 - A note held while others are played keeps its length, in a second voice, in a score made by “Record” or “Play in” for a piano or a guitar, and in one made of a MIDI file that was played. Where it can't, the screen says how many notes are written shorter.
 - A take whose first note comes a little before the click has it on the beat, in the score and in the MIDI file, which no longer starts with an empty measure.
+- The arrow of the tools goes back to the score, song, or book they were opened over after a reload too, and never out of the app.
+- The metronome’s next click is always the next beat, whatever is changed while it goes, and with fewer beats in a measure the first one.
 - More of the notes in strummed guitar chords are heard.
 - “Tools”, on the library's top line and at the foot of a score's, a song's, or a book's Options, opens a tuner, a metronome, and Record over what is open. In the library on a phone, Help is now at the foot of Options.
 - A metronome: its tempo is typed, slid, or tapped, with one to twelve beats in a measure, eighths, triplets, or sixteenths between them, and a light that moves with the beat.
@@ -83,7 +85,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - While viewing, the place in the music is a band over its staff, easy to find from a distance.
 - What was said of a key goes once a command does something else.
 - Opening the verses as one text stays at the selected note instead of going to the first.
-- Slashes in place of notes, for “play the chord here”: `slashes` puts one on each beat of the selected notes or measures, and `rhythm slashes` one on each note of their rhythm, typed or in Marks; the same again takes them off. A slash plays the chord named over it, or the last one named, on a guitar in its usual shape. MusicXML keeps them both ways, and MuseScore files bring theirs in. A Gakufu file with one opens only in this version or a later one.
+- Slashes in place of notes, for “play the chord here”: `slashes` puts one on each beat of the selected notes or measures, and `rhythm slashes` one on each note of their rhythm, typed or in Marks; the same again right after gives the notes back. A slash plays the chord named over it, or the last one named, on a guitar in its usual shape. MusicXML keeps them both ways, and MuseScore files bring theirs in. A Gakufu file with one opens only in this version or a later one.
 - A paragraph of text over the music or under it, as a book has with an exercise: “Text above the music” and “Text below the music” under “Layout” in “This score”, or `above` and `below` on the typed line. MusicXML files keep it both ways, and MuseScore’s frames of text come in as one.
 - In Notes a click or a tap on a note’s head selects that note, and the next letter is written over it. A tap elsewhere on a staff writes nothing: it says where the piano’s next key writes.
 - Words at a note and rehearsal marks: `text pizz.` writes words over the selected note and `expression dolce` under it in italics, `rehearsal A` puts a boxed mark over the measure, and MusicXML and MuseScore files keep theirs, with `Ped.`, `8va` to `loco`, and a dynamic’s letters written as words read as the pedal, an octave line, and the dynamic; words typed that spell such a mark are refused with what writes it.
@@ -150,6 +152,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Marks and fingers
 
+- On the typed line “hold” is the fermata first, and “tr” the trill.
+- A press on an answer that is lit in a menu of pictures, as a tremolo's strokes, a bend, or grace notes, takes the mark off, and a whole-tone bend is lit too.
+- A finger pressed for a chord goes on one note, the picked one or else the lowest that has none, and takes none off the others.
 - Marks is a menu of pictures in groups, the common ones first, with hairpins, the pedal, and octave lines among them. A press puts a mark on or takes it off, and one that is on looks pressed.
 - The box at the top of Marks, Measure, and “More” finds anything by a word you may have for it, such as “short”, “louder”, or “hold”, and shows its key and what to type for it.
 - Grace notes, tremolos, fingers, and words at a note are chosen from pictures of the common ones, and shown on the music before you choose.
@@ -370,6 +375,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- `?` and `F1` open Help in the library, on a list’s page, where a book is cut, over its pages, and in the tools too.
+- A list is read from its start each time: opening it and turning on open each piece at its top, and turning back opens the one before at its end.
+- A score, a song, or a book opened from the library is where you left it, until the tab is closed.
 - The library says of a score that was read from pages how many issues are left in it, and “No issues left” once you have settled each.
 - What is deleted, lists too, goes into “Trash”, one row at the foot of the library, where each thing says when it goes by itself and has “Put back” and “Delete for good”, and “Empty trash” deletes them all.
 - “Select”, in the menu of any row of the library, ticks as many rows as you like, or all that a search finds, and deletes them at once, with one Undo.
@@ -509,6 +517,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- On the narrowest phone the way back over a score, a song, or a book is its arrow alone, in place of a letter or two.
 - On the circle, Delete has moved to the upper left, changed places with Finger, and waits until your finger rests on it. “Deleted” is then said where your finger was, with Undo beside it.
 - The circle opens after half a second, as a hold does elsewhere on a phone, so that a finger that pauses still scrolls, and while you view a slide goes by where your finger is on it.
 - A finger that slips on the circle changes nothing: between two choices, past its edge, back where it began, or with a tap beside it.

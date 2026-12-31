@@ -96,6 +96,24 @@ for (const by of ['touch', 'mouse'] as const) {
   })
 }
 
+test('on the narrowest phone the way back to a list is its arrow alone, still named to a screen reader, and a wider one shows the name', async () => {
+  const { page, errors } = await openList('touch')
+  const name = wayBack(page).getByText(LIST)
+  for (const title of PIECES) {
+    await openPiece(page, title, 'touch')
+    await page.setViewportSize({ width: 320, height: 568 })
+    await name.waitFor({ state: 'hidden' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await name.waitFor()
+    await page.setViewportSize({ width: 320, height: 568 })
+    const box = await wayBack(page).boundingBox()
+    assert.ok(box && box.width >= 44 && box.height >= 44, title)
+    await wayBack(page).tap()
+    await isAtList(page)
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('by key Escape leaves each kind of piece for its list, after the full screen where that is on', async () => {
   const { page, errors } = await openList('mouse')
   for (const title of PIECES) {
@@ -112,6 +130,38 @@ test('by key Escape leaves each kind of piece for its list, after the full scree
     await page.keyboard.press('Escape')
     await isAtList(page)
   }
+  assert.deepEqual(errors, [])
+})
+
+test('`?` opens Help in the library, over a tool, on the page of a list, and over its pages and its song, and Escape closes Help alone', async () => {
+  const { page, errors } = await openList('mouse')
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const opensHelp = async () => {
+    await page.keyboard.press('?')
+    await help.getByLabel('Search Help').waitFor()
+    // Typed in its search it is a letter as any other.
+    await page.keyboard.press('?')
+    assert.equal(await help.getByLabel('Search Help').inputValue(), '?')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Escape')
+    await help.waitFor({ state: 'hidden' })
+  }
+  await button(page, 'Move Ode to Joy').focus()
+  await opensHelp()
+  await isAtList(page)
+  for (const title of ['Printed', 'Paper Kites']) {
+    await openPiece(page, title, 'mouse')
+    await opensHelp()
+    await isOpen(page, title)
+    await wayBack(page).click()
+    await isAtList(page)
+  }
+  await toLibrary(page)
+  await opensHelp()
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('group', { name: 'Tools' }).waitFor()
+  await opensHelp()
+  await page.getByRole('group', { name: 'Tools' }).waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -242,5 +292,119 @@ test('the title at the foot of a list opens all of it, with the open piece marke
   // It took the place of the one before, so that Back still leaves the list.
   await page.goBack()
   await isAtList(page)
+  assert.deepEqual(errors, [])
+})
+
+// Where a piece is read: how far down a score or a song is, or which page.
+function readAt(page: Page): Promise<number | string | null | undefined> {
+  return page.evaluate(
+    () =>
+      document.querySelector('.sheet, .song')?.scrollTop ??
+      document.querySelector('.pages > [aria-hidden="false"]')?.ariaLabel,
+  )
+}
+
+const TOP: Record<string, number | string> = {
+  Printed: 'Page 1',
+  'Ode to Joy': 0,
+  'Study in A minor': 0,
+  'Paper Kites': 0,
+}
+
+// Turns pages with a key until another piece is there, and gives how many turns
+// it took.
+async function turnTo(
+  page: Page,
+  title: string,
+  key: 'PageDown' | 'PageUp',
+): Promise<number> {
+  const from = page.url()
+  let turns = 0
+  for (; page.url() === from; turns += 1) await page.keyboard.press(key)
+  await isOpen(page, title)
+  return turns
+}
+
+test('a list is read from its start each time it is opened: a turn on opens each piece at its top, and a turn back at its end', async () => {
+  const { page, errors } = await openList('mouse')
+  // No piece is whole on a screen as low as this.
+  await page.setViewportSize({ width: 700, height: 420 })
+  await button(page, 'Read').click()
+  await isOpen(page, 'Printed')
+  for (const reading of ['first', 'second']) {
+    assert.equal(await readAt(page), TOP.Printed, reading)
+    for (const title of PIECES.slice(1)) {
+      assert.ok((await turnTo(page, title, 'PageDown')) > 1, title)
+      assert.equal(await readAt(page), TOP[title], `${title}, ${reading}`)
+    }
+    await page.keyboard.press('PageDown')
+    await wayBack(page).click()
+    await page.getByRole('link', { name: 'Back to the library' }).click()
+    await page.getByRole('link', { name: LIST }).click()
+    await isOpen(page, 'Printed')
+  }
+
+  await page.keyboard.press('PageDown')
+  await wayBack(page).click()
+  await button(page, 'Read').click()
+  await isOpen(page, 'Printed')
+  assert.equal(await readAt(page), TOP.Printed)
+
+  // Each is back at its last screen, from which one turn goes on.
+  await wayBack(page).click()
+  await openPiece(page, 'Paper Kites', 'mouse')
+  while ((await readAt(page)) !== 0) await page.keyboard.press('PageUp')
+  let after = 'Paper Kites'
+  for (const title of PIECES.slice(0, -1).toReversed()) {
+    await turnTo(page, title, 'PageUp')
+    assert.notEqual(await readAt(page), TOP[title], title)
+    assert.equal(await turnTo(page, after, 'PageDown'), 1, title)
+    assert.equal(await readAt(page), TOP[after], after)
+    await turnTo(page, title, 'PageUp')
+    after = title
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('a piece opens where it was left when it is picked from its list by its name, and by itself from the library', async () => {
+  const { page, errors } = await openList('mouse')
+  await page.setViewportSize({ width: 700, height: 420 })
+  const left = new Map<string, number | string | null | undefined>()
+  // The bar over a song is there as it opens and not as it is turned, which has
+  // the same line that much lower.
+  const isWhereLeft = (title: string, at: unknown) =>
+    typeof at === 'number'
+      ? Math.abs(at - Number(left.get(title))) < 40
+      : at === left.get(title)
+  for (const title of PIECES) {
+    await openPiece(page, title, 'mouse')
+    while ((await readAt(page)) === TOP[title]) {
+      await page.keyboard.press('PageDown')
+    }
+    left.set(title, await readAt(page))
+    await wayBack(page).click()
+  }
+  for (const title of PIECES) {
+    await openPiece(page, title, 'mouse')
+    assert.ok(isWhereLeft(title, await readAt(page)), title)
+    await wayBack(page).click()
+  }
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  for (const title of PIECES) {
+    await page.getByRole('link', { name: new RegExp(`^${title}`) }).click()
+    await page
+      .locator('.systems svg, .song section, .pages canvas[data-drawn]')
+      .first()
+      .waitFor()
+    assert.notEqual(await readAt(page), TOP[title], title)
+    if (await page.locator('.sheet').count()) {
+      // What is selected is there too, so that the page stays.
+      const mark = page.locator('.overlay .selected').first()
+      await mark.waitFor()
+      const box = await mark.boundingBox()
+      assert.ok(box && box.y > 0 && box.y < 420, title)
+    }
+    await page.getByRole('link', { name: 'Back to the library' }).click()
+  }
   assert.deepEqual(errors, [])
 })

@@ -58,6 +58,7 @@ import {
 } from './editor.ts'
 import { stackedOn } from './entry.ts'
 import { FINGERS_OF, noFinger } from './fingers.ts'
+import { keyInWords } from './keyNames.ts'
 import { removeRests } from './restChanges.ts'
 import {
   octavePicked,
@@ -289,11 +290,63 @@ function fingersTyped(
   }
 }
 
-// Says anew which fingers play the selected note: of a chord, one answer
-// for each note from the lowest up, with spaces between. A note with no
-// answer is left with none, so an empty answer clears them all. A note cut
-// by a barline has its fingers where it is struck, on its first piece. With
-// one note of a chord picked, the answer is that note's alone.
+// The event whose fingers the selection stands for, and which of its notes: all
+// of them, or the one that is picked. A note cut by a barline has its fingers
+// where it is struck, on its first piece.
+function fingeredNotes(
+  editor: Editor,
+): { head: EventRef; places: number[] } | undefined {
+  const { score, selection } = editor
+  if (!selection) return undefined
+  const head = tiedChain(score, selection.head)[0] ?? selection.head
+  const picked = pickedNote(editor)
+  const { notes } = eventAt(score, head)
+  return { head, places: picked ? [picked.place] : [...notes.keys()] }
+}
+
+function withFingers(
+  score: Score,
+  head: EventRef,
+  place: number,
+  { finger, pluck }: Fingers,
+): Score {
+  return setPluck(setFinger(score, head, place, finger), head, place, pluck)
+}
+
+const EACH_HAS_ONE: Told = {
+  keys: `Each note has a finger. ${keyInWords(';')} picks the one to change.`,
+  touch: 'Each note has a finger. Tap the one to change.',
+}
+
+// Gives one finger to one note: to the lowest of a chord that has none, so that
+// one after another goes up the chord. A guitar's fretting finger and its
+// plucking one stand beside each other, and none is taken from another note.
+function withOneFinger(
+  editor: Editor,
+  { head, places }: { head: EventRef; places: number[] },
+  one: Fingers,
+): Editor {
+  const { notes } = eventAt(editor.score, head)
+  const isFree = (place: number) =>
+    (one.finger === undefined || notes[place]?.finger === undefined) &&
+    (one.pluck === undefined || notes[place]?.pluck === undefined)
+  const place = places.length === 1 ? places[0] : places.find(isFree)
+  if (place === undefined) return refuse(editor, EACH_HAS_ONE)
+  const { finger, pluck } = notes[place] ?? {}
+  const beside = {
+    ...(finger !== undefined && { finger }),
+    ...(pluck !== undefined && { pluck }),
+  }
+  return apply(editor, (score) =>
+    withFingers(score, head, place, { ...beside, ...one }),
+  )
+}
+
+// Says which fingers play the selected note. One finger goes on one note.
+// Several, or a dash for none, say a chord's anew from the lowest up, with
+// spaces between: a note with no answer is left with none, and so an empty
+// answer clears them all. With one note of a chord picked, the answer is that
+// note's alone.
 export function finger(editor: Editor, answer: string): Editor {
   if (editor.mode.name === 'measures') {
     return refuse(editor, {
@@ -301,47 +354,60 @@ export function finger(editor: Editor, answer: string): Editor {
       touch: 'Fingers go on one note: tap its head.',
     })
   }
-  const selectedHead = editor.selection?.head
-  if (!selectedHead) return editor
-  const head = tiedChain(editor.score, selectedHead)[0] ?? selectedHead
+  const on = fingeredNotes(editor)
+  if (!on) return editor
+  const { head, places } = on
   const { instrument } = partAt(editor.score, head.part)
   if (instrument === 'recorder') return refuse(editor, FINGERS_OF.recorder)
   const event = eventAt(editor.score, head)
-  const { notes } = event
-  if (notes.length === 0) return refuse(editor, noFinger(event))
+  if (event.notes.length === 0) return refuse(editor, noFinger(event))
   const typed = answer
     .toLowerCase()
     .split(/[\s,]+/)
     .filter(Boolean)
-  const picked = pickedNote(editor)
-  const places = picked ? [picked.place] : [...notes.keys()]
   if (typed.length > places.length) {
     return refuse(editor, 'There are more fingers than notes here.')
   }
   const fingers = typed.map((one) => fingersTyped(one, instrument))
   if (fingers.includes(undefined)) return refuse(editor, FINGERS_OF[instrument])
+  const [one] = fingers
+  if (one && fingers.length === 1 && typed[0] !== '-') {
+    return withOneFinger(editor, on, one)
+  }
   return apply(editor, (score) =>
-    places.reduce((fingered, note, index) => {
-      const { finger: number, pluck } = fingers[index] ?? {}
-      const numbered = setFinger(fingered, head, note, number)
-      return instrument === 'guitar'
-        ? setPluck(numbered, head, note, pluck)
-        : numbered
-    }, score),
+    places.reduce(
+      (fingered, place, index) =>
+        withFingers(fingered, head, place, fingers[index] ?? {}),
+      score,
+    ),
+  )
+}
+
+// Takes the plucking fingers off the selected note of a guitar, and leaves the
+// fretting ones.
+export function removePlucks(editor: Editor): Editor {
+  const on = fingeredNotes(editor)
+  if (!on) return editor
+  return apply(editor, (score) =>
+    on.places.reduce(
+      (plucked, place) => setPluck(plucked, on.head, place, undefined),
+      score,
+    ),
   )
 }
 
 // The fingers of the selected note, or of the note picked in its chord, as
 // they are typed.
 export function fingerTyped(editor: Editor): string {
-  const selectedHead = editor.selection?.head
-  if (!selectedHead) return ''
-  const head = tiedChain(editor.score, selectedHead)[0] ?? selectedHead
-  const { notes } = eventAt(editor.score, head)
-  const picked = pickedNote(editor)
-  const typed = (picked ? [picked.note] : notes).map(({ finger, pluck }) =>
-    finger === undefined && !pluck ? '-' : `${finger ?? ''}${pluck ?? ''}`,
-  )
+  const on = fingeredNotes(editor)
+  if (!on) return ''
+  const { notes } = eventAt(editor.score, on.head)
+  const typed = on.places.map((place) => {
+    const { finger, pluck } = notes[place] ?? {}
+    return finger === undefined && !pluck
+      ? '-'
+      : `${finger ?? ''}${pluck ?? ''}`
+  })
   return typed.every((one) => one === '-') ? '' : typed.join(' ')
 }
 

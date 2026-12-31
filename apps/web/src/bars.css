@@ -28,8 +28,8 @@
   margin-left: auto;
 }
 
-/* Where the way back goes is always named, in one width for a name, so that
-   what comes after it keeps its place. */
+/* Where the way back goes is named, but on the narrowest phone, in one width
+   for a name, so that what comes after it keeps its place. */
 .bar.top > .way-back {
   justify-content: start;
   max-width: min(14rem, 24%);

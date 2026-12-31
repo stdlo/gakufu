@@ -188,6 +188,15 @@ const AMOUNTS: Record<string, BentBy> = {
   '2': 4,
 }
 
+// What a bend of each size is called.
+const AMOUNT_NAMES: Record<BentBy, string> = {
+  0.5: '1/4',
+  1: '1/2',
+  2: 'full',
+  3: '1 1/2',
+  4: '2',
+}
+
 // Reads “full”, “1/2 release”, or “pre full release”. With no amount it is a
 // whole tone.
 function readBend(answer: string): Bend | undefined {
@@ -212,10 +221,9 @@ export function bendTyped(editor: Editor): string {
   const written =
     first && eventAt(editor.score, first.ref).notes[first.note]?.bend
   if (!written) return ''
-  const amount = Object.entries(AMOUNTS).find(([, by]) => by === written.by)
   return [
     ...(written.before ? ['pre'] : []),
-    amount?.[0] ?? '',
+    AMOUNT_NAMES[written.by],
     ...(written.released ? ['release'] : []),
   ].join(' ')
 }

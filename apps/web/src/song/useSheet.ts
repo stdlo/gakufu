@@ -1,11 +1,11 @@
 // Where a song is scrolled to: it stays at the line that is read when the words
-// change size, is turned by a screenful as a score is, and read in a list opens
-// where it was left.
+// change size, is turned by a screenful as a score is, and opens where it was
+// left.
 
 import type { ChordPlace } from '@gakufu/song'
 import { useEffect, useLayoutEffect, type RefObject } from 'react'
 import { keepPlace, leftAt } from '../places.ts'
-import { turnedBack, turnedOn } from '../turning.ts'
+import { lastScreen, turnedBack, turnedOn, type Line } from '../turning.ts'
 
 // The lines of the sheet, what stands between them, and what stands under them.
 const LINES =
@@ -78,16 +78,26 @@ export function openRepeats(sheet: HTMLElement): void {
   if (read) putBack(sheet, read)
 }
 
-// Turns a sheet by a screenful, so that the last line that was read is at the
-// top of the next. False when there is nothing more to turn to.
-export function turnSheet(sheet: HTMLElement, direction: 1 | -1): boolean {
+// Its lines as a turn of the page goes by them, how high a screen of them is,
+// and where they end.
+function screensOf(sheet: HTMLElement): {
+  lines: Line[]
+  height: number
+  end: number
+} {
   const { top: seenFrom, height } = inSight(sheet)
   const from = seenFrom - sheet.scrollTop
   const lines = linesOf(sheet).map((element) => {
     const { top, bottom } = element.getBoundingClientRect()
     return { top: top - from, bottom: bottom - from }
   })
-  const end = lines.at(-1)?.bottom ?? 0
+  return { lines, height, end: lines.at(-1)?.bottom ?? 0 }
+}
+
+// Turns a sheet by a screenful, so that the last line that was read is at the
+// top of the next. False when there is nothing more to turn to.
+export function turnSheet(sheet: HTMLElement, direction: 1 | -1): boolean {
+  const { lines, height, end } = screensOf(sheet)
   const top =
     direction === 1
       ? turnedOn(lines, sheet.scrollTop, height, end)
@@ -98,7 +108,7 @@ export function turnSheet(sheet: HTMLElement, direction: 1 | -1): boolean {
 }
 
 // Keeps the line that is read where it is on the screen. With `keptAs`, the id
-// of a song read in a list, the sheet opens at the line it was left at.
+// of a song of the library, the sheet opens at the line it was left at.
 export function useSteadyPlace(
   ref: RefObject<HTMLElement | null>,
   keptAs: string | undefined,
@@ -106,8 +116,14 @@ export function useSteadyPlace(
   useLayoutEffect(() => {
     const sheet = ref.current
     const at = keptAs === undefined ? undefined : leftAt(keptAs)
-    const line = at === undefined ? undefined : sheet && allLinesOf(sheet)[at]
-    if (!sheet || !line?.checkVisibility()) return
+    if (!sheet || at === undefined) return
+    if (at === 'end') {
+      const { lines, height, end } = screensOf(sheet)
+      sheet.scrollTop = lastScreen(lines, height, end)
+      return
+    }
+    const line = allLinesOf(sheet)[at]
+    if (!line?.checkVisibility()) return
     sheet.scrollTop += line.getBoundingClientRect().top - inSight(sheet).top
   }, [ref, keptAs])
 

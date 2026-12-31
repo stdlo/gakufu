@@ -17,12 +17,18 @@ import {
 import { keepAwake } from '../awake.ts'
 import type { StoredBook } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
-import { Help } from '../HelpPopover.tsx'
+import { Help, useHelpKeys } from '../HelpPopover.tsx'
 import { setFullScreen, useFullScreen } from '../fullScreen.ts'
 import { goBackTo } from '../goingBack.ts'
 import { enlargeWithFingers } from '../larger.ts'
 import { isCovered } from '../leaving.ts'
-import { ListBar, openNeighbour, wayBack, type ReadIn } from '../ListBar.tsx'
+import {
+  ListBar,
+  openNeighbour,
+  turnToNeighbour,
+  wayBack,
+  type ReadIn,
+} from '../ListBar.tsx'
 import { Options } from '../Options.tsx'
 import { onSynced } from '../place.ts'
 import { keepPlace, leftAt } from '../places.ts'
@@ -50,6 +56,13 @@ import { useSight } from './useSight.ts'
 import { useTouch } from './useTouch.ts'
 
 const START: PlaceIn = { part: 0, from: 0 }
+// Past every part, which is on the last screen.
+const END: PlaceIn = { part: Infinity, from: 0 }
+
+function placeLeft(id: string): PlaceIn {
+  const at = leftAt(id) ?? 0
+  return at === 'end' ? END : { part: at, from: 0 }
+}
 
 const NOT_DRAWN = 'The page didn’t draw. Close other tabs, then reload.'
 const NOT_READ = 'The pages couldn’t be read. Reload the page.'
@@ -97,10 +110,7 @@ export function PagesScreen(props: {
   const [worker] = useState(() => new PagesWorker())
   const isFull = useFullScreen()
   const [size, setSize] = useState({ width: 0, height: 0 })
-  const [place, setPlace] = useState<PlaceIn>(() => ({
-    part: leftAt(id) ?? 0,
-    from: 0,
-  }))
+  const [place, setPlace] = useState(() => placeLeft(id))
   const [problem, setProblem] = useState<string>()
   // What Options had refused as it closed over it, until a page is turned.
   const [refusal, setRefusal] = useState<string>()
@@ -150,7 +160,10 @@ export function PagesScreen(props: {
     document.title = `${piece.title} · Gakufu`
   }, [piece.title])
   useEffect(() => keepAwake(), [])
-  useEffect(() => keepPlace(id, place.part || undefined), [id, place.part])
+  useEffect(
+    () => keepPlace(id, place === END ? 'end' : place.part || undefined),
+    [id, place],
+  )
 
   function goTo(to: PlaceIn) {
     setRefusal(undefined)
@@ -159,13 +172,14 @@ export function PagesScreen(props: {
     setPlace(to)
   }
 
-  // After the last page comes the first of the list's next score, and after the
+  // After the last page comes the first of the list's next score, before the
+  // first page the last of the one before, and after the
   // last of all the bars are back, to go on from.
   function turn(direction: 1 | -1) {
     if (screens.length === 0) return
     const first = screens[now + direction]?.[0]
     if (first) goTo({ part: first.part, from: first.from })
-    setFullScreen(first !== undefined || openNeighbour(list, direction))
+    setFullScreen(first !== undefined || turnToNeighbour(list, direction))
   }
 
   const { isHeld, ignore, handlers } = useTouch({
@@ -235,6 +249,8 @@ export function PagesScreen(props: {
   )
   const coming = useComing(id, book, inSight)
 
+  useHelpKeys()
+
   const toggleWriting = () => writing.writeByHand(!writing.isByHand)
 
   useEffect(() => {
@@ -265,10 +281,6 @@ export function PagesScreen(props: {
         else if (isFull) setFullScreen(false)
         else if (back) goBackTo(back.to)
       } else if (letter === 'o') setAsked(true)
-      else if (key === 'F1') {
-        event.preventDefault()
-        document.getElementById('help')?.showPopover()
-      }
     }
     const onKeyUp = () => setAsked(false)
     window.addEventListener('keydown', onKeyDown)

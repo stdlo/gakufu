@@ -5,6 +5,7 @@ import {
   choicesOf,
   isOn,
   isQuestion,
+  pressed,
   typedName,
   type Choice,
   type Deed,
@@ -214,13 +215,17 @@ function Pictures(props: { menu: MenuName; run: Run }) {
   const byItself = isTyped ? 0 : question ? Math.max(inForce, 0) : -1
   const at = Math.min(looked ?? byItself, items.length - 1)
   const item = items[at]
-  const choice = item && !isUnfolder(item) ? item : undefined
+  const shownItem = item && !isUnfolder(item) ? item : undefined
+  // What is so already needs no reason why it can't be done.
+  const isAsItIs = shownItem !== undefined && isOn(shownItem, editor)
+  const choice =
+    shownItem && !isQuestion(shownItem) ? pressed(shownItem, editor) : shownItem
   const tried =
     choice && !isQuestion(choice) ? tryOut(choice, editor) : undefined
-  // What is so already needs no reason why it can't be done.
-  const isAsItIs = choice !== undefined && isOn(choice, editor)
   const why = tried?.isDone || isAsItIs ? undefined : tried?.says
-  usePreviewOf(choice)
+  // The answer in force is taken off the music only once it is gone to.
+  const isGoneTo = looked !== undefined || !isAsItIs
+  usePreviewOf(isGoneTo ? choice : undefined)
 
   function start(question: string | undefined) {
     setAsked(question)
@@ -242,10 +247,11 @@ function Pictures(props: { menu: MenuName; run: Run }) {
       setLooked(index)
     } else if (isQuestion(chosen)) start(chosen.typed)
     else {
+      const deed = pressed(chosen, editor)
       // What the music refuses is said here, where another can be chosen. What
       // is for another mode is said with the button that goes there.
-      const { isDone, offer } = tryOut(chosen, editor)
-      if (isDone || offer) run(chosen)
+      const { isDone, offer } = tryOut(deed, editor)
+      if (isDone || offer) run(deed)
       else setLooked(index)
     }
   }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CUT_SHORT, wasCutShort } from './cutShort.ts'
 import { clearDeleted, storeScore } from './db.ts'
 import { openHeld, readHeld, type Held } from './held.ts'
-import { Help, useHelpEntries } from './HelpPopover.tsx'
+import { Help, useHelpEntries, useHelpKeys } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { loadEditingWhenIdle, loadIssueCounts } from './lazy.ts'
@@ -105,6 +105,7 @@ export function Library(props: {
 
   const { Entries, fetchEntries } = useHelpEntries(refuse)
   const refusingHelp = refusing('help')
+  useHelpKeys()
 
   useEffect(() => {
     void isKept().then((kept) => setAtRisk(!kept))

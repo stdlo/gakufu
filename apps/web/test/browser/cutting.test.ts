@@ -154,6 +154,19 @@ test('a cut is dragged by its handle to a gap over it or under it, and no furthe
   assert.deepEqual(errors, [])
 })
 
+test('`?` opens Help over the pieces of a book, and is typed in a name', async () => {
+  const { page, errors } = await openBook()
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const name = page.getByLabel('Name of the book')
+  await name.press('?')
+  assert.match(await name.inputValue(), /\?/)
+  assert.equal(await help.isVisible(), false)
+  await name.blur()
+  await page.keyboard.press('?')
+  await help.getByLabel('Search Help').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('with the keys a cut is made, moved, and taken away, and the keyboard stays on it', async () => {
   const { page, errors } = await openBook()
   const focused = () =>

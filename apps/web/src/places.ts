@@ -1,16 +1,24 @@
-// Where each score of a list was left: the measure its page stood at, kept
-// for as long as the tab is, so that a score gone back to is where it was
-// left, through a reload too.
+// Where each score, song, and book's pages were left, kept for as long as the
+// tab is, so that what is gone back to is where it was left, through a reload
+// too. What is turned back to in a list is kept at its end before it opens.
+
+// The measure, the line, or the page that stood at the top of the screen, by
+// its number from 0, or the end, whose screen is the last.
+export type Left = number | 'end'
 
 const KEY = 'gakufu.places'
 
-function kept(): Record<string, number> {
+function isLeft(kept: unknown): kept is Left {
+  return kept === 'end' || Number.isInteger(kept)
+}
+
+function kept(): Record<string, Left> {
   try {
     const stored: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? '{}')
     if (typeof stored !== 'object' || stored === null) return {}
     return Object.fromEntries(
-      Object.entries(stored).filter((entry): entry is [string, number] =>
-        Number.isInteger(entry[1]),
+      Object.entries(stored).filter((entry): entry is [string, Left] =>
+        isLeft(entry[1]),
       ),
     )
   } catch {
@@ -19,18 +27,15 @@ function kept(): Record<string, number> {
   }
 }
 
-// The measure a score's page was left at, or nothing for one left at its
-// top or not read yet.
-export function leftAt(score: string): number | undefined {
+// Where a score was left, or nothing for one left at its top or not read yet.
+export function leftAt(score: string): Left | undefined {
   return kept()[score]
 }
 
-// Keeps the measure a score's page is left at, or with none that it is left
-// at its top.
-export function keepPlace(score: string, measure: number | undefined): void {
+// Keeps where a score is left, or with nothing that it is left at its top.
+export function keepPlace(score: string, at: Left | undefined): void {
   const { [score]: _, ...others } = kept()
-  const places =
-    measure === undefined ? others : { ...others, [score]: measure }
+  const places = at === undefined ? others : { ...others, [score]: at }
   try {
     sessionStorage.setItem(KEY, JSON.stringify(places))
   } catch {

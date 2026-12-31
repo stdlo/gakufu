@@ -5,11 +5,15 @@ import { isSharedLink } from '@gakufu/core'
 // The library's address, which the app also opens at with none.
 const LIBRARY = '#/'
 
-function pageBefore(): string | undefined {
+// The page of the app that Back in the browser goes to, or nothing where that
+// is no page of it or where the browser doesn't tell.
+export function pageBefore(): string | undefined {
   if (!('navigation' in window)) return undefined
   const { currentEntry } = navigation
   const before = currentEntry && navigation.entries()[currentEntry.index - 1]
-  return before?.url ? new URL(before.url).hash || LIBRARY : undefined
+  if (!before?.url) return undefined
+  const { pathname, hash } = new URL(before.url)
+  return pathname === location.pathname ? hash || LIBRARY : undefined
 }
 
 // Goes to a page of the app that what is open was opened from, or stands under.

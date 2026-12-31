@@ -55,10 +55,10 @@ export function isTypedTold({ typed, group }: Command): boolean {
 }
 
 function saidOf(command: Command): Said {
-  const { title, name, words, byTouch, picture } = command
+  const { title, name, knownAs, words, byTouch, picture } = command
   const typed = typedName(command)
   const label = labelOf(command)
-  return { title, label, name, typed, words, byTouch, picture }
+  return { title, label, name, typed, knownAs, words, byTouch, picture }
 }
 
 function deedOf(command: Command): Deed {
@@ -202,6 +202,28 @@ export function withAnswers(choices: Choice[]): Choice[] {
   )
 }
 
+// What takes the answer to a question away, where something does.
+function takingAway(command: Command): Deed | undefined {
+  const { unanswered } = command
+  return unanswered === undefined
+    ? undefined
+    : {
+        title: unanswered,
+        label: 'None',
+        typed: typedName(command),
+        picture: ERASE_PICTURE,
+        command,
+        answer: '',
+      }
+}
+
+// What a press on a picture does. On an answer that is in force it takes that
+// away, as a press does on what is on and has no answer.
+export function pressed(deed: Deed, editor: Editor): Deed {
+  const isAnswerOn = deed.command.ask !== undefined && isOn(deed, editor)
+  return (isAnswerOn && takingAway(deed.command)) || deed
+}
+
 // A question answered with what was typed for it, or with nothing.
 export function answeredWith(
   { title, typed, picture }: Question,
@@ -229,20 +251,8 @@ export function answersFound(
   const { command, answers } = question
   const inForce = command?.answered?.(editor) ?? ''
   if (plain(text) === '') {
-    const { unanswered } = command ?? {}
-    return command && unanswered && inForce !== ''
-      ? [
-          ...answers,
-          {
-            title: unanswered,
-            label: 'None',
-            typed: question.typed,
-            picture: ERASE_PICTURE,
-            command,
-            answer: '',
-          },
-        ]
-      : answers
+    const none = command && inForce !== '' ? takingAway(command) : undefined
+    return none ? [...answers, none] : answers
   }
   const near = found(
     answers.map((deed) => ({

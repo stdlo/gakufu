@@ -154,6 +154,30 @@ test('“Tools” at the foot of a score’s Options opens them, and one press o
   assert.deepEqual(errors, [])
 })
 
+test('the arrow of the tools goes to the score under them after a reload, and to the library where nothing of the app is before them, and Back in the browser never returns to the tool', async () => {
+  const { page, errors } = await openApp()
+  const arrow = page.getByRole('link', { name: 'Back' })
+  await openSample(page, 'Ode to Joy')
+  const score = page.url()
+  await goTo(page, '#/tools/tuner')
+  await button(page, 'Start').waitFor()
+  await page.reload()
+  await arrow.click()
+  await page.locator('.sheet').waitFor()
+  assert.equal(page.url(), score)
+  await page.goBack()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+
+  // Another page of the same site is none of the app's.
+  await page.goto(`${address}licences.txt`)
+  await page.goto(`${address}#/tools/tuner`)
+  await arrow.click()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.goBack()
+  assert.equal(page.url(), `${address}licences.txt`)
+  assert.deepEqual(errors, [])
+})
+
 test('a score and a song stop playing as the tools are opened over them', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
@@ -348,6 +372,28 @@ test('the metronome clicks at its tempo by the audio clock, follows it at once, 
   const left = (await clicks()).length
   await page.waitForTimeout(400)
   assert.equal((await clicks()).length, left)
+  assert.deepEqual(errors, [])
+})
+
+test('what is set for the metronome while its sound is still coming on holds from its first click', async () => {
+  const { page, errors } = await openTool('metronome')
+  await page.getByLabel('Beats a minute').fill('240')
+  await page.keyboard.press('Enter')
+  // Both presses are over before the sound can be on.
+  await page.evaluate(() => {
+    const press = (name: string) =>
+      [...document.querySelectorAll<HTMLElement>('.tools-screen button')]
+        .find((one) => (one.ariaLabel ?? one.textContent) === name)
+        ?.click()
+    press('Start')
+    press('One beat fewer')
+  })
+  await page.waitForFunction(() => window.standIn.clicks.length >= 5)
+  const clicks = await page.evaluate(() => window.standIn.clicks.slice(0, 5))
+  assert.deepEqual(
+    clicks.map(({ rate }) => rate),
+    [1, 0.5, 0.5, 1, 0.5],
+  )
   assert.deepEqual(errors, [])
 })
 

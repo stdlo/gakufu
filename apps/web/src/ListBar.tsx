@@ -3,6 +3,7 @@ import { Icon } from './icons.tsx'
 import type { Back } from './BackLink.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { listAddress, nameIn, type Place } from './lists.ts'
+import { keepPlace } from './places.ts'
 import { Opener, Popover } from './Popover.tsx'
 
 // The list a score is read in, and where the score is in it.
@@ -28,16 +29,29 @@ function openPiece(list: ReadIn, { id }: Named): void {
   location.replace(listAddress(list.id, id))
 }
 
-// Opens the score after the open one in its list, or the one before. False
-// where there is none.
+// Opens the score after the open one in its list, at its top, since a list is
+// read from its start, or the one before, where it was left. False where there
+// is none.
 export function openNeighbour(
   list: ReadIn | undefined,
   direction: 1 | -1,
 ): boolean {
   const neighbour = direction === 1 ? list?.place.next : list?.place.previous
   if (!list || !neighbour) return false
+  if (direction === 1) keepPlace(neighbour.id, undefined)
   openPiece(list, neighbour)
   return true
+}
+
+// The same for a turn of the page past an end of the open score: back it goes
+// to the end of the one before.
+export function turnToNeighbour(
+  list: ReadIn | undefined,
+  direction: 1 | -1,
+): boolean {
+  const before = list?.place.previous
+  if (direction === -1 && before) keepPlace(before.id, 'end')
+  return openNeighbour(list, direction)
 }
 
 const PIECES = 'pieces'

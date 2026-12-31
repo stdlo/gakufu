@@ -12,6 +12,7 @@ import {
 } from '@gakufu/pages'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { newId } from '../db.ts'
+import { HelpWithKeys } from '../HelpPopover.tsx'
 import { listAddress } from '../lists.ts'
 import { CutElsewhere, dropBook } from './changeBooks.ts'
 import { CutHead } from './CutHead.tsx'
@@ -325,6 +326,7 @@ export function CutScreen(props: {
           />
         ))}
       </ol>
+      <HelpWithKeys />
     </main>
   )
 }

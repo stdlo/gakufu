@@ -66,12 +66,27 @@ test('another tempo is heard at once, with nothing left of the last', async () =
   const click = new Click()
   const downbeat = click.start(output, every(0.5), 0, over.signal)
   await clockGoesOn(1.3)
-  click.change(every(0.2), 'click')
+  click.change(() => every(0.2), 'click')
   await clockGoesOn(0.9)
   assert.deepEqual(
     timesFrom(began, downbeat),
     [0, 0.5, 1, 1.2, 1.4, 1.6, 1.8, 2],
   )
+})
+
+test('a click that is due at the very time of a change is heard once', async () => {
+  const output = await outputThatIsOn()
+  const began = clockTime()
+  const click = new Click()
+  const downbeat = click.start(output, every(0.5), 0, over.signal)
+  await clockGoesOn(1.3)
+  click.change((now) => {
+    const isDue = (from: number, to: number) => now >= from && now < to
+    return (from, to) =>
+      isDue(from, to) ? [{ time: now, isDownbeat: false }] : []
+  }, 'click')
+  await clockGoesOn(0.9)
+  assert.deepEqual(timesFrom(began, downbeat), [0, 0.5, 1, 1.2])
 })
 
 test('what a page that was held up has missed is not heard all at once', async () => {
@@ -90,7 +105,7 @@ test('no more clicks are given once it is stopped', async () => {
   await clockGoesOn(1)
   over.abort()
   assert.equal(click.time, undefined)
-  click.change(every(0.1), 'wood')
+  click.change(() => every(0.1), 'wood')
   // Those given before go silent with what they are mixed into.
   const given = clockTime() + 1.5
   await clockGoesOn(3)

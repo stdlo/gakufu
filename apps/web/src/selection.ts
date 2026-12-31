@@ -379,6 +379,15 @@ export function goToMeasure(
     : refuse(editor, noMeasure(editor, measure))
 }
 
+// Selects a measure that a score opens at. Nobody went there, as to the first
+// note of one that opens at its top.
+export function openedAt(editor: Editor, measure: number): Editor {
+  const gone = goToMeasure(editor, measure)
+  return gone.selection && gone.selection !== editor.selection
+    ? { ...gone, selection: { ...gone.selection, unsought: 'opened' } }
+    : editor
+}
+
 // Moves to the staff above or below, to what is on the same beat there.
 // While selecting is held on it goes nowhere, since a selection has one
 // staff to grow along.
