@@ -11,6 +11,8 @@ import { pieceToFile } from '@gakufu/reader/pieceFile'
 import type { Page } from 'playwright'
 import { photosOf } from './bookPages.ts'
 import { openApp, openFrom } from './editorPage.ts'
+import { storedScore } from './savedScore.ts'
+import { trashOf } from './trash.ts'
 
 const LAYOUT = {
   pages: [
@@ -53,6 +55,9 @@ async function bringIn(page: Page, folder: string): Promise<void> {
   await (await choosing).setFiles(folder)
 }
 
+const rowOf = (page: Page, title: string) =>
+  page.getByRole('link', { name: title })
+
 const book = (page: Page) => page.locator('.book > details > summary')
 
 test('a folder’s pieces come in as a book named for it, in their order, and once each when it is brought in again', async (context) => {
@@ -78,13 +83,9 @@ test('a folder’s pieces come in as a book named for it, in their order, and on
   assert.deepEqual(errors, [])
 })
 
-test('a piece says how many issues it has until each is settled, and then that none is left', async (context) => {
-  const folder = await bookFolder(context)
-  await writePiece(folder, 1)
-  const { page, errors } = await openApp()
-  await bringIn(page, folder)
-  const row = page.getByRole('link', { name: 'Book, No. 1' })
-  await row.filter({ hasText: '1 issue' }).click()
+// Settles the one issue of a piece, and goes back to the library.
+async function settle(page: Page, title: string): Promise<void> {
+  await rowOf(page, title).filter({ hasText: '1 issue' }).click()
   await page.getByRole('complementary', { name: 'Original pages' }).waitFor()
   await page.keyboard.press('e')
   await page.keyboard.press('F8')
@@ -93,7 +94,60 @@ test('a piece says how many issues it has until each is settled, and then that n
     .getByRole('button', { name: '1 issue' })
     .waitFor({ state: 'detached' })
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await row.filter({ hasText: 'No issues left' }).waitFor()
+}
+
+test('a piece says how many issues it has until each is settled, and then that none is left', async (context) => {
+  const folder = await bookFolder(context)
+  await writePiece(folder, 1)
+  const { page, errors } = await openApp()
+  await bringIn(page, folder)
+  await settle(page, 'Book, No. 1')
+  await rowOf(page, 'Book, No. 1')
+    .filter({ hasText: 'No issues left' })
+    .waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a piece in the trash is put back as it was left when its folder is brought in again', async (context) => {
+  const folder = await bookFolder(context)
+  await writePiece(folder, 1)
+  const { page, errors } = await openApp()
+  await bringIn(page, folder)
+  await settle(page, 'Book, No. 1')
+  await page.getByRole('button', { name: 'More for Book, No. 1' }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await page.getByText('Deleted “Book, No. 1”').waitFor()
+  await bringIn(page, folder)
+  await rowOf(page, 'Book, No. 1')
+    .filter({ hasText: 'No issues left' })
+    .waitFor()
+  assert.equal(await trashOf(page).count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a piece that was deleted for good comes in as a score of its own while another device may still put back the first', async (context) => {
+  const folder = await bookFolder(context)
+  await writePiece(folder, 1)
+  const { page, errors } = await openApp()
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('gakufu')
+        request.onsuccess = () => {
+          const transaction = request.result.transaction('noted', 'readwrite')
+          transaction.objectStore('noted').put({
+            id: 'piece 1',
+            rev: 1,
+            gone: { written: 'its last', deleted: Date.now() },
+          })
+          transaction.oncomplete = () => resolve()
+        }
+      }),
+  )
+  await bringIn(page, folder)
+  await rowOf(page, 'Book, No. 1').waitFor()
+  const { id } = await storedScore(page, 'Book, No. 1')
+  assert.notEqual(id, 'piece 1')
   assert.deepEqual(errors, [])
 })
 

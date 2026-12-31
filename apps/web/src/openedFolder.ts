@@ -2,7 +2,15 @@
 // one for each book: every piece in it comes into the library at once, as a book
 // named for the folder.
 
-import { listLists, listScores, newId, saveList, saveScore } from './db.ts'
+import {
+  listEntries,
+  listLists,
+  newId,
+  restoreScores,
+  saveList,
+  saveScore,
+  type Listed,
+} from './db.ts'
 import { loadReaders } from './lazy.ts'
 import { newList, withScore, type ScoreList } from './lists.ts'
 import { readBytes, saveWithOriginal } from './openedFile.ts'
@@ -15,17 +23,36 @@ function folderOf(file: File): string {
   return file.webkitRelativePath.split('/').at(-2) ?? ''
 }
 
+// What the library has, and the ids of what was deleted for good and that syncing
+// still holds, each of which another device may put back.
+type There = { listed: Map<string, Listed>; gone: Set<string> }
+
+async function readThere(): Promise<There> {
+  const { entries, gone } = await listEntries()
+  return {
+    listed: new Map(entries.map(({ listed }) => [listed.id, listed])),
+    gone: new Set(gone.map(({ id }) => id)),
+  }
+}
+
 // Saves one piece, unless the library has it, and gives its id: a file keeps
 // the id it was made with, so that a folder can be brought in again once there
-// is more in it.
-async function savePiece(file: File, there: Set<string>): Promise<string> {
+// is more in it. One that is in the trash is put back as a person left it.
+async function savePiece(file: File, there: There): Promise<string> {
   const { pieceFromFile } = await loadReaders()
   const bytes = await readBytes(file, MOST_BYTES)
   const { score, original } = pieceFromFile(new TextDecoder().decode(bytes))
-  if (there.has(score.id)) return score.id
-  if (original) await saveWithOriginal(score, original)
-  else await saveScore(score)
-  return score.id
+  const listed = there.listed.get(score.id)
+  if (listed) {
+    const isInTrash = listed.deleted !== undefined
+    // It may have been deleted for good since, in another tab.
+    if (!isInTrash || (await restoreScores([listed.id]))) return listed.id
+  }
+  const id = there.gone.has(score.id) ? newId() : score.id
+  const piece = { ...score, id }
+  if (original) await saveWithOriginal(piece, original)
+  else await saveScore(piece)
+  return id
 }
 
 // The book that has any of these pieces, whatever a person called it since, or
@@ -69,11 +96,7 @@ export async function bringInFolder(files: File[]): Promise<string[]> {
       }),
     )
   if (pieces.length === 0) throw new Error('No Gakufu file is in it.')
-  const there = new Set(
-    (await listScores())
-      .filter(({ deleted }) => deleted === undefined)
-      .map(({ id }) => id),
-  )
+  const there = await readThere()
   const refused: string[] = []
   for (const [folder, ofFolder = []] of Object.entries(
     Object.groupBy(pieces, folderOf),
