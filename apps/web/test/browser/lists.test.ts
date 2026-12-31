@@ -96,6 +96,24 @@ for (const by of ['touch', 'mouse'] as const) {
   })
 }
 
+test('on the narrowest phone the way back to a list is its arrow alone, still named to a screen reader, and a wider one shows the name', async () => {
+  const { page, errors } = await openList('touch')
+  const name = wayBack(page).getByText(LIST)
+  for (const title of PIECES) {
+    await openPiece(page, title, 'touch')
+    await page.setViewportSize({ width: 320, height: 568 })
+    await name.waitFor({ state: 'hidden' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await name.waitFor()
+    await page.setViewportSize({ width: 320, height: 568 })
+    const box = await wayBack(page).boundingBox()
+    assert.ok(box && box.width >= 44 && box.height >= 44, title)
+    await wayBack(page).tap()
+    await isAtList(page)
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('by key Escape leaves each kind of piece for its list, after the full screen where that is on', async () => {
   const { page, errors } = await openList('mouse')
   for (const title of PIECES) {

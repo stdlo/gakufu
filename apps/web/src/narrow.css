@@ -197,6 +197,18 @@
   }
 }
 
+/* Only a letter or two of where the way back goes would fit here, which name
+   nothing, so its arrow stands alone. */
+@media screen and (max-width: 355px) {
+  .bar.top > .way-back {
+    justify-content: center;
+  }
+
+  .way-back > span {
+    display: none;
+  }
+}
+
 /* The narrowest windows. */
 @media screen and (max-width: 335px) {
   .bar.top {
