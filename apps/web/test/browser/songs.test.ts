@@ -365,6 +365,7 @@ test('a song moves by half steps and by a capo from the sheet, the typed line, a
 
   // The song sounds as it did, so its chords are others.
   await page.keyboard.press(':')
+  await page.locator('.typed-line').waitFor()
   await page.keyboard.type('capo 4')
   await page.getByText('Capo 4, in the same key').waitFor()
   await page.keyboard.press('Enter')
@@ -388,6 +389,7 @@ test('a song moves by half steps and by a capo from the sheet, the typed line, a
   await page.keyboard.press('Escape')
 
   await page.keyboard.press(':')
+  await page.locator('.typed-line').waitFor()
   await page.keyboard.type('capo 40')
   await page.keyboard.press('Enter')
   await page

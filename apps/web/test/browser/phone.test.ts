@@ -274,7 +274,9 @@ test(
 
     // A tap is on the note that is seen under it.
     await page.touchscreen.tap(now.x, now.y)
-    const selected = await page.locator('.overlay .selected').boundingBox()
+    const mark = page.locator('.overlay .selected')
+    await mark.waitFor()
+    const selected = await mark.boundingBox()
     assert.ok(selected && selected.x < now.x)
     assert.ok(selected.x + selected.width > now.x)
     await swipe(
