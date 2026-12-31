@@ -15,7 +15,12 @@ import {
   secretOf,
   type Identity,
 } from '@gakufu/place'
-import type { BrowserContext, Locator, Page } from 'playwright'
+import type {
+  BrowserContext,
+  BrowserContextOptions,
+  Locator,
+  Page,
+} from 'playwright'
 import { randomFrom } from '../../../../packages/pages/test/madePage.ts'
 import { seal } from '../../../../packages/place/src/sealing.ts'
 import {
@@ -46,8 +51,8 @@ before(async () => {
 after(() => place?.stop())
 
 // A device: a browser with storage of its own, at the library.
-async function device(): Promise<Page> {
-  const page = await (await newContext()).newPage()
+async function device(options: BrowserContextOptions = {}): Promise<Page> {
+  const page = await (await newContext(options)).newPage()
   await page.goto(address)
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
   return page
@@ -290,9 +295,11 @@ async function assertListed(page: Page): Promise<void> {
 
 // Asks `isSo` again and again until it answers yes. It is for what a page
 // answers in its own time, as its storage and its locks do: Playwright's
-// `waitForFunction` takes a promise for a yes.
+// `waitForFunction` takes a promise for a yes. It rests between two askings, or
+// a question that is answered at once would let nothing else in this process
+// run, the test's time limit with it.
 async function until(isSo: () => Promise<boolean>): Promise<void> {
-  while (!(await isSo())) continue
+  while (!(await isSo())) await new Promise((next) => setTimeout(next, 20))
 }
 
 // Waits until syncing has noted as many scores as `count`, at the place's
@@ -2503,7 +2510,11 @@ test('a score deleted while it is being sent is deleted at the place too, so ano
 
 // A server of this test's own, and a device whose person is its admin, marked
 // with the command that whoever runs it has.
-async function adminsDevice(t: TestContext, env: Record<string, string> = {}) {
+async function adminsDevice(
+  t: TestContext,
+  env: Record<string, string> = {},
+  options: BrowserContextOptions = {},
+) {
   const folder = await newFolder()
   const file = join(folder, 'place.sqlite')
   const server = await startOnNode(env, file, join(folder, 'files'))
@@ -2511,7 +2522,7 @@ async function adminsDevice(t: TestContext, env: Record<string, string> = {}) {
     await server.stop()
     await rm(folder, { recursive: true })
   })
-  const page = await device()
+  const page = await device(options)
   const { key } = await personOf(await startKeeping(page, server))
   await markAdmin([key], { PLACE_DB: file })
   return { page, server, key }
@@ -2594,6 +2605,25 @@ test('an admin makes a code for someone, which is shown once, copied, and lets t
   await openPeople(page)
   await personRow(page, 'Clara').getByText('0 MB of 900 MB').waitFor()
   assert.equal(await people(page).locator('.codes li').count(), 0)
+})
+
+test('no field of “People” on a phone has letters that Safari would zoom into', async (t) => {
+  const phone = {
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  }
+  const { page } = await adminsDevice(t, {}, phone)
+  await openPeople(page)
+  await people(page).locator('.people summary').first().click()
+  await people(page).getByText('Invite someone').click()
+  const sizes = await people(page)
+    .locator('input:visible, select:visible')
+    .evaluateAll((all) =>
+      all.map((one) => Number.parseFloat(getComputedStyle(one).fontSize)),
+    )
+  assert.ok(sizes.length >= 3)
+  assert.ok(Math.min(...sizes) >= 16, String(sizes))
 })
 
 test('a code that an admin cancels lets nobody in', async (t) => {
