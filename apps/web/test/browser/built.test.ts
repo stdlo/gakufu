@@ -1069,6 +1069,7 @@ test('what keeps scores at a place is fetched when its panel is first opened, no
     'later/place/admin.js',
     'later/place/identity.js',
     'later/place/network.js',
+    'later/place/panelParts.js',
     'later/place/qr.js',
     'later/place/reading.js',
     'later/place/roomWords.js',
