@@ -466,6 +466,21 @@ test('a phone has the fingering at the bottom, by turns with the issues, with no
   assert.deepEqual(errors, [])
 })
 
+test('once the browser is too narrow for the fingering beside the issues, its button is off, and P shows it', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  await page.keyboard.press('!')
+  await page.locator('.issues').waitFor()
+  await page.setViewportSize({ width: 780, height: 720 })
+  await fingering(page).waitFor({ state: 'detached' })
+  const button = page.getByRole('button', { name: 'Fingering', exact: true })
+  assert.equal(await button.getAttribute('aria-pressed'), 'false')
+  await page.keyboard.press('p')
+  await fingering(page).waitFor()
+  assert.equal(await page.locator('.issues').count(), 0)
+  assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(errors, [])
+})
+
 test('a score is printed without the fingering window', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Study in A minor')
   for (const at of ['float', 'bottom'] as const) {
