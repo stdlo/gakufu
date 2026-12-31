@@ -1,11 +1,13 @@
 // What is set from a measure on: the key, the time, the clef, and the tempo.
 
 import {
+  areTempoWords,
   clefAt,
   cursorAt,
   FASTEST_TEMPO,
   measureMetaAt,
   quartersIn,
+  readTempoWords,
   setClef,
   setKey,
   setMeasureMeta,
@@ -176,6 +178,24 @@ function setTempo(editor: Editor, answer: string, measure: number): Editor {
   return apply(editor, (score) => setMeasureMeta(score, measure, { tempo }))
 }
 
+// Sets the tempo a score opens at: beats a minute, or words that have a speed of
+// their own, which takes the place of the number. Any others would leave the
+// score as fast as it was.
+function setStartingTempo(editor: Editor, answer: string): Editor {
+  const typed = answer.trim().replaceAll(/\s+/g, ' ')
+  if (/^[^\p{L}]/u.test(typed)) return setTempo(editor, typed, 0)
+  if (!areTempoWords(typed) || readTempoWords(typed)?.kind !== 'tempo') {
+    const why = typed && `“${typed}” is no tempo. `
+    return refuse(
+      editor,
+      `${why}Type beats a minute, or a word such as Allegro.`,
+    )
+  }
+  return apply(editor, (score) =>
+    setMeasureMeta(score, 0, { tempo: undefined, tempoWords: typed }),
+  )
+}
+
 // The tempo set in a measure, in its beat or in words.
 function tempoAt({ score }: Editor, measure: number): string {
   const meta = measureMetaAt(score, measure)
@@ -289,6 +309,6 @@ export const SIGNATURE_COMMANDS: Command[] = [
     ask: 'Beats a minute, or a word such as Allegro.',
     answered: (editor) => tempoAt(editor, 0),
     words: 'speed slower faster bpm metronome',
-    edit: (editor, answer) => setTempo(editor, answer, 0),
+    edit: setStartingTempo,
   },
 ]

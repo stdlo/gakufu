@@ -3749,6 +3749,27 @@ test('no line, however far it is typed, can stop the app, whatever words are ove
   }
 })
 
+test('the tempo a score opens at is a number, or a word that has a speed and takes its place, and any other is refused', () => {
+  const tempo = commandTitled('Tempo at the start')
+  const slow = tempo.edit(piano(), '72')
+  const quick = tempo.edit(slow, 'Allegro')
+  assert.equal(quick.score.measures[0]?.tempo, undefined)
+  assert.equal(quick.score.measures[0]?.tempoWords, 'Allegro')
+  assert.equal(undo(quick).score, slow.score)
+  for (const [typed, why] of [
+    [
+      'fast',
+      '“fast” is no tempo. Type beats a minute, or a word such as Allegro.',
+    ],
+    ['', 'Type beats a minute, or a word such as Allegro.'],
+    ['5000', 'A tempo is a number of beats a minute, from 1 to 1000.'],
+  ] as const) {
+    const refused = tempo.edit(slow, typed)
+    assert.equal(refused.score, slow.score, typed)
+    assert.equal(refused.notice, why)
+  }
+})
+
 test('"tempo" alone removes the number and the words of the tempo here, by the line and by the command list', () => {
   const numbered = typedLine(select(piano(), eventOf(0, 0)), 'tempo 100')
   const start = typedLine(numbered, 'tempo Moderately')
