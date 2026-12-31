@@ -15,9 +15,22 @@ export type Finding =
   | 'unanswered'
   | 'notLoaded'
 
+export const FINDING_WORDS: Record<Finding, string> = {
+  looking: 'Looking.',
+  loading: 'Loading a newer one.',
+  newest: 'This is the newest.',
+  offline: 'No network.',
+  unanswered: 'No answer. Check the network.',
+  notLoaded: 'The newer one didn’t load. Check the network.',
+}
+
+export const NEWER_IS_READY = 'A newer Gakufu is ready.'
+
 type Update = {
   // Whether a newer build is ready to be shown.
   isReady: boolean
+  // Whether the notice of it was put off, until a person next looks for one.
+  isPutOff: boolean
   // Whether the reload was asked for and the open score could not be stored
   // first.
   isRefused: boolean
@@ -25,7 +38,12 @@ type Update = {
   canLook: boolean
 }
 
-let update: Update = { isReady: false, isRefused: false, canLook: false }
+let update: Update = {
+  isReady: false,
+  isPutOff: false,
+  isRefused: false,
+  canLook: false,
+}
 const listeners = new Set<() => void>()
 
 function change(changed: Partial<Update>): void {
@@ -93,6 +111,14 @@ function reload(): void {
   )
 }
 
+export function putOff(): void {
+  change({ isPutOff: true })
+}
+
+export function isNewerReady(): boolean {
+  return update.isReady
+}
+
 // Whether a service worker that is on its way has taken over, once that is
 // settled. One that can't be installed never does.
 function hasTakenOver(worker: ServiceWorker): Promise<boolean> {
@@ -107,10 +133,15 @@ function hasTakenOver(worker: ServiceWorker): Promise<boolean> {
 }
 
 // Looks for a newer build now, for whoever doesn't wait for the app to, and
-// tells how that goes. One that is found is ready once it is here.
+// tells how that goes. One that is found is ready once it is here, and one that
+// was ready already is offered again.
 export async function lookForNewer(
   tell: (finding: Finding) => void,
 ): Promise<void> {
+  if (update.isReady) {
+    change({ isPutOff: false })
+    return
+  }
   if (!registration) return
   if (!navigator.onLine) {
     tell('offline')

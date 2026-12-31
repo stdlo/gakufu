@@ -1,14 +1,11 @@
 import { useState, type ReactNode } from 'react'
-import { lookForNewer, useUpdate, type Finding } from './updates.ts'
-
-const SAYS: Record<Finding, string> = {
-  looking: 'Looking.',
-  loading: 'Loading a newer one.',
-  newest: 'This is the newest.',
-  offline: 'No network.',
-  unanswered: 'No answer. Check the network.',
-  notLoaded: 'The newer one didn’t load. Check the network.',
-}
+import {
+  FINDING_WORDS,
+  lookForNewer,
+  NEWER_IS_READY,
+  useUpdate,
+  type Finding,
+} from './updates.ts'
 
 // The way to a newer build: the look for one, with what that found, and once
 // one is ready the reload that shows it, over what it brings. The two are one
@@ -19,7 +16,7 @@ export function NewerBuild(props: { brings: ReactNode }) {
   if (!isReady && !canLook) return null
   const ready = isRefused
     ? 'Not reloaded: the score could not be saved.'
-    : 'A newer Gakufu is ready.'
+    : NEWER_IS_READY
   return (
     <>
       <div className="newer">
@@ -29,7 +26,7 @@ export function NewerBuild(props: { brings: ReactNode }) {
           {isReady ? 'Reload' : 'Look for a newer one'}
         </button>
         <span role="status" className={isReady ? 'ready' : undefined}>
-          {isReady ? ready : finding && SAYS[finding]}
+          {isReady ? ready : finding && FINDING_WORDS[finding]}
         </span>
       </div>
       {isReady && props.brings}
