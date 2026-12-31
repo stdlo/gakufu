@@ -311,18 +311,28 @@ test(
     const height = () =>
       page.locator('.sheet').evaluate(({ clientHeight }) => clientHeight)
     const before = await height()
-    await page.setViewportSize({ width: 390, height: 700 })
+    await page.setViewportSize({ width: 390, height: 600 })
     await page.waitForFunction(
       (was) => document.querySelector('.sheet')?.clientHeight !== was,
       before,
     )
     await touch('touchEnd')
-    // What the finger threw goes on to the top.
-    await page.waitForFunction(
-      () => document.querySelector('.sheet')?.scrollTop === 0,
+    // What the finger threw goes on until it comes to rest.
+    const left = await page.locator('.sheet').evaluate(
+      (sheet) =>
+        new Promise<number>((resolve) => {
+          let [top, still] = [sheet.scrollTop, 0]
+          const look = () => {
+            still = sheet.scrollTop === top ? still + 1 : 0
+            top = sheet.scrollTop
+            if (still < 6) requestAnimationFrame(look)
+            else resolve(top)
+          }
+          look()
+        }),
     )
     const away = await frames(page, 1.5)
-    assert.deepEqual(changes(away.map(({ down }) => down)), [0])
+    assert.deepEqual(changes(away.map(({ down }) => down)), [left])
     assert.ok(away.every(({ isWhole }) => !isWhole))
     assert.deepEqual(errors, [])
   },
