@@ -39,13 +39,24 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @gakufu/test-browser exec playwright install --with-deps --no-shell chromium
       - run: sudo apt-get install --yes fonts-inter fonts-dejavu-core
-      # `pnpm test:browser`, but one part of its files.
+      # `pnpm test:browser`, but one part of its files: those that
+      # `tools/browser-parts.ts` deals to it, so that each part takes as
+      # long. How long each file took is kept beside the run, for dealing
+      # them anew.
       - run: >-
           node --test
-          --test-shard=${{ matrix.part }}/8
           --test-global-setup=apps/web/test/browser/builtApp.ts
           --test-timeout=120000
           --test-concurrency=3
-          "{packages,apps}/*/test/browser/*.test.ts"
+          --test-reporter=spec
+          --test-reporter-destination=stdout
+          --test-reporter=./tools/browser-times.ts
+          --test-reporter-destination=browser-times-${{ matrix.part }}.json
+          $(node tools/browser-parts.ts ${{ matrix.part }}/8)
         env:
           FONTCONFIG_FILE: ${{ github.workspace }}/.github/fonts.conf
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-times-${{ matrix.part }}
+          path: browser-times-${{ matrix.part }}.json
