@@ -1,0 +1,317 @@
+/* The tools: one at a time under one bar, over the whole screen. What is on
+   one is large, since it is read from where an instrument is held. */
+.tools-over {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  background: var(--desk);
+}
+
+.tools-screen {
+  display: flex;
+  flex-direction: column;
+  /* While a phone's keyboard is up, what it leaves of the screen. */
+  height: var(--seen-height, 100dvh);
+  outline: none;
+}
+
+.tools-screen > main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  width: 100%;
+  max-width: 40rem;
+  min-height: 0;
+  margin: 0 auto;
+  padding: var(--space-24) max(var(--space-16), var(--inset-right))
+    max(var(--space-24), var(--inset-bottom))
+    max(var(--space-16), var(--inset-left));
+  overflow: hidden auto;
+  overscroll-behavior: none;
+}
+
+.tools-screen > main p {
+  margin: 0;
+}
+
+/* The one button that starts and stops a tool, in the same place on each. */
+.tools-screen .tool-go {
+  width: 100%;
+  min-height: max(56px, 4rem);
+}
+
+/* It is pressed with an instrument in hand, so its letters are larger than the
+   small print that a look may put on its buttons. */
+:root .tools-over .tools-screen button.large {
+  font-size: 1.4rem;
+}
+
+/* What is heard: the note, how far off it is, and what to do about it. It is as
+   high with nothing in it, so that nothing moves as a note comes and goes. */
+.tuner-face {
+  --way: clamp(2.4rem, 5vh, 4rem);
+  flex: 1 1 auto;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  text-align: center;
+}
+
+.tuner-note {
+  min-height: 1em;
+  font: 400 min(16rem, 24vh, 38vw) / 1 var(--title-font);
+}
+
+.tuner-note sub {
+  font-size: 0.35em;
+}
+
+.tuner-scale {
+  width: 100%;
+  overflow: visible;
+  stroke: currentColor;
+}
+
+.tuner-scale > .tuner-mark {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.tuner-cents {
+  min-height: 1.3em;
+  font-size: clamp(1.4rem, 3vh, 2.4rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.tuner-face > :is([role='status'], [role='alert']) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: calc(1.34 * var(--way));
+  font-size: 1.2rem;
+}
+
+.tuner-face > .tuner-way {
+  font-size: var(--way);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* A screen reader says which note it is with what to do about it. */
+.tuner-said {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.tuner-way > .icon {
+  width: 1em;
+  height: 1em;
+}
+
+/* What was heard last, once it has died away. */
+.tuner-face:not([data-sounding]) > :is(.tuner-note, .tuner-cents, .tuner-way) {
+  color: var(--soft);
+}
+
+.tuner-strings {
+  display: grid;
+  gap: var(--space-8);
+  width: 100%;
+}
+
+.tuner-strings > :first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tuner-strings > :last-child {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.tuner-strings [aria-label] > button {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: max(60px, 4.2rem);
+  padding: 0 0 var(--space-12);
+}
+
+.tuner-strings button > span {
+  font-size: var(--text-small);
+}
+
+/* The string that is heard has a bar at its foot, whatever its colour. */
+.tuner-strings button[data-played]::after {
+  content: '';
+  position: absolute;
+  inset: auto 28% var(--space-6);
+  border-top: 4px solid;
+}
+
+.tuner-piano {
+  color: var(--soft);
+  font-size: var(--text-small);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.beats {
+  flex: 1 1 auto;
+  display: grid;
+  align-content: center;
+  gap: var(--space-24);
+  width: 100%;
+}
+
+/* The lights: one a beat, and the first of the measure is square. */
+.beats > ol {
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  gap: var(--space-12);
+  min-height: 9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.beats li {
+  aspect-ratio: 1;
+  border: 2px solid var(--field-edge);
+  border-radius: 50%;
+}
+
+.beats li:first-child {
+  border-radius: 0;
+}
+
+.beats li[data-lit] {
+  border: 2rem solid var(--accent);
+}
+
+/* A number between what makes it less and more. */
+.beats > [role='group'],
+.tempo {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-12);
+  width: 100%;
+  text-align: center;
+}
+
+.tools-screen :is(.beats, .tempo) button {
+  min-width: max(52px, 3.6rem);
+  min-height: max(52px, 3.6rem);
+}
+
+.beats output {
+  font-size: 1.2rem;
+}
+
+.tempo > .field {
+  justify-items: center;
+}
+
+/* A field's letters are never small under a finger (`phone.css`), and these are
+   larger than that. */
+.tempo > .field > input {
+  width: 100%;
+  max-width: 9rem;
+  padding: 0;
+  font: 400 1rem / 1.2 var(--title-font);
+  font-size: 3.4rem !important;
+  text-align: center;
+}
+
+.tempo > input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.metronome > .segmented {
+  width: 100%;
+}
+
+.metronome > .segmented > button {
+  flex: 1 1 0;
+  min-height: max(48px, 3.4rem);
+  padding: 0;
+}
+
+.between-picture {
+  height: 2.2rem;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.between-picture > text {
+  font: 700 9px var(--small-font);
+  stroke: none;
+  text-anchor: middle;
+}
+
+.metronome-go {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: var(--space-12);
+  width: 100%;
+}
+
+/* The smallest phones have all of it in sight with less room between. */
+@media (max-height: 620px) {
+  .tools-screen > main {
+    gap: var(--space-8);
+    padding-block: var(--space-8) max(var(--space-12), var(--inset-bottom));
+  }
+
+  .tuner-face {
+    gap: 0;
+  }
+}
+
+/* A phone on its side: what is read beside what is pressed. */
+@media (max-height: 560px) and (min-width: 560px) {
+  .tools-screen > main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: center;
+    justify-items: center;
+    max-width: 60rem;
+    padding-block: var(--space-12) max(var(--space-12), var(--inset-bottom));
+  }
+
+  .tuner > .tuner-face,
+  .metronome > .beats {
+    grid-row: 1 / span 4;
+    grid-column: 1;
+  }
+}
+
+/* The system's few colours have no tint, so a light is filled with one. */
+@media (forced-colors: active) {
+  .beats li[data-lit] {
+    border-color: Highlight;
+  }
+
+  .tuner-scale > .tuner-mark {
+    fill: Highlight;
+  }
+}

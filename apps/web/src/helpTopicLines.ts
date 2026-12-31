@@ -317,4 +317,22 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A MIDI keyboard that is plugged in plays it too, in Chrome, Edge, and Firefox. The dots on its title connect it.',
     'It docks at the bottom or floats, as the dots on its title say. A larger one shows more octaves.',
   ],
+  tuner: [
+    '“Start” listens. Play one string: the tuner finds which it is, and says to tighten or loosen it.',
+    'A press on a string sounds its note and tunes that one alone. “Auto” finds the string by itself again.',
+    '“Any note” names what it hears: a voice, a recorder, or a key of a piano.',
+    'Cents are how far off it is: 100 are one semitone. Within 3 it is in tune.',
+    'The tuning, such as drop D, and what A is in hertz are in Options, under “Tuner”.',
+    'A piano’s keys are set with a tuning lever, with mutes to hear one string of a key at a time.',
+    'What is heard stays on this device, and nothing of it is kept.',
+    'No sound is heard while the page is out of sight. Press “Start” again.',
+  ],
+  metronome: [
+    'Set how many beats a minute: type it, slide it, or press “Tap” in time.',
+    'The first beat of each measure is brighter, and has the square light.',
+    'The notes under the tempo choose what clicks between the beats.',
+    'Space starts and stops it, and T taps.',
+    'It goes on while the screen is off or another app is open, where the browser lets it.',
+    'Leaving the metronome stops it. The sound of the click is in Options.',
+  ],
 }

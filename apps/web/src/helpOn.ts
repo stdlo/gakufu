@@ -21,8 +21,9 @@ function entryOnScreen(): string | undefined {
   const named = document.querySelectorAll<HTMLElement>(
     '[data-help]:not(.popover)',
   )
-  return [...named].findLast((element) => element.checkVisibility())?.dataset
-    .help
+  const isInSight = (element: HTMLElement) =>
+    element.checkVisibility({ visibilityProperty: true })
+  return [...named].findLast(isInSight)?.dataset.help
 }
 
 // Called as every press and key comes down, before anything answers it.

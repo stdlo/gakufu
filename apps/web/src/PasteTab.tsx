@@ -13,6 +13,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BringTab } from './BringTab.tsx'
 import { newId, saveScore } from './db.ts'
 import { loadGuitarText, loadSongs } from './lazy.ts'
+import { isUnderTools } from './leaving.ts'
 import { tooLongFor } from './names.ts'
 
 // What a box says that is left for the text to fill.
@@ -30,7 +31,7 @@ export function usePastedTab(onTab: (text: string) => void): void {
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       const text = event.clipboardData?.getData('text/plain') ?? ''
-      if (isTextBox(event.target)) return
+      if (isTextBox(event.target) || isUnderTools()) return
       if (!holdsTab(text) && !holdsChordSheet(text, chordTones)) return
       event.preventDefault()
       onTab(text)

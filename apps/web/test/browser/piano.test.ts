@@ -145,7 +145,7 @@ test('in musical typing the computer’s keys play the piano, with their letters
   assert.deepEqual(errors, [])
 })
 
-test('a MIDI keyboard writes while the piano is open once it is let, a chord held as one, and so does one plugged in later', async () => {
+test('a MIDI keyboard writes while the piano is open once it is let, a chord held as one, and so does one plugged in later, but not under the tools', async () => {
   const { page, errors } = await openApp(() => {
     const inputs = new Map<string, EventTarget>()
     const access = Object.assign(new EventTarget(), { inputs })
@@ -206,6 +206,14 @@ test('a MIDI keyboard writes while the piano is open once it is let, a chord hel
     'C4 quarter, E4+G4 quarter, C5 quarter, rest quarter',
   )
 
+  // What is played while the tools are over the score is not for it.
+  await page.evaluate(() => {
+    location.hash = '#/tools'
+  })
+  await page.getByRole('button', { name: 'Start', exact: true }).waitFor()
+  await send('Stage', [0x90, 60, 90], [0x80, 60, 0])
+  await page.goBack()
+  await piano.waitFor()
   await switchPiano(page)
   await send('Stage', [0x90, 60, 90], [0x80, 60, 0])
   assert.equal(

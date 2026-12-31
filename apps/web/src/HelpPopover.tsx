@@ -1,5 +1,6 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { askedEntry } from './helpOn.ts'
+import { loadHelpEntries } from './lazy.ts'
 import { Popover } from './Popover.tsx'
 import type { Run } from './Tool.tsx'
 
@@ -11,6 +12,24 @@ export type HelpEntriesProps = {
   about: string | undefined
   // Which opening of Help this is, counted from its first.
   opening: number
+}
+
+// What Help holds, for a screen that has it fetched as Help is first opened, and
+// again each time until it has come. `onRefused` is told why it has not.
+export function useHelpEntries(onRefused: (why: string) => void): {
+  Entries: ComponentType<HelpEntriesProps> | undefined
+  fetchEntries: () => void
+} {
+  const [Entries, setEntries] = useState<ComponentType<HelpEntriesProps>>()
+  function fetchEntries() {
+    if (Entries) return
+    loadHelpEntries().then(
+      (Fetched) => setEntries(() => Fetched),
+      (error: unknown) =>
+        onRefused(error instanceof Error ? error.message : String(error)),
+    )
+  }
+  return { Entries, fetchEntries }
 }
 
 // Help's popover. What it holds is read from the table of every command,

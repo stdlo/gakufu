@@ -4,6 +4,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ## Unreleased
 
+### Tools
+
+- A metronome: its tempo is typed, slid, or tapped, with one to twelve beats in a measure, eighths, triplets, or sixteenths between them, and a light that moves with the beat.
+- A tuner: it finds which guitar string is played, in six tunings, says to tighten or loosen it, and sounds the right note, and “Any note” names what a voice, a recorder, or a piano's key is nearest to, with any A.
+
 ### Songs
 
 - “Make a score of a riff” writes a riff on four or five strings where the song's own strings sound, not an octave or two lower. One whose strings can't be told is refused.

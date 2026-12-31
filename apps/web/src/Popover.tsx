@@ -127,11 +127,15 @@ type Place = { left: number; right: number; top: number; bottom: number }
 // Outside the editor, and on a phone, which has no room to spare, it is the
 // whole page.
 function clearPlace(floating: Element | null): Place {
-  const stage = document.querySelector('.stage')?.getBoundingClientRect()
+  const page = document.querySelector('.stage')
   const { innerWidth: right, innerHeight: bottom } = window
-  if (!stage || isPhoneSized(right, bottom)) {
+  if (
+    !page?.checkVisibility({ visibilityProperty: true }) ||
+    isPhoneSized(right, bottom)
+  ) {
     return { left: 0, right, top: 0, bottom }
   }
+  const stage = page.getBoundingClientRect()
   const box = floating?.getBoundingClientRect()
   if (!box) return stage
   const { left, top, width } = stage

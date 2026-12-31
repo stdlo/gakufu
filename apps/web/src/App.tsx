@@ -15,7 +15,13 @@ import { loadReport, loadScore, type KeptReport } from './db.ts'
 import { Fetched } from './Fetched.tsx'
 import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
-import { loadEditing, loadListPage, loadPages, loadSongs } from './lazy.ts'
+import {
+  loadEditing,
+  loadListPage,
+  loadPages,
+  loadSongs,
+  loadTools,
+} from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
 import { listAddress, listedAt } from './lists.ts'
 import { Opening } from './Opening.tsx'
@@ -24,6 +30,7 @@ import { askFirst, holdOpen, type Held } from './place.ts'
 import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
 import type { StoredPiece, StoredSong } from './stored.ts'
+import { isInTools } from './tools/address.ts'
 
 type Editing = Awaited<ReturnType<typeof loadEditing>>
 type Pages = Awaited<ReturnType<typeof loadPages>>
@@ -89,6 +96,10 @@ export function App() {
   const [address, setAddress] = useState(scoreAddress)
   const [list, setList] = useState(listPage)
   const [book, setBook] = useState(() => bookAt(location.hash))
+  // Whether the tools are open, over everything else, and the address they were
+  // opened from, if that was one of the app's.
+  const [isTooling, setTooling] = useState(() => isInTools(location.hash))
+  const [from, setFrom] = useState<string>()
   // The score that is open, and the screen that shows it.
   const [opened, setOpened] = useState<
     Open & { Screen: Editing['EditorScreen'] }
@@ -112,8 +123,14 @@ export function App() {
   useEffect(() => {
     // The screen stays as it is for the moment it takes to read what comes, so
     // that every bar of what it goes over to is in its place at once.
-    const onHash = async () => {
+    const onHash = async (event?: HashChangeEvent) => {
       const { hash } = location
+      setTooling(isInTools(hash))
+      if (isInTools(hash)) {
+        const before = event && new URL(event.oldURL).hash
+        if (before !== undefined && !isInTools(before)) setFrom(before || '#/')
+        return
+      }
       const to = scoreAddress()
       if (to) {
         const what = isSharedLink(to) ? undefined : await comingAt(to)
@@ -363,6 +380,11 @@ export function App() {
     showImported(id, report)
   }
 
+  async function showTools() {
+    const { ToolsScreen } = await loadTools()
+    return <ToolsScreen from={from} />
+  }
+
   async function showList(id: string) {
     const ListPage = await loadListPage()
     return <ListPage id={id} />
@@ -377,71 +399,90 @@ export function App() {
   }
 
   // A book's list has the id of the book, so each key says which it is of.
-  if (list) {
+  function screen() {
+    if (list) {
+      return (
+        <Fetched
+          key={`list ${list}`}
+          load={() => showList(list)}
+          refused={notShown}
+        />
+      )
+    }
+    if (book) {
+      return (
+        <Fetched
+          key={`cut ${book}`}
+          load={(left) => showCutting(book, left)}
+          refused={notShown}
+        />
+      )
+    }
+    if (!address) {
+      return (
+        <Library
+          refusal={refusal}
+          onImported={(id, report) => void openImported(id, report)}
+          onSongRead={showRead}
+        />
+      )
+    }
+    if (openPages?.address === address) {
+      const { Screen, stored, list } = openPages
+      return (
+        <Screen
+          key={address}
+          stored={stored}
+          list={list}
+          onImported={showImported}
+        />
+      )
+    }
+    if (openSong?.address === address) {
+      const { Screen, id, open, linked, list } = openSong
+      return (
+        <Screen
+          key={address}
+          open={open}
+          linked={linked}
+          list={list}
+          told={readAs?.id === id ? readAs.told : []}
+          onToldClosed={() => setReadAs(undefined)}
+          onImported={(id, report) => void openImported(id, report)}
+        />
+      )
+    }
+    if (opened?.address !== address) {
+      return (
+        <Opening
+          coming={coming?.address === address ? coming.what : undefined}
+        />
+      )
+    }
     return (
-      <Fetched
-        key={`list ${list}`}
-        load={() => showList(list)}
-        refused={notShown}
-      />
-    )
-  }
-  if (book) {
-    return (
-      <Fetched
-        key={`cut ${book}`}
-        load={(left) => showCutting(book, left)}
-        refused={notShown}
-      />
-    )
-  }
-  if (!address) {
-    return (
-      <Library
-        refusal={refusal}
-        onImported={(id, report) => void openImported(id, report)}
+      <opened.Screen
+        linked={opened.linked}
+        list={opened.list}
+        report={imported?.id === opened.id ? imported.report : undefined}
+        keptReport={opened.report}
+        onReportClosed={() => setImported(undefined)}
         onSongRead={showRead}
       />
     )
   }
-  if (openPages?.address === address) {
-    const { Screen, stored, list } = openPages
-    return (
-      <Screen
-        key={address}
-        stored={stored}
-        list={list}
-        onImported={showImported}
-      />
-    )
-  }
-  if (openSong?.address === address) {
-    const { Screen, id, open, linked, list } = openSong
-    return (
-      <Screen
-        key={address}
-        open={open}
-        linked={linked}
-        list={list}
-        told={readAs?.id === id ? readAs.told : []}
-        onToldClosed={() => setReadAs(undefined)}
-        onImported={(id, report) => void openImported(id, report)}
-      />
-    )
-  }
-  if (opened?.address !== address) {
-    return (
-      <Opening coming={coming?.address === address ? coming.what : undefined} />
-    )
-  }
+
+  // The tools come first, so that what they open is found before what has its
+  // name under them.
   return (
-    <opened.Screen
-      linked={opened.linked}
-      list={opened.list}
-      report={imported?.id === opened.id ? imported.report : undefined}
-      keptReport={opened.report}
-      onReportClosed={() => setImported(undefined)}
-      onSongRead={showRead}
-    />
+    <>
+      {isTooling && (
+        <div className="tools-over">
+          <Fetched load={showTools} refused={notShown} />
+        </div>
+      )}
+      <div className="under-tools" inert={isTooling}>
+        {screen()}
+      </div>
+    </>
   )
 }

@@ -49,7 +49,7 @@
   }
 
   /* What the keyboard goes to is scrolled to under it, not behind it. */
-  body:has(> * > .library:not(.cut-page)) {
+  body:has(.under-tools:not([inert]) > .library:not(.cut-page)) {
     --row-height: 9rem;
     scroll-padding-top: var(--row-height);
   }

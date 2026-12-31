@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from './icons.tsx'
+import { isUnderTools } from './leaving.ts'
 import { OrderMenu } from './OrderMenu.tsx'
 import { Opener } from './Popover.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
@@ -29,7 +30,9 @@ function isTaken({ target }: KeyboardEvent): boolean {
     target instanceof Element &&
     target.closest('input, select, textarea') !== null
   return (
-    isTyped || document.querySelector(':popover-open, [role=menu]') !== null
+    isTyped ||
+    isUnderTools() ||
+    document.querySelector(':popover-open, [role=menu]') !== null
   )
 }
 
