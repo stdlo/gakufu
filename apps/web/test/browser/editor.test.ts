@@ -805,7 +805,10 @@ test('Tab goes round inside a popover of the page, and out of a menu, which it c
   await page.getByRole('menu').waitFor()
   await page.keyboard.press('Tab')
   await page.getByRole('menu').waitFor({ state: 'detached' })
-  assert.match((await focusedName(page)) ?? '', /^Jingle Bells/)
+  // Samples that were stored in the same moment are in the order of their names.
+  const row = page.locator('main > .rows > li', { hasText: 'Study in A minor' })
+  const after = row.locator('+ li').getByRole('link')
+  assert.equal(await focusedName(page), await after.textContent())
   assert.deepEqual(errors, [])
 })
 
