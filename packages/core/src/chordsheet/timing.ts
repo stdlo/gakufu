@@ -10,6 +10,8 @@ import type { SheetLine } from './lines.ts'
 import { slotStarts, type SheetMeasure } from './measures.ts'
 import { readSheet } from './music.ts'
 
+export { slotStarts }
+
 export type TimedChord = {
   start: number
   name: string

@@ -7,6 +7,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### Songs
 
 - “Make a score of a riff” writes a riff on four or five strings where the song's own strings sound, not an octave or two lower. One whose strings can't be told is refused.
+- “Make a song” holds each chord as long as the score does, through measures that name none, and says so where words leave no room for it.
 - A song scrolls by itself: “Scroll”, or `S`, starts and stops it, a finger or the wheel moves it, and how long it takes is kept with the song.
 - Play, or `Space`, strums a song's chords in its pattern and the shapes that are shown, marks the chord that sounds, and keeps it in sight. The arrows and the page keys turn the sheet.
 - “Make sheet music” makes a lead sheet of a song, with slashes for its strum and room for the melody, “Make a score of a riff” a guitar score, and “Make a song” a song of a score's words and chord names.

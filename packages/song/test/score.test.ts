@@ -10,7 +10,14 @@ import {
   type Score,
 } from '@gakufu/core'
 import { withSlashChords } from '@gakufu/theory'
-import { readSong, SongError, type Line, type Song } from '../src/index.ts'
+import {
+  readSong,
+  SongError,
+  songText,
+  type Line,
+  type Song,
+} from '../src/index.ts'
+import { playSong } from '../src/play.ts'
 import {
   leadSheetFromSong,
   scoreFromRiff,
@@ -439,6 +446,8 @@ test('a score’s chord names and words are a song, with a section for each vers
         what: 'Repeats, endings, and jumps: each measure is written once',
         count: 1,
       },
+      // Two chords in one measure of each verse.
+      { what: 'How long some chords are held', count: 2 },
     ],
   })
 })
@@ -460,6 +469,83 @@ test('a score’s lines are the song’s, as they were printed', () => {
       ['Verse 2', 'words', 'chords'],
     ],
   )
+})
+
+// A score of rests with a chord named, or a word sung, at a quarter note of a
+// measure.
+function chart(
+  measures: number,
+  named: { measure: number; beat: number; name?: string; word?: string }[],
+): Score {
+  const score = newScore({
+    id: 'score',
+    title: 'Chart',
+    instrument: 'piano',
+    key: { fifths: 0, mode: 'major' },
+    time: { beats: 4, beatType: 4 },
+    measures,
+  })
+  score.parts[0]?.staves[0]?.measures.forEach((measure, index) => {
+    const events = [0, 1, 2, 3].map((beat): Event => {
+      const at = named.find((one) => one.measure === index && one.beat === beat)
+      return {
+        duration: QUARTER,
+        notes: [],
+        ...(at?.name && { chordSymbol: at.name }),
+        ...(at?.word && { lyrics: [{ verse: 1, text: at.word }] }),
+      }
+    })
+    measure.voices = [{ events }]
+  })
+  return score
+}
+
+test('a chord of a score is held in the song as long as in the score, through measures that name none', () => {
+  const { song, told } = songFromScore(
+    chart(12, [
+      { measure: 0, beat: 0, name: 'C' },
+      { measure: 8, beat: 0, name: 'G' },
+      { measure: 10, beat: 0, name: 'F' },
+      { measure: 10, beat: 3, name: 'G' },
+      { measure: 11, beat: 2, name: 'C' },
+    ]),
+    'song',
+  )
+  assert.equal(
+    songText(song),
+    [
+      '| C | . | . | . |',
+      '| . | . | . | . |',
+      '| G | . | F . . G | . C |',
+    ].join('\n'),
+  )
+  assert.deepEqual(told, [])
+  // Four quarter notes a measure, at 120 a minute.
+  assert.deepEqual(
+    playSong(song).chords.map(({ name, start, end }) => [name, start, end]),
+    [
+      ['C', 0, 16],
+      ['G', 16, 20],
+      ['F', 20, 21.5],
+      ['G', 21.5, 23],
+      ['C', 23, 24],
+    ],
+  )
+  assert.equal(leadSheetFromSong(song, 'lead').score.measures.length, 12)
+})
+
+test('a song of words says that it does not keep how long chords are held, unless each has one measure', () => {
+  const toldOf = (second: number) => {
+    const words = [0, 1].map((measure) => ({ measure, beat: 1, word: 'la' }))
+    const score = chart(2, [
+      { measure: 0, beat: 0, name: 'C' },
+      { measure: 1, beat: second, name: 'G' },
+      ...words,
+    ])
+    return whatIn(songFromScore(score, 'song').told)
+  }
+  assert.deepEqual(toldOf(0), [])
+  assert.deepEqual(toldOf(2), ['How long some chords are held'])
 })
 
 test('a score with no words and no chord names is refused in words', () => {
