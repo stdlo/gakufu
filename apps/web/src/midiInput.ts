@@ -36,19 +36,75 @@ function connectedInputs(access: MIDIAccess): MIDIInput[] {
   )
 }
 
-// The instruments connected, when the user has already let the site use
-// them: asking the browser then shows no prompt. Otherwise none.
-export async function knownInstruments(): Promise<MidiInstrument[]> {
-  if (!hasMidi()) return []
+// The key that a message says went down or came up, if it says that.
+function keyIn({ data, timeStamp }: MIDIMessageEvent): MidiKey | undefined {
+  const [status = 0, midi = 0, velocity = 0] = data ?? []
+  const kind = status & 0xf0
+  if (kind !== NOTE_ON && kind !== NOTE_OFF) return undefined
+  // A key let go is often sent as one pressed with no force.
+  return { midi, isDown: kind === NOTE_ON && velocity > 0, time: timeStamp }
+}
+
+// Whether the user has let the site use MIDI, so that asking the browser shows
+// no prompt.
+export async function isMidiAllowed(): Promise<boolean> {
+  if (!hasMidi()) return false
   try {
     const { state } = await navigator.permissions.query({ name: 'midi' })
-    if (state !== 'granted') return []
-    return instrumentsOf(await navigator.requestMIDIAccess())
+    return state === 'granted'
   } catch {
     // A browser that doesn't know the permission by name says nothing
     // about it without asking the user.
+    return false
+  }
+}
+
+// The instruments connected, when the user has already let the site use them.
+// Otherwise none.
+export async function knownInstruments(): Promise<MidiInstrument[]> {
+  if (!(await isMidiAllowed())) return []
+  try {
+    return instrumentsOf(await navigator.requestMIDIAccess())
+  } catch {
+    // It was allowed, and the system has no MIDI to give.
     return []
   }
+}
+
+// Listens to every instrument connected and to each that is plugged in later,
+// until the signal is aborted. `on.instruments` hears which those are, at once
+// and as they change. The browser asks the user the first time, and this rejects
+// when either refuses.
+export async function followInstruments(
+  on: {
+    key: (key: MidiKey) => void
+    instruments: (instruments: MidiInstrument[]) => void
+  },
+  signal: AbortSignal,
+): Promise<void> {
+  const access = await navigator.requestMIDIAccess()
+  if (signal.aborted) return
+  const followed = new Set<MIDIInput>()
+  const follow = () => {
+    for (const input of connectedInputs(access)) {
+      if (followed.has(input)) continue
+      followed.add(input)
+      input.addEventListener(
+        'midimessage',
+        (message) => {
+          const key = keyIn(message)
+          if (key) on.key(key)
+        },
+        { signal },
+      )
+      // One that another program holds stays shut, and is heard no worse for
+      // being asked.
+      input.open().catch(() => undefined)
+    }
+    on.instruments(instrumentsOf(access))
+  }
+  access.addEventListener('statechange', follow, { signal })
+  follow()
 }
 
 // Listens to one instrument, or to every one connected with no `id`, until
@@ -82,14 +138,11 @@ export async function listenToMidi(
   for (const input of inputs) {
     input.addEventListener(
       'midimessage',
-      ({ data, timeStamp }) => {
-        const [status = 0, midi = 0, velocity = 0] = data ?? []
-        const kind = status & 0xf0
-        if (kind !== NOTE_ON && kind !== NOTE_OFF) return
-        // A key let go is often sent as one pressed with no force.
-        const isDown = kind === NOTE_ON && velocity > 0
+      (message) => {
+        const key = keyIn(message)
+        if (!key) return
         playedLast = input.id
-        on.key({ midi, isDown, time: timeStamp })
+        on.key(key)
       },
       { signal },
     )

@@ -304,6 +304,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Left” and “Right” choose the hand whose staff is written on. The arrows go an octave down or up.',
     '“Musical typing”: the row from A is the white keys, the row over it the black ones, and Z and X move an octave.',
     'In it the numbers choose the length, 0 is a rest, Tab ties, Backspace goes back a step, and Esc ends it.',
+    'A MIDI keyboard that is plugged in plays it too, in Chrome, Edge, and Firefox. The dots on its title connect it.',
     'It docks at the bottom or floats, as the dots on its title say. A larger one shows more octaves.',
   ],
 }

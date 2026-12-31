@@ -28,6 +28,8 @@ const PATHS = {
   piano: 'M3 5h18v14H3zM9 13v6M15 13v6M9 5v8M15 5v8M7.5 13h3M13.5 13h3',
   keyboard:
     'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M9 14h6M18 14h.01',
+  // The socket that a MIDI cable goes into.
+  midi: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM7 12h.01M8.5 8.5h.01M12 7h.01M15.5 8.5h.01M17 12h.01M10 20v-3h4v3',
   repeat:
     'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
   plus: 'M12 5v14M5 12h14',

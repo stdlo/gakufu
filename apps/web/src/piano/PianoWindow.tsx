@@ -9,6 +9,7 @@ import { EntryPiano } from './EntryPiano.tsx'
 import { dropAll, lift, liftKept } from './hand.ts'
 import { PianoTools } from './PianoTools.tsx'
 import { shiftTyped, typedMidi } from './typedKeys.ts'
+import { useMidiKeys } from './useMidiKeys.ts'
 
 // Lets go of the computer's keys and of what Shift keeps. A key that comes up
 // while the page has not the focus is not heard of.
@@ -44,6 +45,7 @@ export function PianoWindow(props: {
 }) {
   const { run, hasKit, ...stands } = props
   const keys = useRef<HTMLDivElement>(null)
+  const midi = useMidiKeys()
   useLetsGo()
 
   function goAnOctave(by: 1 | -1) {
@@ -65,7 +67,7 @@ export function PianoWindow(props: {
       about="piano"
       shows="piano"
       tools={<PianoTools run={run} hasKit={hasKit} onOctave={goAnOctave} />}
-      settings={[]}
+      settings={[midi]}
     >
       <EntryPiano box={keys} />
     </Window>

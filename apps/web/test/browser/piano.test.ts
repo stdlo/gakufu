@@ -1,5 +1,5 @@
-// The piano's window: where it stands, and writing with it by a mouse and
-// by the computer's own keys, and a chord in other inversions.
+// The piano's window: where it stands, and writing with it by a mouse, the
+// computer's own keys, and a MIDI keyboard, and a chord in other inversions.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -14,6 +14,15 @@ import {
   staffMeasures,
   switchPiano,
 } from './editorPage.ts'
+
+declare global {
+  interface Window {
+    midi?: {
+      plug: (name: string) => void
+      send: (name: string, bytes: number[]) => void
+    }
+  }
+}
 
 function pianoOf(page: Page) {
   return page.getByRole('complementary', { name: 'Piano' })
@@ -132,6 +141,76 @@ test('in musical typing the computer’s keys play the piano, with their letters
   assert.equal(
     (await firstMeasures(page, 'Typed'))[0]?.split(', ')[4],
     'A4 eighth',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a MIDI keyboard writes while the piano is open once it is let, a chord held as one, and so does one plugged in later', async () => {
+  const { page, errors } = await openApp(() => {
+    const inputs = new Map<string, EventTarget>()
+    const access = Object.assign(new EventTarget(), { inputs })
+    window.midi = {
+      plug(name) {
+        const input = Object.assign(new EventTarget(), {
+          id: name,
+          name,
+          state: 'connected',
+          open: () => Promise.resolve(),
+        })
+        inputs.set(name, input)
+        access.dispatchEvent(new Event('statechange'))
+      },
+      send(name, bytes) {
+        const message = new Event('midimessage')
+        Object.defineProperty(message, 'data', { value: new Uint8Array(bytes) })
+        inputs.get(name)?.dispatchEvent(message)
+      },
+    }
+    window.midi.plug('Stage')
+    Object.defineProperty(Navigator.prototype, 'requestMIDIAccess', {
+      value: () => Promise.resolve(access),
+    })
+    Object.defineProperty(Permissions.prototype, 'query', {
+      value: () => Promise.resolve({ state: 'prompt' }),
+    })
+  })
+  const send = (name: string, ...messages: number[][]) =>
+    page.evaluate(
+      ([from, all]) => {
+        for (const bytes of all) window.midi?.send(from, bytes)
+      },
+      [name, messages] as const,
+    )
+  await newPianoScore(page, 'Plugged')
+  await switchPiano(page)
+  const piano = pianoOf(page)
+  await piano.getByRole('button', { name: 'Dock and settings' }).click()
+  await piano.getByRole('menuitem', { name: 'Connect MIDI keyboard' }).click()
+  await page
+    .locator('.status')
+    .getByText('Stage plays the piano now.')
+    .waitFor()
+
+  await send('Stage', [0x90, 60, 90], [0x80, 60, 0])
+  await send(
+    'Stage',
+    [0x90, 64, 90],
+    [0x90, 67, 90],
+    [0x90, 64, 0],
+    [0x90, 67, 0],
+  )
+  await page.evaluate(() => window.midi?.plug('Travel'))
+  await send('Travel', [0x90, 72, 90], [0x80, 72, 0])
+  assert.equal(
+    (await firstMeasures(page, 'Plugged'))[0],
+    'C4 quarter, E4+G4 quarter, C5 quarter, rest quarter',
+  )
+
+  await switchPiano(page)
+  await send('Stage', [0x90, 60, 90], [0x80, 60, 0])
+  assert.equal(
+    (await firstMeasures(page, 'Plugged'))[0],
+    'C4 quarter, E4+G4 quarter, C5 quarter, rest quarter',
   )
   assert.deepEqual(errors, [])
 })

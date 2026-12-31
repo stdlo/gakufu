@@ -245,7 +245,7 @@ export const MODE_COMMANDS: Command[] = [
     touch: 'bar',
     in: 'any',
     title: 'Piano',
-    words: 'keys keyboard window show hide lit sounding',
+    words: 'keys keyboard window show hide lit sounding midi',
     said: 'piano',
     key: 'Y',
     act: (shell) => shell.togglePiano(),
