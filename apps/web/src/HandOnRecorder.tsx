@@ -123,6 +123,7 @@ export function HandOnRecorder(props: {
     <HandSection
       title={props.title}
       ways={ways && (() => ways(present))}
+      waysName="Other fingerings"
       showsWays={props.showsWays}
       onWays={props.onWays}
       onHear={now && !passage ? () => props.onHear([now]) : undefined}

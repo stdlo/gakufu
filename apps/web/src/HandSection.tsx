@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Icon } from './icons.tsx'
 import { keepFocus } from './Tool.tsx'
 
 // One hand of the window: its instrument and what it plays, the drawing, and a
@@ -14,6 +15,8 @@ export function HandSection(props: {
   // The other ways to play it, made when they are asked for, or nothing
   // where there can be none.
   ways: (() => ReactNode) | undefined
+  // What a player of the instrument calls those.
+  waysName: string
   showsWays: boolean
   onWays: () => void
   // Lets what is drawn be heard, where it can be at once.
@@ -32,17 +35,22 @@ export function HandSection(props: {
           {name}
         </strong>
         <div className="tools">
-          <button disabled={!onHear} onPointerDown={keepFocus} onClick={onHear}>
-            Hear
+          <button
+            aria-label="Play this"
+            title="Play this"
+            disabled={!onHear}
+            onPointerDown={keepFocus}
+            onClick={onHear}
+          >
+            <Icon name="speaker" />
           </button>
           {ways && (
             <button
               aria-expanded={showsWays}
-              title="Other ways to play it"
               onPointerDown={keepFocus}
               onClick={props.onWays}
             >
-              Other ways
+              {props.waysName}
             </button>
           )}
         </div>

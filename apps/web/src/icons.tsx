@@ -9,6 +9,7 @@ const PATHS = {
   down: 'M12 4v16M6 14l6 6 6-6',
   erase: 'M8 5h13v14H8l-6-7zM11 9l6 6M17 9l-6 6',
   eraser: 'M9 19l-5-5 9-9 7 7-7 7zM9 9l7 7M4 20h16',
+  speaker: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
   play: 'M8 5v14l11-7z',
   pause: 'M8 5v14M16 5v14',
   undo: 'M9 4L4 9l5 5M4 9h10a5.5 5.5 0 0 1 0 11h-3',

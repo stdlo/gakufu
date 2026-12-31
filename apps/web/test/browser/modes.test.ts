@@ -452,7 +452,7 @@ test('a chord symbol over a melody’s note or a rest has its chord on the keys,
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('p')
   const hand = page.getByRole('region', { name: 'Right hand' })
-  const hear = hand.getByRole('button', { name: 'Hear' })
+  const hear = hand.getByRole('button', { name: 'Play this' })
   for (const keys of [
     'C4 finger 1, E4 finger 2, G4 finger 3, B4 finger 5',
     'A4 finger 1, C5 finger 2, E5 finger 3, G5 finger 5',
@@ -503,7 +503,7 @@ test('a recorder’s other ways for a chord leave out the note that is drawn alr
   await page.keyboard.press('j')
   const recorder = page.getByRole('region', { name: 'Recorder' })
   await recorder.locator('[aria-current]').getByText('G5').waitFor()
-  await recorder.getByRole('button', { name: 'Other ways' }).click()
+  await recorder.getByRole('button', { name: 'Other fingerings' }).click()
   assert.deepEqual(
     await recorder.locator('.other-ways strong').allTextContents(),
     ['C5', 'E5'],
@@ -611,8 +611,8 @@ test('the names of the notes, how they sound, and the other ways to play them ar
   await page.getByRole('button', { name: 'Names' }).click()
   await hand.getByText('E', { exact: true }).first().waitFor()
 
-  await hand.getByRole('button', { name: 'Hear' }).click()
-  await hand.getByRole('button', { name: 'Other ways' }).click()
+  await hand.getByRole('button', { name: 'Play this' }).click()
+  await hand.getByRole('button', { name: 'Inversions' }).click()
   // The way that is on the keys is not drawn again.
   assert.equal(
     await hand.getByRole('button', { name: /Root position/ }).count(),
@@ -2763,7 +2763,7 @@ test('a whole measure selected with M is fingered note by note for guitar and re
   await page.keyboard.press('m')
   await page
     .getByRole('region', { name: 'Guitar' })
-    .getByRole('button', { name: 'Other ways' })
+    .getByRole('button', { name: 'Tablature' })
     .click()
   await page
     .getByRole('img', {

@@ -64,6 +64,7 @@ export function HandOnKeys(props: {
       title={isOwn ? ofHand : 'Piano'}
       name={props.name}
       ways={props.ways}
+      waysName="Inversions"
       showsWays={props.showsWays}
       onWays={props.onWays}
       onHear={canHear ? () => props.onHear(notes) : undefined}

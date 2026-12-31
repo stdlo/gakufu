@@ -143,6 +143,7 @@ export function HandOnNeck(props: {
         />
       }
       ways={ways && (() => ways([...positions, ...(hand?.places ?? [])]))}
+      waysName={groups.length > 1 ? 'Tablature' : 'Other shapes'}
     >
       <Fretboard
         tuning={guitar.tuning}
