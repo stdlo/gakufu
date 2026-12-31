@@ -57,7 +57,7 @@ export type Held = {
   verse: number
   at: Point
   // The finger or the pencil that is down on it.
-  by?: { pointerId: number; isPen: boolean }
+  by?: { pointerId: number }
 }
 
 // What stands in a choice: an icon, a character of the music font, or a letter.

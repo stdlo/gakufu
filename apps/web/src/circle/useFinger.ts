@@ -51,7 +51,6 @@ export function middleNear(layer: HTMLElement, at: Point): Point {
 // is where it last came to rest.
 type Finger = {
   pointerId: number
-  isPen: boolean
   at: Point
   rested: Point
   slide: Slide
@@ -102,11 +101,6 @@ export function useFinger(props: {
   }
 
   function onDown(event: PointerEvent) {
-    // The hand that holds a pencil does nothing.
-    if (finger.current?.isPen && event.pointerType === 'touch') {
-      event.stopPropagation()
-      return
-    }
     if (finger.current) {
       // A second finger gives up what the first one was doing.
       finger.current = undefined
@@ -124,7 +118,6 @@ export function useFinger(props: {
     }
     finger.current = {
       pointerId: event.pointerId,
-      isPen: event.pointerType === 'pen',
       at,
       rested: at,
       slide,
@@ -189,6 +182,12 @@ export function useFinger(props: {
     else props.onBack()
   }
 
+  // A call takes the finger away. A hand beside it that the screen no longer
+  // counts takes nothing away.
+  function onCancel({ pointerId }: PointerEvent) {
+    if (pointerId === finger.current?.pointerId) onClose()
+  }
+
   // The finger that opened the circle is on what lies under it, so all of it is
   // heard over the page.
   useEffect(() => {
@@ -197,7 +196,7 @@ export function useFinger(props: {
     window.addEventListener('pointerdown', onDown, heard)
     window.addEventListener('pointermove', onMove, heard)
     window.addEventListener('pointerup', onUp, heard)
-    window.addEventListener('pointercancel', onClose, heard)
+    window.addEventListener('pointercancel', onCancel, heard)
     return () => watching.abort()
   })
 

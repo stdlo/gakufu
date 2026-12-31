@@ -52,10 +52,7 @@ export function CircleButton(props: { onHold: (held: Held) => void }) {
         event.preventDefault()
         keepPageStill(event.target)
         takeFinger()
-        open(event.currentTarget, {
-          pointerId: event.pointerId,
-          isPen: event.pointerType === 'pen',
-        })
+        open(event.currentTarget, { pointerId: event.pointerId })
       }}
       // A key, and a screen reader, click with no press.
       onClick={({ detail, currentTarget }) => {

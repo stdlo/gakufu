@@ -4,6 +4,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
 import {
   assertUsable,
@@ -156,6 +157,48 @@ test('back in the middle, with a second finger down, or by a tap beside it, the 
   await page.touchscreen.tap(ASIDE.x, ASIDE.y)
   await closed('a tap beside it')
 })
+
+// A pencil that is down on a place, as the browser's own input.
+async function pencilOn(page: Page, { x, y }: Point) {
+  const session = await page.context().newCDPSession(page)
+  const send = (type: 'mousePressed' | 'mouseReleased', buttons: number) =>
+    session.send('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      button: 'left',
+      buttons,
+      clickCount: 1,
+      pointerType: 'pen',
+    })
+  await send('mousePressed', 1)
+  return { up: () => send('mouseReleased', 0) }
+}
+
+test(
+  'a hand that comes down beside a pencil neither holds, chooses, nor scrolls, and the pencil keeps what it holds',
+  chromiumOnly('Only Chromium lets a test hold a pencil.'),
+  async () => {
+    const { page, errors, finger } = await openApp(820, 1180)
+    const before = await stored(page, ODE)
+    const note = await notehead(page, 1)
+    const pencil = await pencilOn(page, note)
+    await finger.down({ x: note.x + 60, y: note.y + 36 })
+    await opened(page)
+    assert.equal(
+      await circleOn(page).getAttribute('aria-label'),
+      'What to do with the note',
+    )
+    await finger.by(0, -76)
+    assert.equal(await page.locator('[data-lit]').count(), 0)
+    await finger.up()
+    assert.equal(await scrolled(page), 0)
+    await pencil.up()
+    assert.equal(await choice(page, 'Sharp').isVisible(), true)
+    assert.deepEqual(await stored(page, ODE), before)
+    assert.deepEqual(errors, [])
+  },
+)
 
 // Has every motion stand still at its start, as on a phone too busy to draw.
 async function stopMotion(page: Page): Promise<void> {

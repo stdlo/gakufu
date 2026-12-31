@@ -11,7 +11,7 @@ import {
 import { scaleOf } from '@gakufu/render/scale'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Shown } from './showPages.ts'
-import type { Hand } from './useHand.ts'
+import type { Hand } from '../useHand.ts'
 
 // Some of a page that can be written on.
 export type Sheet = Shown & {

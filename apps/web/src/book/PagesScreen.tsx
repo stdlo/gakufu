@@ -44,7 +44,7 @@ import {
 } from './showPages.ts'
 import { framedByMarks } from './useMarks.ts'
 import { usePagesWriting } from './usePagesWriting.tsx'
-import { useHand } from './useHand.ts'
+import { useHand } from '../useHand.ts'
 import { useComing } from './useComing.ts'
 import { useSight } from './useSight.ts'
 import { useTouch } from './useTouch.ts'

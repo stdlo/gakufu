@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { chooseSetting, getSettings } from '../settings.ts'
+import { chooseSetting, getSettings } from './settings.ts'
 
 // How long after the pencil was lifted a hand may still come down beside it,
 // in milliseconds.
@@ -88,7 +88,7 @@ export type Hand = Pick<
 >
 
 // The hand that holds the pencil over an open score. It presses nothing there,
-// and `isHand` tells the pages which touches are not theirs to answer.
+// and `isHand` tells what lies under it which touches are not its to answer.
 export function useHand(): Hand {
   const [hand] = useState(handBesidePencil)
   useEffect(() => hand.listen(), [hand])

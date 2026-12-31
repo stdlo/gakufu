@@ -41,6 +41,7 @@ import {
 import { isFingerTaken, keepPageStill, takeFinger } from './stillPage.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import { lookUnder, modeOf, refAt, type Drawn } from './underPointer.ts'
+import { useHand } from './useHand.ts'
 import { openText } from './verseText.ts'
 
 // A finger or a pen on the score, from when it comes down. `note` is there
@@ -48,7 +49,6 @@ import { openText } from './verseText.ts'
 // `isMoving` once one does.
 type Contact = {
   pointerId: number
-  isPen: boolean
   x: number
   y: number
   time: number
@@ -146,24 +146,37 @@ export function useScorePointer(
 
   // So does a second finger, wherever it comes down, and it presses nothing. The
   // first then does nothing more, whatever it was at. The hand that holds a
-  // pencil does nothing.
+  // pencil does nothing at all: nothing else hears of it, and it neither
+  // scrolls nor presses.
+  const hand = useHand()
   useEffect(() => {
+    let isOfHand = false
     function onSecondFinger(event: PointerEvent) {
-      const { isPen = false, isMoving = false } = contact.current ?? {}
-      if (isPen && isMoving && event.pointerType === 'touch') {
-        event.stopPropagation()
-        return
-      }
-      if (event.isPrimary) return
-      if (contact.current?.isMoving) {
+      isOfHand = hand.isHand(event)
+      if (isOfHand) event.stopImmediatePropagation()
+      const isMoving = contact.current?.isMoving === true
+      // The first touch of a pencil is one beside a finger that moves a note.
+      if (isOfHand || (event.isPrimary && !isMoving)) return
+      if (isMoving) {
         event.stopPropagation()
         putNoteBack()
       }
       contact.current = undefined
     }
-    window.addEventListener('pointerdown', onSecondFinger, true)
-    return () => window.removeEventListener('pointerdown', onSecondFinger, true)
-  }, [])
+    function onTouchStart(event: TouchEvent) {
+      if (!isOfHand) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    const watching = new AbortController()
+    const first = { capture: true, signal: watching.signal }
+    window.addEventListener('pointerdown', onSecondFinger, first)
+    window.addEventListener('touchstart', onTouchStart, {
+      ...first,
+      passive: false,
+    })
+    return () => watching.abort()
+  }, [hand])
 
   function putNoteBack() {
     const note = contact.current?.note ?? mouseDrag.current?.note
@@ -302,8 +315,8 @@ export function useScorePointer(
     contact.current = undefined
     keepPageStill(target)
     takeFinger()
-    const { x, y, pointerId, isPen } = from
-    onHold({ ...held, at: { x, y }, by: { pointerId, isPen } })
+    const { x, y, pointerId } = from
+    onHold({ ...held, at: { x, y }, by: { pointerId } })
   }
 
   function onPointerDown(event: React.PointerEvent) {
@@ -334,7 +347,6 @@ export function useScorePointer(
     if (note) keepPageStill(target)
     const from: Contact = {
       pointerId: event.pointerId,
-      isPen: event.pointerType === 'pen',
       x: event.clientX,
       y: event.clientY,
       time: event.timeStamp,
@@ -552,8 +564,9 @@ export function useScorePointer(
     onLostPointerCapture: () => {
       mouseDrag.current = undefined
     },
-    onPointerCancel: () => {
-      if (contact.current?.isMoving) return putNoteBack()
+    onPointerCancel: ({ pointerId }: React.PointerEvent) => {
+      if (contact.current?.pointerId !== pointerId) return
+      if (contact.current.isMoving) return putNoteBack()
       offerRun()
       contact.current = undefined
     },
