@@ -1,9 +1,10 @@
 import type { TabPosition } from '@gakufu/core'
 import type { HandPlace } from '@gakufu/theory'
-import { useEffect, useRef } from 'react'
+import { use, useEffect, useRef, useState } from 'react'
 import { markClass, type HandMark } from './handMarks.ts'
 import { usePointer } from './pointer.ts'
-import { useWidth } from './width.ts'
+import { useRoom, type Room } from './width.ts'
+import { WindowFits } from './windowFits.ts'
 
 // The neck is drawn to the twelfth fret, or as far as the highest note.
 const FRETS = 12
@@ -42,6 +43,11 @@ const LONG = 786
 // How large it is drawn between the two.
 const USUAL_SCALE = 1.05
 
+// How much further apart than usual the strings go, and how wide the frets are at
+// most, in a room that is higher or wider than the neck.
+const WIDEST_GAP = 1.4 * WHOLE.stringGap
+const WIDEST_FRET = 48
+
 // Drawn at this size in pixels, whatever the window's width: every place on a
 // string is as large as a fingertip, and the rest of the neck is slid to.
 const FOR_FINGERS: Size = {
@@ -60,10 +66,37 @@ const ROOM_FOR_LONG = 800
 // What is past the last fret.
 const PAST_FRETS = 8
 
-function wholeSize(room: number, frets: number): Size {
+function heightOf(
+  { top, stringGap, numbers }: Omit<Size, 'fretWidth'>,
+  strings: number,
+) {
+  return top * 2 + (strings - 1) * stringGap + numbers
+}
+
+// As high as its width makes it.
+function sizeAcross(room: number, frets: number): Size {
   const scale = Math.min(room / SHORTEST, Math.max(USUAL_SCALE, room / LONG))
   const width = room > 0 ? room / scale : SHORTEST
   return { ...WHOLE, fretWidth: (width - WHOLE.nut - PAST_FRETS) / frets }
+}
+
+// As large as both its width and its height let it be, with what is left of
+// either between the frets or the strings.
+function sizeWithin(
+  room: Room,
+  frets: number,
+  strings: number,
+): Size & { scale: number } {
+  const usual = heightOf(WHOLE, strings)
+  const scale = Math.min(room.width / SHORTEST, room.height / usual)
+  const across = room.width / scale - WHOLE.nut - PAST_FRETS
+  const spare = room.height / scale - usual
+  return {
+    ...WHOLE,
+    scale,
+    fretWidth: Math.min(WIDEST_FRET, across / frets),
+    stringGap: Math.min(WIDEST_GAP, WHOLE.stringGap + spare / (strings - 1)),
+  }
 }
 
 const NOTE_NAMES = [
@@ -107,20 +140,38 @@ export function Fretboard(props: {
   const { nameOf } = props
   const isForFingers = usePointer() === 'touch' && onPick !== undefined
   const sliding = useRef<HTMLDivElement>(null)
-  const room = useWidth(sliding)
-  // A fret is counted from the capo, and drawn where it is on the neck.
-  const frets = Math.max(
-    FRETS,
+  const room = useRoom(sliding)
+  const { isFilled } = use(WindowFits)
+  // A fret is counted from the capo, and drawn where it is on the neck. A neck
+  // that was made longer for a note stays so, for the frets to stay in place.
+  const highestFret = Math.max(
     ...[...positions, ...hand, ...next].map((p) => p.fret + capo),
   )
-  const forFingers = room >= ROOM_FOR_LONG ? LONG_FOR_FINGERS : FOR_FINGERS
-  const { nut, openWidth, fretWidth, stringGap, top, dot, numbers } =
-    isForFingers ? forFingers : wholeSize(room, frets)
-  const fretX = (fret: number) => nut + fret * fretWidth
+  const [frets, setFrets] = useState(FRETS)
+  if (highestFret > frets) setFrets(highestFret)
   const strings = tuning.length
-  const height = top * 2 + (strings - 1) * stringGap + numbers
+  const forFingers =
+    room.width >= ROOM_FOR_LONG ? LONG_FOR_FINGERS : FOR_FINGERS
+  const within =
+    isFilled && room.height > 0 ? sizeWithin(room, frets, strings) : undefined
+  const size = isForFingers
+    ? forFingers
+    : (within ?? sizeAcross(room.width, frets))
+  const { nut, openWidth, fretWidth, stringGap, top, dot } = size
+  const fretX = (fret: number) => nut + fret * fretWidth
+  const height = heightOf(size, strings)
   const stringY = (string: number) => top + (string - 1) * stringGap
   const width = fretX(frets) + PAST_FRETS
+  const drawnScale = isForFingers ? 1 : within?.scale
+
+  const numbersOf = (count: number) =>
+    Array.from({ length: count }, (_, index) => index + 1)
+  const fretLines = numbersOf(frets)
+    .map((fret) => `M${fretX(fret)} ${stringY(1)}V${stringY(strings)}`)
+    .join('')
+  const stringLines = numbersOf(strings)
+    .map((string) => `M${nut} ${stringY(string)}H${fretX(frets)}`)
+    .join('')
 
   const fingerAt = ({ string, fret }: TabPosition) =>
     hand.find((one) => one.string === string && one.fret === fret)?.finger
@@ -133,10 +184,14 @@ export function Fretboard(props: {
     const y = stringY(string)
     const stays = mark !== 'next' && isIn(next, place)
     return (
-      <g key={`${mark} ${string} ${fret}`} className={markClass(mark, stays)}>
-        {stays && <circle className="ring" cx={x} cy={y} r={dot + 2} />}
-        <circle cx={x} cy={y} r={mark === 'now' ? dot : dot - 1.5} />
-        <text x={x} y={y + dot * 0.45}>
+      <g
+        key={`${mark} ${string} ${fret}`}
+        className={markClass(mark, stays)}
+        transform={`translate(${x} ${y})`}
+      >
+        {stays && <circle className="ring" r={dot + 2} />}
+        <circle r={mark === 'now' ? dot : dot - 1.5} />
+        <text y={dot * 0.45}>
           {nameOf ? nameOf(place) : fret === 0 ? 0 : finger}
         </text>
       </g>
@@ -163,7 +218,8 @@ export function Fretboard(props: {
       <svg
         className="fretboard"
         viewBox={`0 0 ${width} ${height}`}
-        width={isForFingers ? width : undefined}
+        width={drawnScale && width * drawnScale}
+        height={drawnScale && height * drawnScale}
         role="img"
         aria-label={
           positions.length > 0
@@ -183,16 +239,8 @@ export function Fretboard(props: {
             r="3"
           />
         ))}
-        {Array.from({ length: frets + 1 }, (_, fret) => (
-          <line
-            key={fret}
-            className={fret === 0 ? 'nut' : 'fret'}
-            x1={fretX(fret)}
-            x2={fretX(fret)}
-            y1={stringY(1)}
-            y2={stringY(strings)}
-          />
-        ))}
+        <path className="fret" d={fretLines} />
+        <path className="nut" d={`M${nut} ${stringY(1)}V${stringY(strings)}`} />
         {capo > 0 && (
           <rect
             className="capo"
@@ -203,18 +251,12 @@ export function Fretboard(props: {
             rx="3"
           />
         )}
+        <path className="string" d={stringLines} />
         {Array.from({ length: strings }, (_, index) => {
           const string = index + 1
           const open = tuning[strings - string] ?? 0
           return (
             <g key={string}>
-              <line
-                className="string"
-                x1={nut}
-                x2={fretX(frets)}
-                y1={stringY(string)}
-                y2={stringY(string)}
-              />
               <text className="open" x="4" y={stringY(string) + 4}>
                 {NOTE_NAMES[open % 12]}
               </text>

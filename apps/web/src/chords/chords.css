@@ -328,15 +328,15 @@
   width: 100%;
 }
 
-.hand-keys rect {
+.hand-keys path {
   stroke: var(--soft);
 }
 
-.hand-keys .white rect {
+.hand-keys .white {
   fill: var(--key-white);
 }
 
-.hand-keys .black rect {
+.hand-keys .black {
   fill: var(--key-black);
 }
 
@@ -370,6 +370,10 @@
   padding: var(--space-6) var(--space-12);
   border: 2px solid var(--accent);
   border-radius: var(--round);
+}
+
+.note-words {
+  display: contents;
 }
 
 .now-and-next .next {
