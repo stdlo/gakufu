@@ -228,6 +228,38 @@ for (const [runtime, start] of [
       )
     })
 
+    test('has a feature on for nobody, for themselves alone, or for everyone who is in, who are each told with what changed in their library', async () => {
+      const [ana, stranger] = [await someone(), await identityOf(newSecret())]
+      const told = async (who: Identity) =>
+        (await placeOf(place.address, who).changes(0)).features
+      assert.deepEqual(await told(ana), {})
+      for (const [triedBy, isOnForAdmin, isOnForAna] of [
+        ['me', true, false],
+        ['everyone', true, true],
+        ['nobody', false, false],
+      ] as const) {
+        await admin().setFeature('circle', triedBy)
+        assert.deepEqual(await admin().features(), { circle: triedBy })
+        assert.deepEqual(await told(place.admin), { circle: isOnForAdmin })
+        assert.deepEqual(await told(ana), { circle: isOnForAna })
+        assert.equal(await told(stranger), undefined)
+      }
+      for (const [name, said] of [
+        ['circle', 'some'],
+        ['circle', ''],
+        ['Not a name', 'me'],
+        ['__proto__', 'me'],
+      ] as const) {
+        const path = `/v1/features/${encodeURIComponent(name)}`
+        const refused = await askSigned(place, place.admin, 'PUT', path, {
+          body: new Uint8Array(new TextEncoder().encode(said)),
+          sent: {},
+        })
+        assert.equal(refused.status, 400, `${name}: ${said}`)
+      }
+      assert.deepEqual(await admin().features(), { circle: 'nobody' })
+    })
+
     test('nobody else is given the list or changes anything: a person who is in, one who is not, and one who does not sign', async () => {
       const victim = await someone()
       const waiting = inviteOf((await admin().makeInvite('Waiting')).code)
@@ -239,10 +271,13 @@ for (const [runtime, start] of [
         ['PUT', `/v1/people/${victim.key}`, json({ limit: 1 })],
         ['PUT', `/v1/invites/${newHash}`, bytes(1)],
         ['DELETE', `/v1/invites/${waitingHash}`, undefined],
+        ['GET', '/v1/features', undefined],
+        ['PUT', '/v1/features/circle', bytes(...Buffer.from('everyone'))],
       ] as const
       // Seen before the list is read, so that only a change would show in it.
       await roomAt(place.address, victim)
       const before = await admin().people()
+      const featuresBefore = await admin().features()
       const stranger = await identityOf(newSecret())
       for (const [method, path, body] of asks) {
         for (const other of [victim, stranger]) {
@@ -273,6 +308,7 @@ for (const [runtime, start] of [
       )
       assert.equal(moved.status, 401)
       assert.deepEqual(await admin().people(), before)
+      assert.deepEqual(await admin().features(), featuresBefore)
     })
 
     test('tells how much is used to nobody who is not in, nor to one who does not sign', async () => {
@@ -336,6 +372,27 @@ test('the names on codes are not on the server, and another admin is not told th
       assert.equal(held.includes(secret), false)
     }
   }
+})
+
+test('a feature that one admin alone tries is off for another, who can have it for everyone', async (t) => {
+  const folder = await newFolder()
+  t.after(() => rm(folder, { recursive: true }))
+  const file = join(folder, 'place.sqlite')
+  const place = await startOnNode({}, file)
+  t.after(() => place.stop())
+  const other = await someoneAt(place)
+  await markAdmin([other.key], { PLACE_DB: file })
+  const first = adminOf(place.address, place.admin)
+  const second = adminOf(place.address, other)
+  const isOn = async (who: Identity) =>
+    (await placeOf(place.address, who).changes(0)).features?.circle
+
+  await first.setFeature('circle', 'me')
+  assert.deepEqual(await second.features(), { circle: 'nobody' })
+  assert.equal(await isOn(other), false)
+  await second.setFeature('circle', 'everyone')
+  assert.deepEqual(await first.features(), { circle: 'everyone' })
+  assert.equal(await isOn(place.admin), true)
 })
 
 test('the command that marks an admin marks the first person who joined, or the one with a key, says which, and marks nobody who is not in', async (t) => {

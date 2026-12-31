@@ -139,6 +139,7 @@ for (const [runtime, start, addressHeader] of [
         seq: 1,
         store,
         known: true,
+        features: {},
       })
 
       const other = placeOf(place.address, await stranger())
@@ -182,6 +183,7 @@ for (const [runtime, start, addressHeader] of [
         seq: 2,
         store,
         known: true,
+        features: {},
       })
       await hers.write('a', bytes(5), 2, false)
       assert.deepEqual(await hers.read('a'), {
@@ -649,6 +651,7 @@ test('what a place held of passkeys is gone once it is brought up to date', asyn
     .all()
   assert.deepEqual(tables.map(({ name }) => name).toSorted(), [
     'changes_asked',
+    'features',
     'file_parts',
     'file_puts',
     'files',

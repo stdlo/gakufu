@@ -40,7 +40,22 @@ export type Changes = {
   // Whether the place knows the key that asks: it has been made known
   // there, or has written there.
   known: boolean
+  // Said to a known key alone, and by no place from before there were any.
+  features?: FeaturesOn
 }
+
+// The features the app is trying that an admin has set, each by the app's name
+// for it, with whether it is on for the key that asks.
+export type FeaturesOn = Record<string, boolean>
+
+// Whom a feature is on for: nobody, the admin who set it, or everyone who syncs
+// with the place.
+export const TRIED_BY = ['nobody', 'me', 'everyone'] as const
+export type TriedBy = (typeof TRIED_BY)[number]
+
+// `GET /v1/features`, which only an admin is given: whom each feature that was
+// set is on for, by its name.
+export type FeaturesSet = Record<string, TriedBy>
 
 // The most changes one answer lists. An answer of this many has more after it.
 export const MOST_CHANGES = 500

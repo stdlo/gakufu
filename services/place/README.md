@@ -4,7 +4,7 @@ What syncing in Gakufu goes through: a person's scores, and files such as the pa
 
 It cannot read what it holds: a score or a file is sealed in the browser before it is sent. A song goes the same way, and nothing here tells the one from the other: what is said of a score below is said of both. So do a book that is kept as pages, what is written on each of its pages, and the scan of a score, each as an entry whose id begins with `book.`, `marks.`, or `scan.`: that much the server sees, with the number of the page that is written on, and nothing of what is in them. It knows a person only as the key that signs their requests. There is no email, no password, and no session, and a new person is let in by an invite code.
 
-The same code runs two ways: as a Cloudflare Worker over a D1 database and an R2 bucket, which needs no machine, and as one Node program with a SQLite file and a folder. `src/place.ts` answers every request, with `src/files.ts` for files and `src/people.ts` for an admin; `src/worker.ts` and `src/server.ts` each hand it a database and somewhere to keep files. `packages/place` holds the protocol and the app's side of it.
+The same code runs two ways: as a Cloudflare Worker over a D1 database and an R2 bucket, which needs no machine, and as one Node program with a SQLite file and a folder. `src/place.ts` answers every request, with `src/files.ts` for files, `src/people.ts` for an admin, and `src/features.ts` for what is being tried; `src/worker.ts` and `src/server.ts` each hand it a database and somewhere to keep files. `packages/place` holds the protocol and the app's side of it.
 
 What has run: the Worker on Cloudflare, but for its files and its admin, and all of it in its own local runtime, `wrangler dev`, and the Node program. The tests prove the same things of the Node program and the local Worker. The Dockerfile has never been built.
 
@@ -15,7 +15,7 @@ What has run: the Worker on Cloudflare, but for its files and its admin, and all
 | `GET /v1/place` | no | The version of the protocol it speaks, and the address it takes itself to be at. |
 | `POST /v1/invite` | no | Whether the invite code in the body would let someone in, without using it. `403` where it would not. |
 | `PUT /v1/library` | yes | Makes the key known, by the invite code in the body, which then lets nobody else in. A key that is known needs no code. `403` where it is not let in. |
-| `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted, 500 at most; the number of the key's last change; the id of the store; and whether the server knows the key. |
+| `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted, 500 at most; the number of the key's last change; the id of the store; whether the server knows the key; and for a key it knows, which of the features being tried are on, of those that were set. |
 | `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes, but for what is written on a page, of which nothing earlier is kept. |
 | `PUT /v1/handover/<name>` | yes | Leaves the key's sealed secret, of 128 bytes at most, for a new device to take under that name within five minutes, in the place of what the key left before. |
 | `POST /v1/handover/<name>` | no | Gives out what was left under that name, once. `404` for none: it never was, was taken, or its time is up. |
@@ -34,6 +34,8 @@ What has run: the Worker on Cloudflare, but for its files and its admin, and all
 | `PUT /v1/people/<key>` | by an admin | Changes one account: `{"limit": <bytes>}` or `{"isBlocked": true}`. |
 | `PUT /v1/invites/<hash>` | by an admin | Takes the hash of a new invite code, with the sealed name of whom it is for as the body. 100 at most wait to be used. |
 | `DELETE /v1/invites/<hash>` | by an admin | Takes back a code nobody has used. |
+| `GET /v1/features` | by an admin | Whom each feature that was set is on for, by its name: `nobody`, `me`, or `everyone`. What another admin alone tries is `nobody`'s here. |
+| `PUT /v1/features/<name>` | by an admin | Sets that, with the one word as the body. |
 
 A signed request has `Authorization: Gakufu <public key>.<seconds>.<signature>`. The signature is the key's own, Ed25519, over seven lines joined by a line feed:
 
@@ -162,7 +164,7 @@ An admin makes codes in the app as well, each with a name if they like, and take
 
 ## The admin
 
-An admin sees in the app, under “Syncing” and then “People”, who is in and how much each uses, names them, changes how much each may use, blocks and unblocks, and makes invite codes. Nobody else is given any of it, and no request makes anyone an admin: only this command does, from `services/place`, for the server on Cloudflare.
+An admin sees in the app, under “Syncing” and then “People”, who is in and how much each uses, names them, changes how much each may use, blocks and unblocks, and makes invite codes, and under “Beta features” sets whom each feature that the app is trying is on for. Nobody else is given any of it, and no request makes anyone an admin: only this command does, from `services/place`, for the server on Cloudflare.
 
 ```sh
 pnpm admin
@@ -174,6 +176,7 @@ It marks the first person who joined, and says when that was. `pnpm admin <key>`
 - The name on a code is sealed with the key of the admin who made it. The server can't read it, and neither can another admin.
 - A code made in the app is made on the admin's device. The server is told only its hash.
 - An admin can't block themselves.
+- “Only me” is the admin who chose it, and “Everyone” every key the server knows. A person is told whether a feature is on for them, and not who else has it. The server knows a feature by its name alone, in the table `features`, so a newer app that tries another needs no newer server.
 
 ## Looking after it
 

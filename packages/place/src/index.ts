@@ -24,12 +24,15 @@ export {
   besideKindOf,
   HANDOVER_LASTS,
   type BesideKind,
+  type FeaturesOn,
+  type FeaturesSet,
   type Invited,
   type People,
   type Person,
   type Reason,
   type Room,
   type ScoreRoom,
+  type TriedBy,
 } from './contract.ts'
 export { filesOf, type FileName, type Files } from './files.ts'
 export {

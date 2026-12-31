@@ -99,6 +99,19 @@ test('a place that answers what is not a list of changes, or gives a score no re
   }
 })
 
+test('a place from before any feature was tried says nothing of them, and one that says it in another shape is found out', async (t) => {
+  const listed = { changes: [], seq: 0, store: 'one', known: true }
+  let features: unknown
+  const place = await answering(t, (response) =>
+    json(response, 200, { ...listed, features }),
+  )
+  const hers = placeOf(place.address, await identityOf(newSecret()))
+  assert.deepEqual(await hers.changes(0), listed)
+  for (features of [null, 'circle', { circle: 'everyone' }]) {
+    await assert.rejects(hers.changes(0), PlaceLies)
+  }
+})
+
 test('a place that speaks another version of the protocol is told from one that is no place, in its description and in a refusal', async (t) => {
   const described = (protocol: number) => (response: ServerResponse) =>
     json(response, 200, { protocol })

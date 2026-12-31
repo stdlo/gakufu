@@ -21,6 +21,7 @@ import {
 } from '@gakufu/place/protocol'
 import { bytes, bytesOf, HEADERS, json, Refusal, refused } from './answers.ts'
 import type { Database, Value } from './database.ts'
+import { featuresIn } from './features.ts'
 import type { FileStore } from './fileStore.ts'
 import { ARE_ALL_THERE, filesIn, namedIn, statedHash } from './files.ts'
 import { handoversIn } from './handovers.ts'
@@ -95,6 +96,7 @@ export function createPlace(
   const files = filesIn(database, fileStore, limits, now)
   const people = peopleIn(database, fileStore !== undefined, limits, now)
   const handovers = handoversIn(database, now)
+  const features = featuresIn(database)
 
   async function count(sql: string, ...values: Value[]): Promise<number> {
     const [row] = await database.all(sql, ...values)
@@ -243,6 +245,7 @@ export function createPlace(
       key,
       since,
     )
+    const known = await isKnown(key)
     const listed: Changes = {
       changes: rows.map((row) => ({
         id: String(row.id),
@@ -255,7 +258,8 @@ export function createPlace(
         key,
       ),
       store: await store(),
-      known: await isKnown(key),
+      known,
+      ...(known && { features: await features.onFor(key) }),
     }
     return json(listed)
   }
@@ -484,12 +488,12 @@ export function createPlace(
       : files.describe(key, id)
   }
 
-  // A request of an admin's: about the people here, or the codes that let
-  // them in. Nobody else is answered any.
+  // A request of an admin's: about the people here, the codes that let them in,
+  // or the features being tried. Nobody else is answered any.
   async function byAdmin(
     request: Request,
     url: URL,
-    kind: 'people' | 'invites',
+    kind: 'people' | 'invites' | 'features',
     name: string,
   ): Promise<Response> {
     const { method } = request
@@ -500,6 +504,9 @@ export function createPlace(
     if (kind === 'people') {
       if (!name && method === 'GET') return people.list()
       if (name && method === 'PUT') return people.change(key, name, body)
+    } else if (kind === 'features') {
+      if (!name && method === 'GET') return features.list(key)
+      if (name && method === 'PUT') return features.set(key, name, body)
     } else if (name) {
       if (method === 'PUT') return people.invite(name, body)
       if (method === 'DELETE') return people.cancel(name)
@@ -557,7 +564,7 @@ export function createPlace(
     if (kind === 'files' && method === 'GET') {
       return files.lacking(await signer(request, url, await bodyOf(request)))
     }
-    if (kind === 'people' || kind === 'invites') {
+    if (kind === 'people' || kind === 'invites' || kind === 'features') {
       return byAdmin(request, url, kind, name)
     }
     const body = await bodyOf(request)

@@ -8,6 +8,7 @@ import {
   type Change,
   type Changes,
   type Description,
+  type FeaturesOn,
   type HandoverStanding,
   type Reason,
 } from './contract.ts'
@@ -259,18 +260,32 @@ function changeOf(value: unknown): Change {
   return { id, rev, seq, deleted }
 }
 
+function isFeaturesOn(value: unknown): value is FeaturesOn {
+  return (
+    isRecord(value) &&
+    Object.values(value).every((isOn) => typeof isOn === 'boolean')
+  )
+}
+
 function changesOf(value: unknown): Changes {
   if (
     !isRecord(value) ||
     typeof value.seq !== 'number' ||
     typeof value.store !== 'string' ||
     typeof value.known !== 'boolean' ||
-    !Array.isArray(value.changes)
+    !Array.isArray(value.changes) ||
+    (value.features !== undefined && !isFeaturesOn(value.features))
   ) {
     throw new PlaceLies('Not a list of changes')
   }
-  const { seq, store, known } = value
-  return { seq, store, known, changes: value.changes.map(changeOf) }
+  const { seq, store, known, features } = value
+  return {
+    seq,
+    store,
+    known,
+    changes: value.changes.map(changeOf),
+    ...(features && { features }),
+  }
 }
 
 // A request to be signed: what is asked for, and what is sent with it.

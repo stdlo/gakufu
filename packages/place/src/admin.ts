@@ -8,7 +8,16 @@ import {
   signerFor,
   unlessRefused,
 } from './client.ts'
-import type { Invited, People, Person, Room, ScoreRoom } from './contract.ts'
+import {
+  TRIED_BY,
+  type FeaturesSet,
+  type Invited,
+  type People,
+  type Person,
+  type Room,
+  type ScoreRoom,
+  type TriedBy,
+} from './contract.ts'
 import type { Identity } from './identity.ts'
 import { inviteHash, inviteOf, newInvite } from './invite.ts'
 import { seal, SealError, unseal } from './sealing.ts'
@@ -92,6 +101,13 @@ function isPeople(value: unknown): value is People {
   )
 }
 
+function isFeaturesSet(value: unknown): value is FeaturesSet {
+  return (
+    isRecord(value) &&
+    Object.values(value).every((said) => TRIED_BY.some((one) => one === said))
+  )
+}
+
 // The names of an admin's list are what the admin typed, opened here: each
 // person's is the one they were given last.
 export type Admin = {
@@ -107,6 +123,9 @@ export type Admin = {
   makeInvite(name: string): Promise<{ code: string; hash: string }>
   // Takes back a code that nobody has used, by its hash.
   cancelInvite(hash: string): Promise<void>
+  // Whom each feature the app is trying is on for, of those that were set.
+  features(): Promise<FeaturesSet>
+  setFeature(name: string, triedBy: TriedBy): Promise<void>
 }
 
 // What an admin's name is sealed as: that of a code, by the code's hash, or
@@ -193,5 +212,19 @@ export function adminOf(address: string, identity: Identity): Admin {
     },
     cancelInvite: (hash) =>
       signed({ method: 'DELETE', path: `/v1/invites/${hash}` }, nothing),
+    features: () =>
+      signed(
+        { method: 'GET', path: '/v1/features' },
+        unlessRefused(async (response) => {
+          const set: unknown = await response.json().catch(() => undefined)
+          if (!isFeaturesSet(set)) throw new PlaceLies('Not a list of features')
+          return set
+        }),
+      ),
+    setFeature: (name, triedBy) =>
+      signed(
+        { method: 'PUT', path: `/v1/features/${name}`, body: utf8(triedBy) },
+        nothing,
+      ),
   }
 }

@@ -13,9 +13,12 @@ export {
   MOST_PARTS,
   PROTOCOL,
   SEAL_BYTES,
+  TRIED_BY,
   type Change,
   type Changes,
   type Description,
+  type FeaturesOn,
+  type FeaturesSet,
   type FileHeld,
   type FilesLacking,
   type Invited,
@@ -26,6 +29,7 @@ export {
   type Refused,
   type Room,
   type ScoreRoom,
+  type TriedBy,
 } from './contract.ts'
 export { inviteHash, inviteOf, newInvite } from './invite.ts'
 export {
