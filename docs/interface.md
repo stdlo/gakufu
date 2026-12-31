@@ -145,12 +145,14 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A song that plays or scrolls has its speed in a row at the foot of the screen, which stays while the bars are away and then has what stops it too. A person who moves the sheet has it, and it goes on by itself from there.
 - The speed a song scrolls at is the time all of it takes, as 3:20, and never a number of its own, so that it is the same on every screen.
 - The chord that sounds is in the colours of the page the other way round, and takes no more room than before.
+- The words, the chords, and the riffs are in one font whose letters are all as wide, Iosevka Charon Mono, so a chord stands where it is typed, and are as large as each other. A chord is told by its weight and its colour. The font is narrow, for a phone to have a line of a song in one, and is fetched when a song is first opened. A section's name is in the page's own letters.
+- Over the song stands only what a player needs before the first chord, in as few lines as it takes: the title and whose it is, the facts, a remark on how to play it, folded to a line, the shapes, and the strum patterns. On a phone the shapes, and the patterns, are one row each that is slid to. Who typed the sheet and what else they say stands under the song, in small print. Nothing that is typed is left out.
 - A strum pattern is read by who has never counted one: each beat has an edge, its number is strong and what is said between the numbers is light, triplets have the bracket and the 3 of print and are counted “1 trip let”, which no sixteenth is, and a step where nothing is struck is an arrow’s shaft in dots. A press plays it to a click.
-- The words are at least 1.3rem, and grow with the window and with the size chosen. The size is of the words, the chords, and the riffs, and not of the bars.
+- The words are at least 1.2rem, and grow with the window and with the size chosen. The size is of the words, the chords, and the riffs, and not of the bars.
 - A chord and the letters under it are one block, so that a line breaks before both. Its line's height is a whole number of pixels, which keeps the words level.
 - In the full screen or a list, and on a phone or a tablet always, a song has the screen's whole width, and its words grow with that to 2.6rem. In the full screen a tap turns the page or brings the bars back, on a chord too.
 - On paper the letters are 12 points in one column and 10 in two, whatever the screen has.
-- A riff is fixed letters. It is made smaller to fit, down to 11 pixels, and is then slid to: its lines never break.
+- A riff is made smaller to fit, down to 11 pixels, and is then slid to: its lines never break.
 - A chord is pressed as a button is and looks like text: bold, in the one colour. A chord's name is spelled as it is typed, with `b` and `#`, as in the text and on tab sites.
 - The tools lie over the sheet, and the sheet has their room, so a tap that takes them away moves no word. A change of size keeps the line that is read where it is.
 - What is not there is not mentioned: no capo, no tempo, no strum pattern, and no shape says so.

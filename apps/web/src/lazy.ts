@@ -134,6 +134,13 @@ export function loadSongs(): Promise<typeof import('./song/showing.ts')> {
   )
 }
 
+// The same with the font its words are in, to show one.
+export async function loadSongSheet(): ReturnType<typeof loadSongs> {
+  const songs = await loadSongs()
+  await songs.loadSongFont()
+  return songs
+}
+
 // The readers of other programs' files. Most visits open none.
 export function loadReaders(): Promise<typeof import('./readers.ts')> {
   return fetched(

@@ -7,8 +7,9 @@ import { useEffect, useLayoutEffect, type RefObject } from 'react'
 import { keepPlace, leftAt } from '../places.ts'
 import { turnedBack, turnedOn } from '../turning.ts'
 
-// The lines of the sheet, and what stands between them.
-const LINES = '.sections > section > *, .sections > section > details > *'
+// The lines of the sheet, what stands between them, and what stands under them.
+const LINES =
+  '.sections > section > *, .sections > section > details > *, .of-sheet > *'
 
 // The id of the button of a chord, by the section it is drawn in, which for one
 // that is only named again is not the one it is written in.

@@ -20,7 +20,7 @@ import {
   loadEditing,
   loadListPage,
   loadPages,
-  loadSongs,
+  loadSongSheet,
   loadTools,
 } from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
@@ -35,7 +35,7 @@ import { isInTools } from './tools/address.ts'
 
 type Editing = Awaited<ReturnType<typeof loadEditing>>
 type Pages = Awaited<ReturnType<typeof loadPages>>
-type Songs = Awaited<ReturnType<typeof loadSongs>>
+type Songs = Awaited<ReturnType<typeof loadSongSheet>>
 
 // The address's fragment, when it names a score of the library, alone or
 // read in a list, or holds one itself.
@@ -231,7 +231,7 @@ export function App() {
       held: Held,
       list?: ReadIn,
     ) =>
-      showWith(loadSongs, (songs) => {
+      showWith(loadSongSheet, (songs) => {
         setOpenSong({
           address: from,
           id: stored.id,
@@ -317,7 +317,7 @@ export function App() {
       setComing({ address: link, what: { ...content, title, linked } })
       if ('song' in content) {
         const { song } = content
-        await showWith(loadSongs, (songs) => {
+        await showWith(loadSongSheet, (songs) => {
           setOpenSong({
             address: link,
             id: song.id,

@@ -173,6 +173,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'For piano the names are what sounds, so no capo is said.',
     '“Edit”, or E, opens the words, chords, and riffs as one text. The song follows as you type.',
     'A section’s name goes in brackets on a line of its own, as [Chorus], and a remark after #.',
+    'A remark on how to play is over the song, and who made the sheet is under it. One in a section stays there.',
     'A section named again has the lines of the first, so a chord changed in one is changed in both.',
     '“Full screen”, or R, takes the bars away. So does a tap in the middle of the sheet by touch or in a list.',
     'While they are away, a tap on a side turns, and one in the middle brings them back.',

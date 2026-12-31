@@ -1,5 +1,6 @@
 import {
   chordNames,
+  remarksAside,
   sectionsPlayed,
   shownName,
   shownSong,
@@ -10,7 +11,7 @@ import {
   type Song,
 } from '@gakufu/song'
 import { STANDARD_GUITAR_TUNING } from '@gakufu/core'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { nameOfKey } from '../musicKeys.ts'
 import { ChordPicture } from './ChordPicture.tsx'
 import { namesFor, shapeOf, type Shapes } from './chordShapes.ts'
@@ -67,8 +68,16 @@ function ChordShapes(props: {
     [song, on],
   )
   if (shapes.length === 0) return null
+  const style: CSSProperties & Record<'--chords', number> = {
+    '--chords': shapes.length,
+  }
   return (
-    <ul className="chord-shapes" data-on={on} aria-label="Chord shapes">
+    <ul
+      className="chord-shapes"
+      data-on={on}
+      aria-label="Chord shapes"
+      style={style}
+    >
       {shapes.map(({ name, shown }) => (
         <li key={name}>
           <button
@@ -84,8 +93,29 @@ function ChordShapes(props: {
   )
 }
 
+// The most letters of a remark that most screens show in one line.
+const IN_ONE_LINE = 60
+
+// What the sheet says of how to play it. More than a line of it is folded to
+// one, and opens where it is pressed.
+function HowToPlay({ remarks }: { remarks: string[] }) {
+  const [isOpen, setOpen] = useState(false)
+  const text = remarks.join('\n')
+  if (!text) return null
+  if (text.length <= IN_ONE_LINE) return <p className="how-to-play">{text}</p>
+  return (
+    <button
+      className="how-to-play"
+      aria-expanded={isOpen}
+      onClick={() => setOpen(!isOpen)}
+    >
+      {text}
+    </button>
+  )
+}
+
 // The most letters across that can be read in one of two columns on paper.
-const READ_IN_A_COLUMN = 70
+const READ_IN_A_COLUMN = 84
 
 // Whether a section has a riff too wide for that.
 function isWide({ lines }: Section): boolean {
@@ -106,7 +136,7 @@ function SectionName({ section }: { section: Section }) {
 }
 
 // A song as it is read: its name, what to see to first, its chords' shapes, how
-// it is strummed, and its sections.
+// it is strummed, its sections, and last who typed it and what else they say.
 export function SongSheet(props: {
   song: Song
   shapes: Shapes
@@ -119,39 +149,47 @@ export function SongSheet(props: {
   const { song, shapes, held } = props
   const shown = useMemo(() => shownSong(song, namesFor(shapes)), [song, shapes])
   const facts = factsOf(song, shapes)
-  const readAt = sectionsPlayed(song)
+  const readAt = sectionsPlayed(shown)
+  const aside = useMemo(() => remarksAside(shown), [shown])
 
   // The lines of a section, which stand at a place of the song: a chord that is
   // changed is changed there.
   function lines(section: number, drawnIn: number): ReactNode {
-    return shown.sections[section]?.lines.map((line, lineAt) => (
-      <SongLine
-        key={lineAt}
-        line={line}
-        chord={(chord: PlacedChord, index: number) => {
-          const place = { section, line: lineAt, chord: index }
-          const id = chordId(drawnIn, place)
-          return (
-            <button
-              id={id}
-              className="chord"
-              aria-expanded={held?.id === id}
-              onClick={(event) =>
-                props.onHold(
-                  { id, place, shownAs: chord.name },
-                  event.currentTarget,
-                )
-              }
-            >
-              {chord.before}
-              {chord.name}
-              {chord.after}
-            </button>
-          )
-        }}
-      />
-    ))
+    return shown.sections[section]?.lines.map((line, lineAt) => {
+      if (aside.lines.has(line)) return null
+      return (
+        <SongLine
+          key={lineAt}
+          line={line}
+          chord={(chord: PlacedChord, index: number) => {
+            const place = { section, line: lineAt, chord: index }
+            const id = chordId(drawnIn, place)
+            return (
+              <button
+                id={id}
+                className="chord"
+                aria-expanded={held?.id === id}
+                onClick={(event) =>
+                  props.onHold(
+                    { id, place, shownAs: chord.name },
+                    event.currentTarget,
+                  )
+                }
+              >
+                {chord.before}
+                {chord.name}
+                {chord.after}
+              </button>
+            )
+          }}
+        />
+      )
+    })
   }
+
+  // One that has no name and only remarks stands elsewhere whole.
+  const isAside = ({ name, lines }: Section) =>
+    name === undefined && lines.every((line) => aside.lines.has(line))
 
   return (
     <>
@@ -160,13 +198,15 @@ export function SongSheet(props: {
         {song.artist && <p>{song.artist}</p>}
       </div>
       {facts.length > 0 && <p className="facts">{facts.join(' · ')}</p>}
+      <HowToPlay remarks={aside.howToPlay} />
       {shapes !== 'none' && (
         <ChordShapes song={song} on={shapes} onPlay={props.onPlay} />
       )}
       <Strums song={song} onPlay={props.onPlayPattern} />
       <div className="sections">
-        {song.sections.map((section, index) => {
-          const played = song.sections.indexOf(readAt[index] ?? section)
+        {shown.sections.map((section, index) => {
+          if (isAside(section)) return null
+          const played = shown.sections.indexOf(readAt[index] ?? section)
           if (played !== index) {
             // One that is only named is read where it was written out.
             return (
@@ -192,6 +232,13 @@ export function SongSheet(props: {
           )
         })}
       </div>
+      {aside.ofSheet.length > 0 && (
+        <footer className="of-sheet">
+          {aside.ofSheet.map((remark, index) => (
+            <p key={index}>{remark}</p>
+          ))}
+        </footer>
+      )}
     </>
   )
 }

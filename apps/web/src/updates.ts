@@ -2,8 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { saveNow } from './autosave.ts'
-import { keepFont } from './looks.ts'
-import { getSettings } from './settings.ts'
+import { keepFonts } from './fonts.ts'
 
 // How a look for a newer build that a person asked for goes on, or ended: with
 // none there, with no network, with no answer, or with one that didn't load.
@@ -79,7 +78,7 @@ export function watchForUpdates(): void {
     if (hadWorker) {
       change({ isReady: true })
     } else {
-      keepFont(getSettings().look)
+      void keepFonts()
     }
     hadWorker = true
   })

@@ -1,3 +1,52 @@
+/* The letters of the words, the chords over them, and the riffs. Those most songs
+   need are in the first two files, and the others are fetched with the first
+   word that has one. */
+@font-face {
+  font-family: 'Iosevka Charon Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/iosevka-charon-mono-latin-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+20-7E, U+A0-FF, U+152-153, U+178, U+2010-2015, U+2018-201F, U+2020-2022,
+    U+2026, U+2030, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2190-2193,
+    U+2212, U+2500, U+2502, U+2669-266F;
+}
+
+@font-face {
+  font-family: 'Iosevka Charon Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/iosevka-charon-mono-latin-700-normal.woff2') format('woff2');
+  unicode-range:
+    U+20-7E, U+A0-FF, U+152-153, U+178, U+2010-2015, U+2018-201F, U+2020-2022,
+    U+2026, U+2030, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2190-2193,
+    U+2212, U+2500, U+2502, U+2669-266F;
+}
+
+@font-face {
+  font-family: 'Iosevka Charon Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/iosevka-charon-mono-more-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+100-151, U+154-177, U+179-24F, U+300-36F, U+370-3FF, U+400-4FF,
+    U+1E00-1EFF;
+}
+
+@font-face {
+  font-family: 'Iosevka Charon Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/iosevka-charon-mono-more-700-normal.woff2') format('woff2');
+  unicode-range:
+    U+100-151, U+154-177, U+179-24F, U+300-36F, U+370-3FF, U+400-4FF,
+    U+1E00-1EFF;
+}
+
 /* A song's sheet, with its text beside it while that is open. */
 .song-work {
   position: relative;
@@ -41,7 +90,10 @@
   touch-action: pan-y;
 }
 
-[data-full-screen] .song > .page :is(.chord, .chord-shapes button, .strums *) {
+[data-full-screen]
+  .song
+  > .page
+  :is(.chord, .chord-shapes button, .strums *, .how-to-play) {
   pointer-events: none;
 }
 
@@ -85,7 +137,8 @@
 }
 
 .song > .page {
-  --words: clamp(1.3rem, 1rem + 1.2vw, 1.85rem);
+  --words: clamp(1.2rem, 1rem + 0.4vw, 1.6rem);
+  --song-font: 'Iosevka Charon Mono', ui-monospace, monospace;
   container-type: inline-size;
   flex: 1 0 auto;
   width: min(1100px, 100% - 2 * var(--space-24));
@@ -100,17 +153,75 @@
   height: 40dvh;
 }
 
+/* Its head: the name and whose it is on one line, and under them what a player
+   sees to first. */
 .song .heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-12);
+  margin-bottom: var(--space-4);
   text-align: start;
 }
 
+/* Where the bars over a score go, its heading keeps their room. A song's sheet
+   does that itself. */
+.song .heading::before {
+  display: none;
+}
+
+.editor .song .heading h2 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
 .song .heading p {
+  margin: 0;
   text-align: start;
 }
 
 .song .facts {
-  margin: 0 0 var(--space-16);
+  margin: 0 0 var(--space-8);
+  font-weight: 600;
+}
+
+.song .facts:has(+ button) {
+  margin-bottom: 0;
+}
+
+.song .how-to-play {
+  margin: 0 0 var(--space-8);
   color: var(--soft);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.editor .song > .page button.how-to-play {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  /* A finger has more to press than the line is high. */
+  padding: var(--space-12) 0;
+  text-align: start;
+}
+
+.editor .song > .page button.how-to-play[aria-expanded='false'] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Who typed it, and what else they say, after the song. */
+.song .of-sheet {
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+
+.song .of-sheet p {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The shapes of its chords, and how it is strummed. */
@@ -118,14 +229,15 @@
 .strums {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-8);
-  margin: 0 0 var(--space-16);
+  gap: var(--space-4);
+  margin: 0 0 var(--space-8);
   padding: 0;
   list-style: none;
 }
 
 .strums {
   gap: var(--space-8) var(--space-24);
+  margin-bottom: var(--space-12);
 }
 
 /* A chord on the sheet is a part of its text, and so is what else is pressed
@@ -134,7 +246,7 @@
 .editor
   .song
   > .page
-  :is(section .chord, .chord-shapes button, .strums button) {
+  :is(section .chord, .chord-shapes button, .strums button, .how-to-play) {
   border: none;
   box-shadow: none;
   background: none;
@@ -149,19 +261,34 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0;
   height: 100%;
-  padding: var(--space-4);
+  padding: 0;
+  font-family: var(--song-font);
   font-size: 1rem;
+  line-height: 1.2;
+}
+
+/* As large as lets them all stand in one row, down to what can still be read. */
+.chord-shapes svg {
+  display: block;
 }
 
 .chord-shapes .guitar-diagram {
-  width: 92px;
+  width: clamp(
+    60px,
+    (100cqi - var(--chords, 12) * var(--space-4)) / var(--chords, 12),
+    84px
+  );
   height: auto;
 }
 
 .chord-shapes .piano-keys {
-  width: 132px;
+  width: clamp(
+    84px,
+    (100cqi - var(--chords, 12) * var(--space-4)) / var(--chords, 12),
+    120px
+  );
 }
 
 /* On a phone each is one row, slid to, so that the words begin on its first
@@ -325,15 +452,19 @@
 
 /* The sections. Everything in them is as large as the words are chosen to be. */
 .song section {
-  margin-bottom: var(--space-24);
+  margin-bottom: var(--space-16);
   font-size: calc(var(--words) * var(--size, 1));
   line-height: 1.3;
 }
 
+.song :is(.words, .chords-alone, .riff) {
+  font-family: var(--song-font);
+}
+
 .song section :is(h3, summary) {
-  margin: 0 0 var(--space-6);
+  margin: 0 0 var(--space-4);
   color: var(--accent);
-  font-size: 0.75em;
+  font-size: 0.85em;
   font-weight: 600;
 }
 
@@ -362,7 +493,7 @@
 /* Lines a whole number of pixels high leave a syllable under a chord as high
    as the words beside it. */
 .song .words {
-  line-height: round(1.3em, 1px);
+  line-height: round(1.25em, 1px);
 }
 
 .song .words > *,
@@ -383,9 +514,8 @@
   display: block;
 }
 
-/* Two chords close together stay two. */
-.song .chunk > :first-child,
-.song .chords-alone > .chord {
+/* Two chords close together over one word stay two. */
+.song .chunk:not(:last-child) > :first-child {
   margin-inline-end: var(--space-8);
 }
 
@@ -408,9 +538,8 @@
   padding: 0;
   border-radius: 0;
   color: var(--accent);
-  font-size: 0.85em;
   font-weight: 700;
-  line-height: round(1.2em, 1px);
+  line-height: round(1.15em, 1px);
   text-align: start;
   white-space: nowrap;
 }
@@ -443,11 +572,11 @@
 .song .over,
 .song .remark {
   color: var(--soft);
-  font-size: 0.8em;
 }
 
 .song .remark {
   margin: var(--space-4) 0;
+  font-size: 0.8em;
   overflow-wrap: anywhere;
 }
 
@@ -459,15 +588,14 @@
   height: 0.8em;
 }
 
-/* As large as lets its longest line fit the page, each letter being six tenths
-   as wide as it is high, and no smaller than can be read: then it is slid to. */
+/* As large as lets its longest line fit the page, each letter being half as wide
+   as it is high, and no smaller than can be read: then it is slid to. */
 .song .riff {
   margin: var(--space-8) 0;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
-  font-family: ui-monospace, monospace;
-  font-size: clamp(11px, 100cqi / (var(--columns, 80) * 0.61), 0.75em);
-  line-height: 1.25;
+  font-size: clamp(11px, 100cqi / (var(--columns, 80) * 0.505), 0.9em);
+  line-height: 1.2;
 }
 
 .editor .song > .page section .riff .chord {
@@ -517,7 +645,7 @@
   flex: 1;
   min-height: 0;
   overscroll-behavior: contain;
-  font-family: ui-monospace, monospace;
+  font-family: 'Iosevka Charon Mono', ui-monospace, monospace;
   line-height: 1.4;
   resize: none;
 }
@@ -605,7 +733,7 @@
    phone they are so already. */
 @media (min-width: 661px) {
   .editor .song[data-large] > .page {
-    --words: clamp(1.3rem, 1rem + 1.5vw, 2.6rem);
+    --words: clamp(1.2rem, 1rem + 0.9vw, 2.6rem);
     width: 100%;
     margin: 0;
     padding-inline: max(var(--space-24), var(--inset-left))
@@ -687,17 +815,22 @@
   /* Paper is not slid to, so a riff is as small as its longest line needs. */
   .song .riff {
     overflow: visible;
-    font-size: min(100cqi / (var(--columns, 80) * 0.61), 0.75em);
+    font-size: min(100cqi / (var(--columns, 80) * 0.505), 0.9em);
   }
 
-  /* Nor is anything pressed there, so a pattern has no sign to play it. */
+  /* Nor is anything pressed there: a remark is all there to read, and a pattern
+     has no sign to play it. */
+  .editor .song > .page button.how-to-play[aria-expanded] {
+    white-space: pre-line;
+  }
+
   .strums .detail svg {
     display: none;
   }
 
   :is(.chord-shapes, .strums) {
     flex-wrap: wrap;
-    margin-bottom: var(--space-24);
+    margin-bottom: var(--space-12);
     overflow: visible;
   }
 

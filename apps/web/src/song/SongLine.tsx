@@ -55,7 +55,9 @@ function withChords(
 ): ReactNode[] {
   let done = 0
   const pieces = chords.map((placed, index) => {
-    const before = text.slice(done, placed.at)
+    // Two chords with nothing between them stay two.
+    const between = text.slice(done, placed.at)
+    const before = index > 0 && !between ? ' ' : between
     done =
       placed.at + (hasNames ? markText({ chord: placed, index }).length : 0)
     return (

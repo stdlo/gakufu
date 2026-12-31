@@ -53,12 +53,13 @@ function folderOfWorker(name: string): string {
 }
 
 // Where the build puts a file that the app's own code or stylesheets name.
-// A look's font and the list of what changed are each used by themselves,
-// so each has its own folder among what is fetched later.
+// A look's font, one of a song's, and the list of what changed are each used by
+// themselves, so each has its own folder among what is fetched later.
 function folderOf(sources: string[]): string {
   const alone = sources.find(
     (source) =>
-      source.includes('src/looks/fonts/') || source.endsWith('CHANGELOG.md'),
+      /src\/(?:looks|song)\/fonts\//.test(source) ||
+      source.endsWith('CHANGELOG.md'),
   )
   return alone ? `${LATER}${parse(alone).name.toLowerCase()}/` : 'assets/'
 }

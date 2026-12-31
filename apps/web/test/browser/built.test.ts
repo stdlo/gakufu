@@ -1168,6 +1168,7 @@ test('the licences, opened from Options, name every package in the app with the 
     'with Reserved Font Name "Bravura".',
     'with Reserved Font Name "Academico".',
     'Copyright 2021 The Shippori Mincho Project Authors',
+    'Copyright 2025, the Iosevka Project authors',
     'Copyright 2020 The Jost Project Authors',
     'Copyright 2022 The Bricolage Grotesque Project Authors',
   ]) {
@@ -1281,6 +1282,36 @@ test("a look's font is fetched when the look is first worn, not before, and is t
   await page.reload()
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   assert.equal(await hasFont(), true)
+  await page.context().close()
+})
+
+test('the font of a song’s words is fetched when a song is first opened, not before, and is there with no network', async () => {
+  asked.length = 0
+  const page = await openControlled()
+  assert.deepEqual(askedLater(), [])
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('button', { name: 'Paste a tab' }).click()
+  await page.getByLabel('Tab or chord sheet').fill(CHORD_SHEET)
+  await page.getByRole('button', { name: 'Make it' }).click()
+  await page.locator('.song .chord').first().waitFor()
+  // The letters of most songs, plain and bold, and not those of the others.
+  assert.deepEqual(askedLater().toSorted(), [
+    'later/iosevka-charon-mono-latin-400-normal/iosevka-charon-mono-latin-400-normal.woff2',
+    'later/iosevka-charon-mono-latin-700-normal/iosevka-charon-mono-latin-700-normal.woff2',
+  ])
+
+  await page.context().setOffline(true)
+  await page.reload()
+  await page.locator('.song .chord').first().waitFor()
+  assert.equal(
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      return [...document.fonts]
+        .filter(({ family }) => family.includes('Iosevka Charon Mono'))
+        .filter(({ status }) => status === 'loaded').length
+    }),
+    2,
+  )
   await page.context().close()
 })
 

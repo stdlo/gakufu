@@ -562,6 +562,50 @@ test('a strum pattern is drawn a beat at a time, its triplets under a 3, and is 
   assert.deepEqual(errors, [])
 })
 
+test('how to play a song stands over it, folded to a line, and who typed it stands under it', async () => {
+  const { page, errors } = await openApp(PHONE)
+  const howToPlay =
+    'Let the last chord of each line ring on into the next one, and mute the verse.'
+  const typedBy = 'Tabbed by a_neighbour'
+  await paste(
+    page,
+    `Small Hours\nCapo 2\n${typedBy}\n${howToPlay}\n\n[Verse]\nG D\nla la`,
+  )
+  assert.equal(await facts(page), 'Capo 2')
+  const remark = button(sheet(page), howToPlay)
+  const drawn = () =>
+    remark.evaluate((remark) => ({
+      height: remark.clientHeight,
+      isCut: remark.scrollWidth > remark.clientWidth,
+    }))
+  const folded = await drawn()
+  assert.equal(folded.isCut, true)
+  // Nothing opens on paper, so there it is whole.
+  await page.emulateMedia({ media: 'print' })
+  assert.equal((await drawn()).isCut, false)
+  await page.emulateMedia({ media: 'screen' })
+  await remark.tap()
+  const open = await drawn()
+  assert.equal(open.isCut, false)
+  assert.ok(open.height > folded.height, `${folded.height} to ${open.height}`)
+
+  const under = sheet(page).getByText(typedBy)
+  const [words, credit] = [
+    await sheet(page).locator('.words').boundingBox(),
+    await under.boundingBox(),
+  ]
+  assert.ok(words && credit && credit.y > words.y + words.height)
+  // It is where it was typed in the song's text.
+  await button(page, 'Edit').tap()
+  assert.match(
+    await page
+      .getByRole('textbox', { name: 'Words, chords, and riffs' })
+      .inputValue(),
+    /^# Tabbed by a_neighbour\n/,
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('a song is renamed in “This song”, and its row has the new name', async () => {
   const { page, errors } = await openApp()
   await paste(page)
@@ -754,7 +798,9 @@ test('in a list a song opens with its bars, which go as it turns by a tap on a s
   const third = await from()
   assert.ok(third > second)
   await tapAt(page, 1 / 6)
-  assert.equal(await from(), second)
+  // It starts a line sooner where the screen has room for one more.
+  const sooner = second - (await from())
+  assert.ok(sooner >= 0 && sooner < 30, `${sooner} px sooner`)
 
   // Past its last line comes the score.
   while (await page.locator('.song').count()) await tapAt(page, 5 / 6)
