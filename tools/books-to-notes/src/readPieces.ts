@@ -41,7 +41,6 @@ import type { FromReader } from './reading.worker.ts'
 const PIECES_AT_ONCE = 5
 
 const NO_MUSIC = 'No staves found.'
-const BROKE = 'The reader stopped at it.'
 const NO_SCORE = 'What was read couldn’t be made a score.'
 
 type DrawnPiece = {
@@ -186,23 +185,27 @@ function readUntilItEnds(
   })
 }
 
-type Read = ReadPages | { unread: string }
+// What came of a piece: what was read, or why nothing can be, or that the reader
+// stopped at it, which it may not do another time.
+type Read = ReadPages | { unread: string } | 'stopped'
 
-// Reads each piece as a score of its own. One that the reader breaks at is
-// passed over, and a new worker goes on with those after it.
+// Reads each piece as a score of its own. One that the reader stops at is passed
+// over, and a new worker goes on with those after it.
 async function readAll(pieces: PagePicture[][]): Promise<Read[]> {
   const all: Read[] = []
   while (all.length < pieces.length) {
     await readUntilItEnds(pieces.slice(all.length), (read) => {
       all.push(read ?? { unread: NO_MUSIC })
     })
-    if (all.length < pieces.length) all.push({ unread: BROKE })
+    if (all.length < pieces.length) all.push('stopped')
   }
   return all
 }
 
-// What a second look at each piece says is in it.
-async function lookAgain(drawn: DrawnPiece[]): Promise<SecondLook[]> {
+// What a second look at each piece says is in it, unless the reader stopped.
+async function lookAgain(
+  drawn: DrawnPiece[],
+): Promise<(SecondLook | 'stopped')[]> {
   const again = drawn.flatMap(({ check }) =>
     'again' in check ? [check.again] : [],
   )
@@ -210,19 +213,30 @@ async function lookAgain(drawn: DrawnPiece[]): Promise<SecondLook[]> {
   return drawn.map(({ check }) => {
     if ('engraved' in check) return check
     const read = second.next().value
-    const made = read && 'musicXml' in read ? scoreIn(read) : undefined
+    if (!read || read === 'stopped') return 'stopped'
+    const made = 'musicXml' in read ? scoreIn(read) : undefined
     return { again: made?.score }
   })
 }
 
-// `onDone` is told of each piece as it is read, or not, once that is kept.
+// `onDone` is told of each piece once what came of it is kept, and `onStopped` of
+// each that the reader stopped at, which is left for the next time.
 export async function readBook(
   book: Book,
   file: string,
-  onDone: (index: number) => Promise<void>,
+  {
+    onDone,
+    onStopped,
+  }: {
+    onDone: (index: number) => Promise<void>
+    onStopped: (index: number) => void
+  },
 ): Promise<void> {
+  const stopped = new Set<number>()
   for (;;) {
-    const now = piecesLeft(book).slice(0, PIECES_AT_ONCE)
+    const now = piecesLeft(book)
+      .filter((index) => !stopped.has(index))
+      .slice(0, PIECES_AT_ONCE)
     if (now.length === 0) return
     const asked = now.flatMap((index) => book.pieces[index] ?? [])
     const pages = await openBookPages(file)
@@ -236,6 +250,11 @@ export async function readBook(
       const look = looks[at]
       const index = now[at]
       if (!read || !look || index === undefined) continue
+      if (read === 'stopped' || look === 'stopped') {
+        stopped.add(index)
+        onStopped(index)
+        continue
+      }
       const made =
         'unread' in read ? undefined : await scoreOf(read, piece.title, look)
       if (made) {

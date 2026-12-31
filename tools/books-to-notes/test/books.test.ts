@@ -15,6 +15,7 @@ import {
 } from '../src/book.ts'
 import { listPage } from '../src/listPage.ts'
 import { scoreOf } from '../src/readPieces.ts'
+import { readingOf } from './reading.ts'
 
 const PAGE = { page: 0, top: 0, bottom: 100 }
 
@@ -62,48 +63,12 @@ test('the page of all pieces says of each where it is, how many issues it has, o
   ])
 })
 
-const NOTES = ['C', 'D', 'E']
-
-// What homr gives for a line of three measures of one whole note each, all of
-// which it was sure of.
-function readPages(measuresFound: number): ReadPages {
-  const measures = NOTES.map(
-    (step, index) =>
-      `<measure number="${index + 1}"><attributes><divisions>1</divisions>` +
-      '<time><beats>4</beats><beat-type>4</beat-type></time></attributes>' +
-      `<note><pitch><step>${step}</step><octave>5</octave></pitch>` +
-      '<duration>4</duration><type>whole</type></note></measure>',
+// What homr gives for a page with a line of three measures.
+const readPages = (measuresFound?: number) =>
+  readingOf(
+    [{ picture: new Blob([Uint8Array.of(1, 2, 3)]), width: 300, height: 100 }],
+    measuresFound,
   )
-  const staff = { left: 0, top: 40, right: 300, bottom: 60, unit: 5 }
-  return {
-    musicXml:
-      '<score-partwise version="4.0"><part-list><score-part id="P1"/>' +
-      `</part-list><part id="P1">${measures.join('')}</part></score-partwise>`,
-    pages: [
-      {
-        picture: new Blob([Uint8Array.of(1, 2, 3)]),
-        width: 300,
-        height: 100,
-        reading: {
-          systems: [[{ ...staff, bar_lines: [100, 200] }]],
-          measures: Array.from({ length: measuresFound }, (_, index) => ({
-            new_system: index === 0,
-            notes: [
-              {
-                part: 0,
-                staff: 1,
-                start: 0,
-                x: 50 + 100 * index,
-                y: 50,
-                probability: 0.95,
-              },
-            ],
-          })),
-        },
-      },
-    ],
-  }
-}
 
 // The same line as the signs on its page have it.
 const signs = (notes: string[]) => ({
@@ -117,14 +82,14 @@ async function issuesIn(read: ReadPages, look: SecondLook) {
 }
 
 test('a measure whose notes are not those of the second look at its page is an issue, however sure homr was', async () => {
-  assert.deepEqual(await issuesIn(readPages(3), signs(['c', 'd', 'e'])), [])
-  assert.deepEqual(await issuesIn(readPages(3), signs(['c', 'c', 'e'])), [
+  assert.deepEqual(await issuesIn(readPages(), signs(['c', 'd', 'e'])), [])
+  assert.deepEqual(await issuesIn(readPages(), signs(['c', 'c', 'e'])), [
     'Measure 2: notes may be misread.',
   ])
 })
 
 test('a measure with more voices than a score has room for is an issue', async () => {
-  const read = readPages(3)
+  const read = readPages()
   const voice = (number: number) =>
     '<backup><duration>4</duration></backup><note><pitch><step>D</step>' +
     '<octave>5</octave></pitch><duration>4</duration>' +

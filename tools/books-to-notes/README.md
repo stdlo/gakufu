@@ -25,7 +25,7 @@ It then reads one book after another, and says of each piece how many issues it 
 - a folder for each book, with a `.gakufu` file for each piece;
 - `pieces.html`, which lists every piece with the pages it is on and how many issues it had when it was read.
 
-Stop it with `Ctrl+C` whenever you like. The same command goes on with the pieces that are left, and reads again a piece whose file you deleted. To have a whole book read again, delete its folder.
+Stop it with `Ctrl+C` whenever you like. The same command goes on with the pieces that are left, and with any the reader stopped at, as it does when the memory runs out. It reads again a piece whose file you deleted. To have a whole book read again, delete its folder.
 
 It reads with one processor core and lets everything else on the computer go first. A Mac that sleeps stops it; `caffeinate -i pnpm books ~/Books` keeps the Mac awake until it is done.
 
@@ -64,4 +64,4 @@ The page's own signs are read where its font follows SMuFL, the standard that na
 
 ## What it uses
 
-It installs nothing of its own. The reader's files are those the app is built with, kept in `node_modules/.cache/gakufu-reader` and checked against the SHA-256 in `packages/reader/src/files.ts`: Pyodide's packages from `cdn.jsdelivr.net`, homr's models from `github.com`, and homr from `files.pythonhosted.org`. homr is under the GNU Affero General Public License version 3, with a permission for apps, and its models under CC BY-SA 4.0: [its folder](../../packages/reader/homr/README.md) says which of its files are changed.
+It installs nothing of its own. The reader's files are those the app is built with, kept in `node_modules/.cache/gakufu-reader` and checked on every run against the SHA-256 in `packages/reader/src/files.ts`, so that one that was cut short or damaged is asked for again: Pyodide's packages from `cdn.jsdelivr.net`, homr's models from `github.com`, and homr from `files.pythonhosted.org`. homr is under the GNU Affero General Public License version 3, with a permission for apps, and its models under CC BY-SA 4.0: [its folder](../../packages/reader/homr/README.md) says which of its files are changed.

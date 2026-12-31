@@ -20,6 +20,7 @@
     "./engravedNotes": "./src/engravedNotes.ts",
     "./unlike": "./src/unlike.ts",
     "./score": "./src/scoreOfPages.ts",
+    "./wholeFile": "./src/wholeFile.ts",
     "./words": "./src/words.ts"
   },
   "scripts": {

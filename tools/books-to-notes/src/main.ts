@@ -17,6 +17,9 @@ Reads each PDF as a book, and writes its pieces as Gakufu files into a folder
 of its own, in “Gakufu” beside the PDFs or in the folder after --to.
 --fetch first fetches what reads music, once.`
 
+const STOPPED =
+  'The reader stopped at it. Run the same command again to try it again.'
+
 type Pdf = { name: string; path: string; bytes: number }
 
 function isPdf(path: string): boolean {
@@ -49,6 +52,8 @@ function say(line: string): void {
 }
 
 // Fetches what reads music where that was asked for, and says else what it is.
+// A file that is damaged is fetched again: with that the reader would stop at
+// every piece.
 async function hasReader(isToFetch: boolean): Promise<boolean> {
   const lacking = await downloadsLacking()
   if (lacking.length === 0) return true
@@ -123,10 +128,16 @@ async function main(): Promise<void> {
     try {
       const book = await openBook(pdf, to)
       books.push(book)
-      await readBook(book, pdf.path, async (index) => {
-        const piece = book.pieces[index]
-        if (piece) say(`${piece.title}: ${whatCameOf(piece)}`)
-        await writeWhole(list, listPage(books, to))
+      await readBook(book, pdf.path, {
+        async onDone(index) {
+          const piece = book.pieces[index]
+          if (piece) say(`${piece.title}: ${whatCameOf(piece)}`)
+          await writeWhole(list, listPage(books, to))
+        },
+        onStopped(index) {
+          process.exitCode = 1
+          say(`${book.pieces[index]?.title}: ${STOPPED}`)
+        },
       })
     } catch (error) {
       // One bad file keeps none of the others from being read.
