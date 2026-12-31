@@ -8,6 +8,7 @@ import {
   eventAt,
   exportMusicXml,
   importMusicXml,
+  measuresWithLostNotes,
   performScore,
   scoreFromFile,
   scoreToFile,
@@ -441,8 +442,10 @@ test('the first two voices of a staff are kept, whatever their numbers', () => {
       outcome: 'dropped',
       count: 1,
       firstMeasure: 0,
+      measures: [0],
     },
   ])
+  assert.deepEqual(measuresWithLostNotes(report), [0])
 })
 
 test('time the first voice leaves empty becomes rests', () => {

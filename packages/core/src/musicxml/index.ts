@@ -3,6 +3,7 @@ export { importMusicXml } from './import.ts'
 export { readMxl, writeMxl } from './mxl.ts'
 export {
   createReporter,
+  measuresWithLostNotes,
   type ImportReport,
   type ImportReportItem,
   type Reporter,

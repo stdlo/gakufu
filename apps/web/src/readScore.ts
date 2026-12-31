@@ -1,6 +1,7 @@
 // What was read from pages, made a score and saved.
 
 import {
+  measuresWithLostNotes,
   textThatFits,
   type ImportReport,
   type ImportReportItem,
@@ -19,14 +20,16 @@ function left(what: string): ImportReportItem {
 }
 
 // Saves a score that was read, with the words its pages hold and with the
-// pages beside it, when each of its measures has its place on them. Gives
+// pages beside it, when each of its measures has its place on them. `doubted`
+// is the measures that something besides the reading puts in doubt. Gives
 // what to add to the import report.
 async function saveWithPages(
   score: Score,
   pages: ReadPages['pages'],
   isNamed: boolean,
+  doubted: number[],
 ): Promise<ImportReportItem[]> {
-  const tied = tieToPages(score, pages, { isNamed })
+  const tied = tieToPages(score, pages, { isNamed, doubted })
   if (!tied) {
     await saveScore(score)
     return [left(NOT_MATCHED)]
@@ -68,6 +71,7 @@ export async function saveRead(
     title: textThatFits('title', title),
     ...(composer && { composer }),
   }
-  const more = await saveWithPages(named, pages, isNamed)
+  const lost = measuresWithLostNotes(report)
+  const more = await saveWithPages(named, pages, isNamed, lost)
   return { id: score.id, report: { items: [...report.items, ...more] } }
 }

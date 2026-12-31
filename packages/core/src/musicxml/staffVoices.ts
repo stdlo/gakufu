@@ -52,7 +52,7 @@ export function keptVoices(
     }
     const lost = countNotes(choice.slice(MAX_VOICES).flat())
     if (lost > 0) {
-      reporter.dropped(
+      reporter.lostNotes(
         'Notes in a third or later voice of a staff',
         index,
         lost,
