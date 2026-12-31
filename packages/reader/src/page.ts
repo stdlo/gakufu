@@ -1,7 +1,7 @@
 // Reads the music of pages, on the thread this is called on, which is a
 // worker's.
 
-import { startHomr } from './homr.ts'
+import { type HomrFiles, startHomr } from './homr.ts'
 import type { PageRead } from './layout.ts'
 import type { PagePicture } from './pdf.ts'
 
@@ -35,8 +35,6 @@ export type ToRead = {
   // What plays the parts of one staff, by its name in MusicXML, where that
   // was asked. homr calls each a voice.
   oneStaffPart?: string
-  // The address of the app's `reader/`.
-  base: string
 }
 
 export type ReadHandlers = {
@@ -47,13 +45,14 @@ export type ReadHandlers = {
 
 // Reads each piece by itself, as a score of its own.
 export async function readPieces(
-  { pieces, oneStaffPart, base }: ToRead,
+  { pieces, oneStaffPart }: ToRead,
+  files: HomrFiles,
   { onProgress, onRead }: ReadHandlers,
 ): Promise<void> {
   onProgress({ kind: 'fetching', share: 0 })
   let reading = { piece: 0, page: 0, of: 0, staves: 0 }
   let fetched = 0
-  const homr = await startHomr(base, {
+  const homr = await startHomr(files, {
     onFetched: (share) => {
       fetched = share
       onProgress({ kind: 'fetching', share })

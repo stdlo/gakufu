@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { test, type TestContext } from 'node:test'
 import { zipSync } from 'fflate'
-import { NotFetched } from '../src/fetched.ts'
+import { fetchedInPieces, NotFetched } from '../src/fetched.ts'
 import { openModel, pageModels } from '../src/models.ts'
 import { startOnnxRuntime, type Tensor } from '../src/onnxRuntime.ts'
 
@@ -65,6 +65,12 @@ function serve(context: TestContext, file: Uint8Array<ArrayBuffer>): void {
   )
 }
 
+function fromServer(
+  onPiece: (piece: Uint8Array<ArrayBuffer>) => Promise<void>,
+): Promise<void> {
+  return fetchedInPieces('small.zip', onPiece)
+}
+
 function floats(numbers: number[]): Tensor {
   const tensor = runtime.tensor('float32', [numbers.length])
   assert.ok(tensor.numbers instanceof Float32Array)
@@ -73,18 +79,8 @@ function floats(numbers: number[]): Tensor {
 }
 
 test('a model unpacked as its zip comes gives the outputs asked for, and says which model ran', async (context) => {
-  const zip = zipSync({ 'small.onnx': MODEL })
-  serve(context, zip)
-  let come = 0
-  const session = await openModel(
-    runtime,
-    'small.zip',
-    MODEL.length,
-    (count) => {
-      come += count
-    },
-  )
-  assert.equal(come, zip.length)
+  serve(context, zipSync({ 'small.onnx': MODEL }))
+  const session = await openModel(runtime, fromServer, MODEL.length)
 
   const ran: string[] = []
   const models = pageModels(
@@ -113,14 +109,13 @@ test('a model unpacked as its zip comes gives the outputs asked for, and says wh
 test('a model whose file ends too soon is not opened', async (context) => {
   serve(context, zipSync({ 'small.onnx': MODEL }).slice(0, 80))
   await assert.rejects(
-    openModel(runtime, 'small.zip', MODEL.length, () => undefined),
-    new NotFetched('small.zip came in part'),
+    openModel(runtime, fromServer, MODEL.length),
+    new NotFetched('A model came in part'),
   )
 })
 
 test('a model that does not come is told from one there is no memory for', async (context) => {
-  const open = (size: number) =>
-    openModel(runtime, 'small.zip', size, () => undefined)
+  const open = (size: number) => openModel(runtime, fromServer, size)
   context.mock.method(globalThis, 'fetch', () =>
     Promise.reject(new TypeError('Failed to fetch')),
   )
@@ -137,7 +132,7 @@ test('a model that does not come is told from one there is no memory for', async
 test('a file that is no model fails with what ONNX Runtime says of it', async (context) => {
   serve(context, zipSync({ 'small.onnx': new Uint8Array(40).fill(7) }))
   await assert.rejects(
-    openModel(runtime, 'small.zip', 40, () => undefined),
+    openModel(runtime, fromServer, 40),
     /^Error: ONNX Runtime: .*protobuf/i,
   )
 })

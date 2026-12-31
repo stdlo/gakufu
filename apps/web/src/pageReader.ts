@@ -12,11 +12,11 @@ import {
   type PagePicture,
   type Refusal,
 } from '@gakufu/reader/draw'
-import type { ReadPages, ReadProgress, ToRead } from '@gakufu/reader/page'
+import type { ReadPages, ReadProgress } from '@gakufu/reader/page'
 import { keepAwake } from './awake.ts'
 import { markReading } from './cutShort.ts'
 import { inWords, type Told } from './pointer.ts'
-import type { FromReader } from './readPages.worker.ts'
+import type { FromReader, ToReader } from './readPages.worker.ts'
 
 // A reading takes about 1 GB, as measured on one page, and more in an older
 // Safari. A browser that tells its device's memory rounds it down to 0.25,
@@ -136,7 +136,7 @@ export type Hears = {
 // once it has been through them all. Fails with a `ReadFailed` where it could
 // not begin.
 function readUntilItBreaks(
-  message: ToRead,
+  message: ToReader,
   signal: AbortSignal,
   { onProgress, onRead, onUnread }: Hears,
 ): Promise<number | undefined> {
@@ -214,7 +214,7 @@ export async function readInPage(
       const done = (piece: number) => {
         left = left.filter((one) => one !== numberOf(piece))
       }
-      const message: ToRead = {
+      const message: ToReader = {
         pieces: await picturesOf(now),
         oneStaffPart,
         base: readerFolder(),

@@ -17,7 +17,12 @@ const KEPT = new URL(
 )
 
 // The installed packages of this one.
-const PACKAGES = new URL('../node_modules/', import.meta.url)
+export const PACKAGES = new URL('../node_modules/', import.meta.url)
+
+// Where a downloaded file is kept.
+export function kept(name: string): string {
+  return fileURLToPath(new URL(name, KEPT))
+}
 
 export type ReaderFile = { name: string; path: string }
 
@@ -51,7 +56,7 @@ async function isFile(path: string): Promise<boolean> {
 }
 
 async function fetched(download: Download): Promise<string> {
-  const path = fileURLToPath(new URL(download.name, KEPT))
+  const path = kept(download.name)
   if (!(await isFile(path))) {
     const response = await fetch(download.from)
     if (!response.ok) {

@@ -1,26 +1,14 @@
 // homr, the program that reads printed music from a picture of a page,
-// running in the page: its own Python under Pyodide, as published but for
-// the files in `../homr`, with its models under ONNX Runtime Web.
+// as it runs in the page and under Node: its own Python under Pyodide, as
+// published but for the files in `../homr`, with its models under ONNX
+// Runtime Web.
 
-import onnxRuntimeWasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url&no-inline'
 import { loadPyodide } from 'pyodide'
-import onnxruntime from '../python/onnxruntime/__init__.py?raw'
-import readPages from '../python/read_pages.py?raw'
-import autocrop from '../homr/homr/autocrop.py?url&no-inline'
-import builder from '../homr/homr/music_xml/builder.py?url&no-inline'
-import model from '../homr/homr/music_xml/model.py?url&no-inline'
-import generator from '../homr/homr/music_xml_generator.py?url&no-inline'
-import main from '../homr/homr/main.py?url&no-inline'
-import segmentation from '../homr/homr/segmentation/inference_segnet.py?url&no-inline'
-import decoder from '../homr/homr/transformer/decoder_inference.py?url&no-inline'
-import vocabulary from '../homr/homr/transformer/vocabulary.py?url&no-inline'
-import { fetched, orNotFetched } from './fetched.ts'
+import { orNotFetched } from './fetched.ts'
 import {
   FINDING_MODELS,
   HOMR,
-  HOMR_WHEEL,
   type Model,
-  PYODIDE,
   PYTHON_PACKAGES,
   READING_MODELS,
 } from './files.ts'
@@ -28,17 +16,34 @@ import type { PageReading } from './layout.ts'
 import { openModel, pageModels } from './models.ts'
 import { type Session, startOnnxRuntime } from './onnxRuntime.ts'
 
-// The files of homr that are changed, by their place in homr's package, and
-// where the app serves each.
-const CHANGED = {
-  'autocrop.py': autocrop,
-  'main.py': main,
-  'music_xml_generator.py': generator,
-  'music_xml/builder.py': builder,
-  'music_xml/model.py': model,
-  'segmentation/inference_segnet.py': segmentation,
-  'transformer/decoder_inference.py': decoder,
-  'transformer/vocabulary.py': vocabulary,
+// The files of homr that are changed, by their place in homr's package.
+export const CHANGED = [
+  'autocrop.py',
+  'main.py',
+  'music_xml_generator.py',
+  'music_xml/builder.py',
+  'music_xml/model.py',
+  'segmentation/inference_segnet.py',
+  'transformer/decoder_inference.py',
+  'transformer/vocabulary.py',
+] as const
+
+// Where homr's files are taken from: the app's own server in a browser, and
+// this computer's disk under Node.
+export type HomrFiles = {
+  // Where Pyodide finds itself, and its packages where they are elsewhere.
+  pyodide: { indexURL: string; packageCacheDir?: string }
+  // The address of ONNX Runtime's WebAssembly.
+  onnxRuntime: string
+  wheel: () => Promise<ArrayBuffer>
+  // The text of each changed file, and of this code's own modules.
+  changed: (file: (typeof CHANGED)[number]) => Promise<string>
+  modules: () => Promise<{ onnxruntime: string; readPages: string }>
+  // Gives each piece of a model's zip as it comes.
+  model: (
+    model: Model,
+    onPiece: (piece: Uint8Array<ArrayBuffer>) => Promise<void>,
+  ) => Promise<void>
 }
 
 // Where this code's own modules are, in Python's file system.
@@ -72,22 +77,19 @@ const MODELS_BYTES = [...FINDING_MODELS, ...READING_MODELS].reduce(
   0,
 )
 
-// Starts homr from the app's files at `base`, the address of `reader/`.
 export async function startHomr(
-  base: string,
+  files: HomrFiles,
   progress: HomrProgress,
 ): Promise<Homr> {
   const fetching = {
-    runtime: orNotFetched(startOnnxRuntime(onnxRuntimeWasm)),
-    wheel: orNotFetched(
-      fetched(base + HOMR_WHEEL.name).then((file) => file.arrayBuffer()),
-    ),
+    runtime: orNotFetched(startOnnxRuntime(files.onnxRuntime)),
+    wheel: orNotFetched(files.wheel()),
+    modules: orNotFetched(files.modules()),
     changed: Promise.all(
-      Object.entries(CHANGED).map(async ([file, address]) => {
-        const response = await fetched(address)
-        const source = await orNotFetched(response.text())
-        return [file, source] as const
-      }),
+      CHANGED.map(
+        async (file) =>
+          [file, await orNotFetched(files.changed(file))] as const,
+      ),
     ),
   }
   // One that fails is reported where it is awaited, not here.
@@ -95,7 +97,7 @@ export async function startHomr(
 
   const pyodide = await orNotFetched(
     loadPyodide({
-      indexURL: base + PYODIDE,
+      ...files.pyodide,
       packages: PYTHON_PACKAGES,
       // homr tells its steps on these, which nobody reads here.
       stdout: () => undefined,
@@ -119,9 +121,17 @@ export async function startHomr(
     progress.onFetched(come / MODELS_BYTES)
   }
   // One after another: each needs its own size again while it is opened.
-  const open = async (files: Model[]) => {
-    for (const { name, unzipped } of files) {
-      const session = await openModel(runtime, base + name, unzipped, onBytes)
+  const open = async (models: Model[]) => {
+    for (const model of models) {
+      const { name, unzipped } = model
+      const comes = (
+        onPiece: (piece: Uint8Array<ArrayBuffer>) => Promise<void>,
+      ) =>
+        files.model(model, async (piece) => {
+          onBytes(piece.length)
+          await onPiece(piece)
+        })
+      const session = await openModel(runtime, comes, unzipped)
       opened.set(name.slice(HOMR.length).replace(/\.zip$/, '.onnx'), session)
     }
   }
@@ -132,6 +142,7 @@ export async function startHomr(
   })
   pyodide.registerJsModule('page_models', models)
   pyodide.FS.mkdirTree(`${MODULES}/onnxruntime`)
+  const { onnxruntime, readPages } = await fetching.modules
   pyodide.FS.writeFile(`${MODULES}/onnxruntime/__init__.py`, onnxruntime)
   pyodide.FS.writeFile(`${MODULES}/read_pages.py`, readPages)
   pyodide.FS.mkdirTree(PAGES)

@@ -10,6 +10,8 @@
     "./draw": "./src/draw.ts",
     "./pdf": "./src/pdf.ts",
     "./page": "./src/page.ts",
+    "./served": "./src/servedFiles.ts",
+    "./kept": "./src/keptFiles.ts",
     "./layout": "./src/layout.ts",
     "./words": "./src/words.ts"
   },

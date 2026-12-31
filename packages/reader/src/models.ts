@@ -3,7 +3,7 @@
 // once, which every browser's WebAssembly can wait for.
 
 import { Unzip, UnzipPassThrough } from 'fflate'
-import { fetchedInPieces, NotFetched } from './fetched.ts'
+import { NotFetched } from './fetched.ts'
 import type { OnnxRuntime, Session, Tensor } from './onnxRuntime.ts'
 
 export type PageModels = {
@@ -16,14 +16,15 @@ export type PageModels = {
   ) => Tensor[]
 }
 
-// Opens the model whose zip is at `address`. It is unpacked as it comes,
-// into the runtime's own memory: neither the zip nor the model is ever held
-// whole beside it. `onBytes` is told of each piece that comes.
+// Opens the model whose zip `comes` gives in pieces. It is unpacked as it
+// comes, into the runtime's own memory: neither the zip nor the model is ever
+// held whole beside it.
 export function openModel(
   runtime: OnnxRuntime,
-  address: string,
+  comes: (
+    onPiece: (piece: Uint8Array<ArrayBuffer>) => Promise<void>,
+  ) => Promise<void>,
   unzipped: number,
-  onBytes: (count: number) => void,
 ): Promise<Session> {
   return runtime.open(unzipped, async (room) => {
     const inflating = new DecompressionStream('deflate-raw')
@@ -56,15 +57,14 @@ export function openModel(
     })
     // The browser unpacks the file, and only the zip around it is read here.
     unzip.register(StillPacked)
-    await fetchedInPieces(address, async (piece) => {
-      onBytes(piece.length)
+    await comes(async (piece) => {
       unzip.push(piece)
       await packed.ready
     })
-    if (!isWhole) throw new NotFetched(`${address} came in part`)
+    if (!isWhole) throw new NotFetched('A model came in part')
     await filling
     if (filled !== unzipped) {
-      throw new NotFetched(`${address} is not the size it was published at`)
+      throw new NotFetched('A model is not the size it was published at')
     }
   })
 }

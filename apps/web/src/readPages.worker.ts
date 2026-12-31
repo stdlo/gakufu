@@ -9,6 +9,10 @@ import {
   type ReadProgress,
   type ToRead,
 } from '@gakufu/reader/page'
+import { servedFiles } from '@gakufu/reader/served'
+
+// What is to be read, and the address of the app's `reader/`.
+export type ToReader = ToRead & { base: string }
 
 export type FromReader =
   | ReadProgress
@@ -23,8 +27,8 @@ function tell(message: FromReader): void {
   postMessage(message)
 }
 
-addEventListener('message', ({ data }: MessageEvent<ToRead>) => {
-  readPieces(data, {
+addEventListener('message', ({ data }: MessageEvent<ToReader>) => {
+  readPieces(data, servedFiles(data.base), {
     onProgress: tell,
     onRead: (piece, read) => tell({ kind: 'read', piece, read }),
   }).then(
