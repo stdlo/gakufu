@@ -994,6 +994,18 @@ test('while viewing, the selected note has a band over its whole staff, and the 
   assert.deepEqual(errors, [])
 })
 
+test('what was said of a key goes as the next one opens a panel', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  for (const key of ['e', 'y']) await page.keyboard.press(key)
+  const said = page.getByText('Y does nothing in Normal.')
+  await said.waitFor()
+  await page.keyboard.press('p')
+  await page.locator('.window').waitFor()
+  await said.waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})
+
 test('five notes are fingered with five keys, and the numbers are drawn over the right hand', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

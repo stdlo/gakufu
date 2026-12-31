@@ -422,6 +422,8 @@ export function EditorScreen(props: {
       )
     } else {
       keepTyped()
+      // What the key before was told is gone, as it is at a change.
+      update((editor) => editor)
     }
     act?.(shell)
   }
