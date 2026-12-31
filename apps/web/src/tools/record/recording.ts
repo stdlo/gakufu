@@ -23,7 +23,7 @@ import {
 } from '../../playInRefusal.ts'
 import { holdTake } from './heldTake.ts'
 import {
-  deleteForGood,
+  forgetTake,
   keepSound,
   keepTake,
   type Played,
@@ -183,7 +183,7 @@ async function fromMicrophone(
       thinner.end()
       await kept
       if (take.seconds >= SHORTEST_SECONDS) return take
-      await deleteForGood([take.id])
+      await forgetTake(take.id)
       return undefined
     },
   }

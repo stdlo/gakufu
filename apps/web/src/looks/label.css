@@ -221,25 +221,29 @@
     }
   }
 
-  [data-look='label'] .library .rows > li {
+  [data-look='label'] :is(.library, .record) .rows > li {
     border-left: 6px solid var(--ink);
   }
 
   /* Under the pointer the spine has the colour. */
   @media (hover: hover) {
-    [data-look='label'] .library .rows > li:hover {
+    [data-look='label'] :is(.library, .record) .rows > li:hover {
       border-color: var(--edge);
       border-left-color: var(--accent);
     }
   }
 
-  [data-look='label'] .library .rows > li .title {
+  [data-look='label'] :is(.library, .record) .rows > li .title {
     font-family: var(--title-font);
     font-size: 1.25rem;
     font-weight: 400;
   }
 
-  [data-look='label'] .library :is(.in-book, .in-trash) > li .title {
+  [data-look='label']
+    :is(.library, .record)
+    :is(.in-book, .in-trash)
+    > li
+    .title {
     font-size: 1.1rem;
   }
 

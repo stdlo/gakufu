@@ -13,6 +13,7 @@ import { fingerOn, openApp as openOnPhone } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
 import { button } from './songPage.ts'
 import { soundFile, type Tone } from './soundFile.ts'
+import { emptyTrash, inTrash, openTrash, trashOf } from './trash.ts'
 
 // Three quarters and a half, twice, at 120 a minute, from half a second in: C D
 // E, G, and then F E D, C.
@@ -364,24 +365,89 @@ test('a beat that is tapped along to the take is the beat it has', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('a take is there after a reload as it was left, and one that is deleted can be put back', async () => {
+test('a take is there after a reload as it was left', async () => {
   const { page, errors } = await openApp()
   await openTune(page)
   await pressAll(page, 'ArrowRight', 'Delete')
   await says(page, '7 notes')
   await page.reload()
   await page.getByText('1 take uses 1 MB on this device.').waitFor()
-  await button(page, 'Delete My tune').click()
-  await page.getByText('Deleted').waitFor()
-  await page.getByRole('main').getByText('Undo').click()
   await page.getByText('My tune').click()
+  await says(page, '7 notes')
+  assert.deepEqual(errors, [])
+})
+
+// Waits until the browser keeps the sound of no take.
+async function noSoundIsKept(page: Page): Promise<void> {
+  await page.waitForFunction(async () => {
+    const settled = <Result>(request: IDBRequest<Result>) =>
+      new Promise<Result>((resolve) => {
+        request.addEventListener('success', () => resolve(request.result))
+      })
+    const database = await settled(indexedDB.open('gakufu.takes'))
+    const sounds = database.transaction('sounds').objectStore('sounds')
+    const count = await settled(sounds.count())
+    database.close()
+    return count === 0
+  })
+}
+
+test('a take that is deleted can be put back at once, and for two days from the trash', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  await pressAll(page, 'ArrowRight', 'Delete')
   await says(page, '7 notes')
   await goToStep(page, 'Take')
   await button(page, 'Delete My tune').click()
-  await page.getByText('Deleted').waitFor()
-  await page.reload()
-  await button(page, 'Import sound').waitFor()
+  await status(page).getByText('Deleted “My tune”.').waitFor()
+  assert.equal(await page.locator('.timeline').count(), 0)
+  await button(page, 'Undo').click()
+  await button(page, 'Delete My tune').click()
+  await button(page, 'Undo').waitFor()
+
+  const visitAfter = async (hours: number) => {
+    await page.clock.setFixedTime(Date.now() + hours * 60 * 60 * 1000)
+    await page.reload()
+    await button(page, 'Import sound').waitFor()
+  }
+  await visitAfter(47)
+  assert.equal(await button(page, 'Delete My tune').count(), 0)
+  await openTrash(page)
+  assert.match(
+    (await inTrash(page, 'My tune').locator('.detail').textContent()) ?? '',
+    /^0:07 · .+ · goes (today|tomorrow)$/,
+  )
+  await button(page, 'Put back').click()
+  await page.getByRole('main').getByText('My tune').click()
+  await says(page, '7 notes')
+
+  await goToStep(page, 'Take')
+  await button(page, 'Delete My tune').click()
+  await trashOf(page).waitFor()
+  await visitAfter(47 + 49)
+  await noSoundIsKept(page)
+  assert.equal(await trashOf(page).count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('“Empty trash” deletes the takes in it for good, but not one that another tab has put back', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  await goToStep(page, 'Take')
+  await button(page, 'Delete My tune').click()
+  await openTrash(page)
+  const other = await anotherTab(page)
+  await openTrash(other)
+  await button(other, 'Put back').click()
+  await button(other, 'Delete My tune').waitFor()
+  await other.close()
+  await emptyTrash(page)
+  await button(page, 'Delete My tune').click()
+
+  await emptyTrash(page)
+  await trashOf(page).waitFor({ state: 'detached' })
   assert.equal(await page.getByText('My tune').count(), 0)
+  await noSoundIsKept(page)
   assert.deepEqual(errors, [])
 })
 
@@ -431,10 +497,10 @@ test('a take that is deleted in one tab is closed in the other, and comes back w
   await pressAll(page, 'ArrowRight', 'Delete')
   await says(page, '7 notes')
   await button(other, 'Delete My tune').click()
-  await other.getByRole('main').getByText('Undo').waitFor()
+  await button(other, 'Undo').waitFor()
   await button(page, 'Open it here').click()
   await page.getByRole('alert').getByText('This take was deleted.').waitFor()
-  await other.getByRole('main').getByText('Undo').click()
+  await button(other, 'Undo').click()
   await other.getByText('My tune').click()
   await says(other, '7 notes')
   assert.deepEqual(errors, [])

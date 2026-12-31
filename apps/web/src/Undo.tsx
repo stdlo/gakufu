@@ -7,7 +7,8 @@ const UNDO_FOR = 10_000
 // Undo stays while the keyboard is on it, which would else be left nowhere, and
 // while a menu or the trash is open, whose buttons would move from under a
 // finger.
-const HELD_BY = '.library :is(.undo :focus-visible, [role=menu], .trash [open])'
+const HELD_BY =
+  ':is(.library, .record) :is(.undo :focus-visible, [role=menu], .trash [open])'
 
 // What was deleted just now, where it was, with the way to put it back. It goes
 // by itself.

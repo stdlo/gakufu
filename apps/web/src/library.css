@@ -413,20 +413,20 @@
 
 /* One list of all there is. A score, a book, and a list are each a row, told
    apart by the sign at its start. */
-.library :is(.rows, .in-book, .in-trash) {
+:is(.library, .record) :is(.rows, .in-book, .in-trash) {
   list-style: none;
   padding: 0;
   margin: 0;
 }
 
-.library .rows {
+:is(.library, .record) .rows {
   --row: max(52px, 3.4rem);
   margin: var(--space-12) 0 var(--space-16);
   display: grid;
   gap: var(--space-6);
 }
 
-.library :is(.rows, .in-book) > li {
+:is(.library, .record) :is(.rows, .in-book) > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -434,7 +434,7 @@
   padding-right: var(--space-4);
 }
 
-.library .rows > li {
+:is(.library, .record) .rows > li {
   background: var(--paper);
   border: var(--line) solid var(--edge);
   border-radius: var(--round-large);
@@ -442,18 +442,18 @@
 
 /* The keyboard goes to the list when its last deleted row is gone, and with
    no score there is nothing to draw a line round. */
-.library .rows:empty {
+:is(.library, .record) .rows:empty {
   outline: none;
 }
 
 @media (hover: hover) {
-  .library .rows > li:hover {
+  :is(.library, .record) .rows > li:hover {
     border-color: var(--accent);
   }
 }
 
-.library :is(.rows, .in-book) > li > :is(a, label),
-.library .rows summary {
+:is(.library, .record) :is(.rows, .in-book) > li > :is(a, label),
+:is(.library, .record) .rows summary {
   flex: 1 1 0;
   min-width: 0;
   display: grid;
@@ -466,11 +466,16 @@
 }
 
 /* The sign stands before the name and what is said under it. */
-.library .rows :is(a, summary, label):has(> .title):has(> :is(.icon, input)) {
+:is(.library, .record)
+  .rows
+  :is(a, summary, label):has(> .title):has(> :is(.icon, input)) {
   grid-template-columns: auto minmax(0, 1fr);
 }
 
-.library .rows :is(a, summary, label) > :is(.icon, input):first-child {
+:is(.library, .record)
+  .rows
+  :is(a, summary, label)
+  > :is(.icon, input):first-child {
   grid-row: span 2;
   align-self: center;
   width: 22px;
@@ -481,7 +486,7 @@
 }
 
 /* A name of any length leaves the rows after it in sight. */
-.library .rows .title {
+:is(.library, .record) .rows .title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -492,12 +497,12 @@
 }
 
 /* Where a line is too long for the row, what it says of the day stays. */
-.library .rows .detail {
+:is(.library, .record) .rows .detail {
   display: flex;
   white-space: pre;
 }
 
-.library .rows .facts {
+:is(.library, .record) .rows .facts {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -533,27 +538,27 @@
   grid-column: 1 / -1;
 }
 
-.library .rows summary {
+:is(.library, .record) .rows summary {
   position: relative;
   cursor: pointer;
   list-style: none;
 }
 
 /* Its last column is under its arrow and its menu. */
-.library .rows li summary:has(> .icon) {
+:is(.library, .record) .rows li summary:has(> .icon) {
   grid-template-columns: auto minmax(0, 1fr) calc(18px + var(--control));
 }
 
-.library .rows summary > :is(.title, .detail) {
+:is(.library, .record) .rows summary > :is(.title, .detail) {
   grid-column: 2;
 }
 
-.library .rows summary::-webkit-details-marker {
+:is(.library, .record) .rows summary::-webkit-details-marker {
   display: none;
 }
 
 /* It stands beside the menu's button, however many lines the name takes. */
-.library .rows summary > .icon:last-child {
+:is(.library, .record) .rows summary > .icon:last-child {
   position: absolute;
   top: 0;
   right: calc(var(--control) + var(--space-8));
@@ -561,7 +566,7 @@
   color: var(--soft);
 }
 
-.library .rows details[open] > summary > .icon:last-child,
+:is(.library, .record) .rows details[open] > summary > .icon:last-child,
 .library .book > .fold[aria-expanded='true'] > .icon {
   rotate: 180deg;
 }
@@ -658,7 +663,7 @@
 
 /* The trash is a row like a book's, with what can be done about each thing in it
    beside it, and under it where there is no room. */
-.library .trash .rows {
+:is(.library, .record) .trash .rows {
   margin-top: 0;
 
   > li {
@@ -666,12 +671,12 @@
   }
 }
 
-.library .trash details {
+:is(.library, .record) .trash details {
   flex: 1;
   min-width: 0;
 }
 
-.library .trash .asks {
+:is(.library, .record) .trash .asks {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -713,12 +718,12 @@
   }
 }
 
-.library .trash .asks .title {
+:is(.library, .record) .trash .asks .title {
   font-weight: 400;
 }
 
 @media (max-width: 560px) {
-  .library .trash .asks > .choices {
+  :is(.library, .record) .trash .asks > .choices {
     grid-area: 3 / 2 / 4 / 4;
     justify-content: space-between;
   }
@@ -740,7 +745,7 @@
 }
 
 @media (hover: hover) {
-  .library .rows summary:hover,
+  :is(.library, .record) .rows summary:hover,
   .library .book .continue:hover,
   .library .in-book > li > a:hover {
     color: var(--accent);
@@ -794,7 +799,7 @@
 
 /* What a choice from the menu did, under the score it was made on, or
    alone where a deleted score was. */
-.library .row-note {
+:is(.library, .record) .row-note {
   display: flex;
   flex-basis: 100%;
   flex-wrap: wrap;
@@ -806,31 +811,31 @@
   font-size: var(--text-small);
 }
 
-.library .row-note:first-child {
+:is(.library, .record) .row-note:first-child {
   padding-top: var(--space-12);
 }
 
 /* They go to a line of their own together. */
-.library .row-note .choices {
+:is(.library, .record) .row-note .choices {
   display: flex;
   gap: var(--space-8);
 }
 
-.library .row-note button {
+:is(.library, .record) .row-note button {
   font-size: 1rem;
 }
 
-.library .row-note button:not([aria-expanded='true']) {
+:is(.library, .record) .row-note button:not([aria-expanded='true']) {
   color: var(--ink);
 }
 
 /* A question that was closed as another opened keeps its line, so that no
    row under it moves. */
-.library .row-note.is-empty {
+:is(.library, .record) .row-note.is-empty {
   visibility: hidden;
 }
 
-.library .row-note.problem {
+:is(.library, .record) .row-note.problem {
   color: var(--warn);
 }
 

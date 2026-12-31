@@ -42,8 +42,8 @@ export type Take = {
   // Whether its notes were heard, or are still to be: the page may be closed
   // while it records.
   isHeard: boolean
-  // It is gone from the list, and for good once the list is opened again.
-  isDeleted?: boolean
+  // When it was deleted, for one that is in the trash.
+  deleted?: number | undefined
   worked: Worked
 }
 
@@ -145,7 +145,7 @@ export async function takeOf(id: string): Promise<Take> {
   const take: Take | undefined = await settled(
     database.transaction(TAKES).objectStore(TAKES).get(id),
   )
-  if (!take || take.isDeleted) throw new PlayInRefused(TAKE_DELETED)
+  if (!take || take.deleted !== undefined) throw new PlayInRefused(TAKE_DELETED)
   return take
 }
 
@@ -179,13 +179,28 @@ export async function soundOfTake(
   return samples
 }
 
-export function deleteForGood(ids: string[]): Promise<void> {
+// Takes one that is no take after all off the device.
+export function forgetTake(id: string): Promise<void> {
   return write((takes, sounds) => {
-    for (const id of ids) {
-      takes.delete(id)
-      sounds.delete(soundOf(id))
-    }
+    takes.delete(id)
+    sounds.delete(soundOf(id))
   })
+}
+
+// Deletes for good what is in the trash, but not one that another tab has put
+// back since it was listed.
+export async function deleteForGood(listed: Take[]): Promise<void> {
+  const database = await open()
+  const transaction = database.transaction([TAKES, SOUNDS], 'readwrite')
+  const done = written(transaction)
+  const takes = transaction.objectStore(TAKES)
+  for (const { id } of listed) {
+    const take: Take | undefined = await settled(takes.get(id))
+    if (take?.deleted === undefined) continue
+    takes.delete(id)
+    transaction.objectStore(SOUNDS).delete(soundOf(id))
+  }
+  await done
 }
 
 // The room that takes use, in bytes, as far as their sound goes. Their notes

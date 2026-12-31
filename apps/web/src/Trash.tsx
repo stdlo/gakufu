@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Icon } from './icons.tsx'
-import { factsOf, RowText, RowWords, signOf } from './LibraryRow.tsx'
-import type { Deleted } from './shelf.ts'
-import { markOf, undoEnds } from './stored.ts'
+import { Icon, type IconName } from './icons.tsx'
+import { RowText, RowWords } from './LibraryRow.tsx'
+import { undoEnds } from './stored.ts'
 
 // The question whether to delete for good, under the button of a row that asks
 // it: open, or closed, or closed with its line left empty.
@@ -99,24 +98,13 @@ function Answer(props: {
 const IN_DAYS = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 
 // The day that a deleted thing goes by itself: “goes tomorrow”. One whose time is
-// over goes once the library is next opened, or once the server knows of it.
+// over goes once what holds it is next opened, or once the server knows of it.
 function goesOn(deleted: number): string {
   const end = undoEnds(deleted)
   if (end <= Date.now()) return 'goes soon'
   const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0)
   const days = (midnight(end) - midnight(Date.now())) / (24 * 60 * 60 * 1000)
   return `goes ${IN_DAYS.format(Math.round(days), 'day')}`
-}
-
-function whatIs({ scores, pieces, list }: Deleted) {
-  if (list) return { sign: 'list', facts: ['List'] } as const
-  if (pieces !== undefined) {
-    return { sign: 'book', facts: [`${pieces} pieces`] } as const
-  }
-  const [only] = scores
-  return only
-    ? { sign: signOf(only), facts: factsOf(only) }
-    : ({ sign: 'note', facts: [] } as const)
 }
 
 function inWords(count: number): string {
@@ -126,25 +114,33 @@ function inWords(count: number): string {
 const PUT_BACK = 'put-back'
 const FOR_GOOD = 'for-good'
 
-// What was deleted and can still be put back: one row at the foot of the library
-// that opens where it stands, as a book does.
-export function Trash(props: {
-  things: Deleted[]
-  // Each resolves once the library shows what came of it.
-  onPutBack: (thing: Deleted) => Promise<void>
-  onForGood: (things: Deleted[]) => Promise<void>
+type InTrash = {
+  id: string
+  title: string
+  // When it was deleted.
+  deleted: number
+}
+
+// What was deleted and can still be put back: one row at the foot of what it was
+// deleted from, that opens where it stands, as a book does.
+export function Trash<Thing extends InTrash>(props: {
+  things: Thing[]
+  // `mark` is another once anything has changed that would be deleted with it.
+  whatIs: (thing: Thing) => {
+    sign: IconName
+    facts: readonly string[]
+    mark: string
+  }
+  // Each resolves once what came of it is shown.
+  onPutBack: (thing: Thing) => Promise<void>
+  onForGood: (things: Thing[]) => Promise<void>
 }) {
-  const { things } = props
+  const { things, whatIs } = props
   const [isOpen, setOpen] = useState(false)
   const box = useRef<HTMLDetailsElement>(null)
   const rows = useRef<HTMLUListElement>(null)
   const questionOf = useQuestions(
-    things
-      .flatMap(({ id, scores }) => [
-        id,
-        ...scores.map((listed) => `${listed.id} ${markOf(listed)}`),
-      ])
-      .join(),
+    things.map((thing) => `${thing.id} ${whatIs(thing).mark}`).join(),
   )
   const all = questionOf(ALL)
 
@@ -162,7 +158,7 @@ export function Trash(props: {
     if (buttons) buttons[Math.min(at, buttons.length - 1)]?.focus()
   }
 
-  function row(thing: Deleted, at: number) {
+  function row(thing: Thing, at: number) {
     const { sign, facts } = whatIs(thing)
     const question = questionOf(thing.id)
     return (

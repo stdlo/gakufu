@@ -16,7 +16,7 @@ import {
 } from './db.ts'
 import { forgetDeletedList } from './deletedLists.ts'
 import { readHeld, withRead, type Held } from './held.ts'
-import { addressIn, type Face } from './LibraryRow.tsx'
+import { addressIn, factsOf, signOf, type Face } from './LibraryRow.tsx'
 import { ListRow } from './Lists.tsx'
 import { keepOpen, openBooks } from './openBooks.ts'
 import { openedTimes } from './opened.ts'
@@ -44,6 +44,19 @@ function named([thing, ...others]: Deleted[]): string {
   if (others.length > 0) return `${others.length + 1} things`
   const { title, pieces } = thing
   return `“${title}”${pieces ? `, ${pieces} pieces` : ''}`
+}
+
+// What the trash shows of a thing.
+function whatIs({ scores, pieces, list }: Deleted) {
+  const mark = scores.map((one) => `${one.id} ${markOf(one)}`).join()
+  if (list) return { sign: 'list', facts: ['List'], mark } as const
+  if (pieces !== undefined) {
+    return { sign: 'book', facts: [`${pieces} pieces`], mark } as const
+  }
+  const [only] = scores
+  return only
+    ? { sign: signOf(only), facts: factsOf(only), mark }
+    : ({ sign: 'note', facts: [], mark } as const)
 }
 
 // All that the library holds, or what of it is looked for: one list, how it is
@@ -330,6 +343,7 @@ export function Shelf(props: {
       {trash.length > 0 && (
         <Trash
           things={trash}
+          whatIs={whatIs}
           onPutBack={(thing) => putBack([thing])}
           onForGood={forGood}
         />

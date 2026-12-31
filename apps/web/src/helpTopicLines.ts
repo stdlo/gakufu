@@ -368,5 +368,6 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Where you played faster or slower, drag the lines there. “Half” and “Double” change how many there are.',
     'Score: choose the time signature, the key, and the shortest note, and see the music as they make it.',
     'Every take is kept on this device until you delete it. Nothing of it is sent anywhere.',
+    'What is deleted stays in “Trash”, under the takes, for two days.',
   ],
 }

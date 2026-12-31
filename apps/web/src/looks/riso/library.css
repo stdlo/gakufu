@@ -32,16 +32,16 @@
 
   /* Each row is a card, with one ink or the other showing behind it, and a book
      is one with both. */
-  [data-look='riso'] .library .rows {
+  [data-look='riso'] :is(.library, .record) .rows {
     gap: var(--space-12);
   }
 
-  [data-look='riso'] .library .rows > li {
+  [data-look='riso'] :is(.library, .record) .rows > li {
     border: none;
     box-shadow: calc(var(--riso-askew) * 4px) 4px 0 var(--riso-second);
   }
 
-  [data-look='riso'] .library .rows > li:nth-child(even) {
+  [data-look='riso'] :is(.library, .record) .rows > li:nth-child(even) {
     box-shadow: calc(var(--riso-askew) * 4px) 4px 0 var(--riso-first);
   }
 
@@ -51,13 +51,17 @@
       calc(var(--riso-askew) * 7px) 7px 0 var(--riso-first);
   }
 
-  [data-look='riso'] .library .rows .title {
+  [data-look='riso'] :is(.library, .record) .rows .title {
     font-weight: 800;
     font-size: 1.2rem;
     letter-spacing: -0.02em;
   }
 
-  [data-look='riso'] .library :is(.in-book, .in-trash) > li .title {
+  [data-look='riso']
+    :is(.library, .record)
+    :is(.in-book, .in-trash)
+    > li
+    .title {
     font-weight: 600;
     font-size: 1.1rem;
   }

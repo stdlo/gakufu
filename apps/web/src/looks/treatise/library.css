@@ -18,22 +18,26 @@
     height: 2.4rem;
   }
 
-  [data-look='treatise'] .library .rows {
+  [data-look='treatise'] :is(.library, .record) .rows {
     gap: 0;
   }
 
-  [data-look='treatise'] .library .rows > li {
+  [data-look='treatise'] :is(.library, .record) .rows > li {
     background: none;
     border: none;
     border-bottom: var(--line) solid var(--ink);
   }
 
-  [data-look='treatise'] .library .rows .title {
+  [data-look='treatise'] :is(.library, .record) .rows .title {
     font-weight: 400;
     font-size: 1.3rem;
   }
 
-  [data-look='treatise'] .library :is(.in-book, .in-trash) > li .title {
+  [data-look='treatise']
+    :is(.library, .record)
+    :is(.in-book, .in-trash)
+    > li
+    .title {
     font-size: 1.1rem;
   }
 
