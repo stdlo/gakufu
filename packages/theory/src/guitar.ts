@@ -192,8 +192,12 @@ function usualFirst(voicings: Voicing[], chord: Chord): Voicing[] {
     : voicings
 }
 
+// The most strings shapes are worked out for, as many as any guitar has here.
+const MOST_STRINGS = 8
+
 // Shapes worked out from the tuning, from the nut up.
 function voicingsWorkedOut(chord: Chord, guitar: Guitar): Voicing[] {
+  if (guitar.tuning.length > MOST_STRINGS) return []
   const spare = spareTone(chord)
   return searchShapes({
     open: openStrings(guitar),

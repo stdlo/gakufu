@@ -222,6 +222,20 @@ test('the report names each chord shape of the song that is another than its sla
   ])
 })
 
+test('no shapes are looked for on more than six strings, and the report says their chords are silent', () => {
+  const song = songOf('C13  G')
+  const strums = [
+    { part: '', division: 4 as const, strokes: ['down' as const] },
+  ]
+  const tuning = [40, 40, 45, 45, 50, 50, 55, 55, 59, 59, 64, 64]
+  const twelve = leadSheetFromSong({ ...song, strums, tuning }, 'lead')
+  assert.deepEqual(heldIn(twelve.score), ['', ''])
+  assert.deepEqual(whatIn(twelve.report.items), [
+    'Which way each strum goes, down or up',
+    'Chords with no known shape, silent: C13, G',
+  ])
+})
+
 test('each section of a lead sheet has the tempo that the song is played at there', () => {
   const song: Song = {
     ...songOf('[Verse]\nG\nla\n[Chorus]\nC\nla\n[Verse]\nG\nla'),

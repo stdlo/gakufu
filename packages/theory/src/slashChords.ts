@@ -14,7 +14,7 @@ import {
 } from '@gakufu/core'
 import { parseChord } from './chord.ts'
 import { pianoShapes } from './piano.ts'
-import { usualShape } from './strumShapes.ts'
+import { MOST_NAMES, shapesNamed } from './strumShapes.ts'
 
 // The notes a chord's name is played as in a part: on a guitar the first
 // shape that the fingering panel shows for it, and else a chord in close
@@ -22,7 +22,7 @@ import { usualShape } from './strumShapes.ts'
 function chordOf(part: Part, name: string): Note[] {
   if (part.instrument === 'guitar') {
     const { tuning = STANDARD_GUITAR_TUNING, capo = 0 } = part
-    return usualShape(name, { tuning, capo })?.notes ?? []
+    return shapesNamed(name, { tuning, capo })[0]?.notes ?? []
   }
   const chord = parseChord(name)
   return (chord && pianoShapes(chord)[0]?.pitches) ?? []
@@ -60,8 +60,10 @@ type Span = { start: number; end: number }
 function withChords(part: Part): Part {
   const chords = new Map<string, Note[]>()
   const chordNamed = (name: string) => {
-    const chord = chords.get(name) ?? chordOf(part, name)
-    chords.set(name, chord)
+    const isPastMost =
+      part.instrument === 'guitar' && chords.size === MOST_NAMES
+    const chord = chords.get(name) ?? (isPastMost ? [] : chordOf(part, name))
+    if (!isPastMost) chords.set(name, chord)
     return chord
   }
   // The last chord named before each measure.

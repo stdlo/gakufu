@@ -9,6 +9,7 @@ import {
 } from '@gakufu/core'
 import type { Song } from '@gakufu/song'
 import type { PlayedSong, PlayedStroke, Struck } from '@gakufu/song/play'
+import { MOST_NAMES } from '@gakufu/theory'
 import { shapeOf, type ChordShown } from './chordShapes.ts'
 
 // How long a hand takes from one string to the next.
@@ -30,10 +31,6 @@ const HARDNESS: Record<Struck, number> = {
 
 // A song's notes are written on no staff.
 const NOWHERE = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
-
-// The most names that shapes are looked for by. Each takes a while to find, and
-// a file or a link may name thousands of chords.
-const MOST_NAMES = 200
 
 // The keys or strings of a chord that sound together, and on what.
 export type Keys = Pick<ChordShown, 'midis' | 'on'>

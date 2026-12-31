@@ -7,7 +7,7 @@ import { isNoChord, STANDARD_GUITAR_TUNING } from '@gakufu/core/chordText'
 import type { StrumRhythm } from '@gakufu/core/chordTiming'
 import { writeLeadSheet, type Step, type Stretch } from '@gakufu/core/leadSheet'
 import type { ImportReport, Score } from '@gakufu/core'
-import { chordTones, usualShape, type Guitar } from '@gakufu/theory'
+import { chordTones, usualShapes, type Guitar } from '@gakufu/theory'
 import { chordNames } from '../chords.ts'
 import { orSongError } from '../refusals.ts'
 import { sectionsPlayed } from '../sections.ts'
@@ -54,7 +54,7 @@ function strumRhythm(
 function tellOfShapes(song: Song, guitar: Guitar, { tell }: Teller): void {
   const { shapes = [] } = song
   const names = chordNames(song).filter((name) => !isNoChord(name))
-  const usual = new Map(names.map((name) => [name, usualShape(name, guitar)]))
+  const usual = usualShapes(names, guitar)
   const others = shapes.filter(({ name, frets }) => {
     const shape = usual.get(name)
     return (
@@ -66,7 +66,7 @@ function tellOfShapes(song: Song, guitar: Guitar, { tell }: Teller): void {
     const named = others.map(({ name }) => name).join(', ')
     tell(`The song’s own chord shapes, played in the usual ones: ${named}`)
   }
-  const silent = names.filter((name) => usual.get(name) === undefined)
+  const silent = names.filter((name) => !usual.has(name))
   if (silent.length > 0) {
     tell(`Chords with no known shape, silent: ${silent.join(', ')}`)
   }
