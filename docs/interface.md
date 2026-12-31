@@ -126,7 +126,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 ## Reading
 
 - Reading is a way of viewing, not a mode: the status line's word stays View, and what ends it is Escape, its own key, its button, or a tap in the middle of the page.
-- In the full screen nothing is there but the music, the arrow back, the button that brings the bars, what stops the music while it plays, in a list the bar that says where you are, and while a passage repeats, its marks. No tap or key there selects or changes anything.
+- In the full screen nothing is there but the music, the arrow back, the button that brings the bars, what stops the music while it plays, in a list the bar that says where you are, and while a passage repeats, its marks. No tap or key there selects or changes anything, but for `E`, which goes to editing.
 - The way out is always in sight. What a list opens has its bars, and they go only once a page is turned, the music plays, or a person takes them away. What stays of them stands where it stood, on the paper of the page, in the bar's own room, so that nothing moves as they come and go and nothing lies over the music.
 - Every kind of piece shares one full screen (`fullScreen.ts`), so a list goes from pages to a score to a song as it was left, and what is opened from anywhere else has its bars. At the end of a list they are back, to go on from.
 - Escape takes one step out at a time: from the full screen to the bars, and from there to the list. It leaves nothing that is being changed, and no score that is in no list.

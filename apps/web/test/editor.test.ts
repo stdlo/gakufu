@@ -1294,6 +1294,22 @@ test('a key that works only once it is switched on is listed with the switch it 
   )
 })
 
+test('while reading, no key but E changes, selects, or goes to a mode, and one that would says how to edit', () => {
+  const reading = setReading(openScore(odeToJoy()), true)
+  const keys = new Set(COMMANDS.flatMap(keysOf))
+  keys.delete('E')
+  for (const key of keys) {
+    const { score, selection, mode } = keyed(reading, key)
+    assert.equal(score, reading.score, key)
+    assert.equal(selection, reading.selection, key)
+    assert.equal(mode, reading.mode, key)
+  }
+  for (const key of ['n', '#', 'w', 'q', 'm', 'h', ']', 'z']) {
+    assert.equal(keyed(reading, key).notice, 'Viewing. E to edit.', key)
+  }
+  assert.deepEqual(keyed(reading, 'e').mode, { name: 'normal' })
+})
+
 test("a mode's keys are listed with its own first, each key once", () => {
   assert.deepEqual(
     keysIn(at('lyrics')).map(({ command, keys }) => [
