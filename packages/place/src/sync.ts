@@ -2,9 +2,11 @@
 // said here of a score goes for a song as well. A write names the revision it
 // replaces, so of two devices that changed one score while apart only the first
 // is taken. The second then keeps both: its own stays the score, and the other
-// device's becomes a second score beside it. Nothing is merged, and nothing is
-// lost. What is of a book's pages has parts that can be told apart, as the lines
-// written on a page, so there the library makes one of the two.
+// device's becomes a second score beside it. The music is never merged, and
+// nothing is lost. Which measures were compared with the original page can be
+// told apart by measure, so where only that was changed on both, the two stay one
+// score. What is of a book's pages has such parts too, as the lines written on a
+// page, and there the library makes one of the two.
 //
 // A place is not trusted: what it hands out must open with the person's own
 // key as the score, the revision, and the kind it is said to be, and a
@@ -25,6 +27,7 @@ import {
   keptOf,
   NewerContent,
   sealedText,
+  tickedTogether,
   written,
   type AnyContent,
   type Content,
@@ -73,13 +76,15 @@ export type LocalLibrary = {
   read(seen: Local): Promise<AnyContent | undefined>
   // Stores what the place has as revision `rev`: a score, or none for one
   // that was deleted, where `seen` is the score it replaces, if there is
-  // one. A score that is open in an editor, which saves over what is
-  // stored, is left where the editor can't show the change now.
+  // one. With `isToBeSent` it is not all the place has, and still goes there. A
+  // score that is open in an editor, which saves over what is stored, is left
+  // where the editor can't show the change now.
   take(
     id: string,
     kept: KeptContent | undefined,
     rev: number,
     seen: Local | undefined,
+    isToBeSent: boolean,
   ): Promise<boolean>
   // Makes one of what is here and what the place has as revision `rev`, where
   // both were changed since `base`, if that is still known. It stands on that
@@ -275,11 +280,13 @@ export async function sync(
     }
     const theirs = await opened(id, held)
     if (!local) {
-      return theirs ? library.take(id, theirs, held.rev, undefined) : true
+      return theirs
+        ? library.take(id, theirs, held.rev, undefined, false)
+        : true
     }
     if (!local.isChanged || (local.isDeleted && theirs)) {
       // An edit made elsewhere outlives a deletion made here.
-      return library.take(id, theirs, held.rev, local)
+      return library.take(id, theirs, held.rev, local, false)
     }
     if (!theirs) {
       // An edit made here outlives a deletion made elsewhere.
@@ -291,9 +298,14 @@ export async function sync(
     if (written(theirs, id) === written(ours, id)) {
       return library.standOn(local, held.rev, true)
     }
-    if ('pages' in theirs) {
-      const base = await earlier(id, local.rev)
-      return library.join(local, theirs, base, held.rev)
+    const base = await earlier(id, local.rev)
+    if ('pages' in theirs) return library.join(local, theirs, base, held.rev)
+    const together = tickedTogether(ours, theirs, base)
+    if (together) {
+      const updated = Math.max(local.updated, theirs.updated)
+      const isToBeSent = written(together, id) !== written(theirs, id)
+      const kept = { ...together, updated }
+      return library.take(id, kept, held.rev, local, isToBeSent)
     }
     await library.add(await copyId(id, theirs), fromAnotherDevice(theirs))
     found.copies += 1

@@ -265,7 +265,7 @@ function libraryWhile(
         (await loadScore(id)) ?? (await loadSong(id)) ?? (await loadPiece(id))
       return readAsSeen(stored, seen)
     },
-    async take(id, kept, rev, seen) {
+    async take(id, kept, rev, seen, isToBeSent) {
       // Asked before the score is closed to editors, so that it is closed
       // for one write and no longer.
       await goOn()
@@ -277,7 +277,7 @@ function libraryWhile(
           // here wakes after an editor has taken the score, and writes
           // nothing over what that editor read.
           if (Date.now() - began > REPLACING_LASTS) return undefined
-          return taken(entry, id, kept, rev, seen)
+          return taken(entry, id, kept, rev, seen, isToBeSent)
         })
       const isPut = await withClosed(id, async (isClosed) =>
         isClosed ? put() : undefined,

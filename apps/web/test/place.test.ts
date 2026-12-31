@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test, type TestContext } from 'node:test'
 import {
+  isCompared,
   NewerFileError,
   odeToJoy,
   SCHEMA_VERSION,
@@ -13,6 +14,7 @@ import {
   scoreToFile,
   setArpeggio,
   setBreak,
+  setCompared,
   setDynamic,
   setGlissando,
   setGraceNotes,
@@ -22,6 +24,7 @@ import {
   setTremolo,
   setTremoloToNext,
   setWords,
+  shiftSteps,
   toggleArticulation,
   type Score,
 } from '@gakufu/core'
@@ -88,6 +91,13 @@ function score(id: string, title: string): Score {
   return { ...odeToJoy(), id, title }
 }
 
+// Which measures of a score are ticked as compared with its page.
+function ticked(one: Score | undefined): number[] {
+  return (one?.measures ?? []).flatMap((_, measure) =>
+    one && isCompared(one, measure) ? [measure] : [],
+  )
+}
+
 // A device: a library in memory, and what its owner does on it.
 function device(
   identity: Identity,
@@ -133,8 +143,9 @@ function device(
         .map(localGone),
     ],
     read: async (seen) => readAsSeen(stored.get(seen.id), seen),
-    take: async (id, kept, rev, seen) =>
-      !open.has(id) && write(id, (now) => taken(now, id, kept, rev, seen)),
+    take: async (id, kept, rev, seen, isToBeSent) =>
+      !open.has(id) &&
+      write(id, (now) => taken(now, id, kept, rev, seen, isToBeSent)),
     standOn: async (seen, rev, isSent) =>
       write(seen.id, (now) => stoodOn(now, seen, rev, isSent)),
     noteSending: async (seen, sending) =>
@@ -291,6 +302,64 @@ test('a score edited on two devices while apart becomes two scores on both, with
   await phone.sync()
   assert.deepEqual(phone.scores(), desk.scores())
   assert.deepEqual(await desk.sync(), { ...QUIET, since: 4 })
+})
+
+test('a score whose measures were compared on two devices while apart stays one score on both, with the ticks of each', async () => {
+  const { phone, desk } = await twoDevices()
+  const aria = score('a', 'Aria')
+  phone.save(setCompared(aria, [0], true))
+  await phone.sync()
+  await desk.sync()
+
+  phone.save(setCompared(aria, [0, 1, 2], true))
+  desk.save(setCompared(aria, [0, 5], true))
+  await phone.sync()
+  assert.deepEqual(await desk.sync(), { ...QUIET, since: 2 })
+  await phone.sync()
+  for (const device of [phone, desk]) {
+    assert.deepEqual(device.scores(), ['Aria @3'])
+    assert.deepEqual(ticked(device.scoreOf('a')), [0, 1, 2, 5])
+  }
+})
+
+test('a score compared on one device and edited on another meanwhile has the edit and the ticks of what it left', async () => {
+  const { phone, desk } = await twoDevices()
+  const aria = score('a', 'Aria')
+  phone.save(aria)
+  await phone.sync()
+  await desk.sync()
+
+  phone.save(setCompared(aria, [1, 2], true))
+  const note = { part: 0, staff: 0, measure: 2, voice: 0, event: 0 }
+  desk.save(shiftSteps(aria, [note], 1))
+  await desk.sync()
+  await phone.sync()
+  await desk.sync()
+  assert.deepEqual(phone.scores(), ['Aria @3'])
+  assert.deepEqual(desk.scores(), ['Aria @3'])
+  assert.deepEqual(ticked(desk.scoreOf('a')), [1])
+  assert.deepEqual(ticked(phone.scoreOf('a')), [1])
+})
+
+test('a score that is open waits for the ticks of another device, and neither loses its own', async () => {
+  const { phone, desk } = await twoDevices()
+  const aria = score('a', 'Aria')
+  phone.save(aria)
+  await phone.sync()
+  await desk.sync()
+
+  phone.save(setCompared(aria, [1], true))
+  await phone.sync()
+  desk.open.add('a')
+  desk.save(setCompared(aria, [2], true))
+  const { waiting, copies } = await desk.sync()
+  assert.deepEqual({ waiting, copies }, { waiting: 1, copies: 0 })
+  assert.deepEqual(ticked(desk.scoreOf('a')), [2])
+  desk.open.delete('a')
+  await desk.sync()
+  await phone.sync()
+  assert.deepEqual(ticked(desk.scoreOf('a')), [1, 2])
+  assert.deepEqual(ticked(phone.scoreOf('a')), [1, 2])
 })
 
 test('the same score brought to two devices before either synced stays one score', async () => {
@@ -1363,14 +1432,14 @@ test('a score played in a sound of a soundfont comes back from the place with th
   assert.deepEqual(phone.scores(), ['Aria @1'])
 })
 
-test('a score sealed before a score’s file had grace notes, a guitar’s bends, notes in parentheses, or slashes is taken as this Gakufu holds it, and is not sent again', async () => {
-  for (const version of [3, 4, 5, 6]) {
+test('a score sealed before a score’s file had grace notes, a guitar’s bends, notes in parentheses, slashes, or ticks is taken as this Gakufu holds it, and is not sent again', async () => {
+  for (const version of [3, 4, 5, 6, 7]) {
     const identity = await someoneAt(running)
     await writeAsVersion(identity, score('a', 'Aria'), version, undefined)
     const phone = device(identity)
     assert.deepEqual(await phone.sync(), { ...QUIET, since: 1 })
     assert.deepEqual(phone.scoreOf('a'), score('a', 'Aria'))
-    assert.equal(phone.scoreOf('a')?.schemaVersion, 7)
+    assert.equal(phone.scoreOf('a')?.schemaVersion, 8)
     assert.deepEqual(phone.scores(), ['Aria @1'])
   }
 })

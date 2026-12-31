@@ -115,13 +115,15 @@ function isAsSeen(entry: Entry, seen: Local | undefined): boolean {
 }
 
 // What is left once the library holds what the place has as revision
-// `rev`: a score, or none for one that was deleted.
+// `rev`: a score, or none for one that was deleted. With `isToBeSent` it is not
+// all the place has.
 export function taken(
   entry: Entry,
   id: string,
   kept: KeptContent | undefined,
   rev: number,
   seen: Local | undefined,
+  isToBeSent: boolean,
 ): Left | undefined {
   if (!isAsSeen(entry, seen)) return undefined
   const { stored, noted } = entry
@@ -130,7 +132,8 @@ export function taken(
     ? storedFrom(kept, id)
     : stored && (stored.deleted === undefined ? deletedNow(stored) : stored)
   if (theirs) {
-    return { stored: theirs, noted: { id, rev, holds: markOf(theirs) } }
+    const holds = isToBeSent ? {} : { holds: markOf(theirs) }
+    return { stored: theirs, noted: { id, rev, ...holds } }
   }
   // Deleted at the place, and here no longer.
   const gone = noted?.gone

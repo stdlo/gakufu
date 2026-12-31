@@ -3,6 +3,7 @@
 // of its own, and then its file.
 
 import {
+  joinCompared,
   NewerFileError,
   ScoreFileError,
   scoreFromFile,
@@ -131,6 +132,19 @@ export function keptOf(text: string, id: string): KeptContent {
 // are the same text.
 export function written(content: AnyContent, id: string): string {
   return fileOf(contentOf(fileOf(content), id))
+}
+
+// A score that two devices changed since `base`, if that is known, made one where
+// they did not both change its music: with the measures ticked on either.
+export function tickedTogether(
+  ours: AnyContent,
+  theirs: AnyContent,
+  base: AnyContent | undefined,
+): { score: Score } | undefined {
+  if (!('score' in ours) || !('score' in theirs)) return undefined
+  const before = base && 'score' in base ? base.score : undefined
+  const score = joinCompared(ours.score, theirs.score, before)
+  return score && { score }
 }
 
 // What another device changed while this one did, under a title that says so.

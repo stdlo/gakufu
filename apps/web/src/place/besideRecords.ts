@@ -311,7 +311,7 @@ export function withBesides(
     ...scores,
     read: (seen) =>
       isBesideId(seen.id) ? readBeside(seen) : scores.read(seen),
-    async take(id, kept, rev, seen) {
+    async take(id, kept, rev, seen, isToBeSent) {
       if (isBesideId(id)) {
         const theirs = kept && 'pages' in kept ? kept : undefined
         return bring(id, theirs, rev, seen, undefined, mayGoOn)
@@ -320,7 +320,7 @@ export function withBesides(
       if (!kept && seen && (await hasUnsentLines(id))) {
         return scores.standOn(seen, rev, false)
       }
-      const isTaken = await scores.take(id, kept, rev, seen)
+      const isTaken = await scores.take(id, kept, rev, seen, isToBeSent)
       const piece = kept && ofKind(kept, 'piece')
       if (isTaken && piece) await listWhole(id, piece)
       return isTaken
