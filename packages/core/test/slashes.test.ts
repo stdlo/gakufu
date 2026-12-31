@@ -8,7 +8,6 @@ import {
   holdMeasure,
   joinVoices,
   newScore,
-  removeSlashes,
   setChordSymbol,
   setDuration,
   setDurations,
@@ -270,27 +269,13 @@ test('rests alone become slashes in their rhythm', () => {
   ])
 })
 
-test('slashes taken off leave rests under the names of their chords', () => {
-  const score = staffOf([
-    [
-      [
-        { ...event('C4', 'half'), chordSymbol: 'F', articulations: ['accent'] },
-        event('D4', 'half'),
-      ],
-    ],
-  ])
+test('a slash that is deleted leaves a rest, and the others stay', () => {
+  const score = staffOf([[[event('C4', 'half'), event('D4', 'half')]]])
   const { score: slashed } = slashRhythm(score, refs(0, 1))
-  assert.equal(hasSlashes(slashed), true)
-  const { score: rested } = removeSlashes(slashed, refs(0, 1))
-  assert.equal(hasSlashes(rested), false)
-  assert.deepEqual(staffMeasureAt(rested, FIRST).voices[0]?.events, [
-    { ...event('', 'half'), chordSymbol: 'F' },
-    event('', 'half'),
-  ])
-  assert.deepEqual(written(deleteEvents(slashed, refs(1))), [
-    'x half',
-    'r half',
-  ])
+  const one = deleteEvents(slashed, refs(1))
+  assert.deepEqual(written(one), ['x half', 'r half'])
+  assert.equal(hasSlashes(one), true)
+  assert.equal(hasSlashes(deleteEvents(one, refs(0))), false)
 })
 
 test('a slash has no pitch to move, and stays under a chord’s name that does', () => {

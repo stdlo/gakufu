@@ -7043,7 +7043,7 @@ function slashesIn({ score }: Editor, measure = 0): string[] {
   )
 }
 
-test('slashes on the beat are typed for the selected notes and taken off the same way, each as one step for Undo', () => {
+test('slashes on the beat are typed for the selected notes, and typed again give the notes back, which Redo makes slashes', () => {
   const written = fourQuarters()
   const two = selectOn(select(written, eventOf(0, 0)))
   const slashed = typedLine(two, 'slashes')
@@ -7054,14 +7054,38 @@ test('slashes on the beat are typed for the selected notes and taken off the sam
     'F quarter',
   ])
   assert.deepEqual(undo(slashed).score, written.score)
-  const rested = typedLine(slashed, 'slashes')
-  assert.deepEqual(slashesIn(rested), [
-    'r quarter',
-    'r quarter',
-    'E quarter',
-    'F quarter',
-  ])
-  assert.deepEqual(undo(rested).score, slashed.score)
+  const again = typedLine(slashed, 'slashes')
+  assert.deepEqual(again.score, written.score)
+  assert.deepEqual(redo(again).score, slashed.score)
+})
+
+test('slashes are marked as on only while the notes that were there are known: until another change, for all of them, and not in a score just opened', () => {
+  const onBeats = commandTitled('Slashes on the beat')
+  const inRhythm = commandTitled('Slashes in this rhythm')
+  const says = 'Already slashes. Delete makes rests of them.'
+  const two = selectOn(select(fourQuarters(), eventOf(0, 0)))
+  for (const [command, typed] of [
+    [onBeats, 'slashes'],
+    [inRhythm, 'rhythm slashes'],
+  ] as const) {
+    assert.equal(command.isInForce?.(two), false)
+    const slashed = typedLine(two, typed)
+    assert.equal(command.isInForce?.(slashed), true)
+    // Gone from and come back to, they are still what was changed last.
+    const cameBack = selectOn(select(slashed, eventOf(0, 0)))
+    assert.equal(command.isInForce?.(cameBack), true)
+
+    const one = select(slashed, eventOf(0, 0))
+    const changed = selectOn(select(typedLine(one, 'f'), eventOf(0, 0)))
+    const opened = selectOn({
+      ...select(openScore(slashed.score), eventOf(0, 0)),
+      mode: { name: 'normal' },
+    })
+    for (const unknown of [one, changed, opened]) {
+      assert.equal(command.isInForce?.(unknown), false)
+      assert.deepEqual(readLine(typed, unknown), { says })
+    }
+  }
 })
 
 test('a long note made slashes on the beat stays selected to its last beat, and part of a beat is refused', () => {
@@ -7108,20 +7132,25 @@ test('slashes on the beat are refused where a beat has two chord names, and slas
   assert.equal(eventAt(score, eventOf(0, 1)).chordSymbol, 'G')
 })
 
-test('a measure’s notes become slashes in their rhythm, the same measure slashes on the beat, and each goes when typed again', () => {
+test('a measure’s notes become slashes in their rhythm, the same measure slashes on the beat, and each typed again gives back what was there', () => {
   const measure = keyed(select(fourQuarters(), eventOf(0, 0)), 'm')
   const inRhythm = typedLine(measure, 'rhythm slashes')
   const x = ['x quarter', 'x quarter', 'x quarter', 'x quarter']
   assert.deepEqual(slashesIn(inRhythm), x)
-  assert.deepEqual(slashesIn(typedLine(inRhythm, 'slashes')), [
+  const onBeats = typedLine(inRhythm, 'slashes')
+  assert.deepEqual(slashesIn(onBeats), [
     '/ quarter',
     '/ quarter',
     '/ quarter',
     '/ quarter',
   ])
-  const rests = ['r quarter', 'r quarter', 'r quarter', 'r quarter']
-  const rested = typedLine(inRhythm, 'rhythm slashes')
-  assert.deepEqual(slashesIn(rested), rests)
+  assert.deepEqual(slashesIn(typedLine(onBeats, 'slashes')), x)
+  assert.deepEqual(slashesIn(typedLine(inRhythm, 'rhythm slashes')), [
+    'C quarter',
+    'D quarter',
+    'E quarter',
+    'F quarter',
+  ])
   const pasted = paste(keyed(copy(inRhythm), 'l'))
   assert.deepEqual(slashesIn(pasted, 1), x)
 })
