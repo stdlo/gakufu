@@ -701,7 +701,7 @@ test('a take whose sound never starts says so, and Start can be pressed again', 
   await newRecorderScore(page, 'Silent')
   await openPlayIn(page)
   await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('The sound didn’t start. Press Start again.').waitFor()
+  await page.getByText('The sound didn’t start. Try again.').waitFor()
   assert.equal(
     await page.getByRole('button', { name: 'Start' }).isEnabled(),
     true,

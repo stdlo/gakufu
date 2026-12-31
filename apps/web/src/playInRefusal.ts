@@ -20,7 +20,8 @@ export const ANOTHER_INSTRUMENT =
   'That MIDI instrument is gone. Choose another, then Start.'
 export const INSTRUMENT_GONE =
   'MIDI instrument disconnected. What you played is kept.'
-export const IN_USE = 'MIDI instrument busy. Close what uses it, then Start.'
+export const IN_USE =
+  'MIDI instrument busy. Close what uses it, then try again.'
 export const NO_MICROPHONE = 'This browser can’t open a microphone.'
 export const MICROPHONE_GONE =
   'Microphone disconnected. What you played is kept.'
@@ -40,11 +41,11 @@ const REASONS: Record<string, string> = {
   NotFoundError: 'No microphone was found.',
   NotAllowedError: NOT_ALLOWED,
   SecurityError: NOT_ALLOWED,
-  NotReadableError: 'Microphone busy. Close what uses it, then Start.',
+  NotReadableError: 'Microphone busy. Close what uses it, then try again.',
 }
 
-const NOT_STARTED = 'The sound didn’t start. Press Start again.'
-const OTHER_REASON = 'The browser couldn’t open it. Reload, then Start.'
+const NOT_STARTED = 'The sound didn’t start. Try again.'
+const OTHER_REASON = 'The browser couldn’t open it. Reload, then try again.'
 
 // The message for an error that stopped playing in from starting. One that
 // is neither ours nor the browser's refusal is a fault, and is thrown on.

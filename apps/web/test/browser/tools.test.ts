@@ -305,7 +305,7 @@ test('a microphone that is refused, missing, or taken is said, with what to do, 
   for (const said of [
     'The browser didn’t allow it. Allow it in its settings.',
     'No microphone was found.',
-    'Microphone busy. Close what uses it, then Start.',
+    'Microphone busy. Close what uses it, then try again.',
   ]) {
     await button(page, 'Start').click()
     await page.getByRole('alert').filter({ hasText: said }).waitFor()

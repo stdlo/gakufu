@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- What can't be recorded in Record is said without naming “Start”, which Record hasn't.
 - A take that is deleted in Record goes to a “Trash” under the takes, where it can be put back for two days, as in the library.
 - A take is open in one tab at a time, so no tab keeps it over what was put right in another. The other says so, and “Open it here” takes it over.
 - “Record” and “Stop” pressed one right after the other leave no empty take in the list.

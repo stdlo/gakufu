@@ -16,7 +16,7 @@ import { Click, setAudioSession, turnOn, type Output } from '@gakufu/playback'
 import captureUrl from './capture.worklet.js?url&no-inline'
 import { PlayInRefused } from './playInRefusal.ts'
 
-const NOT_LOADED = 'The listener didn’t load. Reload the page, then Start.'
+const NOT_LOADED = 'The listener didn’t load. Reload the page, then try again.'
 
 export type Microphone = {
   // The microphone and the speakers in use, by the browser's names for

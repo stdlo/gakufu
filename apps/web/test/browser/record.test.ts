@@ -116,16 +116,19 @@ test('what is played into the microphone is heard, and is there to put right', a
 
 test('a microphone that is refused says so, and Record can be pressed again', async () => {
   const { page, errors } = await openApp(() => {
+    const refusals = ['NotAllowedError', 'NotReadableError']
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
-      value: () => Promise.reject(new DOMException('No', 'NotAllowedError')),
+      value: () => Promise.reject(new DOMException('No', refusals.shift())),
     })
   })
   await goToRecord(page)
-  await page.keyboard.press('Space')
-  await page
-    .getByRole('alert')
-    .getByText('The browser didn’t allow it. Allow it in its settings.')
-    .waitFor()
+  for (const said of [
+    'The browser didn’t allow it. Allow it in its settings.',
+    'Microphone busy. Close what uses it, then try again.',
+  ]) {
+    await page.keyboard.press('Space')
+    await page.getByRole('alert').getByText(said, { exact: true }).waitFor()
+  }
   assert.equal(await button(page, 'Import sound').isVisible(), true)
   assert.deepEqual(errors, [])
 })
