@@ -10,6 +10,7 @@ import {
   toggleNotes,
   toggleStacking,
   toggleTyping,
+  writeAfter,
 } from './modes.ts'
 import { NORMAL, type Editor, type ModeName } from './editor.ts'
 import { withNoteSelected } from './passage.ts'
@@ -84,6 +85,16 @@ export const MODE_COMMANDS: Command[] = [
     alsoKey: 'I',
     hint: 'writes notes',
     edit: fromAnyMode(toggleNotes),
+  },
+  {
+    kind: 'modes',
+    via: 'notes',
+    in: 'normal',
+    title: 'Write after this note',
+    words: 'append go on',
+    key: 'A',
+    hint: 'writes after it',
+    edit: writeAfter,
   },
   {
     kind: 'modes',

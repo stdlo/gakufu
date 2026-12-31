@@ -381,7 +381,7 @@ async function openScore(page: Page, title: string): Promise<void> {
 // Writes one note over the first of the open score, and goes back to the
 // library.
 async function writeFirstNote(page: Page, letter: string): Promise<void> {
-  for (const key of ['e', 'n', letter]) await page.keyboard.press(key)
+  for (const key of ['e', 'Home', 'n', letter]) await page.keyboard.press(key)
   await toLibrary(page)
 }
 
@@ -539,13 +539,13 @@ test('a score made on one device is on the other, one edited on both while apart
   await phone.context().setOffline(true)
   await desk.getByRole('link', { name: /Aria/ }).click()
   await desk.locator('.systems svg').first().waitFor()
-  for (const key of ['e', 'n', 'g']) await desk.keyboard.press(key)
+  for (const key of ['e', 'Home', 'n', 'g']) await desk.keyboard.press(key)
   await toLibrary(desk)
   await kept(desk, 'Aria')
 
   await phone.getByRole('link', { name: /Aria/ }).click()
   await phone.locator('.systems svg').first().waitFor()
-  for (const key of ['e', 'n', 'a']) await phone.keyboard.press(key)
+  for (const key of ['e', 'Home', 'n', 'a']) await phone.keyboard.press(key)
   await toLibrary(phone)
   await phone.getByText('Not synced yet. Waiting for the network.').waitFor()
   assert.equal(await firstNote(phone, 'Aria'), 'A5')
@@ -639,7 +639,7 @@ test('with a place chosen, a note typed is kept by a reload right after it, and 
   await kept(desk, 'Aria')
 
   await openScore(desk, 'Aria')
-  for (const key of ['e', 'n', 'g']) await desk.keyboard.press(key)
+  for (const key of ['e', 'Home', 'n', 'g']) await desk.keyboard.press(key)
   await desk.reload()
   await desk.locator('.systems svg').first().waitFor()
   assert.equal(firstNoteOf(await storedScore(desk, 'Aria')), 'G5')
@@ -659,7 +659,7 @@ test('with a place chosen, a note typed is kept when its tab is closed right aft
   await toLibrary(desk)
   await kept(desk, 'Aria')
   await openScore(desk, 'Aria')
-  for (const key of ['e', 'n', 'g']) await desk.keyboard.press(key)
+  await desk.keyboard.press('g')
   await desk.close()
 
   const again = await desk.context().newPage()
@@ -703,7 +703,7 @@ test('with a place chosen, a note typed is kept by a reload though another tab i
         }
       }),
   )
-  for (const key of ['e', 'n', 'g']) await desk.keyboard.press(key)
+  await desk.keyboard.press('g')
   await desk.reload()
   await second.evaluate(() => window.dispatchEvent(new Event('end')))
   await desk.locator('.systems svg').first().waitFor()
@@ -2150,7 +2150,8 @@ test('a score a newer Gakufu sealed is said to need one: an edit made here stays
   await there.write(id, body, 1, false)
 
   await openScore(desk, 'Aria')
-  await writeFirstNote(desk, 'g')
+  await desk.keyboard.press('g')
+  await toLibrary(desk)
   await makeScore(desk, 'Bourrée')
   await toLibrary(desk)
   await kept(desk, 'Bourrée')
@@ -2214,9 +2215,12 @@ test('a score that is open and was not edited there takes another device’s cha
   // The desk has the score open in one tab, with an edit of its own that the
   // place has.
   await openScore(desk, 'Aria')
-  for (const key of ['e', 'n', 'ArrowRight', 'd'])
+  for (const key of ['e', 'Home', 'n', 'ArrowRight', 'd'])
     await desk.keyboard.press(key)
-  await desk.keyboard.press('Escape')
+  // The note is gone back to, so that the next one is written over it.
+  for (const key of ['Escape', 'ArrowLeft', 'ArrowRight']) {
+    await desk.keyboard.press(key)
+  }
   await until(async () => (await stored(desk, 'Aria')).rev === 2)
   await askNow(phone)
   await until(async () => (await stored(phone, 'Aria')).rev === 2)
@@ -2235,7 +2239,8 @@ test('a score that is open and was not edited there takes another device’s cha
   // To undo the desk's own edit would take the phone's back with it.
   await desk.keyboard.press('u')
   await desk.getByText('Nothing to undo.').waitFor()
-  await writeFirstNote(desk, 'a')
+  for (const key of ['n', 'a']) await desk.keyboard.press(key)
+  await toLibrary(desk)
   await kept(desk, 'Aria')
   await turnsOver(desk)
   assert.deepEqual(await copiesOf(desk, 'Aria'), ['Aria'])
@@ -2255,7 +2260,7 @@ test('a score edited on two devices while each has it open and they are apart be
   await openScore(desk, 'Aria')
   await desk.context().setOffline(true)
   await changeFirstNote(phone, 'Aria', 'g')
-  for (const key of ['e', 'n', 'a']) await desk.keyboard.press(key)
+  for (const key of ['e', 'Home', 'n', 'a']) await desk.keyboard.press(key)
   await untilFirstNote(desk, 'Aria', 'A5')
   await desk.context().setOffline(false)
   await until(async () => (await stored(desk, 'Aria')).rev === 3)
@@ -2492,7 +2497,7 @@ test('a page that is hidden sends an edit at once, though it is never run again'
     (request) =>
       request.method() === 'PUT' && request.url().startsWith(place.address),
   )
-  for (const key of ['e', 'n', 'g']) await desk.keyboard.press(key)
+  for (const key of ['e', 'Home', 'n', 'g']) await desk.keyboard.press(key)
   await desk.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden' })
     document.dispatchEvent(new Event('visibilitychange'))

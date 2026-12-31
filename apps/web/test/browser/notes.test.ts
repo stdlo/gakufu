@@ -188,7 +188,10 @@ test('the piano keys are shown in every mode, View too, light what is selected o
       .locator('[data-lit]')
       .evaluateAll((keys) => keys.map((one) => one.getAttribute('aria-label')))
   await switchPiano(page)
-  for (const pressed of ['Home', 'm']) await page.keyboard.press(pressed)
+  await page.keyboard.press('Home')
+  for (let more = 0; more < 3; more += 1) {
+    await page.keyboard.press('Shift+ArrowRight')
+  }
   assert.deepEqual(await lit(), ['E4', 'F4', 'G4'])
 
   // While the score plays, the left hand's chord is lit with the melody.

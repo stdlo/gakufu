@@ -22,7 +22,7 @@ import {
   here,
   holdsSelecting,
   isPrinted,
-  lastEventOf,
+  eventBefore,
   leftOffOn,
   printedAt,
   refuse,
@@ -66,7 +66,7 @@ export function move(
         ? atCursor(editor, after)
         : { ...editor, cursor: { ...cursor, tick: end }, selection: undefined }
     }
-    const before = at ? previousEvent(score, at) : lastEventOf(score, cursor)
+    const before = eventBefore(score, cursor)
     if (!before) return refuse(editor, nothingThere)
     return atCursor(editor, before)
   }
@@ -320,7 +320,7 @@ export function goToHand(editor: Editor, staff: number): Editor {
     return moveStaff(editor, staff - from.staff)
   }
   const next = eventAtCursor(score, cursor)
-  const last = next ? previousEvent(score, next) : lastEventOf(score, cursor)
+  const last = eventBefore(score, cursor)
   // Notes has the note selected that was written last. It begins at what is
   // selected, so outside it that is what the next note goes over.
   const at = (editor.mode.name === 'notes' && last) || (next ?? last)

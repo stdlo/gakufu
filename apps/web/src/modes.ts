@@ -1,9 +1,21 @@
 // Going from one mode to another, and what a mode keeps while it is on.
 
-import { cursorAt, eventAt, isRest, type EventRef } from '@gakufu/core'
 import {
+  cursorAt,
+  eventAt,
+  isRest,
+  previousEvent,
+  type EventRef,
+  type Score,
+} from '@gakufu/core'
+import {
+  justWritten,
+  lastEventOf,
   NORMAL,
+  NOTES,
+  placeAfter,
   READING,
+  sameEvent,
   selectedSpan,
   single,
   VIEW,
@@ -69,17 +81,52 @@ export function withLengthOf(
   return { ...editor, duration: { base, dots } }
 }
 
-// Notes mode starts at the selected event; leaving it keeps the
-// selection.
+// Notes mode starts at the selected note or rest, and leaving it keeps the
+// selection. No note is written over that nobody went to: what was written last
+// is gone on after, and so is all that is written on the staff where nothing
+// has been selected since the score opened.
 export function toggleNotes(editor: Editor): Editor {
   if (editor.mode.name === 'notes') return toNormal(editor)
-  const head = editor.selection?.head
+  const { score, selection } = editor
+  const head = selection?.head
+  if (!head) return { ...editor, mode: NOTES }
+  const { unsought } = selection
+  const last = unsought === 'opened' ? lastNoteOn(score, head) : undefined
+  if (last) return writingAfter(editor, last)
+  if (unsought === 'written') return writingAfter(editor, head)
   return {
     ...withLengthOf(editor, head),
-    mode: { name: 'notes', stacking: false },
-    cursor: head ? cursorAt(editor.score, head) : editor.cursor,
+    mode: NOTES,
+    cursor: cursorAt(score, head),
     selection: single(head),
   }
+}
+
+// Notes mode after the selected note or rest, over which nothing is written.
+export function writeAfter(editor: Editor): Editor {
+  const head = editor.selection?.head
+  return head ? writingAfter(editor, head) : { ...editor, mode: NOTES }
+}
+
+function writingAfter(editor: Editor, ref: EventRef): Editor {
+  const { score, selection, lastPitch } = editor
+  const isSelected = selection !== undefined && sameEvent(selection.head, ref)
+  return {
+    ...withLengthOf(editor, ref),
+    mode: NOTES,
+    cursor: placeAfter(score, ref),
+    selection: justWritten(ref),
+    lastPitch: isSelected ? lastPitch : eventAt(score, ref).notes[0],
+  }
+}
+
+// The last note in the voice of a place.
+function lastNoteOn(score: Score, { part, staff, voice }: EventRef) {
+  const measure = score.measures.length - 1
+  const end = { part, staff, measure, voice, tick: 0 }
+  let at = lastEventOf(score, end)
+  while (at && isRest(eventAt(score, at))) at = previousEvent(score, at)
+  return at
 }
 
 export function isStacking({ mode }: Pick<Editor, 'mode'>): boolean {

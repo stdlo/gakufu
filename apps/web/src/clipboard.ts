@@ -3,12 +3,12 @@
 import {
   copiedOctaveLines,
   cursorAt,
-  deleteEvents,
   dropMarksOfAnother,
   durationTicks,
   eventAt,
   eventAtCursor,
   measureMetaAt,
+  measureTicks,
   partAt,
   restsFor,
   staffMeasureAt,
@@ -28,16 +28,18 @@ import {
   type StaffRef,
   type StaffStretch,
 } from '@gakufu/core'
-import { editSelected, selectedByVoice } from './changes.ts'
+import { emptied, selectedByVoice } from './changes.ts'
 import { NOTE_GONE, NOTE_GONE_IN_NOTES, removePicked } from './chordNotes.ts'
 import {
   commit,
+  eventBefore,
+  justWritten,
   partAtSelection,
   pickedNote,
+  placeAfter,
   refuse,
   selected,
   selectedMeasures,
-  single,
   type CopiedLine,
   type Editor,
 } from './editor.ts'
@@ -64,20 +66,38 @@ function withWholeTuplets(events: Event[]): Event[] {
   return whole
 }
 
-// Where copied events go: from the cursor on in Notes mode, from the start
-// of the first selected measure in Measures, and otherwise from the start of
-// the selection. Several voices are whole measures, and start with one.
-function pasteStart(editor: Editor): Cursor | undefined {
-  const { score, mode, cursor, clipboard } = editor
+// Where what was copied is pasted: at the cursor in Notes, and elsewhere at the
+// start of what is selected, or after it where that was written or pasted last.
+function placeToPaste(editor: Editor, isAfter: boolean): Cursor | undefined {
+  const { score, mode, cursor, selection } = editor
+  if (mode.name === 'notes') return cursor
   const start = selected(editor)[0]
-  const at = mode.name === 'notes' ? cursor : start && cursorAt(score, start)
-  if (!at) return undefined
-  const head = editor.selection?.head
-  const place =
-    mode.name === 'measures' && head
-      ? { ...at, staff: head.staff, voice: head.voice }
-      : at
-  return clipboard.length > 1 ? { ...place, tick: 0 } : place
+  if (!selection || !start) return undefined
+  const { head } = selection
+  if (isAfter) return placeAfter(score, head)
+  const { staff, voice } = head
+  const at = cursorAt(score, start)
+  return mode.name === 'measures' ? { ...at, staff, voice } : at
+}
+
+// The same, but that whole measures, and all that is pasted in Measures, start
+// with a measure: the next one, where they go after what is there.
+function pasteStart(editor: Editor): Cursor | undefined {
+  const { score, mode, clipboard, selection } = editor
+  const isAfter = selection?.unsought === 'written'
+  const at = placeToPaste(editor, isAfter)
+  if (!at || (clipboard.length < 2 && mode.name !== 'measures')) return at
+  return isAfter ? nextBarline(score, at) : { ...at, tick: 0 }
+}
+
+// The first start of a measure from a place on. In the last measure it is that
+// one's end, where writing adds another.
+function nextBarline(score: Score, at: Cursor): Cursor {
+  if (at.tick === 0) return at
+  const { time } = measureMetaAt(score, at.measure)
+  return at.measure < score.measures.length - 1
+    ? { ...at, measure: at.measure + 1, tick: 0 }
+    : { ...at, tick: measureTicks(time) }
 }
 
 // Writes what was copied. A run of one voice goes where the selection or
@@ -121,15 +141,24 @@ export function paste(editor: Editor): Editor {
   )
   if (!written) return refuse(editor, DOES_NOT_FIT)
   const lined = clipboard.reduce((before, { octaveLines }, index) => {
-    const { part, staff, measure, tick } = places[index] ?? at
+    const place = places[index] ?? at
+    // What goes in at the end of a full measure starts the next.
+    const start = writtenAt(written.score, place)
+    const { part, staff, measure, tick } = start
+      ? cursorAt(written.score, start)
+      : place
     const from = { measure, tick }
     return withCopiedOctaveLines(before, { part, staff }, from, octaveLines)
   }, written.score)
-  // Of several voices, the first on the staff pasted at goes on.
+  // Of several voices, the first on the staff pasted at goes on. The last of
+  // what was pasted is selected, as a note just written is, and what is written
+  // or pasted next goes after it.
   const shown = places.findIndex(({ staff }) => staff === at.staff)
+  const cursor = written.ends[shown] ?? at
+  const last = eventBefore(lined, cursor)
   return commit(editor, lined, {
-    cursor: written.ends[shown] ?? at,
-    selection: single(writtenAt(lined, places[shown] ?? at)),
+    cursor,
+    selection: justWritten(last),
   })
 }
 
@@ -314,8 +343,6 @@ export function cut(editor: Editor): Editor {
   const copied = taken(editor)
   if (copied.clipboard.length === 0) return refuse(editor, NOTHING_SELECTED)
   const one = pickedNote(copied)
-  const left = one
-    ? removePicked(copied, one)
-    : editSelected(copied, deleteEvents)
+  const left = one ? removePicked(copied, one) : emptied(copied)
   return left.notice ? left : refuse(left, takenInWords(copied, 'Cut'))
 }

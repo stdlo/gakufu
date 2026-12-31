@@ -50,13 +50,15 @@ import { inWords, type Told } from './pointer.ts'
 // it is, so that pressing Delete once too often doesn't take a note nobody
 // selected. `picked` is the one note of the head's chord, counted from the
 // lowest, that a change in Normal or Notes is made to alone: `pickedNote`
-// reads it.
+// reads it. `unsought` says that nobody went there: the score opened with it,
+// or it is what was written or pasted last.
 export type Selection = {
   anchor: EventRef
   head: EventRef
   note?: number
   landed?: 'rest' | 'note'
   picked?: number
+  unsought?: 'opened' | 'written'
 }
 
 type Snapshot = {
@@ -179,7 +181,7 @@ export function openScore(score: Score): Editor {
   return {
     score,
     mode: hasNotes(score) ? VIEW : NOTES,
-    selection: first && { anchor: first, head: first },
+    selection: first && { anchor: first, head: first, unsought: 'opened' },
     cursor: { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
     leftOff: [],
     duration: { base: 'quarter', dots: 0 },
@@ -201,6 +203,12 @@ export const EVENT_PLACE = [
   'voice',
   'event',
 ] as const
+
+export function samePlace(a: Cursor, b: Cursor): boolean {
+  return CURSOR_PLACE.every((field) => a[field] === b[field])
+}
+
+const CURSOR_PLACE = ['part', 'staff', 'measure', 'voice', 'tick'] as const
 
 export function sameEvent(a: EventRef, b: EventRef): boolean {
   return EVENT_PLACE.every((field) => a[field] === b[field])
@@ -262,6 +270,12 @@ export function printedAt(score: Score, ref: EventRef): EventRef | undefined {
 
 export function single(ref: EventRef | undefined): Selection | undefined {
   return ref && { anchor: ref, head: ref }
+}
+
+// What was just written or pasted, selected, so that what comes next goes after
+// it and not over it.
+export function justWritten(ref: EventRef | undefined): Selection | undefined {
+  return ref && { anchor: ref, head: ref, unsought: 'written' }
 }
 
 export function hasEvent(score: Score, ref: EventRef): boolean {
@@ -403,11 +417,28 @@ export function leftOffOn(editor: Editor, on: Cursor): Cursor | undefined {
   if (!at || isRest(eventAt(score, at))) return cursor
   const pieces = tiedChain(score, at)
   const start = cursorAt(score, pieces[0] ?? at)
-  if (!isEarlier(start, left)) return cursor
-  const last = pieces.at(-1) ?? at
+  return isEarlier(start, left) ? placeAfter(score, at) : cursor
+}
+
+// The place after a note or a rest, which is the start of the next measure
+// where it ends its own and there is one. A note cut by a barline is one note.
+export function placeAfter(score: Score, ref: EventRef): Cursor {
+  const last = tiedChain(score, ref).at(-1) ?? ref
   const { tick, ...measure } = cursorAt(score, last)
   const lasts = durationTicks(eventAt(score, last).duration)
-  return cursorIn(score, { ...measure, tick: tick + lasts })
+  const end = { ...measure, tick: tick + lasts }
+  const next = { ...end, measure: end.measure + 1, tick: 0 }
+  const isOver = !eventAtCursor(score, end) && eventAtCursor(score, next)
+  return isOver ? next : cursorIn(score, end)
+}
+
+// The note or rest before a cursor in its voice.
+export function eventBefore(
+  score: Score,
+  cursor: Cursor,
+): EventRef | undefined {
+  const next = eventAtCursor(score, cursor)
+  return next ? previousEvent(score, next) : lastEventOf(score, cursor)
 }
 
 // A changed score without what the change left stale or joined to nothing,
@@ -455,11 +486,18 @@ export function commit(
   const picked = next.selection?.picked
   const isStillPicked =
     picked !== undefined && head && hasSameChord(editor, score, head)
+  // What was written stays so while it is changed.
+  const isWritten = next.selection?.unsought === 'written'
   const { score: old } = editor
   return {
     ...next,
     selection: head &&
-      anchor && { anchor, head, ...(isStillPicked && { picked }) },
+      anchor && {
+        anchor,
+        head,
+        ...(isStillPicked && { picked }),
+        ...(isWritten && { unsought: 'written' }),
+      },
     notice:
       brokenJump(old, score) ??
       linesGone(settled.removed) ??

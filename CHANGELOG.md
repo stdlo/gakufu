@@ -42,6 +42,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A second paste follows the first, where it went over it.
+- `A` in Normal writes after the selected note, and `N` goes on after the note written last, or after the last note of a score just opened, so that a letter no longer writes over a note you did not go to.
 - The key of a mode, `N`, `#`, `W`, `Q`, or `M`, goes straight to it from viewing, with no `E` first. `M` there now goes to Measures; a double click still selects the notes of a measure.
 - The line you write on holds still: what is written stays where it is, and the line is laid out anew once, in a short slide, when you go on to the next line or leave Notes.
 - A new score with no notes opens in Notes, ready to be written.

@@ -46,10 +46,12 @@ import {
 } from '@gakufu/core'
 import {
   commit,
+  justWritten,
   pickedNote,
   leavingOffAt,
   refuse,
   sameEvent,
+  samePlace,
   single,
   type Editor,
 } from './editor.ts'
@@ -149,7 +151,7 @@ function write(
     events.length > 1 && after ? cursorAt(written.score, after) : written.cursor
   return commit(editor, written.score, {
     ...change,
-    selection: single(at),
+    selection: justWritten(at),
     cursor,
     leftOff: leavingOffAt(editor, cursor),
   })
@@ -393,11 +395,9 @@ function isOnChord(editor: Editor): boolean {
     selection !== undefined &&
     sameEvent(selection.head, chord.at) &&
     eventAt(editor.score, chord.at).notes.length > 0 &&
-    CURSOR_PLACE.every((field) => cursor[field] === chord.after[field])
+    samePlace(cursor, chord.after)
   )
 }
-
-const CURSOR_PLACE = ['part', 'staff', 'measure', 'voice', 'tick'] as const
 
 // Types a letter in Notes mode. It writes the next note, or while stacking
 // adds to the selected note or chord.

@@ -15,7 +15,6 @@ import {
   nextEvent,
   partAt,
   PLUCKING_FINGERS,
-  previousEvent,
   setFinger,
   setPluck,
   shiftSteps,
@@ -42,10 +41,10 @@ import {
 import {
   apply,
   commit,
+  eventBefore,
   EVENT_PLACE,
   firstEvent,
   hasEvent,
-  lastEventOf,
   leavingOffAt,
   pickedNote,
   refuse,
@@ -448,9 +447,7 @@ export function remove(editor: Editor): Editor {
     if (landed === 'note') return refuse(editor, NOTE_GONE_IN_NOTES)
     const at = eventAtCursor(editor.score, editor.cursor)
     const onto = stackedOn(editor)
-    const before = at
-      ? previousEvent(editor.score, at)
-      : lastEventOf(editor.score, editor.cursor)
+    const before = eventBefore(editor.score, editor.cursor)
     const taken = at && onto && sameEvent(at, onto) ? at : before
     if (!taken) return editor
     const { cursor, selection } = atCursor(editor, taken)
@@ -465,7 +462,16 @@ export function remove(editor: Editor): Editor {
     refs.length > 0 && refs.every((ref) => isRest(eventAt(editor.score, ref)))
   if (areRests) return removeRests(editor, refs)
   if (landed) return refuse(editor, landed === 'rest' ? REST_GONE : NOTE_GONE)
-  return editSelected(editor, deleteEvents)
+  return emptied(editor)
+}
+
+// The editor with the selected notes turned into rests, which the next ones go
+// over, though the last written were among them.
+export function emptied(editor: Editor): Editor {
+  const gone = editSelected(editor, deleteEvents)
+  if (!gone.selection) return gone
+  const { unsought: _, ...selection } = gone.selection
+  return { ...gone, selection }
 }
 
 // Adds an empty measure before the selected ones, or after them. What was
