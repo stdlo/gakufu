@@ -895,6 +895,22 @@ const THROUGH_THE_MODES: { press?: string; click?: string; word: string }[] = [
   { press: 'q', word: 'Chords' },
   { press: 'Escape', word: 'Normal' },
   { press: 'Escape', word: 'View' },
+  // The key of each mode, straight from viewing.
+  { press: 'n', word: 'Notes' },
+  { press: 'Escape', word: 'Normal' },
+  { press: 'Escape', word: 'View' },
+  { press: '#', word: 'Fingers' },
+  { press: 'Escape', word: 'Normal' },
+  { press: 'Escape', word: 'View' },
+  { press: 'q', word: 'Chords' },
+  { press: 'Escape', word: 'Normal' },
+  { press: 'Escape', word: 'View' },
+  { press: 'w', word: 'Lyrics' },
+  { press: 'Escape', word: 'Normal' },
+  { press: 'Escape', word: 'View' },
+  { press: 'm', word: 'Measures' },
+  { press: 'Escape', word: 'Normal' },
+  { press: 'Escape', word: 'View' },
   { click: 'Edit', word: 'Normal' },
   { click: 'Notes', word: 'Notes' },
   { click: 'Measures', word: 'Measures' },
@@ -977,7 +993,7 @@ test('a mode begins at the first whole line on the screen where the selected not
   assert.deepEqual(errors, [])
 })
 
-test('while viewing, the selected note has a band over its whole staff, and the editing bar is dimmed and says how to edit', async () => {
+test('while viewing, the selected note has a band over its whole staff, and the editing bar is dimmed but for the modes and says how to edit', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const band = await page.locator('.overlay .selected').boundingBox()
@@ -985,10 +1001,12 @@ test('while viewing, the selected note has a band over its whole staff, and the 
   assert.ok(band && lines)
   assert.ok(band.y < lines.y)
   assert.ok(band.y + band.height > lines.y + lines.height)
-  const notes = page.getByRole('button', { name: 'Notes', exact: true })
-  assert.equal(await notes.getAttribute('aria-disabled'), 'true')
-  await notes.click({ force: true })
+  const tie = page.getByRole('button', { name: 'Tie', exact: true })
+  assert.equal(await tie.getAttribute('aria-disabled'), 'true')
+  await tie.click({ force: true })
   await page.getByText('Viewing. E to edit.').waitFor()
+  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
   assert.deepEqual(errors, [])
 })
 

@@ -949,7 +949,7 @@ test("the question mark lists the keys of the mode it is pressed in, the mode's 
   assert.deepEqual(viewing.slice(0, 3), [
     'Edit the scoreE',
     'Full screenR',
-    'Select this measureM',
+    'Next score of the listShift+PgDn',
   ])
   // Nothing that changes the score has a key while viewing.
   assert.equal(viewing.includes('Delete⌫'), false)

@@ -95,7 +95,7 @@ export function startRepeating(editor: Editor): Editor {
 
 // The editor with the one note selected again that repeating began from, where
 // that selected the rest of its measure.
-function withNoteSelected(editor: Editor): Editor {
+export function withNoteSelected(editor: Editor): Editor {
   const { repeatedFrom, selection } = editor
   return {
     ...editor,

@@ -11,8 +11,9 @@ import {
   toggleStacking,
   toggleTyping,
 } from './modes.ts'
-import type { Editor, ModeName } from './editor.ts'
-import { moveMeasure, selectMeasure } from './selection.ts'
+import { NORMAL, type Editor, type ModeName } from './editor.ts'
+import { withNoteSelected } from './passage.ts'
+import { moveMeasure } from './selection.ts'
 import { backToNormal, stepBack, toggleSelecting } from './selecting.ts'
 import { tie, typeLetter, typeRest } from './entry.ts'
 import { shiftTyped } from './piano/typedKeys.ts'
@@ -36,6 +37,17 @@ import {
 
 // The modes whose selection repeat signs and endings go round.
 const OVER_SELECTION: ModeName[] = ['normal', 'measures']
+
+// Goes to a mode as `enter` does. From viewing, that is with editing begun as
+// Edit begins it.
+function fromAnyMode(enter: (editor: Editor) => Editor) {
+  return (editor: Editor) =>
+    enter(
+      editor.mode.name === 'view'
+        ? { ...withNoteSelected(editor), mode: NORMAL }
+        : editor,
+    )
+}
 
 export const MODE_COMMANDS: Command[] = [
   {
@@ -64,13 +76,14 @@ export const MODE_COMMANDS: Command[] = [
     name: 'Notes',
     byTouch: 'Piano keys',
     id: 'notes',
+    in: 'any',
     touch: 'putOn',
     title: 'Notes mode',
     words: 'letters write notes',
     key: 'N',
     alsoKey: 'I',
     hint: 'writes notes',
-    edit: toggleNotes,
+    edit: fromAnyMode(toggleNotes),
   },
   {
     kind: 'modes',
@@ -78,12 +91,13 @@ export const MODE_COMMANDS: Command[] = [
     name: 'Fingers',
     byTouch: 'Finger',
     id: 'fingers',
+    in: 'any',
     touch: 'putOn',
     title: 'Fingers mode',
     words: 'key fingers a note',
     key: '#',
     hint: 'fingers',
-    edit: enterFingers,
+    edit: fromAnyMode(enterFingers),
   },
   {
     kind: 'modes',
@@ -91,12 +105,13 @@ export const MODE_COMMANDS: Command[] = [
     name: 'Lyrics',
     byTouch: 'Word',
     id: 'lyrics',
+    in: 'any',
     touch: 'putOn',
     title: 'Lyrics mode',
     words: 'words under the notes',
     key: 'W',
     hint: 'lyrics',
-    edit: startWords,
+    edit: fromAnyMode(startWords),
   },
   {
     kind: 'lyrics',
@@ -112,12 +127,13 @@ export const MODE_COMMANDS: Command[] = [
     name: 'Chords',
     byTouch: 'Chord name',
     id: 'chords',
+    in: 'any',
     touch: 'putOn',
     title: 'Chords mode',
     words: 'chord symbol over the note',
     key: 'Q',
     hint: 'chord symbols',
-    edit: enterChords,
+    edit: fromAnyMode(enterChords),
   },
   {
     kind: 'modes',
@@ -125,12 +141,13 @@ export const MODE_COMMANDS: Command[] = [
     name: 'Measures',
     byTouch: 'Whole measure',
     id: 'measures',
+    in: 'any',
     touch: 'around',
     title: 'Measures mode',
     words: 'whole measures selected',
     key: 'M',
     hint: 'measures',
-    edit: enterMeasures,
+    edit: fromAnyMode(enterMeasures),
   },
   {
     kind: 'modes',
@@ -212,14 +229,6 @@ export const MODE_COMMANDS: Command[] = [
     words: 'stop reading',
     key: 'Escape',
     act: (shell) => shell.stepOut(),
-  },
-  {
-    in: 'view',
-    kind: 'moving',
-    title: 'Select this measure',
-    key: 'M',
-    hint: 'selects the measure',
-    edit: selectMeasure,
   },
   // In the alphabet's order, as the list and the hints read them.
   ...STEPS.toSorted().map((step): Command => ({

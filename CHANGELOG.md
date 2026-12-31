@@ -42,6 +42,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- The key of a mode, `N`, `#`, `W`, `Q`, or `M`, goes straight to it from viewing, with no `E` first. `M` there now goes to Measures; a double click still selects the notes of a measure.
 - The line you write on holds still: what is written stays where it is, and the line is laid out anew once, in a short slide, when you go on to the next line or leave Notes.
 - A new score with no notes opens in Notes, ready to be written.
 - Measures says on the status line that a change goes to the whole measure.

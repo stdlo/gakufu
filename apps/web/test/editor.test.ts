@@ -959,7 +959,7 @@ test('a command its mode does not offer says where it works, and changes nothing
   )
 })
 
-test('Escape goes from a mode to Normal and from Normal to View, where it stays, and View is left only by E', () => {
+test('Escape goes from a mode to Normal and from Normal to View, where it stays', () => {
   const notes = keyed(blank(), 'n', 'g', 'a')
   const viewing = keyed(notes, 'Escape', 'Escape')
   assert.equal(viewing.mode.name, 'view')
@@ -970,8 +970,38 @@ test('Escape goes from a mode to Normal and from Normal to View, where it stays,
   const several = keyed(viewing, 'Shift+ArrowLeft', 'Escape')
   assert.equal(several.mode.name, 'view')
   assert.deepEqual(several.selection, single(eventOf(0, 0)))
-  assert.equal(keyed(viewing, 'n', 'w', 'q').mode.name, 'view')
+})
+
+test('each mode’s key goes there from View as from Normal, at the selected note, and Escape goes back by Normal', () => {
+  const start = melody()
+  const viewing = keyed(start, 'z')
   assert.equal(keyed(viewing, 'e').mode.name, 'normal')
+  for (const [key, name] of [
+    ['n', 'notes'],
+    ['i', 'notes'],
+    ['#', 'fingers'],
+    ['w', 'lyrics'],
+    ['q', 'chords'],
+    ['m', 'measures'],
+  ] as const) {
+    const entered = keyed(viewing, key)
+    const { mode, selection, cursor, duration } = keyed(start, key)
+    assert.equal(entered.mode.name, name)
+    assert.deepEqual(entered.mode, mode)
+    assert.deepEqual(entered.selection, selection)
+    assert.deepEqual(entered.cursor, cursor)
+    assert.deepEqual(entered.duration, duration)
+    assert.equal(entered.score, viewing.score)
+    const back = keyed(entered, 'Escape')
+    assert.equal(back.mode.name, 'normal')
+    assert.equal(keyed(back, 'Escape').mode.name, 'view')
+  }
+  // No other letter, nor one with Shift, changes a score that is viewed.
+  for (const key of 'abcdefghijklmnopqrstuvwxyz') {
+    assert.equal(keyed(viewing, key).score, viewing.score, key)
+    const shifted = keyed(viewing, `Shift+${key.toUpperCase()}`)
+    assert.equal(shifted.score, viewing.score, key)
+  }
 })
 
 test('a mode begins at the measure in sight where the selected note is off the screen, and leaving one goes nowhere', (t) => {
@@ -1159,7 +1189,7 @@ test('the key hints are a mode’s first three, made from the same commands as t
   assert.deepEqual(hintsAt(at('view')), [
     'E edits',
     'R full screen',
-    'M selects the measure',
+    'N writes notes',
     '? every key',
   ])
   // In Normal the ways into the other modes come first.
@@ -1874,10 +1904,10 @@ test('a fingering system chosen while viewing moves no note and keeps undo whole
   ])
 })
 
-test('the measure key while viewing selects every note of the measure in its voice', () => {
+test('selecting a measure takes every note of it in the voice of the selected one', () => {
   const typed = type(toggleNotes(blank()), 'G', 'A', 'B', 'C', 'D')
   const viewing = select(setEditing(typed, false), eventOf(0, 2))
-  const editor = keyed(viewing, 'm')
+  const editor = selectMeasure(viewing)
   assert.deepEqual(editor.selection, {
     anchor: eventOf(0, 0),
     head: eventOf(0, 3),

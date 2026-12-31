@@ -33,7 +33,7 @@ Node comes from `.node-version` and pnpm from `packageManager` in `package.json`
 
 A new library opens with a score for each instrument: Beethoven's “Ode to Joy” for piano, the chorus of “Jingle Bells”, by James Lord Pierpont, for a soprano recorder, and a study in A minor for guitar, which was written for Gakufu. The two tunes, from 1824 and 1857, are in the public domain. A library that has none of them yet, as one begun before a sample was added, or has deleted one, finds it under “Sample scores” in “New score”, which adds it and opens it, and changes no score that is there. One deleted less than two days before comes back as it was deleted, with whatever was changed in it.
 
-A score opens in View mode: nothing you press or click changes it. `E`, or the Edit button, turns editing on, and `Z`, or the View button, goes back to View. Neither moves the page.
+A score opens in View mode, where nothing you press or click changes it, unless it has no notes yet: that one opens in Notes mode, ready to be written. `E`, or the Edit button, turns editing on, `N`, `#`, `W`, `Q`, and `M` turn it on and go to their mode at once, and `Z`, or the View button, goes back to View. None of them moves the page.
 
 Editing is done in modes, as in a modal text editor: Normal, where keys move, select, and change what is selected; Notes, where letters write notes; Fingers, where digits finger them; Lyrics and Chords, where words and chord symbols are typed; and Measures, where whole measures are selected. Each is entered with its key or its button, and `Esc` goes back a step and keeps what was written: from one note of a chord to the chord, or else out of selecting, or else from a mode to Normal, or else from Normal to View, where it stops. So pressing it a few times always ends in View. Only from a piece of a list as it opens for reading, with its bars there, does `Esc` go further, back to the list. A mode begins at the selected note, or, when that has been scrolled off the screen, at the first line that is whole on it. A mode changes only the keys it needs: every other key does what it does in Normal, but that no key changes or deletes a note in Fingers, Lyrics, or Chords, and one that does nothing in a mode says so. No click changes the mode.
 
@@ -184,6 +184,11 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | Key | What it does |
 | --- | --- |
 | `?` | Every key of this mode |
+| `N` or `I` | Notes mode |
+| `#` | Fingers mode |
+| `W` | Lyrics mode |
+| `Q` | Chords mode |
+| `M` | Measures mode |
 | `Esc` | Back a step |
 | `Z` | View mode |
 | `Y` | Piano |
@@ -223,11 +228,6 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | Key | What it does |
 | --- | --- |
 | `:` | Type a line |
-| `N` or `I` | Notes mode |
-| `#` | Fingers mode |
-| `W` | Lyrics mode |
-| `Q` | Chords mode |
-| `M` | Measures mode |
 | `S` | Slur |
 | `Shift+S` | Staccato |
 | `Shift+V` | Accent |
@@ -257,7 +257,6 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | --- | --- |
 | `E` | Edit the score |
 | `R` | Full screen |
-| `M` | Select this measure |
 | `Shift+PgDn` | Next score of the list |
 | `Shift+PgUp` | Previous score of the list |
 
