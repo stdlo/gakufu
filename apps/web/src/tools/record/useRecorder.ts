@@ -12,7 +12,7 @@ import {
   type Recording,
 } from './recording.ts'
 import { soundInFile } from './soundFile.ts'
-import { keepSound, type Played, type Take } from './takes.ts'
+import { keepWhole, type Played, type Take } from './takes.ts'
 
 const CUT = 'Only its first five minutes were taken.'
 // A light is on for this much of its beat, as a metronome's is.
@@ -119,7 +119,7 @@ export function useRecorder(
       const thinner = new Thinner(rate, (lot) => lots.push(lot))
       thinner.hear(samples)
       thinner.end()
-      await Promise.all(lots.map((lot, index) => keepSound(take, index, lot)))
+      await keepWhole(take, lots)
       setPhase('off')
       onTake(take, isCut ? CUT : undefined)
     } catch (error) {

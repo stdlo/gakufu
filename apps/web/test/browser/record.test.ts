@@ -576,6 +576,31 @@ test('a page that is closed while it records keeps what was played', async () =>
   assert.deepEqual(errors, [])
 })
 
+test('a sound file there is no room for is said to be refused, and nothing of it is listed', async () => {
+  const { page, errors } = await openApp(() => {
+    const { put } = IDBObjectStore.prototype
+    // There is room for two lots of sound.
+    let lots = 2
+    IDBObjectStore.prototype.put = function (...given) {
+      if (this.name === 'sounds') lots -= 1
+      if (lots < 0) throw new DOMException('No room', 'QuotaExceededError')
+      return put.apply(this, given)
+    }
+  })
+  await goToRecord(page)
+  await page.getByLabel('Import sound').setInputFiles(soundFile(TUNE, 6.5))
+  await page
+    .getByRole('alert')
+    .getByText('This device has no room for more.')
+    .waitFor()
+  await noSoundIsKept(page)
+  await page.reload()
+  await button(page, 'Import sound').waitFor()
+  assert.equal(await page.getByText('My tune').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+
 test('a take is saved as a MIDI file with every note where it was played', async () => {
   const { page, errors } = await openApp()
   await openTune(page)

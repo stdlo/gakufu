@@ -43,7 +43,7 @@ export type Take = {
   // while it records.
   isHeard: boolean
   // When it was deleted, for one that is in the trash.
-  deleted?: number | undefined
+  deleted?: number
   worked: Worked
 }
 
@@ -94,10 +94,18 @@ async function write(
 ): Promise<void> {
   const database = await open()
   const transaction = database.transaction([TAKES, SOUNDS], 'readwrite')
-  act(transaction.objectStore(TAKES), transaction.objectStore(SOUNDS))
-  // Without this it waits for the page once more, which may be closed by then.
-  transaction.commit()
-  await written(transaction)
+  const done = written(transaction)
+  try {
+    act(transaction.objectStore(TAKES), transaction.objectStore(SOUNDS))
+    // Without this it waits for the page once more, which may be closed by then.
+    transaction.commit()
+  } catch (error) {
+    // Half of it is not kept either.
+    transaction.abort()
+    await done.catch(() => undefined)
+    throw error
+  }
+  await done
 }
 
 // Every lot of a take's sound.
@@ -118,6 +126,20 @@ export function keepSound(
   return write((takes, sounds) => {
     takes.put(take)
     sounds.put(samples, [take.id, lot])
+  })
+}
+
+// Keeps a take with every lot of its sound, or nothing of it where there is no
+// room for all.
+export function keepWhole(
+  take: Take,
+  lots: Int16Array<ArrayBuffer>[],
+): Promise<void> {
+  return write((takes, sounds) => {
+    takes.put(take)
+    for (const [lot, samples] of lots.entries()) {
+      sounds.put(samples, [take.id, lot])
+    }
   })
 }
 
