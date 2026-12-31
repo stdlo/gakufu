@@ -62,7 +62,8 @@ type Contact = {
 
 // A mouse that is down on the music: where it went down, and what its drag
 // does, which is undecided while it is on a note's head and has gone nowhere
-// yet. A drag up or down from a head moves the note.
+// yet. A drag up or down from a head moves the note, by a step for each
+// `stepHeight` CSS pixels.
 type MouseDrag = {
   x: number
   y: number
@@ -109,7 +110,7 @@ export function useScorePointer(
 ) {
   const { view } = drawn
   const under = lookUnder(drawn)
-  const { hitAt, headUnder, stepHeightAt, isOnHead, isOnMusic, writtenAt } =
+  const { hitAt, headUnder, stepOnScreenAt, isOnHead, isOnMusic, writtenAt } =
     under
   const ghost = useRef<HTMLDivElement>(null)
   const passing = useRef<HTMLDivElement>(null)
@@ -251,7 +252,7 @@ export function useScorePointer(
       !holdsSelecting(editor) &&
       head &&
       isOnHead(event)
-        ? stepHeightAt(head)
+        ? stepOnScreenAt(head)
         : 0
     return {
       x: event.clientX,
@@ -286,7 +287,9 @@ export function useScorePointer(
   // name.
   function moveNote(event: React.PointerEvent, from: Contact, note: NoteDrag) {
     if (isDragOver(note)) return letNoteGo()
-    followFinger(note, from.y - event.clientY)
+    const head = getEditor().selection?.head
+    const stepHeight = head ? stepOnScreenAt(head) : 0
+    followFinger(note, from.y - event.clientY, stepHeight)
     if (passing.current) namePassing(passing.current, event)
   }
 

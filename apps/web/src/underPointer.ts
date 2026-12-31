@@ -125,6 +125,11 @@ export function lookUnder({ view, systems }: Drawn) {
     return top === undefined || next === undefined ? 0 : next - top
   }
 
+  // The same on the screen, where two fingers may have made the music larger.
+  function stepOnScreenAt(ref: EventRef): number {
+    return systems.current ? stepHeightAt(ref) * scaleOf(systems.current) : 0
+  }
+
   // Whether a mouse is on the head of a note, and not only nearest to it.
   function isOnHead(point: Point): boolean {
     const at = pointIn(point)
@@ -182,7 +187,7 @@ export function lookUnder({ view, systems }: Drawn) {
   return {
     hitAt,
     headUnder,
-    stepHeightAt,
+    stepOnScreenAt,
     isOnHead,
     isOnMusic,
     awayFrom,
