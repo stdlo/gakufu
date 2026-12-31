@@ -121,6 +121,8 @@ export function useSteadyPlace(
       keepPlace(keptAs, at === -1 ? undefined : at)
     }
     const note = () => {
+      // The observer may see the sheet taken away before its place is kept.
+      if (!sheet.isConnected) return
       place = lineRead(sheet)
     }
     const observer = new ResizeObserver(() => {
