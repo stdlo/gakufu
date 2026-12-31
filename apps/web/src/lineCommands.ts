@@ -48,6 +48,7 @@ export const LINE_COMMANDS: Command[] = [
     kind: 'score',
     button: 'score',
     in: 'any',
+    id: `lines-${breaks}`,
     oneOf: 'Line breaks',
     title: `Line breaks: ${name}`,
     words: 'measures bars to a line systems layout original page',

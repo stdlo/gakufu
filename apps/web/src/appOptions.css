@@ -1,0 +1,312 @@
+/* The app's own part of Options. */
+
+/* A setting that is not offered, as light or dark in a look with a ground
+   of its own, keeps its room. */
+#options fieldset[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+/* What only some looks offer has one place, under the looks: light or dark,
+   or how Riso is printed. */
+.by-look {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.by-look > * {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+
+/* Each setting's choices are pictures of what they give, side by side in
+   one row that never wraps. */
+.pictures {
+  display: flex;
+  gap: var(--space-8);
+}
+
+/* A choice is its picture with its name under it. Its radio button is not
+   shown: it covers the choice, so it sticks out of nothing, and takes the
+   press. */
+.pictures > label {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: var(--control);
+  cursor: pointer;
+}
+
+.pictures > label > input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pictures .name {
+  overflow-wrap: anywhere;
+  font-size: var(--text-small);
+  color: var(--soft);
+}
+
+.pictures input:checked + .name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* These fill their place once they are bold, and stay on their one line. */
+:is([data-setting='darkScore'], [data-setting='scoreSize']) .name {
+  white-space: nowrap;
+}
+
+/* The chosen picture has a ring of ink round it. The choice the keyboard is
+   on, name and picture together, has a ring of the colour round all of it,
+   so that both show on the one that is chosen. */
+.pictures .name + * {
+  outline: var(--line) solid var(--edge);
+  outline-offset: 1px;
+}
+
+.pictures input:checked + .name + * {
+  outline: 2px solid var(--ink);
+}
+
+.pictures > label:has(> input:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* A look, as the app in small: a bar with a pressed tool, the paper with
+   two staves on its desk, and the foot with the mode's block. A look's
+   own stylesheet draws the parts its way. */
+.miniature {
+  display: grid;
+  grid-template-rows: 9px 1fr 7px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--desk);
+  border-radius: var(--round-small);
+}
+
+.miniature .mini-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  background: var(--chrome);
+  border-bottom: var(--line) solid var(--edge);
+}
+
+.miniature .mini-bar i {
+  width: 9px;
+  height: 3px;
+  background: var(--soft);
+}
+
+.miniature .mini-bar .pressed {
+  height: 100%;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--accent);
+}
+
+.miniature .mini-desk {
+  display: grid;
+  padding: var(--space-4) var(--space-8) 0;
+}
+
+.miniature .mini-paper {
+  display: grid;
+  align-content: space-evenly;
+  padding: 0 var(--space-4);
+  background: var(--paper);
+  box-shadow: 0 1px 3px var(--shadow-near);
+}
+
+/* A staff: five lines, a pixel apart. */
+.miniature .mini-paper i {
+  height: 9px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--ink) 0 1px,
+    transparent 1px 2px
+  );
+}
+
+.miniature .mini-foot {
+  background: var(--chrome);
+  border-top: var(--line) solid var(--edge);
+}
+
+.miniature .mini-foot i {
+  display: block;
+  width: 16px;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Light, dark, or as the system is: the look's ground with a line of its
+   ink on it, and for the system half of each. */
+.ground {
+  display: flex;
+  width: 100%;
+  height: var(--control);
+  border-radius: var(--round-small);
+  overflow: hidden;
+}
+
+.ground > span {
+  flex: 1;
+  background: var(--paper);
+}
+
+/* Its name is written on it, in its own ink, where both halves show
+   under it. */
+[data-setting='theme'] .pictures > label {
+  display: grid;
+  place-items: center;
+  justify-content: stretch;
+}
+
+[data-setting='theme'] .pictures > label > :is(.name, .ground) {
+  grid-area: 1 / 1;
+}
+
+[data-setting='theme'] .ground {
+  justify-self: stretch;
+}
+
+[data-setting='theme'] .name {
+  z-index: 1;
+  padding: 0 var(--space-2);
+  overflow-wrap: normal;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--round-small);
+}
+
+/* A colour: a disc of it. */
+[data-setting='accent'] .pictures {
+  gap: 0;
+}
+
+[data-setting='accent'] .pictures > label {
+  justify-content: center;
+}
+
+/* Its name is for a screen reader and the tooltip. */
+[data-setting='accent'] .name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.swatch {
+  width: 26px;
+  height: 26px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.pictures .name + .swatch {
+  outline: none;
+}
+
+.pictures input:checked + .name + .swatch {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* A paper: a sheet of it with a measure on it. */
+.sheet-of {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: var(--space-8) 0;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--round-small);
+}
+
+/* What a dark theme does with the score: its sheet, dark or light, on the
+   dark desk. */
+.desk-of {
+  display: grid;
+  width: 100%;
+  padding: var(--space-6) var(--space-12);
+  background: var(--desk);
+  border-radius: var(--round-small);
+}
+
+.desk-of .sheet-of {
+  padding: var(--space-2) 0;
+}
+
+/* The size of the music: the same measure at each size, standing on one
+   line. */
+[data-setting='scoreSize'] .pictures {
+  align-items: end;
+}
+
+[data-setting='scoreSize'] .measure {
+  max-width: 100%;
+  outline: none;
+}
+
+[data-setting='scoreSize'] input:checked + .name + .measure {
+  outline: none;
+}
+
+[data-setting='scoreSize'] label:has(input:checked) {
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+
+.measure {
+  display: block;
+  height: auto;
+}
+
+/* Two settings side by side where there is room for both. */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.pair > * {
+  flex: 1 1 calc(8 * var(--options-line));
+}
+
+/* The button for syncing and how that stands are in a row, with the round label
+   at the end where there is one. */
+#options :is(.last-line, .sync-line) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-16);
+}
+
+#options .sync-line {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+/* The round label is in Options on a phone alone, whose library has no room
+   for it: there it says which build it is. */
+#options .sticker {
+  display: none;
+}

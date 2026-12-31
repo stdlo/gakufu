@@ -309,6 +309,12 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
   border-left: var(--line) solid var(--edge);
 }
 
+/* Answers that can't be given in the mode that is on, beside the one in
+   force. */
+.segmented > button[aria-disabled='true']:not([aria-pressed='true']) {
+  opacity: 0.5;
+}
+
 /* A choice's radio button is not shown. It covers the choice's name, so
    it sticks out of nothing, and lets a press through to it. */
 .segmented > label {

@@ -388,7 +388,7 @@ export function PagesScreen(props: {
         <ListBar title={piece.title} list={list} onOpen={openNeighbour} />
       )}
       <Help Entries={HelpEntries} />
-      {book && parts && (
+      {book && parts ? (
         <PagesScore
           piece={piece}
           book={book}
@@ -401,8 +401,9 @@ export function PagesScreen(props: {
           onTurn={turnPage}
           onRead={props.onImported}
         />
+      ) : (
+        <Options />
       )}
-      <Options standsUnder="this-score" />
     </div>
   )
 }

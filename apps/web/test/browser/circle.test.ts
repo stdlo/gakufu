@@ -396,8 +396,9 @@ for (const [screen, width, height, insets] of [
       return box.x + box.width / 2
     }
     assert.ok((await middle()) > width / 2)
-    await press(page, 'This score', 'Options')
-    await page.locator('#options summary').tap()
+    await press(page, 'Options')
+    await page.getByRole('tab', { name: 'Gakufu' }).tap()
+    await page.locator('#options .for-touch > summary').tap()
     await page.getByLabel('Its button on the left').tap()
     await press(page, 'Close')
     assert.ok((await middle()) < width / 2)
@@ -408,8 +409,9 @@ for (const [screen, width, height, insets] of [
 
 test('with the circle off in Options the row of tools is back, a finger that rests opens nothing, and one drawn up a note scrolls', async () => {
   const { page, errors, finger } = await openApp()
-  await press(page, 'This score', 'Options')
-  await page.locator('#options summary').tap()
+  await press(page, 'Options')
+  await page.getByRole('tab', { name: 'Gakufu' }).tap()
+  await page.locator('#options .for-touch > summary').tap()
   await page.getByLabel('Circle menu').tap()
   await press(page, 'Close')
   const before = await stored(page, ODE)
@@ -436,7 +438,7 @@ test('with the circle off in Options the row of tools is back, a finger that res
 
 test('Help says what is held for each thing, and has an entry on the circle', async () => {
   const { page, errors } = await openApp()
-  await press(page, 'This score', 'Help')
+  await press(page, 'Options', 'Help')
   const help = page.getByRole('dialog', { name: 'Help' })
   const search = help.getByRole('searchbox', { name: 'Search Help' })
   for (const [words, title, where] of [

@@ -192,7 +192,7 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   await page.route('**/later/sounds/**', (route) => route.abort())
   await openSample(page, 'Ode to Joy')
   await openSounds(page)
-  const menu = page.getByRole('dialog', { name: 'This score' })
+  const menu = page.getByRole('dialog', { name: 'Options' })
   await page.getByRole('button', { name: 'Hear Flute' }).click()
   await menu
     .getByRole('status')
@@ -336,7 +336,7 @@ test("a soundfont that is removed leaves its name on the part, which plays in th
   assert.equal(await listed.count(), 0)
   await page.getByRole('button', { name: 'Hear Pluck' }).click()
   await page
-    .getByRole('dialog', { name: 'This score' })
+    .getByRole('dialog', { name: 'Options' })
     .getByRole('status')
     .getByText('An imported sound isn’t here. The app’s own plays.')
     .waitFor()
@@ -370,7 +370,7 @@ test('a file that is no soundfont, a damaged one, and one there is no room for a
       Promise.resolve({ quota: 5_010_000, usage: 5_000_000 })
   })
   await openSample(page, 'Ode to Joy')
-  const said = page.getByRole('dialog', { name: 'This score' })
+  const said = page.getByRole('dialog', { name: 'Options' })
   const whole = await readFile(TONES)
   for (const [name, buffer, words] of [
     [
@@ -400,7 +400,7 @@ test('a file that is no soundfont, a damaged one, and one there is no room for a
   assert.deepEqual(errors, [])
 })
 
-test('“Import a sound” in the command list opens “This score” and asks for the file', async () => {
+test('“Import a sound” in the command list opens Options and asks for the file', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   // The browser hands choosers to the test only from a moment after it is
@@ -746,8 +746,8 @@ test('“This score” has the speed the score plays at and the tempo it opens a
   await page.setViewportSize({ width: 1440, height: 900 })
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  await openFrom(page, 'This score')
-  const panel = page.getByRole('dialog', { name: 'This score' })
+  await openFrom(page, 'Options')
+  const panel = page.getByRole('tabpanel', { name: 'This score' })
   const speed = panel.getByRole('slider', { name: 'Speed' })
   assert.equal(await speed.inputValue(), '1')
   await speed.fill('0.6')
@@ -756,7 +756,7 @@ test('“This score” has the speed the score plays at and the tempo it opens a
   // The tempo is the first measure's, whatever is selected.
   await page.keyboard.press('Escape')
   await page.keyboard.press('$')
-  await openFrom(page, 'This score')
+  await openFrom(page, 'Options')
   assert.equal(await speed.inputValue(), '0.6')
   await panel.getByRole('textbox', { name: 'Tempo' }).fill('72')
   await page.keyboard.press('Enter')

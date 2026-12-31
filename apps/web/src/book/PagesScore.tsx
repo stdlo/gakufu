@@ -1,9 +1,9 @@
 import { textThatFits, type ImportReport } from '@gakufu/core'
 import { sizeOf, type Book, type PagesPiece, type Part } from '@gakufu/pages'
 import { useState } from 'react'
-import { Icon } from '../icons.tsx'
+import { Options } from '../Options.tsx'
 import { usePlace } from '../place.ts'
-import { Opener, Popover } from '../Popover.tsx'
+import { TypedField } from '../TypedField.tsx'
 import { bookAddress } from './address.ts'
 import { loadBook } from './books.ts'
 import { changePiece, duplicatePiece, piecesOf } from './changeBooks.ts'
@@ -16,9 +16,9 @@ import { usePdfExport } from './usePdfExport.tsx'
 const NOT_DONE = 'It couldn’t be stored. Reload the page.'
 const IS_CUT = 'A piece is cut on it. Join the pieces, then turn it.'
 
-// Everything about an open score that is pages: what it is called, its pages,
-// what is done with it, and which of its pages are shown as they were before
-// they were cleaned.
+// What an open score that is pages gives Options: what is done with it, what it
+// is called, its pages, and which of them are shown as they were before they
+// were cleaned.
 export function PagesScore(props: {
   piece: PagesPiece
   book: Book
@@ -67,14 +67,8 @@ export function PagesScore(props: {
     if (stored) onPiece(stored.piece)
   }
 
-  function name(field: 'title' | 'composer', input: HTMLInputElement) {
-    const typed = textThatFits(field, input.value.trim())
-    if (field === 'title' && !typed) input.value = piece.title
-    else if (typed !== piece[field]) {
-      void run(async () => {
-        await change({ [field]: typed })
-      })
-    }
+  function name(field: 'title' | 'composer', typed: string) {
+    void run(() => change({ [field]: textThatFits(field, typed) }))
   }
 
   // Why a page can't be turned, if it can't: a piece would be of another part
@@ -110,45 +104,54 @@ export function PagesScore(props: {
     }
   }
 
-  const fields = [
-    { field: 'title', label: 'Title' },
-    { field: 'composer', label: 'Composer' },
-  ] as const
-  return (
-    <Popover
-      id="this-score"
-      title="This score"
-      about="pages"
-      refusal={
-        problem && (
-          <div className="refusal">
-            <p className="problem" role="alert">
-              {problem}
-            </p>
-          </div>
-        )
-      }
-      onClose={() => setProblem(undefined)}
-    >
+  const settings = (
+    <>
       <p className="detail">
         {pagesInWords(pages.length)}
         {!piece.parts && ` · ${sizeInWords(sizeOf(book))}`}
         {address && ` · ${ON_THIS_DEVICE}`}
       </p>
-      {fields.map(({ field, label }) => (
-        <label key={field} className="field">
-          <span>{label}</span>
-          <input
-            key={piece[field]}
-            defaultValue={piece[field]}
-            autoComplete="off"
-            onBlur={(event) => name(field, event.currentTarget)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.currentTarget.blur()
+      <div className="done-with">
+        <div className="actions">
+          <button className="tool" onClick={() => void run(pdf.start)}>
+            Export PDF
+          </button>
+          <button
+            className="tool"
+            onClick={() =>
+              void run(async () => {
+                const id = await duplicatePiece(piece.id)
+                location.hash = `#/score/${encodeURIComponent(id)}`
+              })
+            }
+          >
+            Duplicate
+          </button>
+          <button
+            className="tool"
+            onClick={() => {
+              location.hash = bookAddress(book.id)
             }}
-          />
-        </label>
-      ))}
+          >
+            Cut into pieces
+          </button>
+        </div>
+        {pdf.said && <p role="status">{pdf.said}</p>}
+      </div>
+      <div className="fields">
+        <TypedField
+          label="Title"
+          value={piece.title}
+          isNeeded
+          onTyped={(typed) => name('title', typed)}
+        />
+        <TypedField
+          label="Composer"
+          value={piece.composer}
+          isNeeded={false}
+          onTyped={(typed) => name('composer', typed)}
+        />
+      </div>
       {pages.length > 1 && (
         <label className="field">
           <span>Page, of {pages.length}</span>
@@ -166,31 +169,6 @@ export function PagesScore(props: {
           />
         </label>
       )}
-      <div className="actions">
-        <button className="tool" onClick={() => void run(pdf.start)}>
-          Export PDF
-        </button>
-        <button
-          className="tool"
-          onClick={() =>
-            void run(async () => {
-              const id = await duplicatePiece(piece.id)
-              location.hash = `#/score/${encodeURIComponent(id)}`
-            })
-          }
-        >
-          Duplicate
-        </button>
-        <button
-          className="tool"
-          onClick={() => {
-            location.hash = bookAddress(book.id)
-          }}
-        >
-          Cut into pieces
-        </button>
-      </div>
-      {pdf.said && <p role="status">{pdf.said}</p>}
       {props.isWrittenOn && (
         <label className="check">
           <input
@@ -257,17 +235,21 @@ export function PagesScore(props: {
           {isTurning && <p role="status">Cleaning it again…</p>}
         </fieldset>
       )}
-      <fieldset className="of-the-app">
-        <legend>For every score</legend>
-        <Opener popover="options" className="aside">
-          <Icon name="sliders" />
-          Options
-        </Opener>{' '}
-        <Opener popover="help" className="aside">
-          <Icon name="help" />
-          Help
-        </Opener>
-      </fieldset>
-    </Popover>
+    </>
+  )
+  return (
+    <Options
+      own={{ name: piece.parts ? 'This score' : 'This book', holds: settings }}
+      refusal={
+        problem && (
+          <div className="refusal">
+            <p className="problem" role="alert">
+              {problem}
+            </p>
+          </div>
+        )
+      }
+      onClose={() => setProblem(undefined)}
+    />
   )
 }

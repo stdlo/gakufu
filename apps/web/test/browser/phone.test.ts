@@ -551,12 +551,10 @@ test('the command list outlives the keyboard being put away, and closes at a tap
   assert.deepEqual(errors, [])
 })
 
-test('“This score”, Options, and Transpose have a button that closes them', async () => {
+test('Options and Transpose have a button that closes them', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  for (const name of ['This score', 'Options', 'Transpose']) {
-    // The app's options open from the foot of the score's menu.
-    if (name === 'Options') await press(page, 'This score')
+  for (const name of ['Options', 'Transpose']) {
     if (name === 'Transpose') await change(page, name)
     else await press(page, name)
     await page.getByRole('heading', { name, exact: true }).waitFor()
@@ -644,9 +642,9 @@ for (const width of PHONES) {
     await assertUsable(page, 'Play in')
     await page.getByLabel('From').selectOption('microphone')
     await assertUsable(page, 'Play in from the microphone')
-    await press(page, 'Close', 'Done', 'This score')
+    await press(page, 'Close', 'Done', 'Options')
     await assertUsable(page, 'This score')
-    await press(page, 'Options')
+    await page.getByRole('tab', { name: 'Gakufu' }).tap()
     await assertUsable(page, 'Options')
     await page.getByRole('button', { name: 'Pressing dev' }).tap()
     await page.locator('#changelog li').first().waitFor()

@@ -461,15 +461,6 @@
   }
 }
 
-/* The popovers of a song. */
-.columns-on-paper {
-  margin-top: var(--space-12);
-}
-
-.columns-on-paper > .segmented {
-  justify-self: start;
-}
-
 .chord-held {
   display: grid;
   gap: var(--space-12);

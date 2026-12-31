@@ -29,12 +29,7 @@ import {
 import type { Browser, CDPSession, Locator, Page } from 'playwright'
 import { build } from 'vite'
 import { builtApp, builtPackages } from './builtApp.ts'
-import {
-  openInMore,
-  openOptions,
-  openSounds,
-  unfoldOptions,
-} from './editorPage.ts'
+import { openInMore, openOptions, openSounds } from './editorPage.ts'
 import { laidOut } from './laidOut.ts'
 import { printedPdf } from './madeBook.ts'
 import { savedScore } from './savedScore.ts'
@@ -745,7 +740,7 @@ test(
     const flute = page.getByRole('button', { name: 'Flute, Loads 1.8 MB' })
     await flute.click()
     const refusal = page
-      .getByRole('dialog', { name: 'This score' })
+      .getByRole('dialog', { name: 'Options' })
       .getByText('didn’t load. Check the network, then try again.')
     await refusal.waitFor()
     await page.context().setOffline(false)
@@ -838,7 +833,7 @@ test('a sound one of whose recordings never came is fetched afresh after a reloa
   await page.locator('.systems svg').first().waitFor()
   await openSounds(page)
   await page.getByRole('button', { name: 'Hear Baroque recorder' }).click()
-  const panel = page.getByRole('dialog', { name: 'This score' })
+  const panel = page.getByRole('dialog', { name: 'Options' })
   await panel.getByText('“Baroque recorder” is loading.').waitFor()
   await panel
     .getByText('“Baroque recorder” is loading.')
@@ -908,7 +903,7 @@ async function openSlowRecorder(t: TestContext): Promise<{
   await page.locator('.systems svg').first().waitFor()
   await countBytes(page)
   await openSounds(page)
-  const panel = page.getByRole('dialog', { name: 'This score' })
+  const panel = page.getByRole('dialog', { name: 'Options' })
   const hear = page.getByRole('button', { name: 'Hear Baroque recorder' })
   return { page, panel, hear }
 }
@@ -1050,7 +1045,6 @@ test('the licences, opened from Options, name every package in the app with the 
   const page = await openControlled()
   asked.length = 0
   await page.getByRole('button', { name: 'Options' }).click()
-  await unfoldOptions(page)
   const [opened] = await Promise.all([
     page.waitForEvent('popup'),
     page.getByRole('link', { name: 'Licences' }).click(),
@@ -1157,7 +1151,6 @@ test('what changed is the changelog, fetched when it is first opened, and opens 
   const page = await openControlled()
   await page.getByRole('button', { name: 'Options' }).click()
   assert.deepEqual(askedLater(), [])
-  await unfoldOptions(page)
   await page.getByRole('button', { name: 'build dev' }).click()
   const changes = page.getByRole('dialog', { name: 'What changed' })
   await changes.getByRole('listitem').first().waitFor()
@@ -1181,7 +1174,6 @@ test('what changed is the changelog, fetched when it is first opened, and opens 
   await page.context().setOffline(true)
   await page.reload()
   await page.getByRole('button', { name: 'Options' }).click()
-  await unfoldOptions(page)
   await page.getByRole('button', { name: 'build dev' }).click()
   await changes.getByRole('listitem').first().waitFor()
   await page.context().close()
@@ -1197,7 +1189,6 @@ test(
     const page = await openControlled()
     await page.context().setOffline(true)
     await page.getByRole('button', { name: 'Options' }).click()
-    await unfoldOptions(page)
     await page.getByRole('button', { name: 'build dev' }).click()
     const changes = page.getByRole('dialog', { name: 'What changed' })
     await changes
@@ -1207,7 +1198,6 @@ test(
     await page.keyboard.press('Escape')
     await page.context().setOffline(false)
     await page.getByRole('button', { name: 'Options' }).click()
-    await unfoldOptions(page)
     await page.getByRole('button', { name: 'build dev' }).click()
     await changes.getByRole('listitem').first().waitFor()
     await page.context().close()

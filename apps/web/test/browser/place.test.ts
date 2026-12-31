@@ -1493,7 +1493,7 @@ test('an open score that another device’s change waits for is duplicated as it
   })
   await desk.mouse.up()
 
-  await desk.getByRole('button', { name: 'This score' }).click()
+  await desk.getByRole('button', { name: 'Options' }).click()
   await desk.getByRole('button', { name: 'Duplicate' }).click()
   await desk.locator('.score-name h1').getByText('Copy of Aria').waitFor()
   await desk.clock.resume()

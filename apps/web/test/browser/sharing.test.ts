@@ -396,21 +396,20 @@ test('“This score” offers for a score from a link only what works without ke
   const { page, errors } = await openLink(link)
   await page.context().grantPermissions(clipboardPermissions)
   await page.locator('.systems svg').first().waitFor()
-  await openFrom(page, 'This score')
-  const menu = page.getByRole('dialog', { name: 'This score' })
+  await openFrom(page, 'Options')
+  const menu = page.getByRole('tabpanel', { name: 'This score' })
   assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
-    'Issues None',
     'Share a link',
     'Save a copy',
+    'Issues None',
     'MusicXML',
     'MIDI',
     'PDF',
-    'Options',
   ])
   assert.equal(await menu.getByRole('textbox').count(), 0)
   await menu.getByText('Layout', { exact: true }).click()
   assert.deepEqual(
-    await menu.locator('.asked .field > span').allTextContents(),
+    await menu.locator('.folds .field > span').allTextContents(),
     ['Line breaks'],
   )
   assert.equal(await menu.getByRole('textbox').count(), 0)

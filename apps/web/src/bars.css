@@ -22,6 +22,11 @@
   flex: none;
 }
 
+/* Options is the last of every bar, at its end. */
+.bar.top > .options-opener {
+  margin-left: auto;
+}
+
 /* On a narrow screen a bar scrolls sideways; its buttons keep their
    size. */
 .bar > * {

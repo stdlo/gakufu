@@ -44,7 +44,7 @@ import {
   startFromMicrophone,
   switchPiano,
   takeIsOver,
-  unfoldOptions,
+  unfoldKeys,
   versesBox,
 } from './editorPage.ts'
 
@@ -599,7 +599,7 @@ test('the switch in Options has J and K go through a chord’s notes before the 
   for (const key of ['j', 'k', 'j']) await page.keyboard.press(key)
   assert.deepEqual(await shown(), ['Normal'])
   await openOptions(page)
-  await unfoldOptions(page)
+  await unfoldKeys(page)
   const through = page.getByRole('checkbox', {
     name: /^J K through a chord/,
   })
@@ -622,7 +622,7 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   await page.keyboard.press('ArrowDown')
   assert.equal((await melodyIn(page, 0))[0], 'D4')
   await openOptions(page)
-  await unfoldOptions(page)
+  await unfoldKeys(page)
   await page
     .getByRole('checkbox', {
       name: /^Arrows as H J K L/,
@@ -780,40 +780,34 @@ test('a menu opened from the foot of the page stands whole over its button', asy
 test('“This score” is there while viewing, and what changes the score there waits for Edit', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  const menu = page.getByRole('dialog', { name: 'This score' })
-  await openFrom(page, 'This score')
-  await menu.getByText('Export', { exact: true }).click()
+  const menu = page.getByRole('tabpanel', { name: 'This score' })
+  await openFrom(page, 'Options')
   const download = page.waitForEvent('download')
   await menu.getByRole('button', { name: 'Export MusicXML' }).click()
   assert.equal((await download).suggestedFilename(), 'Ode to Joy.musicxml')
 
-  // The menu is still open after an export, for what is done next.
-  assert.equal(
-    await menu.getByRole('textbox', { name: 'Title' }).inputValue(),
-    'Ode to Joy',
-  )
-  await menu.getByRole('textbox', { name: 'Title' }).fill('Ode')
-  await menu.getByRole('textbox', { name: 'Title' }).press('Enter')
-  // The menu stays, with why nothing changed and the button that goes on.
-  await menu.getByRole('status').getByText('Viewing. E to edit.').waitFor()
-  await menu.locator('.offer').getByRole('button').click()
-  // What was typed waits there, and is taken once editing is on.
-  assert.equal(
-    await menu.getByRole('textbox', { name: 'Title' }).inputValue(),
-    'Ode',
-  )
-  await menu.getByRole('textbox', { name: 'Title' }).press('Enter')
-  await menu.waitFor({ state: 'hidden' })
+  // The panel is still open after an export, for what is done next.
+  const title = menu.getByRole('textbox', { name: 'Title' })
+  assert.equal(await title.inputValue(), 'Ode to Joy')
+  // Nothing is typed there to be lost: a press says why, with the button that
+  // goes on.
+  assert.equal(await title.isEditable(), false)
+  await title.click()
+  const options = page.getByRole('dialog', { name: 'Options' })
+  await options.getByRole('status').getByText('Viewing. E to edit.').waitFor()
+  await options.locator('.offer').getByRole('button').click()
+  await title.fill('Ode')
+  await title.press('Enter')
   await page
     .getByRole('heading', { name: 'Ode', exact: true })
     .first()
     .waitFor()
-  // The composer goes by a button of its own, and not by an empty field.
-  await openFrom(page, 'This score')
+  // A score always has a title, and need not say who composed it. What is
+  // typed is taken as its field is left.
+  await title.fill('')
   await menu.getByRole('textbox', { name: 'Composer' }).fill('')
-  await menu.getByRole('textbox', { name: 'Composer' }).press('Enter')
-  assert.ok((await savedScore(page, 'Ode')).composer)
-  await menu.getByRole('button', { name: 'Remove the composer’s name' }).click()
+  assert.equal(await title.inputValue(), 'Ode')
+  await page.keyboard.press('Escape')
   assert.equal((await savedScore(page, 'Ode')).composer, undefined)
   assert.deepEqual(errors, [])
 })
@@ -822,8 +816,8 @@ test('text of several lines is typed in This score and stands over the music, on
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  const menu = page.getByRole('dialog', { name: 'This score' })
-  await openFrom(page, 'This score')
+  const menu = page.getByRole('tabpanel', { name: 'This score' })
+  await openFrom(page, 'Options')
   await menu.getByText('Layout', { exact: true }).click()
   const field = menu.getByRole('textbox', { name: 'Text above the music' })
   await field.fill('In the keys of B♭ and B.')
@@ -832,6 +826,7 @@ test('text of several lines is typed in This score and stands over the music, on
   await field.press('Enter')
   await field.pressSequentially('Slowly at first.')
   await menu.getByRole('button', { name: 'Set Text above the music' }).click()
+  await page.keyboard.press('Escape')
   await page.keyboard.press(':')
   await page.keyboard.type('below Then faster.')
   await page.keyboard.press('Enter')
@@ -892,8 +887,8 @@ test('Help opens from the library and from a score, starts with the first things
   await search.fill('copy')
   assert.deepEqual(await told(), [
     ['Copy', 'Ctrl+C', 'bar that a click on the music opens'],
-    ['Save a copy', 'Ctrl+S', '“This score” on the top bar'],
-    ['Duplicate', '“This score” on the top bar'],
+    ['Save a copy', 'Ctrl+S', '“This score” in Options'],
+    ['Duplicate', '“This score” in Options'],
   ])
   // Any name a newcomer has for a thing finds it, whole words first.
   await search.fill('bar')
@@ -987,7 +982,7 @@ test('every command the table gives a button has it on the screen: on the top an
   const menuOf: Partial<Record<Place, string>> = {
     more: 'More',
     measure: 'Measure',
-    score: 'This score',
+    score: 'Options',
     marks: 'Marks',
     octaves: 'Octave lines',
     rests: 'Rests',
@@ -1004,7 +999,7 @@ test('every command the table gives a button has it on the screen: on the top an
     ['measures', ['Escape', 'm']],
   ]
   const ONLY_SOME =
-    /^(Piano staves|Recorder|Original pages|Remove original pages)/
+    /^(Piano staves|Recorder|Line breaks: as printed|Original pages|Remove original pages)/
   const missing: string[] = []
   for (const instrument of ['piano', 'guitar', 'recorder'] as const) {
     const ofInstrument = `${instrument[0]?.toUpperCase()}${instrument.slice(1)}`
@@ -1014,9 +1009,9 @@ test('every command the table gives a button has it on the screen: on the top an
       await newRecorderScore(page, 'Whistled')
       await page.keyboard.press('z')
     }
-    // While viewing, the screen keeps to the top bar and “This score”.
+    // While viewing, the screen keeps to the top bar and Options.
     const viewing = await onTheBars(page)
-    assert.deepEqual(viewing.openers, ['This score', 'Help'])
+    assert.deepEqual(viewing.openers, ['Help', 'Options'])
     const held = new Map<string, string[]>()
     const underTheScore = new Set<string>()
     for (const [mode, keys] of editing) {
@@ -1058,7 +1053,11 @@ test('every command the table gives a button has it on the screen: on the top an
         const words = name ?? (oneOf ? title.slice(oneOf.length + 2) : title)
         const isHeld = held
           .get(menu)
-          ?.some((hint) => hint.startsWith(title) || hint === words)
+          ?.some(
+            (hint) =>
+              hint.startsWith(title) ||
+              hint.toLowerCase() === words.toLowerCase(),
+          )
         if (!openers.includes(menu) || !isHeld) {
           missing.push(`${title}, in ${mode} on a ${instrument}`)
         }
@@ -2137,7 +2136,6 @@ test('a dark theme, and a score left on its light paper under it, change how the
     Array(count).fill('invert(1) hue-rotate(180deg)'),
   )
   assert.deepEqual(await drawings(page), opened)
-  await unfoldOptions(page)
   const choice = page.getByRole('group', { name: 'Score when dark' })
   await choice.getByLabel('On its paper').check()
   assert.deepEqual(await filters(), Array(count).fill('none'))

@@ -186,8 +186,10 @@ function keepTabInside(event: React.KeyboardEvent<HTMLElement>): void {
     ),
   ].filter(
     (control) =>
-      control.checkVisibility() &&
-      !control.matches(':disabled, [type=radio]:not(:checked)'),
+      control.checkVisibility({ visibilityProperty: true }) &&
+      !control.matches(
+        ':disabled, [type=radio]:not(:checked), [tabindex="-1"]',
+      ),
   )
   const [from, to] = event.shiftKey
     ? [controls[0], controls.at(-1)]

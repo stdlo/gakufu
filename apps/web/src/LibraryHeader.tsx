@@ -145,13 +145,13 @@ export function LibraryHeader(props: {
       >
         <Icon name="search" />
       </button>
-      <Opener popover="options" title="Options">
-        <Icon name="sliders" />
-        <span>Options</span>
-      </Opener>
       <Opener popover="help" title="Help">
         <Icon name="help" />
         <span>Help</span>
+      </Opener>
+      <Opener popover="options" title="Options">
+        <Icon name="sliders" />
+        <span>Options</span>
       </Opener>
     </header>
   )

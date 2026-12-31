@@ -196,7 +196,10 @@
     font-size: min(1.7rem, 6.4vw);
   }
 
+  /* No wider where the browser sets letters larger, so that the last of them
+     stays on the screen. */
   .library > header > button {
+    min-width: 44px;
     padding: 0 var(--space-4);
   }
 

@@ -39,7 +39,6 @@ export function songCommands(on: {
   duplicate: () => void
   openNeighbour: (direction: 1 | -1) => void
   openLine: () => void
-  showSong: () => void
   showOptions: () => void
   openHelp: () => void
 }): SongCommand[] {
@@ -152,12 +151,11 @@ export function songCommands(on: {
       run: on.openLine,
     },
     {
-      title: 'This song',
-      words: 'title artist strum',
+      title: 'Options',
+      words: 'title artist strum look dark',
       keys: [],
-      run: on.showSong,
+      run: on.showOptions,
     },
-    { title: 'Options', words: 'look dark', keys: [], run: on.showOptions },
     { title: 'Help', keys: ['?', 'F1'], run: on.openHelp },
   ]
 }

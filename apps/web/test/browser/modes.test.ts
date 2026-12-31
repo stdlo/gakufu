@@ -65,7 +65,7 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   const firstSystem = () =>
     document.querySelector('.systems svg')?.innerHTML.length ?? 0
   const withTab = await page.evaluate(firstSystem)
-  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Options' }).click()
   await page.getByLabel('Guitar tablature').uncheck()
   // The first system is drawn again without its tablature staff.
   await page.waitForFunction(
@@ -766,7 +766,7 @@ test('each row under the staff is switched on from “This score” and kept aft
   ] as const
   const drawn = (kind: string) =>
     page.locator(`.systems svg >> nth=0 >> ${kind}`).first()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Options' }).click()
   for (const [label, kind] of rows) {
     assert.equal(await page.locator(kind).count(), 0)
     await page.getByLabel(label).check()
@@ -774,7 +774,7 @@ test('each row under the staff is switched on from “This score” and kept aft
   }
   await savedScore(page, 'Ode to Joy')
   await page.reload()
-  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Options' }).click()
   for (const [label, kind] of rows) {
     await drawn(kind).waitFor({ state: 'attached' })
     assert.equal(await page.getByLabel(label).isChecked(), true)
@@ -1828,7 +1828,7 @@ function topWords(page: Page): Promise<string[]> {
 // The words the top bar can do without, the least needed first.
 const LEAST_NEEDED = [
   ...['issues', 'Help', 'Commands', 'Fingering'],
-  ...['This score', 'Read', 'View', 'Edit'],
+  ...['Options', 'Read', 'View', 'Edit'],
 ]
 
 test('the top bar is whole at every width with issues or none, and drops only the words there is no room for, the least needed first', async () => {
@@ -1875,7 +1875,7 @@ test('the top bar is whole at every width with issues or none, and drops only th
         assert.equal(fits, false, where)
       }
       // Every control has its name, seen or not.
-      for (const name of ['Fingering', 'This score', 'Commands', 'Help']) {
+      for (const name of ['Fingering', 'Commands', 'Help', 'Options']) {
         await bar.getByRole('button', { name, exact: true }).waitFor()
       }
     }

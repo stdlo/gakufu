@@ -121,7 +121,7 @@ test('a duplicate keeps an imported sound by its name, and a guitar’s slides a
     mimeType: 'application/json',
     buffer: Buffer.from(scoreToFile(score)),
   })
-  await openFrom(page, 'This score')
+  await openFrom(page, 'Options')
   await page.getByRole('button', { name: 'Duplicate' }).click()
   await titled(page, 'Copy of Study in A minor')
   const copy = await savedScore(page, 'Copy of Study in A minor')
@@ -136,7 +136,7 @@ test('a copy made from the open score opens, with the pages the score was read f
     .setInputFiles([minuetPages, minuetScore])
   await assertPageShown(page)
   const title = await page.locator('.score-name h1').innerText()
-  await openFrom(page, 'This score')
+  await openFrom(page, 'Options')
   await page.getByRole('button', { name: 'Duplicate' }).click()
   await titled(page, `Copy of ${title}`)
   await assertPageShown(page)
@@ -265,7 +265,7 @@ test('by touch, on a phone, the left hand of an open piano score becomes a recor
   const { page, errors } = await openPhone()
   await page.getByRole('link', { name: /Ode to Joy/ }).tap()
   await page.locator('.systems svg').first().waitFor()
-  await press(page, 'This score', 'Part as a new score')
+  await press(page, 'Options', 'Part as a new score')
   await form(page).getByLabel('Take').selectOption('Left hand')
   await form(page).getByLabel('Of a chord').selectOption('Lowest note')
   await form(page).getByText('Left out: right hand, chord notes.').waitFor()

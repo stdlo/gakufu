@@ -335,7 +335,7 @@ test('what only notes can do is not there on a score that is pages, and its name
   await keepPages(page, printedPdf(2))
   const menu = await openMenu(page)
   const names = await page
-    .locator('.editor > .bar button, #this-score button')
+    .locator('.editor > .bar button, #options button')
     .evaluateAll((all) =>
       all.map((one) => one.getAttribute('title') ?? one.textContent.trim()),
     )
@@ -344,13 +344,15 @@ test('what only notes can do is not there on a score that is pages, and its name
     'Cut into pieces',
     'Duplicate',
     'Export PDF',
-    'Help',
+    'Gakufu',
     'Help (F1)',
-    'Options',
     'Options',
     'Read',
     'Read (R)',
-    'This score',
+    'This book',
+    'Turn on syncing',
+    'What changed',
+    'What changed',
     'Write (W)',
   ])
   await menu.getByLabel('Title').fill('Sonatina')

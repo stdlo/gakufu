@@ -318,7 +318,9 @@ export async function assertUsable(page: Page, shown: string): Promise<void> {
 // What can be slid in what is open over the page: sideways never, and up
 // and down only when it is taller than the screen leaves it.
 export function slides(page: Page, id: string) {
-  return page.locator(`#${id} .popover-body`).evaluate((body) => ({
+  // The part of Options that is in sight scrolls, and all of any other.
+  const body = `#${id} :is(.part:not([data-off]), .popover-body:not(:has(.part)))`
+  return page.locator(body).evaluate((body) => ({
     sideways: body.scrollWidth > body.clientWidth,
     upAndDown: body.scrollHeight > body.clientHeight,
   }))

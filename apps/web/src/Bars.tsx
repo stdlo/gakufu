@@ -15,18 +15,20 @@ import type { Command } from './command.ts'
 import { HelpOpener } from './Help.tsx'
 import { IssueCount } from './Issues.tsx'
 import { keepFocus } from './keepFocus.ts'
+import { OptionsOpener } from './Options.tsx'
 import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
 // What the top bar has words on, the least needed first: the count is told by
-// its number, and Help and the command list by signs that every app has. What is done to the score keeps its words longest.
+// its number, and Help and the command list by signs that every app has.
+// Options, which has what is done to the score, keeps its word longer.
 const WORDED = [
   '.issue-count',
   '.help-opener',
   '.commands',
   '.fingering',
-  '.this-score',
+  '.options-opener',
   '.read',
   '.segmented',
 ]
@@ -34,22 +36,6 @@ const WORDED = [
 function leastNeededWords(bar: HTMLElement): Element[] {
   return WORDED.map((selector) => bar.querySelector(selector)).filter(
     (element) => element !== null,
-  )
-}
-
-// The way to the score's menu, with its name on it where there is room.
-export function ThisScoreOpener(props: { isNamed: boolean }) {
-  return (
-    <Opener
-      popover="this-score"
-      className="tool this-score"
-      label={props.isNamed ? undefined : 'This score'}
-      title="This score"
-      onPointerDown={keepFocus}
-    >
-      <Icon name="sheet" />
-      {props.isNamed && <span>This score</span>}
-    </Opener>
   )
 }
 
@@ -124,7 +110,6 @@ export function TopBar(props: {
           pressed={props.sidePanel}
         />
       </div>
-      <ThisScoreOpener isNamed />
       <div className="commands">
         <Tool
           id="palette"
@@ -136,6 +121,7 @@ export function TopBar(props: {
       </div>
       <HelpOpener />
       <IssueCount run={run} count={left} pressed={props.issues} />
+      <OptionsOpener isNamed title={hint(commandById('options'))} />
     </header>
   )
 }

@@ -1,6 +1,13 @@
 // What is set for the score, and what the app does with the whole of it.
 
-import { DYNAMICS, eventAt, partAt, setDynamic, setPickup } from '@gakufu/core'
+import {
+  DYNAMICS,
+  eventAt,
+  partAt,
+  setDynamic,
+  setPickup,
+  type Part,
+} from '@gakufu/core'
 import { addMeasure, removeMeasures, transpose } from './changes.ts'
 import {
   changeRecorderSize,
@@ -68,6 +75,11 @@ function toggleRow(row: 'showTab' | 'showFingerings' | 'showNoteNames') {
       ),
     }))
   }
+}
+
+// The part the selection is in.
+function partHere(editor: Editor): Part {
+  return partAt(editor.score, partAtSelection(editor))
 }
 
 export const SCORE_COMMANDS: Command[] = [
@@ -141,7 +153,7 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'app',
     button: 'top',
     id: 'palette',
-    touch: 'score',
+    touch: 'options',
     in: 'any',
     title: 'Command list',
     words: 'every command and its key',
@@ -150,8 +162,9 @@ export const SCORE_COMMANDS: Command[] = [
   },
   {
     kind: 'app',
-    button: 'score',
+    button: 'top',
     id: 'options',
+    touch: 'bar',
     in: 'any',
     title: 'Options',
     words:
@@ -163,7 +176,7 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'app',
     button: 'top',
     id: 'help',
-    touch: 'score',
+    touch: 'options',
     in: 'any',
     title: 'Help',
     words: 'where everything is key',
@@ -263,6 +276,7 @@ export const SCORE_COMMANDS: Command[] = [
     name: instrument,
     title: `Instrument: ${instrument}`,
     words: 'this part is for',
+    isInForce: (editor) => partHere(editor).instrument === instrument,
     act: (shell) => shell.changeInstrument(instrument),
   })),
   {
@@ -304,7 +318,7 @@ export const SCORE_COMMANDS: Command[] = [
     words: 'single grand staff hand add remove take away other',
     typed: `staves ${count}`,
     isInForce: (editor) => {
-      const part = partAt(editor.score, partAtSelection(editor))
+      const part = partHere(editor)
       return part.instrument === 'piano' && part.staves.length === count
     },
     edit: (editor) => changeStaffCount(editor, count),
@@ -325,6 +339,7 @@ export const SCORE_COMMANDS: Command[] = [
     name: size,
     title: `Recorder: ${size}`,
     words: 'this part is for',
+    isInForce: (editor) => partHere(editor).recorder?.size === size,
     edit: (editor) => changeRecorderSize(editor, size),
   })),
   ...(['baroque', 'german'] as const).map((system): Command => ({
@@ -333,6 +348,7 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'score',
     oneOf: 'Recorder fingering',
     title: `Recorder fingering: ${system === 'baroque' ? 'baroque (English)' : 'German'}`,
+    isInForce: (editor) => partHere(editor).recorder?.system === system,
     edit: (editor) => showRecorderSystem(editor, system),
   })),
   {
@@ -347,6 +363,7 @@ export const SCORE_COMMANDS: Command[] = [
   {
     kind: 'score',
     button: 'score',
+    id: 'title',
     name: 'Title',
     title: 'Rename the score',
     typed: 'title',
@@ -358,6 +375,7 @@ export const SCORE_COMMANDS: Command[] = [
   {
     kind: 'score',
     button: 'score',
+    id: 'composer',
     name: 'Composer',
     title: 'Name the composer',
     typed: 'composer',
@@ -421,6 +439,7 @@ export const SCORE_COMMANDS: Command[] = [
     in: 'any',
     kind: 'files',
     button: 'score',
+    id: 'originalPages',
     title: 'Original pages',
     words: 'show hide',
     act: (shell) => shell.toggleSource(),
@@ -428,6 +447,7 @@ export const SCORE_COMMANDS: Command[] = [
   {
     kind: 'files',
     button: 'score',
+    id: 'removePages',
     title: 'Remove original pages',
     words: 'from this score',
     act: (shell) => shell.detachSource(),

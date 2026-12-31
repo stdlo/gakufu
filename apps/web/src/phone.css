@@ -167,11 +167,6 @@
       min-height: var(--control);
     }
 
-    /* A switch is high enough here for a name on two lines. */
-    .checks {
-      grid-template-columns: 3fr 4fr;
-    }
-
     summary {
       padding-block: var(--space-12);
     }

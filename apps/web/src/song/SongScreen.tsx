@@ -18,7 +18,7 @@ import { LineBox } from '../LineBox.tsx'
 import { LinkedBar } from '../LinkedBar.tsx'
 import { ListBar, wayBack, type ReadIn } from '../ListBar.tsx'
 import { listAddress } from '../lists.ts'
-import { Options } from '../Options.tsx'
+import { OPTIONS } from '../Options.tsx'
 import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
 import { takePrintRequest, usePrint } from '../print.ts'
 import { useScoreDress, useSettings } from '../settings.ts'
@@ -62,7 +62,7 @@ import { SongText } from './SongText.tsx'
 import { SongTools, transposedBy } from './SongTools.tsx'
 import { useStaying } from './staying.ts'
 import { hearSound, hush, playChord } from './sounding.ts'
-import { THIS_SONG, ThisSong } from './ThisSong.tsx'
+import { ThisSong } from './ThisSong.tsx'
 import { ToldBar } from './ToldBar.tsx'
 import { useGoer, useTimbre } from './useGoer.ts'
 import { turnSheet, useSteadyPlace } from './useSheet.ts'
@@ -246,9 +246,9 @@ export function SongScreen(props: {
   }
 
   // Gives the song away as it is now. What came of it is said over the sheet,
-  // where the menu would cover it.
+  // where the panel would cover it.
   function give({ does }: SongAction) {
-    document.getElementById(THIS_SONG)?.hidePopover()
+    document.getElementById(OPTIONS)?.hidePopover()
     setNotice(undefined)
     setSharedAs(undefined)
     if (does === 'print') print()
@@ -316,8 +316,7 @@ export function SongScreen(props: {
     riffs,
     takeRiff,
     duplicate: () => void duplicate(),
-    showSong: () => showPopover(THIS_SONG),
-    showOptions: () => showPopover('options'),
+    showOptions: () => showPopover(OPTIONS),
   })
   useSongKeys({
     ...on,
@@ -534,7 +533,6 @@ export function SongScreen(props: {
         onCommands={() => setTyping('commands')}
       />
       <Help Entries={HelpEntries} />
-      <Options standsUnder={THIS_SONG} />
     </div>
   )
 }

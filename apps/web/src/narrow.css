@@ -51,6 +51,11 @@
   #options .build {
     display: none;
   }
+
+  /* What is left at its foot is one row. */
+  #options .ways {
+    flex: none;
+  }
 }
 
 @media screen and (max-width: 520px) {

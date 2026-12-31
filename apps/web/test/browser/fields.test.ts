@@ -24,6 +24,7 @@ const LOOKS = ['label', 'plain', 'treatise', 'riso']
 // Where on the page the fields of each file that has any are found. A file
 // that gets its first field gets a line here, and `walk` a way to it.
 const FIELDS: Record<string, string> = {
+  'AppOptions.tsx': '#options [data-setting]',
   'CommandList.tsx': '.palette > input',
   'CommandMenu.tsx': '.popover .kind',
   'HelpPopover.tsx': '#help',
@@ -36,27 +37,27 @@ const FIELDS: Record<string, string> = {
   'ListPage.tsx': '.list-page > header > input',
   'Lists.tsx': '[aria-label="Name of a new list"]',
   'NewScore.tsx': '#new-score',
-  'Options.tsx': '#options',
   'PartForm.tsx': '#part-as-score',
   'PasteTab.tsx': '#paste-tab',
   'PlayIn.tsx': '#play-in',
   'ReadInPage.tsx': '#import-pdf [name=pages]',
   'SharedNote.tsx': '.report [aria-label=Link]',
-  'Speed.tsx': '#this-score .speed',
+  'Speed.tsx': '#options .speed',
   'TextEntry.tsx': '.text-entry',
-  'ThisScore.tsx': '.editor[data-mode] #this-score',
+  'ThisScore.tsx': '.editor[data-mode] #options',
+  'TypedField.tsx': '#options .fields',
   'VerseText.tsx': '.verse-text',
   'book/CutHead.tsx': '[aria-label="Name of the book"]',
   'book/CutPiece.tsx': '[aria-label="Number or name"]',
   'book/KeepPages.tsx': '#import-pdf [name=composer]',
   'book/OneStaffField.tsx': '.one-staff',
-  'book/PagesScore.tsx': '[data-help=pages] #this-score',
+  'book/PagesScore.tsx': '[data-help=pages] #options',
   'chords/ChordLookUp.tsx': '.chord-look-up',
   'place/PlacePanel.tsx': '#place',
   'song/ChordPopover.tsx': '.chord-held',
-  'song/HowPlayed.tsx': '#this-song .playing',
+  'song/HowPlayed.tsx': '[data-help=song] #options .playing',
   'song/SongText.tsx': '.song-text',
-  'song/ThisSong.tsx': '#this-song',
+  'song/ThisSong.tsx': '[data-help=song] #options',
 }
 
 async function filesWithFields(): Promise<string[]> {
@@ -126,7 +127,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await look()
   await page.keyboard.press('Escape')
   await page.keyboard.press('z')
-  await press(page, 'This score')
+  await press(page, 'Options')
   await page.locator('.sounds > summary').tap()
   await page.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
   await page.getByRole('region', { name: 'Test tones' }).waitFor()
@@ -169,7 +170,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await press(page, 'Keep')
   await page.locator('.pages canvas[data-drawn]').first().waitFor()
   await page.keyboard.press('Escape')
-  await lookIn('This score')
+  await lookIn('Options')
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await pickFor('Printed', 'Cut into pieces')
   await page.getByLabel('Name of the book').waitFor()
@@ -179,7 +180,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   await fetchLooks(page)
   await newSong(page)
-  await lookIn('This song')
+  await lookIn('Options')
   await page.locator('.song section').getByRole('button').first().tap()
   await look()
   await close()

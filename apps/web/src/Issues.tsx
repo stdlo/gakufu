@@ -41,21 +41,20 @@ export function IssueCount(props: {
   )
 }
 
-// The line of “This score” that opens the list, with how many issues there are.
-export function IssuesLine(props: { run: Run; pressed: boolean }) {
+// The button of the score's part of Options that opens the list, with how many
+// issues there are.
+export function IssuesTool(props: { run: Run; pressed: boolean }) {
   const count = useEditor((editor) => issuesOf(editor.score).length)
   const command = commandById('issues')
   return (
-    <div className="actions">
-      <button
-        className="tool issues-line"
-        aria-pressed={props.pressed}
-        title={hint(command)}
-        onClick={() => props.run(command)}
-      >
-        <span>Issues</span> <span className="detail">{count || 'None'}</span>
-      </button>
-    </div>
+    <button
+      className="tool"
+      aria-pressed={props.pressed}
+      title={hint(command)}
+      onClick={() => props.run(command)}
+    >
+      <span>Issues</span> <span className="detail">{count || 'None'}</span>
+    </button>
   )
 }
 

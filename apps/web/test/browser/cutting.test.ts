@@ -483,8 +483,8 @@ test('a score that is pages is read into notes from “This score”, under its 
   await page.getByRole('link', { name: /Studies, No. 3/ }).click()
   await page.locator('.editor[data-reading]').waitFor()
   await page.keyboard.press('Escape')
-  await button(page, 'This score').click()
-  const menu = page.locator('#this-score')
+  await button(page, 'Options').click()
+  const menu = page.locator('#options')
   await menu.getByText('Read into notes').click()
   assert.equal(
     await menu.getByLabel('Lines of one staff').inputValue(),
@@ -556,7 +556,7 @@ test('a book that was cut opens as it was cut, and what is changed there is chan
   await page.getByRole('link', { name: /Studies, No. 1/ }).click()
   await page.locator('.editor[data-reading]').waitFor()
   await page.keyboard.press('Escape')
-  await button(page, 'This score').click()
+  await button(page, 'Options').click()
   await page.getByLabel('Title').fill('Air')
   await page.getByLabel('Title').press('Enter')
   await page.getByRole('heading', { name: 'Air' }).waitFor()
@@ -836,13 +836,13 @@ test('a page that is turned is whole in every piece that has it, and one that a 
   await page.getByLabel('Title').fill('Studies')
   await button(page, 'Keep').click()
   await button(page, 'Keep 4').click()
-  const menu = page.locator('#this-score')
+  const menu = page.locator('#options')
   const openMenu = async (name: string) => {
     await openInLibrary(page)
     await page.getByRole('link', { name: new RegExp(`^${name}`) }).click()
     await page.locator('.editor[data-reading]').waitFor()
     await page.keyboard.press('Escape')
-    await button(page, 'This score').click()
+    await button(page, 'Options').click()
   }
   const turn = menu.getByRole('button', { name: 'Page 1', exact: true })
   await button(page, 'Move Studies, No. 4').waitFor()

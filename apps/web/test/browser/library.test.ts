@@ -299,7 +299,7 @@ test('every button of the phone’s one line is as large as a fingertip and has 
       ...PHONE,
       viewport: { width, height: 568 },
     })
-    const names = ['New score', 'Import', 'Search', 'Options', 'Help']
+    const names = ['New score', 'Import', 'Search', 'Help', 'Options']
     const boxes = await Promise.all(
       names.map((name) =>
         page.getByRole('button', { name, exact: true }).boundingBox(),

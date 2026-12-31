@@ -19,7 +19,7 @@ import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
 import { arrange, isPhoneSized, type Side } from './desk.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
-import { Options } from './Options.tsx'
+import { OPTIONS } from './Options.tsx'
 import { useSettings } from './settings.ts'
 import type { Command, Shell } from './command.ts'
 import {
@@ -317,9 +317,9 @@ export function EditorScreen(props: {
     fetchSound: (sound) => void fetchSound(sound),
     importSound: () => {
       // Its sounds are listed there.
-      const menu = document.getElementById('this-score')
-      if (!menu?.matches(':popover-open')) menu?.showPopover()
-      menu?.querySelector('.sounds')?.setAttribute('open', '')
+      const options = document.getElementById(OPTIONS)
+      if (!options?.matches(':popover-open')) options?.showPopover()
+      options?.querySelector('.sounds')?.setAttribute('open', '')
       document.getElementById(SOUNDFONT_FILE)?.click()
     },
     openPalette: () => {
@@ -338,7 +338,7 @@ export function EditorScreen(props: {
       else setPiano((shown) => !shown)
     },
     openLookUp: () => document.getElementById(LOOK_UP)?.showPopover(),
-    openOptions: () => document.getElementById('options')?.showPopover(),
+    openOptions: () => document.getElementById(OPTIONS)?.showPopover(),
     openPlayIn: () => document.getElementById('play-in')?.showPopover(),
     print,
     toggleSource: toggleSourceShown,
@@ -347,8 +347,8 @@ export function EditorScreen(props: {
     exportMusicXml: () => void orSayWhy(saveMusicXml),
     exportMidi: () => void orSayWhy(saveMidi),
     shareLink: () => {
-      // What came of it is said over the score, where the menu would cover it.
-      document.getElementById('this-score')?.hidePopover()
+      // What came of it is said over the score, where the panel would cover it.
+      document.getElementById(OPTIONS)?.hidePopover()
       void shareLink(getEditor().score).then(setSharedAs)
     },
     saveCopy: () => saveCopy(getEditor().score),
@@ -666,10 +666,9 @@ export function EditorScreen(props: {
       />
       <PartAsScore
         open={partAsScore.open}
-        standsUnder="this-score"
+        standsUnder={OPTIONS}
         onMade={openStored}
       />
-      <Options standsUnder="this-score" />
       {palette && (
         <Palette
           listed={palette}

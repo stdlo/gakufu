@@ -87,7 +87,7 @@ const TONES = fileURLToPath(
 test("a part's sounds, an imported soundfont's among them, fit a phone: each on a row of its own, as high as a finger, with nothing to slide sideways", async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'This score')
+  await press(page, 'Options')
   await page.locator('.sounds > summary').tap()
   await page.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
   const imported = page.getByRole('region', { name: 'Test tones' })
@@ -112,7 +112,7 @@ test("a part's sounds, an imported soundfont's among them, fit a phone: each on 
     assert.ok(row.left >= 0 && row.right <= 390)
     assert.equal(row.isOneRow, true)
   }
-  const body = page.locator('#this-score .popover-body')
+  const body = page.locator('#options .part:not([data-off])')
   assert.equal(
     await body.evaluate((box) => box.scrollWidth <= box.clientWidth),
     true,
@@ -214,13 +214,13 @@ test(
     const { page, errors } = await openApp(320, 320)
     await press(page, 'Options')
     const start = await places(page)
-    const body = '#options .popover-body'
+    const body = '#options .part'
     await swipeOn(page, '#options .popover-heading', UP)
     assert.deepEqual(moved(start, await places(page)), [])
     await swipeOn(page, body, LEFT)
     assert.deepEqual(moved(start, await places(page)), [])
     for (let count = 0; count < 8; count += 1) await swipeOn(page, body, UP)
-    assert.deepEqual(moved(start, await places(page)), ['popover-body down'])
+    assert.deepEqual(moved(start, await places(page)), ['part down'])
     for (let count = 0; count < 9; count += 1) await swipeOn(page, body, DOWN)
     assert.deepEqual(moved(start, await places(page)), [])
     await press(page, 'Close')
@@ -566,7 +566,7 @@ async function openTwoOctaves(page: Page): Promise<void> {
       buffer: Buffer.from(scoreToFile(score)),
     })
   await page.locator('.systems svg').first().waitFor()
-  await press(page, 'This score', 'Commands')
+  await press(page, 'Options', 'Commands')
   await page
     .getByRole('combobox', { name: 'Search commands' })
     .fill('piano keys')
@@ -724,7 +724,7 @@ for (const width of [390, 320]) {
       })
       const isWhole = (popover: string) =>
         page
-          .locator(`${popover} .popover-body`)
+          .locator(`${popover} .part:not([data-off])`)
           .evaluate((body) => body.scrollWidth <= body.clientWidth)
       await press(page, 'Options')
       assert.equal(await isWhole('#options'), true, `Options in ${look}`)
@@ -732,9 +732,11 @@ for (const width of [390, 320]) {
       await press(page, 'Close')
       await openSample(page, 'Ode to Joy')
       await assertUsable(page, `View in ${look}`)
-      await press(page, 'This score')
-      assert.equal(await isWhole('#this-score'), true, `This score in ${look}`)
+      await press(page, 'Options')
+      assert.equal(await isWhole('#options'), true, `This score in ${look}`)
       await assertUsable(page, `This score in ${look}`)
+      await page.getByRole('tab', { name: 'Gakufu' }).tap()
+      assert.equal(await isWhole('#options'), true, `Gakufu in ${look}`)
       await press(page, 'Close')
       await change(page)
       await assertUsable(page, `A note in ${look}`)
@@ -789,7 +791,7 @@ test('on a phone the piano keys are asked for from the command list, and stay wh
       .fill('piano keys')
     await page.getByRole('option', { name: 'Piano keys' }).tap()
   }
-  await press(page, 'This score', 'Commands')
+  await press(page, 'Options', 'Commands')
   await ask()
   await keys.first().waitFor()
   await page.locator('.entry-piano [data-midi="69"]').tap()
@@ -1016,7 +1018,7 @@ test('Help says to drag a note only where a mouse can', async () => {
 test('Help tells a finger the kit, “+”, or the search that has each thing, and no mode', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'This score', 'Help')
+  await press(page, 'Options', 'Help')
   const help = page.getByRole('dialog', { name: 'Help' })
   assert.equal(await help.getByText('Modes', { exact: true }).count(), 0)
   const search = help.getByRole('searchbox', { name: 'Search Help' })
@@ -1061,9 +1063,9 @@ test('“+” copies the selected note and pastes it over the next', async () =>
 test('a change “This score” refuses while viewing has the Change button beside it in the menu, which stays open for the change', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Jingle Bells')
-  await press(page, 'This score')
-  const menu = page.getByRole('dialog', { name: 'This score' })
-  const change = menu.getByRole('button', { name: 'Change to piano' })
+  await press(page, 'Options')
+  const menu = page.getByRole('dialog', { name: 'Options' })
+  const change = menu.getByRole('button', { name: 'Piano', exact: true })
   // A dimmed tool is still pressed, to be told why.
   await change.tap({ force: true })
   await menu
@@ -1083,31 +1085,28 @@ test('a change “This score” refuses while viewing has the Change button besi
   assert.deepEqual(errors, [])
 })
 
-test('a title, a composer, and a recorder’s choices refused while viewing are said so in “This score”, and set there after Change', async () => {
+test('a title, a composer, and a recorder’s size refused while viewing are said so in Options, and set there after Change', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Jingle Bells')
-  const menu = page.getByRole('dialog', { name: 'This score' })
-  const setTwice = async (what: string) => {
-    await press(page, `Set ${what}`)
-    await menu.locator('.offer').getByRole('button').tap()
-    await press(page, `Set ${what}`)
-    await menu.waitFor({ state: 'hidden' })
-    await press(page, 'Done')
-  }
-  await press(page, 'This score')
-  await menu.getByRole('textbox', { name: 'Title' }).fill('Bells')
-  await setTwice('Title')
-  await press(page, 'This score')
+  const menu = page.getByRole('dialog', { name: 'Options' })
+  const refusal = menu.getByRole('status').getByText('Viewing.')
+  const title = menu.getByRole('textbox', { name: 'Title' })
+  const alto = menu.getByRole('button', { name: 'Alto' })
+  await press(page, 'Options')
+  // A dimmed answer is still pressed, to be told why.
+  await alto.tap({ force: true })
+  await refusal.waitFor()
+  await press(page, 'Close', 'Options')
+  await refusal.waitFor({ state: 'detached' })
+  await title.tap()
+  await refusal.waitFor()
+  await menu.locator('.offer').getByRole('button').tap()
+  await title.fill('Bells')
   await menu.getByRole('textbox', { name: 'Composer' }).fill('Pierpont')
-  await setTwice('Composer')
-  await press(page, 'This score')
-  await menu
-    .getByRole('combobox', { name: 'Recorder', exact: true })
-    .selectOption('alto')
-  await press(page, 'Set Recorder')
-  await menu.getByRole('status').getByText('Viewing.').waitFor()
-  const { composer } = await savedScore(page, 'Bells')
+  await alto.tap()
+  const { composer, parts } = await savedScore(page, 'Bells')
   assert.equal(composer, 'Pierpont')
+  assert.equal(parts[0]?.recorder?.size, 'alto')
   assert.deepEqual(errors, [])
 })
 
@@ -1115,15 +1114,16 @@ for (const [width, height] of UPRIGHT) {
   test(`“This score” has the speed and the tempo at the start, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
-    await press(page, 'This score')
-    const menu = page.getByRole('dialog', { name: 'This score' })
+    await press(page, 'Options')
+    const menu = page.getByRole('dialog', { name: 'Options' })
     await menu.getByRole('slider', { name: 'Speed' }).fill('0.7')
     await menu.getByText('Speed 70%').waitFor()
     await assertUsable(page, 'This score')
-    await menu.getByRole('textbox', { name: 'Tempo' }).fill('84')
-    await menu.getByRole('button', { name: 'Set Tempo' }).tap()
+    const tempo = menu.getByRole('textbox', { name: 'Tempo' })
+    await tempo.tap()
     await menu.locator('.offer').getByRole('button').tap()
-    await menu.getByRole('button', { name: 'Set Tempo' }).tap()
+    await tempo.fill('84')
+    await tempo.press('Enter')
     const { measures } = await savedScore(page, 'Ode to Joy')
     assert.equal(measures[0]?.tempo, 84)
     assert.deepEqual(errors, [])
@@ -1157,7 +1157,7 @@ test('Help, the menus, and the button a notice offers are named and large enough
   await assertUsable(page, 'Help on the library')
   await press(page, 'Close')
   await openSample(page, 'Ode to Joy')
-  await press(page, 'This score')
+  await press(page, 'Options')
   await assertUsable(page, 'This score')
   await press(page, 'Help')
   await page.getByRole('searchbox', { name: 'Search Help' }).fill('rest')
@@ -1243,12 +1243,13 @@ for (const [width, height, hasRoom] of [
     const { page, errors } = await openApp(width, height)
     await openMinuet(page)
     const count = await page.locator('.cells .issue-count').textContent()
-    const pages = page.getByLabel('Original pages')
-    await press(page, 'This score', 'Original pages')
+    const pages = page.getByRole('complementary', { name: 'Original pages' })
+    await press(page, 'Options')
+    await page.getByRole('checkbox', { name: 'Original pages' }).tap()
     await pages.waitFor({ state: 'detached' })
-    await press(page, 'This score', `Issues ${Number.parseInt(count ?? '')}`)
+    await press(page, `Issues ${Number.parseInt(count ?? '')}`)
     await page.getByLabel('Issues', { exact: true }).waitFor()
-    assert.equal(await page.locator('#this-score').isVisible(), false)
+    assert.equal(await page.locator('#options').isVisible(), false)
     assert.equal(await page.locator('.sheet').isVisible(), true)
     assert.equal(await pages.count(), hasRoom ? 1 : 0)
     await assertUsable(page, 'The list of issues')
@@ -1325,7 +1326,7 @@ test('on a phone “Original” puts the page in the score’s place and the sco
   const list = await checkMinuet(page)
   const original = list.getByRole('button', { name: 'Original' })
   const score = page.locator('.sheet')
-  const pages = page.getByLabel('Original pages')
+  const pages = page.getByRole('complementary', { name: 'Original pages' })
   await list.locator('.issue-line', { hasText: 'Measure 13,' }).tap()
   assert.deepEqual(
     [await score.isVisible(), await pages.isVisible()],
@@ -1411,12 +1412,11 @@ for (const [width, height] of UPRIGHT) {
     )
     await openSample(page, 'Ode to Joy')
     const aboutKeys = async () => {
-      await press(page, 'This score', 'Options')
-      const folded = page.locator('#options details:not([open]) > summary')
-      if (await folded.isVisible()) await folded.tap()
-      const shown = await page.getByText('J K through a chord').isVisible()
+      await press(page, 'Options')
+      await page.getByRole('tab', { name: 'Gakufu' }).tap()
+      const shown = await page.getByText('Keys', { exact: true }).isVisible()
       await press(page, 'Close')
-      await press(page, 'This score', 'Commands')
+      await press(page, 'Options', 'Commands')
       const line = await page.getByText('Type a line').isVisible()
       await page.keyboard.press('Escape')
       return { shown, line }

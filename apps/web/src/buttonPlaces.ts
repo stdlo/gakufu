@@ -13,7 +13,7 @@ const PLACE_WORD: Record<Place, string> = {
   more: '“More” on the editing bar',
   under: 'bar that a click on the music opens',
   measure: '“Measure” on the editing bar',
-  score: '“This score” on the top bar',
+  score: '“This score” in Options',
   marks: '“Marks” on the editing bar',
   octaves: '“Octave lines” in “More”',
   rests: '“Rests” on the bar that a click on the music opens',
@@ -25,7 +25,8 @@ const PLACE_WORD: Record<Place, string> = {
 const PLACE_BY_TOUCH: Partial<Record<Place | TouchPlace, string>> = {
   bar: 'bar under the page',
   touched: 'on a note you tap',
-  score: '“This score” under the page',
+  score: '“This score” in Options',
+  options: 'the foot of Options',
   help: 'Help',
 }
 
@@ -86,7 +87,7 @@ function placeByTouch(command: Command): string | undefined {
     const menu = MENU_IN_LIST[button]
     if (menu) return `“${menu}” in ${listOpener()}`
   }
-  if (modes.includes('view')) return '“Commands” in “This score”'
+  if (modes.includes('view')) return '“Commands” in Options'
   const [mode] = modes
   if (touch && mode === 'measures' && hasCircle()) {
     return '“More” round a measure you hold'

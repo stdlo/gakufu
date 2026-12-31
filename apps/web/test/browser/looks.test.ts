@@ -16,7 +16,7 @@ import {
   openOptions,
   openSample,
   popoversOpen,
-  unfoldOptions,
+  unfoldKeys,
 } from './editorPage.ts'
 
 test('an appearance option is applied at once and kept after a reload', async () => {
@@ -337,7 +337,6 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     await openWithKeys(page, 'Options')
-    await unfoldOptions(page)
     // The ring is for the keyboard, so a key is the last thing pressed.
     await page.keyboard.press('Shift')
     await page.locator('#options input:checked').first().focus()
@@ -358,11 +357,6 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
       // Riso's switch stands under the looks.
       if (look === 'riso' && group === 'Look') {
         assert.deepEqual(await ringShown(page, '--accent'), ring, 'the switch')
-        await page.keyboard.press('Tab')
-      }
-      // Syncing and the line that folds the rest stand between the two.
-      if (group === 'Colour') {
-        await page.keyboard.press('Tab')
         await page.keyboard.press('Tab')
       }
     }
@@ -387,7 +381,7 @@ async function movedByPress(
 ): Promise<string[]> {
   const watch = await choice.evaluateHandle((control) => {
     const panel = control.closest('.popover')
-    const body = control.closest('.popover-body')
+    const body = control.closest('.part')
     if (!panel || !body) throw new Error('The choice is not in a popover')
     const places = () => {
       const box = panel.getBoundingClientRect()
@@ -456,8 +450,6 @@ for (const [screen, options] of Object.entries({
     await page.getByRole('button', { name: 'Options' }).click()
     const panel = page.locator('#options')
     await panel.locator('.miniature[data-look=riso] .mini-bar').waitFor()
-    const more = panel.locator('summary')
-    await ('hasTouch' in options ? more.tap() : more.click())
     const moves: string[] = []
     let worn = ''
     const press = async (choice: Locator) => {
@@ -467,7 +459,6 @@ for (const [screen, options] of Object.entries({
     }
     const named = (name: string) =>
       panel.locator('label').filter({ hasText: new RegExp(`^${name}$`) })
-    // Dark has every setting there is, and pressing Light takes one away.
     // Riso, which is not dark, is pressed whole and then simple.
     for (const [look, ...prints] of [
       ['Label', 'Dark'],
@@ -518,14 +509,20 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
     ] as const) {
       assert.notEqual(await ground(on), await ground(off), `${look}: ${on}`)
     }
-    await openWithKeys(page, 'This score')
+    await openWithKeys(page, 'Options')
     // The button is told that its popover opened a moment after it shows.
     await page
-      .getByRole('button', { name: 'This score', exact: true, expanded: true })
+      .getByRole('button', { name: 'Options', exact: true, expanded: true })
       .waitFor()
-    assert.equal(await ground('This score'), await ground('Edit'), look)
-    await page.getByRole('button', { name: 'Options', exact: true }).focus()
-    await page.keyboard.press('Enter')
+    assert.equal(await ground('Options'), await ground('Edit'), look)
+    const groundOf = (name: string) =>
+      page
+        .getByRole('tab', { name })
+        .evaluate((tab) => getComputedStyle(tab).backgroundColor)
+    assert.equal(await groundOf('This score'), await ground('Edit'), look)
+    assert.notEqual(await groundOf('Gakufu'), await ground('Edit'), look)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Tab')
     const outlineOf = (selector: string) =>
       page
         .locator(`#options ${selector}`)
@@ -632,14 +629,14 @@ test('in every look what is said on the status line is a sentence in ordinary le
       }),
       [true, true, true],
     )
-    await openFrom(page, 'This score')
+    await openFrom(page, 'Options')
     assert.match(
-      await page.locator('#this-score p.detail').innerText(),
-      /^Ode to Joy · Ludwig van Beethoven · 16 measures$/i,
+      await page.locator('#options p.detail').innerText(),
+      /^Ode to Joy · 16 measures$/i,
     )
     assert.equal(
-      await page.locator('#this-score .typed').innerText(),
-      'Ode to Joy · Ludwig van Beethoven',
+      await page.locator('#options .typed').innerText(),
+      'Ode to Joy',
     )
     assert.deepEqual(errors, [])
     await page.close()
@@ -671,10 +668,10 @@ test('in Riso a press moves the buttons printed out of register, and no tool of 
   await openSample(page, 'Ode to Joy')
   assert.equal(await moved(named('View')), false)
   assert.equal(await moved(named('Commands')), false)
-  await openFrom(page, 'This score')
+  await openFrom(page, 'Options')
   assert.equal(await moved(named('Share a link')), true)
   // Dimmed while viewing.
-  assert.equal(await moved(named('Change to guitar')), false)
+  assert.equal(await moved(named('Guitar')), false)
   assert.deepEqual(errors, [])
 })
 
@@ -893,8 +890,8 @@ function fitted(page: Page): Promise<void> {
 }
 
 test('the top of the library is one row, on a phone with a button in place of the search, nothing in it touches, and the search alone takes the room that the name leaves in kanji, in every look', async () => {
-  const wide = [['Gakufu', 'Search', 'New score', 'Import', 'Options', 'Help']]
-  const phone = [['Gakufu', 'New score', 'Import', 'Search', 'Options', 'Help']]
+  const wide = [['Gakufu', 'Search', 'New score', 'Import', 'Help', 'Options']]
+  const phone = [['Gakufu', 'New score', 'Import', 'Search', 'Help', 'Options']]
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     await page.locator(`:root[data-look=${look}]`).waitFor()
@@ -1063,40 +1060,37 @@ test('no screen shows a “?”, nor two buttons for Help', async () => {
 
 test('“This score” has a recorder’s choices for a recorder part alone, each named once', async () => {
   const { page, errors } = await openApp()
-  const panel = page.getByRole('dialog', { name: 'This score' })
+  const panel = page.getByRole('tabpanel', { name: 'This score' })
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Options' }).click()
   await panel.getByRole('textbox', { name: 'Title' }).waitFor()
-  assert.equal(
-    await panel.getByRole('button', { name: /^Set Recorder/ }).count(),
-    0,
-  )
+  const sizes = panel.getByRole('group', { name: 'Recorder', exact: true })
+  assert.equal(await sizes.count(), 0)
   await page.keyboard.press('Escape')
   await page.goBack()
   await openSample(page, 'Jingle Bells')
   await page.keyboard.press('e')
-  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Options' }).click()
+  assert.deepEqual(await sizes.getByRole('button').allTextContents(), [
+    'Soprano',
+    'Alto',
+  ])
+  // How it is fingered is with the rest of how it is drawn.
+  await panel.getByText('Layout', { exact: true }).click()
   await panel
-    .getByRole('button', { name: 'Set Recorder', exact: true })
+    .getByRole('group', { name: 'Fingering' })
+    .getByRole('button', { name: 'German' })
     .waitFor()
-  // The words beside its field, and not the instrument's own button.
-  assert.equal(
-    await panel
-      .locator('legend, .field > span')
-      .getByText(/^Recorder$/)
-      .count(),
-    1,
-  )
   assert.deepEqual(errors, [])
 })
 
 test('“Layout” in “This score” has the line breaks and the text of every score, and the staves of a piano’s alone', async () => {
   const { page, errors } = await openApp()
-  const panel = page.getByRole('dialog', { name: 'This score' })
+  const panel = page.getByRole('tabpanel', { name: 'This score' })
   const inLayout = async (sample: string) => {
     await openSample(page, sample)
     await page.keyboard.press('e')
-    await page.getByRole('button', { name: 'This score' }).click()
+    await page.getByRole('button', { name: 'Options' }).click()
     await panel.getByText('Layout', { exact: true }).click()
     const fold = panel.locator('details').filter({ hasText: 'Layout' })
     await fold.locator('.field').first().waitFor()
@@ -1110,13 +1104,13 @@ test('“Layout” in “This score” has the line breaks and the text of every
   ])
   await panel
     .getByRole('combobox', { name: 'Line breaks' })
-    .selectOption('every 3 measures')
-  await panel.getByRole('button', { name: 'Set Line breaks' }).click()
+    .selectOption('Every 3 measures')
   // The number at the start of the second line is of its first measure.
   await page.locator('.systems svg').getByText('4', { exact: true }).waitFor()
   await page.goBack()
   assert.deepEqual(await inLayout('Jingle Bells'), [
     'Line breaks',
+    'Fingering',
     'Text above the music',
     'Text below the music',
   ])
@@ -1263,7 +1257,6 @@ test('a dark theme leaves the score on its light paper where Options says so, wi
     music: 'invert(1) hue-rotate(180deg)',
     playhead: 'rgb(229, 98, 61)',
   })
-  await unfoldOptions(page)
   const choice = page.getByRole('group', { name: 'Score when dark' })
   assert.equal(await choice.getByLabel('As the app').isChecked(), true)
   await choice.getByLabel('On its paper').check()
@@ -1285,9 +1278,10 @@ test('a dark theme leaves the score on its light paper where Options says so, wi
       .evaluate((sheet) => getComputedStyle(sheet).backgroundColor),
     'rgb(241, 230, 204)',
   )
-  // A light theme has nothing to leave light.
+  // A light theme has nothing to leave light, and what is chosen for a dark
+  // one waits for it.
   await page.getByRole('radio', { name: 'Light', exact: true }).check()
-  assert.equal(await choice.count(), 0)
+  assert.equal(await choice.getByLabel('On its paper').isChecked(), true)
   await page.getByRole('radio', { name: 'Dark', exact: true }).check()
   assert.equal(await choice.getByLabel('On its paper').isChecked(), true)
   await page.reload()
@@ -1349,7 +1343,6 @@ test('a score is printed as ink on white paper in every look', async () => {
   for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
     await openOptions(page)
     await page.getByRole('radio', { name: look }).check()
-    await unfoldOptions(page)
     await page.getByRole('radio', { name: 'Cream' }).check()
     await page.keyboard.press('Escape')
     await page.emulateMedia({ media: 'print' })
@@ -1381,7 +1374,7 @@ test('a score is printed as ink on white paper in every look', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('the menu of an open score offers what its menu in the library does, but Delete, and Options is the app’s alone', async () => {
+test('an open score’s part of Options offers what its menu in the library does, but Delete, and the app’s part has nothing of the score', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
@@ -1401,71 +1394,109 @@ test('the menu of an open score offers what its menu in the library does, but De
   ])
   await page.keyboard.press('Escape')
   await openSample(page, 'Ode to Joy')
-  await openFrom(page, 'This score')
-  const menu = page.getByRole('dialog', { name: 'This score' })
-  // Sharing, saving, and exporting come first here, the kinds of file folded,
-  // and the instrument after.
+  await openFrom(page, 'Options')
+  const menu = page.getByRole('tabpanel', { name: 'This score' })
   assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
-    'Issues None',
     'Share a link',
     'Save a copy',
     'Duplicate',
+    'Part as a new score',
+    'Make a song',
+    'Issues None',
     'MusicXML',
     'MIDI',
     'PDF',
-    'Change to recorder',
-    'Change to guitar',
-    'Part as a new score',
-    'Make a song',
-    'Options',
   ])
-  await menu
-    .getByText('Ode to Joy · Ludwig van Beethoven · 16 measures')
-    .waitFor()
-  // While viewing, a change is refused, and the menu says so itself. A
-  // dimmed tool is still pressed, to be told why.
-  await menu
-    .getByRole('button', { name: 'Change to guitar' })
+  await menu.getByText('Ode to Joy · 16 measures').waitFor()
+  const instruments = menu.getByRole('group', { name: 'Instrument' })
+  assert.deepEqual(await instruments.getByRole('button').allTextContents(), [
+    'Piano',
+    'Recorder',
+    'Guitar',
+  ])
+  assert.equal(
+    await instruments.getByRole('button', { pressed: true }).textContent(),
+    'Piano',
+  )
+  // While viewing, a change is refused, and the panel says so itself. A
+  // dimmed answer is still pressed, to be told why.
+  await instruments
+    .getByRole('button', { name: 'Guitar' })
     .click({ force: true })
-  await menu
+  await page
+    .getByRole('dialog', { name: 'Options' })
     .getByRole('status')
     .getByText(/E to edit/)
     .waitFor()
   await page.keyboard.press('Escape')
   await page.keyboard.press('e')
-  await openFrom(page, 'This score')
-  await menu.getByRole('button', { name: 'Change to recorder' }).click()
+  await openFrom(page, 'Options')
+  await instruments.getByRole('button', { name: 'Recorder' }).click()
   // A part that can't be changed whole is asked what to take of it instead.
   const part = page.getByRole('dialog', { name: 'Part as a new score' })
   assert.equal(await part.getByLabel('Instrument').inputValue(), 'recorder')
-  // The app's own options open from its foot, in its place, and have nothing
-  // of the score in them.
   await openOptions(page)
   assert.deepEqual(await popoversOpen(page), [
     { name: 'Options', isUnder: true },
   ])
-  const options = page.getByRole('dialog', { name: 'Options' })
-  assert.equal(await options.getByText('Guitar tablature').count(), 0)
-  assert.equal(await options.locator('.sounds').count(), 0)
-  // How the app looks is in sight, and what is set once is folded.
-  const legends = options.locator('legend')
-  assert.deepEqual(await legends.filter({ visible: true }).allTextContents(), [
+  const app = page.getByRole('tabpanel', { name: 'Gakufu' })
+  assert.deepEqual(await app.locator('legend').allTextContents(), [
     'Look',
     'Light or dark',
-    'Music size',
-    'Colour',
-  ])
-  await unfoldOptions(page)
-  assert.deepEqual(await legends.filter({ visible: true }).allTextContents(), [
-    'Look',
-    'Light or dark',
-    'Music size',
-    'Colour',
-    'Paper',
     'Score when dark',
-    'Shown',
-    'Being tried',
+    'Colour',
+    'Music size',
+    'Paper',
   ])
+  const switches = app.getByRole('checkbox')
+  assert.deepEqual(await switches.count(), 2)
+  // What only who has keys needs is folded.
+  await unfoldKeys(page)
+  assert.deepEqual(await switches.count(), 5)
+  assert.deepEqual(errors, [])
+})
+
+test('Options opens on the part of what is open, each part a tab that the keys go to, and going from one to the other moves nothing outside them', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await openWithKeys(page, 'Options')
+  const options = page.getByRole('dialog', { name: 'Options' })
+  const part = (name: string) => options.getByRole('tabpanel', { name })
+  assert.deepEqual(await options.getByRole('tab').allTextContents(), [
+    'This score',
+    'Gakufu',
+  ])
+  assert.equal(await focusedName(page), 'This score')
+  const places = () =>
+    options.evaluate((panel) =>
+      [panel, ...panel.querySelectorAll('[role=tab], footer')].map((one) => {
+        const { left, right, top, bottom } = one.getBoundingClientRect()
+        return [left, right, top, bottom]
+      }),
+    )
+  const before = await places()
+  for (const [key, shown, hidden] of [
+    ['ArrowRight', 'Gakufu', 'This score'],
+    ['ArrowRight', 'This score', 'Gakufu'],
+    ['End', 'Gakufu', 'This score'],
+    ['Home', 'This score', 'Gakufu'],
+    ['ArrowLeft', 'Gakufu', 'This score'],
+  ] as const) {
+    await page.keyboard.press(key)
+    assert.equal(await focusedName(page), shown, key)
+    await part(shown).waitFor()
+    assert.equal(await part(hidden).count(), 0, key)
+  }
+  assert.deepEqual(await places(), before)
+  // Tab goes into the part in sight, and round it from the foot.
+  await page.keyboard.press('Tab')
+  assert.equal(await focusedName(page), 'Label')
+  await options.getByRole('link', { name: 'Licences' }).focus()
+  await page.keyboard.press('Tab')
+  assert.equal(await focusedName(page), 'Close')
+  await page.keyboard.press('Escape')
+  await openFrom(page, 'Options')
+  await part('This score').waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -1488,7 +1519,6 @@ test('a press on the build opens what changed, and Escape gives the keyboard bac
   // keyboard to the button of Options.
   await page.getByRole('button', { name: 'Options' }).focus()
   await page.keyboard.press('Enter')
-  await unfoldOptions(page)
   await page.getByRole('button', { name: 'build dev' }).focus()
   await page.keyboard.press('Enter')
   await changes.getByRole('listitem').first().waitFor()

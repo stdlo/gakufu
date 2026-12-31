@@ -1,5 +1,5 @@
 // The changes to a song that are asked for by a number: on the typed line, in
-// the command list, and in “This song”.
+// the command list, and in “This song” of Options.
 
 import {
   HIGHEST_CAPO,

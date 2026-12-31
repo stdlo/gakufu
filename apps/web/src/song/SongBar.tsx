@@ -3,13 +3,17 @@ import { HelpOpener } from '../Help.tsx'
 import { Icon } from '../icons.tsx'
 import { keyName } from '../keyNames.ts'
 import type { Back } from '../BackLink.tsx'
-import { Opener } from '../Popover.tsx'
+import { OptionsOpener } from '../Options.tsx'
 import { keepFocus } from '../keepFocus.ts'
 import { useWholeRow } from '../wholeRow.ts'
-import { THIS_SONG } from './ThisSong.tsx'
 
 // What the bar has words on, the least needed first.
-const WORDED = ['.help-opener', '.this-song', '.edit-text', '.read > .tool']
+const WORDED = [
+  '.help-opener',
+  '.options-opener',
+  '.edit-text',
+  '.read > .tool',
+]
 
 function leastNeededWords(bar: HTMLElement): Element[] {
   return WORDED.map((selector) => bar.querySelector(selector)).filter(
@@ -92,16 +96,8 @@ export function SongBar(props: {
           <span>Edit</span>
         </button>
       )}
-      <Opener
-        popover={THIS_SONG}
-        className="tool this-song"
-        title="This song"
-        onPointerDown={keepFocus}
-      >
-        <Icon name="sheet" />
-        <span>This song</span>
-      </Opener>
       <HelpOpener />
+      <OptionsOpener isNamed />
     </header>
   )
 }

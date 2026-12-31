@@ -15,7 +15,7 @@ import {
 test('a song makes a lead sheet with slashes for its strum, which says what it has not, and stays as it was', async () => {
   const { page, errors } = await openApp()
   await paste(page, 'Paper Kites\n\n[Verse]\nG      D\nPaper kites\n# softly')
-  await button(page, 'This song').click()
+  await button(page, 'Options').click()
   await page.getByText('Strum pattern', { exact: true }).click()
   await page.locator('.strum-choices > button').first().click()
   await button(page, 'Make sheet music').click()
@@ -39,7 +39,7 @@ test('a song makes a lead sheet with slashes for its strum, which says what it h
 test('a riff makes a guitar score of its own', async () => {
   const { page, errors } = await openApp()
   await paste(page)
-  await button(page, 'This song').click()
+  await button(page, 'Options').click()
   await page.getByText('Make a score of a riff').click()
   await button(page, 'Intro').click()
   await page.locator('.systems svg').first().waitFor()
@@ -61,7 +61,7 @@ test('the words and the chord names of a score make a song, from its row and fro
   await more('Paper Kites').click()
   await choose('Make sheet music')
   await page.locator('.systems svg').first().waitFor()
-  await button(page, 'This score').click()
+  await button(page, 'Options').click()
   await button(page, 'Make a song').click()
   await sheet(page).waitFor()
   assert.deepEqual(await chords(page), ['G', 'D'])

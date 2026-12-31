@@ -554,7 +554,7 @@ test('a row shown or hidden under the staves of a long score is drawn on the lin
       })
       return { first: height(systems[0]), onScreen: height(onScreen) }
     })
-  await page.getByRole('button', { name: 'This score' }).click()
+  await page.getByRole('button', { name: 'Options' }).click()
   for (const row of ['Guitar tablature', 'Recorder fingerings', 'Note names']) {
     for (const turn of ['shown', 'hidden']) {
       const was = await heights()

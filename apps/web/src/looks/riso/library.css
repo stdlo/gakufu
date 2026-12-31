@@ -137,7 +137,7 @@
   }
 
   /* In Options the second disc runs off the edge. */
-  [data-look='riso'] #options .detail {
+  [data-look='riso'] #options .last-line {
     overflow: clip;
     overflow-clip-margin: 6px;
   }

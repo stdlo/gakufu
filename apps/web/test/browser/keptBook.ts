@@ -84,8 +84,8 @@ export async function openMenu(page: Page): Promise<Locator> {
   if (await page.locator('.editor[data-reading]').count()) {
     await page.keyboard.press('Escape')
   }
-  await button(page, 'This score').tap()
-  const menu = page.locator('#this-score')
+  await button(page, 'Options').tap()
+  const menu = page.locator('#options')
   await menu.waitFor()
   return menu
 }

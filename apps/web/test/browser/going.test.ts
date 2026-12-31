@@ -150,13 +150,13 @@ test('a song without a time of its own starts from a guess at its tempo, and one
   await button(page, 'Scroll').click()
   const time = going(page).getByRole('status')
   assert.equal(await time.textContent(), '1:28')
-  await button(page, 'This song').click()
+  await button(page, 'Options').click()
   const field = page.getByRole('textbox', { name: 'Scrolls in' })
   assert.equal(await field.getAttribute('placeholder'), '1:28')
   await field.fill('soon')
   await field.press('Enter')
   await page
-    .getByRole('dialog', { name: 'This song' })
+    .getByRole('dialog', { name: 'Options' })
     .getByText('Type minutes and seconds, as 3:20.')
     .waitFor()
   await field.fill('3:05')
@@ -260,7 +260,7 @@ test('a song is counted in before it scrolls, once that is asked for', async () 
   const { page, errors } = await openApp()
   // A measure of four beats takes two seconds.
   await paste(page, songOf(20, '{duration: 1:00}').replace('480', '120'))
-  await button(page, 'This song').click()
+  await button(page, 'Options').click()
   await page.getByLabel('Count-in').check()
   await page.keyboard.press('Escape')
   await button(page, 'Scroll').click()
@@ -349,7 +349,7 @@ test('a song is strummed in its pattern, and on a piano while its shapes are sho
   // The six strings of a G, and the five of an Am.
   assert.equal(await struck('guitar'), 11)
 
-  await button(page, 'This song').click()
+  await button(page, 'Options').click()
   await page.getByText('Strum pattern', { exact: true }).click()
   await page.locator('.strum-choices > button').first().click()
   await page.keyboard.press('Escape')
