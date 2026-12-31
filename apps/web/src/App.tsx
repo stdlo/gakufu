@@ -3,7 +3,6 @@ import type { Told } from '@gakufu/song'
 import { useEffect, useState } from 'react'
 import { bookAt } from './book/address.ts'
 import { loadPiece } from './book/books.ts'
-import { CutOpener } from './book/CutOpener.tsx'
 import {
   comingAt,
   IN_LIBRARY,
@@ -13,10 +12,10 @@ import {
   type Linked,
 } from './coming.ts'
 import { loadReport, loadScore, type KeptReport } from './db.ts'
+import { Fetched } from './Fetched.tsx'
 import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
-import { ListOpener } from './ListOpener.tsx'
-import { loadEditing, loadPages, loadSongs } from './lazy.ts'
+import { loadEditing, loadListPage, loadPages, loadSongs } from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
 import { listAddress, listedAt } from './lists.ts'
 import { Opening } from './Opening.tsx'
@@ -72,6 +71,18 @@ type OpenSong = {
   linked?: Linked
   list?: ReadIn
   Screen: Songs['SongScreen']
+}
+
+// What stands in place of a screen that could not be fetched.
+function notShown(why: string) {
+  return (
+    <main className="library">
+      <p className="problem" role="alert">
+        {why}
+      </p>
+      <a href="#/">Back to the library</a>
+    </main>
+  )
 }
 
 export function App() {
@@ -352,9 +363,37 @@ export function App() {
     showImported(id, report)
   }
 
-  if (list) return <ListOpener key={list} id={list} />
+  async function showList(id: string) {
+    const ListPage = await loadListPage()
+    return <ListPage id={id} />
+  }
+
+  // A book that is gone opens the library.
+  async function showCutting(id: string, left: AbortSignal) {
+    const { CutScreen, openCutting } = await loadPages()
+    const opened = await openCutting(id)
+    if (opened) return <CutScreen opened={opened} onImported={showImported} />
+    if (!left.aborted) location.replace('#/')
+  }
+
+  // A book's list has the id of the book, so each key says which it is of.
+  if (list) {
+    return (
+      <Fetched
+        key={`list ${list}`}
+        load={() => showList(list)}
+        refused={notShown}
+      />
+    )
+  }
   if (book) {
-    return <CutOpener key={book} book={book} onImported={showImported} />
+    return (
+      <Fetched
+        key={`cut ${book}`}
+        load={(left) => showCutting(book, left)}
+        refused={notShown}
+      />
+    )
   }
   if (!address) {
     return (
