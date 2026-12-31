@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { chooseSetting, useSettings } from './settings.ts'
-import { keepFocus } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
 
 // One hand of the panel: its instrument and what it plays, the drawing, and a
 // press away what the drawing doesn't say. What its marks mean is in Help.

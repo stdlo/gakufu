@@ -2,7 +2,7 @@ import type { Song } from '@gakufu/song'
 import { Transpose } from '../chords/Transpose.tsx'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
 import { Icon } from '../icons.tsx'
-import { keepFocus } from '../Tool.tsx'
+import { keepFocus } from '../keepFocus.ts'
 import type { Shapes } from './chordShapes.ts'
 import type { Going } from './going.ts'
 import { changeSize, sizeFrom } from './wordSize.ts'
@@ -22,16 +22,16 @@ export function transposedBy({ unmoved }: Song): number {
 // What is used most while a song is played, always in sight with it: the size of
 // its words, its key, what has it go by itself, and whose shapes stand over it.
 export function SongTools(props: {
-  song: Song
+  // How far the song is from the key it was written in.
+  semitones: number
   does: Going['does']
   onTranspose: (semitones: number) => void
   onPlay: () => void
   onScroll: () => void
 }) {
-  const { song, does, onTranspose } = props
+  const { semitones, does, onTranspose } = props
   const isPlaying = does === 'playing'
   const { songSize, songShapes } = useSettings()
-  const semitones = transposedBy(song)
   return (
     <div
       className="bar song-tools"

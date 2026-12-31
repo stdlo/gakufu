@@ -11,7 +11,6 @@ import {
   eventAtCursor,
   eventsBetween,
   eventStarts,
-  isRest,
   nextEvent,
   partAt,
   pastWritableOctaves,
@@ -32,6 +31,7 @@ import {
   type Score,
 } from '@gakufu/core'
 import { withoutStalePasses } from './findings.ts'
+import { hasNotes } from './hasNotes.ts'
 import { legatosGone } from './legatoWords.ts'
 import { brokenJump } from './jumps.ts'
 import { inWords, pressedBy, type Told } from './pointer.ts'
@@ -162,18 +162,6 @@ export function firstEvent(score: Score): EventRef | undefined {
   const first = { part: 0, staff: 0, measure: 0, voice: 0, event: 0 }
   const has = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events[0]
   return has ? first : nextEvent(score, first)
-}
-
-function hasNotes(score: Score): boolean {
-  return score.parts.some((part) =>
-    part.staves.some((staff) =>
-      staff.measures.some((measure) =>
-        measure.voices.some((voice) =>
-          voice.events.some((event) => !isRest(event)),
-        ),
-      ),
-    ),
-  )
 }
 
 function modeToStart(): EditingMode {

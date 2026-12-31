@@ -59,7 +59,7 @@ import { SongBar } from './SongBar.tsx'
 import { songCommands } from './songCommands.ts'
 import { SongSheet } from './SongSheet.tsx'
 import { SongText } from './SongText.tsx'
-import { SongTools } from './SongTools.tsx'
+import { SongTools, transposedBy } from './SongTools.tsx'
 import { useStaying } from './staying.ts'
 import { hearSound, hush, playChord } from './sounding.ts'
 import { THIS_SONG, ThisSong } from './ThisSong.tsx'
@@ -358,7 +358,7 @@ export function SongScreen(props: {
   const size: CSSProperties & Record<'--size', string> = { '--size': songSize }
   const tools = (
     <SongTools
-      song={song}
+      semitones={transposedBy(song)}
       does={going.does}
       onPlay={goer.togglePlaying}
       onScroll={goer.toggleScrolling}

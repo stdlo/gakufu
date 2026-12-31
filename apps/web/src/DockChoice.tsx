@@ -6,7 +6,7 @@ import {
   type Side,
 } from './dock.ts'
 import { Icon, type IconName } from './icons.tsx'
-import { keepFocus } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
 
 const SIDES: { side: Side; icon: IconName; label: string }[] = [
   { side: 'left', icon: 'panelLeft', label: 'On the left' },

@@ -14,7 +14,8 @@ import { commandById } from './lookup.ts'
 import { turnSource, turnToScore, useSource } from './source.ts'
 import { useEditor } from './store.ts'
 import { issuesOf, type Issue } from './issues.ts'
-import { hint, keepFocus, type Run } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
+import { hint, type Run } from './Tool.tsx'
 
 // The way to a score's issues, which says how many there are and is gone when
 // there are none.

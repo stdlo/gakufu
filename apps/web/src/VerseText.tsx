@@ -4,7 +4,7 @@ import { sameEvent } from './editor.ts'
 import { keyName } from './keyNames.ts'
 import { select } from './selection.ts'
 import { getEditor, update, useEditor } from './store.ts'
-import { keepFocus } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
 import {
   caretAt,
   dropVerseText,

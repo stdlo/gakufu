@@ -3,8 +3,8 @@ import { useRef } from 'react'
 import { HelpOpener } from '../Help.tsx'
 import { Icon } from '../icons.tsx'
 import { Opener } from '../Popover.tsx'
-import { keepFocus } from '../Tool.tsx'
-import type { Back } from '../ListBar.tsx'
+import type { Back } from '../BackLink.tsx'
+import { keepFocus } from '../keepFocus.ts'
 import { useWholeRow } from '../wholeRow.ts'
 
 // What the bar has words on, the least needed first.

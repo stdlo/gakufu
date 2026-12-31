@@ -16,7 +16,7 @@ import { clefHere, nearPitch, pitchName, typePitch } from './entry.ts'
 import { soundKey } from './playback.ts'
 import { useSounding } from './sounding.ts'
 import { getEditor, update, useEditor } from './store.ts'
-import { keepFocus } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
 
 const BLACK_KEYS = new Set([1, 3, 6, 8, 10])
 

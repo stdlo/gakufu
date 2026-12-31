@@ -16,7 +16,8 @@ import {
 import { usePlaying } from './playback.ts'
 import { PlusSheet } from './PlusSheet.tsx'
 import { useEditor } from './store.ts'
-import { keepFocus, Tool, type Run } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
+import { Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['whole', 'half', 'quarter', 'eighth', '16th']
 // A note is seldom made a whole one, which “+” has for it.

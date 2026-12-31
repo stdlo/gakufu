@@ -7,7 +7,8 @@ import { KIND_WORD } from './kinds.ts'
 import { isOffered, offeredWhen, whereOf } from './lookup.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { getEditor, useEditor } from './store.ts'
-import { CommandTool, keepFocus, type Run } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
+import { CommandTool, type Run } from './Tool.tsx'
 
 // The commands whose button stands in a place, as the table has them.
 export function commandsAt(place: Place): Command[] {

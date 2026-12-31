@@ -19,7 +19,8 @@ import type { HelpEntriesProps } from './HelpPopover.tsx'
 import { Opener } from './Popover.tsx'
 import { useSettings } from './settings.ts'
 import { SoundState } from './SoundState.tsx'
-import { CommandTool, hint, keepFocus } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
+import { CommandTool, hint } from './Tool.tsx'
 import { pressedBy, useHasKeyboard } from './pointer.ts'
 
 // What each mode is for, in the order they are learned.

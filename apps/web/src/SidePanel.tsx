@@ -13,7 +13,7 @@ import { Opener } from './Popover.tsx'
 import { useShownOn, type ShownOn } from './shownOn.ts'
 import { useLastHeard } from './sounding.ts'
 import { useEditor } from './store.ts'
-import { keepFocus } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
 
 // The panel that shows how to play what is selected: the hand there and where
 // it goes next, on each instrument it is shown on. While the score plays it

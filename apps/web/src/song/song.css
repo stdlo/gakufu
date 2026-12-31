@@ -20,23 +20,6 @@
   overscroll-behavior: none;
 }
 
-.song-head,
-.song-foot {
-  position: sticky;
-  z-index: 1;
-  flex: none;
-  /* A finger drawn over them scrolls a row of tools, and never the sheet. */
-  touch-action: pan-x;
-}
-
-.song-head {
-  top: 0;
-}
-
-.song-foot {
-  bottom: 0;
-}
-
 .song[data-reading] :is(.song-head, .song-foot) {
   visibility: hidden;
 }
@@ -66,11 +49,6 @@
   pointer-events: none;
 }
 
-.song-foot > :is(.report, .notice, .song-tools, .going) {
-  border-top: var(--line) solid var(--edge);
-  border-bottom: none;
-}
-
 /* While the song is read, what stops it stays at the foot of the screen, over
    the room of the bars. */
 .song[data-reading] .going {
@@ -96,26 +74,8 @@
   background: var(--chrome);
 }
 
-/* What stands last at the foot of the screen is clear of a phone's bar there. */
-.song-foot > :last-child {
-  padding-bottom: max(var(--space-6), var(--inset-bottom));
-}
-
 .song-work:has(~ .list-bar) > .song {
   --inset-bottom: 0px;
-}
-
-/* The tools share the row, and take a second one on the narrowest phone. */
-.song-tools {
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-4) var(--space-24);
-}
-
-.song-tools :is(.sizes, .transpose, .goes) {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
 }
 
 .going {
@@ -127,11 +87,6 @@
   min-width: 7ch;
   font-variant-numeric: tabular-nums;
   text-align: center;
-}
-
-.song-tools button {
-  min-width: var(--control);
-  font-variant-numeric: tabular-nums;
 }
 
 .song > .page {

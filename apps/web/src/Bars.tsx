@@ -1,5 +1,6 @@
 import type { DurationBase } from '@gakufu/core'
 import { useRef } from 'react'
+import { BackLink, type Back } from './BackLink.tsx'
 import { Icon } from './icons.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { buttonWord, commandById } from './lookup.ts'
@@ -10,10 +11,10 @@ import { issuesOf } from './issues.ts'
 import { useWholeRow } from './wholeRow.ts'
 import { closingFirst, commandsAt, MenuOpener } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
-import type { Back } from './ListBar.tsx'
 import { HelpOpener } from './Help.tsx'
 import { IssueCount } from './Issues.tsx'
-import { CommandTool, hint, keepFocus, Tool, type Run } from './Tool.tsx'
+import { keepFocus } from './keepFocus.ts'
+import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
@@ -32,20 +33,6 @@ const WORDED = [
 function leastNeededWords(bar: HTMLElement): Element[] {
   return WORDED.map((selector) => bar.querySelector(selector)).filter(
     (element) => element !== null,
-  )
-}
-
-// The way back from the score, to its list or else to the library.
-export function BackLink({ back }: { back: Back }) {
-  return (
-    <a
-      className="tool"
-      href={back?.to ?? '#/'}
-      aria-label={back ? 'Back to the list' : 'Back to the library'}
-      title={back?.name ?? 'Library'}
-    >
-      <Icon name="back" />
-    </a>
   )
 }
 

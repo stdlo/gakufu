@@ -1,5 +1,6 @@
 import type { Command } from './command.ts'
 import { Icon, type IconName } from './icons.tsx'
+import { keepFocus } from './keepFocus.ts'
 import {
   commandById,
   isOffered,
@@ -20,13 +21,6 @@ export function hint(command: Command, isHere = true): string {
   const keys = keysText(command, getSettings().arrows)
   const named = keys ? `${command.title} (${keys})` : command.title
   return isHere ? named : `${named}, ${offeredWhen(command)}`
-}
-
-// Keeps a click from leaving the focus on a bar's button, where the next
-// Space, meant to play, would press the button again. The button is
-// still reached and pressed from the keyboard.
-export function keepFocus(event: React.PointerEvent): void {
-  event.preventDefault()
 }
 
 // A button that runs one command. It takes its hint and its key from the

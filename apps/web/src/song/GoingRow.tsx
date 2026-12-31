@@ -2,7 +2,7 @@ import { durationText, durationTimes, type Song } from '@gakufu/song'
 import { secondsToPlay } from '@gakufu/song/play'
 import { useMemo } from 'react'
 import { FASTEST, percentOf, SLOWEST, SPEED_STEP } from '../Speed.tsx'
-import { keepFocus } from '../Tool.tsx'
+import { keepFocus } from '../keepFocus.ts'
 import type { Going } from './going.ts'
 
 // How much faster or slower a press has the song scroll.
