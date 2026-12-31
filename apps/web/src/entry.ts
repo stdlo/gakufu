@@ -13,8 +13,10 @@ import {
   keyAlter,
   measureMetaAt,
   midiNumber,
+  mostAtOnce,
   nearestOctave,
   nextEvent,
+  partAt,
   pitchAtStaffLine,
   pitchFromMidi,
   removeTies,
@@ -36,6 +38,7 @@ import {
   type KeySignature,
   type MeasureRef,
   type Note,
+  type Part,
   type Pitch,
   type Score,
   type Step,
@@ -211,6 +214,15 @@ export function pitchName({ step, alter, octave }: Pitch): string {
   return `${step}${sign.repeat(Math.abs(alter))}${octave}`
 }
 
+// Why so many notes can't sound together in a part, if they can't.
+export function pastMost(part: Part, count: number): string | undefined {
+  const most = mostAtOnce(part)
+  if (count <= most) return undefined
+  return part.instrument === 'recorder'
+    ? 'A recorder plays one note at a time.'
+    : `All ${most} strings have a note already.`
+}
+
 const NOTES_ON: Told = {
   keys: 'Notes is on: the piano’s keys write. Esc ends it.',
   touch: 'The piano writes now. “Done” ends it.',
@@ -223,10 +235,15 @@ const NOTES_ON: Told = {
 export function typeKeys(editor: Editor, midis: number[]): Editor {
   if (editor.mode.name === 'view' || midis.length === 0) return editor
   const writing = editor.mode.name === 'notes' ? editor : toggleNotes(editor)
-  if (stackedOn(writing)) return midis.reduce(stackKey, writing)
-  const notes = midis
-    .toSorted((a, b) => a - b)
-    .map((midi) => pitchFromMidi(midi, keyAtCursor(writing)))
+  const upward = midis.toSorted((a, b) => a - b)
+  const onto = stackedOn(writing)
+  if (onto) return stackKeys(writing, onto, upward)
+  const past = pastMost(
+    partAt(writing.score, writing.cursor.part),
+    midis.length,
+  )
+  if (past) return refuse(writing, past)
+  const notes = upward.map((midi) => pitchFromMidi(midi, keyAtCursor(writing)))
   const written = write(
     writing,
     { duration: writing.duration, notes },
@@ -237,18 +254,27 @@ export function typeKeys(editor: Editor, midis: number[]): Editor {
     : refuse(written, NOTES_ON)
 }
 
-// Puts the note of a piano's key into the note or chord that is stacked on.
-function stackKey(editor: Editor, midi: number): Editor {
-  const onto = stackedOn(editor)
-  if (!onto) return editor
+// Puts the notes of a piano's keys, the lowest first, into the note or chord
+// that is stacked on, as one change. A key whose note it has adds none.
+function stackKeys(editor: Editor, onto: EventRef, midis: number[]): Editor {
   const { key } = measureMetaAt(editor.score, onto.measure)
-  const pitch = pitchFromMidi(midi, key)
-  const isThere = eventAt(editor.score, onto).notes.some(
-    (note) => midiNumber(note) === midi,
+  const there = eventAt(editor.score, onto).notes.map((note) =>
+    midiNumber(note),
   )
-  return isThere
-    ? refuse(editor, `${pitchName(pitch)} is in the chord already.`)
-    : addToEvent(editor, onto, pitch)
+  const added = midis.filter((midi) => !there.includes(midi))
+  const [has] = midis
+  if (added.length === 0 && has !== undefined) {
+    const name = pitchName(pitchFromMidi(has, key))
+    return refuse(editor, `${name} is in the chord already.`)
+  }
+  const part = partAt(editor.score, onto.part)
+  const past = pastMost(part, there.length + added.length)
+  if (past) return refuse(editor, past)
+  return addNotesToEvent(
+    editor,
+    onto,
+    added.map((midi) => pitchFromMidi(midi, key)),
+  )
 }
 
 // The editor with the cursor at a place and what is there selected, so that
@@ -404,22 +430,36 @@ export function playNote(
   }
 }
 
-// Adds a note to an event, making a chord. A note cut by a barline is
-// several tied events, and each gets it.
+// Adds a note to an event, making a chord.
 export function addToEvent(editor: Editor, at: EventRef, pitch: Note): Editor {
+  const added = addNotesToEvent(editor, at, [pitch])
+  return added.score === editor.score
+    ? refuse(editor, `${pitchName(pitch)} is in the chord already.`)
+    : added
+}
+
+// Adds notes to an event as one change, making a chord. A note cut by a
+// barline is several tied events, and each gets them.
+function addNotesToEvent(
+  editor: Editor,
+  at: EventRef,
+  pitches: Note[],
+): Editor {
   const chain = tiedChain(editor.score, at)
   const score = chain.reduce(
     (added, ref, index) =>
-      addNote(
+      pitches.reduce(
+        (chord, pitch) =>
+          addNote(
+            chord,
+            ref,
+            index < chain.length - 1 ? { ...pitch, tieToNext: true } : pitch,
+          ),
         added,
-        ref,
-        index < chain.length - 1 ? { ...pitch, tieToNext: true } : pitch,
       ),
     editor.score,
   )
-  return score === editor.score
-    ? refuse(editor, `${pitchName(pitch)} is in the chord already.`)
-    : commit(editor, score, { lastPitch: pitch })
+  return commit(editor, score, { lastPitch: pitches.at(-1) })
 }
 
 // Adds a note by its letter to the selected event, making a chord. It

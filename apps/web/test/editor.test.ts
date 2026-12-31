@@ -429,7 +429,8 @@ test('a piano key writes its own pitch, spelled in the key, and stacking adds it
     'A#5:quarter',
     'r:half',
   ])
-  const chord = typeKeys(typeKeys(toggleStacking(one), [57]), [62])
+  const onPiano = typeKeys(toggleNotes(piano()), [66])
+  const chord = typeKeys(typeKeys(toggleStacking(onPiano), [57]), [62])
   assert.deepEqual(written(chord.score, 0), [
     'A3+D4+F#4:quarter',
     'r:quarter',
@@ -443,7 +444,7 @@ test('a piano key writes its own pitch, spelled in the key, and stacking adds it
 })
 
 test('piano keys held together write one chord, taken back by one Undo', () => {
-  const before = toggleNotes(blank())
+  const before = toggleNotes(piano())
   const chord = typeKeys(before, [72, 65, 69])
   assert.deepEqual(written(chord.score, 0), [
     'F4+A4+C5:quarter',
@@ -452,6 +453,24 @@ test('piano keys held together write one chord, taken back by one Undo', () => {
   ])
   assert.equal(chord.cursor.tick, TICKS_PER_QUARTER)
   assert.equal(undo(chord).score, before.score)
+})
+
+test('while stacking, piano keys held together go in as one change, but for a note that is there already', () => {
+  const one = typeKeys(toggleStacking(toggleNotes(piano())), [60])
+  const chord = typeKeys(one, [67, 60, 64])
+  assert.equal(written(chord.score, 0)[0], 'C4+E4+G4:quarter')
+  assert.equal(undo(chord).score, one.score)
+})
+
+test('piano keys held together that the instrument can’t play together are refused', () => {
+  const recorder = toggleNotes(blank())
+  const two = typeKeys(recorder, [65, 69])
+  assert.equal(two.score, recorder.score)
+  assert.equal(two.notice, 'A recorder plays one note at a time.')
+  const one = toggleStacking(typeKeys(recorder, [65]))
+  const stacked = typeKeys(one, [69])
+  assert.equal(stacked.score, one.score)
+  assert.equal(stacked.notice, 'A recorder plays one note at a time.')
 })
 
 test('a piano key pressed in Normal goes to Notes, writes there, and says so', () => {

@@ -10,7 +10,6 @@ import {
   isRest,
   keyAlter,
   measureMetaAt,
-  mostAtOnce,
   midiNumber,
   partAt,
   repitchNote,
@@ -36,7 +35,7 @@ import {
   single,
   type Editor,
 } from './editor.ts'
-import { addToEvent, middleAt } from './entry.ts'
+import { addToEvent, middleAt, pastMost } from './entry.ts'
 import { withLengthOf } from './modes.ts'
 import { atCursor, moveStaff, select } from './selection.ts'
 import { inWords, type Told } from './pointer.ts'
@@ -347,12 +346,8 @@ export function removePicked(editor: Editor, { at, place }: Picked): Editor {
 // Why an event takes no more notes, when it has as many as its instrument
 // sounds at once.
 function fullAt(editor: Editor, at: EventRef): string | undefined {
-  const part = partAt(editor.score, at.part)
-  const most = mostAtOnce(part)
-  if (eventAt(editor.score, at).notes.length < most) return undefined
-  return part.instrument === 'recorder'
-    ? 'A recorder plays one note at a time.'
-    : `All ${most} strings have a note already.`
+  const { notes } = eventAt(editor.score, at)
+  return pastMost(partAt(editor.score, at.part), notes.length + 1)
 }
 
 const ADDS_TO_ONE = 'A note is added to one note, chord, or rest: select one.'
