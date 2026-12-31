@@ -5,6 +5,10 @@
   position: relative;
   display: grid;
   min-height: 0;
+  /* What a floating window is resized by reaches past its corners, and past
+     the screen's edge when the window is near it, which would let the whole
+     page slide sideways. */
+  overflow-x: clip;
 }
 
 /* The score's place, with what lies over the page there and nowhere else. */

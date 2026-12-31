@@ -244,6 +244,14 @@ for (const sample of ['Ode to Joy', 'Study in A minor', 'Jingle Bells']) {
   })
 }
 
+test('a fingering window that floats by the edge of the screen leaves the page no wider than the screen', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Study in A minor')
+  await isAt(page, 'float')
+  await page.evaluate(() => window.scrollTo(100, 0))
+  assert.equal(await page.evaluate(() => window.scrollX), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('the fingering window grows and shrinks with what is in it, up to the room there is, and then scrolls', async () => {
   const { page, errors } = await openWith(WIDE_DESK, 'Ode to Joy')
   const height = async () => (await boxOf(fingering(page))).height
