@@ -158,10 +158,6 @@
   pointer-events: none;
 }
 
-:root[data-pointer='mouse'] .editor[data-mode='view'] .window-room {
-  bottom: 0;
-}
-
 /* Where a window that is dragged to an edge docks once it is let go. */
 .docks-here {
   position: absolute;

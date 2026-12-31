@@ -171,7 +171,12 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
       await isClear('viewing')
       for (const menu of ['This score', 'Help']) {
         await openFrom(page, menu)
-        await isClear(menu)
+        // It stands under its button, which is on the bar over the other.
+        assert.deepEqual(
+          await overlapping(page),
+          ['editing bar and popover'],
+          `${menu}, ${at}`,
+        )
         await page.keyboard.press('Escape')
       }
       await page.keyboard.press('!')

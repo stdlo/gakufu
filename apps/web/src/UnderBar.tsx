@@ -13,12 +13,13 @@ import { Tool, type Run } from './Tool.tsx'
 
 const HELD_KEYS = ['Shift', 'Control', 'Alt', 'Meta']
 
-// Whether a mouse was pressed on the music and no key since, which says that
-// the mouse alone is in use. A key that is held while the mouse is pressed is
-// part of that press.
-export function useAtMouse(): boolean {
+// Whether a mouse was pressed on the music and no key since, all while editing,
+// which says that the mouse alone is in use. A key that is held while the mouse
+// is pressed is part of that press.
+export function useAtMouse(isEditing: boolean): boolean {
   const [isAtMouse, setAtMouse] = useState(false)
   useEffect(() => {
+    if (!isEditing) return
     // The press is over by then, so that nothing moves under it.
     const onPointerUp = ({ pointerType, target }: PointerEvent) => {
       const isOnMusic = target instanceof Element && target.closest('.music')
@@ -32,8 +33,9 @@ export function useAtMouse(): boolean {
     return () => {
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('keydown', onKeyDown, { capture: true })
+      setAtMouse(false)
     }
-  }, [])
+  }, [isEditing])
   return isAtMouse
 }
 

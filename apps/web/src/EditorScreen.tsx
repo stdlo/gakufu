@@ -63,6 +63,7 @@ import {
   toggleRepeating,
   usePlaying,
 } from './playback.ts'
+import { changeInSight } from './placeInSight.ts'
 import { PlayIn } from './PlayIn.tsx'
 import { turnPage } from './reading.ts'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
@@ -245,7 +246,7 @@ export function EditorScreen(props: {
   // guitar's neck, which writes them too, is open.
   const [piano, setPiano] = useState(false)
   const isByTouch = usePointer() === 'touch'
-  const isAtMouse = useAtMouse()
+  const isAtMouse = useAtMouse(mode !== 'view')
   const hasKeyboard = useHasKeyboard()
   const showsPages = source?.shown === true && !reading
   const showsIssues = hasIssues && !reading
@@ -392,7 +393,9 @@ export function EditorScreen(props: {
     arrows: settings.arrows,
   })
   function run(command: Command, answer = '') {
-    setSharedAs(undefined)
+    // Going to another mode is not yet doing something else, and the music
+    // would move as the bar over it goes.
+    if (command.kind !== 'modes') setSharedAs(undefined)
     // The score is the take's until it ends, which `update` says.
     if (isTaking()) {
       update((editor) => editor)
@@ -413,8 +416,13 @@ export function EditorScreen(props: {
       update((editor) => refuse(editor, notice))
       return
     }
-    if (edit) keepingTyped((editor) => edit(editor, answer))
-    else keepTyped()
+    if (edit) {
+      keepingTyped((editor) =>
+        changeInSight(editor, (from) => edit(from, answer)),
+      )
+    } else {
+      keepTyped()
+    }
     act?.(shell)
   }
 
@@ -504,7 +512,7 @@ export function EditorScreen(props: {
       data-reading={reading || undefined}
     >
       {!isByTouch && <TopBar {...onBar} listing={palette !== undefined} />}
-      {!isByTouch && mode !== 'view' && <EditBar run={run} />}
+      {!isByTouch && <EditBar run={run} />}
       {unsaved && (
         <div className="report" role="alert">
           <p className="problem">Not saved: the browser refused to store it.</p>
@@ -558,9 +566,7 @@ export function EditorScreen(props: {
             }}
           />
           <div className="window-room" ref={room} />
-          {isAtMouse && !isByTouch && mode !== 'view' && !isTextOpen && (
-            <UnderBar run={run} />
-          )}
+          {isAtMouse && !isByTouch && !isTextOpen && <UnderBar run={run} />}
           {isByTouch && !hasKeyboard && <Saying run={run} />}
         </div>
         {showsIssues && (
@@ -593,7 +599,7 @@ export function EditorScreen(props: {
             {isByTouch && mode === 'view' && <TouchBar {...onBar} />}
           </div>
         )}
-        {props.list && mode === 'view' && (
+        {props.list && !hasKit && (
           <ListBar title={title} list={props.list} onOpen={openNeighbour} />
         )}
         {typedLine && (

@@ -12,6 +12,7 @@ import { EVENT_PLACE } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
 import { isReading, setReading, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
+import { setLooker } from './placeInSight.ts'
 import { PassageMarks } from './PassageMarks.tsx'
 import { passageLines, type PassageLine } from './passageMarks.ts'
 import { enlargeWithFingers } from './larger.ts'
@@ -86,7 +87,6 @@ export function ScoreSurface(props: {
   const selection = useEditor((editor) => editor.selection)
   const cursor = useEditor((editor) => editor.cursor)
   const mode = useEditor((editor) => editor.mode)
-  const isViewing = mode.name === 'view'
   const reading = useEditor(isReading)
   const id = useEditor((editor) => editor.score.id)
   const issue = useEditor((editor) => editor.issue)
@@ -121,6 +121,22 @@ export function ScoreSurface(props: {
   // How far down the window the music was as the bars were about to change
   // from one pointer's to the other's.
   const heldAt = useRef<number>(undefined)
+  // Whether the page stays where it is until the next key or press, since the
+  // last one only went to another mode: what goes with the mode, as the
+  // fingering of both hands does, may take room from the page a moment later.
+  const isStill = useRef(false)
+  useEffect(() => {
+    const letGo = () => {
+      isStill.current = false
+    }
+    const options = { capture: true }
+    window.addEventListener('keydown', letGo, options)
+    window.addEventListener('pointerdown', letGo, options)
+    return () => {
+      window.removeEventListener('keydown', letGo, options)
+      window.removeEventListener('pointerdown', letGo, options)
+    }
+  }, [])
   const swipeHandlers = useSwipe(props.onSwipe)
   const [width, setWidth] = useState(0)
   const [height, setHeight] = useState(0)
@@ -176,6 +192,7 @@ export function ScoreSurface(props: {
       const isLower = scroller.clientHeight < lastHeight
       lastHeight = scroller.clientHeight
       if (!isLower || !overlay.current || isReading(getEditor())) return
+      if (isStill.current) return
       const isIdle = follower.current === undefined
       drawOverlay(created, overlay.current, getEditor(), isIdle, pressIssue)
       const { activeElement } = document
@@ -202,11 +219,25 @@ export function ScoreSurface(props: {
 
   // A score that another device's change was put in leaves the page where the
   // reader has it, which may be far from what is selected. So does a page laid
-  // out anew while the score plays: what sounds is kept in sight then.
-  const drawn = useRef({ score, width, look })
+  // out anew while the score plays: what sounds is kept in sight then. Going
+  // from mode to mode with keys or a mouse, and what is begun or ended in a
+  // mode at one place, as selecting is, move nothing on the screen.
+  const drawn = useRef({ score, width, look, issue, mode, selection, cursor })
   useLayoutEffect(() => {
     const before = drawn.current
-    drawn.current = { score, width, look }
+    drawn.current = { score, width, look, issue, mode, selection, cursor }
+    const isSamePlace =
+      before.selection?.head === selection?.head && before.cursor === cursor
+    const staysThere =
+      before.score === score &&
+      before.issue === issue &&
+      (before.mode.name === mode.name ? isSamePlace : pressedBy() === 'keys')
+    // The verses' text takes so much room that its note may be under it.
+    const isPassing =
+      staysThere &&
+      (before.mode !== mode || before.selection !== selection) &&
+      openText(getEditor()) === undefined
+    if (isPassing) isStill.current = true
     const isBroughtNow = before.score !== score && isBrought(score)
     const isLaidOutAnew = before.width !== width || before.look !== look
     const isSoundKept = isLaidOutAnew && follower.current !== undefined
@@ -215,7 +246,10 @@ export function ScoreSurface(props: {
         view.current,
         overlay.current,
         getEditor(),
-        !reading && !isBroughtNow && !isSoundKept,
+        !reading &&
+          !isBroughtNow &&
+          !isSoundKept &&
+          (isLaidOutAnew || !staysThere),
         pressIssue,
       )
     }
@@ -229,13 +263,13 @@ export function ScoreSurface(props: {
     const scroller = sheet.current
     const mark = overlay.current?.querySelector('.measure, .selected, .cursor')
     if (coveredTop === 0 && coveredFoot === 0) return
-    if (follower.current || !scroller || !mark) return
+    if (follower.current || isStill.current || !scroller || !mark) return
     const { top, bottom } = mark.getBoundingClientRect()
     const screen = scroller.getBoundingClientRect()
     if (bottom > screen.top && top < screen.bottom) {
       mark.scrollIntoView({ block: 'nearest' })
     }
-  }, [coveredTop, coveredFoot, isViewing, pointer])
+  }, [coveredTop, coveredFoot, pointer])
 
   useEffect(
     () => (sheet.current ? enlargeWithFingers(sheet.current) : undefined),
@@ -357,6 +391,27 @@ export function ScoreSurface(props: {
       return true
     })
     return () => setTurner(undefined)
+  })
+
+  // A mode begins at the first line that is whole on the screen, where what the
+  // editor is at is not on it.
+  useEffect(() => {
+    setLooker((editor) => {
+      const drawn = view.current
+      if (!drawn) return undefined
+      const { top, bottom } = screen()
+      const head = editor.selection?.head
+      const at = head
+        ? drawn.eventBox(head, true)
+        : drawn.cursorBox(editor.cursor, true)
+      if (at && at.top + at.height > top && at.top < bottom) return undefined
+      const lines = drawn.lines()
+      const whole = lines.find(
+        (line) => line.top >= top && line.bottom <= bottom,
+      )
+      return (whole ?? lines.find((line) => line.bottom > top))?.first
+    })
+    return () => setLooker(undefined)
   })
 
   // The line the top of the screen is in, by its first measure. A line that
@@ -516,6 +571,7 @@ export function ScoreSurface(props: {
                 at={head}
                 box={textBox}
                 verse={verse}
+                isStill={isStill}
                 onDone={() => update(toNormal)}
               />
             )}

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import {
   eventAt,
   guitarStudy,
@@ -856,6 +857,125 @@ test("each mode's word is on the status line in its colour, and the cursor has t
   assert.equal(normal?.cursor, 'color(srgb 0.658824 0.227451 0.133333 / 0.16)')
   for (const mode of turned) assert.equal(mode.cursor, mode.block, mode.word)
   assert.equal(new Set(shown.map(({ block }) => block)).size, 7)
+  assert.deepEqual(errors, [])
+})
+
+// Where the music is on the screen, with the first tool of the top bar and the
+// Fingering window, once whatever was to move has.
+function placesOnScreen(page: Page) {
+  return page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame += 1) {
+      await new Promise(requestAnimationFrame)
+    }
+    const places = document.querySelectorAll(
+      '.systems .system, .bar .play, .window',
+    )
+    return [...places].map((place) => {
+      const { left, top } = place.getBoundingClientRect()
+      return `${left.toFixed(1)} ${top.toFixed(1)}`
+    })
+  })
+}
+
+// A score of 332 measures.
+const LONG_SCORE = fileURLToPath(
+  new URL(
+    '../../../../fixtures/musicxml/kralik-einleitung.mxl',
+    import.meta.url,
+  ),
+)
+
+// Every way from viewing to editing, from mode to mode, and back.
+const THROUGH_THE_MODES: { press?: string; click?: string; word: string }[] = [
+  { press: 'e', word: 'Normal' },
+  { press: 'n', word: 'Notes' },
+  { press: 'Escape', word: 'Normal' },
+  { press: '#', word: 'Fingers' },
+  { press: 'm', word: 'Measures' },
+  { press: 'w', word: 'Lyrics' },
+  { press: 'Escape', word: 'Normal' },
+  { press: 'q', word: 'Chords' },
+  { press: 'Escape', word: 'Normal' },
+  { press: 'Escape', word: 'View' },
+  { click: 'Edit', word: 'Normal' },
+  { click: 'Notes', word: 'Notes' },
+  { click: 'Measures', word: 'Measures' },
+  { click: 'Lyrics', word: 'Lyrics' },
+  { click: 'View', word: 'View' },
+]
+
+for (const [beside, kept] of [
+  ['nothing', undefined],
+  ['Fingering docked at the foot', 'bottom'],
+  ['Fingering in a window', 'float'],
+] as const) {
+  test(`with ${beside} beside it, the music stays where it is on the screen through every change of mode, at the top, the middle, and the end of a score`, async () => {
+    const { page, errors } = await openApp()
+    if (kept) {
+      await page.evaluate((at) => {
+        localStorage.setItem(
+          'gakufu.fingering',
+          JSON.stringify({ wide: { at } }),
+        )
+      }, kept)
+      await page.reload()
+    }
+    await page.locator('input[type=file]').setInputFiles(LONG_SCORE)
+    await page.locator('.systems svg').first().waitFor()
+    await laidOut(page)
+    if (kept) await page.keyboard.press('p')
+    for (const share of [0, 0.5, 1]) {
+      // The selected note is left behind at the top as the page is scrolled.
+      await page.locator('.sheet').evaluate((sheet, to) => {
+        sheet.scrollTop = (sheet.scrollHeight - sheet.clientHeight) * to
+      }, share)
+      await laidOut(page)
+      const before = await placesOnScreen(page)
+      for (const { press, click, word } of THROUGH_THE_MODES) {
+        const way = `${press ?? click} to ${word}, ${share} of the way down`
+        if (press) await page.keyboard.press(press)
+        else
+          await page.getByRole('button', { name: click, exact: true }).click()
+        await page.locator('.status .mode', { hasText: word }).waitFor()
+        assert.deepEqual(await placesOnScreen(page), before, way)
+      }
+    }
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('the verses open as one text at the selected note, with the page where it was', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles(LONG_SCORE)
+  await page.locator('.systems svg').first().waitFor()
+  await laidOut(page)
+  await page.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight / 2
+  })
+  await laidOut(page)
+  for (const key of ['e', 'w']) await page.keyboard.press(key)
+  const before = await placesOnScreen(page)
+  await page.keyboard.press('Shift+Enter')
+  await versesBox(page).waitFor()
+  assert.deepEqual(await placesOnScreen(page), before)
+  assert.deepEqual(errors, [])
+})
+
+test('a mode begins at the first whole line on the screen where the selected note was scrolled off it', async () => {
+  const { page, errors } = await openApp()
+  await page.locator('input[type=file]').setInputFiles(LONG_SCORE)
+  await page.locator('.systems svg').first().waitFor()
+  await laidOut(page)
+  await page.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight / 2
+  })
+  await laidOut(page)
+  await page.keyboard.press('e')
+  const mark = await page.locator('.overlay .selected').boundingBox()
+  const sheet = await page.locator('.sheet').boundingBox()
+  assert.ok(mark && sheet)
+  assert.ok(mark.y >= sheet.y)
+  assert.ok(mark.y + mark.height <= sheet.y + sheet.height)
   assert.deepEqual(errors, [])
 })
 
@@ -1756,7 +1876,7 @@ test('the top bar has its buttons in one place whatever the title, and one that 
     )
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
-  assert.equal(places[0]?.length, 8)
+  assert.equal(places[0]?.length, 9)
   assert.deepEqual(places[0], places[1])
 
   await openSample(page, 'Ode to Joy')
@@ -1813,7 +1933,7 @@ test('on a computer Notes has about thirty buttons in sight, and “More” hold
   await page.keyboard.press('e')
   await page.keyboard.press('n')
   const inSight = await page.locator('.bar :is(button, a):visible').count()
-  assert.ok(inSight <= 30, String(inSight))
+  assert.ok(inSight <= 31, String(inSight))
   await openFrom(page, 'More')
   const more = page.getByRole('dialog', { name: 'More' })
   assert.deepEqual(await more.locator('.actions button').allTextContents(), [

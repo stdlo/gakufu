@@ -24,6 +24,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- Going from viewing to editing, back, or from mode to mode no longer moves the page: the editing bar stands dimmed while viewing, a floating Fingering window stays where it is, and a mode begins where you are looking.
+- Opening the verses as one text stays at the selected note instead of going to the first.
 - Slashes in place of notes, for “play the chord here”: `slashes` puts one on each beat of the selected notes or measures, and `rhythm slashes` one on each note of their rhythm, typed or in Marks; the same again takes them off. A slash plays the chord named over it, or the last one named, on a guitar in its usual shape. MusicXML keeps them both ways, and MuseScore files bring theirs in. A Gakufu file with one opens only in this version or a later one.
 - A paragraph of text over the music or under it, as a book has with an exercise: “Text above the music” and “Text below the music” under “Layout” in “This score”, or `above` and `below` on the typed line. MusicXML files keep it both ways, and MuseScore’s frames of text come in as one.
 - In Notes a click or a tap on a note’s head selects that note, and the next letter is written over it. A tap elsewhere on a staff writes nothing: it says where the piano’s next key writes.

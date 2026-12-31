@@ -106,7 +106,7 @@ function OpeningScore(
   return (
     <div className="editor opening">
       {!isByTouch && <TitleBar title={title} />}
-      {!isByTouch && isEmpty && (
+      {!isByTouch && (
         <div className="bar edit">
           <span className="tool" />
         </div>

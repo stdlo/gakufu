@@ -5,7 +5,8 @@ import { Icon } from './icons.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { buttonWord, commandById } from './lookup.ts'
 import { DISTANCES } from './scoreCommands.ts'
-import { useEditor } from './store.ts'
+import { refuseWhileViewing } from './editor.ts'
+import { update, useEditor } from './store.ts'
 import { DotTool, FLAT, LengthTools, SHARP } from './noteTools.tsx'
 import { issuesOf } from './issues.ts'
 import { useWholeRow } from './wholeRow.ts'
@@ -99,11 +100,9 @@ export function TopBar(props: {
           <span>Edit</span>
         </button>
       </div>
-      {viewing && (
-        <div className="read">
-          <Tool id="read" run={run} icon="stand" text="Read" />
-        </div>
-      )}
+      <div className="read">
+        <Tool id="read" run={run} icon="stand" text="Read" />
+      </div>
       <Tool
         id="play"
         run={run}
@@ -168,12 +167,14 @@ function ModeTools(props: { run: Run }) {
   )
 }
 
-// The bar for changing the score, shown only while editing. Every tool has
-// one place, whatever the mode: undo, the modes, the length of the next note,
-// and what most notes are given, which some modes dim. What is wanted less
-// often is in the menus its last buttons open.
+// The bar for changing the score. It is there while viewing too, with every
+// tool dimmed, so that nothing on the screen moves as editing starts and ends.
+// Every tool has one place, whatever the mode: undo, the modes, the length of
+// the next note, and what most notes are given, which some modes dim. What is
+// wanted less often is in the menus its last buttons open.
 export function EditBar(props: { run: Run }) {
   const { run } = props
+  const viewing = useEditor((editor) => editor.mode.name === 'view')
   const canUndo = useEditor((editor) => editor.past.length > 0)
   const canRedo = useEditor((editor) => editor.future.length > 0)
   return (
@@ -194,15 +195,45 @@ export function EditBar(props: { run: Run }) {
         <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
-        <MenuOpener place="marks">Marks</MenuOpener>
+        {viewing ? (
+          <ShutMenu>Marks</ShutMenu>
+        ) : (
+          <MenuOpener place="marks">Marks</MenuOpener>
+        )}
       </div>
       <div className="group">
-        <MenuOpener place="measure">Measure</MenuOpener>
-        <Opener popover="more" className="tool" onPointerDown={keepFocus}>
-          More
-        </Opener>
+        {viewing ? (
+          <>
+            <ShutMenu>Measure</ShutMenu>
+            <ShutMenu>More</ShutMenu>
+          </>
+        ) : (
+          <>
+            <MenuOpener place="measure">Measure</MenuOpener>
+            <Opener popover="more" className="tool" onPointerDown={keepFocus}>
+              More
+            </Opener>
+          </>
+        )}
       </div>
     </div>
+  )
+}
+
+// What stands for the button of a menu while viewing, when nothing in the menu
+// can be done: a press says so, as one on any tool there does.
+function ShutMenu({ children: name }: { children: string }) {
+  return (
+    <button
+      type="button"
+      className="tool"
+      aria-disabled
+      title={`${name}, while editing`}
+      onPointerDown={keepFocus}
+      onClick={() => update(refuseWhileViewing)}
+    >
+      <span>{name}</span>
+    </button>
   )
 }
 

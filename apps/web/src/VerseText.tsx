@@ -44,6 +44,9 @@ export function VerseText() {
   const text = useEditor(openText)
   const head = useEditor((editor) => editor.selection?.head)
   const box = useRef<HTMLTextAreaElement>(null)
+  // Where the caret was last seen. The key that opened the text is let go over
+  // it, and goes nowhere by that.
+  const lastCaret = useRef<number>(undefined)
   // Where the caret goes once a button's change to the text is in the box.
   const wanted = useRef<number>(undefined)
 
@@ -54,6 +57,7 @@ export function VerseText() {
     if (!box.current || !opened || !selection || mode.name !== 'lyrics') return
     const at = caretAt(opened, selection.head, mode.verse)
     box.current.setSelectionRange(at, at)
+    lastCaret.current = at
   }, [])
 
   // A note selected on the page puts the caret at its syllable, in the
@@ -82,6 +86,12 @@ export function VerseText() {
 
   if (!text) return null
   const fit = fitOf(text)
+
+  function followMoved(area: HTMLTextAreaElement) {
+    if (area.selectionStart === lastCaret.current) return
+    lastCaret.current = area.selectionStart
+    followCaret(area)
+  }
 
   function type(now: string) {
     update((editor) => typeVerseText(editor, now))
@@ -125,11 +135,12 @@ export function VerseText() {
         value={text.now}
         onChange={(event) => {
           type(event.target.value)
+          lastCaret.current = event.target.selectionStart
           followCaret(event.target)
         }}
         // Wherever the caret is put, by a key or a press.
-        onKeyUp={(event) => followCaret(event.currentTarget)}
-        onClick={(event) => followCaret(event.currentTarget)}
+        onKeyUp={(event) => followMoved(event.currentTarget)}
+        onClick={(event) => followMoved(event.currentTarget)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') update(dropVerseText)
           else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {

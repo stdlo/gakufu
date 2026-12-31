@@ -96,7 +96,7 @@
   min-width: 8ch;
 }
 
-/* Read has a place on the bar, while viewing, only from the width at which
+/* Read has a place on the bar only from the width at which
    the bar holds one tool more with issues. On a narrower screen
    a list is read as it opens, and `R` and the command list read any score. */
 @media screen and (max-width: 839px) {
@@ -543,12 +543,6 @@
     var(--covered-foot, 0px),
     var(--under-bar, 0px) + var(--space-16)
   );
-
-  &::after {
-    content: '';
-    display: block;
-    height: var(--under-bar, 0px);
-  }
 }
 
 .bar.under .keys {
@@ -559,7 +553,7 @@
 /* While a score is read, the bars are away, and with them what is said over
    the score: the page is the music alone, and a tap in its middle brings
    them back. */
-.editor[data-reading] :is(.bar.top, .status, .saying, .report) {
+.editor[data-reading] :is(.bar, .status, .saying, .report) {
   display: none;
 }
 

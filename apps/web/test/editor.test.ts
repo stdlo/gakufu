@@ -52,6 +52,7 @@ import {
   showRecorderSystem,
 } from '../src/partChanges.ts'
 import { cut, copy, paste } from '../src/clipboard.ts'
+import { changeInSight, setLooker } from '../src/placeInSight.ts'
 import { graceTyped } from '../src/graceChanges.ts'
 import {
   apply,
@@ -760,6 +761,33 @@ test('Escape goes from a mode to Normal and from Normal to View, where it stays,
   assert.deepEqual(several.selection, single(eventOf(0, 0)))
   assert.equal(keyed(viewing, 'n', 'w', 'q').mode.name, 'view')
   assert.equal(keyed(viewing, 'e').mode.name, 'normal')
+})
+
+test('a mode begins at the measure in sight where the selected note is off the screen, and leaving one goes nowhere', (t) => {
+  t.after(() => setLooker(undefined))
+  const start = select(editingOde(), eventOf(0, 0))
+  const viewing = keyed(start, 'z')
+  const enter = (editor: Editor, key: string) =>
+    changeInSight(editor, (from) => keyed(from, key))
+  // What the page answers while the selected note is on the screen.
+  setLooker(() => undefined)
+  assert.deepEqual(enter(viewing, 'e').selection, single(eventOf(0, 0)))
+  // And while the first measure that is whole on it is the sixth.
+  setLooker(() => 5)
+  assert.deepEqual(enter(viewing, 'e').selection, single(eventOf(5, 0)))
+  assert.deepEqual(enter(start, 'n').cursor.measure, 5)
+  assert.deepEqual(enter(start, 'z').selection, start.selection)
+  const notes = keyed(start, 'n')
+  assert.deepEqual(enter(notes, 'Escape').selection, notes.selection)
+  // Several notes are changed as a whole, wherever they are.
+  const several = keyed(start, 'Shift+ArrowRight')
+  assert.equal(enter(several, 'n').selection?.head.measure, 0)
+  // A finger changes what it touched.
+  mainPointer = 'coarse'
+  t.after(() => {
+    mainPointer = 'fine'
+  })
+  assert.deepEqual(enter(viewing, 'e').selection, single(eventOf(0, 0)))
 })
 
 test('Escape from Notes keeps what was written', () => {
