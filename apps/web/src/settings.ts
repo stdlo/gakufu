@@ -10,7 +10,7 @@ import {
   type LookName,
 } from './looks.ts'
 
-export const CHOICES = {
+const OFFERED = {
   look: LOOK_NAMES,
   // How Riso is printed: with all of a press's slips and screens, or in
   // register, with less on the page.
@@ -62,8 +62,12 @@ export const CHOICES = {
 } as const
 
 export type Settings = {
-  [Key in keyof typeof CHOICES]: (typeof CHOICES)[Key][number]
+  [Key in keyof typeof OFFERED]: (typeof OFFERED)[Key][number]
 }
+
+export const CHOICES: {
+  [Key in keyof Settings]: readonly Settings[Key][]
+} = OFFERED
 
 const DEFAULTS: Settings = {
   look: FALLBACK,
@@ -103,72 +107,24 @@ const KEY = 'gakufu.settings'
 const listeners = new Set<() => void>()
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)')
 
-// The stored value when it is one of the choices, or else the default.
-function pick<Choice extends string>(
-  choices: readonly Choice[],
+// Takes a stored value for a setting where it is one of its choices.
+function take<Key extends keyof Settings>(
+  settings: Settings,
+  key: Key,
   stored: unknown,
-  fallback: Choice,
-): Choice {
-  return choices.find((choice) => choice === stored) ?? fallback
+): void {
+  const choices: readonly Settings[Key][] = CHOICES[key]
+  settings[key] = choices.find((choice) => choice === stored) ?? settings[key]
 }
+
+const KEYS = Object.keys(CHOICES) as (keyof Settings)[]
 
 // Settings from stored values, with anything missing or no longer
 // offered replaced by its default.
 function validated(stored: Record<string, unknown>): Settings {
-  return {
-    look: pick(CHOICES.look, stored.look, DEFAULTS.look),
-    riso: pick(CHOICES.riso, stored.riso, DEFAULTS.riso),
-    theme: pick(CHOICES.theme, stored.theme, DEFAULTS.theme),
-    darkScore: pick(CHOICES.darkScore, stored.darkScore, DEFAULTS.darkScore),
-    accent: pick(CHOICES.accent, stored.accent, DEFAULTS.accent),
-    paper: pick(CHOICES.paper, stored.paper, DEFAULTS.paper),
-    scoreSize: pick(CHOICES.scoreSize, stored.scoreSize, DEFAULTS.scoreSize),
-    measureNumbers: pick(
-      CHOICES.measureNumbers,
-      stored.measureNumbers,
-      DEFAULTS.measureNumbers,
-    ),
-    octaveMarks: pick(
-      CHOICES.octaveMarks,
-      stored.octaveMarks,
-      DEFAULTS.octaveMarks,
-    ),
-    hints: pick(CHOICES.hints, stored.hints, DEFAULTS.hints),
-    chordKeys: pick(CHOICES.chordKeys, stored.chordKeys, DEFAULTS.chordKeys),
-    arrows: pick(CHOICES.arrows, stored.arrows, DEFAULTS.arrows),
-    wordmark: pick(CHOICES.wordmark, stored.wordmark, DEFAULTS.wordmark),
-    hands: pick(CHOICES.hands, stored.hands, DEFAULTS.hands),
-    panelNames: pick(
-      CHOICES.panelNames,
-      stored.panelNames,
-      DEFAULTS.panelNames,
-    ),
-    libraryOrder: pick(
-      CHOICES.libraryOrder,
-      stored.libraryOrder,
-      DEFAULTS.libraryOrder,
-    ),
-    samples: pick(CHOICES.samples, stored.samples, DEFAULTS.samples),
-    books: pick(CHOICES.books, stored.books, DEFAULTS.books),
-    pencil: pick(CHOICES.pencil, stored.pencil, DEFAULTS.pencil),
-    songSize: pick(CHOICES.songSize, stored.songSize, DEFAULTS.songSize),
-    songShapes: pick(
-      CHOICES.songShapes,
-      stored.songShapes,
-      DEFAULTS.songShapes,
-    ),
-    songColumns: pick(
-      CHOICES.songColumns,
-      stored.songColumns,
-      DEFAULTS.songColumns,
-    ),
-    songGuitar: pick(
-      CHOICES.songGuitar,
-      stored.songGuitar,
-      DEFAULTS.songGuitar,
-    ),
-    songPiano: pick(CHOICES.songPiano, stored.songPiano, DEFAULTS.songPiano),
-  }
+  const settings = { ...DEFAULTS }
+  for (const key of KEYS) take(settings, key, stored[key])
+  return settings
 }
 
 // What was chosen, as it is stored: only that, so that what was never
