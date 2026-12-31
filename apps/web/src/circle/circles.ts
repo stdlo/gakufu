@@ -81,6 +81,9 @@ export type Choice = {
   // list of everything else.
   command?: Command
   ring?: Choice[]
+  // What is said once it is made, for one that takes away what is written or
+  // writes over it. A slide has to come to rest on one of these.
+  takesAway?: string
 }
 
 // The way back from Length has none of them, for a finger that goes back.
@@ -166,7 +169,9 @@ function withFinger(editor: Editor, one: string): Editor {
   return { ...fingered, selection: editor.selection }
 }
 
-const FINGER_WAYS: Way[] = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']
+// Clockwise from the top, with the way back from Finger last, which only a guitar
+// has a finger for.
+const FINGER_WAYS: Way[] = ['n', 'ne', 'se', 's', 'sw', 'w', 'nw', 'e']
 
 function fingerOf(editor: Editor): Choice | undefined {
   const head = editor.selection?.head
@@ -177,7 +182,7 @@ function fingerOf(editor: Editor): Choice | undefined {
   const plucking = instrument === 'guitar' ? PLUCKING_FINGERS : []
   const fingers = [...numbers, ...plucking].map(String)
   return {
-    way: 'nw',
+    way: 'w',
     word: 'Finger',
     sign: { symbol: '1' },
     ring: fingers.flatMap((one, index) => {
@@ -192,11 +197,16 @@ function fingerOf(editor: Editor): Choice | undefined {
   }
 }
 
+// Near the left or the right edge the circle moves away from the finger, which is
+// then on the choice at that side, and a second tap on the note would make it.
+// So Delete stands at a slant, where neither edge leaves the finger, and at the
+// left is Finger, which changes nothing by itself.
 const DELETE: Choice = {
-  way: 'w',
+  way: 'nw',
   word: 'Delete',
   sign: { icon: 'erase' },
   command: commandById('delete'),
+  takesAway: 'Deleted',
 }
 
 const MORE: Choice = { way: 'sw', word: 'More', sign: { icon: 'plus' } }
@@ -223,25 +233,25 @@ function deleteOf(title: string, edit: (editor: Editor) => Editor): Choice {
 function wordCircle(verse: number): Choice[] {
   return [
     changeOf('Change the word', { name: 'lyrics', verse }),
+    MORE,
     deleteOf('Delete the word', (editor) => {
       const head = editor.selection?.head
       return head
         ? apply(editor, (score) => setLyric(score, head, verse, ''))
         : editor
     }),
-    MORE,
   ]
 }
 
 const CHORD_NAME_CIRCLE: Choice[] = [
   changeOf('Change the chord name', { name: 'chords' }),
+  MORE,
   deleteOf('Delete the chord name', (editor) => {
     const head = editor.selection?.head
     return head
       ? apply(editor, (score) => setChordSymbol(score, head, ''))
       : editor
   }),
-  MORE,
 ]
 
 function noteCircle(editor: Editor): (Choice | undefined)[] {
@@ -267,8 +277,8 @@ function noteCircle(editor: Editor): (Choice | undefined)[] {
       command: commandById('flatten'),
     },
     MORE,
-    DELETE,
     fingerOf(editor),
+    DELETE,
   ]
 }
 
@@ -308,6 +318,7 @@ function measureCircle(editor: Editor): (Choice | undefined)[] {
       word: 'Paste',
       sign: { icon: 'paste' },
       command: commandById('paste'),
+      takesAway: 'Pasted',
     },
     MORE,
     { ...DELETE, command: commandById('deleteMeasures') },
@@ -329,7 +340,7 @@ function restCircle(editor: Editor): Choice[] {
 }
 
 function fingerCircle(editor: Editor): (Choice | undefined)[] {
-  return [MORE, deleteOf('Delete the finger', withoutFinger), fingerOf(editor)]
+  return [MORE, fingerOf(editor), deleteOf('Delete the finger', withoutFinger)]
 }
 
 function circleOf(editor: Editor, { kind, verse }: Held) {

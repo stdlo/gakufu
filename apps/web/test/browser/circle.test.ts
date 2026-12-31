@@ -49,6 +49,8 @@ async function holderOn(page: Page) {
     choose: async (point: Point, name: string) => {
       await hold(point)
       await finger.goTo(await placeOf(page, name))
+      // What takes music away is lit once the finger has rested on it.
+      await isLit(page, name)
       await finger.up()
       await circleOn(page).waitFor({ state: 'detached' })
     },
@@ -211,6 +213,31 @@ test('a slide that goes back from the circle of Length does nothing, and leaves 
   await finger.up()
   await choice(page, 'Sharp').waitFor()
   assert.deepEqual(await stored(page, ODE), before)
+})
+
+test('a finger that passes over Delete deletes nothing, one that rests there does, and Undo is where the finger was', async () => {
+  const { page, errors, finger } = await openApp()
+  const before = await stored(page, ODE)
+  const note = await notehead(page, 1)
+  await finger.hold(note)
+  await finger.goTo(await placeOf(page, 'Delete'))
+  await finger.up()
+  // It is a tap away then.
+  assert.equal(await choice(page, 'Delete').isVisible(), true)
+  assert.deepEqual(await stored(page, ODE), before)
+  await page.keyboard.press('Escape')
+
+  await finger.choose(note, 'Delete')
+  assert.equal((await stored(page, ODE))[1], 'rest quarter')
+  const said = page.getByRole('status').filter({ hasText: 'Deleted' })
+  const box = await said.boundingBox()
+  assert.ok(box)
+  assert.ok(Math.abs(box.x + box.width / 2 - note.x) < 60)
+  assert.ok(Math.abs(box.y + box.height / 2 - note.y) < 80)
+  await said.getByRole('button', { name: 'Undo' }).tap()
+  assert.deepEqual(await stored(page, ODE), before)
+  await said.waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
 })
 
 test('a finger that rests for less than half a second, or creeps, scrolls, and a longer slide than the circle is wide does nothing', async () => {
@@ -472,12 +499,12 @@ test('each kind of thing has a circle of its own, with what they share in the sa
   }
   assert.equal(
     await held(await note()),
-    'n Sharp, ne Slur, e Length, se Word, s Flat, sw More, w Delete, nw Finger',
+    'n Sharp, ne Slur, e Length, se Word, s Flat, sw More, w Finger, nw Delete',
   )
   const { x, y } = await note()
   assert.equal(
     await held({ x, y: y + 36 }),
-    'n Copy, ne Repeats, e Add, se Both staves, s Paste, sw More, w Delete',
+    'n Copy, ne Repeats, e Add, se Both staves, s Paste, sw More, nw Delete',
   )
 
   await finger.choose(await note(), 'Word')
@@ -485,7 +512,7 @@ test('each kind of thing has a circle of its own, with what they share in the sa
   await press(page, 'Keep', 'Done')
   assert.equal(
     await held(await written(page, 'one')),
-    'se Change, w Delete, sw More',
+    'se Change, sw More, nw Delete',
   )
 
   await finger.choose(await note(), 'More')
@@ -494,7 +521,7 @@ test('each kind of thing has a circle of its own, with what they share in the sa
   await press(page, 'Done')
   assert.equal(
     await held(await written(page, 'Am')),
-    'se Change, w Delete, sw More',
+    'se Change, sw More, nw Delete',
   )
 
   // Finger opens the fingers of the instrument, clockwise from the top.
@@ -504,16 +531,16 @@ test('each kind of thing has a circle of its own, with what they share in the sa
   await choice(page, 'Finger 1').waitFor()
   assert.equal(
     await choicesOn(page),
-    'n Finger 1, ne Finger 2, e Finger 3, se Finger 4, s Finger 5',
+    'n Finger 1, ne Finger 2, se Finger 3, s Finger 4, sw Finger 5',
   )
   await choice(page, 'Finger 4').tap()
   assert.equal(
     await held(await written(page, '4')),
-    'sw More, w Delete, nw Finger',
+    'sw More, w Finger, nw Delete',
   )
 
   await finger.choose(await note(), 'Delete')
-  assert.equal(await held(await note()), 'n Note, e Length, sw More, w Delete')
+  assert.equal(await held(await note()), 'n Note, e Length, sw More, nw Delete')
   assert.deepEqual(errors, [])
 })
 
@@ -549,7 +576,8 @@ test('a keyboard goes round the circle with its arrows and out of it with Escape
   await page.keyboard.press('ArrowRight')
   assert.equal(await focused(), 'Sharp')
   await page.keyboard.press('ArrowLeft')
-  assert.equal(await focused(), 'Finger')
+  assert.equal(await focused(), 'Delete')
+  await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Enter')
   await choice(page, 'Finger 1').waitFor()
   assert.equal(await focused(), 'Finger')

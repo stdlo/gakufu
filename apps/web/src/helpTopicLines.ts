@@ -103,6 +103,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   circle: [
     'Hold a note until the circle opens round your finger. Slide to a choice, and let go to do it.',
     'Once you know the way, slide as soon as it opens while you edit: up for a sharp, down for a flat.',
+    'Delete waits until your finger has rested on it. Undo is then where your finger was.',
     'Slide back to the middle, or put a second finger down, and nothing is done.',
     'Let go without sliding, and the circle stays for a tap on a choice. A tap beside it closes it.',
     '“Length” and “Finger” have a circle of their own. Rest on one, or turn there, to go on into it.',

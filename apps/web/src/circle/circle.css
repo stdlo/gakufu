@@ -255,6 +255,31 @@
   }
 }
 
+/* What a choice took away, with Undo, where the finger was. It stands whole on
+   the screen, as wide as it is at most to either side. */
+.circle-said {
+  --reach: 88px;
+
+  position: fixed;
+  z-index: 2;
+  left: clamp(
+    calc(var(--inset-left) + var(--reach)),
+    var(--at, 50%),
+    calc(100% - var(--inset-right) - var(--reach))
+  );
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-12);
+  translate: -50% -50%;
+  border: var(--line) solid var(--edge);
+  border-radius: var(--round-large);
+  background: var(--chrome);
+  box-shadow: 0 4px 20px var(--shadow-over);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
 /* In the corner of the music, over the bars at the foot and under a notice. */
 .circle-button {
   position: absolute;

@@ -21,8 +21,8 @@ import {
 } from './ring.ts'
 
 // How long, in milliseconds, a finger rests on a choice that has choices of its
-// own before they open round it, and how far, in CSS pixels, it goes in that
-// time and is still resting.
+// own before they open round it, and on one that takes music away before that is
+// lit, and how far, in CSS pixels, it goes in that time and is still resting.
 const REST_MS = 300
 const REST_REACH = 8
 // How far a tap slips and is still one.
@@ -172,13 +172,15 @@ export function useFinger(props: {
       return
     }
     const choice = meantIn(choices, slide, at)
-    if (choice !== on.on) light(on, choice)
+    if (choice !== on.on) light(on, choice?.takesAway ? undefined : choice)
     else if (awayFrom(on.rested, at) <= REST_REACH) return
     on.on = choice
     on.rested = at
     clearTimeout(resting.current)
     if (choice?.ring) {
       resting.current = setTimeout(() => goInto(on, slide, choice), REST_MS)
+    } else if (choice?.takesAway) {
+      resting.current = setTimeout(() => light(on, choice), REST_MS)
     }
   }
 
@@ -200,8 +202,9 @@ export function useFinger(props: {
     finger.current = undefined
     setLit(undefined)
     if (on.lit) props.onChoose(on.lit)
-    // Let go where it opened, the circle stays open for a tap.
-    else if (on.slide?.kind === 'resting') return
+    // Let go where it opened, the circle stays open for a tap, and so it does
+    // where a finger was on what takes music away and had not come to rest.
+    else if (on.slide && (on.slide.kind === 'resting' || on.on)) return
     else if (!on.slide && !isOnCircle(on.at, ring.middle)) onClose()
     else props.onBack()
   }

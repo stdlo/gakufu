@@ -17,6 +17,7 @@ import {
   type CircleKind,
   type Held,
 } from './circles.ts'
+import { Said, type Taken } from './Said.tsx'
 import { SignOf } from './SignOf.tsx'
 import { goOnWriting } from './writing.ts'
 import './circle.css'
@@ -68,7 +69,8 @@ export function CircleButton(props: { onHold: (held: Held) => void }) {
   )
 }
 
-// The circle while something is held, and the list that “More” opens.
+// The circle while something is held, the list that “More” opens, and what is
+// said once something was taken away.
 export function CircleTools(props: {
   run: Run
   held: Held | undefined
@@ -76,6 +78,7 @@ export function CircleTools(props: {
 }) {
   const { run, held, onHold } = props
   const [hasMore, setMore] = useState(false)
+  const [taken, setTaken] = useState<Taken>()
   // The writing that goes on once what is held has been changed.
   const writing = useRef<Editor>(undefined)
   const choices = useMemo(
@@ -98,7 +101,7 @@ export function CircleTools(props: {
     onHold(undefined)
   }
 
-  function choose({ command }: Choice) {
+  function choose({ command, takesAway }: Choice) {
     if (!held) return
     letGo()
     update((editor) => ({
@@ -109,8 +112,13 @@ export function CircleTools(props: {
       setMore(true)
       return
     }
+    const { score } = getEditor()
     run(command)
     goOn()
+    const { score: left } = getEditor()
+    if (takesAway && left !== score) {
+      setTaken({ word: takesAway, at: held.at, score: left })
+    }
   }
 
   // A menu that “More” opened, and the search of every command, are for what
@@ -134,6 +142,9 @@ export function CircleTools(props: {
   return (
     <>
       {hasMore && <PlusSheet run={run} onClose={closeMore} />}
+      {taken && (
+        <Said taken={taken} run={run} onClose={() => setTaken(undefined)} />
+      )}
       {held && (
         <CircleMenu
           held={held}

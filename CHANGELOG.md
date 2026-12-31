@@ -460,6 +460,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- On the circle, Delete has moved to the upper left, changed places with Finger, and waits until your finger rests on it. “Deleted” is then said where your finger was, with Undo beside it.
 - The circle opens after half a second, as a hold does elsewhere on a phone, so that a finger that pauses still scrolls, and while you view a slide goes by where your finger is on it.
 - A finger that slips on the circle changes nothing: between two choices, past its edge, back where it began, or with a tap beside it.
 - While you write notes, a choice on the circle changes the note you hold, and writing goes on where it was.
