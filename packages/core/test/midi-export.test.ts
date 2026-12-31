@@ -269,6 +269,7 @@ test('a take is written as it was played, with tempos that follow its beats', ()
       instrument: 'recorder',
       key: { fifths: 0, mode: 'major' },
       time: { beats: 4, beatType: 4 },
+      grid: 'eighth',
       // The first is played before the first downbeat.
       notes: [
         { midi: 79, start: -0.5, end: 0 },
@@ -298,4 +299,25 @@ test('a take is written as it was played, with tempos that follow its beats', ()
       [8 * QUARTER, 666_667],
     ],
   )
+})
+
+test('a take whose first note is a little early starts on the first downbeat', () => {
+  const file = readMidi(
+    exportTakeMidi({
+      title: 'To the click',
+      instrument: 'recorder',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      grid: 'eighth',
+      notes: [
+        { midi: 79, start: -0.04, end: 1 },
+        { midi: 81, start: 1, end: 2 },
+      ],
+      tempos: [{ from: 0, tempo: 120 }],
+    }),
+  )
+  assert.deepEqual(file.lines[0]?.notes, [
+    { midi: 79, start: 0, end: QUARTER },
+    { midi: 81, start: QUARTER, end: 2 * QUARTER },
+  ])
 })

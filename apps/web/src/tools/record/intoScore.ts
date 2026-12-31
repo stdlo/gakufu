@@ -5,6 +5,7 @@ import {
   instrumentRange,
   isRest,
   measureTicks,
+  mostEarly,
   octavesInto,
   partAt,
   staffMeasureAt,
@@ -57,9 +58,8 @@ function quartersBefore(
   if (pickup > 0 || !isFree) return pickup
   // An upbeat has a measure of its own, before the first whole one.
   const whole = measureTicks(worked.time) / TICKS_PER_QUARTER
-  const least = worked.grid === 'sixteenth' ? 1 / 8 : 1 / 4
   const first = Math.min(...notes.map(({ start }) => start))
-  return first < -least ? Math.ceil(-first / whole) * whole : 0
+  return first < -mostEarly(worked.grid) ? Math.ceil(-first / whole) * whole : 0
 }
 
 function eventsAt(score: Score, at: VoiceRef) {

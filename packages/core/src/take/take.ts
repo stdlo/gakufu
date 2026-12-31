@@ -51,13 +51,18 @@ const DIVISIONS: Record<TakeGrid, number[]> = {
   triplet: [2, 3],
 }
 
+// How long before the first beat a note may be struck and still be on it, in
+// quarters: up to where it would be nearer to the place before.
+export function mostEarly(grid: TakeGrid): number {
+  return 1 / (2 * Math.min(...DIVISIONS[grid]))
+}
+
 // The take's notes with their times in ticks. One struck a moment before
-// the first beat, nearer to it than to the place before, is on it. Any
-// other struck during the count is not in the take, however long it is
-// held.
+// the first beat is on it. Any other struck during the count is not in the
+// take, however long it is held.
 function inTicks({ notes, tempo, grid }: Take): TakenNote[] {
   const perSecond = ticksPerSecond(tempo)
-  const step = TICKS_PER_QUARTER / Math.max(...DIVISIONS[grid])
+  const earliest = -mostEarly(grid) * TICKS_PER_QUARTER
   return notes
     .map((note) => ({
       ...note,
@@ -66,7 +71,7 @@ function inTicks({ notes, tempo, grid }: Take): TakenNote[] {
     }))
     .filter(
       ({ midi, start, end }) =>
-        midi >= LOWEST_MIDI && start >= -step / 2 && end > Math.max(0, start),
+        midi >= LOWEST_MIDI && start >= earliest && end > Math.max(0, start),
     )
     .map((note) => ({ ...note, start: Math.max(0, note.start) }))
 }

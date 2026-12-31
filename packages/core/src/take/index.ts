@@ -16,6 +16,7 @@ export {
   type Range,
 } from './range.ts'
 export {
+  mostEarly,
   TAKE_GRIDS,
   writeLine,
   writeTake,

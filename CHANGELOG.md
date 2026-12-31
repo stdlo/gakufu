@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- A take whose first note comes a little before the click has it on the beat, in the score and in the MIDI file, which no longer starts with an empty measure.
 - More of the notes in strummed guitar chords are heard.
 - “Tools”, on the library's top line and at the foot of a score's, a song's, or a book's Options, opens a tuner, a metronome, and Record over what is open. In the library on a phone, Help is now at the foot of Options.
 - A metronome: its tempo is typed, slid, or tapped, with one to twelve beats in a measure, eighths, triplets, or sixteenths between them, and a light that moves with the beat.

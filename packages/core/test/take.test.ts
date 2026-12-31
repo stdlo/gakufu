@@ -812,6 +812,18 @@ describe('a take on its own', () => {
     ])
   })
 
+  test('has its first note on the beat, a little early, whatever its shortest note', () => {
+    const notes = [
+      { midi: 79, start: -0.1, end: 0.5 },
+      { midi: 81, start: 0.5, end: 1.5 },
+    ]
+    for (const grid of ['eighth', 'triplet'] as const) {
+      const taken = newTakeScore({ notes, tempo: 120, grid }, options)
+      assert.deepEqual(written(taken.score), [[['G5 quarter', 'A5 half']]])
+      assert.equal(taken.missing, 0)
+    }
+  })
+
   test('is written in two hands for a piano', () => {
     const notes = [
       { midi: 48, start: 0, end: 1.4 },

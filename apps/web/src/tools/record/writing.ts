@@ -98,7 +98,7 @@ export function writtenMusic(worked: Worked, id: string): WrittenMusic {
 }
 
 export function midiOf(worked: Worked): Uint8Array<ArrayBuffer> {
-  const { notes, time, title, instrument } = worked
+  const { notes, time, grid, title, instrument } = worked
   const map = beatsOf(worked)
   const quarters = quartersInBeat(time)
   return exportTakeMidi({
@@ -106,6 +106,7 @@ export function midiOf(worked: Worked): Uint8Array<ArrayBuffer> {
     instrument,
     key: keyOf(worked),
     time,
+    grid,
     notes: inBeats(notes, map).map((note) => ({
       ...note,
       start: note.start * quarters,
