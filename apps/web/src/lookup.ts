@@ -87,14 +87,16 @@ export type KeyPress = Pick<
 // Where a key is pressed, as far as it decides what the key does: the
 // mode, the instrument of the part the selection is in, in Lyrics whether
 // the note has several words already, as those of a chord sheet do, how
-// Options has one note of a chord reached and the arrow keys read, whether
-// the score is being read, and whether the letters are a piano's keys.
+// Options has one note of a chord reached, the arrow keys read, and the
+// browser's key to load the page again used, whether the score is being
+// read, and whether the letters are a piano's keys.
 export type Where = {
   mode: ModeName
   instrument: Instrument
   hasSeveralWords?: boolean
   chordKeys?: 'own' | 'staff'
   arrows?: 'notation' | 'letters'
+  redoKey?: 'own' | 'reload'
   isReading?: boolean
   isTyping?: boolean
 }
@@ -224,13 +226,24 @@ export function refuseUnoffered(command: Command, editor: Editor): Editor {
   )
 }
 
+// Whether a command's key is one that Options has on, or is no choice there.
+export function isChosen(
+  { chordKeys, redoKey }: Command,
+  where: Where,
+): boolean {
+  return (
+    (!chordKeys || chordKeys === where.chordKeys) &&
+    (!redoKey || redoKey === where.redoKey)
+  )
+}
+
 // Whether a command is offered where the editor is.
 export function isOffered(command: Command, where: Where): boolean {
   if (command.on && ![command.on].flat().includes(where.instrument)) {
     return false
   }
   if (command.isForOneWord && where.hasSeveralWords) return false
-  if (command.chordKeys && command.chordKeys !== where.chordKeys) return false
+  if (!isChosen(command, where)) return false
   if (command.reading && !where.isReading) return false
   if (command.typing && !where.isTyping) return false
   if (command.in === 'any') return true

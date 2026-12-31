@@ -1460,7 +1460,7 @@ test('an open score’s part of Options offers what its menu in the library does
   assert.deepEqual(await switches.count(), 2)
   // What only who has keys needs is folded.
   await unfoldKeys(page)
-  assert.deepEqual(await switches.count(), 5)
+  assert.deepEqual(await switches.count(), 6)
   assert.deepEqual(errors, [])
 })
 

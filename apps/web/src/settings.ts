@@ -35,6 +35,9 @@ const OFFERED = {
   // What the arrow keys do: what they do in other notation programs, or
   // what H, J, K, and L do. This too is there to be tried.
   arrows: ['notation', 'letters'],
+  // Whether the browser's key to load the page again redoes too, as it does in
+  // vim. It is there to be tried as well.
+  redoKey: ['own', 'reload'],
   // Whether a finger changes the score by the circle of choices that opens
   // round it, or by the rows of tools at the foot. This is there to be tried
   // as well.
@@ -88,6 +91,7 @@ const DEFAULTS: Settings = {
   hints: 'shown',
   chordKeys: 'own',
   arrows: 'notation',
+  redoKey: 'own',
   circle: 'on',
   thumb: 'right',
   wordmark: 'Gakufu',

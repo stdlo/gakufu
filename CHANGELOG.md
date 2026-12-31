@@ -42,6 +42,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A switch in Options has `Ctrl+R` redo. Off, as it is at first, it is the browser’s reload.
 - The letter after a stacked chord is taken nearest the note of the chord typed first, so that a left hand stays where it is.
 - A second paste follows the first, where it went over it.
 - `A` in Normal writes after the selected note, and `N` goes on after the note written last, or after the last note of a score just opened, so that a letter no longer writes over a note you did not go to.

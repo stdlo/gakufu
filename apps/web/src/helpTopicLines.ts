@@ -89,6 +89,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Off, they go straight to the staff. Either way, ; and , pick one note of a chord.',
     '“Arrows as H J K L”: ↑ and ↓ go from staff to staff, and with Shift change the pitch.',
     'Off, ↑ and ↓ change the pitch, as in other notation programs.',
+    '“Ctrl+R redoes”: Ctrl+R does again what was undone. Off, it reloads the page, as the browser has it.',
   ],
   touch: [
     'Tap a note, or tap it twice for its whole measure. “From here” plays from it, and “Change” opens what changes it.',

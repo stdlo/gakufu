@@ -11,6 +11,7 @@ import {
   asTool,
   commandOn,
   countedAs,
+  isChosen,
   isOffered,
   isOwn,
   keyAt,
@@ -110,8 +111,8 @@ export function hintsIn(where: Where): Hint[] {
 // The command a key runs somewhere else. Of several meanings, the one in
 // Normal is the one to be told, or else one that this staff has.
 function meaningElsewhere(key: string, where: Where): Command | undefined {
-  const meanings = COMMANDS.filter((command) =>
-    keysOf(command).includes(key),
+  const meanings = COMMANDS.filter(
+    (command) => keysOf(command).includes(key) && isChosen(command, where),
   ).map(asTool)
   return (
     meanings.find((one) => isOffered(one, { ...where, mode: 'normal' })) ??

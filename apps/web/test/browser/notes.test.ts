@@ -658,6 +658,31 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   assert.deepEqual(errors, [])
 })
 
+test('the switch in Options has Ctrl+R redo, and off it is the browser’s own key', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  // Whether the press is left to the browser.
+  const isLeft = async () => {
+    const event = await page.evaluateHandle(() => {
+      const pressed: { last?: KeyboardEvent } = {}
+      window.addEventListener('keydown', (key) => (pressed.last = key))
+      return pressed
+    })
+    await page.keyboard.press('Control+r')
+    return event.evaluate(({ last }) => last?.defaultPrevented === false)
+  }
+  for (const key of ['e', 'ArrowDown', 'u']) await page.keyboard.press(key)
+  assert.equal(await isLeft(), true)
+  assert.equal((await melodyIn(page, 0))[0], 'E4')
+  await openOptions(page)
+  await unfoldKeys(page)
+  await page.getByRole('checkbox', { name: 'Ctrl+R redoes' }).check()
+  await page.keyboard.press('Escape')
+  assert.equal(await isLeft(), false)
+  assert.equal((await melodyIn(page, 0))[0], 'D4')
+  assert.deepEqual(errors, [])
+})
+
 type Head = { x: number; y: number }
 
 // Where the head of each note is on the page now, from left to right.

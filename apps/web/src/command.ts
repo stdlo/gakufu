@@ -158,6 +158,9 @@ export type Command = {
   // It is offered only while Options has the keys that go from staff to
   // staff go through a chord's notes first.
   chordKeys?: 'staff'
+  // It is offered only while Options has the browser's key to load the page
+  // again redo.
+  redoKey?: 'reload'
   // It is not for a lyric of several words, where its key is typed as text.
   isForOneWord?: boolean
   // It is offered only while reading, where the keys a page-turning pedal

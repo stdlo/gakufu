@@ -319,6 +319,14 @@ export const NOTE_COMMANDS: Command[] = [
     edit: redo,
   },
   {
+    kind: 'app',
+    via: 'redo',
+    redoKey: 'reload',
+    title: 'Redo, not reload',
+    key: 'Ctrl+R',
+    edit: redo,
+  },
+  {
     kind: 'notes',
     button: 'under',
     id: 'copy',

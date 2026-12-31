@@ -497,10 +497,11 @@ export function EditorScreen(props: {
   useEffect(() => dropPlayIn, [])
 
   // Where a key or a command is run: where the editor is, and how Options
-  // has one note of a chord reached and the arrow keys read.
+  // has one note of a chord reached, the arrow keys read, and Ctrl+R used.
   const whereNow = () => ({
     ...whereOf(getEditor()),
     chordKeys: settings.chordKeys,
+    redoKey: settings.redoKey,
     arrows: settings.arrows,
   })
   function run(command: Command, answer = '') {

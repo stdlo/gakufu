@@ -80,6 +80,7 @@ const OF_THE_KEYS = [
     off: 'notation',
     label: 'Arrows as H J K L',
   },
+  { key: 'redoKey', on: 'reload', off: 'own', label: 'Ctrl+R redoes' },
 ] as const
 
 // How a finger changes the score, for whoever is offered the circle.

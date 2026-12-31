@@ -1115,6 +1115,23 @@ test('N after Escape goes on after the note written last, however it was changed
   ])
 })
 
+test('Ctrl+R redoes once Options has it, and is otherwise the browser’s', () => {
+  const reload = press('r', { ctrl: true })
+  for (const mode of ['view', 'normal', 'notes', 'measures'] as const) {
+    const off = { ...at(mode), redoKey: 'own' } as const
+    assert.equal(commandFor(reload, off), undefined)
+    assert.equal(isShortcutElsewhere(reload, off), false)
+    assert.equal(unboundNotice(reload, off), undefined)
+  }
+  const on = { ...at('normal'), redoKey: 'reload' } as const
+  const undone = keyed(melody(), 'u')
+  const redone = commandFor(reload, on)?.edit?.(undone, '')
+  assert.equal(redone?.score, redo(undone).score)
+  assert.notEqual(redone?.score, undone.score)
+  // While viewing it changes nothing, and doesn't load the page again.
+  assert.equal(isShortcutElsewhere(reload, { ...on, mode: 'view' }), true)
+})
+
 test('the status line says in Measures, on one staff or both, that a change goes to the whole measure', () => {
   const one = keyed(piano(4), 'm')
   assert.equal(
