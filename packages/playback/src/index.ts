@@ -1,4 +1,4 @@
-export { Click } from './click.ts'
+export { Click, type ClickSound, type Tick } from './click.ts'
 export {
   areReady,
   expectSound,
