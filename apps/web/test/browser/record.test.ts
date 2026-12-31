@@ -601,6 +601,20 @@ test('a sound file there is no room for is said to be refused, and nothing of it
 })
 
 
+test('two presses on “Make a score” make one', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  await goToStep(page, 'Score')
+  await button(page, 'Make a score').dblclick()
+  await page.locator('.sheet .systems svg').first().waitFor()
+  await page.goto(`${address}#/`)
+  const made = page.getByRole('link', { name: /^My tune/ })
+  await made.first().waitFor()
+  assert.equal(await made.count(), 1)
+  assert.deepEqual(errors, [])
+})
+
+
 test('a take is saved as a MIDI file with every note where it was played', async () => {
   const { page, errors } = await openApp()
   await openTune(page)

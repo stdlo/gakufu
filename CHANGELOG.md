@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- Two presses on “Make a score” in Record make one score, not two.
 - A sound file that there is no room for is refused whole in Record, and is not listed with only its first seconds.
 - What can't be recorded in Record is said without naming “Start”, which Record hasn't.
 - A take that is deleted in Record goes to a “Trash” under the takes, where it can be put back for two days, as in the library.

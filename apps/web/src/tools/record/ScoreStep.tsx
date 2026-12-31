@@ -43,6 +43,7 @@ export function ScoreStep({
   const { title, time, instrument } = worked
   const [problem, setProblem] = useState<string>()
   const id = useId()
+  const [isMaking, setMaking] = useState(false)
   // The fields answer at once, and the music follows.
   const drawn = useDeferredValue(worked)
   const music = useMemo(() => writtenMusic(drawn, 'take'), [drawn])
@@ -52,9 +53,11 @@ export function ScoreStep({
     const tooLong = tooLongFor('title', named)
     if (tooLong) return setProblem(tooLong)
     const { score } = writtenMusic({ ...worked, title: named }, newId())
+    setMaking(true)
     try {
       await saveScore(score)
     } catch (error) {
+      setMaking(false)
       const why = error instanceof Error ? error.message : String(error)
       return setProblem(NOT_STORED + why)
     }
@@ -141,7 +144,11 @@ export function ScoreStep({
         >
           Save MIDI
         </button>
-        <button className="large primary tool-go" onClick={() => void make()}>
+        <button
+          className="large primary tool-go"
+          disabled={isMaking}
+          onClick={() => void make()}
+        >
           Make a score
         </button>
       </div>
