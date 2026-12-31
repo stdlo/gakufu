@@ -243,6 +243,18 @@ test('each section of a lead sheet has the tempo that the song is played at ther
   )
 })
 
+test('a song with more strums than a score holds is refused before they are written', () => {
+  const song: Song = {
+    ...songOf('| G |'),
+    time: { beats: 64, beatType: 1 },
+    strums: [{ part: '', division: 16, strokes: ['down'] }],
+  }
+  assert.throws(
+    () => leadSheetFromSong(song, 'lead'),
+    new SongError('The song has too many strums for a score.'),
+  )
+})
+
 test('no slash stands under “N.C.”', () => {
   const { score } = strummedOnce('[N.C.]so [C]long')
   assert.deepEqual(

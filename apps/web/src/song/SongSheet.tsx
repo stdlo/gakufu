@@ -1,6 +1,6 @@
 import {
   chordNames,
-  sectionPlayed,
+  sectionsPlayed,
   shownName,
   shownSong,
   stringNames,
@@ -138,6 +138,7 @@ export function SongSheet(props: {
   const { song, shapes, held } = props
   const shown = useMemo(() => shownSong(song, namesFor(shapes)), [song, shapes])
   const facts = factsOf(song, shapes)
+  const readAt = sectionsPlayed(song)
 
   // The lines of a section, which stand at a place of the song: a chord that is
   // changed is changed there.
@@ -184,7 +185,7 @@ export function SongSheet(props: {
       <Strums song={song} />
       <div className="sections">
         {song.sections.map((section, index) => {
-          const played = song.sections.indexOf(sectionPlayed(song, index))
+          const played = song.sections.indexOf(readAt[index] ?? section)
           if (played !== index) {
             // One that is only named is read where it was written out.
             return (

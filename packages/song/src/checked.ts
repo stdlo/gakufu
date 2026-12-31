@@ -23,6 +23,7 @@ import {
 import { startsOfCharacters } from './columns.ts'
 import { writtenLine, writtenRemark } from './read/explicit.ts'
 import { chordsLine, LONGEST_LINE, typedLine, wordsLine } from './read/line.ts'
+import { sectionsPlayed } from './sections.ts'
 import {
   SongError,
   versionFor,
@@ -60,6 +61,9 @@ export const MOST = {
   midi: 127,
   // More than the largest file has room for.
   names: 1_000_000,
+  // Of the sections that are only named again, whose lines are drawn again at
+  // each: in characters of the file.
+  drawnAgain: 500_000,
 }
 
 // In characters.
@@ -349,6 +353,19 @@ function tuningOf(value: unknown): number[] | undefined {
   return isStandard ? undefined : tuning
 }
 
+// How much is drawn again where sections are only named, in characters of the
+// file.
+function drawnAgain(sections: Section[]): number {
+  const sizes = new Map(
+    sections.map((section) => [section, JSON.stringify(section).length]),
+  )
+  return sectionsPlayed({ sections }).reduce(
+    (sum, played, index) =>
+      played === sections[index] ? sum : sum + (sizes.get(played) ?? 0),
+    0,
+  )
+}
+
 // The song in some fields, or a `SongError` that says what no song has.
 export function checkedSong(value: unknown, id: string): Song {
   if (!isObject(value)) return refuse('it is no song')
@@ -374,6 +391,9 @@ export function checkedSong(value: unknown, id: string): Song {
   const lines = sections.reduce((sum, section) => sum + section.lines.length, 0)
   if (lines > MOST.linesInSong) {
     return refuse(`it has over ${MOST.linesInSong} lines`)
+  }
+  if (drawnAgain(sections) > MOST.drawnAgain) {
+    return refuse('its sections are named again too often')
   }
   return {
     id,

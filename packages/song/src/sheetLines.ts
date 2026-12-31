@@ -5,7 +5,7 @@ import type { Mark, SheetLine } from '@gakufu/core/chordText'
 import type { StrumRhythm } from '@gakufu/core/chordTiming'
 import { TICKS_PER_QUARTER } from '@gakufu/core'
 import { chordRows } from './read/riffs.ts'
-import { sectionPlayed } from './sections.ts'
+import { sectionsPlayed } from './sections.ts'
 import {
   SongError,
   type ChordsLine,
@@ -147,8 +147,8 @@ function sizeOf(line: Line): number {
 export function checkSize(song: Song): void {
   const sizes = new Map<Section, number>()
   let written = 0
-  for (const [index, { times = 1 }] of song.sections.entries()) {
-    const played = sectionPlayed(song, index)
+  for (const [index, played] of sectionsPlayed(song).entries()) {
+    const { times = 1 } = song.sections[index] ?? {}
     const size =
       sizes.get(played) ??
       played.lines.reduce((sum, line) => sum + sizeOf(line), 0)

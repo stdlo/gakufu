@@ -124,6 +124,29 @@ test('a song whose repeats make it hours long is refused before it is timed', ()
   })
 })
 
+test('a song in long measures is refused where it would last as long', () => {
+  const song = songOf('G x99\nla', { time: { beats: 64, beatType: 1 } })
+  assert.throws(() => playSong(song), {
+    message: 'This song is too long to play.',
+  })
+})
+
+test('a song that names many sections and patterns and plays nothing is read at once', () => {
+  const strums = Array.from({ length: 50 }, () => ({
+    ...EIGHTHS,
+    part: 'p'.repeat(200),
+  }))
+  const sections = Array.from({ length: 1000 }, () => ({
+    name: 'a',
+    lines: [],
+    times: 99,
+  }))
+  const from = performance.now()
+  assert.equal(secondsToPlay({ ...songOf('G\nla'), strums, sections }), 10)
+  // It took over half a minute when each time through was looked up anew.
+  assert.ok(performance.now() - from < 5000)
+})
+
 test('a section is counted in by the beats of one measure, at its own tempo', () => {
   const song = songOf('Time: 3/4\n\nG\nla')
   assert.deepEqual(countIn(song, 0), [

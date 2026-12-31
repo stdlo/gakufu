@@ -4,7 +4,7 @@ import {
   isChordName,
   renameChord,
   renameChordAt,
-  sectionPlayed,
+  sectionsPlayed,
   type ChordPlace,
   type Song,
 } from '@gakufu/song'
@@ -35,9 +35,7 @@ function timesOf(song: Song, name: string): number {
 // out, and where their section is only named again.
 function isRepeated(song: Song, { place }: ChordHeld): boolean {
   const written = song.sections[place.section]
-  const shown = song.sections.filter(
-    (_, at) => sectionPlayed(song, at) === written,
-  )
+  const shown = sectionsPlayed(song).filter((played) => played === written)
   return shown.length > 1
 }
 

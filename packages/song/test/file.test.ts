@@ -82,6 +82,22 @@ test('a song says the newer version only where it has a time to scroll in, which
   assert.deepEqual(songFromFile(old, 'kites'), paperKites())
 })
 
+test('a file whose sections are named again so often that drawing them would take long is refused', () => {
+  const line = { kind: 'words', text: 'la '.repeat(600), chords: [] }
+  const again = (times: number) =>
+    refusalOf({
+      sections: [
+        { name: 'Verse', lines: [line] },
+        ...Array.from({ length: times }, () => ({ name: 'Verse', lines: [] })),
+      ],
+    })
+  assert.equal(again(200), 'none')
+  assert.equal(
+    again(300),
+    'This song can’t be kept: its sections are named again too often.',
+  )
+})
+
 test('a file with more than a song holds, or with what no song has, is refused', () => {
   const blank = { kind: 'blank' }
   assert.equal(

@@ -45,7 +45,7 @@ export {
   readSong,
   type SheetToRead,
 } from './read/index.ts'
-export { sectionPlayed } from './sections.ts'
+export { sectionsPlayed } from './sections.ts'
 export {
   countsOf,
   DIVISIONS,

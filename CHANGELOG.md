@@ -9,6 +9,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - “Make a score of a riff” writes a riff on four or five strings where the song's own strings sound, not an octave or two lower. One whose strings can't be told is refused.
 - “Make a song” holds each chord as long as the score does, through measures that name none, and says so where words leave no room for it.
 - “Tempo” sets the tempo a song plays at, whatever its strum patterns say, and “Make sheet music” takes the tempo of each section.
+- A song from a link or a file no longer freezes the page with thousands of repeats.
 - A song with a time to scroll in is left alone by an older Gakufu, which says to reload, in place of losing that time.
 - A song scrolls by itself: “Scroll”, or `S`, starts and stops it, a finger or the wheel moves it, and how long it takes is kept with the song.
 - Play, or `Space`, strums a song's chords in its pattern and the shapes that are shown, marks the chord that sounds, and keeps it in sight. The arrows and the page keys turn the sheet.

@@ -2,7 +2,7 @@
 // is stored beside what it was made of, which stays as it is.
 
 import { textThatFits, type ImportReport, type Score } from '@gakufu/core'
-import { sectionPlayed, type Song, type Told } from '@gakufu/song'
+import { sectionsPlayed, type Song, type Told } from '@gakufu/song'
 import {
   leadSheetFromSong,
   scoreFromRiff,
@@ -43,9 +43,10 @@ export async function makeSheetMusic(song: Song): Promise<Made> {
 export type RiffPlace = { section: number; line: number; name: string }
 
 export function riffsOf(song: Song): RiffPlace[] {
+  const played = sectionsPlayed(song)
   return song.sections.flatMap((section, index) => {
     // One that is only named again has the riffs of the one it repeats.
-    if (song.sections.indexOf(sectionPlayed(song, index)) !== index) return []
+    if (played[index] !== section) return []
     const lines = section.lines.flatMap(({ kind }, line) =>
       kind === 'riff' ? [line] : [],
     )

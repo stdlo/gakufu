@@ -10,7 +10,7 @@ import type { ImportReport, Score } from '@gakufu/core'
 import { chordTones, usualShape, type Guitar } from '@gakufu/theory'
 import { chordNames } from '../chords.ts'
 import { orSongError } from '../refusals.ts'
-import { sectionPlayed } from '../sections.ts'
+import { sectionsPlayed } from '../sections.ts'
 import { checkSize, rhythmOf, sheetLines } from '../sheetLines.ts'
 import type { Song } from '../song.ts'
 import {
@@ -88,8 +88,9 @@ export function leadSheetFromSong(
     teller.tell('Which way each strum goes, down or up')
     tellOfShapes(song, guitar, teller)
   }
+  const played = sectionsPlayed(song)
   const stretches = sections.flatMap((section, index): Stretch[] => {
-    const lines = sectionPlayed(song, index).lines.flatMap((line) =>
+    const lines = (played[index] ?? section).lines.flatMap((line) =>
       sheetLines(line, teller),
     )
     if (!lines.some(({ kind }) => kind !== 'blank')) {

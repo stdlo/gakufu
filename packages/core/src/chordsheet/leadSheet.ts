@@ -5,7 +5,7 @@
 // melody.
 
 import { produce } from 'immer'
-import { LONGEST_TEXT } from '../fileValues.ts'
+import { LONGEST_TEXT, MOST } from '../fileValues.ts'
 import { asSecondVoice } from '../fill.ts'
 import { newScore } from '../measures.ts'
 import type { Bar } from '../midi/bars.ts'
@@ -72,6 +72,9 @@ type Laid = Sheet & Pick<Stretch, 'name' | 'rhythm' | 'tempo'>
 // As many measures as a Gakufu file may hold.
 const MOST_MEASURES = 10_000
 
+// More strums than this are hours of music, and take long to write.
+const MOST_STRUMS = 50_000
+
 // Any note: a length is written as a note is, and then made a slash.
 const NOTE: Note = { step: 'B', alter: 0, octave: 4 }
 
@@ -90,6 +93,14 @@ function slashFor(event: Event, isAccented: boolean): Event {
 // second voice. Nothing is struck at "N.C.".
 function writeStrums(score: Score, laid: Laid[], time: TimeSignature): Score {
   const whole = measureTicks(time)
+  let strums = 0
+  for (const { measures, rhythm } of laid) {
+    const inMeasure = rhythm ? whole / rhythm.ticks : 0
+    strums += measures.length * inMeasure
+    if (inMeasure > MOST.events || strums > MOST_STRUMS) {
+      throw new TabError('The song has too many strums for a score.')
+    }
+  }
   const chords = laid.flatMap(({ first, measures }) =>
     timedChords(measures, time).map(({ start, name }) => ({
       start: first * whole + start,
