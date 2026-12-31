@@ -13,6 +13,7 @@ export {
 } from './client.ts'
 export { CodeError } from './codes.ts'
 export {
+  isAlike,
   NewerContent,
   type AnyContent,
   type Content,

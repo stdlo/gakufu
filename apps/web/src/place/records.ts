@@ -6,6 +6,7 @@
 
 import { sampleScores, scoreToFile, type Score } from '@gakufu/core'
 import {
+  isAlike,
   NewerContent,
   type AnyContent,
   type Content,
@@ -161,7 +162,7 @@ export function joined(
     ...storedPiece({ ...both.piece, id }, both.pages),
     updated: Math.max(updated, theirs.updated),
   }
-  const isTheirs = JSON.stringify(both) === JSON.stringify(content)
+  const isTheirs = isAlike(both, content)
   return {
     stored: made,
     noted: { id, rev, ...(isTheirs && { holds: markOf(made) }) },

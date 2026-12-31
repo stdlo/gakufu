@@ -4,6 +4,7 @@
 
 import { partsOf } from '@gakufu/pages'
 import {
+  isAlike,
   NewerContent,
   type AnyContent,
   type KeptContent,
@@ -249,7 +250,7 @@ function bringBeside(
     }
     const put = await putHere(transaction, theirs, joined)
     const now = await contentHere(transaction, put)
-    const isTheirs = JSON.stringify(now) === JSON.stringify(theirs.pages)
+    const isTheirs = isAlike(now, theirs.pages)
     const updated = isTheirs
       ? theirs.updated
       : Math.max(theirs.updated, seen?.updated ?? 0)

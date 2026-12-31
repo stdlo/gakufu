@@ -40,6 +40,7 @@ import {
   Refusals,
   type Synced,
 } from '@gakufu/place'
+import type { PagesPiece } from '@gakufu/pages'
 import { readSong, withFields, type Song } from '@gakufu/song'
 import {
   someoneAt,
@@ -68,6 +69,7 @@ import {
   listingOf,
   putBack,
   storedNew,
+  storedPiece,
   storedSong,
   type Entry,
   type Gone,
@@ -158,11 +160,17 @@ function device(
       const one = stored.get(id)
       return one && 'song' in one ? one.song : undefined
     },
+    pieceOf(id: string): PagesPiece | undefined {
+      const one = stored.get(id)
+      return one && 'piece' in one ? one.piece : undefined
+    },
     idOf: (title: string) =>
       [...stored.values()].find((one) => one.title === title)?.id ?? '',
     isToBeTold: (id: string) => isToBeTold(entry(id)),
     isKept: (id: string) => isKeptAtPlace(entry(id)),
     save: (saved: Score) => stored.set(saved.id, storedNew(saved)),
+    savePiece: (saved: PagesPiece) =>
+      stored.set(saved.id, storedPiece(saved, 1)),
     saveSong: (saved: Song) => stored.set(saved.id, storedSong(saved)),
     delete: (id: string) => change(id, deletedNow),
     putBack: (id: string) => change(id, putBack),
@@ -1045,6 +1053,27 @@ test('what there was no room for is sent once something was deleted', async () =
   phone.delete('a')
   await phone.sync()
   assert.deepEqual(phone.scores(), ['Bourrée @1'])
+})
+
+test('a score of pages that two devices changed while apart is one on both, and nothing is sent of it from then on', async () => {
+  const { phone, desk } = await twoDevices()
+  const piece = { id: 'p', title: 'Study', composer: '', book: 'b' }
+  desk.savePiece(piece)
+  await desk.sync()
+  await phone.sync()
+  const both = { ...piece, title: 'Study in C', composer: 'Sor' }
+  desk.savePiece({ ...piece, composer: 'Sor' })
+  phone.savePiece({ ...piece, title: 'Study in C' })
+  for (const one of [desk, phone, desk]) await one.sync()
+  assert.deepEqual(desk.pieceOf('p'), both)
+  assert.deepEqual(phone.pieceOf('p'), both)
+  assert.equal((await phone.sync()).since, 3)
+
+  // What one of them has already is not sent once more by the other.
+  desk.savePiece({ ...both, composer: 'Fernando Sor', title: 'Study' })
+  phone.savePiece({ ...both, title: 'Study' })
+  for (const one of [desk, phone, desk, phone]) await one.sync()
+  assert.equal((await phone.sync()).since, 4)
 })
 
 test('a sync cut short goes on past the scores a newer Gakufu sealed, and comes to the others', async () => {

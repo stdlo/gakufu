@@ -5,7 +5,7 @@
 // what is written on a page nothing is dropped.
 
 import { framed, type PagesPiece } from '@gakufu/pages'
-import type { AnyContent, OfPages } from '@gakufu/place'
+import { isAlike, type AnyContent, type OfPages } from '@gakufu/place'
 import type { SentScan } from '../besides.ts'
 import { linesSent, linesToSend, type Line } from '../book/lines.ts'
 import type { Pack, PackedBook } from '../book/packs.ts'
@@ -66,9 +66,6 @@ export function marksContent(
 
 export const linesIn = ({ lines }: MarksContent): Line[] => linesSent(lines)
 
-const isEqual = (one: unknown, other: unknown) =>
-  JSON.stringify(one) === JSON.stringify(other)
-
 // Two devices' versions of something, what both had before where that is known,
 // and whether this device's is the later.
 export type Versions<Of> = {
@@ -86,8 +83,8 @@ function either<Of>(
   before: Of[],
   isOursLater: boolean,
 ): Of {
-  if (before.some((one) => isEqual(ours, one))) return theirs
-  if (before.some((one) => isEqual(theirs, one))) return ours
+  if (before.some((one) => isAlike(ours, one))) return theirs
+  if (before.some((one) => isAlike(theirs, one))) return ours
   return isOursLater ? ours : theirs
 }
 
@@ -117,7 +114,7 @@ export function piecesTogether({
     isOursLater,
   })
   // How many pages it is on goes with which they are.
-  const pages = isEqual(piece.parts, ours.piece.parts)
+  const pages = isAlike(piece.parts, ours.piece.parts)
     ? ours.pages
     : theirs.pages
   return { kind: 'piece', piece, pages }

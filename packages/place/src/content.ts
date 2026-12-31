@@ -49,9 +49,27 @@ const AFTER = '}'
 // this one can't read counts it up.
 const PAGES_VERSION = 1
 
+// A value as JSON with the fields of each record in one order. What is of pages
+// is written so, since it is compared by its text, and a device that read it
+// has its fields in another order than the one that made it.
+function inOneOrder(value: unknown): string {
+  return JSON.stringify(value, (_, one: unknown) =>
+    isRecord(one) && !Array.isArray(one)
+      ? Object.fromEntries(
+          Object.entries(one).toSorted(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : one,
+  )
+}
+
+// Whether two values say the same, whichever device made them.
+export function isAlike(one: unknown, other: unknown): boolean {
+  return inOneOrder(one) === inOneOrder(other)
+}
+
 function fileOf(content: AnyContent): string {
   if ('pages' in content) {
-    const file = JSON.stringify({ version: PAGES_VERSION, ...content.pages })
+    const file = inOneOrder({ version: PAGES_VERSION, ...content.pages })
     return BEFORE_PAGES + file + AFTER
   }
   return 'song' in content
