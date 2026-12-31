@@ -249,7 +249,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - The fingering window shows the score’s own instrument, once: a guitar on a piano score, or any other, is chosen in one list in it and kept for that score.
 - Fingering is a small window as large as what is in it: drag it by its title, dock it at the left, the right, or the bottom, or let it float, resize it from its edges, and do the same with the arrow keys on its title. It stays where you put it.
-- The fingering window, the original pages, and Issues each have a place of their own.
+- The fingering window, the original pages, and Issues each have a place of their own, and no bar or box that stays open covers them.
 - Issues and the fingering window can be open together.
 - At the bottom of the screen the fingering window has a longer neck and more keys, as wide as the screen.
 - “Hear”, “Names”, and “Other ways” over the neck and the keys sound what is played, name its notes, and show other shapes for it.

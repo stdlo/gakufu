@@ -15,17 +15,19 @@
    the page, which `Popover` says the place of, and stays on the screen. Its
    heading and Close stay in sight while what is under them scrolls. */
 .popover {
-  --popover-width: min(380px, 100% - 16px);
+  /* The score's place, where there is one, is what it has to fit. */
+  --popover-room: var(--free-right, 100%) - var(--free-left, 0px) - 16px;
+  --popover-width: min(380px, var(--popover-room));
   position: fixed;
   inset: auto;
   top: calc(var(--opener-bottom, 0px) + 4px);
   left: clamp(
-    8px,
+    var(--free-left, 0px) + 8px,
     var(--popover-left, 100%),
-    100% - var(--popover-width) - 8px
+    var(--free-right, 100%) - var(--popover-width) - 8px
   );
   width: var(--popover-width);
-  max-height: calc(100dvh - var(--opener-bottom, 0px) - 12px);
+  max-height: calc(var(--free-foot, 100dvh) - var(--opener-bottom, 0px) - 12px);
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -34,7 +36,7 @@
 .popover[data-over] {
   top: auto;
   bottom: calc(100dvh - var(--opener-top, 100dvh) + 4px);
-  max-height: calc(var(--opener-top, 100dvh) - 12px);
+  max-height: calc(var(--opener-top, 100dvh) - var(--free-top, 0px) - 12px);
 }
 
 .popover:popover-open {
@@ -61,7 +63,7 @@
 
 /* For text that is written or read in long lines. */
 .popover.wide {
-  --popover-width: min(640px, 100% - 16px);
+  --popover-width: min(640px, var(--popover-room));
 }
 
 .popover-heading {

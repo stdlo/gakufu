@@ -5,7 +5,16 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
-import { openApp, openSample } from './editorPage.ts'
+import {
+  assertPageShown,
+  minuetPages,
+  minuetScore,
+  openApp,
+  openFrom,
+  openInMore,
+  openSample,
+  switchPiano,
+} from './editorPage.ts'
 import { openApp as openByTouch, press, swipe, troubles } from './phonePage.ts'
 
 type Size = [width: number, height: number]
@@ -145,6 +154,77 @@ async function outOfSight(page: Page): Promise<number> {
     .locator('.window-body')
     .evaluate((body) => body.scrollHeight - body.clientHeight)
 }
+
+for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
+  test(`no two things on the screen lie one over the other, wherever the fingering is put, on a screen ${size.join(' by ')}`, async () => {
+    const { page, errors } = await openAt(size)
+    await page
+      .locator('input[type=file]')
+      .setInputFiles([minuetPages, minuetScore])
+    await assertPageShown(page)
+    await page.locator('.report').getByRole('button', { name: 'Close' }).click()
+    await showFingering(page)
+    for (const at of ['float', 'left', 'bottom', 'right'] as const) {
+      const isClear = async (what: string) =>
+        assert.deepEqual(await overlapping(page), [], `${what}, ${at}`)
+      await putAt(page, at)
+      await isClear('viewing')
+      for (const menu of ['This score', 'Help']) {
+        await openFrom(page, menu)
+        await isClear(menu)
+        await page.keyboard.press('Escape')
+      }
+      await page.keyboard.press('!')
+      await page.locator('.issues').waitFor()
+      await isClear('with the issues')
+
+      await page.keyboard.press('e')
+      await page.locator('.systems .vf-notehead').first().click({ force: true })
+      await page.locator('.bar.under').waitFor()
+      await isClear('with the bar that a click opens')
+      await openInMore(page, 'Transpose')
+      await isClear('with Transpose')
+      await page.keyboard.press('Escape')
+      await switchPiano(page)
+      await page.locator('.entry-piano').waitFor()
+      await isClear('with the piano keys')
+
+      await switchPiano(page)
+      await page
+        .locator('.issues')
+        .getByRole('button', { name: 'Close' })
+        .click()
+      await page.getByRole('button', { name: 'View', exact: true }).click()
+    }
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('a box that stays open makes way for a window that is docked where it is, and one that floats keeps clear of the box', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await openInMore(page, 'Transpose')
+  for (const at of ['right', 'float', 'left', 'bottom'] as const) {
+    await putAt(page, at)
+    assert.deepEqual(await overlapping(page), [], at)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('the look-up of a chord opens beside the fingering window that it is opened from', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  for (const at of ['right', 'float'] as const) {
+    await putAt(page, at)
+    const lookUp = fingering(page).getByRole('button', {
+      name: 'Look up a chord',
+    })
+    await lookUp.click()
+    await page.getByLabel('Name of the chord').fill('Am7')
+    assert.deepEqual(await overlapping(page), [], at)
+    await page.keyboard.press('Escape')
+  }
+  assert.deepEqual(errors, [])
+})
 
 for (const sample of ['Ode to Joy', 'Study in A minor', 'Jingle Bells']) {
   test(`the fingering window has all of ${sample} in sight on a laptop, wherever it is, with nothing to scroll to`, async () => {

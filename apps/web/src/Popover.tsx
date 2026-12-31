@@ -1,4 +1,10 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import { flushSync } from 'react-dom'
 import type { HelpEntry } from './helpOn.ts'
 
@@ -101,23 +107,73 @@ function openingOf(box: HTMLElement, by: HTMLElement | undefined): Opening {
   return { opener, ...(goesBack && { before: focused }) }
 }
 
+// The least height that a popover is worth being cut to, to keep clear of what
+// stands over the score and under it.
+const LEAST_HEIGHT = 200
+
+// The least width, with the room beside it, that one is worth being cut to.
+const LEAST_WIDTH = 360
+// What a window that floats keeps from the edge of the score's place.
+const WINDOW_GAP = 8
+
+type Place = { left: number; right: number; top: number; bottom: number }
+
+// Where a popover can stand clear of what is docked beside the score and under
+// it: the score's place, and the wider side there of a window that floats, as
+// wide as it is once that window has gone to the edge. Outside the editor it is
+// the whole page.
+function clearPlace(floating: Element | null): Place {
+  const stage = document.querySelector('.stage')?.getBoundingClientRect()
+  if (!stage) {
+    const { innerWidth: right, innerHeight: bottom } = window
+    return { left: 0, right, top: 0, bottom }
+  }
+  const { left, right, top, bottom, width } = stage
+  const box = floating?.getBoundingClientRect()
+  if (!box) return stage
+  const before = box.left - left
+  const after = right - box.right
+  const beside = Math.max(before, after, width - box.width - WINDOW_GAP)
+  if (beside < LEAST_WIDTH) return stage
+  return before >= after
+    ? { left, right: left + beside, top, bottom }
+    : { left: right - beside, right, top, bottom }
+}
+
 // Puts a popover under its opener, or over one that is in the lower half of
 // the window: from the opener's left edge, or up to its right edge when the
-// opener is in the right half. The stylesheet keeps it on the screen.
+// opener is in the right half. One opened from a window that floats stands
+// beside that window. The stylesheet keeps it in the place that is clear.
 function placeUnder(box: HTMLElement, opener: HTMLElement): void {
-  const { left, right, top, bottom } = opener.getBoundingClientRect()
+  const floating = document.querySelector('.window[data-at="float"]')
+  const place = clearPlace(floating)
+  const from = opener.getBoundingClientRect()
+  const { left, right } = from
   const isOnRight = left + right > window.innerWidth
+  const isBeside =
+    floating?.contains(opener) === true &&
+    (right <= place.left || left >= place.right)
+  const { top, bottom } = isBeside
+    ? { top: place.top, bottom: place.top }
+    : from
   // It does not hang out of the column its opener is in, as in the library.
   const column = opener.closest('header')?.getBoundingClientRect().left ?? 0
-  box.style.setProperty(
+  const { style } = box
+  style.setProperty(
     '--popover-left',
     isOnRight
       ? `max(${column}px, ${right}px - var(--popover-width))`
       : `${left}px`,
   )
   box.toggleAttribute('data-over', top + bottom > window.innerHeight)
-  box.style.setProperty('--opener-top', `${top}px`)
-  box.style.setProperty('--opener-bottom', `${bottom}px`)
+  style.setProperty('--opener-top', `${top}px`)
+  style.setProperty('--opener-bottom', `${bottom}px`)
+  style.setProperty('--free-left', `${place.left}px`)
+  style.setProperty('--free-right', `${place.right}px`)
+  const isLow = top - place.top < LEAST_HEIGHT
+  style.setProperty('--free-top', isLow ? '0px' : `${place.top}px`)
+  const isHigh = place.bottom - bottom >= LEAST_HEIGHT
+  style.setProperty('--free-foot', isHigh ? `${place.bottom}px` : '100dvh')
 }
 
 // Sends Tab from the last control of a popover round to its first, and with
@@ -169,7 +225,21 @@ export function Popover(props: {
   children: ReactNode
 }) {
   const { staysOpen = false, isHeld = false } = props
+  const outer = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
+  // The score's place may change while it stays open, as when a window is
+  // docked where it is.
+  useEffect(() => {
+    const box = outer.current
+    const place = document.querySelector('.stage')
+    if (!staysOpen || !box || !place) return
+    const observer = new ResizeObserver(() => {
+      const opener = opened.get(box)?.opener
+      if (opener && box.matches(':popover-open')) placeUnder(box, opener)
+    })
+    observer.observe(place)
+    return () => observer.disconnect()
+  }, [staysOpen])
   // What is in it is made when it is first opened, and kept, so that what
   // was typed in it is there the next time.
   const [wasOpened, setWasOpened] = useState(false)
@@ -206,6 +276,7 @@ export function Popover(props: {
 
   return (
     <div
+      ref={outer}
       id={props.id}
       popover={staysOpen ? 'manual' : 'auto'}
       className={props.isWide ? 'popover wide' : 'popover'}
