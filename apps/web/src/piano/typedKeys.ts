@@ -14,6 +14,9 @@ declare global {
   }
 }
 
+// Where a key that a letter puts down is held from.
+export const LETTERS = 'letters'
+
 const PLACES = [
   ...['KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyF'],
   ...['KeyT', 'KeyG', 'KeyY', 'KeyH', 'KeyU', 'KeyJ'],
@@ -21,7 +24,7 @@ const PLACES = [
 ]
 
 // What is on each key where a browser can't say, which is as on most keyboards.
-const LETTERS = new Map(
+const USUAL_LETTERS = new Map(
   PLACES.map((place) => [place, place.replace('Key', '')] as const),
 )
   .set('Semicolon', ';')
@@ -75,7 +78,8 @@ export function typedMidi(code: string): number | undefined {
 
 // The letter that plays each key from the first C, from the lowest up.
 export function useKeyLetters(): string[] {
-  const [letters, setLetters] = useState<ReadonlyMap<string, string>>(LETTERS)
+  const [letters, setLetters] =
+    useState<ReadonlyMap<string, string>>(USUAL_LETTERS)
   useEffect(() => {
     navigator.keyboard?.getLayoutMap().then(setLetters, () => {
       // A page in a frame may be refused it, and says the usual letters.

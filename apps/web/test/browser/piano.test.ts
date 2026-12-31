@@ -7,6 +7,7 @@ import type { Page } from 'playwright'
 import { savedScore } from './savedScore.ts'
 import {
   newPianoScore,
+  newRecorderScore,
   openApp,
   openSample,
   pianoNoted,
@@ -19,6 +20,7 @@ declare global {
   interface Window {
     midi?: {
       plug: (name: string) => void
+      unplug: (name: string) => void
       send: (name: string, bytes: number[]) => void
     }
   }
@@ -145,43 +147,41 @@ test('in musical typing the computer’s keys play the piano, with their letters
   assert.deepEqual(errors, [])
 })
 
-test('a MIDI keyboard writes while the piano is open once it is let, a chord held as one, and so does one plugged in later, but not under the tools', async () => {
-  const { page, errors } = await openApp(() => {
-    const inputs = new Map<string, EventTarget>()
-    const access = Object.assign(new EventTarget(), { inputs })
-    window.midi = {
-      plug(name) {
-        const input = Object.assign(new EventTarget(), {
-          id: name,
-          name,
-          state: 'connected',
-          open: () => Promise.resolve(),
-        })
-        inputs.set(name, input)
-        access.dispatchEvent(new Event('statechange'))
-      },
-      send(name, bytes) {
-        const message = new Event('midimessage')
-        Object.defineProperty(message, 'data', { value: new Uint8Array(bytes) })
-        inputs.get(name)?.dispatchEvent(message)
-      },
-    }
-    window.midi.plug('Stage')
-    Object.defineProperty(Navigator.prototype, 'requestMIDIAccess', {
-      value: () => Promise.resolve(access),
-    })
-    Object.defineProperty(Permissions.prototype, 'query', {
-      value: () => Promise.resolve({ state: 'prompt' }),
-    })
+// Stands in for a browser with one MIDI keyboard, Stage, that the page is let to
+// hear once it asks. Runs in the page.
+function withMidi(): void {
+  const inputs = new Map<string, EventTarget>()
+  const access = Object.assign(new EventTarget(), { inputs })
+  const changed = (port: { id: string; state: string }) =>
+    access.dispatchEvent(Object.assign(new Event('statechange'), { port }))
+  window.midi = {
+    plug(name) {
+      const port = { id: name, name, state: 'connected' }
+      const open = () => Promise.resolve()
+      inputs.set(name, Object.assign(new EventTarget(), port, { open }))
+      changed(port)
+    },
+    unplug(name) {
+      inputs.delete(name)
+      changed({ id: name, state: 'disconnected' })
+    },
+    send(name, bytes) {
+      const message = new Event('midimessage')
+      Object.defineProperty(message, 'data', { value: new Uint8Array(bytes) })
+      inputs.get(name)?.dispatchEvent(message)
+    },
+  }
+  window.midi.plug('Stage')
+  Object.defineProperty(Navigator.prototype, 'requestMIDIAccess', {
+    value: () => Promise.resolve(access),
   })
-  const send = (name: string, ...messages: number[][]) =>
-    page.evaluate(
-      ([from, all]) => {
-        for (const bytes of all) window.midi?.send(from, bytes)
-      },
-      [name, messages] as const,
-    )
-  await newPianoScore(page, 'Plugged')
+  Object.defineProperty(Permissions.prototype, 'query', {
+    value: () => Promise.resolve({ state: 'prompt' }),
+  })
+}
+
+// Opens the piano and lets Stage play it.
+async function connectMidi(page: Page): Promise<void> {
   await switchPiano(page)
   const piano = pianoOf(page)
   await piano.getByRole('button', { name: 'Dock and settings' }).click()
@@ -190,6 +190,23 @@ test('a MIDI keyboard writes while the piano is open once it is let, a chord hel
     .locator('.status')
     .getByText('Stage plays the piano now.')
     .waitFor()
+}
+
+function sendMidi(page: Page, name: string, ...messages: number[][]) {
+  return page.evaluate(
+    ([from, all]) => {
+      for (const bytes of all) window.midi?.send(from, bytes)
+    },
+    [name, messages] as const,
+  )
+}
+
+test('a MIDI keyboard writes while the piano is open once it is let, a chord held as one, and so does one plugged in later, but not under the tools', async () => {
+  const { page, errors } = await openApp(withMidi)
+  const send = (name: string, ...messages: number[][]) =>
+    sendMidi(page, name, ...messages)
+  await newPianoScore(page, 'Plugged')
+  await connectMidi(page)
 
   await send('Stage', [0x90, 60, 90], [0x80, 60, 0])
   await send(
@@ -213,12 +230,79 @@ test('a MIDI keyboard writes while the piano is open once it is let, a chord hel
   await page.getByRole('button', { name: 'Start', exact: true }).waitFor()
   await send('Stage', [0x90, 60, 90], [0x80, 60, 0])
   await page.goBack()
-  await piano.waitFor()
+  await pianoOf(page).waitFor()
   await switchPiano(page)
   await send('Stage', [0x90, 60, 90], [0x80, 60, 0])
   assert.equal(
     (await firstMeasures(page, 'Plugged'))[0],
     'C4 quarter, E4+G4 quarter, C5 quarter, rest quarter',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a letter lets go of the key it put down, whatever the octave or the letters’ use has changed to since', async () => {
+  const { page, errors } = await openApp()
+  await newPianoScore(page, 'Shifted')
+  await switchPiano(page)
+  await pianoOf(page).getByRole('button', { name: 'Musical typing' }).click()
+  await page.keyboard.down('a')
+  await page.keyboard.press('x')
+  await page.keyboard.up('a')
+  await page.keyboard.press('s')
+  assert.equal(
+    (await firstMeasures(page, 'Shifted'))[0],
+    'C4 quarter, D5 quarter, rest half',
+  )
+
+  await page.keyboard.down('a')
+  await page.keyboard.press('Escape')
+  await page.keyboard.up('a')
+  await keyOf(page, 'D5').click()
+  assert.equal(
+    (await firstMeasures(page, 'Shifted'))[0],
+    'C4 quarter, D5 quarter, D5 quarter, rest quarter',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a MIDI keyboard that is unplugged lets go of its keys, and what it plays behind an open panel is not the score’s', async () => {
+  const { page, errors } = await openApp(withMidi)
+  await newPianoScore(page, 'Unplugged')
+  await connectMidi(page)
+  await sendMidi(page, 'Stage', [0x90, 60, 90])
+  await page.evaluate(() => {
+    window.midi?.unplug('Stage')
+    window.midi?.plug('Travel')
+  })
+  await sendMidi(page, 'Travel', [0x90, 62, 90], [0x80, 62, 0])
+  const first = 'D4 quarter, rest quarter, rest half'
+  assert.equal((await firstMeasures(page, 'Unplugged'))[0], first)
+
+  await page.keyboard.press('Control+k')
+  await page.getByRole('combobox', { name: 'Search commands' }).waitFor()
+  await sendMidi(page, 'Travel', [0x90, 64, 90], [0x80, 64, 0])
+  await page.keyboard.press('Escape')
+  await sendMidi(page, 'Travel', [0x90, 65, 90], [0x80, 65, 0])
+  assert.equal(
+    (await firstMeasures(page, 'Unplugged'))[0],
+    'D4 quarter, F4 quarter, rest half',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a MIDI key whose note the instrument has not got is refused, and writes nothing', async () => {
+  const { page, errors } = await openApp(withMidi)
+  await newRecorderScore(page, 'Whistle')
+  await connectMidi(page)
+  await sendMidi(page, 'Stage', [0x90, 36, 90], [0x80, 36, 0])
+  await page
+    .locator('.status')
+    .getByText('A recorder has no note that low.')
+    .waitFor()
+  await sendMidi(page, 'Stage', [0x90, 74, 90], [0x80, 74, 0])
+  assert.equal(
+    (await firstMeasures(page, 'Whistle'))[0],
+    'D5 quarter, rest quarter, rest half',
   )
   assert.deepEqual(errors, [])
 })

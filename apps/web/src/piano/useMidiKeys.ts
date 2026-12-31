@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { refuse } from '../editor.ts'
-import { isUnderTools } from '../leaving.ts'
+import { isCovered } from '../leaving.ts'
 import {
   followInstruments,
   hasMidi,
@@ -11,7 +11,7 @@ import { NO_INSTRUMENT, NO_MIDI, reasonFor } from '../playInRefusal.ts'
 import { usePlayIn } from '../playInState.ts'
 import { update } from '../store.ts'
 import type { WindowSetting } from '../WindowMenu.tsx'
-import { lift, strike } from './hand.ts'
+import { dropAll, dropFrom, lift, strike } from './hand.ts'
 
 function say(why: string): void {
   update((editor) => refuse(editor, why))
@@ -37,11 +37,13 @@ export function useMidiKeys(): WindowSetting {
     const following = new AbortController()
     followInstruments(
       {
-        key: ({ midi, isDown, time }) => {
-          if (!isDown) lift(midi, time)
-          // What is played for the tuner to hear is not for the score.
-          else if (!isUnderTools()) strike(midi, time)
+        key: ({ midi, isDown, time }, from) => {
+          const press = { from, key: midi }
+          if (!isDown) lift(press, time)
+          // What is played while something covers the score is not for it.
+          else if (!isCovered()) strike(press, midi, time)
         },
+        gone: dropFrom,
         instruments: (connected) => {
           setInstruments(connected)
           const [first] = connected
@@ -56,7 +58,10 @@ export function useMidiKeys(): WindowSetting {
       setAllowed(false)
       say(reasonFor(error))
     })
-    return () => following.abort()
+    return () => {
+      following.abort()
+      dropAll()
+    }
   }, [isAllowed, isPlayingIn])
 
   const [first] = instruments

@@ -9,14 +9,30 @@ import {
   type Range,
 } from '@gakufu/core'
 import { expectSound } from '@gakufu/playback'
-import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type RefObject,
+} from 'react'
 import { partAtSelection, selected, type Editor } from '../editor.ts'
 import { clefHere, nearPitch, pitchName } from '../entry.ts'
 import { keepFocus } from '../keepFocus.ts'
 import { isTyping } from '../modes.ts'
 import { useSounding } from '../sounding.ts'
 import { getEditor, useEditor } from '../store.ts'
-import { drop, lift, measureOf, strike, strikeKept, useHeld } from './hand.ts'
+import {
+  drop,
+  dropAll,
+  lift,
+  measureOf,
+  strike,
+  strikeKept,
+  useHeld,
+} from './hand.ts'
+import type { Press } from './held.ts'
 import {
   TYPED_SPAN,
   typeNear,
@@ -47,6 +63,24 @@ function keysOver({ lowest, highest }: Range): PianoKey[] {
   })
 }
 
+function pressOf({ pointerId }: React.PointerEvent): Press {
+  return { from: 'pointer', key: pointerId }
+}
+
+// Whether a pointer is over the keyboard. A finger that has left it is still
+// heard by the key it pressed.
+function isOverKeys(event: React.PointerEvent): boolean {
+  const { clientX, clientY, currentTarget } = event
+  const box = currentTarget.closest('.entry-piano')?.getBoundingClientRect()
+  return (
+    box !== undefined &&
+    clientX >= box.left &&
+    clientX <= box.right &&
+    clientY >= box.top &&
+    clientY <= box.bottom
+  )
+}
+
 // A key of the keyboard. A finger that slides the keyboard is taken over by the
 // browser, which calls its press off. Nothing waits for the click, which a
 // browser does not give for the second of two fingers that overlap.
@@ -60,12 +94,7 @@ const Key = memo(function Key(props: {
   isDown: boolean
 }) {
   const { midi, from, name, letter, isLit, isDown } = props
-  const pointer = useRef<number>(undefined)
-  const callOff = () => {
-    if (pointer.current === undefined) return
-    pointer.current = undefined
-    drop(midi)
-  }
+  const callOff = (event: React.PointerEvent) => drop(pressOf(event))
   return (
     <button
       className={isBlack(midi) ? 'black' : 'white'}
@@ -83,24 +112,23 @@ const Key = memo(function Key(props: {
           strikeKept(midi, event.timeStamp)
           return
         }
-        pointer.current = event.pointerId
-        strike(midi, event.timeStamp)
+        strike(pressOf(event), midi, event.timeStamp)
       }}
       onPointerUp={(event) => {
         // A browser may let a finger turn the sound on only as it is lifted.
         // The key that went down is then heard.
         expectSound()
-        if (pointer.current !== event.pointerId) return
-        pointer.current = undefined
-        lift(midi, event.timeStamp)
+        if (isOverKeys(event)) lift(pressOf(event), event.timeStamp)
+        else callOff(event)
       }}
       onPointerCancel={callOff}
       onPointerLeave={callOff}
       onClick={(event) => {
         // Pressed by something that is no pointer, such as a screen reader.
         if (event.detail !== 0) return
-        strike(midi, event.timeStamp)
-        lift(midi, event.timeStamp)
+        const press = { from: 'click', key: midi }
+        strike(press, midi, event.timeStamp)
+        lift(press, event.timeStamp)
       }}
     >
       <span>
@@ -233,6 +261,8 @@ export function EntryPiano({ box }: { box: RefObject<HTMLDivElement | null> }) {
       ({ target }) => target instanceof Node && keyboard.contains(target),
     )
   }
+  // A key that is no longer here will not say that it came up.
+  useEffect(() => dropAll, [lowest, highest])
   // On another staff, under another clef, or for another instrument, it goes to
   // the octave that the next note is likely in, and the letters with it.
   useLayoutEffect(() => {

@@ -679,6 +679,38 @@ test(
   },
 )
 
+test(
+  'a finger that leaves the piano before it is lifted writes nothing, and one still on it writes the key it pressed',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await newScore(page, 'Slid')
+    const { x, y } = await pianoKey(page, 'C5')
+    const session = await page.context().newCDPSession(page)
+    const slide = async (to: Point) => {
+      for (const [type, touchPoints] of [
+        ['touchStart', [{ x, y }]],
+        ['touchMove', [to]],
+        ['touchEnd', []],
+      ] as const) {
+        await session.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: [...touchPoints],
+        })
+      }
+    }
+    const sheet = await page.locator('.sheet').boundingBox()
+    assert.ok(sheet)
+    await slide({ x, y: sheet.y + sheet.height / 2 })
+    await slide({ x, y: y - 10 })
+    assert.deepEqual((await stored(page, 'Slid')).slice(0, 2), [
+      'C5 quarter',
+      'rest quarter',
+    ])
+    assert.deepEqual(errors, [])
+  },
+)
+
 for (const [width, height] of [
   [390, 664],
   [320, 568],

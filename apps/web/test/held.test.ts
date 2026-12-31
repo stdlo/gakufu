@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  keptOrNot,
+  dropped,
+  droppedFrom,
+  kept,
   letGo,
   letGoKept,
   struck,
   type Held,
+  type Press,
 } from '../src/piano/held.ts'
+
+function by(key: string | number, from = 'finger'): Press {
+  return { from, key }
+}
 
 // What is written as keys go down and come up, each at its time in milliseconds.
 function writtenBy(...keys: [number, 'down' | 'up', number][]): number[][] {
@@ -14,10 +21,10 @@ function writtenBy(...keys: [number, 'down' | 'up', number][]): number[][] {
   const written: number[][] = []
   for (const [midi, goes, now] of keys) {
     if (goes === 'down') {
-      held = struck(held, midi, now)
+      held = struck(held, by(midi), midi, now)
       continue
     }
-    const after = letGo(held, midi, now)
+    const after = letGo(held, by(midi), now)
     held = after.held
     if (after.writes.length > 0) {
       written.push(after.writes.toSorted((a, b) => a - b))
@@ -74,10 +81,48 @@ test('a key that is still down for a moment as the next goes down is a note of i
 })
 
 test('keys pressed with Shift down are one chord once it is let go, and one pressed again is not in it', () => {
-  const press = (held: Held[], midi: number, now: number) =>
-    held.some((key) => key.midi === midi)
-      ? keptOrNot(held, midi, true)
-      : keptOrNot(struck(held, midi, now), midi, false)
-  const kept = press(press(press(press([], 60, 0), 63, 500), 64, 900), 63, 1200)
-  assert.deepEqual(letGoKept(kept), { held: [], writes: [60, 64] })
+  const keep = (held: Held[], midi: number, now: number) =>
+    kept(struck(held, by(midi), midi, now), midi)
+  const three = keep(keep(keep([], 60, 0), 63, 500), 64, 900)
+  assert.deepEqual(letGoKept(dropped(three, by(63))), {
+    held: [],
+    writes: [60, 64],
+  })
+})
+
+test('a key that Shift keeps is not written again once another has written it with its own', () => {
+  const both = struck(
+    kept(struck([], by(60), 60, 0), 60),
+    by(64, 'Stage'),
+    64,
+    500,
+  )
+  const { held, writes } = letGo(both, by(64, 'Stage'), 900)
+  assert.deepEqual(writes, [64, 60])
+  assert.deepEqual(letGoKept(held), { held: [], writes: [] })
+})
+
+test('what is let go is what that letter or finger put down, whatever it would play now', () => {
+  const held = struck([], by('KeyA', 'letters'), 60, 0)
+  assert.deepEqual(letGo(held, by('KeyA', 'letters'), 300), {
+    held: [],
+    writes: [60],
+  })
+  assert.deepEqual(letGo(held, by('KeyS', 'letters'), 300), {
+    held,
+    writes: [],
+  })
+})
+
+test('an instrument that is unplugged holds nothing, and what others hold stays', () => {
+  const both = struck(
+    struck([], by(60, 'Stage'), 60, 0),
+    by('KeyD', 'letters'),
+    64,
+    500,
+  )
+  assert.deepEqual(
+    droppedFrom(both, 'Stage').map(({ midi }) => midi),
+    [64],
+  )
 })

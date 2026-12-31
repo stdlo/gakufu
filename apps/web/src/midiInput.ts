@@ -72,12 +72,14 @@ export async function knownInstruments(): Promise<MidiInstrument[]> {
 }
 
 // Listens to every instrument connected and to each that is plugged in later,
-// until the signal is aborted. `on.instruments` hears which those are, at once
-// and as they change. The browser asks the user the first time, and this rejects
-// when either refuses.
+// until the signal is aborted. `on.key` hears each key with the id of its
+// instrument, `on.gone` the id of one that is unplugged, and `on.instruments`
+// which are connected, at once and as they change. The browser asks the user the
+// first time, and this rejects when either refuses.
 export async function followInstruments(
   on: {
-    key: (key: MidiKey) => void
+    key: (key: MidiKey, from: string) => void
+    gone: (id: string) => void
     instruments: (instruments: MidiInstrument[]) => void
   },
   signal: AbortSignal,
@@ -93,7 +95,7 @@ export async function followInstruments(
         'midimessage',
         (message) => {
           const key = keyIn(message)
-          if (key) on.key(key)
+          if (key) on.key(key, input.id)
         },
         { signal },
       )
@@ -103,7 +105,14 @@ export async function followInstruments(
     }
     on.instruments(instrumentsOf(access))
   }
-  access.addEventListener('statechange', follow, { signal })
+  access.addEventListener(
+    'statechange',
+    ({ port }) => {
+      if (port?.state === 'disconnected') on.gone(port.id)
+      follow()
+    },
+    { signal },
+  )
   follow()
 }
 

@@ -6,18 +6,21 @@
 
 import { measureMetaAt, partAt, pitchFromMidi, soundOf } from '@gakufu/core'
 import { useSyncExternalStore } from 'react'
-import { partAtSelection, type Editor } from '../editor.ts'
+import { pastRange } from '../chordNotes.ts'
+import { partAtSelection, refuse, type Editor } from '../editor.ts'
 import { typeKeys } from '../entry.ts'
 import { keepingTyped } from '../keepingTyped.ts'
 import { soundKey } from '../playback.ts'
-import { getEditor } from '../store.ts'
+import { getEditor, update } from '../store.ts'
 import {
   dropped,
-  keptOrNot,
+  droppedFrom,
+  kept,
   letGo,
   letGoKept,
   struck,
   type Held,
+  type Press,
 } from './held.ts'
 
 let held: Held[] = []
@@ -45,45 +48,54 @@ export function measureOf({ selection, cursor, score }: Editor): number {
   )
 }
 
-// Sounds a key in the sound of the part the keyboard is for.
-function sound(midi: number): void {
-  const editor = getEditor()
-  const { score } = editor
-  const { key } = measureMetaAt(score, measureOf(editor))
-  const part = partAt(score, partAtSelection(editor))
-  soundKey(pitchFromMidi(midi, key), {
-    instrument: part.instrument,
-    sound: soundOf(part),
-  })
-}
-
 function write(midis: number[]): void {
   if (midis.length === 0 || getEditor().mode.name === 'view') return
   keepingTyped((editor) => typeKeys(editor, midis))
 }
 
-export function strike(midi: number, now: number): void {
-  sound(midi)
-  setHeld(struck(held, midi, now))
+// Puts a key down, in the sound of the part the keyboard is for. A note that
+// the part's instrument has not got is refused.
+export function strike(press: Press, midi: number, now: number): void {
+  const editor = getEditor()
+  const { score } = editor
+  const part = partAt(score, partAtSelection(editor))
+  const pitch = pitchFromMidi(midi, measureMetaAt(score, measureOf(editor)).key)
+  const past = pastRange(part, [pitch])
+  if (past) {
+    update((current) => refuse(current, past))
+    return
+  }
+  soundKey(pitch, { instrument: part.instrument, sound: soundOf(part) })
+  setHeld(struck(held, press, midi, now))
 }
 
-export function lift(midi: number, now: number): void {
-  const { held: left, writes } = letGo(held, midi, now)
+// Lets go of the key that this press put down, if one is.
+export function lift(press: Press, now: number): void {
+  const { held: left, writes } = letGo(held, press, now)
   setHeld(left)
   write(writes)
 }
 
 // Lets a key go that was not played after all.
-export function drop(midi: number): void {
-  setHeld(dropped(held, midi))
+export function drop(press: Press): void {
+  setHeld(dropped(held, press))
+}
+
+// Lets go of what is held from somewhere, with nothing written.
+export function dropFrom(from: string): void {
+  setHeld(droppedFrom(held, from))
 }
 
 // A pointer has one finger. With Shift down a key it presses stays down, and
 // pressed again it goes.
 export function strikeKept(midi: number, now: number): void {
-  const wasKept = held.some((key) => key.midi === midi && key.isKept)
-  if (!wasKept) strike(midi, now)
-  setHeld(keptOrNot(held, midi, wasKept))
+  const press = { from: 'shift', key: midi }
+  if (held.some((key) => key.midi === midi && key.isKept)) {
+    drop(press)
+    return
+  }
+  strike(press, midi, now)
+  setHeld(kept(held, midi))
 }
 
 export function liftKept(): void {

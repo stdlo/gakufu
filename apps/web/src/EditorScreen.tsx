@@ -81,7 +81,7 @@ import { changeInSight } from './placeInSight.ts'
 import { PictureMenu } from './PictureMenu.tsx'
 import { strike } from './piano/hand.ts'
 import { PianoWindow } from './piano/PianoWindow.tsx'
-import { typedMidi } from './piano/typedKeys.ts'
+import { LETTERS, typedMidi } from './piano/typedKeys.ts'
 import { PlayIn } from './PlayIn.tsx'
 import { topMeasure, turnPage } from './reading.ts'
 import { dropPlayIn, stopPlayIn } from './playIn.ts'
@@ -586,7 +586,10 @@ export function EditorScreen(props: {
         isPlainKey(event) && where.isTyping && typedMidi(event.code)
       if (typeof played === 'number') {
         event.preventDefault()
-        if (!event.repeat) strike(played, event.timeStamp)
+        if (!event.repeat) {
+          const press = { from: LETTERS, key: event.code }
+          strike(press, played, event.timeStamp)
+        }
         return
       }
       const command = commandFor(event, where)

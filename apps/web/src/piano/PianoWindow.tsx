@@ -6,19 +6,23 @@ import type { Run } from '../Tool.tsx'
 import type { Covered } from '../windowBox.ts'
 import { Window } from '../Window.tsx'
 import { EntryPiano } from './EntryPiano.tsx'
-import { dropAll, lift, liftKept } from './hand.ts'
+import { drop, dropAll, dropFrom, lift, liftKept } from './hand.ts'
 import { PianoTools } from './PianoTools.tsx'
-import { shiftTyped, typedMidi } from './typedKeys.ts'
+import { LETTERS, shiftTyped } from './typedKeys.ts'
 import { useMidiKeys } from './useMidiKeys.ts'
 
-// Lets go of the computer's keys and of what Shift keeps. A key that comes up
-// while the page has not the focus is not heard of.
+// Lets go of the computer's keys and of what Shift keeps. A letter let go once
+// the letters are commands again writes nothing. A key that comes up while the
+// page has not the focus is not heard of, nor on a Mac one that comes up while
+// the Command key is down.
 function useLetsGo(): void {
   useEffect(() => {
     const onKeyUp = ({ key, code, timeStamp }: KeyboardEvent) => {
       if (key === 'Shift') liftKept()
-      const midi = typedMidi(code)
-      if (midi !== undefined && isTyping(getEditor())) lift(midi, timeStamp)
+      if (key === 'Meta') dropFrom(LETTERS)
+      const press = { from: LETTERS, key: code }
+      if (isTyping(getEditor())) lift(press, timeStamp)
+      else drop(press)
     }
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', dropAll)

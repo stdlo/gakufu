@@ -35,6 +35,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A piano’s key that is let go writes the note it went down for: not once the finger has left the piano, not with one held before `Z` or `X` went an octave, and not with one of a MIDI keyboard that was unplugged. A MIDI keyboard writes nothing behind an open panel, and a note the instrument hasn’t got is refused.
 - `:` completes what you type: what fits stands under the line with its picture and key, `Tab` takes it, the arrows choose, and `Enter` does it. It takes every command, so also `staccato` and every other mark, and other words for them.
 - The Measure menu shows a key, a time, a clef, a tempo, and a jump as pictures or plain words, one press each, and on the music before you choose. Repeats, endings, and the rehearsal mark are there too.
 - “More” on the editing bar has only the rarer lengths, the triplet, the voices, and Play in. Transpose is in “This score”.
