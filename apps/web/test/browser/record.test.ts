@@ -160,7 +160,7 @@ test('a take that is recorded can only be stopped or left, and is the one that i
   await says(page, '1 note')
   assert.deepEqual(await stepsOpen(page), ['Take', 'Notes', 'Beat', 'Score'])
   assert.equal(await button(page, 'Help').isEnabled(), true)
-  await page.keyboard.press('F1')
+  await page.keyboard.press('?')
   await help.waitFor()
   assert.deepEqual(errors, [])
 })
@@ -181,11 +181,15 @@ test('a take with no notes goes no further than its notes until it has one', asy
   assert.deepEqual(errors, [])
 })
 
-// The time of the first click after the count of four, once it is given to the
-// audio clock.
+// The time of the first click after the count of four, told from the first two of
+// the count so that what is to sound on it is ready long before.
 async function firstBeat(page: Page): Promise<number> {
-  await page.waitForFunction(() => window.standIn.clicks.length > 4)
-  return page.evaluate(() => window.standIn.clicks[4]?.time ?? 0)
+  await page.waitForFunction(() => window.standIn.clicks.length > 1)
+  return page.evaluate(() => {
+    const [first, second] = window.standIn.clicks
+    if (!first || !second) throw new Error('No count was heard')
+    return first.time + 4 * (second.time - first.time)
+  })
 }
 
 test('a take that is played to the click has its beats, and no click is heard as a note', async () => {

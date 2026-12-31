@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { askedEntry } from './helpOn.ts'
 import { loadHelpEntries } from './lazy.ts'
-import { hasOpened } from './leaving.ts'
+import { hasOpened, isUnderTools } from './leaving.ts'
 import { Popover } from './Popover.tsx'
 import type { Run } from './Tool.tsx'
 
@@ -34,13 +34,15 @@ export function useHelpEntries(onRefused: (why: string) => void): {
 }
 
 // Has `?` and `F1` open Help, on a screen whose keys are in no table of
-// commands. What is typed into a field keeps its `?`.
-export function useHelpKeys(isOff = false): void {
+// commands. What is typed into a field keeps its `?`. A screen that the tools stand
+// over hears neither.
+export function useHelpKeys({ isOff = false, isOfTools = false } = {}): void {
   useEffect(() => {
     if (isOff) return undefined
     function onKeyDown(event: KeyboardEvent) {
       const { key, target } = event
       if (event.ctrlKey || event.metaKey || event.altKey || hasOpened()) return
+      if (isUnderTools() && !isOfTools) return
       const isTyped =
         target instanceof Element &&
         target.closest('input:not([type=range]), select, textarea') !== null
@@ -50,7 +52,7 @@ export function useHelpKeys(isOff = false): void {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOff])
+  }, [isOff, isOfTools])
 }
 
 // Help's popover. What it holds is read from the table of every command,
@@ -108,10 +110,10 @@ export function Help(props: {
 // Help on a screen that has nothing else to do as it opens: its keys, what it
 // holds, fetched as it is first opened, and why that has not come. It is off
 // while the screen is at something that only a press of its own ends.
-export function HelpWithKeys({ isOff = false }: { isOff?: boolean }) {
+export function HelpWithKeys(props: { isOff?: boolean; isOfTools?: boolean }) {
   const [refusal, setRefusal] = useState<string>()
   const { Entries, fetchEntries } = useHelpEntries(setRefusal)
-  useHelpKeys(isOff)
+  useHelpKeys(props)
   return (
     <Help
       Entries={Entries}

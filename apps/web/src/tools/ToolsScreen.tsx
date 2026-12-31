@@ -167,7 +167,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
       <Options
         {...(!playedIn && { own: { name: tool.name, holds: <Settings /> } })}
       />
-      <HelpWithKeys isOff={isBusy} />
+      <HelpWithKeys isOff={isBusy} isOfTools />
     </div>
   )
 }

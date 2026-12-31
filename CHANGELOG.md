@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- `!` goes to the next unsure note in Record, as it opens Issues in a score, and `?` opens Help there as everywhere else.
 - A title is typed without a wait on a long take in Record.
 - Two presses on “Make a score” in Record make one score, not two.
 - A sound file that there is no room for is refused whole in Record, and is not listed with only its first seconds.

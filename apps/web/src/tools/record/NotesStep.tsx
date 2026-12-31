@@ -149,7 +149,8 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
     j: ifAny(acts.join),
     k: ifAny(acts.keep),
     n: addAtLine,
-    '?': acts.doubt,
+    // As in a score, where it is for what is in doubt.
+    '!': acts.doubt,
     delete: ifAny(acts.delete),
     backspace: ifAny(acts.delete),
     u: work.undo,
@@ -212,8 +213,8 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
         )}
         {unsure.length > 0 && (
           <button
-            aria-keyshortcuts="?"
-            title="Next unsure note (?)"
+            aria-keyshortcuts="!"
+            title="Next unsure note (!)"
             onClick={acts.doubt}
           >
             {unsure.length} unsure
