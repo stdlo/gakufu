@@ -25,6 +25,7 @@ import {
   NOTE_PADDING,
   putStaves,
   STAVE_HEADROOM,
+  TAB_HEADROOM,
   type StaffLayout,
   type StaffPlace,
   type SystemLayout,
@@ -210,7 +211,7 @@ function drawWarnings(
     const y = top - STAVE_HEADROOM
     warningStave(score, slot, next, { x, y, width })?.setContext(ctx).draw()
     if (!tab) return
-    new TabStave(x, tab.top - STAVE_HEADROOM, width, {
+    new TabStave(x, tab.top - TAB_HEADROOM, width, {
       numLines: tab.strings,
       leftBar: false,
       rightBar: false,

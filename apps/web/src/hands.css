@@ -48,6 +48,7 @@
 }
 
 .hand .tools button {
+  min-width: var(--control);
   padding: 0 var(--space-8);
 }
 

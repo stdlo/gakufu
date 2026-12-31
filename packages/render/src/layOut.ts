@@ -56,6 +56,9 @@ export const SYSTEM_INDENT = 26
 export const NOTE_PADDING = 12
 // Between two lines of tablature, as VexFlow draws them.
 const TAB_LINE_GAP = 13
+// The room VexFlow leaves over the top line of tablature: four of its own
+// gaps, which are wider than a staff's.
+export const TAB_HEADROOM = 4 * TAB_LINE_GAP
 // From the left edge of a notehead to its middle.
 const HALF_HEAD = 6
 
@@ -183,7 +186,7 @@ function layOutMeasure(
     const tuning = tabTuning(score, slot)
     let tabStave: TabStave | undefined
     if (tuning) {
-      tabStave = new TabStave(x, -STAVE_HEADROOM, width, {
+      tabStave = new TabStave(x, -TAB_HEADROOM, width, {
         numLines: tuning.length,
         leftBar: !isStart,
       })
@@ -448,7 +451,7 @@ export function putStaves(
     const { top = 0, tab } = places[k] ?? {}
     staff.staves.forEach((stave) => stave.setY(top - STAVE_HEADROOM))
     staff.tabStaves.forEach((stave) =>
-      stave.setY((tab?.top ?? 0) - STAVE_HEADROOM),
+      stave.setY((tab?.top ?? 0) - TAB_HEADROOM),
     )
     staff.engraved.forEach((engraved, offset) => {
       const stave = staff.staves[offset]
