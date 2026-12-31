@@ -1402,6 +1402,7 @@ test('an open score’s part of Options offers what its menu in the library does
     'Duplicate',
     'Part as a new score',
     'Make a song',
+    'Transpose',
     'Issues None',
     'MusicXML',
     'MIDI',

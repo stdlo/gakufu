@@ -12,7 +12,7 @@ import {
   minuetScore,
   openApp,
   openFrom,
-  openInMore,
+  openPanel,
   openSample,
   showAlso,
   switchPiano,
@@ -252,7 +252,7 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
         0,
         `all of the bar that a click opens is in sight, ${at}`,
       )
-      await openInMore(page, 'Transpose')
+      await openPanel(page, 'Transpose')
       await isClear('with Transpose')
       await page.keyboard.press('Escape')
       await switchPiano(page)
@@ -273,7 +273,7 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
 test('a box that stays open makes way for a window that is docked where it is, and one that floats keeps clear of the box', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
   await page.keyboard.press('e')
-  await openInMore(page, 'Transpose')
+  await openPanel(page, 'Transpose')
   for (const at of ['right', 'float', 'left', 'bottom'] as const) {
     await putAt(page, at)
     assert.deepEqual(await overlapping(page), [], at)

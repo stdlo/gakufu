@@ -405,31 +405,64 @@
   width: 100%;
 }
 
-.palette ul {
+/* What was found by typing, the best first: each with its picture, its name,
+   when it can be done, its keys, and what is typed for it. */
+.found {
   list-style: none;
-  margin: var(--space-6) 0 0;
+  margin: 0;
   padding: 0;
-  max-height: 50dvh;
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
 
-.palette li {
+.palette .found {
+  margin-top: var(--space-6);
+  max-height: 50dvh;
+}
+
+.found li {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--space-12);
   padding: var(--space-6) var(--space-8);
   border-radius: var(--round-small);
   cursor: pointer;
 }
 
-/* When a command is offered, said between its name and its keys. */
-.palette li small {
-  margin-left: auto;
+.found .title {
+  flex: 1;
+  min-width: 0;
+}
+
+.found .pictured {
+  flex: none;
+  width: 42px;
+  height: 24px;
+  overflow: hidden;
+}
+
+.found .picture {
+  display: block;
+  width: 42px;
+  height: 24px;
+}
+
+/* A row with a picture is no taller for it. */
+.found li:has(.pictured) {
+  padding-block: var(--space-4);
+}
+
+.found li small {
   color: var(--soft);
 }
 
-.palette li[aria-selected='true'] {
+:is(.found, .looked) code {
+  font-family: ui-monospace, monospace;
+  font-size: var(--text-small);
+  color: var(--soft);
+}
+
+.found li[aria-selected='true'] {
   background: var(--accent-soft);
   color: var(--on-pressed);
 }
@@ -442,8 +475,172 @@ kbd {
 }
 
 /* Small words are too faint in their own grey on what is chosen. */
-.palette li[aria-selected='true'] :is(small, kbd) {
+.found li[aria-selected='true'] :is(small, kbd, code) {
   color: inherit;
+}
+
+/* A small picture of what a command puts on the page, in the ink of the words
+   by it. The note it goes on is soft. */
+.picture {
+  overflow: hidden;
+}
+
+.picture path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+}
+
+.picture text {
+  fill: currentColor;
+  text-anchor: middle;
+}
+
+.picture .glyph {
+  font-family: Bravura;
+}
+
+.picture .words {
+  font-family: var(--title-font);
+}
+
+.picture .slanted {
+  font-style: italic;
+}
+
+.picture .soft {
+  opacity: 0.4;
+}
+
+/* A menu of pictures: a field that finds, which stays in sight, and under it
+   the pictures in groups. */
+.popover:has(.picture-menu) {
+  --popover-width: min(584px, var(--to) - var(--from));
+}
+
+.popover-body:has(.picture-menu) {
+  padding-top: 0;
+}
+
+.picture-menu .finder {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-12) 0 var(--space-4);
+  background: var(--paper);
+}
+
+.picture-menu .finder input {
+  grid-column-end: -1;
+  width: 100%;
+}
+
+.picture-menu .finder input:first-child {
+  grid-column-start: 1;
+}
+
+/* What is looked at, on a line that is there with nothing on it too, so that
+   the pictures stay where they are. */
+.popover-body .picture-menu .looked {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-12);
+  min-height: 1lh;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-small);
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tile-group {
+  --tile: 76px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-2);
+}
+
+/* A heading makes its group no wider, so that small groups stand side by
+   side. */
+.tile-group > h3 {
+  flex: 0 0 100%;
+  contain: inline-size;
+  color: var(--soft);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+/* Each as wide as the others, so that the rows of all the groups line up. */
+.tile {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: var(--tile);
+  min-height: 62px;
+  padding: var(--space-2);
+  border-radius: var(--round-small);
+  font-size: var(--text-small);
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tile .pictured {
+  display: grid;
+  place-items: center;
+  height: 40px;
+}
+
+/* One that has words for its picture has them as large as one. */
+.tile:not(:has(.pictured)) {
+  min-height: var(--control);
+  width: auto;
+  padding-inline: var(--space-12);
+  font-size: 1rem;
+}
+
+.tile small {
+  color: var(--soft);
+}
+
+.tile[aria-checked='true'] small {
+  color: inherit;
+}
+
+/* One that asks which. */
+.tile.asks > span:last-child::after {
+  content: '…' / '';
+}
+
+.tile[aria-checked='true'] {
+  background: var(--accent-soft);
+  color: var(--on-pressed);
+}
+
+/* Drawn inside the tile, where the menu's edge can't cut it. */
+.tile[aria-selected='true'] {
+  outline: var(--line) solid var(--accent);
+  outline-offset: calc(0px - var(--line));
+}
+
+.tile[aria-checked='true'][aria-selected='true'] {
+  outline-color: var(--on-pressed);
+  outline-offset: -3px;
+}
+
+.tile[aria-disabled='true'] {
+  opacity: 0.45;
 }
 
 /* A newer build is ready: said over whatever is open, at the bottom. */

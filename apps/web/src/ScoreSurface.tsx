@@ -33,6 +33,7 @@ import { setTurner } from './reading.ts'
 import { goToMeasure } from './selection.ts'
 import { SCORE_SCALE, useScoreDress, useSettings } from './settings.ts'
 import { isFingerTaken } from './stillPage.ts'
+import { usePreviewed } from './preview.ts'
 import { getEditor, isBrought, update, useEditor } from './store.ts'
 import { useSwipe } from './swiping.ts'
 import { TextEntry } from './TextEntry.tsx'
@@ -94,8 +95,10 @@ export function ScoreSurface(props: {
   // score of a list, or back.
   onSwipe: (direction: 1 | -1) => void
 }) {
-  // With the words of an open text laid on it, to show what they will do.
-  const score = useEditor(shownScore)
+  // With the words of an open text laid on it, or with what is looked at in a
+  // menu, to show what they will do.
+  const kept = useEditor(shownScore)
+  const score = usePreviewed() ?? kept
   const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
   const selection = useEditor((editor) => editor.selection)
   const cursor = useEditor((editor) => editor.cursor)
@@ -239,10 +242,30 @@ export function ScoreSurface(props: {
   // from mode to mode with keys or a mouse, and what is begun or ended in a
   // mode at one place, as selecting is, move nothing on the screen. Nor does it
   // move under a finger that is changing what is there.
-  const drawn = useRef({ score, width, look, issue, mode, selection, cursor })
+  const drawn = useRef({
+    score,
+    kept,
+    width,
+    look,
+    issue,
+    mode,
+    selection,
+    cursor,
+  })
   useLayoutEffect(() => {
     const before = drawn.current
-    drawn.current = { score, width, look, issue, mode, selection, cursor }
+    drawn.current = {
+      score,
+      kept,
+      width,
+      look,
+      issue,
+      mode,
+      selection,
+      cursor,
+    }
+    // What is only looked at, in a menu or on the typed line, moves no page.
+    const isLookedAt = before.score !== score && before.kept === kept
     const isSamePlace =
       before.selection?.head === selection?.head && before.cursor === cursor
     const staysThere =
@@ -265,6 +288,7 @@ export function ScoreSurface(props: {
         getEditor(),
         !reading &&
           !isBroughtNow &&
+          !isLookedAt &&
           !isSoundKept &&
           !isFingerTaken() &&
           (isLaidOutAnew || !staysThere),
@@ -272,7 +296,7 @@ export function ScoreSurface(props: {
       )
       workMoved()
     }
-  }, [score, width, look, selection, cursor, mode, issue, reading])
+  }, [score, kept, width, look, selection, cursor, mode, issue, reading])
 
   useEffect(
     () =>

@@ -4,6 +4,7 @@
 import { stepThroughChord } from './chordNotes.ts'
 import type { Command } from './command.ts'
 import { selectAll } from './measures.ts'
+import { voicePicture } from './pictures.ts'
 import {
   goToMeasure,
   move,
@@ -186,7 +187,10 @@ export const MOVING_COMMANDS: Command[] = [
   {
     kind: 'rests',
     button: 'more',
+    group: 'more',
+    picture: voicePicture(1),
     id: 'voice1',
+    words: 'upper stems up',
     touch: 'around',
     in: 'any',
     title: 'Voice 1',
@@ -196,7 +200,10 @@ export const MOVING_COMMANDS: Command[] = [
   {
     kind: 'rests',
     button: 'more',
+    group: 'more',
+    picture: voicePicture(2),
     id: 'voice2',
+    words: 'lower stems down second',
     touch: 'around',
     in: 'any',
     title: 'Voice 2',

@@ -10,6 +10,7 @@ import {
   MOST_GRACE_NOTES,
   nearestOctave,
   setGraceNotes,
+  stepInKey,
   STEPS,
   tiedChain,
   type Alter,
@@ -18,7 +19,9 @@ import {
   type KeySignature,
   type Pitch,
 } from '@gakufu/core'
+import type { Answer } from './command.ts'
 import { apply, refuse, type Editor } from './editor.ts'
+import { gracePicture } from './pictures.ts'
 
 // The accidentals as they are typed.
 export const SIGNS: Record<string, Alter> = {
@@ -113,6 +116,44 @@ export function grace(
   return apply(editor, (score) => setGraceNotes(score, at, written))
 }
 
+// A note as it is typed, with no sign where it is as the key has it.
+function typedAs({ step, alter, octave }: Pitch, key: KeySignature): string {
+  const sign = alter === keyAlter(key, step) ? '' : SIGN_OF[alter]
+  return `${step.toLowerCase()}${sign}${octave}`
+}
+
+// The common small notes, each a number of steps over the note or under it.
+const COMMON: [steps: number[], name: string, words: string][] = [
+  [[1], 'From a step above', 'one upper'],
+  [[-1], 'From a step below', 'one lower'],
+  [[-2, -1], 'Two, going up', 'run'],
+  [[2, 1], 'Two, going down', 'run'],
+  [[-3, -2, -1], 'Three, going up', 'run'],
+  [[3, 2, 1], 'Three, going down', 'run'],
+]
+
+// What the small notes are shown before where no note is selected.
+const MIDDLE_C: Pitch = { step: 'C', alter: 0, octave: 4 }
+
+// The common small notes before the selected note, by the letters that are
+// typed for them.
+export function graceAnswers(
+  editor: Editor,
+  kind: 'slashed' | 'plain',
+): Answer[] {
+  const at = struck(editor)
+  const top = (at && eventAt(editor.score, at).notes.at(-1)) ?? MIDDLE_C
+  const { key } = measureMetaAt(editor.score, at?.measure ?? 0)
+  return COMMON.map(([steps, name, words]) => ({
+    answer: steps
+      .map((step) => typedAs(stepInKey(top, step, key), key))
+      .join(' '),
+    name,
+    words,
+    picture: gracePicture(steps, kind === 'slashed'),
+  }))
+}
+
 // The small notes before the selected note as they would be typed, when
 // they are of this kind.
 export function graceTyped(editor: Editor, kind: 'slashed' | 'plain'): string {
@@ -122,9 +163,6 @@ export function graceTyped(editor: Editor, kind: 'slashed' | 'plain'): string {
     return ''
   }
   const { key } = measureMetaAt(editor.score, at.measure)
-  const names = written.pitches.map(({ step, alter, octave }) => {
-    const sign = alter === keyAlter(key, step) ? '' : SIGN_OF[alter]
-    return `${step.toLowerCase()}${sign}${octave}`
-  })
+  const names = written.pitches.map((pitch) => typedAs(pitch, key))
   return [...names, ...(written.slurred ? ['slur'] : [])].join(' ')
 }

@@ -17,7 +17,8 @@
     [role='menuitemradio'][aria-checked='true']
   ),
   .segmented > label > input:checked + span,
-  .palette li[aria-selected='true'] {
+  .found li[aria-selected='true'],
+  .tile[aria-checked='true'] {
     forced-color-adjust: none;
     background: Highlight !important;
     border-color: Highlight !important;
@@ -36,8 +37,17 @@
     outline-offset: -5px !important;
   }
 
-  .palette li[aria-selected='true'] :is(small, kbd) {
+  .found li[aria-selected='true'] :is(small, kbd, code),
+  .tile[aria-checked='true'] small {
     color: inherit !important;
+  }
+
+  .tile[aria-selected='true'] {
+    outline-color: Highlight;
+  }
+
+  .tile[aria-checked='true'][aria-selected='true'] {
+    outline-color: HighlightText;
   }
 
   button.primary {

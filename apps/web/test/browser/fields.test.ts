@@ -39,6 +39,7 @@ const FIELDS: Record<string, string> = {
   'NewScore.tsx': '#new-score',
   'PartForm.tsx': '#part-as-score',
   'PasteTab.tsx': '#paste-tab',
+  'PictureMenu.tsx': '.picture-menu .finder',
   'PlayIn.tsx': '#play-in',
   'ReadInPage.tsx': '#import-pdf [name=pages]',
   'SharedNote.tsx': '.report [aria-label=Link]',

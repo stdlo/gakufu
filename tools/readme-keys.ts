@@ -6,7 +6,7 @@ import type { Command } from '../apps/web/src/command.ts'
 import { COMMANDS } from '../apps/web/src/commands.ts'
 import { MODE_WORD } from '../apps/web/src/editor.ts'
 import { keyName } from '../apps/web/src/keyNames.ts'
-import { keysOf, listed } from '../apps/web/src/lookup.ts'
+import { asTool, keysOf, listed } from '../apps/web/src/lookup.ts'
 
 export const README = new URL('../README.md', import.meta.url)
 
@@ -59,7 +59,7 @@ function sectionIn(readme: string): { start: number; end: number } {
 // The README with its section written anew.
 export function withKeys(readme: string): string {
   const withKey = COMMANDS.filter((command) => keysOf(command).length > 0)
-  const tables = [...Map.groupBy(withKey, headingOf)].map(
+  const tables = [...Map.groupBy(withKey.map(asTool), headingOf)].map(
     ([heading, commands]) => table(heading, commands),
   )
   const { start, end } = sectionIn(readme)

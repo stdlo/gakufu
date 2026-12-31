@@ -14,6 +14,7 @@ import { keepAwake } from '../awake.ts'
 import { CommandList } from '../CommandList.tsx'
 import type { Named } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
+import { found } from '../finding.ts'
 import { Help } from '../HelpPopover.tsx'
 import { LineBox } from '../LineBox.tsx'
 import { LinkedBar } from '../LinkedBar.tsx'
@@ -58,7 +59,7 @@ import type { SongAction } from './songActions.ts'
 import { saveChordPro, saveSongCopy, shareSong } from './songFiles.ts'
 import { readSongLine, TRANSPOSE, type Changed } from './songLine.ts'
 import { SongBar } from './SongBar.tsx'
-import { songCommands } from './songCommands.ts'
+import { songCommands, type SongCommand } from './songCommands.ts'
 import { SongSheet } from './SongSheet.tsx'
 import { SongText } from './SongText.tsx'
 import { SongTools, transposedBy } from './SongTools.tsx'
@@ -505,10 +506,18 @@ export function SongScreen(props: {
       </div>
       {list && !text && <ListBar title={song.title} list={list} />}
       {typing === 'commands' && (
-        <CommandList
+        <CommandList<SongCommand>
           name="Commands"
           search="Search commands"
-          rows={commands.map((command) => ({ command, keys: command.keys }))}
+          find={(text, asking) =>
+            asking
+              ? []
+              : found(commands, text).map((command) => ({
+                  thing: command,
+                  row: { title: command.title, keys: command.keys },
+                  asks: command.ask,
+                }))
+          }
           onRun={(command, answer) => command.run(answer)}
           onClose={() => setTyping(undefined)}
         />

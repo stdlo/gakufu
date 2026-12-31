@@ -1,0 +1,222 @@
+// Finding what the app does by its name or by another word for it, in a menu,
+// the command list, and the typed line.
+
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { newScore, odeToJoy, type EventRef } from '@gakufu/core'
+import {
+  answersFound,
+  choicesFound,
+  choicesOf,
+  isOn,
+  isQuestion,
+  typedName,
+  type Choice,
+  type Question,
+} from '../src/choices.ts'
+import { COMMANDS } from '../src/commands.ts'
+import { openScore, type Editor } from '../src/editor.ts'
+import { inNextRow } from '../src/gridKeys.ts'
+import { readLine } from '../src/line.ts'
+import { commandById, whereOf } from '../src/lookup.ts'
+import { commandsIn, type MenuName } from '../src/menus.ts'
+import { setEditing } from '../src/modes.ts'
+import { select } from '../src/selection.ts'
+import { mostUsed } from '../src/used.ts'
+
+// The edits ask the window whether a finger is used: here it is a keyboard.
+Object.assign(globalThis, {
+  window: { matchMedia: () => ({ matches: false }) },
+})
+
+function eventOf(measure: number, event: number): EventRef {
+  return { part: 0, staff: 0, measure, voice: 0, event }
+}
+
+// "Ode to Joy" for piano, in Normal, with its first note selected.
+function ode(): Editor {
+  return select(setEditing(openScore(odeToJoy()), true), eventOf(0, 0))
+}
+
+// The score after a line is typed and Enter pressed.
+function done(editor: Editor, line: string): Editor {
+  const { run } = readLine(line, editor)
+  assert.ok(run?.command.edit, line)
+  return run.command.edit(editor, run.answer)
+}
+
+// What the field of a menu finds, by the titles.
+function inMenu(menu: MenuName, text: string, editor = ode()): string[] {
+  const where = whereOf(editor)
+  const own = choicesOf(commandsIn(menu, where), editor)
+  return choicesFound(text, editor, where, own).map(({ title }) => title)
+}
+
+function asked(typed: string, editor = ode()): Question {
+  const question = choicesOf(COMMANDS, editor).find(
+    (choice) => choice.typed === typed,
+  )
+  assert.ok(question && isQuestion(question), typed)
+  return question
+}
+
+test('every command is found by its name in the menus’ field, the command list, and the typed line', () => {
+  const editor = ode()
+  const where = whereOf(editor)
+  const own = choicesOf(commandsIn('marks', where), editor)
+  const has = (choices: Choice[], title: string) =>
+    choices.some(({ command }) => command?.title === title)
+  for (const command of COMMANDS) {
+    const { title } = command
+    // The command list finds as the field of a menu does, with no menu's own
+    // things first.
+    assert.ok(has(choicesFound(title, editor, where, own), title), title)
+    assert.ok(has(choicesFound(title, editor, where), title), title)
+    const typed = typedName(command)
+    assert.doesNotMatch(readLine(typed, editor).says, /^Nothing is called/)
+  }
+})
+
+test('no two commands of one mode are typed alike', () => {
+  const alike = COMMANDS.filter((command) =>
+    COMMANDS.some(
+      (other) =>
+        other !== command &&
+        typedName(other) === typedName(command) &&
+        [other.in].flat().some((mode) => [command.in].flat().includes(mode)),
+    ),
+  )
+  assert.deepEqual(alike.map(typedName), [])
+})
+
+test('a mark is found by any word a person has for it, the likeliest first', () => {
+  for (const [text, first] of [
+    ['short', 'Staccato'],
+    ['dot', 'Staccato'],
+    ['staccato', 'Staccato'],
+    ['STACC', 'Staccato'],
+    ['cresc', 'Crescendo'],
+    ['soft', 'Dynamic: p'],
+    ['louder', 'Dynamic: mf'],
+    ['pause', 'Fermata'],
+    ['small notes', 'Grace notes'],
+    ['shake', 'Trill'],
+  ] as const) {
+    assert.equal(inMenu('marks', text)[0], first, text)
+  }
+  assert.ok(inMenu('marks', 'louder').includes('Crescendo'))
+  assert.ok(inMenu('marks', 'hold').includes('Fermata'))
+  assert.equal(inMenu('measure', 'slow down')[0], 'Tempo words here: rit.')
+  assert.equal(inMenu('measure', 'sharps')[0], 'Key from here')
+  assert.deepEqual(inMenu('marks', 'xyzzy'), [])
+})
+
+test('what a menu has comes first in its field, and the rest of the app after it', () => {
+  assert.deepEqual(inMenu('marks', 'pause').slice(0, 3), [
+    'Fermata',
+    'Caesura',
+    'Play or pause',
+  ])
+})
+
+test('a mark that is on what is selected is shown as on, and only then', () => {
+  const on = (editor: Editor) =>
+    choicesOf(commandsIn('marks', whereOf(editor)), editor)
+      .filter((choice) => isOn(choice, editor))
+      .map(({ typed }) => typed)
+  const plain = ode()
+  assert.deepEqual(on(done(plain, 'staccato')), [...on(plain), 'staccato'])
+  const marked = ['trill', 'fermata', 'grace d', 'finger 3', 'crescendo']
+  const all = on(marked.reduce(done, plain))
+  for (const typed of ['trill', 'fermata', 'grace', 'finger', 'crescendo']) {
+    assert.ok(all.includes(typed), typed)
+  }
+  assert.ok(!on(done(done(plain, 'trill'), 'trill')).includes('trill'))
+})
+
+test('grace notes are chosen from those that are common, in the key of the measure, or typed', () => {
+  const question = asked('grace')
+  assert.deepEqual(
+    question.answers.slice(0, 2).map(({ label }) => label),
+    ['From a step above', 'From a step below'],
+  )
+  const [above] = question.answers
+  assert.ok(above)
+  const { edit } = above.command
+  assert.ok(edit)
+  assert.equal(isOn(above, edit(ode(), above.answer)), true)
+  assert.deepEqual(
+    answersFound(question, 'c# d', ode()).map(({ typed }) => typed),
+    ['grace c# d'],
+  )
+  assert.equal(
+    answersFound(question, '', done(ode(), 'grace d')).at(-1)?.title,
+    'Remove the grace notes',
+  )
+})
+
+test('a rehearsal mark is offered as the one after the last, and as the measure’s number', () => {
+  const later = select(done(ode(), 'rehearsal A'), eventOf(4, 0))
+  assert.deepEqual(
+    asked('rehearsal', later).answers.map(({ answer }) => answer),
+    ['B', '5'],
+  )
+})
+
+test('a repeat, an ending, and a tempo are set from a menu with nothing but a note selected', () => {
+  const repeated = done(select(ode(), eventOf(3, 0)), 'repeat signs')
+  assert.equal(repeated.mode.name, 'normal')
+  assert.equal(repeated.score.measures[3]?.repeatEnd, true)
+  const { score } = done(ode(), 'tempo Allegro')
+  assert.equal(score.measures[0]?.tempoWords, 'Allegro')
+})
+
+test('what was used last comes first, and then what was used most', () => {
+  assert.deepEqual(
+    mostUsed(['trill', 'mf', 'staccato', 'staccato', 'mf', 'staccato']),
+    ['trill', 'staccato', 'mf'],
+  )
+  assert.deepEqual(mostUsed([]), [])
+})
+
+test('an arrow up or down goes to the nearest in the next row, over a gap between groups', () => {
+  const box = (left: number, top: number) => ({
+    left,
+    right: left + 10,
+    top,
+    bottom: top + 10,
+  })
+  // Three in a row, two under them, and one far below.
+  const boxes = [
+    box(0, 0),
+    box(10, 0),
+    box(20, 0),
+    box(0, 10),
+    box(10, 10),
+    box(0, 50),
+  ]
+  assert.equal(inNextRow(boxes, 2, 1), 4)
+  assert.equal(inNextRow(boxes, 4, 1), 5)
+  assert.equal(inNextRow(boxes, 5, -1), 3)
+  assert.equal(inNextRow(boxes, 0, -1), undefined)
+  assert.equal(inNextRow(boxes, 5, 1), undefined)
+})
+
+test('a new score offers its marks before it has a note', () => {
+  const blank = setEditing(
+    openScore(
+      newScore({
+        id: 'new',
+        title: 'New',
+        instrument: 'piano',
+        key: { fifths: 0, mode: 'major' },
+        time: { beats: 4, beatType: 4 },
+        measures: 1,
+      }),
+    ),
+    true,
+  )
+  assert.equal(inMenu('marks', 'staccato', blank)[0], 'Staccato')
+  assert.equal(asked('grace', blank).answers.length, 6)
+  assert.equal(commandById('line').key, ':')
+})

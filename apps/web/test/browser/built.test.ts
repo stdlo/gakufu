@@ -39,8 +39,8 @@ import type { Changelog } from '../../src/changelog.ts'
 import { builtApp, builtPackages } from './builtApp.ts'
 import {
   focusedName,
-  openInMore,
   openOptions,
+  openPanel,
   openSounds,
   recordingsReady,
 } from './editorPage.ts'
@@ -316,7 +316,7 @@ function askedLater(): string[] {
 async function openRecordedTake(page: Page): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('e')
-  await openInMore(page, 'Play in')
+  await openPanel(page, 'Play in')
   await page.getByLabel('From').selectOption('recording')
 }
 

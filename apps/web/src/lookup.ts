@@ -175,11 +175,11 @@ export function nameTold(command: Command): string {
 export function offeredWhen(command: Command): string | undefined {
   if (command.in === 'any') return undefined
   if (command.reading) return 'while reading'
-  if (command.in === undefined) return 'while editing'
-  const modes = [command.in].flat()
   const staff = command.on
     ? ` on a ${listed('or', [command.on].flat())} staff`
     : ''
+  if (command.in === undefined) return `while editing${staff}`
+  const modes = [command.in].flat()
   const [first] = modes
   if (pressedBy() === 'touch' && first) {
     return first === 'view'
@@ -206,6 +206,10 @@ export function wayTo(command: Command, where: Where): string | undefined {
 export function refuseUnoffered(command: Command, editor: Editor): Editor {
   const where = whereOf(editor)
   if (where.mode === 'view') return refuseWhileViewing(editor)
+  if (command.on && isOffered({ ...command, on: undefined }, where)) {
+    const staves = listed('or', [command.on].flat())
+    return refuse(editor, `“${command.title}” is for a ${staves} staff.`)
+  }
   const works = `“${command.title}” works ${offeredWhen(command)}.`
   return refuse(
     editor,
@@ -228,12 +232,19 @@ export function isOffered(command: Command, where: Where): boolean {
   return [command.in].flat().includes(where.mode)
 }
 
+// A command as its key and its button have it, which may be in fewer modes than
+// a menu does.
+export function asTool(command: Command): Command {
+  return command.toolIn ? { ...command, in: command.toolIn } : command
+}
+
 // The command a key runs where the editor is, if it runs one. A lyric or
 // chord box has the keyboard for its text, so only its own keys are
 // commands there, and in musical typing a letter is a note.
 export function commandOn(key: string, where: Where): Command | undefined {
   const offered = COMMANDS.filter(
-    (command) => keysOf(command).includes(key) && isOffered(command, where),
+    (command) =>
+      keysOf(command).includes(key) && isOffered(asTool(command), where),
   )
   if (where.isTyping) {
     const typing = offered.find((command) => command.typing)

@@ -17,7 +17,7 @@ import {
   newPianoScore,
   newRecorderScore,
   openApp,
-  openInMore,
+  openPanel,
   openOptions,
   openPlayIn,
   openSample,
@@ -31,7 +31,7 @@ import {
 import { breakableSound } from './breakableSound.ts'
 
 function openTranspose(page: Page): Promise<void> {
-  return openInMore(page, 'Transpose')
+  return openPanel(page, 'Transpose')
 }
 
 test('importing a PDF offers the scripts as another way, and asks for a service only when unfolded', async () => {
@@ -201,7 +201,7 @@ test('closing the panel ends what was started from it', async () => {
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('Counting in').waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
-  await openInMore(page, 'Play in')
+  await openPanel(page, 'Play in')
   await page.getByRole('button', { name: 'Start' }).waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
   // The score is its own again: a typed note is written.
@@ -600,7 +600,7 @@ test('with measures selected on both staves, a take goes to both unless told oth
   await page.getByRole('button', { name: 'Close' }).click()
   await page.keyboard.press('m')
   await page.keyboard.press('m')
-  await openInMore(page, 'Play in')
+  await openPanel(page, 'Play in')
   assert.equal(await both.isChecked(), true)
   await page.getByText('This staff only').click()
   assert.equal(await both.isChecked(), false)

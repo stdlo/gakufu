@@ -9,6 +9,7 @@ import {
   type LineBreaks,
 } from '@gakufu/core'
 import type { Command } from './command.ts'
+import { LINE_BREAK_PICTURE } from './pictures.ts'
 import { apply, display, refuse, selectedSpan, type Editor } from './editor.ts'
 
 // Each way to break the lines, its name, and the word it is typed by.
@@ -59,9 +60,15 @@ export const LINE_COMMANDS: Command[] = [
   {
     kind: 'measures',
     button: 'measure',
+    group: 'measures',
+    isRare: true,
+    picture: LINE_BREAK_PICTURE,
+    name: 'New line here',
     title: 'Line break here',
     words: 'system new start add remove layout',
-    said: 'break',
+    typed: 'break',
+    isInForce: (editor) =>
+      editor.score.measures[selectedSpan(editor).first]?.starts === 'line',
     edit: toggleBreakHere,
   },
 ]

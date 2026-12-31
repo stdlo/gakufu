@@ -19,7 +19,7 @@ import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
 import { setFullScreen, useFullScreen } from './fullScreen.ts'
 import { goBackTo } from './goingBack.ts'
-import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
+import { EditBar, TopBar } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
 import { arrange, type Side } from './desk.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
@@ -78,6 +78,7 @@ import {
   useWaiting,
 } from './playback.ts'
 import { changeInSight } from './placeInSight.ts'
+import { PictureMenu } from './PictureMenu.tsx'
 import { strike } from './piano/hand.ts'
 import { PianoWindow } from './piano/PianoWindow.tsx'
 import { typedMidi } from './piano/typedKeys.ts'
@@ -111,6 +112,7 @@ import {
   openText,
   shownScore,
 } from './verseText.ts'
+import { TransposePanel } from './Transpose.tsx'
 import { TypedLine } from './TypedLine.tsx'
 import { goToMeasure } from './selection.ts'
 import { isOfSound } from './soundNotices.ts'
@@ -772,16 +774,16 @@ export function EditorScreen(props: {
           />
         )}
       </div>
-      {mode !== 'view' && <MorePanel run={run} />}
-      {mode !== 'view' && <TransposePanel run={run} />}
       {mode !== 'view' && (
         <>
-          <CommandMenu place="measure" title="Measure" run={run} />
-          <CommandMenu place="marks" title="Marks" run={run} about="marks" />
-          <CommandMenu place="octaves" title="Octave lines" run={run} />
+          <PictureMenu menu="marks" run={run} about="marks" />
+          <PictureMenu menu="measure" run={run} />
+          <PictureMenu menu="more" run={run} />
+          {isByTouch && <PictureMenu menu="octaves" run={run} />}
           <CommandMenu place="rests" title="Rests" run={run} />
         </>
       )}
+      <TransposePanel run={run} />
       <Help run={run} Entries={HelpEntries} />
       <PlayIn />
       <LookUp />
@@ -798,14 +800,7 @@ export function EditorScreen(props: {
       {palette && (
         <Palette
           listed={palette}
-          where={{
-            mode,
-            instrument,
-            chordKeys: settings.chordKeys,
-            arrows: settings.arrows,
-            isReading: reading,
-            isTyping: typing,
-          }}
+          where={whereNow()}
           onRun={run}
           onClose={() => setPalette(undefined)}
         />

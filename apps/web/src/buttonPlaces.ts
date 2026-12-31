@@ -3,7 +3,7 @@
 import { hasCircle } from './circle/hasCircle.ts'
 import type { Command, Place, TouchPlace } from './command.ts'
 import type { ModeName } from './editor.ts'
-import { buttonWord, commandById } from './lookup.ts'
+import { asTool, buttonWord, commandById } from './lookup.ts'
 import { pressedBy } from './pointer.ts'
 
 // Where a button stands, as Help says it.
@@ -16,9 +16,8 @@ const PLACE_WORD: Record<Place, string> = {
   measure: '“Measure” on the editing bar',
   score: '“This score” in Options',
   marks: '“Marks” on the editing bar',
-  octaves: '“Octave lines” in “More”',
   rests: '“Rests” on the bar that a click on the music opens',
-  transpose: '“Transpose” in “More”',
+  transpose: '“Transpose” in “This score”',
   help: 'Help',
 }
 
@@ -36,7 +35,6 @@ const PLACE_BY_TOUCH: Partial<Record<Place | TouchPlace, string>> = {
 const MENU_IN_LIST: Partial<Record<Place | TouchPlace, string>> = {
   measure: 'Measure',
   marks: 'Marks',
-  octaves: 'Octave lines',
   transpose: 'Transpose',
 }
 
@@ -73,7 +71,7 @@ function placeByTouch(command: Command): string | undefined {
   const own = touch && PLACE_BY_TOUCH[touch]
   if (own) return own
   if (kits.includes('normal')) return placeInKit('normal', command)
-  const modes = [command.in ?? 'any'].flat()
+  const modes = [asTool(command).in ?? 'any'].flat()
   const isAtNote = modes.includes('any') || modes.includes('normal')
   if (touch && isAtNote) {
     return hasCircle() ? '“More” round a note you hold' : '“+” while changing'

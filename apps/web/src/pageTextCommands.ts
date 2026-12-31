@@ -22,7 +22,7 @@ export const PAGE_TEXT_COMMANDS = (['above', 'below'] as const).map(
     button: 'score',
     title: `Text ${side} the music`,
     typed: side,
-    ask: `Text ${side} the music (empty removes it)`,
+    ask: `Text ${side} the music`,
     isLong: true,
     answered: ({ score }) =>
       (side === 'above' ? score.textAbove : score.textBelow) ?? '',

@@ -8,6 +8,7 @@ import { MODE_WORD, VIEW_ONLY, type ModeName } from './editor.ts'
 import { FINGERS_OF } from './fingers.ts'
 import { keyInWords, keyName } from './keyNames.ts'
 import {
+  asTool,
   commandOn,
   countedAs,
   isOffered,
@@ -109,7 +110,9 @@ export function hintsIn(where: Where): Hint[] {
 // The command a key runs somewhere else. Of several meanings, the one in
 // Normal is the one to be told, or else one that this staff has.
 function meaningElsewhere(key: string, where: Where): Command | undefined {
-  const meanings = COMMANDS.filter((command) => keysOf(command).includes(key))
+  const meanings = COMMANDS.filter((command) =>
+    keysOf(command).includes(key),
+  ).map(asTool)
   return (
     meanings.find((one) => isOffered(one, { ...where, mode: 'normal' })) ??
     meanings.find((one) => wayTo(one, where)) ??

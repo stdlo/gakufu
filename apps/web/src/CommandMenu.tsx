@@ -20,10 +20,9 @@ function menuId(place: Place): string {
   return `menu-${place}`
 }
 
-// What a command is called on a button or in a list to choose from.
-function nameOf(command: Command): string {
-  const { name, oneOf, title } = command
-  return name ?? (oneOf ? title.slice(oneOf.length + 2) : title)
+// What a command is called on a button.
+function nameOf({ name, title }: Command): string {
+  return name ?? title
 }
 
 // A button of a bar that opens the menu of a place, with the menu's name on
@@ -110,75 +109,18 @@ export function Asked(props: { command: Command; onRun: Run }) {
   )
 }
 
-// The answers of one choice, as a list to choose from and a button that sets
-// the one chosen: the arrow keys may go through a closed list, and each it
-// passes is a choice to the browser. The list stands at the answer in force
-// where the table says which that is.
-function Choice(props: { name: string; answers: Command[]; onRun: Run }) {
-  const { name, answers, onRun } = props
-  const inForce = useEditor((editor) =>
-    answers.findIndex((answer) => answer.isInForce?.(editor)),
-  )
-  // The place in the list of what was chosen and not yet set.
-  const [chosen, setChosen] = useState<string>()
-  const shown = chosen ?? (inForce < 0 ? '' : String(inForce))
-  return (
-    <form
-      className="asked"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const answer = answers[Number(shown)]
-        setChosen(undefined)
-        if (answer) onRun(answer)
-      }}
-    >
-      <label className="field">
-        <span>{name}</span>
-        <select
-          value={shown}
-          required
-          onChange={(event) => setChosen(event.target.value)}
-        >
-          <option value="" disabled hidden>
-            Choose
-          </option>
-          {answers.map((answer, index) => (
-            <option key={answer.title} value={index}>
-              {nameOf(answer)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="submit" aria-label={`Set ${name}`} title={name}>
-        Set
-      </button>
-    </form>
-  )
-}
-
-// Commands that are for one thing: the choices among them as lists, those
-// that ask as fields, and the others as buttons.
+// Commands that are for one thing: those that ask as fields, and the others as
+// buttons.
 export function CommandGroup(props: {
   legend?: string
   commands: Command[]
   onRun: Run
 }) {
   const { legend, commands, onRun } = props
-  const choices = [...new Set(commands.map(({ oneOf }) => oneOf))].filter(
-    (name) => name !== undefined,
-  )
-  const buttons = commands.filter(({ oneOf, ask }) => !oneOf && !ask)
+  const buttons = commands.filter(({ ask }) => !ask)
   return (
     <fieldset className="kind">
       {legend && <legend>{legend}</legend>}
-      {choices.map((name) => (
-        <Choice
-          key={name}
-          name={name}
-          answers={commands.filter(({ oneOf }) => oneOf === name)}
-          onRun={onRun}
-        />
-      ))}
       {commands
         .filter(({ ask }) => ask)
         .map((command) => (

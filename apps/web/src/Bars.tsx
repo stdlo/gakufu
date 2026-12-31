@@ -1,19 +1,18 @@
 import type { DurationBase } from '@gakufu/core'
 import type { Back } from './BackLink.tsx'
 import { Icon } from './icons.tsx'
-import { Opener, Popover } from './Popover.tsx'
+import { Opener } from './Popover.tsx'
 import { buttonWord, commandById } from './lookup.ts'
-import { DISTANCES } from './scoreCommands.ts'
 import { refuseWhileViewing } from './editor.ts'
 import { update, useEditor } from './store.ts'
 import { DotTool, FLAT, LengthTools, SHARP } from './noteTools.tsx'
 import { issuesOf } from './issues.ts'
-import { closingFirst, commandsAt, MenuOpener } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
 import { IssueCount } from './Issues.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { PieceBar, wordsOf } from './PieceBar.tsx'
 import { usePlaying, useWaiting } from './playback.ts'
+import { PictureOpener } from './PictureMenu.tsx'
 import { PlayTool } from './PlayTool.tsx'
 import { usePointer } from './pointer.ts'
 import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
@@ -243,11 +242,7 @@ export function EditBar(props: { run: Run }) {
         <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
-        {viewing ? (
-          <ShutMenu>Marks</ShutMenu>
-        ) : (
-          <MenuOpener place="marks">Marks</MenuOpener>
-        )}
+        {viewing ? <ShutMenu>Marks</ShutMenu> : <PictureOpener menu="marks" />}
       </div>
       <div className="group">
         {viewing ? (
@@ -257,10 +252,8 @@ export function EditBar(props: { run: Run }) {
           </>
         ) : (
           <>
-            <MenuOpener place="measure">Measure</MenuOpener>
-            <Opener popover="more" className="tool" onPointerDown={keepFocus}>
-              More
-            </Opener>
+            <PictureOpener menu="measure" />
+            <PictureOpener menu="more" />
           </>
         )}
       </div>
@@ -285,39 +278,8 @@ function ShutMenu({ children: name }: { children: string }) {
   )
 }
 
-// What the editing bar has no button for, in one press more, as the table of
-// commands has it. A choice closes it, and the ways into other panels open
-// them in its place.
-export function MorePanel(props: { run: Run }) {
-  const run = closingFirst('more', props.run)
-  return (
-    <Popover id="more" title="More">
-      <div className="actions">
-        {commandsAt('more').map((command) => (
-          <ListedTool key={command.title} command={command} run={run} />
-        ))}
-        <MenuOpener place="octaves">Octave lines</MenuOpener>
-        <TransposeOpener />
-      </div>
-    </Popover>
-  )
-}
-
-export function TransposeOpener() {
-  return (
-    <Opener
-      popover="transpose"
-      className="tool"
-      title="Transpose"
-      onPointerDown={keepFocus}
-    >
-      Transpose
-    </Opener>
-  )
-}
-
-// The button of a command that the table lists in “More” or in “+”. Play in
-// opens a panel, which stands where its opener does.
+// The button of a command that the table lists in “+”. Play in opens a panel,
+// which stands where its opener does.
 export function ListedTool(props: { command: Command; run: Run }) {
   const { command, run } = props
   if (command.id !== 'playIn') {
@@ -334,30 +296,5 @@ export function ListedTool(props: { command: Command; run: Run }) {
     >
       {buttonWord(command)}
     </Opener>
-  )
-}
-
-// Transposing by the usual distances, which stays open to go on from one to
-// the next and to select something else to move.
-export function TransposePanel(props: { run: Run }) {
-  const { run } = props
-  return (
-    <Popover id="transpose" title="Transpose" staysOpen standsUnder="more">
-      <p>What is selected, or the whole score.</p>
-      {[...DISTANCES.keys()].map((semitones) => (
-        <div key={semitones} className="segmented">
-          <Tool
-            id={`transpose-${semitones}`}
-            run={run}
-            text={`Down ${DISTANCES.get(semitones)}`}
-          />
-          <Tool
-            id={`transpose+${semitones}`}
-            run={run}
-            text={`Up ${DISTANCES.get(semitones)}`}
-          />
-        </div>
-      ))}
-    </Popover>
   )
 }

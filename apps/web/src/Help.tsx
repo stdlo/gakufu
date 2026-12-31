@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listOpener, nearestFirst, placeInWords } from './buttonPlaces.ts'
+import { isTypedTold, typedName } from './choices.ts'
 import { useCircle } from './circle/hasCircle.ts'
 import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
@@ -111,11 +112,10 @@ function isForKeyboard({ commands }: Line): boolean {
 // word and what follows it.
 function typedTold({ commands }: Line): string | undefined {
   const [first] = commands
-  if (!first) return undefined
-  if (first.said) return `:${first.said}`
-  if (!first.typed) return undefined
-  if (first.oneOf) return `:${first.typed.split(' ')[0]} …`
-  return first.ask ? `:${first.typed} …` : `:${first.typed}`
+  if (!first || !isTypedTold(first)) return undefined
+  const typed = typedName(first)
+  if (first.oneOf) return `:${typed.split(' ')[0]} …`
+  return first.ask ? `:${typed} …` : `:${typed}`
 }
 
 function Row(props: { line: Line }) {

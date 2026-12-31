@@ -132,6 +132,7 @@ import {
 import { takeStart, withTake } from '../src/take.ts'
 import { COMMANDS } from '../src/commands.ts'
 import {
+  asTool,
   commandById,
   commandFor,
   refuseUnoffered,
@@ -865,7 +866,7 @@ test('a command its mode does not offer says where it works, and changes nothing
   const fingering = keyed(normal, '#')
   assert.equal(
     refuseUnoffered(commandById('finger-3'), fingering).notice,
-    'Not in Fingers: “Finger 3” works in Fingers on a piano staff.',
+    '“Finger 3” is for a piano staff.',
   )
   assert.equal(
     refuseUnoffered(commandById('length-half'), fingering).notice,
@@ -971,7 +972,7 @@ test('no key runs two commands in one mode', () => {
   for (const mode of MODES) {
     for (const instrument of INSTRUMENTS) {
       const offered = COMMANDS.filter((command) =>
-        isOffered(command, at(mode, instrument)),
+        isOffered(asTool(command), at(mode, instrument)),
       )
       // A mode's own command has a key before a command of every mode,
       // so a key is once among the one and once among the other.
@@ -3879,7 +3880,7 @@ test('a line break put where the printed lines are not shown shows them again, a
 
 test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('', piano()), {
-    says: 'Type finger, key, time, clef, tempo, lines, staves, title, composer, above, below, or a mark.',
+    says: 'Type a mark, a key, a tempo, or anything the app does.',
   })
   assert.deepEqual(readLine('time 7/8', piano()), {
     says: 'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
@@ -3888,7 +3889,7 @@ test('a line that names nothing says what the line takes', () => {
     says: 'After “clef” comes one of treble, bass, guitar, soprano.',
   })
   assert.deepEqual(readLine('barre', piano()), {
-    says: 'Type finger, key, time, clef, tempo, lines, staves, title, composer, above, below, or a mark. “barre” is none of these.',
+    says: 'Nothing is called “barre”.',
   })
 })
 
@@ -5629,14 +5630,14 @@ test('both staves are offered wherever the button for them works, and a mode it 
 
 test('Help finds each thing by what a newcomer calls it', () => {
   const firstFor: [string, string][] = [
-    ['louder', 'Crescendo'],
-    ['volume', 'Crescendo'],
-    ['dynamics', 'Crescendo'],
+    ['louder', 'Dynamic: mf'],
+    ['volume', 'Dynamic: ppp'],
+    ['dynamics', 'Dynamic: ppp'],
     ['bigger', 'Options'],
     ['size', 'Options'],
     ['zoom', 'Options'],
-    ['speed', 'Tempo words here'],
-    ['slower', 'Tempo words here'],
+    ['speed', 'Tempo here'],
+    ['slower', 'Tempo here'],
     ['natural', 'Sharpen'],
     ['erase', 'Delete'],
     ['time signature', 'Time from here'],
@@ -5650,8 +5651,7 @@ test('Help finds each thing by what a newcomer calls it', () => {
   )
   const titles = (text: string) =>
     linesFound(text)?.map(({ title }) => title) ?? []
-  assert.ok(titles('speed').includes('Tempo here'))
-  assert.ok(titles('louder').some((title) => title.startsWith('Dynamic')))
+  assert.ok(titles('louder').includes('Crescendo'))
   // A whole word comes before one it only starts.
   const bars = titles('bar')
   assert.ok(bars.includes('Add a measure after'))
@@ -6528,7 +6528,7 @@ test('a hammer-on, a pull-off, or a slide that cannot be made says why, and chan
     keyed(type(toggleNotes(blank()), 'C', 'D'), 'Escape'),
     eventOf(0, 0),
   )
-  assert.equal(said(onPiano, 'hammer'), 'A hammer-on is for a guitar part.')
+  assert.equal(said(onPiano, 'hammer'), '“Hammer-on” is for a guitar staff.')
 })
 
 test('a slide into a note or off it is typed with the way the pitch goes, goes when typed again, and an open string has none', () => {

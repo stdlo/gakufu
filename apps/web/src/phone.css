@@ -111,7 +111,7 @@
     top: calc(var(--seen-top) + 8px);
   }
 
-  :root[data-keyboard] .palette ul {
+  :root[data-keyboard] .palette .found {
     max-height: calc(var(--seen-height) - var(--control) - 3rem);
   }
 }

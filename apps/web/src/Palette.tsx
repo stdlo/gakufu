@@ -1,10 +1,20 @@
+import {
+  answersFound,
+  choicesFound,
+  isQuestion,
+  typedName,
+  type Choice,
+} from './choices.ts'
 import type { Command } from './command.ts'
-import { CommandList } from './CommandList.tsx'
-import { COMMANDS } from './commands.ts'
+import { CommandList, type Listed as InList } from './CommandList.tsx'
 import { MODE_WORD } from './editor.ts'
+import { found } from './finding.ts'
+import { rowOf } from './FoundRows.tsx'
 import { keysIn } from './keys.ts'
-import { isOffered, keysNow, offeredWhen, type Where } from './lookup.ts'
+import type { Where } from './lookup.ts'
 import { useHasKeyboard } from './pointer.ts'
+import { useEditor } from './store.ts'
+import { noteUsed } from './used.ts'
 
 // Which commands the list holds: every one, or those with a key that is
 // live where the editor is.
@@ -19,26 +29,54 @@ export function Palette(props: {
   onRun: (command: Command, answer: string) => void
   onClose: () => void
 }) {
-  const { where } = props
-  // A line to type a command on is for a keyboard alone.
+  const { where, onRun, onClose } = props
+  const editor = useEditor((editor) => editor)
   const hasKeyboard = useHasKeyboard()
-  const isOfKeys = props.listed === 'keys'
-  const rows = isOfKeys
-    ? keysIn(where)
-    : COMMANDS.filter(({ id }) => hasKeyboard || id !== 'line').map(
-        (command) => ({ command, keys: keysNow(command, where.arrows) }),
-      )
+  if (props.listed === 'keys') {
+    return (
+      <CommandList
+        name="Keys"
+        search={`Keys in ${MODE_WORD[where.mode]}`}
+        find={(text) =>
+          found(
+            keysIn(where).map((row) => ({ ...row, ...row.command })),
+            text,
+          ).map(({ command, keys, title }) => ({
+            thing: command,
+            row: { title, keys },
+          }))
+        }
+        onRun={(command) => onRun(command, '')}
+        onClose={onClose}
+      />
+    )
+  }
+  const listed = (choice: Choice): InList<Choice> => ({
+    thing: choice,
+    row: rowOf(choice, where, hasKeyboard),
+    asks: isQuestion(choice) ? choice.asks : undefined,
+  })
   return (
-    <CommandList
-      name={isOfKeys ? 'Keys' : 'Commands'}
-      search={isOfKeys ? `Keys in ${MODE_WORD[where.mode]}` : 'Search commands'}
-      rows={rows}
-      notesOf={(command) => {
-        const when = isOffered(command, where) ? [] : offeredWhen(command)
-        return [command.detail?.() ?? [], when ?? []].flat()
+    <CommandList<Choice>
+      name="Commands"
+      search="Search commands"
+      find={(text, asking) => {
+        const choices =
+          asking && isQuestion(asking)
+            ? answersFound(asking, text, editor)
+            : // A line to type a command on is for a keyboard alone.
+              choicesFound(text, editor, where).filter(
+                ({ command }) => hasKeyboard || command?.id !== 'line',
+              )
+        return choices.map(listed)
       }}
-      onRun={props.onRun}
-      onClose={props.onClose}
+      onRun={(choice, typed) => {
+        const { command } = choice
+        if (!command) return
+        noteUsed(typedName(command))
+        onRun(command, isQuestion(choice) ? typed : choice.answer)
+      }}
+      onClose={onClose}
     />
   )
 }

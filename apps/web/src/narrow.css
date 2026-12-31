@@ -159,6 +159,15 @@
     display: none;
   }
 
+  /* Five pictures to a row where their names have the room for it. */
+  .tiles {
+    container-type: inline-size;
+  }
+
+  .tile-group {
+    --tile: max(66px, (100cqw - 4 * var(--space-2)) / 5);
+  }
+
   /* A long popover reaches the foot of the screen, with no strip of the page
      left under it but what the system's bar lies over. */
   .popover {
@@ -172,7 +181,7 @@
     top: 8px;
   }
 
-  .palette ul {
+  .palette .found {
     max-height: 40dvh;
   }
 }

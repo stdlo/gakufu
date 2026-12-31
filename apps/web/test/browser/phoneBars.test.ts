@@ -7,7 +7,7 @@ import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
 import type { Command } from '../../src/command.ts'
 import { COMMANDS } from '../../src/commands.ts'
-import { isOffered } from '../../src/lookup.ts'
+import { asTool, isOffered } from '../../src/lookup.ts'
 import { address, newContext } from './app.ts'
 import { FOUR_ISSUES } from './fourIssues.ts'
 import { openSample as openByClick } from './editorPage.ts'
@@ -487,7 +487,7 @@ for (const [instrument, title] of [
     ] as const) {
       await change(page, what)
       const offered = COMMANDS.filter((command) =>
-        isOffered(command, { mode, instrument }),
+        isOffered(asTool(command), { mode, instrument }),
       )
       const inKit = offered.filter(
         ({ id, kits }) => kits?.includes(mode) && !id?.startsWith('note-'),

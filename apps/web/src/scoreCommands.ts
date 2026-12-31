@@ -1,13 +1,6 @@
 // What is set for the score, and what the app does with the whole of it.
 
-import {
-  DYNAMICS,
-  eventAt,
-  partAt,
-  setDynamic,
-  setPickup,
-  type Part,
-} from '@gakufu/core'
+import { partAt, setPickup, type Part } from '@gakufu/core'
 import { addMeasure, removeMeasures, transpose } from './changes.ts'
 import {
   changeRecorderSize,
@@ -22,13 +15,22 @@ import {
   display,
   partAtSelection,
   refuse,
+  selectedSpan,
   type Editor,
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
 import { LINE_COMMANDS } from './lineCommands.ts'
 import { tooLongFor } from './names.ts'
 import { PAGE_TEXT_COMMANDS } from './pageTextCommands.ts'
+import {
+  addedMeasurePicture,
+  boxedPicture,
+  DELETED_MEASURE_PICTURE,
+  PICKUP_PICTURE,
+  PLAY_IN_PICTURE,
+} from './pictures.ts'
 import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
+import { rehearsal, rehearsalAnswers, rehearsalAt } from './wordChanges.ts'
 import { detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
 // The distances a score is transposed by, in semitones, and their names.
@@ -123,6 +125,8 @@ export const SCORE_COMMANDS: Command[] = [
   {
     kind: 'playing',
     button: 'more',
+    group: 'more',
+    picture: PLAY_IN_PICTURE,
     id: 'playIn',
     touch: 'around',
     title: 'Play in',
@@ -146,7 +150,7 @@ export const SCORE_COMMANDS: Command[] = [
     in: 'any',
     title: 'Look up a chord',
     words: 'name shape how to play find dictionary transpose',
-    said: 'chord',
+    typed: 'chord',
     act: (shell) => shell.openLookUp(),
   },
   {
@@ -190,7 +194,7 @@ export const SCORE_COMMANDS: Command[] = [
     in: 'any',
     title: 'Guitar tablature',
     words: 'tab under the staff show hide',
-    said: 'tab',
+    typed: 'tab',
     edit: toggleRow('showTab'),
   },
   {
@@ -214,29 +218,38 @@ export const SCORE_COMMANDS: Command[] = [
   {
     kind: 'measures',
     button: 'measure',
+    group: 'measures',
+    picture: addedMeasurePicture('after'),
     id: 'addMeasure',
     kits: ['measures'],
     touch: 'around',
     title: 'Add a measure after',
-    name: 'Add measure',
-    words: 'insert new',
+    name: 'Add after',
+    words: 'insert new bar',
     key: 'Ctrl+B',
     edit: (e) => addMeasure(e, 'after'),
   },
   {
     kind: 'measures',
     button: 'measure',
+    group: 'measures',
+    picture: addedMeasurePicture('before'),
+    name: 'Add before',
     title: 'Add a measure before',
+    words: 'insert new bar',
     edit: (e) => addMeasure(e, 'before'),
   },
   {
     in: NOTE_CHANGING,
     kind: 'measures',
     button: 'measure',
+    group: 'measures',
+    picture: DELETED_MEASURE_PICTURE,
     id: 'deleteMeasures',
     kits: ['measures'],
+    name: 'Delete',
     title: 'Delete the selected measures',
-    words: 'erase remove',
+    words: 'erase remove bar',
     key: 'Ctrl+Backspace',
     once: true,
     edit: removeMeasures,
@@ -252,22 +265,6 @@ export const SCORE_COMMANDS: Command[] = [
   ),
   ...SIGNATURE_COMMANDS,
   ...LINE_COMMANDS,
-  ...DYNAMICS.map((dynamic) => ({
-    kind: 'marks' as const,
-    button: 'marks' as const,
-    name: dynamic,
-    title: `Dynamic: ${dynamic}`,
-    words: 'dynamics volume loud louder soft softer quiet quieter',
-    said: dynamic,
-    edit: (editor: Editor) => {
-      const head = editor.selection?.head
-      if (!head) return editor
-      const has = eventAt(editor.score, head).dynamic === dynamic
-      return apply(editor, (score) =>
-        setDynamic(score, head, has ? undefined : dynamic),
-      )
-    },
-  })),
   ...INSTRUMENTS.map((instrument): Command => ({
     kind: 'score',
     button: 'score',
@@ -354,11 +351,30 @@ export const SCORE_COMMANDS: Command[] = [
   {
     kind: 'measures',
     button: 'measure',
+    group: 'measures',
+    isRare: true,
+    picture: PICKUP_PICTURE,
     title: 'Pickup measure',
     words: 'upbeat anacrusis as long as its notes',
+    isInForce: (editor) =>
+      editor.score.measures[selectedSpan(editor).first]?.pickup === true,
     edit: atMeasure((score, measure) =>
       setPickup(score, measure, !score.measures[measure]?.pickup),
     ),
+  },
+  {
+    kind: 'marks',
+    button: 'measure',
+    group: 'measures',
+    title: 'Rehearsal mark',
+    words: 'letter number section box place find',
+    typed: 'rehearsal',
+    ask: 'A letter, a number, or a name.',
+    picture: boxedPicture('A'),
+    answers: rehearsalAnswers,
+    answered: rehearsalAt,
+    unanswered: 'Remove the rehearsal mark here',
+    edit: rehearsal,
   },
   {
     kind: 'score',
@@ -379,7 +395,7 @@ export const SCORE_COMMANDS: Command[] = [
     name: 'Composer',
     title: 'Name the composer',
     typed: 'composer',
-    ask: 'Composer (empty removes the name)',
+    ask: 'Composer',
     answered: ({ score }) => score.composer ?? '',
     words: 'author',
     unanswered: 'Remove the composer’s name',

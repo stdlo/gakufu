@@ -11,7 +11,7 @@ import {
   toggleStacking,
   toggleTyping,
 } from './modes.ts'
-import { type Editor } from './editor.ts'
+import type { Editor, ModeName } from './editor.ts'
 import { moveMeasure, selectMeasure } from './selection.ts'
 import { backToNormal, stepBack, toggleSelecting } from './selecting.ts'
 import { tie, typeLetter, typeRest } from './entry.ts'
@@ -19,13 +19,23 @@ import { shiftTyped } from './piano/typedKeys.ts'
 import { enterFingers } from './fingers.ts'
 import { TEXT_BOX_COMMANDS } from './textBoxCommands.ts'
 import { openVerseText } from './verseText.ts'
-import { firstEnding, repeatMeasures, secondEnding } from './endings.ts'
+import {
+  firstEnding,
+  isRepeated,
+  isUnderEnding,
+  repeatMeasures,
+  secondEnding,
+} from './endings.ts'
+import { endingPicture, REPEATS_PICTURE } from './pictures.ts'
 import {
   enterMeasures,
   holdLonger,
   holdShorter,
   toggleStaves,
 } from './measures.ts'
+
+// The modes whose selection repeat signs and endings go round.
+const OVER_SELECTION: ModeName[] = ['normal', 'measures']
 
 export const MODE_COMMANDS: Command[] = [
   {
@@ -40,8 +50,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'app',
-    button: 'more',
-    name: 'Line',
+    via: 'palette',
     id: 'line',
     title: 'Type a line',
     words: 'key time clef tempo mark name',
@@ -244,7 +253,7 @@ export const MODE_COMMANDS: Command[] = [
     in: 'any',
     title: 'Piano',
     words: 'keys keyboard window show hide lit sounding midi',
-    said: 'piano',
+    typed: 'piano',
     key: 'Y',
     act: (shell) => shell.togglePiano(),
   },
@@ -254,7 +263,7 @@ export const MODE_COMMANDS: Command[] = [
     id: 'typing',
     title: 'Musical typing',
     words: 'computer keyboard letters play as a piano',
-    said: 'musical typing',
+    typed: 'musical typing',
     edit: toggleTyping,
     act: (shell) => shell.showPiano(),
   },
@@ -380,10 +389,14 @@ export const MODE_COMMANDS: Command[] = [
     button: 'under',
     id: 'repeats',
     kits: ['measures'],
-    in: 'measures',
+    group: 'repeats',
+    picture: REPEATS_PICTURE,
+    in: OVER_SELECTION,
     title: 'Repeat signs',
-    words: 'around the selected measures',
+    words: 'around the selected measures again twice',
     key: 'R',
+    toolIn: 'measures',
+    isInForce: isRepeated,
     hint: 'repeat signs',
     edit: repeatMeasures,
   },
@@ -392,10 +405,14 @@ export const MODE_COMMANDS: Command[] = [
     button: 'under',
     id: 'firstEnding',
     touch: 'putOn',
-    in: 'measures',
+    group: 'repeats',
+    picture: endingPicture(1),
+    in: OVER_SELECTION,
     title: 'First ending',
-    words: 'repeat sign second ending selected measures',
+    words: 'repeat sign second ending selected measures volta',
     key: '1',
+    toolIn: 'measures',
+    isInForce: (editor) => isUnderEnding(editor, 1),
     hint: 'a first ending',
     edit: firstEnding,
   },
@@ -404,10 +421,14 @@ export const MODE_COMMANDS: Command[] = [
     button: 'under',
     id: 'secondEnding',
     touch: 'putOn',
-    in: 'measures',
+    group: 'repeats',
+    picture: endingPicture(2),
+    in: OVER_SELECTION,
     title: 'Second ending',
-    words: 'selected measures',
+    words: 'selected measures volta',
     key: '2',
+    toolIn: 'measures',
+    isInForce: (editor) => isUnderEnding(editor, 2),
     hint: 'a second ending',
     edit: secondEnding,
   },

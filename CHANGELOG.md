@@ -29,6 +29,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- The Measure menu shows a key, a time, a clef, a tempo, and a jump as pictures or plain words, one press each, and on the music before you choose. Repeats, endings, and the rehearsal mark are there too.
+- “More” on the editing bar has only the rarer lengths, the triplet, the voices, and Play in. Transpose is in “This score”.
 - “Piano”, or `Y`, opens a piano beside “Fingering” on the top bar and on a finger’s bar: a window that docks at the bottom or floats, with the lengths, a rest, Tie, and a step back beside its keys, and the hand they write for.
 - A piano key pressed in any mode of editing goes to Notes and writes, and keys held together, by fingers or with `Shift` and a mouse, are one chord and one step for Undo.
 - “Musical typing” on the piano has the computer’s keys play it: `A` to `L` are white keys and the row over them black, `Z` and `X` go an octave, `Tab` ties, and `Esc` ends it.
@@ -105,6 +107,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Marks and fingers
 
+- Marks is a menu of pictures in groups, the common ones first, with hairpins, the pedal, and octave lines among them. A press puts a mark on or takes it off, and one that is on looks pressed.
+- The box at the top of Marks, Measure, and “More” finds anything by a word you may have for it, such as “short”, “louder”, or “hold”, and shows its key and what to type for it.
+- Grace notes, tremolos, fingers, and words at a note are chosen from pictures of the common ones, and shown on the music before you choose.
 - A note in parentheses, which a piano holds down and does not strike, a note brought out of its chord by a larger head and played a little louder, and a piano’s finger number in a circle: `parentheses`, `bring out`, and `circle` on the typed line, or in Marks, for the selected notes or the one picked. MusicXML keeps them both ways, MuseScore files bring theirs in, and an import says how many notes are silent. A Gakufu file with one opens only in this version or a later one.
 - A guitar’s bends: `bend full`, `bend 1/2`, or `bend 1/4`, with `release` for one let back and `pre` for one made before the note is plucked, drawn as an arrow with how far it goes on the staff and the tablature, played, and kept by MusicXML and MuseScore files.
 - A guitar’s hammer-ons, pull-offs, and slides from one note to the next: `hammer`, `pull`, and `slide` put them on the selected notes, both notes on one string, with a slur on the staff and an arc, a letter, or a line on the tablature, they are played with no new stroke, and MusicXML and MuseScore files keep theirs.

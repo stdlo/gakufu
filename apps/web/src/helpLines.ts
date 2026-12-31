@@ -127,10 +127,8 @@ function wordsOf(text: string): string[] {
 // among them, what is
 // typed for them, and what a newcomer calls them.
 function searchWords({ commands }: Line): string[] {
-  const own = commands.flatMap(({ title, name, byTouch, typed, said, words }) =>
-    [title, name, byTouch, typed, said, words].flatMap((text) =>
-      wordsOf(text ?? ''),
-    ),
+  const own = commands.flatMap(({ title, name, byTouch, typed, words }) =>
+    [title, name, byTouch, typed, words].flatMap((text) => wordsOf(text ?? '')),
   )
   return [...own, ...own.flatMap((word) => wordsOf(ALSO_CALLED[word] ?? ''))]
 }

@@ -23,6 +23,7 @@ import { FOUR_LINES, FOUR_ISSUES } from './fourIssues.ts'
 import { drawings, laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 import {
+  chooseIn,
   EMPTY_STAVES,
   firstLine,
   firstVoice,
@@ -33,7 +34,7 @@ import {
   newRecorderScore,
   openApp,
   openFrom,
-  openInMore,
+  openPanel,
   openLink,
   openOptions,
   openSample,
@@ -736,25 +737,92 @@ test('the Measure menu adds a measure, sets the key from the selected measure an
   }
   assert.deepEqual(await saved(), { count: 16, sharps: 0 })
   const menu = page.getByRole('dialog', { name: 'Measure' })
-  await openFrom(page, 'Measure')
-  await menu.getByRole('button', { name: 'Add measure' }).click()
+  await chooseIn(page, 'Measure', 'Add after')
   assert.deepEqual(await saved(), { count: 17, sharps: 0 })
 
-  await openFrom(page, 'Measure')
-  await menu
-    .getByRole('combobox', { name: 'Key from here' })
-    .selectOption({ label: 'G major, E minor' })
-  // A choice is only one passed by an arrow key until it is set.
-  assert.deepEqual(await saved(), { count: 17, sharps: 0 })
-  await menu.getByRole('button', { name: 'Set Key from here' }).click()
+  await chooseIn(page, 'Measure', 'Key', 'G major, E minor')
   await menu.waitFor({ state: 'hidden' })
   assert.deepEqual(await saved(), { count: 17, sharps: 1 })
 
-  await openFrom(page, 'Measure')
-  await menu
-    .getByRole('button', { name: 'Delete the selected measures' })
-    .click()
+  await chooseIn(page, 'Measure', 'Delete')
   assert.deepEqual(await saved(), { count: 16, sharps: 1 })
+  assert.deepEqual(errors, [])
+})
+
+test('a mark is found in the Marks menu, seen on the music, and put on or left, with the keyboard alone', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const menu = page.getByRole('dialog', { name: 'Marks' })
+  // The signs drawn, which are letters of the music font.
+  const signs = page.locator('.systems')
+  const plain = await signs.textContent()
+  const open = async () => {
+    await page.getByRole('button', { name: 'Marks', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await menu.waitFor()
+  }
+
+  // What is typed is found by another word for it, and is on the music while it
+  // is looked at. Escape leaves the music as it was.
+  await open()
+  await page.keyboard.type('short')
+  const found = menu.getByRole('option').first()
+  assert.equal(await found.locator('.title').textContent(), 'Staccato')
+  assert.equal(await found.locator('code').textContent(), ':staccato')
+  await page.waitForFunction(
+    (plain) => document.querySelector('.systems')?.textContent !== plain,
+    plain,
+  )
+  const articulated = async () => {
+    const score = await savedScore(page, 'Ode to Joy')
+    return firstVoice(score, 0)?.[0]?.articulations
+  }
+  assert.equal(await articulated(), undefined)
+  await page.keyboard.press('Escape')
+  await menu.waitFor({ state: 'hidden' })
+  await page.waitForFunction(
+    (plain) => document.querySelector('.systems')?.textContent === plain,
+    plain,
+  )
+
+  // The arrows go over the pictures, and Enter puts one on. It looks on when the
+  // menu is opened again, and a second press takes it off.
+  await open()
+  await page.keyboard.press('ArrowDown')
+  const looked = menu.locator('.looked')
+  assert.match((await looked.textContent()) ?? '', /^Staccato/)
+  await page.keyboard.press('ArrowRight')
+  assert.match((await looked.textContent()) ?? '', /^Accent/)
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  await menu.waitFor({ state: 'hidden' })
+  assert.deepEqual(await articulated(), ['staccato'])
+  await openFrom(page, 'Marks')
+  const staccato = menu.getByRole('option', { name: 'Staccato', exact: true })
+  assert.equal(await staccato.getAttribute('aria-checked'), 'true')
+  await staccato.click()
+  assert.equal(await articulated(), undefined)
+  assert.deepEqual(errors, [])
+})
+
+test('grace notes are pressed as a picture of them, and what is asked goes back with Escape', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const menu = page.getByRole('dialog', { name: 'Marks' })
+  await chooseIn(page, 'Marks', 'Grace notes')
+  await menu.getByRole('button', { name: 'Back' }).waitFor()
+  await page.keyboard.press('Escape')
+  await menu.getByRole('option', { name: 'Trill', exact: true }).waitFor()
+  await menu.getByRole('option', { name: 'Grace notes', exact: true }).click()
+  await menu.getByRole('option', { name: 'From a step above' }).click()
+  await menu.waitFor({ state: 'hidden' })
+  const [first] = firstVoice(await savedScore(page, 'Ode to Joy'), 0) ?? []
+  assert.deepEqual(first?.grace, {
+    pitches: [{ step: 'F', alter: 0, octave: 4 }],
+    slashed: true,
+  })
   assert.deepEqual(errors, [])
 })
 
@@ -877,7 +945,7 @@ test('Help opens from the library and from a score, starts with the first things
   const search = help.getByRole('searchbox', { name: 'Search Help' })
   await search.fill('fermata')
   assert.deepEqual(await told(), [
-    ['Fermata', 'Shift+Y', '“Marks” on the editing bar'],
+    ['Fermata', 'Shift+Y', '“Marks” on the editing bar', ':fermata'],
   ])
   await search.fill('key from')
   assert.deepEqual(await told(), [
@@ -949,16 +1017,15 @@ function onTheBars(page: Page) {
   })
 }
 
-// The menus that “More” opens in its own place.
-const IN_MORE = ['Octave lines', 'Transpose']
-
 // What a menu has to press, once its button has opened it: the hint of
-// each button, and the words of each choice.
+// each button and picture, and the words of each choice.
 async function inTheMenu(page: Page, name: string): Promise<string[]> {
-  if (IN_MORE.includes(name)) await openInMore(page, name)
+  if (name === 'Transpose') await openPanel(page, name)
   else await openFrom(page, name)
+  const folded = page.getByRole('option', { name: /^\d+ more$/ })
+  while (await folded.first().isVisible()) await folded.first().click()
   const held = await page
-    .locator('[popover]:popover-open :is(button, option, label)')
+    .locator('[popover]:popover-open :is(button, option, label, [role=option])')
     .evaluateAll((all) =>
       all.map((one) => (one as HTMLElement).title || (one.textContent ?? '')),
     )
@@ -984,7 +1051,6 @@ test('every command the table gives a button has it on the screen: on the top an
     measure: 'Measure',
     score: 'Options',
     marks: 'Marks',
-    octaves: 'Octave lines',
     rests: 'Rests',
     transpose: 'Transpose',
     help: 'Help',
@@ -1032,7 +1098,7 @@ test('every command the table gives a button has it on the screen: on the top an
         await note.click({ force: true })
       }
       const { hints, openers } = await onTheBars(page)
-      openers.push(...IN_MORE)
+      openers.push('Transpose')
       for (const command of COMMANDS) {
         const { button, title, oneOf, name } = command
         if (!button || !isOffered(command, where)) continue
@@ -1049,13 +1115,15 @@ test('every command the table gives a button has it on the screen: on the top an
         const menu = menuOf[button]
         if (!menu) continue
         // A choice is listed by its name, or by what its title says after
-        // the name of what is chosen.
+        // the name of what is chosen, and in a menu of pictures under the
+        // question that it answers.
         const words = name ?? (oneOf ? title.slice(oneOf.length + 2) : title)
         const isHeld = held
           .get(menu)
           ?.some(
             (hint) =>
               hint.startsWith(title) ||
+              hint === oneOf ||
               hint.toLowerCase() === words.toLowerCase(),
           )
         if (!openers.includes(menu) || !isHeld) {

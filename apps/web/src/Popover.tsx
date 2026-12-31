@@ -10,9 +10,10 @@ import { isPhoneSized } from './screenSizes.ts'
 import type { HelpEntry } from './helpOn.ts'
 
 // What the keyboard starts on in a popover: its first control, and of a
-// setting's choices the one that is chosen.
+// setting's choices the one that is chosen. A field that waits is left until it
+// is pressed.
 const FIRST_CONTROL =
-  'input:not([type=radio]), input:checked, select, textarea, button, a[href]'
+  'input:not([type=radio], [data-waits]), input:checked, select, textarea, button, a[href]'
 
 // A popover says that it opened or closed to itself alone, so it is heard
 // on the event's way down to it.
@@ -84,19 +85,26 @@ function openerInSight(box: HTMLElement): HTMLElement | null {
   ]
   const inSight = own.find((opener) => opener.checkVisibility())
   if (inSight) return inSight
+  return openerItStandsUnder(box) ?? own[0] ?? null
+}
+
+// The button of the popover that has this one's place, where that is in sight.
+function openerItStandsUnder(box: HTMLElement): HTMLElement | null {
   const from = document.getElementById(box.dataset.under ?? '')
-  return from ? openerInSight(from) : (own[0] ?? null)
+  return from && openerInSight(from)
 }
 
 // What a popover is opened from, given the opener that was pressed, if one
 // was, or else the button the keyboard is on, as a library row's is once its
 // menu has closed. One pressed inside another popover, which has closed,
-// stands for the button that one was opened from. The keyboard goes back only
-// to an opener that it was on.
+// stands for the button that one was opened from, but where this one has a place
+// of its own. The keyboard goes back only to an opener that it was on.
 function openingOf(box: HTMLElement, by: HTMLElement | undefined): Opening {
   const outer = by?.closest('.popover')
   const outers = outer && opened.get(outer)
-  if (outers) return outers
+  if (outers) {
+    return { ...outers, opener: openerItStandsUnder(box) ?? outers.opener }
+  }
   const focused = document.activeElement
   const opener =
     by ??

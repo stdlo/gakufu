@@ -15,7 +15,7 @@ import {
   newRecorderScore,
   openApp,
   openFrom,
-  openInMore,
+  openPanel,
   openOptions,
   openSample,
   popoversOpen,
@@ -357,7 +357,7 @@ test('transposing a long score from its middle leaves the lines on the screen wh
       return over.map((system) => system.getBoundingClientRect().height)
     })
   const heightsBefore = await heights()
-  await openInMore(page, 'Transpose')
+  await openPanel(page, 'Transpose')
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   assert.deepEqual(await place(), before)
   await laidOut(page)
@@ -513,7 +513,7 @@ test('narrowing the window before a transposed long score is laid out again leav
   const before = await topOfSelectedLine(page)
   assert.ok(before !== undefined)
   await holdIdle(page, true)
-  await openInMore(page, 'Transpose')
+  await openPanel(page, 'Transpose')
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 800, height: 720 })
@@ -830,8 +830,8 @@ test('Transpose and Play in stay open while the score is worked on, one at a tim
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
   const names = async () => (await popoversOpen(page)).map(({ name }) => name)
-  for (const name of ['Transpose', 'Play in']) {
-    await openInMore(page, name)
+  for (const name of ['Transpose', 'Play in'] as const) {
+    await openPanel(page, name)
     assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
     assert.equal(await focusedName(page), null)
     const { x, y } = await overNote(page, 60)
@@ -841,7 +841,7 @@ test('Transpose and Play in stay open while the score is worked on, one at a tim
   await openOptions(page)
   assert.deepEqual(await names(), ['Options'])
   await page.keyboard.press('Escape')
-  await openInMore(page, 'Transpose')
+  await openPanel(page, 'Transpose')
   await page.keyboard.press('n')
   assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
   await page.keyboard.press('Escape')

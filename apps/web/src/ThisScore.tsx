@@ -1,5 +1,6 @@
 import { partAt, printedLines } from '@gakufu/core'
 import { useId, useState } from 'react'
+import { TransposeOpener } from './Transpose.tsx'
 import { closingFirst, CommandGroup, commandsAt } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
@@ -16,6 +17,7 @@ import {
   UNCHANGING_ACTIONS,
 } from './scoreActions.ts'
 import { setCountIn, setSpeed, useSpeed } from './playback.ts'
+import { usePointer } from './pointer.ts'
 import { prepareToShare } from './sharing.ts'
 import { useSource } from './source.ts'
 import { Sounds } from './Sounds.tsx'
@@ -255,6 +257,7 @@ export function ThisScore(props: {
   const score = useEditor((editor) => editor.score)
   const notice = useEditor((editor) => editor.notice)
   const [isOpen, setOpen] = useState(false)
+  const isByTouch = usePointer() === 'touch'
   const leaving: Run = (command, answer) => {
     const isDone = isOffered(command, whereOf(getEditor()))
     const running = isDone ? closingFirst(OPTIONS, run) : run
@@ -279,6 +282,8 @@ export function ThisScore(props: {
                     <Tool key={label} id={command} run={run} text={label} />
                   ),
                 )}
+                {/* A finger has it in “+”, beside what is selected. */}
+                {!isLinked && !isByTouch && <TransposeOpener />}
                 <IssuesTool run={leaving} pressed={props.issues} />
               </div>
               <div className="actions exporting">

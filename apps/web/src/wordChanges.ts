@@ -6,6 +6,7 @@ import {
   JUMP_WORDS,
   LONGEST_TEXT,
   measureMetaAt,
+  measureNumbers,
   partAt,
   readTempoWords,
   setMeasureMeta,
@@ -14,7 +15,9 @@ import {
   type Side,
   type SpelledMark,
 } from '@gakufu/core'
+import type { Answer } from './command.ts'
 import { apply, refuse, selected, selectedSpan, type Editor } from './editor.ts'
+import { boxedPicture } from './pictures.ts'
 import type { Told } from './pointer.ts'
 
 // The words the first selected event has on a side, to be typed over.
@@ -50,7 +53,7 @@ function markSpelled(words: string, spelled: SpelledMark): Told {
       return writes('a jump', jump ? JUMP_WORDS[jump] : sign)
     }
     case 'tempo':
-      return writes('a tempo mark', `tempo ${words}`, 'Tempo words')
+      return writes('a tempo mark', `tempo ${words}`, 'Tempo')
   }
 }
 
@@ -84,6 +87,33 @@ export function words(editor: Editor, answer: string, side: Side): Editor {
 export function rehearsalAt(editor: Editor): string {
   const { first } = selectedSpan(editor)
   return measureMetaAt(editor.score, first).rehearsal ?? ''
+}
+
+// The rehearsal marks that a score goes on to at the selection: the letter
+// after the last one before it, or the number, and the number of its measure.
+export function rehearsalAnswers(editor: Editor): Answer[] {
+  const { first } = selectedSpan(editor)
+  const { measures } = editor.score
+  const last = measures
+    .slice(0, first)
+    .findLast(({ rehearsal }) => rehearsal)?.rehearsal
+  const numbered = String(measureNumbers(measures)[first] ?? first + 1)
+  return [...new Set([markAfter(last), numbered])].map((mark) => ({
+    answer: mark,
+    name: mark === numbered ? 'The measure’s number' : 'The next one',
+    picture: boxedPicture(mark),
+  }))
+}
+
+// The mark after another: “B” after “A”, “AA” after “Z”, and “3” after “2”. It
+// is “A” after none, or after a name.
+function markAfter(mark = ''): string {
+  if (/^\d+$/.test(mark)) return String(Number(mark) + 1)
+  if (!/^[A-Z]+$/.test(mark)) return 'A'
+  const last = mark.at(-1) ?? 'Z'
+  return last === 'Z'
+    ? 'A'.repeat(mark.length + 1)
+    : mark.slice(0, -1) + String.fromCodePoint((last.codePointAt(0) ?? 0) + 1)
 }
 
 // Puts what is typed over the start of the first selected measure as its

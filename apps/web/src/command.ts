@@ -3,6 +3,7 @@
 
 import type { Instrument, Sound } from '@gakufu/core'
 import type { Editor, EditingMode, ModeName } from './editor.ts'
+import type { Picture } from './pictures.ts'
 
 // What a command can do besides change the editor.
 export type Shell = {
@@ -91,10 +92,39 @@ export type Place =
   | 'measure'
   | 'score'
   | 'marks'
-  | 'octaves'
   | 'rests'
   | 'transpose'
   | 'help'
+
+// What a command stands with in a menu of pictures. `menus.ts` says which
+// menu each is in, in what order, and what it is called there.
+export type Group =
+  | 'played'
+  | 'loud'
+  | 'joined'
+  | 'ornaments'
+  | 'fingers'
+  | 'octaves'
+  | 'words'
+  | 'guitar'
+  | 'measures'
+  | 'signature'
+  | 'speed'
+  | 'repeats'
+  | 'jumps'
+  | 'more'
+
+// One of the common answers to a command that asks.
+export type Answer = {
+  answer: string
+  // What it does, in a word or two.
+  name: string
+  picture?: Picture
+  // What else it is called.
+  words?: string
+  // What it means, for one that is a word of another language.
+  meaning?: string
+}
 
 // Where a finger has a button besides in a kit: on the bar it has while
 // viewing, over that once something is touched, in “This score” or at the foot
@@ -118,6 +148,10 @@ export type Command = {
   // the keys it names. A command that changes the notes that are written
   // names its modes, so its key does nothing in one for something else.
   in?: 'any' | ModeName | ModeName[]
+  // The one mode that has its key and its button, where the command is offered
+  // in others as well: those have it in a menu alone, and their own command at
+  // its key.
+  toolIn?: ModeName
   // The instruments whose staff the command is for, when it is not for
   // every one: a piano's fingers are not a guitar's.
   on?: Instrument | Instrument[]
@@ -137,6 +171,14 @@ export type Command = {
   // Where its button stands. Moving and selecting have none, since a
   // pointer does them on the page, and neither has a key of a text box.
   button?: Place
+  // What it stands with in a menu of pictures. It has its picture and its name
+  // there, whether or not it has a button on a bar as well.
+  group?: Group
+  // It is wanted less often than the others of its group, which has it folded
+  // away.
+  isRare?: true
+  // What it puts on the page.
+  picture?: Picture
   // The kits a finger has its button in, each by its mode.
   kits?: EditingMode['name'][]
   // Where else a finger has its button. One in “+” is there in every kit that
@@ -159,7 +201,8 @@ export type Command = {
   // The choice it is one answer of, as 'Key from here': the answers are
   // shown as one list to choose from.
   oneOf?: string
-  // Whether it is the answer in force, for a choice whose list says which is.
+  // Whether what is selected has it already: the mark, or of a choice this
+  // answer. A press then takes a mark off.
   isInForce?: (editor: Editor) => boolean
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
@@ -174,12 +217,10 @@ export type Command = {
   // What the lyric or chord box does at the key. The box has the text, so
   // `TextEntry` does it.
   box?: BoxAction
-  // What is typed on the line that `:` opens to run it. A command that
-  // asks has its answer typed after it.
+  // What is typed on the line that `:` opens to run it, without the dots it
+  // may have: 'staccato', 'mf', 'ds al coda'. With none it is run by its title.
+  // A command that asks has its answer typed after it.
   typed?: string
-  // What is typed on that line to run it when it is said whole, a mark
-  // without its dots: 'mf', 'rit', 'ds al coda', 'tab'.
-  said?: string
   // The question to ask before running, when the command needs a value.
   ask?: string
   // Whether the answer may run over several lines, and its field has them.
@@ -187,6 +228,8 @@ export type Command = {
   // The answer that is in force where the selection is, for the field that
   // asks, or nothing where none is.
   answered?: (editor: Editor) => string
+  // The common answers, to choose from.
+  answers?: (editor: Editor) => Answer[]
   // What the command does when it is answered with nothing.
   unanswered?: string
   edit?: (editor: Editor, answer: string) => Editor

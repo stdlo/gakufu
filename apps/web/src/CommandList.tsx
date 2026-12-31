@@ -1,53 +1,35 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { keyName } from './keyNames.ts'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { FoundRows, listing, type Row } from './FoundRows.tsx'
 import { useLeaving } from './leaving.ts'
 
-// What the list needs of a command, whatever the command is of.
-type Listable = {
-  title: string
-  // A finger's word for it.
-  byTouch?: string
-  // What else it is called.
-  words?: string
-  // What it asks for before it runs.
-  ask?: string
+// Something the list has, as it is listed, with what it asks for before it is
+// run where it asks.
+export type Listed<Thing> = {
+  thing: Thing
+  row: Row
+  asks?: string | undefined
 }
 
-type Row<Command> = { command: Command; keys: string[] }
-
-// Whether a command has every word typed, in its title, in a finger's word for
-// it, or in what else it is called.
-function matches(command: Listable, words: string[]): boolean {
-  const { title, byTouch = '', words: also = '' } = command
-  const told = `${title} ${byTouch} ${also}`.toLowerCase()
-  return words.every((word) => told.includes(word))
-}
-
-// Whether each word typed begins one of the title's, as 'tone' does in 'a
-// tone' and not in 'a semitone'.
-function beginsWords(command: Listable, words: string[]): boolean {
-  const title = ` ${command.title.toLowerCase()}`
-  return words.every((word) => title.includes(` ${word}`))
-}
-
-// A list of commands with their keys, over the page, searched by typing. A
-// command that needs a value asks for it in the same box.
-export function CommandList<Command extends Listable>(props: {
+// A list over the page of what can be run, found by typing. What needs an
+// answer asks for it in the same box.
+export function CommandList<Thing>(props: {
   // Its name, and what its box asks for.
   name: string
   search: string
-  rows: Row<Command>[]
-  // What is said beside a command's title.
-  notesOf?: (command: Command) => string[]
-  onRun: (command: Command, answer: string) => void
+  // What to list for what is typed: what can be run, or once something asks,
+  // the answers to it.
+  find: (text: string, asking: Thing | undefined) => Listed<Thing>[]
+  // Runs one of them, with what was typed where it asked.
+  onRun: (thing: Thing, typed: string) => void
   onClose: () => void
 }) {
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)
-  const [asking, setAsking] = useState<Command>()
+  const [asking, setAsking] = useState<Listed<Thing>>()
   const box = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  const { search, onClose } = props
+  const list = useId()
+  const { onClose } = props
 
   useLeaving(box, true, onClose, onClose)
 
@@ -57,27 +39,19 @@ export function CommandList<Command extends Listable>(props: {
     input.current?.focus()
   }, [])
 
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-  const found = asking
-    ? []
-    : props.rows
-        .filter(({ command }) => matches(command, words))
-        .toSorted(
-          (a, b) =>
-            Number(beginsWords(b.command, words)) -
-            Number(beginsWords(a.command, words)),
-        )
-  const chosen = found[Math.min(index, found.length - 1)]
+  const listed = props.find(text, asking?.thing)
+  const at = Math.min(index, listed.length - 1)
 
-  function run(command: Command | undefined) {
-    if (!command) return
-    if (command.ask && !asking) {
-      setAsking(command)
+  function choose(one: Listed<Thing> | undefined) {
+    if (!one) return
+    if (one.asks && one !== asking) {
+      setAsking(one)
       setText('')
+      setIndex(0)
       input.current?.focus()
       return
     }
-    props.onRun(command, text)
+    props.onRun(one.thing, text)
     onClose()
   }
 
@@ -86,16 +60,16 @@ export function CommandList<Command extends Listable>(props: {
       // The rest of the key press would go to the first button of what the
       // command opens, and press that.
       event.preventDefault()
-      run(asking ?? chosen?.command)
+      choose(listed[at] ?? asking)
     }
     // The list has one place for the keyboard, its text box.
     else if (event.key === 'Tab') event.preventDefault()
     else if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setIndex(Math.min(index + 1, found.length - 1))
+      setIndex(Math.min(at + 1, listed.length - 1))
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setIndex(Math.max(index - 1, 0))
+      setIndex(Math.max(at - 1, 0))
     }
   }
 
@@ -113,15 +87,10 @@ export function CommandList<Command extends Listable>(props: {
       }}
     >
       <input
+        {...listing(list, at)}
         ref={input}
-        role="combobox"
-        aria-expanded={!asking}
-        aria-controls="palette-list"
-        aria-activedescendant={
-          chosen ? `command-${found.indexOf(chosen)}` : undefined
-        }
-        aria-label={asking ? asking.ask : search}
-        placeholder={asking ? asking.ask : search}
+        aria-label={asking?.asks ?? props.search}
+        placeholder={asking?.asks ?? props.search}
         autoComplete="off"
         enterKeyHint="go"
         value={text}
@@ -131,28 +100,13 @@ export function CommandList<Command extends Listable>(props: {
           setIndex(0)
         }}
       />
-      <ul id="palette-list" role="listbox">
-        {found.map((row, position) => (
-          <li
-            key={`${row.command.title} ${row.keys.join()}`}
-            id={`command-${position}`}
-            role="option"
-            aria-selected={row === chosen}
-            ref={(element) => {
-              if (row === chosen) element?.scrollIntoView({ block: 'nearest' })
-            }}
-            onClick={() => run(row.command)}
-          >
-            <span>{row.command.title}</span>
-            {props.notesOf?.(row.command).map((note) => (
-              <small key={note}>{note}</small>
-            ))}
-            {row.keys.length > 0 && (
-              <kbd>{row.keys.map((key) => keyName(key)).join(' or ')}</kbd>
-            )}
-          </li>
-        ))}
-      </ul>
+      <FoundRows
+        id={list}
+        name={props.name}
+        rows={listed.map(({ row }) => row)}
+        chosen={at}
+        onChoose={(chosen) => choose(listed[chosen])}
+      />
     </div>
   )
 }

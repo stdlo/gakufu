@@ -1,10 +1,10 @@
 import { fingersOf, PLUCKING_FINGERS, type DurationBase } from '@gakufu/core'
 import { useState } from 'react'
-import { MenuOpener } from './CommandMenu.tsx'
 import { partAtSelection, type ModeName } from './editor.ts'
 import { Icon } from './icons.tsx'
 import { whereOf } from './lookup.ts'
 import { isStacking } from './modes.ts'
+import { PictureOpener } from './PictureMenu.tsx'
 import {
   DotTool,
   FLAT,
@@ -160,7 +160,7 @@ function MeasureKit(props: { run: Run; plus: React.ReactNode }) {
       <Tool id="copy" run={run} text="Copy" />
       <Tool id="paste" run={run} text="Paste" />
       <Tool id="repeats" run={run} glyph={REPEAT_SIGNS} />
-      <MenuOpener place="measure">Measure</MenuOpener>
+      <PictureOpener menu="measure" />
       {staves > 1 && (
         <Tool id="staves" run={run} text="Both staves" pressed={isBoth} />
       )}

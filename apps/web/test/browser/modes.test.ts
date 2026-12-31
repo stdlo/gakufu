@@ -41,7 +41,7 @@ import {
   newRecorderScore,
   openApp,
   openFrom,
-  openInMore,
+  openPanel,
   openLink,
   openSample,
   openVersesAsText,
@@ -1105,12 +1105,13 @@ test('a typed line says what Enter will do, does it, and Escape cancels one, eac
   const line = page.getByRole('textbox', { name: 'Typed line' })
   await line.waitFor()
   const says = page.locator('.typed-line output')
-  await page.keyboard.type('time 3')
+  await page.keyboard.type('time 7')
   assert.equal(
     await says.textContent(),
     'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
   )
-  await page.keyboard.type('/4')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('3/4')
   assert.equal(await says.textContent(), 'Enter: Time from here: 3/4')
   await page.keyboard.press('Enter')
   assert.equal(await line.count(), 0)
@@ -1723,7 +1724,7 @@ test('Escape does one thing: it closes the chord look-up, or an open menu, and t
   assert.equal(await mode.textContent(), 'Normal')
 
   await page.keyboard.press('n')
-  await openInMore(page, 'Transpose')
+  await openPanel(page, 'Transpose')
   const menu = page.getByRole('heading', { name: 'Transpose', exact: true })
   await menu.waitFor()
   await page.keyboard.press('Escape')
@@ -1914,44 +1915,7 @@ test('the top bar has its buttons in one place whatever the title, and one that 
   assert.deepEqual(errors, [])
 })
 
-test('“Octave lines” in “More” opens the four octave lines and “Fewer ledger lines”, and puts the one pressed', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  await page.keyboard.press('e')
-  // Where the mode offers none of them, its tooltip says which modes do.
-  await page.keyboard.press('n')
-  await openFrom(page, 'More')
-  assert.equal(
-    await page
-      .getByRole('button', { name: 'Octave lines' })
-      .getAttribute('title'),
-    'Octave lines, in Normal or Measures',
-  )
-  await page.keyboard.press('Escape')
-  await page.keyboard.press('Escape')
-  await openInMore(page, 'Octave lines')
-  const menu = page.getByRole('dialog', { name: 'Octave lines' })
-  assert.deepEqual(await menu.locator('.choices button').allTextContents(), [
-    '8va',
-    '8vb',
-    '15ma',
-    '15mb',
-    'Fewer ledger lines',
-  ])
-  await menu.getByRole('button', { name: '8va' }).click()
-  assert.equal(await menu.isVisible(), false)
-  const { parts } = await savedScore(page, 'Ode to Joy')
-  assert.deepEqual(parts[0]?.staves[0]?.octaveLines, [
-    {
-      kind: '8va',
-      from: { measure: 0, tick: 0 },
-      to: { measure: 0, tick: 6720 },
-    },
-  ])
-  assert.deepEqual(errors, [])
-})
-
-test('on a computer Notes has about thirty buttons in sight, and “More” holds twelve, which it closes on', async () => {
+test('on a computer Notes has about thirty buttons in sight, and “More” holds seven, which it closes on', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
   await openSample(page, 'Ode to Joy')
@@ -1961,21 +1925,11 @@ test('on a computer Notes has about thirty buttons in sight, and “More” hold
   assert.ok(inSight <= 32, String(inSight))
   await openFrom(page, 'More')
   const more = page.getByRole('dialog', { name: 'More' })
-  assert.deepEqual(await more.locator('.actions button').allTextContents(), [
-    'Line',
-    '64th',
-    '32nd',
-    'Triplet',
-    'Voice 1',
-    'Voice 2',
-    'Crescendo',
-    'Diminuendo',
-    'Pedal',
-    'Play in',
-    'Octave lines',
-    'Transpose',
-  ])
-  await more.getByRole('button', { name: '32nd' }).click()
+  assert.deepEqual(
+    await more.locator('.tile > :last-child').allTextContents(),
+    ['64th', '32nd', 'Triplet', 'Voice 1', 'Voice 2', 'Play in'],
+  )
+  await more.getByRole('option', { name: '32nd' }).click()
   await more.waitFor({ state: 'hidden' })
   await page.keyboard.press('g')
   const [first] = firstVoice(await savedScore(page, 'Ode to Joy'), 0) ?? []
@@ -2176,7 +2130,7 @@ test('the command list while viewing finds an editing command and says what it n
     .getByRole('combobox', { name: 'Search commands' })
     .fill('transpose up a tone')
   const option = page.getByRole('option', { name: /Transpose up a tone/ })
-  assert.match((await option.textContent()) ?? '', /while editing$/)
+  assert.equal(await option.locator('small').textContent(), 'while editing')
   await page.keyboard.press('Enter')
   const notice = page.getByText('Viewing. E to edit.')
   await notice.waitFor()

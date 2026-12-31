@@ -100,13 +100,36 @@ export async function openFrom(page: Page, name: string): Promise<void> {
     .waitFor()
 }
 
-// Opens what the editing bar's “More” has a button for.
-export async function openInMore(page: Page, name: string): Promise<void> {
-  await openFrom(page, 'More')
-  await page
-    .getByRole('dialog', { name: 'More' })
-    .getByRole('button', { name, exact: true })
-    .click()
+// Opens a panel that stays open while the score is worked on, from the menu
+// that has it.
+export async function openPanel(
+  page: Page,
+  name: 'Transpose' | 'Play in',
+): Promise<void> {
+  if (name === 'Play in') await chooseIn(page, 'More', name)
+  else {
+    await openFrom(page, 'Options')
+    await page
+      .getByRole('dialog', { name: 'Options' })
+      .getByRole('button', { name, exact: true })
+      .click()
+  }
+}
+
+// Opens a menu of pictures from the editing bar and presses one picture after
+// another in it: a thing, or a question and then its answer.
+export async function chooseIn(
+  page: Page,
+  menu: string,
+  ...names: string[]
+): Promise<void> {
+  await openFrom(page, menu)
+  for (const name of names) {
+    await page
+      .getByRole('dialog', { name: menu })
+      .getByRole('option', { name, exact: true })
+      .click()
+  }
 }
 
 // Opens the app's part of Options from an open score.
@@ -367,7 +390,7 @@ declare global {
 
 export async function openPlayIn(page: Page): Promise<void> {
   await page.keyboard.press('e')
-  await openInMore(page, 'Play in')
+  await openPanel(page, 'Play in')
   await page.getByRole('heading', { name: 'Play in' }).waitFor()
 }
 
