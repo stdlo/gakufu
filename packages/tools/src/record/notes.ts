@@ -1,5 +1,6 @@
 // The notes of a take while they are put right by hand. Each change gives new
 // notes and leaves the old ones as they were, which is what undo goes back to.
+// One that changes nothing gives the very notes it was given.
 
 import type { PlayedNote } from '@gakufu/core'
 
@@ -65,6 +66,20 @@ export function moved(
   )
 }
 
+// The notes with some of them changed, in their order.
+function withChanged(
+  notes: TakeNote[],
+  ids: ReadonlySet<number>,
+  change: (note: TakeNote) => TakeNote[],
+): TakeNote[] {
+  const all = notes.flatMap((note) =>
+    ids.has(note.id) ? change(note) : [note],
+  )
+  const isUnchanged =
+    all.length === notes.length && all.every((note, at) => note === notes[at])
+  return isUnchanged ? notes : inOrder(all)
+}
+
 // Moves one end of some notes, none of which gets shorter than a note can be.
 export function stretched(
   notes: TakeNote[],
@@ -72,18 +87,15 @@ export function stretched(
   edge: Edge,
   seconds: number,
 ): TakeNote[] {
-  return inOrder(
-    notes.map((note) => {
-      if (!ids.has(note.id)) return note
-      if (edge === 'end') {
-        const end = Math.max(note.start + SHORTEST_SECONDS, note.end + seconds)
-        return { ...sure(note), end }
-      }
-      const latest = note.end - SHORTEST_SECONDS
-      const start = Math.max(0, Math.min(latest, note.start + seconds))
-      return { ...sure(note), start }
-    }),
-  )
+  return withChanged(notes, ids, (note) => {
+    if (edge === 'end') {
+      const end = Math.max(note.start + SHORTEST_SECONDS, note.end + seconds)
+      return [end === note.end ? note : { ...sure(note), end }]
+    }
+    const latest = note.end - SHORTEST_SECONDS
+    const start = Math.max(0, Math.min(latest, note.start + seconds))
+    return [start === note.start ? note : { ...sure(note), start }]
+  })
 }
 
 // Cuts some notes in two at a time, or in the middle where the time is not
@@ -94,21 +106,18 @@ export function split(
   time: number,
 ): TakeNote[] {
   let id = lastId(notes)
-  return inOrder(
-    notes.flatMap((note) => {
-      const isLongEnough = note.end - note.start >= 2 * SHORTEST_SECONDS
-      if (!ids.has(note.id) || !isLongEnough) return [note]
-      const isInside =
-        time >= note.start + SHORTEST_SECONDS &&
-        time <= note.end - SHORTEST_SECONDS
-      const at = isInside ? time : (note.start + note.end) / 2
-      id += 1
-      return [
-        { ...sure(note), end: at },
-        { ...sure(note), start: at, id },
-      ]
-    }),
-  )
+  return withChanged(notes, ids, (note) => {
+    if (note.end - note.start < 2 * SHORTEST_SECONDS) return [note]
+    const isInside =
+      time >= note.start + SHORTEST_SECONDS &&
+      time <= note.end - SHORTEST_SECONDS
+    const at = isInside ? time : (note.start + note.end) / 2
+    id += 1
+    return [
+      { ...sure(note), end: at },
+      { ...sure(note), start: at, id },
+    ]
+  })
 }
 
 // Makes one note of several, or of one and the next that starts after it, at
@@ -158,5 +167,5 @@ export function withSure(
   notes: TakeNote[],
   ids: ReadonlySet<number>,
 ): TakeNote[] {
-  return notes.map((note) => (ids.has(note.id) ? sure(note) : note))
+  return withChanged(notes, ids, (note) => [note.isUnsure ? sure(note) : note])
 }

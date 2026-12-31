@@ -97,6 +97,28 @@ test('a note said to be right is no longer doubted, and stays as it is', () => {
   ])
 })
 
+test('a change that changes no note gives the very notes there were', () => {
+  const brief = [{ id: 1, midi: 60, start: 0, end: 0.03 }]
+  const one = new Set([1])
+  assert.equal(moved(brief, one, { semitones: 0, seconds: -1 }), brief)
+  assert.equal(stretched(brief, one, 'start', -1), brief)
+  assert.equal(stretched(brief, one, 'end', -1), brief)
+  assert.equal(split(brief, one, 0), brief)
+  assert.equal(withSure(brief, one), brief)
+})
+
+test('a change in which every field is as it was leaves the history as it is', () => {
+  const notes = [C]
+  type Titled = { title: string; notes: TakeNote[]; key?: string }
+  const first = begun<Titled>({ title: '', notes, key: 'C' })
+  const third = changed(first, { title: 'A', notes, key: 'C' })
+  const back = undone(third)
+  assert.equal(changed(back, { title: '', notes, key: 'C' }), back)
+  assert.equal(redone(back).now.title, 'A')
+  // One that has a field less is another.
+  assert.notEqual(changed(third, { title: 'A', notes }), third)
+})
+
 test('undo goes back a step at a time and redo forward, until another change', () => {
   const first = begun(named([{ midi: 60, start: 0, end: 1 }]))
   const up = moved(first.now, new Set([1]), { semitones: 1, seconds: 0 })

@@ -39,6 +39,15 @@ function notesAt(starts: number[]): PlayedNote[] {
   }))
 }
 
+// A beat a second, of which the first and the fifth are set.
+const SET: BeatMap = {
+  marks: [
+    { beat: 0, time: 0 },
+    { beat: 4, time: 4 },
+  ],
+  tempo: 60,
+}
+
 test('one beat moved changes how fast all of them go', () => {
   const steady = steadyBeats(1, 120)
   assert.deepEqual(firstTimes(steady, 4), [1, 1.5, 2, 2.5])
@@ -49,16 +58,14 @@ test('one beat moved changes how fast all of them go', () => {
 })
 
 test('a beat moved between two that are set changes only those between them', () => {
-  const map = withBeatAt(steadyBeats(0, 60), 4, 4)
   assert.deepEqual(
-    firstTimes(withBeatAt(map, 2, 2.4), 6),
+    firstTimes(withBeatAt(SET, 2, 2.4), 6),
     [0, 1.2, 2.4, 3.2, 4, 5],
   )
 })
 
 test('a beat is never moved past the next one that is set', () => {
-  const map = withBeatAt(steadyBeats(0, 60), 4, 4)
-  const { marks } = withBeatAt(map, 2, 9)
+  const { marks } = withBeatAt(SET, 2, 9)
   assert.deepEqual(
     marks.map(({ beat, time }) => [beat, Math.round(time * 1000)]),
     [
@@ -73,6 +80,13 @@ test('the first beat is put at a time, and the beats before it are a pickup', ()
   const map = withFirstAt(steadyBeats(0, 60), 3.1)
   assert.deepEqual(firstTimes(map, 3), [3.1, 4.1, 5.1])
   assert.equal(Math.round(beatAtTime(map, 2.1)), -1)
+})
+
+test('a beat that stays where it is changes nothing', () => {
+  assert.equal(withBeatAt(SET, 3, 3), SET)
+  const pressed = withBeatAt(SET, 2, 9)
+  assert.equal(withBeatAt(pressed, 2, 9), pressed)
+  assert.equal(withFirstAt(SET, 0), SET)
 })
 
 test('twice and half as many beats keep the first', () => {

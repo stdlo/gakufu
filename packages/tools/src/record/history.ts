@@ -12,15 +12,29 @@ export type History<Value> = {
 // steps than this are never gone back over.
 const MOST = 500
 
+// Whether nothing in one value is other than in the other: they are the same, or
+// all of their fields are.
+function isSame(one: object, other: object): boolean {
+  if (one === other) return true
+  const fields = Object.entries(one)
+  const others = new Map(Object.entries(other))
+  return (
+    fields.length === others.size &&
+    fields.every(([name, value]) => others.get(name) === value)
+  )
+}
+
 export function begun<Value>(now: Value): History<Value> {
   return { past: [], now, future: [] }
 }
 
-export function changed<Value>(
-  { past, now, future }: History<Value>,
+// A change that changes nothing is no step, and leaves what can be redone.
+export function changed<Value extends object>(
+  history: History<Value>,
   next: Value,
 ): History<Value> {
-  if (next === now) return { past, now, future }
+  const { past, now } = history
+  if (isSame(now, next)) return history
   return { past: [...past, now].slice(-MOST), now: next, future: [] }
 }
 

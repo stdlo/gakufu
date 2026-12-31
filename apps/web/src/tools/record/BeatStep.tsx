@@ -27,7 +27,10 @@ export function BeatStep({ opened, work, player, view }: StepProps) {
   const taps = useRef<number[]>([])
   const [isTapping, setTapping] = useState(false)
 
-  const put = (beats: BeatMap) => change({ beats })
+  // Beats that were only guessed are not set by a change that moved none.
+  function put(beats: BeatMap) {
+    if (beats !== map) change({ beats })
+  }
 
   function follow() {
     player.stop()

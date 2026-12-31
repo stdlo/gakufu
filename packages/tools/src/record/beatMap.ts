@@ -21,6 +21,8 @@ const LEAST_SECONDS = 60 / 400
 const TAP_REACH_SECONDS = 0.09
 // A beat this near to where its neighbours put it needs no mark.
 const EVEN_SECONDS = 0.045
+// Two times are the same within this, as sums of fractions are.
+const SAME_SECONDS = 1e-6
 // A gap between two taps this many times as long as the one before it has a
 // beat in it that was not tapped.
 const MISSED = 1.6
@@ -62,7 +64,8 @@ export function steadyBeats(first: number, tempo: number): BeatMap {
 
 // Puts one beat at a time, as near as the marked beats beside it let it. Those
 // between it and them are spread again. With no mark after it, all that follow
-// go at the tempo that leads up to it.
+// go at the tempo that leads up to it. A beat that stays where it is gives the
+// very map it was given.
 export function withBeatAt(map: BeatMap, beat: number, time: number): BeatMap {
   const before = map.marks.filter((mark) => mark.beat < beat)
   const after = map.marks.filter((mark) => mark.beat > beat)
@@ -75,6 +78,7 @@ export function withBeatAt(map: BeatMap, beat: number, time: number): BeatMap {
     ? next.time - (next.beat - beat) * LEAST_SECONDS
     : Infinity
   const mark = { beat, time: Math.max(earliest, Math.min(latest, time)) }
+  if (Math.abs(mark.time - timeOfBeat(map, beat)) < SAME_SECONDS) return map
   const [first = mark, ...others] = [...before, mark, ...after]
   const tempo =
     last && !next ? 60 / lineThrough(last, mark).secondsABeat : map.tempo
@@ -89,10 +93,12 @@ function eachMark(
 }
 
 // Makes the beat nearest to a time the first of a measure, and moves all of
-// them by what is left, so that it falls at that time.
+// them by what is left, so that it falls at that time. The first where it is
+// already gives the very map it was given.
 export function withFirstAt(map: BeatMap, time: number): BeatMap {
   const nearest = Math.round(beatAtTime(map, time))
   const off = time - timeOfBeat(map, nearest)
+  if (nearest === 0 && Math.abs(off) < SAME_SECONDS) return map
   const marks = eachMark(map, (mark) => ({
     beat: mark.beat - nearest,
     time: mark.time + off,
