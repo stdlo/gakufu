@@ -67,6 +67,7 @@ const MEASURE_META: Fields<MeasureMeta> = {
   jump: true,
   starts: true,
   recognized: true,
+  compared: true,
 }
 const TIME: Fields<TimeSignature> = { beats: true, beatType: true }
 const KEY: Fields<KeySignature> = { fifths: true, mode: true }

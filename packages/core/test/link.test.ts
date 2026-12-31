@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { deflateSync, strToU8 } from 'fflate'
 import {
+  setCompared,
   guitarStudy,
   isSharedLink,
   LinkError,
@@ -47,7 +48,7 @@ function marked(part: Omit<Part, 'staves'>, events: Event[]): Score {
   ]
   return {
     id: 'every-mark',
-    schemaVersion: 7,
+    schemaVersion: 8,
     title: '楽譜 “Études” 🎼',
     composer: 'Frédéric Chopin',
     measures,
@@ -210,7 +211,8 @@ test('a link leaves out what a take or an import was unsure of and the places on
       recognized,
     })),
   }
-  const opened = scoreFromLink(fragmentOf(read))
+  const compared = setCompared(read, [2], true)
+  const opened = scoreFromLink(fragmentOf(compared))
   assert.deepEqual(unsureOfTakes(opened), [])
   const measures = opened.parts[0]?.staves[0]?.measures ?? []
   assert.deepEqual(
@@ -309,7 +311,7 @@ test('a link from a newer Gakufu says so, by its own version or its score’s', 
   const link = fragmentOf(odeToJoy())
   assert.throws(() => scoreFromLink(link.replace('/1/', '/3/')), NEWER)
   assert.throws(() => scoreFromLink('#/shared/12/of-another-shape'), NEWER)
-  const score = { ...odeToJoy(), schemaVersion: 8 }
+  const score = { ...odeToJoy(), schemaVersion: 9 }
   assert.throws(
     () => scoreFromLink(linkWith(JSON.stringify({ format: 'gakufu', score }))),
     NEWER,

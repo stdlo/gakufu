@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  setCompared,
   linesOfScore,
   markUnsure,
   newScore,
@@ -361,17 +362,18 @@ test('one hand of a piano stays on its staff as it was, beside an empty one', ()
   assert.equal(measure?.clef, 'treble')
 })
 
-test('a measure left unsure still is in the score made of it, and one passed as right is to be looked at again', () => {
+test('a measure left unsure still is in the score made of it, and one passed as right, or compared with its page, is to be looked at again', () => {
   const at = { part: 0, staff: 0, measure: 0 }
   const unsure = markUnsure(pianoPiece(), [at], 'page')
   const passed = passAsRight(unsure, [
     { at: { ...at, measure: 1 }, finding: 'low 1' },
   ])
-  const made = takeLine(passed, UPPER, {
+  const made = takeLine(setCompared(passed, [2], true), UPPER, {
     instrument: 'recorder',
     chordNote: 'highest',
   })
   assert.deepEqual(unsureOfTakes(made), [at])
+  assert.equal(made.measures[2]?.compared, undefined)
   assert.equal(made.parts[0]?.staves[0]?.measures[1]?.passed, undefined)
 })
 

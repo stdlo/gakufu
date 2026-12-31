@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { produce } from 'immer'
 import {
+  comparedCount,
+  isCompared,
+  setCompared,
   eventAt,
   guitarStudy,
   importGuitarText,
@@ -108,6 +111,14 @@ test('a score keeps what left a measure unsure and what was passed as right in i
   assert.deepEqual(kept?.passed, ['short 3 of 4'])
 })
 
+test('a score keeps which of its measures were compared with its page', () => {
+  const score = setCompared(odeToJoy(), [1, 3], true)
+  const opened = scoreFromFile(scoreToFile(score), score.id)
+  assert.equal(isCompared(opened, 0), false)
+  assert.equal(isCompared(opened, 1), true)
+  assert.equal(comparedCount(opened), 2)
+})
+
 test('a score keeps which rows are shown under its staff', () => {
   const score = odeToJoy()
   const shown = {
@@ -170,7 +181,7 @@ test('a file that is not a Gakufu file is refused in plain words', () => {
 test('a file from a newer Gakufu is refused, not half-read', () => {
   const newer = JSON.stringify({
     format: 'gakufu',
-    score: { ...odeToJoy(), schemaVersion: 8 },
+    score: { ...odeToJoy(), schemaVersion: 9 },
   })
   assert.throws(() => scoreFromFile(newer, 'id'), {
     message: 'This file was saved by a newer Gakufu than this one can open.',
@@ -296,12 +307,13 @@ function savedIn(version: number): string {
 }
 
 test('a file saved in an earlier version opens, and saves the same in this one', () => {
-  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(7))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(7))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(7))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(4), 'old')), savedIn(7))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(5), 'old')), savedIn(7))
-  assert.equal(scoreToFile(scoreFromFile(savedIn(6), 'old')), savedIn(7))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(1), 'old')), savedIn(8))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(2), 'old')), savedIn(8))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(3), 'old')), savedIn(8))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(4), 'old')), savedIn(8))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(5), 'old')), savedIn(8))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(6), 'old')), savedIn(8))
+  assert.equal(scoreToFile(scoreFromFile(savedIn(7), 'old')), savedIn(8))
 })
 
 // Three quarter notes as a file of a version, the first with a word and all

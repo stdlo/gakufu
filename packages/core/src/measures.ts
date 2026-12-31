@@ -178,7 +178,7 @@ function reach<T>(values: T[], from: number, same: (a: T, b: T) => boolean) {
   return end
 }
 
-function isSameTime(a: TimeSignature, b: TimeSignature): boolean {
+export function isSameTime(a: TimeSignature, b: TimeSignature): boolean {
   return a.beats === b.beats && a.beatType === b.beatType
 }
 

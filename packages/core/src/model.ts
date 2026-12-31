@@ -9,8 +9,10 @@
 // marks. Version 5 added a guitar's hammer-ons, pull-offs, slides, and bends,
 // and the name of an imported sound. Version 6 added the notes in parentheses,
 // which a piano holds down and does not strike, the notes brought out, and the
-// circle round a finger's number. Version 7 added slashes.
-export const SCHEMA_VERSION = 7
+// circle round a finger's number. Version 7 added slashes. Version 8 added which
+// measures were compared with the original page: an older Gakufu would open a
+// score without its ticks and take them off on every device.
+export const SCHEMA_VERSION = 8
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 export type Alter = -2 | -1 | 0 | 1 | 2
@@ -488,6 +490,10 @@ export type MeasureMeta = {
   // this one was, so it can still be found on the page after measures
   // are added or removed around it.
   recognized?: number
+  // Stands for the measure as it was when a person ticked it as compared with
+  // the original page. The tick holds only while the measure is still that:
+  // `isCompared` tells.
+  compared?: number
 }
 
 export const LINE_STARTS = ['line', 'page'] as const

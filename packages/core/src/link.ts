@@ -46,13 +46,16 @@ const NEWER = 'The link is from a newer Gakufu. Reload, then open it again.'
 // under a staff goes along: a guitarist's tablature is how the score is meant
 // to be read. Two things do not, being about the writer's own work: which
 // measures a take or an import was unsure of, and each measure's place on
-// scanned pages, which the link does not carry. The id is in the link beside
+// scanned pages, which the link does not carry, with whether it was compared
+// with them. The id is in the link beside
 // the data.
 function forLink(score: Score): Score {
   return {
     ...score,
     id: '',
-    measures: score.measures.map(({ recognized: _, ...meta }) => meta),
+    measures: score.measures.map(
+      ({ recognized: _, compared: _compared, ...meta }) => meta,
+    ),
     parts: score.parts.map((part) => ({
       ...part,
       staves: part.staves.map((staff) => ({

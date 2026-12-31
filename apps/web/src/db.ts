@@ -244,8 +244,9 @@ function putBesides(upgrade: IDBTransaction): void {
 // what syncing had put there from another device. A new version of the score
 // needs one of the library too, since its scores are brought up to it only
 // here. Version 17 has the records beside the scores, by which books, what is
-// written on them, and scans are synced.
-const VERSION = 17
+// written on them, and scans are synced, and version 18 the scores whose
+// measures are compared with their pages.
+const VERSION = 18
 
 // Brings a library of any earlier version to this one and loses nothing of
 // it: the pages and the reports stay as they are stored.

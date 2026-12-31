@@ -197,8 +197,12 @@ export function takeLine(
         )
       : [staff]
     draft.parts = [part]
-    // The pages the score was read from stay with it alone.
-    for (const meta of draft.measures) delete meta.recognized
+    // The pages the score was read from stay with it alone, and so does which
+    // measures were compared with them.
+    for (const meta of draft.measures) {
+      delete meta.recognized
+      delete meta.compared
+    }
   })
   let taken = chordNote ? withOneNote(chords, place, chordNote) : chords
   for (let voice = 0; voice < MAX_VOICES; voice += 1) {

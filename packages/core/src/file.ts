@@ -304,6 +304,7 @@ function isMeasureMeta(value: unknown): value is MeasureMeta {
         ending.every((pass) => isWithin(pass, 1, MOST.ending)))) &&
     (value.recognized === undefined ||
       isWithin(value.recognized, 0, MOST.measures)) &&
+    isOptional(value.compared, 'number') &&
     (tempoWords === undefined ||
       (typeof tempoWords === 'string' && areTempoWords(tempoWords))) &&
     (value.rehearsal === undefined ||
