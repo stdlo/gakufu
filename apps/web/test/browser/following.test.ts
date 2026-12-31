@@ -306,8 +306,9 @@ test(
         type,
         touchPoints: y === undefined ? [] : [{ x: 195, y }],
       })
-    await touch('touchStart', 60)
-    for (let y = 80; y <= 740; y += 20) await touch('touchMove', y)
+    // It comes down clear of the bar at the head of the page.
+    await touch('touchStart', 130)
+    for (let y = 150; y <= 830; y += 20) await touch('touchMove', y)
     const height = () =>
       page.locator('.sheet').evaluate(({ clientHeight }) => clientHeight)
     const before = await height()

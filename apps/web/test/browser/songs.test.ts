@@ -386,7 +386,16 @@ test('a song moves by half steps and by a capo from the sheet, the typed line, a
   await button(song, 'Same chords').click()
   assert.deepEqual(await inVerse(), ['F', 'Dm', 'Eb'])
   assert.match((await facts(page)) ?? '', /^Capo 1/)
+  // The browser tells that a popover closed a moment after it has, and Options
+  // then clears what was said. Nobody types a whole line within that moment.
+  const closed = page.evaluate(() =>
+    new Promise((resolve) => {
+      const panel = document.querySelector('#options')
+      panel?.addEventListener('toggle', resolve, { once: true })
+    }).then(() => true),
+  )
   await page.keyboard.press('Escape')
+  await closed
 
   await page.keyboard.press(':')
   await page.locator('.typed-line').waitFor()
