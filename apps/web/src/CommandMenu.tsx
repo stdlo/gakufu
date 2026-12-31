@@ -1,12 +1,10 @@
-import { useState } from 'react'
 import type { Command, Place } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import type { Topic } from './helpTopics.ts'
-import { Icon } from './icons.tsx'
 import { KIND_WORD } from './kinds.ts'
 import { isOffered, offeredWhen, whereOf } from './lookup.ts'
 import { Opener, Popover } from './Popover.tsx'
-import { getEditor, useEditor } from './store.ts'
+import { useEditor } from './store.ts'
 import { keepFocus } from './keepFocus.ts'
 import { CommandTool, type Run } from './Tool.tsx'
 
@@ -50,94 +48,26 @@ export function MenuOpener(props: { place: Place; children: string }) {
   )
 }
 
-// A command that asks, as a field that has the answer in force and a button
-// that sets another. Where an empty answer takes something away, that has a
-// button of its own beside it.
-export function Asked(props: { command: Command; onRun: Run }) {
-  const { command, onRun } = props
-  const { answered, ask, isLong, title, unanswered } = command
-  const inForce = useEditor((editor) => answered?.(editor) ?? '')
-  // What was typed and not yet taken, which stays when it is refused.
-  const [typed, setTyped] = useState<string>()
-  function answer(given: string) {
-    const { score } = getEditor()
-    onRun(command, given)
-    if (getEditor().score !== score) setTyped(undefined)
-  }
-  return (
-    <form
-      className="asked"
-      onSubmit={(event) => {
-        event.preventDefault()
-        answer(typed ?? inForce)
-      }}
-    >
-      <label className="field">
-        <span>{nameOf(command)}</span>
-        {isLong ? (
-          <textarea
-            value={typed ?? inForce}
-            title={ask}
-            rows={3}
-            required
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        ) : (
-          <input
-            value={typed ?? inForce}
-            title={ask}
-            autoComplete="off"
-            required
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        )}
-      </label>
-      <button type="submit" aria-label={`Set ${nameOf(command)}`} title={title}>
-        Set
-      </button>
-      {unanswered && inForce !== '' && (
-        <button
-          type="button"
-          aria-label={unanswered}
-          title={unanswered}
-          onClick={() => answer('')}
-        >
-          <Icon name="erase" />
-        </button>
-      )}
-    </form>
-  )
-}
-
-// Commands that are for one thing: those that ask as fields, and the others as
-// buttons.
-export function CommandGroup(props: {
-  legend?: string
+// Commands that are for one thing, as buttons.
+function CommandGroup(props: {
+  legend: string | undefined
   commands: Command[]
   onRun: Run
 }) {
   const { legend, commands, onRun } = props
-  const buttons = commands.filter(({ ask }) => !ask)
   return (
     <fieldset className="kind">
       {legend && <legend>{legend}</legend>}
-      {commands
-        .filter(({ ask }) => ask)
-        .map((command) => (
-          <Asked key={command.title} command={command} onRun={onRun} />
+      <div className="choices">
+        {commands.map((command) => (
+          <CommandTool
+            key={command.title}
+            command={command}
+            run={onRun}
+            text={nameOf(command)}
+          />
         ))}
-      {buttons.length > 0 && (
-        <div className="choices">
-          {buttons.map((command) => (
-            <CommandTool
-              key={command.title}
-              command={command}
-              run={onRun}
-              text={nameOf(command)}
-            />
-          ))}
-        </div>
-      )}
+      </div>
     </fieldset>
   )
 }

@@ -319,7 +319,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'While viewing a key sounds, and the keys of what plays are lit. While editing it writes its note at the cursor.',
     'Keys held together are one chord. With the mouse, hold Shift, press the keys, and let go of Shift.',
     'Beside the keys: the length of the next note, the dot, a rest, a tie, and back one step.',
-    '“Left” and “Right” choose the hand whose staff is written on. The arrows go an octave down or up.',
+    '“Left” and “Right” choose the hand, and take it back to where it left off. The arrows go an octave down or up.',
     '“Musical typing”: the row from A is the white keys, the row over it the black ones, and Z and X move an octave.',
     'In it the numbers choose the length, 0 is a rest, Tab ties, Backspace goes back a step, and Esc ends it.',
     'A MIDI keyboard that is plugged in plays it too, in Chrome, Edge, and Firefox. The dots on its title connect it.',

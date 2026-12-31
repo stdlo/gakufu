@@ -1,7 +1,7 @@
 import { partAt, printedLines } from '@gakufu/core'
 import { useId, useState } from 'react'
 import { TransposeOpener } from './Transpose.tsx'
-import { closingFirst, CommandGroup, commandsAt } from './CommandMenu.tsx'
+import { closingFirst, commandsAt } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
 import { partAtSelection } from './editor.ts'
 import { commandById, isOffered, whereOf } from './lookup.ts'
@@ -54,6 +54,9 @@ const SIZES = answersOf('Recorder')
 const FINGERINGS = answersOf('Recorder fingering')
 const STAVES = answersOf('Piano staves')
 const LINES = answersOf('Line breaks')
+const TITLE = commandById('title')
+const COMPOSER = commandById('composer')
+const TEMPO = commandById('startingTempo')
 const TEXTS = COMMANDS_HERE.filter(({ isLong }) => isLong)
 
 const GIVING = UNCHANGING_ACTIONS.filter(({ format }) => !format)
@@ -61,19 +64,22 @@ const EXPORTING = UNCHANGING_ACTIONS.filter(({ format }) => format)
 const MAKING = [DUPLICATE, PART_AS_SCORE, MAKE_SONG]
 
 // What a command sets, as a field.
-function CommandField(props: { id: string; label: string; run: Run }) {
-  const { label, run } = props
-  const command = commandById(props.id)
-  const { answered, unanswered } = command
+function CommandField({ command, run }: { command: Command; run: Run }) {
+  const { answered, ask, isLong, name, title } = command
   const inForce = useEditor((editor) => answered?.(editor) ?? '')
   const isHere = useEditor((editor) => isOffered(command, whereOf(editor)))
   return (
     <TypedField
-      label={label}
+      label={name ?? title}
       value={inForce}
-      isNeeded={!unanswered}
-      title={isHere ? command.ask : hint(command, isHere)}
-      onTyped={(typed) => run(command, typed)}
+      isLong={isLong}
+      title={isHere ? ask : hint(command, isHere)}
+      onTyped={(typed) => {
+        const { score } = getEditor()
+        run(command, typed)
+        const now = getEditor()
+        return now.score !== score || now.notice === undefined
+      }}
       refuse={isHere ? undefined : () => run(command)}
     />
   )
@@ -169,9 +175,7 @@ function ScoreSettings(props: { run: Run; isLinked: boolean }) {
     <>
       <div className="playing">
         <Speed speed={speed} onChange={setSpeed} />
-        {!isLinked && (
-          <CommandField id="startingTempo" label="Tempo" run={run} />
-        )}
+        {!isLinked && <CommandField command={TEMPO} run={run} />}
         <label className="check">
           <input
             type="checkbox"
@@ -202,8 +206,8 @@ function ScoreSettings(props: { run: Run; isLinked: boolean }) {
       {!isLinked && (
         <>
           <div className="fields">
-            <CommandField id="title" label="Title" run={run} />
-            <CommandField id="composer" label="Composer" run={run} />
+            <CommandField command={TITLE} run={run} />
+            <CommandField command={COMPOSER} run={run} />
           </div>
           <CommandChoice name="Instrument" answers={INSTRUMENTS} run={run} />
         </>
@@ -222,7 +226,9 @@ function ScoreSettings(props: { run: Run; isLinked: boolean }) {
               {part.instrument === 'piano' && (
                 <CommandChoice name="Piano staves" answers={STAVES} run={run} />
               )}
-              <CommandGroup commands={TEXTS} onRun={run} />
+              {TEXTS.map((command) => (
+                <CommandField key={command.title} command={command} run={run} />
+              ))}
               {pages && (
                 <div className="actions">
                   <Tool

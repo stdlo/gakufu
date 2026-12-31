@@ -12,7 +12,8 @@ import { useReading } from './useReading.ts'
 // Reads a score that is pages into notes: a second score, which has these pages
 // as its original and opens once it is made.
 export function ReadIntoNotes(props: {
-  piece: PagesPiece
+  // The score as it is stored now, by a name that was just typed.
+  piece: () => Promise<PagesPiece>
   book: Book
   parts: Part[]
   onRead: (id: string, report: ImportReport) => void
@@ -27,10 +28,10 @@ export function ReadIntoNotes(props: {
   const isBusy = reading !== undefined
 
   async function start() {
-    const { title, composer } = piece
     let made: Made | undefined
     setProblem(undefined)
     try {
+      const { id, title, composer } = await piece()
       const isRead = await read(
         book,
         [{ title, composer, parts }],
@@ -38,7 +39,7 @@ export function ReadIntoNotes(props: {
         {
           onMade: async (_, score) => {
             made = score
-            await standBeside(piece.id, score.id)
+            await standBeside(id, score.id)
           },
           onUnread: (_, why) => setProblem(why),
         },

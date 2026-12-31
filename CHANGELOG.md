@@ -333,6 +333,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- What is still being typed in Options, as a title or a tempo, is taken before one of its buttons acts, before the browser goes back, and before the page goes, for a score, a song, and a book. What can’t be taken goes back to what it was, with why, and the text over and under the music has no “Set” to press.
 - Back in the browser no longer returns to a score that was just left.
 - A list opens with its bar at the top, and the way back there names the list. The bar goes once a page is turned or the music plays, and an arrow back and a button that brings the bar stay in sight. It is the same for scores, pages, and songs.
 - `Esc` in a list goes back to the list once the bars are there.

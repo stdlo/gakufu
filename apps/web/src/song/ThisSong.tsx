@@ -23,9 +23,15 @@ import { StrumArrows } from './StrumArrows.tsx'
 
 const GIVING = SONG_ACTIONS.filter(({ format }) => !format)
 
-type Change = (change: (song: Song) => Changed) => void
+// Changes the song, and says whether it could.
+type Change = (change: (song: Song) => Changed) => boolean
 
-function Names({ song, onChange }: { song: Song; onChange: Change }) {
+function Names(props: {
+  song: Song
+  onChange: Change
+  onRefused: (why: string) => void
+}) {
+  const { song, onChange, onRefused } = props
   const name = (fields: { title: string } | { artist: string | undefined }) =>
     onChange((song) => ({ song: withFields(song, fields), told: [] }))
   return (
@@ -33,13 +39,15 @@ function Names({ song, onChange }: { song: Song; onChange: Change }) {
       <TypedField
         label="Title"
         value={song.title}
-        isNeeded
-        onTyped={(typed) => name({ title: textThatFits('title', typed) })}
+        onTyped={(typed) => {
+          if (typed) return name({ title: textThatFits('title', typed) })
+          onRefused('A song needs a title.')
+          return false
+        }}
       />
       <TypedField
         label="Artist"
         value={song.artist ?? ''}
-        isNeeded={false}
         onTyped={(typed) =>
           name({ artist: textThatFits('composer', typed) || undefined })
         }
@@ -204,7 +212,7 @@ type ThisSongProps = {
   onDuplicate: () => void
   riffs: RiffPlace[]
   onRiff: (riff: RiffPlace) => void
-  onDuration: (duration: number | undefined) => void
+  onDuration: (duration: number | undefined) => boolean
   onHear: (sound: Sound) => void
   // Says why nothing was done, or with nothing that this is over.
   onNotice: (notice: string | undefined) => void
@@ -266,7 +274,9 @@ function SongPart(props: ThisSongProps) {
         onDuration={props.onDuration}
         onRefused={props.onNotice}
       />
-      {!isLinked && <Names song={song} onChange={onChange} />}
+      {!isLinked && (
+        <Names song={song} onChange={onChange} onRefused={props.onNotice} />
+      )}
       <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
       <div className="folds">
         {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
@@ -284,7 +294,10 @@ export function ThisSong(props: ThisSongProps) {
 
   return (
     <Options
-      own={{ name: 'This song', holds: <SongPart {...props} /> }}
+      own={{
+        name: 'This song',
+        holds: <SongPart {...props} />,
+      }}
       ways={
         <>
           <WaysByTouch>
@@ -310,10 +323,7 @@ export function ThisSong(props: ThisSongProps) {
         onNotice(undefined)
         setOpen(true)
       }}
-      onClose={() => {
-        onNotice(undefined)
-        setOpen(false)
-      }}
+      onClose={() => setOpen(false)}
     />
   )
 }

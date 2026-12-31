@@ -102,6 +102,8 @@ export function PagesScreen(props: {
     from: 0,
   }))
   const [problem, setProblem] = useState<string>()
+  // What Options had refused as it closed over it, until a page is turned.
+  const [refusal, setRefusal] = useState<string>()
   // Whether the key that shows the page as it was is down.
   const [isAsked, setAsked] = useState(false)
   // What was written when the pages were last laid on their screens. They are
@@ -151,6 +153,7 @@ export function PagesScreen(props: {
   useEffect(() => keepPlace(id, place.part || undefined), [id, place.part])
 
   function goTo(to: PlaceIn) {
+    setRefusal(undefined)
     writing.putAway()
     setLaidFor(writing.strokesNow())
     setPlace(to)
@@ -358,6 +361,7 @@ export function PagesScreen(props: {
       handlers.onPointerCancel()
     },
   }
+  const said = problem ?? refusal ?? coming.whyNot
   return (
     <div
       className="editor"
@@ -372,9 +376,9 @@ export function PagesScreen(props: {
         isWriting={writing.isByHand}
         onWrite={toggleWriting}
       />
-      {(problem ?? coming.whyNot) && (
+      {said && (
         <p className="problem" role="alert">
-          {problem ?? coming.whyNot}
+          {said}
         </p>
       )}
       <div className="pages-and-tools">
@@ -442,6 +446,7 @@ export function PagesScreen(props: {
           onAsItWas={showAsItWas}
           onTurn={turnPage}
           onRead={props.onImported}
+          onClosed={setRefusal}
         />
       ) : (
         <Options />

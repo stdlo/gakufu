@@ -380,6 +380,33 @@ test('what only notes can do is not there on a score that is pages, and its name
   assert.equal(await page.getByRole('link', { name: /Copy of/ }).count(), 0)
 })
 
+test('what is still being typed about a book is taken before one of its buttons acts, and an empty title is refused, said on the page once Options is closed', async () => {
+  const { page, errors } = await openApp()
+  await keepPages(page, printedPdf(2), 'Etudes')
+  const menu = await openMenu(page)
+  const title = menu.getByLabel('Title')
+  await title.fill('Studies')
+  const download = page.waitForEvent('download')
+  await menu.getByRole('button', { name: 'Export PDF' }).tap()
+  assert.equal((await download).suggestedFilename(), 'Studies.pdf')
+
+  await title.fill('')
+  await button(page, 'Close').tap()
+  await menu.getByText('A score needs a title.').waitFor()
+  assert.equal(await title.inputValue(), 'Studies')
+  await title.fill('')
+  await page.keyboard.press('Escape')
+  await page.getByRole('alert').getByText('A score needs a title.').waitFor()
+
+  await openMenu(page)
+  await title.fill('Exercises')
+  await menu.getByRole('button', { name: 'Duplicate' }).tap()
+  await page.waitForFunction(
+    () => document.title === 'Copy of Exercises · Gakufu',
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('the pages of a book, and what is written on them, are cleared with the last score of it, two days after it is deleted, and not before', async () => {
   const { page } = await openApp()
   await keepPages(page, printedPdf(2))

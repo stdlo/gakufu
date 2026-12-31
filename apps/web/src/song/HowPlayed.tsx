@@ -17,8 +17,9 @@ export function HowPlayed(props: {
   song: Song
   goer: Goer
   going: Going
-  onChange: (change: (song: Song) => Changed) => void
-  onDuration: (duration: number | undefined) => void
+  // Each says whether it was done.
+  onChange: (change: (song: Song) => Changed) => boolean
+  onDuration: (duration: number | undefined) => boolean
   onRefused: (why: string) => void
 }) {
   const { song, goer, going, onRefused } = props
@@ -43,23 +44,24 @@ export function HowPlayed(props: {
         placeholder="None"
         inputMode="numeric"
         value={String(tempo ?? '')}
-        isNeeded={false}
         onTyped={(typed) => {
           const { change, says } = TEMPO.read(typed || 'none', song)
-          if (change) props.onChange(change)
-          else onRefused(says)
+          if (change) return props.onChange(change)
+          onRefused(says)
+          return false
         }}
       />
       <TypedField
         label="Scrolls in"
         placeholder={guess}
         value={duration === undefined ? '' : durationText(duration)}
-        isNeeded={false}
         onTyped={(typed) => {
           const seconds = durationTyped(typed)
           if (typed && seconds === undefined) {
             onRefused('Type minutes and seconds, as 3:20.')
-          } else props.onDuration(seconds)
+            return false
+          }
+          return props.onDuration(seconds)
         }}
       />
     </div>

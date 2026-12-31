@@ -183,14 +183,16 @@ export function SongScreen(props: {
     return refusal === undefined
   }
 
-  function change(how: (song: Song) => Changed) {
+  // Changes the song, and gives back whether it could.
+  function change(how: (song: Song) => Changed): boolean {
     // What it leaves is said of the song as it is before the change.
     const { told } = how(song)
-    if (!edit((now) => changed(now, (song) => how(song).song))) return
+    if (!edit((now) => changed(now, (song) => how(song).song))) return false
     const fresh = told.filter(({ what }) => !saidOnce.includes(what))
-    if (fresh.length === 0) return
+    if (fresh.length === 0) return true
     setSaidOnce([...saidOnce, ...fresh.map(({ what }) => what)])
     setLeft({ about: 'left alone.', told: fresh })
+    return true
   }
 
   function undo() {
@@ -215,13 +217,14 @@ export function SongScreen(props: {
     else edit(withTextClosed)
   }
 
-  // How long the song takes is no change that Undo steps through.
-  function setDuration(duration: number | undefined) {
-    setNotice(
-      open.change((now) =>
-        playedOtherwise(now, (song) => withFields(song, { duration })),
-      ),
+  // How long the song takes is no change that Undo steps through. It gives back
+  // whether it could be set.
+  function setDuration(duration: number | undefined): boolean {
+    const refusal = open.change((now) =>
+      playedOtherwise(now, (song) => withFields(song, { duration })),
     )
+    setNotice(refusal)
+    return refusal === undefined
   }
 
   // Plays one chord, in place of the whole song.

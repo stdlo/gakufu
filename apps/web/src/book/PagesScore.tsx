@@ -5,14 +5,14 @@ import {
   type PagesPiece,
   type Part,
 } from '@gakufu/pages'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { StoredBook } from '../db.ts'
 import { Options, WaysByTouch } from '../Options.tsx'
 import { KeptMark } from '../Place.tsx'
 import { ToolsButton } from '../ToolsButton.tsx'
 import { TypedField } from '../TypedField.tsx'
 import { bookAddress } from './address.ts'
-import { loadBook } from './books.ts'
+import { loadBook, loadPiece } from './books.ts'
 import { NotBrought } from './bringing.ts'
 import { changePiece, duplicatePiece, piecesOf } from './changeBooks.ts'
 import { PagesFailed } from './drawing.ts'
@@ -46,12 +46,16 @@ export function PagesScore(props: {
   onTurn: (page: number) => Promise<void>
   // It was read into a score of notes.
   onRead: (id: string, report: ImportReport) => void
+  // The panel closed with this said in it, or nothing.
+  onClosed: (problem: string | undefined) => void
 }) {
   const { piece, book, parts, inSight, onPiece } = props
   const [problem, setProblem] = useState<string>()
   const [isTurning, setTurning] = useState(false)
   const here = useHere([piece.id], run)
-  const pdf = usePdfExport(run, async () => ({ book, piece }))
+  // A name on its way to the library, which what reads the score there waits for.
+  const naming = useRef(Promise.resolve())
+  const pdf = usePdfExport(run, async () => ({ book, piece: await stored() }))
 
   // Its pages in order, each by the first of its parts.
   const pages = [...new Set(parts.map(({ page }) => page))]
@@ -73,8 +77,10 @@ export function PagesScore(props: {
   const current = numbered[0]?.name ?? 1
 
   async function run(work: () => Promise<void>) {
+    const isNamed = naming.current
     setProblem(undefined)
     try {
+      await isNamed
       await work()
     } catch (error) {
       const isSaid = error instanceof PagesFailed || error instanceof NotBrought
@@ -87,8 +93,19 @@ export function PagesScore(props: {
     if (stored) onPiece(stored.piece)
   }
 
-  function name(field: 'title' | 'composer', typed: string) {
-    void run(() => change({ [field]: textThatFits(field, typed) }))
+  function name(field: 'title' | 'composer', typed: string): boolean {
+    if (field === 'title' && !typed) {
+      setProblem('A score needs a title.')
+      return false
+    }
+    naming.current = run(() => change({ [field]: textThatFits(field, typed) }))
+    return true
+  }
+
+  // The score with the name it was just given.
+  async function stored(): Promise<PagesPiece> {
+    await naming.current
+    return (await loadPiece(piece.id))?.piece ?? piece
   }
 
   // Why a page can't be turned, if it can't: a piece would be of another part
@@ -169,13 +186,11 @@ export function PagesScore(props: {
         <TypedField
           label="Title"
           value={piece.title}
-          isNeeded
           onTyped={(typed) => name('title', typed)}
         />
         <TypedField
           label="Composer"
           value={piece.composer}
-          isNeeded={false}
           onTyped={(typed) => name('composer', typed)}
         />
       </div>
@@ -210,7 +225,7 @@ export function PagesScore(props: {
         </label>
       )}
       <ReadIntoNotes
-        piece={piece}
+        piece={stored}
         book={book}
         parts={parts}
         onRead={props.onRead}
@@ -285,7 +300,10 @@ export function PagesScore(props: {
           </div>
         )
       }
-      onClose={() => setProblem(undefined)}
+      onClose={() => {
+        setProblem(undefined)
+        props.onClosed(problem)
+      }}
     />
   )
 }
