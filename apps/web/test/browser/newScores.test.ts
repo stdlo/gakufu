@@ -121,6 +121,8 @@ test('a duplicate keeps an imported sound by its name, and a guitar’s slides a
     mimeType: 'application/json',
     buffer: Buffer.from(scoreToFile(score)),
   })
+  // The library has an Options of its own until the score is open.
+  await titled(page, 'Study in A minor')
   await openFrom(page, 'Options')
   await page.getByRole('button', { name: 'Duplicate' }).click()
   await titled(page, 'Copy of Study in A minor')
