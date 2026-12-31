@@ -47,7 +47,8 @@ export function PagesRow(props: RowProps & { isInBook: boolean }) {
         },
         duplicating,
         { label: 'Export PDF', run: () => void run(pdf.start) },
-        ...here.items,
+        ...here.keeping,
+        ...here.removing,
         deleting,
       ]}
     >

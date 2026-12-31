@@ -31,7 +31,12 @@ function PagesAway() {
     return onSynced(read)
   }, [])
   if (!isSo) return null
-  return <p>Some pages aren’t here. Before you stop, keep them here.</p>
+  return (
+    <p>
+      Some pages aren’t on this device. Before you stop, choose “Keep on this
+      device” in their menu.
+    </p>
+  )
 }
 
 // Asks for the words where an earlier Gakufu kept no secret, while syncing

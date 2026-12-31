@@ -12,6 +12,7 @@ import { KeptMark } from '../Place.tsx'
 import { TypedField } from '../TypedField.tsx'
 import { bookAddress } from './address.ts'
 import { loadBook } from './books.ts'
+import { NotBrought } from './bringing.ts'
 import { changePiece, duplicatePiece, piecesOf } from './changeBooks.ts'
 import { PagesFailed } from './drawing.ts'
 import { pagesInWords, sizeInWords } from './inWords.ts'
@@ -75,7 +76,8 @@ export function PagesScore(props: {
     try {
       await work()
     } catch (error) {
-      setProblem(error instanceof PagesFailed ? error.message : NOT_DONE)
+      const isSaid = error instanceof PagesFailed || error instanceof NotBrought
+      setProblem(isSaid ? error.message : NOT_DONE)
     }
   }
 
@@ -153,7 +155,7 @@ export function PagesScore(props: {
           >
             Cut into pieces
           </button>
-          {here.items.map(({ label, run }) => (
+          {here.keeping.map(({ label, run }) => (
             <button key={label} className="tool" onClick={run}>
               {label}
             </button>

@@ -139,22 +139,32 @@ export function packWith(
   return undefined
 }
 
-// About how many bytes a book takes at a place, all of it.
-export function takesToSend(book: PackedBook): number {
-  const cleaned = book.pages.map((page) => page.cleaned?.bytes ?? 0)
-  const shown = book.pages.filter(isShownAsItCame)
-  if (shown.length === 0) return sumOf(cleaned)
-  const came =
-    book.from === 'photos'
-      ? (book.original * shown.length) / book.pages.length
-      : goesAsPdf(book)
-        ? book.original
-        : sumOf(shown.map(pictureBytes))
-  return Math.round(sumOf(cleaned) + came)
+// About how many bytes something of a book takes at a place.
+function bytesOf(book: PackedBook, { kind, number }: Need): number {
+  const page = book.pages.find((one) => one.number === number)
+  switch (kind) {
+    case 'cleaned':
+      return page?.cleaned?.bytes ?? 0
+    case 'photo':
+      return book.original / book.pages.length
+    case 'picture':
+      return page ? pictureBytes(page) : 0
+    case 'pdf':
+      return Math.min(PDF_PIECE, book.original - number * PDF_PIECE)
+  }
 }
 
-export function sentOf(book: PackedBook): number {
-  return sumOf((book.packs ?? []).map(({ bytes }) => bytes))
+const bytesOfAll = (book: PackedBook, needs: Need[]) =>
+  Math.round(sumOf(needs.map((need) => bytesOf(book, need))))
+
+// About how many bytes a book takes at a place, all of it.
+export function takesToSend(book: PackedBook): number {
+  return bytesOfAll(book, neededFor(book, book.pages))
+}
+
+// About how many of them are still to go.
+export function leftToSend(book: PackedBook): number {
+  return bytesOfAll(book, lacking(book))
 }
 
 // The next file of a book: what of `needs` goes in it, read one after another

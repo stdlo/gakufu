@@ -334,8 +334,10 @@ export function PagesScreen(props: {
         asItWas={more.isOther ? !asItWas : asItWas}
         tries={coming.tries}
         onFailed={(why) => {
-          if (why instanceof PagesNotHere) coming.onNotHere(why.message)
-          else setProblem(why instanceof PagesFailed ? why.message : NOT_DRAWN)
+          if (why instanceof PagesNotHere) {
+            coming.onNotHere(page.number, why.message)
+          } else
+            setProblem(why instanceof PagesFailed ? why.message : NOT_DRAWN)
         }}
       />
     )

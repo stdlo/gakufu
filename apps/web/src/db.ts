@@ -439,22 +439,42 @@ export async function listEntries(): Promise<{
   })
 }
 
-// One score as the library shows it, with what syncing has noted of it,
-// read at one moment.
-export async function loadEntry(
-  id: string,
-): Promise<{ listed: Listed | undefined; noted: Noted | undefined }> {
+// One score as the library shows it, and the record of its scan where it has
+// one, each with what syncing has noted of it, read at one moment.
+export async function loadEntry(id: string): Promise<{
+  listed: Listed | undefined
+  noted: Noted | undefined
+  scan?: { beside: Beside; noted: Noted | undefined }
+}> {
   const database = await library()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(['listed', 'noted'], 'readonly')
+    const transaction = database.transaction(
+      ['listed', 'noted', BESIDES],
+      'readonly',
+    )
     const listed: IDBRequest<Listed | undefined> = transaction
       .objectStore('listed')
       .get(id)
     const noted: IDBRequest<Noted | undefined> = transaction
       .objectStore('noted')
       .get(id)
-    transaction.oncomplete = () =>
-      resolve({ listed: listed.result, noted: noted.result })
+    const beside: IDBRequest<Beside | undefined> = transaction
+      .objectStore(BESIDES)
+      .get(scanId(id))
+    const scanNoted: IDBRequest<Noted | undefined> = transaction
+      .objectStore('noted')
+      .get(scanId(id))
+    transaction.oncomplete = () => {
+      const scan = beside.result && {
+        beside: beside.result,
+        noted: scanNoted.result,
+      }
+      resolve({
+        listed: listed.result,
+        noted: noted.result,
+        ...(scan && { scan }),
+      })
+    }
     transaction.onabort = () => reject(transaction.error)
   })
 }
@@ -745,9 +765,23 @@ export async function writeEntry(
 }
 
 // Drops what syncing has noted of every score: none is in step with any
-// place any longer.
+// place any longer. Whether the next has the files that a book or a scan names
+// is then to be asked.
 export async function forgetNoted(): Promise<void> {
-  await run('noted', 'readwrite', (store) => store.clear())
+  const database = await library()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(['noted', BESIDES], 'readwrite')
+    transaction.objectStore('noted').clear()
+    const store = transaction.objectStore(BESIDES)
+    const besides: IDBRequest<Beside[]> = store.getAll()
+    besides.onsuccess = () => {
+      for (const beside of besides.result) {
+        if (beside.files.length > 0) store.put({ ...beside, held: 'unsure' })
+      }
+    }
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(transaction.error)
+  })
 }
 
 // What a stored score was and what it was changed to.

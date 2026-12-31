@@ -9,6 +9,7 @@ import { filesOf } from '@gakufu/place'
 import { BESIDES, bookId, type Beside } from '../besides.ts'
 import { BOOKS, type StoredBook } from '../db.ts'
 import { loadKept } from '../place/identity.ts'
+import { whyNot } from '../place/standingWords.ts'
 import { tellSynced } from '../place.ts'
 import { isInStep, type Noted } from '../stored.ts'
 import { keysHere } from './bookBytes.ts'
@@ -16,6 +17,9 @@ import { BOOK_BYTES } from './bookKeys.ts'
 import { changeWanted } from './bringing.ts'
 import { neededFor, packWith, type Need } from './packs.ts'
 import { inTransaction, read } from './reading.ts'
+
+// Why pages stay on this device, in words.
+export class StaysHere extends Error {}
 
 const NOT_SYNCED = 'It isn’t synced yet, so it stays here. Try again soon.'
 
@@ -38,7 +42,7 @@ const has = (needs: { kind: string; number: number }[], need: Need) =>
 // Those of some records that the server has, whose files are each asked for once.
 async function thereAlso(book: StoredBook, needs: Need[]): Promise<Need[]> {
   const kept = await loadKept()
-  if (!kept) throw new Error(NOT_SYNCED)
+  if (!kept) throw new StaysHere(NOT_SYNCED)
   const files = filesOf(kept.address, kept)
   const whole = new Map<string, boolean>()
   const there: Need[] = []
@@ -69,12 +73,17 @@ export async function removeHere(
   const over = neededFor(book, pages).filter(
     (need) => has(here, need) && !has(left, need),
   )
-  const there = await thereAlso(book, over)
-  if (there.length < over.length) throw new Error(NOT_THERE)
+  const there = await thereAlso(book, over).catch((error: unknown) => {
+    if (error instanceof StaysHere) throw error
+    throw new StaysHere(`${whyNot(error)} The pages stay here.`)
+  })
+  if (there.length < over.length) throw new StaysHere(NOT_THERE)
   const stores = [BOOKS, BOOK_BYTES, BESIDES, 'noted']
   await inTransaction(stores, 'readwrite', async (transaction) => {
     const now = await read<StoredBook>(transaction, BOOKS, id)
-    if (!now || !(await isSynced(transaction, id))) throw new Error(NOT_SYNCED)
+    if (!now || !(await isSynced(transaction, id))) {
+      throw new StaysHere(NOT_SYNCED)
+    }
     for (const need of there) {
       if (!packWith(now, need)) continue
       transaction.objectStore(BOOK_BYTES).delete([id, need.kind, need.number])

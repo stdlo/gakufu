@@ -98,7 +98,8 @@ export function BookRow(props: {
               ]
             : []),
           duplicating,
-          ...here.items,
+          ...here.keeping,
+          ...here.removing,
           list.book?.isGuessed
             ? deletingList(id, {
                 onDeleted: props.onListDeleted,

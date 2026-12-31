@@ -5,15 +5,10 @@
 //
 // Each file that came is noted at once, so that a device that was closed goes on
 // with the next. One tab at a time does it. Why something can't be sent is noted
-// where it stands, and it is tried again after the next sync.
+// where it stands, and it is tried again after a later sync, by the rule for what
+// the place refused.
 
-import {
-  filesOf,
-  PlaceError,
-  roomAt,
-  type Files,
-  type Reason,
-} from '@gakufu/place'
+import { filesOf, PlaceError, type Files, type Reason } from '@gakufu/place'
 import {
   BESIDES,
   besideOfScan,
@@ -26,9 +21,8 @@ import { loadBook } from '../book/books.ts'
 import type { PagesWorker } from '../book/drawing.ts'
 import {
   lacking,
+  leftToSend,
   nextPack,
-  sentOf,
-  takesToSend,
   type Need,
   type Pack,
 } from '../book/packs.ts'
@@ -47,6 +41,8 @@ import { tellSynced } from '../place.ts'
 import { isToBeTold, type Noted } from '../stored.ts'
 import { loadKept, type Kept } from './identity.ts'
 import { isPaidNetwork } from './network.ts'
+import { refusals } from './refusals.ts'
+import { roomLeft } from './roomLeft.ts'
 
 // Why something is not sent now, which is noted of it.
 class NotNow extends Error {
@@ -60,13 +56,6 @@ class NotNow extends Error {
 
 // The place was left, or another taken, while files were being sent.
 class LeftPlace extends Error {}
-
-// What is not asked for again within the hour: whether another device sent what
-// is lacking, or whether the day's or the server's measure is still full, which
-// takes a whole file to find out.
-const SELDOM: Held[] = ['lacking', 'manyFiles', 'serverFull']
-const AN_HOUR = 60 * 60 * 1000
-const triedAt = new Map<string, number>()
 
 const HELD_FOR: Partial<Record<Reason, Held>> = {
   roomFull: 'roomFull',
@@ -144,9 +133,9 @@ class Carrier {
   // Fails for something that takes more bytes than are left. Nothing of it is
   // sent then: a part of a book is of no use elsewhere.
   async #needRoom(bytes: number): Promise<void> {
-    const room = await roomAt(this.#kept.address, this.#kept)
-    if (!room?.hasFiles) throw new NotNow('noFiles')
-    if (bytes > room.limit - room.used) throw new NotNow('roomFull')
+    const left = await roomLeft()
+    if (left === undefined) throw new NotNow('noFiles')
+    if (bytes > left) throw new NotNow('roomFull')
   }
 
   async #bytesOf(book: StoredBook, need: Need): Promise<Blob> {
@@ -186,7 +175,7 @@ class Carrier {
     if (!first) return
     const isUnsure = beside.held === 'unsure' || beside.held === 'lacking'
     if (isUnsure) await this.#askWhich(beside, first)
-    else await this.#needRoom(takesToSend(first) - sentOf(first))
+    else await this.#needRoom(leftToSend(first))
     for (;;) {
       await this.#goOn()
       const book = await loadBook(beside.of)
@@ -219,6 +208,8 @@ class Carrier {
   // told of that.
   async drop({ id, drops = [] }: Noted): Promise<void> {
     for (const file of drops) await this.#files.remove(file)
+    // There is room now for what there was none for.
+    refusals.clear()
     await inTransaction(['noted'], 'readwrite', async (transaction) => {
       const noted = await read<Noted>(transaction, 'noted', id)
       if (!noted) return
@@ -247,6 +238,15 @@ function asOneFile({ pages, layout }: Source): {
   return { file: new Blob([...pages, last]), scan }
 }
 
+// What the rule for refusals knows the files of something by, and it as its
+// owner has it.
+const filesFor = (id: string) => `${id} files`
+const asOwned = ({ updated }: Beside) => String(updated)
+
+// Whether the place answered an error, and was not only out of reach.
+const isAnswered = (error: unknown) =>
+  !(error instanceof PlaceError && error.status === undefined)
+
 // Sends one of them, and notes why it could not be. It resolves with whether
 // others may still be sent.
 async function sendOne(carrier: Carrier, beside: Beside): Promise<boolean> {
@@ -257,38 +257,80 @@ async function sendOne(carrier: Carrier, beside: Beside): Promise<boolean> {
   } catch (error) {
     if (error instanceof LeftPlace) return false
     const held = heldFor(error)
-    // The network broke, or the place is down: the next sync tries again.
-    if (!held && error instanceof PlaceError) return false
-    if (!held) throw error
-    if (held !== beside.held) await hold(beside.id, held)
-    if (SELDOM.includes(held)) triedAt.set(beside.id, Date.now())
+    // Nothing was asked for what waits for another network.
+    if (held !== 'paidNetwork' && error instanceof Error && isAnswered(error)) {
+      refusals.note(filesFor(beside.id), asOwned(beside), error)
+    }
+    if (held && held !== beside.held) await hold(beside.id, held)
+    if (!held && !(error instanceof PlaceError)) throw error
     // One that is too large leaves room for a smaller one.
     return held === 'roomFull' || held === 'lacking'
   }
 }
 
-async function carryAll(kept: Kept): Promise<boolean> {
+const LACKING = 'files lacking'
+let isLackingAsked = false
+
+// Marks what names a file that the place no longer has whole, as after its
+// bytes were lost, so that a device that has what was in it sends it again. It
+// is asked once each time the app is opened.
+async function askLacking(kept: Kept, besides: Beside[]): Promise<void> {
+  if (isLackingAsked || refusals.isWaiting(LACKING, '')) return
+  let lost: string[]
+  try {
+    lost = await filesOf(kept.address, kept).lacking()
+  } catch (error) {
+    if (!(error instanceof PlaceError && isAnswered(error))) throw error
+    refusals.note(LACKING, '', error)
+    return
+  }
+  isLackingAsked = true
+  for (const { id, held, files } of besides) {
+    if (!held && files.some((file) => lost.includes(file))) {
+      await hold(id, 'unsure')
+    }
+  }
+}
+
+async function toCarry(): Promise<{ besides: Beside[]; needed: Beside[] }> {
   const { entries, besides } = await listEntries()
-  const needed = new Set<string | undefined>(
+  const scores = new Set<string | undefined>(
     entries.flatMap(({ listed: { id, book, deleted } }) =>
       deleted === undefined ? [id, book] : [],
     ),
   )
-  const held = besides
-    .map(({ beside }) => beside)
-    .filter(({ held, of }) => held && needed.has(of))
-    .filter(({ id }) => (triedAt.get(id) ?? 0) < Date.now() - AN_HOUR)
+  const all = besides.map(({ beside }) => beside)
+  return { besides: all, needed: all.filter(({ of }) => scores.has(of)) }
+}
+
+async function carryAll(kept: Kept): Promise<boolean> {
+  await askLacking(kept, (await toCarry()).needed)
+  const { needed } = await toCarry()
+  const held = needed
+    .filter((one) => one.held)
+    .filter((one) => !refusals.isWaiting(filesFor(one.id), asOwned(one)))
     .toSorted((one, other) => other.updated - one.updated)
   const notes = await run<Noted[]>('noted', 'readonly', (store) =>
     store.getAll(),
   )
   const told = notes.filter(
-    (noted) => noted.drops && !isToBeTold({ stored: undefined, noted }),
+    (noted) =>
+      noted.drops &&
+      !isToBeTold({ stored: undefined, noted }) &&
+      !refusals.isWaiting(filesFor(noted.id), ''),
   )
   if (held.length + told.length === 0) return false
   const carrier = new Carrier(kept)
   try {
-    for (const noted of told) await carrier.drop(noted)
+    for (const noted of told) {
+      try {
+        await carrier.drop(noted)
+      } catch (error) {
+        if (!(error instanceof PlaceError)) throw error
+        if (isAnswered(error)) refusals.note(filesFor(noted.id), '', error)
+        break
+      }
+    }
     for (const beside of held) {
       if (!(await sendOne(carrier, beside))) break
       tellSynced()
@@ -297,9 +339,9 @@ async function carryAll(kept: Kept): Promise<boolean> {
     carrier.end()
     tellSynced()
   }
-  const now = await listEntries()
+  const now = await toCarry()
   return now.besides.some(
-    ({ beside }) => !beside.held && held.some(({ id }) => id === beside.id),
+    (beside) => !beside.held && held.some(({ id }) => id === beside.id),
   )
 }
 

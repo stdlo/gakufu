@@ -7,7 +7,7 @@ import { listEntries, onLibraryChange } from './db.ts'
 import { loadPeoplePanel, loadPlacePanel } from './lazy.ts'
 import { onSynced, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
-import { isKeptAtPlace, markOf } from './stored.ts'
+import { isBesideKept, isKeptAtPlace, markOf } from './stored.ts'
 
 // The line of Options that turns syncing on, or says how it stands. It is
 // not one of the settings, which are each a choice.
@@ -75,7 +75,8 @@ export function Place(props: { standsUnder?: string }) {
   )
 }
 
-// What a place has of the library: the scores it has as they are here, each
+// What a place has of the library: the scores it has as they are here with the
+// scans they were read from, each
 // by its id with the mark of its record then, and whether it has ever had
 // one. A record written since has another mark, so what was read before it
 // says nothing of it.
@@ -83,9 +84,16 @@ type AtPlace = { kept: ReadonlyMap<string, string>; isUsed: boolean }
 const NOTHING: AtPlace = { kept: new Map(), isUsed: false }
 
 async function readAtPlace(): Promise<AtPlace> {
-  const { entries } = await listEntries()
-  const kept = entries.filter(({ listed, noted }) =>
-    isKeptAtPlace({ stored: listed, noted }),
+  const { entries, besides } = await listEntries()
+  // A score whose scan is still to be sent is not all there.
+  const unsent = new Set(
+    besides
+      .filter((one) => one.beside.kind === 'scan' && !isBesideKept(one))
+      .map(({ beside }) => beside.of),
+  )
+  const kept = entries.filter(
+    ({ listed, noted }) =>
+      isKeptAtPlace({ stored: listed, noted }) && !unsent.has(listed.id),
   )
   return {
     kept: new Map(kept.map(({ listed }) => [listed.id, markOf(listed)])),

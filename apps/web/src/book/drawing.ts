@@ -99,8 +99,8 @@ export class PagesWorker {
       ({ data }: MessageEvent<Answer | Bring>) => {
         if (data.kind === 'bring') {
           const { wanted } = data
-          void bring(wanted.book, wanted).then((whyNot) => {
-            const brought = { wanted, ...(whyNot && { whyNot }) }
+          void bring(wanted.book, wanted).then((why) => {
+            const brought = { wanted, ...(why && { whyNot: why.message }) }
             worker.postMessage({ brought } satisfies ToPages)
           })
           return

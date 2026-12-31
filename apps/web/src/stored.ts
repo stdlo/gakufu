@@ -177,6 +177,15 @@ export function isKeptAtPlace(entry: {
   return isInStep(entry) && entry.noted?.waiting === undefined
 }
 
+// The same of what is beside a score, with the files it names.
+export function isBesideKept(one: {
+  beside: Beside
+  noted: Noted | undefined
+}): boolean {
+  const { beside, noted } = one
+  return !beside.held && isKeptAtPlace({ stored: beside, noted })
+}
+
 // Whether a place may still have a deleted score as it was before: it has
 // not been told, or a write to it was sent and nothing came back.
 export function isToBeTold(entry: {

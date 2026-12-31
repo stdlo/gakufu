@@ -93,7 +93,7 @@ export function ListRow(props: {
   const { list, scores } = shown
   const { id, name } = list
   const here = useHere(
-    scores.flatMap((one) => (one.pages === undefined ? [] : [one.id])),
+    scores.map((one) => one.id),
     async (work) => {
       try {
         await work()
@@ -118,7 +118,8 @@ export function ListRow(props: {
               location.hash = listAddress(id)
             },
           },
-          ...here.items,
+          ...here.keeping,
+          ...here.removing,
           deletingList(id, props),
         ]}
         onOpen={() => undefined}

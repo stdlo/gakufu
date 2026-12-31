@@ -53,8 +53,9 @@ export async function openSource(
 
 async function bringSource(id: string, hasIssues: boolean): Promise<void> {
   const { bringScan } = await import('./book/bringing.ts')
-  if (!(await bringScan(id, false)) || opened !== id) return
-  show(await loadSource(id), hasIssues)
+  await bringScan(id, false)
+  const source = await loadSource(id)
+  if (source && opened === id) show(source, hasIssues)
 }
 
 function show(source: Source | undefined, hasIssues: boolean): void {
