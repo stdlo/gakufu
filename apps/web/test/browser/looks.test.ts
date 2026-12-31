@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { BrowserContextOptions, Locator, Page } from 'playwright'
 import type { Changelog } from '../../src/changelog.ts'
-import type { Ran } from '../../src/lastBuild.ts'
+import type { Build, Ran } from '../../src/lastBuild.ts'
 import { address, newContext } from './app.ts'
 import { builtApp } from './builtApp.ts'
 import {
@@ -1587,7 +1587,73 @@ async function openAfter(ran: Ran): Promise<Page> {
   return page
 }
 
-test('what is new since the build before is marked until the list is opened, which starts with it', async () => {
+// A list of three days, with a build that was live on each, and a release.
+const THREE_DAYS: Changelog = {
+  releases: [
+    {
+      name: 'Unreleased',
+      kinds: [
+        { name: 'Playing', changes: [{ text: 'The third.', broughtBy: 2 }] },
+        { name: 'On a phone', changes: [{ text: 'Second.', broughtBy: 1 }] },
+      ],
+    },
+    {
+      name: '1.0.0',
+      kinds: [
+        { name: 'Playing', changes: [{ text: 'The first.', broughtBy: 0 }] },
+      ],
+    },
+  ],
+  bringers: [
+    { name: 'first00', at: Date.UTC(2020, 5, 10, 12) / 1000, after: [] },
+    { name: 'second0', at: Date.UTC(2020, 5, 20, 12) / 1000, after: [0] },
+    { name: 'third00', at: Date.UTC(2020, 5, 30, 12) / 1000, after: [1] },
+  ],
+  builds: [
+    {
+      name: 'third00',
+      at: Date.UTC(2020, 5, 30, 12) / 1000,
+      lastChange: 'third00',
+    },
+    {
+      name: 'second0',
+      at: Date.UTC(2020, 5, 20, 12) / 1000,
+      lastChange: 'second0',
+    },
+    {
+      name: 'first00',
+      at: Date.UTC(2020, 5, 10, 12) / 1000,
+      lastChange: 'first00',
+    },
+  ],
+}
+
+// Opens what changed with that list, in a browser where a build ran before.
+async function openThreeDays(before?: Build) {
+  const page = before
+    ? await openAfter({ newest: before, isOpened: false })
+    : (await openApp()).page
+  await page.route('**/later/changelog/*', (route) =>
+    route.fulfill({ json: THREE_DAYS }),
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('button', { name: /^Pressing dev/ }).click()
+  const changes = page.getByRole('dialog', { name: 'What changed' })
+  await changes.getByRole('listitem').first().waitFor()
+  return {
+    page,
+    changes,
+    since: changes.getByLabel('New since'),
+    lines: () => changes.getByRole('listitem').allTextContents(),
+  }
+}
+
+// What a list says that it is counted from.
+async function countedFrom(since: Locator): Promise<string> {
+  return since.locator('option:checked').innerText()
+}
+
+test('what is new since the build before is marked until the list is opened, which has it and nothing else', async () => {
   const [oldest] = (await builtList()).bringers
   assert.ok(oldest)
   const page = await openAfter({
@@ -1599,47 +1665,60 @@ test('what is new since the build before is marked until the list is opened, whi
   // A visit that doesn't open the list leaves the mark.
   await page.reload()
   await marked.click()
-  const changes = page.getByRole('dialog', { name: 'What changed' })
-  const headings = changes.getByRole('heading', { level: 3 })
-  await headings.filter({ hasText: /^New since / }).waitFor()
-  assert.match((await headings.allTextContents())[0] ?? '', /^New since /)
   await page.locator('.news').first().waitFor({ state: 'detached' })
 
-  // The next visit has no mark, and the list still says what was new.
-  await page.reload()
-  await page.getByRole('button', { name: /^Pressing dev/ }).click()
-  await headings.filter({ hasText: /^New since / }).waitFor()
-  assert.equal(await page.locator('.news').count(), 0)
+  // The next visit has no mark, and the list still has what was new.
+  const second = THREE_DAYS.builds[1]
+  assert.ok(second)
+  const { lines, since, page: other } = await openThreeDays(second)
+  assert.deepEqual(await lines(), ['The third.'])
+  await other.reload()
+  await other.getByRole('button', { name: /^Pressing dev/ }).click()
+  await since.waitFor()
+  assert.deepEqual(await lines(), ['The third.'])
+  assert.match(await countedFrom(since), /^Jun 20, 2020, .* · second0$/)
+  assert.equal(await other.locator('.news').count(), 0)
 })
 
-test('the days of a release stand a step under its name, below those of what no release has yet', async () => {
-  const { page, errors } = await openApp()
-  const list: Changelog = {
-    releases: ['Unreleased', '1.0.0'].map((name, broughtBy) => ({
-      name,
-      kinds: [{ name: 'Playing', changes: [{ text: 'One.', broughtBy }] }],
-    })),
-    bringers: [
-      { name: 'after00', at: Date.UTC(2020, 5, 20, 12) / 1000, after: [1] },
-      { name: 'before0', at: Date.UTC(2020, 5, 10, 12) / 1000, after: [] },
+test('what is new can be counted from another day or build, or be everything, until the list is closed', async () => {
+  const { page, changes, since, lines } = await openThreeDays()
+  // With no build before, it is what came on the last day.
+  assert.equal(await countedFrom(since), 'Jun 30, 2020')
+  assert.deepEqual(await lines(), ['The third.'])
+  const names = await since.getByRole('option').allInnerTexts()
+  // But for the times of day, which go by where the test runs.
+  assert.deepEqual(
+    names.map((name) => name.replace(/, [^,]* ·/, ',')),
+    [
+      'Jun 30, 2020',
+      'Jun 20, 2020',
+      'Jun 20, 2020, second0',
+      'Jun 10, 2020',
+      'Jun 10, 2020, first00',
+      'Everything',
     ],
-  }
-  await page.route('**/later/changelog/*', (route) =>
-    route.fulfill({ json: list }),
   )
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.getByRole('button', { name: 'Pressing dev' }).click()
-  const changes = page.getByRole('dialog', { name: 'What changed' })
-  await changes.getByRole('listitem').first().waitFor()
+
+  await since.selectOption(names[4] ?? '')
+  assert.deepEqual(await lines(), ['Second.', 'The third.'])
+
+  // Everything is by day, those of a release a step under its name, below the
+  // days of what no release has yet.
+  await since.selectOption('Everything')
+  assert.deepEqual(await lines(), ['The third.', 'Second.', 'The first.'])
   const headings = (level: number) =>
     changes.getByRole('heading', { level }).allTextContents()
-  assert.deepEqual(await headings(3), ['Jun 20, 2020', '1.0.0'])
-  assert.deepEqual(await headings(4), ['Playing', 'Jun 10, 2020'])
+  assert.deepEqual(await headings(3), ['Jun 30, 2020', 'Jun 20, 2020', '1.0.0'])
+  assert.deepEqual(await headings(4), ['Playing', 'On a phone', 'Jun 10, 2020'])
   assert.deepEqual(await headings(5), ['Playing'])
-  assert.deepEqual(errors, [])
+
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /^Pressing dev/ }).click()
+  await since.waitFor()
+  assert.equal(await countedFrom(since), 'Jun 30, 2020')
 })
 
-test('nothing is new on a first visit, in a build older than the last, or where the browser keeps nothing', async () => {
+test('nothing is marked new on a first visit, in a build older than the last, or where the browser keeps nothing, and the list has the last day', async () => {
   const later = { at: 4_000_000_000, lastChange: 'later00' }
   const first = await (await newContext()).newPage()
   const keepsNothing = await (await newContext()).newPage()
@@ -1655,9 +1734,12 @@ test('nothing is new on a first visit, in a build older than the last, or where 
   for (const page of [first, keepsNothing, older]) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByRole('button', { name: /^Pressing dev/ }).click()
-    const changes = page.getByRole('dialog', { name: 'What changed' })
-    await changes.getByRole('listitem').first().waitFor()
-    assert.equal(await changes.getByText(/^New since /).count(), 0)
+    const since = page.getByLabel('New since')
+    await since.waitFor()
+    assert.equal(
+      await countedFrom(since),
+      await since.getByRole('option').first().innerText(),
+    )
     assert.equal(await page.locator('.news').count(), 0)
   }
 })

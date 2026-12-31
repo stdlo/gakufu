@@ -9,17 +9,17 @@ export type Build = { at: number; lastChange: string }
 // counted from, if any ran, and whether the list was opened since it ran.
 export type Ran = { newest: Build; since?: Build; isOpened: boolean }
 
-// What ran here once a build does. The changes of a build on which nobody
-// opened the list are not seen yet, so the next one's are counted from the
-// same build as they were. A build older than the newest is no news, and
-// leaves what is kept for when the newer one is back.
+// What ran here once a build does. A build that brought no change is told from
+// the one before it by nothing on the list, so what was new stays new. A build
+// older than the newest is no news, and leaves what is kept for when the newer
+// one is back.
 export function afterRunning(build: Build, before: Ran | undefined): Ran {
   if (!before) return { newest: build, isOpened: false }
   if (build.at <= before.newest.at) return before
-  const since = before.isOpened
-    ? before.newest
-    : (before.since ?? before.newest)
-  return { newest: build, since, isOpened: false }
+  if (build.lastChange === before.newest.lastChange) {
+    return { ...before, newest: build }
+  }
+  return { newest: build, since: before.newest, isOpened: false }
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

@@ -30,18 +30,23 @@ test('the same build run again keeps what was new, opened or not', () => {
   }
 })
 
-test('what nobody opened the list on is still new in the next build', () => {
-  assert.deepEqual(
-    afterRunning(THIRD, { newest: SECOND, since: FIRST, isOpened: false }),
-    { newest: THIRD, since: FIRST, isOpened: false },
-  )
+test('the next build is counted from the one before it, opened or not', () => {
+  for (const isOpened of [false, true]) {
+    assert.deepEqual(
+      afterRunning(THIRD, { newest: SECOND, since: FIRST, isOpened }),
+      { newest: THIRD, since: SECOND, isOpened: false },
+    )
+  }
 })
 
-test('what the list was opened on is no longer new in the next build', () => {
-  assert.deepEqual(
-    afterRunning(THIRD, { newest: SECOND, since: FIRST, isOpened: true }),
-    { newest: THIRD, since: SECOND, isOpened: false },
-  )
+test('a build that brought no change leaves what was new, opened or not', () => {
+  const same = { at: 250, lastChange: SECOND.lastChange }
+  for (const isOpened of [false, true]) {
+    assert.deepEqual(
+      afterRunning(same, { newest: SECOND, since: FIRST, isOpened }),
+      { newest: same, since: FIRST, isOpened },
+    )
+  }
 })
 
 test('an older build changes nothing that is kept', () => {

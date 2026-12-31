@@ -10,12 +10,17 @@ const FILE = fileURLToPath(new URL('../../CHANGELOG.md', import.meta.url))
 const MODULE = 'virtual:changelog'
 const RESOLVED = `\0${MODULE}`
 
+// The commits whose builds were live, which GitHub's workflow asks for and
+// gives. A build made elsewhere doesn't know them, and its list is counted from
+// days alone.
+const LIVE = process.env.LIVE_BUILDS?.split('\n')
+
 // Makes the list of what changed from `CHANGELOG.md` and its history, puts it
 // beside the app, to be fetched when it is first opened, and gives the app
 // its address. The app is told the date of its own commit, and the last
 // commit that brought a change.
 export function changelogList(): Plugin {
-  const history = changelogHistory(FILE)
+  const history = changelogHistory(FILE, LIVE)
   const bringers = history?.bringers ?? []
 
   function list(): Changelog {
@@ -32,6 +37,7 @@ export function changelogList(): Plugin {
         })),
       })),
       bringers,
+      builds: history?.builds ?? [],
     }
   }
 

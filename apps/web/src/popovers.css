@@ -245,12 +245,16 @@
   white-space: nowrap;
 }
 
-/* A newer build is ready, with its reload. */
-#changelog .newer {
+/* What the changes are counted from, and a newer build that is ready with its
+   reload, each in one row. */
+#changelog :is(.newer, .since) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-8);
+}
+
+#changelog .newer {
   color: var(--accent);
   font-size: 1rem;
 }

@@ -17,6 +17,9 @@ jobs:
   # Nothing is published that doesn't pass the checks first.
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
       # With all of its history, which the build dates each change by.
       - uses: actions/checkout@v6
@@ -36,6 +39,17 @@ jobs:
         with:
           path: node_modules/.cache/gakufu-reader
           key: reader-${{ hashFiles('packages/reader/src/files.ts') }}
+      # The commits of the last hundred builds that were live, which “What
+      # changed” can count from. Without them it counts from days, which is no
+      # reason to publish nothing.
+      - name: List the builds that were live
+        continue-on-error: true
+        run: |
+          live=$(gh run list --workflow pages.yml --branch main \
+            --status success --limit 100 --json headSha --jq '.[].headSha')
+          printf 'LIVE_BUILDS<<END\n%s\nEND\n' "$live" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: pnpm --filter @gakufu/web build
       - uses: actions/upload-pages-artifact@v5
         with:

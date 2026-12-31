@@ -40,9 +40,8 @@ function start(build: Build): Ran | undefined {
 // What ran here, unless this build is older than another that did.
 const ran = running && start(running)
 
-// The build that what is new is counted from, if any of it is.
-export const newSince: Build | undefined =
-  ran?.since?.lastChange === running?.lastChange ? undefined : ran?.since
+// The build that what is new is counted from, if one ran before this.
+export const newSince: Build | undefined = ran?.since
 
 let isUnseen = newSince !== undefined && ran?.isOpened === false
 const listeners = new Set<() => void>()

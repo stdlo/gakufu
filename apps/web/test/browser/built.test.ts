@@ -1160,7 +1160,7 @@ test('what changed is the changelog, fetched when it is first opened, and opens 
   assert.deepEqual(askedLater(), [])
   await page.getByRole('button', { name: 'build dev' }).click()
   const changes = page.getByRole('dialog', { name: 'What changed' })
-  await changes.getByRole('listitem').first().waitFor()
+  await changes.getByLabel('New since').selectOption('Everything')
   assert.deepEqual(askedLater(), ['later/changelog/changelog.json'])
 
   // Every line of the file, by day, with the marks round a key taken off.

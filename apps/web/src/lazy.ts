@@ -216,6 +216,14 @@ export async function loadHelpEntries(): Promise<
   return HelpEntries
 }
 
+// What shows the lists of what changed. Most visits don't look at them.
+export function loadWhatChanged(): Promise<typeof import('./WhatChanged.tsx')> {
+  return fetched(
+    () => import('./WhatChanged.tsx'),
+    'The list didn’t load. Check the network.',
+  )
+}
+
 // The place's panel, with what keeps scores at one. Most visits have no
 // place.
 export async function loadPlacePanel(): Promise<ComponentType> {

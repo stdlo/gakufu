@@ -138,6 +138,25 @@ test('a commit that brings no line leaves the last change as it was', () => {
   assert.equal(history?.bringers[history.last]?.name, second)
 })
 
+test('the builds that were live are listed with their last change, the newest first, but for one that brought none', () => {
+  const folder = newRepository()
+  const first = commit(folder, 1_000_000_000, ['One.'])
+  commit(folder, 1_000_100_000, ['Two.', 'One.'])
+  const third = commit(folder, 1_000_200_000, ['Three.', 'Two.', 'One.'])
+  const fourth = commit(folder, 1_000_300_000, ['Three.', 'Two.', 'One.'])
+  const fifth = commit(folder, 1_000_400_000, ['Three.', 'Two.', 'One.'])
+  const live = [first, fourth, fifth].map((name) =>
+    git(folder, 'rev-parse', name),
+  )
+  // One whose commit is no longer in the history.
+  const gone = 'f'.repeat(40)
+  assert.deepEqual(changelogHistory(file(folder), [...live, gone])?.builds, [
+    { name: fourth, at: 1_000_300_000, lastChange: third },
+    { name: first, at: 1_000_000_000, lastChange: first },
+  ])
+  assert.deepEqual(changelogHistory(file(folder))?.builds, [])
+})
+
 // A repository whose every second commit brings a line, made in one go.
 function longHistory(commits: number): string {
   const folder = newRepository()

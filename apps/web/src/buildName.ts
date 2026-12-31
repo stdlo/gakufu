@@ -1,23 +1,28 @@
 // What the build is called where a person reads it: its commit's name says
 // nothing by itself, so its date is said beside it.
 
-const DAY = { month: 'short', day: 'numeric' } as const
+const TIME = { hour: 'numeric', minute: '2-digit' } as const
+
+function saidOf(at: number, time?: typeof TIME): string {
+  const date = new Date(at * 1000)
+  const isThisYear = date.getFullYear() === new Date().getFullYear()
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(!isThisYear && { year: 'numeric' }),
+    ...time,
+  })
+}
 
 // The day of a time in seconds, where the person is and in their language,
 // with its year when that is not this one.
 export function dayOf(at: number): string {
-  const date = new Date(at * 1000)
-  const isThisYear = date.getFullYear() === new Date().getFullYear()
-  return date.toLocaleDateString(undefined, {
-    ...DAY,
-    ...(!isThisYear && { year: 'numeric' }),
-  })
+  return saidOf(at)
 }
 
 // The same with the time, which tells two builds of one day apart.
 export function dayAndTimeOf(at: number): string {
-  const time = { hour: 'numeric', minute: '2-digit' } as const
-  return new Date(at * 1000).toLocaleString(undefined, { ...DAY, ...time })
+  return saidOf(at, TIME)
 }
 
 // The same in numbers alone, always with the year, for where there is no room
