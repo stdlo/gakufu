@@ -385,6 +385,14 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### The library and the app
 
 - What is deleted stays in the trash for 14 days, not two, takes in Record too.
+- “Stop syncing” asks once, and says what you need to come back.
+- While you write, a score is synced once a minute and when you leave it, and where a server did all it can in a day the app says when it goes on.
+- A song or a score that a newer Gakufu wrote, or that can’t be opened, is fetched once and not each minute.
+- “The code was used.” says what to do if somebody else used it, and a code for a server other than the usual one asks before it is used.
+- Another device’s version of a score is kept though you deleted the copy that was made of it before: it comes back out of the trash.
+- Deleted scores no longer count toward the most scores the server takes from you, so deleting always makes room.
+- A piece that was deleted and put back is synced again when two devices changed it, and is no longer stuck at “a wrong answer”.
+- One score that this device has no room for, or that the server refuses, is named with what helps, and no longer holds up the others.
 - `?` and `F1` open Help in the library, on a list’s page, where a book is cut, over its pages, and in the tools too.
 - A list is read from its start each time: opening it and turning on open each piece at its top, and turning back opens the one before at its end.
 - A score, a song, or a book opened from the library is where you left it, until the tab is closed.

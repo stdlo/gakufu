@@ -16,7 +16,7 @@ What has run: the Worker on Cloudflare, but for its files and its admin, and all
 | `POST /v1/invite` | no | Whether the invite code in the body would let someone in, without using it. `403` where it would not. |
 | `PUT /v1/library` | yes | Makes the key known, by the invite code in the body, which then lets nobody else in. A key that is known needs no code. `403` where it is not let in. |
 | `GET /v1/library?since=<n>` | yes | What changed after change number n: each score's id and revision, and whether it was deleted, 500 at most; the number of the key's last change; the id of the store; whether the server knows the key; and for a key it knows, which of the features being tried are on, of those that were set. |
-| `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes, but for what is written on a page, of which nothing earlier is kept. |
+| `GET /v1/library/<id>` | yes | The sealed score, with its revision as `ETag`. `410` for a deleted one, with the sealed word that it was. `?rev=<n>` gives what it held before one of its last ten writes, but for a deletion, and for what is written on a page, of which nothing earlier is kept. |
 | `PUT /v1/handover/<name>` | yes | Leaves the key's sealed secret, of 128 bytes at most, for a new device to take under that name within five minutes, in the place of what the key left before. |
 | `POST /v1/handover/<name>` | no | Gives out what was left under that name, once. `404` for none: it never was, was taken, or its time is up. |
 | `GET /v1/handover/<name>` | yes | Whether a device has taken what the key left under that name, until a minute after its time is up. |
@@ -49,9 +49,9 @@ A signed request has `Authorization: Gakufu <public key>.<seconds>.<signature>`.
 
 The server checks them against the request as it arrived and against its own address, and takes a signature for five minutes either side of its own clock. So a request made for one server is refused by another, and a write is taken once: it is taken only while the score is at the revision it names, which the write itself ends. A change an admin asks for is taken once as well: its signature is kept, in `changes_asked`, for as long as it is good. A read can be asked again within the five minutes, which gives out only what is there. `signedLines` in `packages/place/src/signing.ts` builds the lines for both sides.
 
-The protocol's version is `protocol` in the description and in every refusal, and the app uses no server that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`, `noFiles`, `roomFull`, `serverFull`, `manyFiles`, `noFile`, `wrongInvite`, `usedInvite`, `tooManyTries`, `noHandover`); and `rev`, the revision a score is at when a write named another.
+The protocol's version is `protocol` in the description and in every refusal, and the app uses no server that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`, `noFiles`, `roomFull`, `serverFull`, `manyFiles`, `noFile`, `wrongInvite`, `usedInvite`, `tooManyTries`, `noHandover`, `dayOver`); and `rev`, the revision a score is at when a write named another.
 
-A key that is not known is refused every write. One key may have twice as many entries as `PLACE_MOST_SCORES` when the deleted ones are counted: a deleted score's entry is kept for good.
+A key that is not known is refused every write. A deleted score's entry is kept for good, so that a device that was away for months still learns of it. It counts toward no number of scores, and in the key's bytes with the 30 it holds: a key that did nothing but make and delete scores would fill its 20 MB with some 700,000 of them.
 
 ## Files
 
@@ -119,7 +119,9 @@ In the app, “Turn on syncing” in Options takes the code, and “Another serv
 
 A page in view asks the server once a minute, and when its window gets the focus or a score is opened. Asking is one request while nothing has changed, and now and then one more, by which the browser checks that it may ask. So a device in view for eight hours costs about 500 requests, and one in view day and night about 1,500. A change costs each device a few more. A hidden page asks nothing. While a code for a new device is on the screen, its device asks every three seconds whether it was used, 100 requests at most.
 
-Workers and D1 are never billed on the free plan. Past a day's limits (100,000 requests, 100,000 rows written) requests fail until midnight UTC, and the app waits and tries again.
+Workers and D1 are never billed on the free plan. Past a day's limits nothing is answered until midnight UTC: 100,000 requests for Workers, and 100,000 rows written and 5,000,000 read for D1. The Worker answers `dayOver` once D1 says so, and past the requests Cloudflare answers in its place, with an error no page may read. The app says that the server goes on at that hour, by the device's clock, asks a little until then, and goes on by itself.
+
+An edit writes 6 rows and reads 18, and a new score writes 5, however large the library. While something is written in an open score, it is sent once a minute at most, which makes 360 rows and some 300 requests an hour with what the page asks. So a class of 30 that writes without a pause through an hour uses 10,800 rows, a ninth of the day's, and 9,000 requests, a tenth, and a day carries about 270 such hours of one person's writing. Everyone on the server shares the one day.
 
 R2 is billed past what is free each month, so the server stays under it by itself, as long as nothing else on the account uses R2:
 
@@ -183,7 +185,7 @@ It marks the first person who joined, and says when that was. `pnpm admin <key>`
 The tables are in `migrations`. A key is a row of `owners`, and its scores are rows of `library`.
 
 - Who uses it, and how much: `SELECT key, score_bytes, file_count, file_bytes FROM owners`. The database counts these itself, by triggers, as rows come and go.
-- To stop a key: `UPDATE owners SET blocked = 1 WHERE key = '<key>'`. Its requests are then refused, and its rows stay until they are deleted. All of a person's devices are one key, so this is also how to shut out a device that got hold of a person's secret: they stop syncing, start again with a new invite code, and their old key is blocked. A device signs with its key, so the key to block is the one with their use in the statement above.
+- To stop a key: `UPDATE owners SET blocked = 1 WHERE key = '<key>'`. Its requests are then refused, and its rows stay until they are deleted. All of a person's devices are one key, so this is also how to shut out a device that got hold of a person's secret: they stop syncing, start again with a new invite code, and their old key is blocked. A device signs with its key, so the key to block is the one with their use in the statement above. An admin's own lost key is first taken off being one, `UPDATE owners SET is_admin = 0, blocked = 1 WHERE key = '<key>'`, and `pnpm admin <key>` then marks their new one.
 - To have the room of a stopped key back, for good: `DELETE FROM library WHERE owner = '<key>'; DELETE FROM library_versions WHERE owner = '<key>'; DELETE FROM library_version_files WHERE owner = '<key>'; UPDATE files SET due = 0 WHERE owner = '<key>'`. Its files then go as others write, five at a time.
 - A store has an id, made with its tables: the one row of `store`. A device that meets another id, or fewer changes than it had seen, sends every score again, and a score that differs there becomes a second copy. A database made again knows nobody: each person stops syncing and starts again with a new code, and their library, which is still in their browser, is sent again.
 - On Cloudflare a statement is run with `pnpm exec wrangler d1 execute gakufu-place --remote --command "<statement>"`. At home it is run on the SQLite file, which with the folder of files is all there is to back up.

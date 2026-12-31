@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { handOver, type ShownCode } from './handingOver.ts'
 import { whyNot } from './standingWords.ts'
 
-// Shows a code for a new device to scan or be told, until one has. `server` is
+// Shows a code for a new device to scan or be told, until one has. Nobody can tell
+// here which device that was, and whoever has used the code has all that is synced
+// for good, so what to do then is said there and then. `server` is
 // the address a new device has to be told with a code that is typed, where it is
 // not the one that is filled in there.
 export function AddDevice(props: { server?: string }) {
@@ -31,9 +33,23 @@ export function AddDevice(props: { server?: string }) {
   if (ended === 'taken') {
     return (
       <>
-        <p role="status">
-          The code was used. Nothing on the new device? Show another.
+        <p role="status">The code was used.</p>
+        <p>By your new device? Then you’re done.</p>
+        <p className="problem">
+          Someone else? They can see, change, and delete all your scores.
         </p>
+        <ol className="what-to-do">
+          <li>
+            Press “Stop syncing” on all your devices, now. Your scores stay
+            there.
+          </li>
+          <li>
+            Tell who runs the server. They shut the other one out, and give you
+            a new invite code.
+          </li>
+          <li>Turn on syncing with that code.</li>
+        </ol>
+        <p>It was yours, but no scores came? Show another.</p>
         <button onClick={showAnother}>New code</button>
       </>
     )

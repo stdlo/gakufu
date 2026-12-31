@@ -25,6 +25,15 @@ export class PlaceError extends Error {
     this.status = status
     this.reason = reason
   }
+
+  // Whether the place refused only what was asked for, so that the rest may be
+  // asked for all the same: it has no room for it, or can't take it as it is.
+  // Not so where the place was not reached or is down, or refuses the person.
+  get isOfOne(): boolean {
+    const { status } = this
+    if (status === undefined || [401, 403, 429].includes(status)) return false
+    return status < 500 || status === 507
+  }
 }
 
 // Thrown for a place that speaks another version of the protocol: a later

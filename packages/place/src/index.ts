@@ -14,6 +14,7 @@ export {
 export { CodeError } from './codes.ts'
 export {
   isAlike,
+  isSameContent,
   NewerContent,
   type AnyContent,
   type Content,
@@ -47,6 +48,7 @@ export { inviteOf } from './invite.ts'
 export { PhraseError, phraseOf, secretOf } from './phrase.ts'
 export { Refusals } from './refusals.ts'
 export {
+  DeviceError,
   nothingFound,
   sync,
   type Found,

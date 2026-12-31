@@ -2,6 +2,7 @@
 // the R2 bucket bound as `FILES` where there is one. The tables are made by
 // `wrangler d1 migrations apply`.
 
+import { Refusal } from './answers.ts'
 import { createPlace, type Handler } from './place.ts'
 import { readSettings, type Environment } from './settings.ts'
 import type { Row, Value } from './database.ts'
@@ -51,6 +52,22 @@ function bucketAt(bucket: R2): FileStore {
   }
 }
 
+// How D1 says that a free account has read or written as many rows as it may
+// in a day. Until midnight UTC it then does nothing more.
+const DAY_OVER = /daily row (read|write) limit/
+
+// What a statement on D1 gives, or the refusal that says that the day is over.
+async function unlessDayOver<T>(ran: Promise<T>): Promise<T> {
+  try {
+    return await ran
+  } catch (error) {
+    if (!(error instanceof Error && DAY_OVER.test(error.message))) throw error
+    throw new Refusal(503, 'The database did all it may today', {
+      reason: 'dayOver',
+    })
+  }
+}
+
 let place: Handler | undefined
 
 export default {
@@ -62,15 +79,19 @@ export default {
       {
         all: async (sql, ...values) =>
           (
-            await env.DB.prepare(sql)
-              .bind(...values)
-              .all()
+            await unlessDayOver(
+              env.DB.prepare(sql)
+                .bind(...values)
+                .all(),
+            )
           ).results,
         run: async (sql, ...values) =>
           (
-            await env.DB.prepare(sql)
-              .bind(...values)
-              .run()
+            await unlessDayOver(
+              env.DB.prepare(sql)
+                .bind(...values)
+                .run(),
+            )
           ).meta.changes,
       },
       readSettings(env),

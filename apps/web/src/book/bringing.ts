@@ -4,7 +4,7 @@
 // that it is there without a network. A fetch that breaks off leaves each file
 // that came, and goes on with the next.
 
-import { filesOf } from '@gakufu/place'
+import { filesOf, PlaceError, PlaceLies } from '@gakufu/place'
 import { BESIDES, scanId, type Beside } from '../besides.ts'
 import {
   BOOKS,
@@ -95,7 +95,10 @@ async function fetchPack(
     }
     const standing = standingOf(error)
     if (standing === 'waiting') return new NotBrought(NO_NETWORK)
-    const why = new NotBrought(whyNot(error))
+    const isOfOne =
+      error instanceof PlaceLies ||
+      (error instanceof PlaceError && error.isOfOne)
+    const why = new NotBrought(whyNot(error), isOfOne)
     refusals.note(fileOf(pack), '', why)
     return why
   }

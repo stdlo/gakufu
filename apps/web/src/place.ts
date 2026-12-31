@@ -13,8 +13,10 @@ export type Standing =
   | 'pagesWait'
   | 'waiting'
   | 'down'
+  | 'noAnswer'
   | 'copied'
   | 'full'
+  | 'deviceFull'
   | 'tooLarge'
   | 'refused'
   | 'wrong'
@@ -131,7 +133,9 @@ const ASK_WITHIN = 1000
 // waited for.
 export async function askFirst(): Promise<void> {
   const { address, standing } = state
-  const isAway = standing === 'waiting' || standing === 'down'
+  const isAway = ['waiting', 'down', 'noAnswer', 'dayOver'].includes(
+    standing ?? '',
+  )
   if (address === undefined || isAway || !navigator.onLine) return
   await Promise.race([
     import('./place/syncing.ts').then(({ askPlace }) => askPlace()),
@@ -241,6 +245,13 @@ export function startPlace(): void {
   import('./place/syncing.ts')
     .then(({ startSyncing }) => startSyncing())
     .catch(() => setStanding('waiting', WAITING))
+}
+
+// Tries again at once what there was no room for, after something was taken off
+// this device.
+export function syncIntoRoom(): void {
+  if (state.address === undefined) return
+  void import('./place/syncing.ts').then(({ syncIntoRoom }) => syncIntoRoom())
 }
 
 // Syncs now where a place is chosen, and resolves once that is over, however it

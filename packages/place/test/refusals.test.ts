@@ -57,6 +57,23 @@ test('what its owner changed since, another, and what was let go are asked for a
   assert.equal(refusals.whyOf('b', '1'), undefined)
 })
 
+test('what is of no use as it is is not asked for until it has changed, though the waits of the rest are ended', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 0 })
+  const refusals = new Refusals()
+  const why = new Error('From a newer Gakufu')
+  refusals.leave('a', '1', why)
+  refusals.note('b', '1', new Error('No room'))
+  t.mock.timers.tick(30 * 24 * HOUR)
+  refusals.note('b', '1', new Error('No room'))
+  refusals.endWaits()
+  assert.equal(refusals.isWaiting('b', '1'), false)
+  assert.equal(refusals.isWaiting('a', '1'), true)
+  assert.equal(refusals.whyOf('a', '1'), why)
+  assert.equal(refusals.isWaiting('a', '2'), false)
+  refusals.clear()
+  assert.equal(refusals.isWaiting('a', '1'), false)
+})
+
 test('a clock that was set back makes no wait longer', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 10 * HOUR })
   const refusals = new Refusals()

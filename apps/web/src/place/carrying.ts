@@ -209,7 +209,7 @@ class Carrier {
   async drop({ id, drops = [] }: Noted): Promise<void> {
     for (const file of drops) await this.#files.remove(file)
     // There is room now for what there was none for.
-    refusals.clear()
+    refusals.endWaits()
     await inTransaction(['noted'], 'readwrite', async (transaction) => {
       const noted = await read<Noted>(transaction, 'noted', id)
       if (!noted) return
@@ -243,7 +243,7 @@ function asOneFile({ pages, layout }: Source): {
 const filesFor = (id: string) => `${id} files`
 const asOwned = ({ updated }: Beside) => String(updated)
 
-// Whether the place answered an error, and was not only out of reach.
+// Whether something went wrong other than that the place was out of reach.
 const isAnswered = (error: unknown) =>
   !(error instanceof PlaceError && error.status === undefined)
 
@@ -262,9 +262,11 @@ async function sendOne(carrier: Carrier, beside: Beside): Promise<boolean> {
       refusals.note(filesFor(beside.id), asOwned(beside), error)
     }
     if (held && held !== beside.held) await hold(beside.id, held)
-    if (!held && !(error instanceof PlaceError)) throw error
-    // One that is too large leaves room for a smaller one.
-    return held === 'roomFull' || held === 'lacking'
+    if (error instanceof PlaceError && !held) return error.isOfOne
+    // One that is too large leaves room for a smaller one, and one that this
+    // device fails at holds up no other.
+    if (!held) console.error(error)
+    return !held || held === 'roomFull' || held === 'lacking'
   }
 }
 

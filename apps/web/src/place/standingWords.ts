@@ -3,6 +3,8 @@
 import {
   AddressError,
   CodeError,
+  DeviceError,
+  NewerContent,
   OtherProtocol,
   PhraseError,
   PlaceError,
@@ -11,15 +13,26 @@ import {
 import { NotFetched } from '../lazy.ts'
 import { WAITING, type Standing } from '../place.ts'
 
-const STANDING_WORDS: Record<Standing, string> = {
+// When a free server's day ends, midnight UTC, by this device's clock.
+function dayEnds(): string {
+  const midnight = new Date()
+  midnight.setUTCHours(24, 0, 0, 0)
+  return midnight.toLocaleTimeString([], { timeStyle: 'short' })
+}
+
+const STANDING_WORDS: Record<Standing, string | (() => string)> = {
   asking: 'Syncing.',
   kept: 'Synced.',
   behind: 'Not synced yet. A change waits for the open score.',
   pagesWait: 'Some pages aren’t synced yet. Their row says why.',
   waiting: WAITING,
   down: 'Not synced yet. The server is down. Trying again.',
+  noAnswer: () => `The server takes nothing now. It may go on at ${dayEnds()}.`,
+  dayOver: () =>
+    `The rest is synced at ${dayEnds()}. The server did all it can today.`,
   copied: 'Changed on two devices. Both are kept: delete one.',
   full: 'Not synced. Your room is full: delete some scores.',
+  deviceFull: 'This device is full. Empty the trash or remove a book from it.',
   tooLarge: 'Not synced. A score is too large: split it in two.',
   clock: 'Not synced. Set this device’s clock.',
   noNewKeys: 'The server doesn’t know you. Start again with a new invite code.',
@@ -32,7 +45,7 @@ const STANDING_WORDS: Record<Standing, string> = {
   wrongInvite: 'No such code. Check each letter.',
   usedInvite: 'This code was used. Used it yourself? Type the words.',
   tooManyTries: 'Too many codes were tried. Wait a minute.',
-  noHandover: 'That code is no good now. Show a new one on your synced device.',
+  noHandover: 'That code is no good now. See what your synced device says.',
   refused: 'The server refused. Ask who runs it.',
   wrong: 'The server gave a wrong answer. Ask who runs it.',
   newer: 'Not synced. Reload for a newer Gakufu.',
@@ -42,13 +55,20 @@ const STANDING_WORDS: Record<Standing, string> = {
 }
 
 export function wordsOf(standing: Standing): string {
-  return STANDING_WORDS[standing]
+  const words = STANDING_WORDS[standing]
+  return typeof words === 'string' ? words : words()
 }
+
+const isNoRoom = (error: unknown) =>
+  error instanceof DOMException && error.name === 'QuotaExceededError'
 
 // Where something stands that went wrong, whatever was asked of the server.
 export function standingOf(error: unknown): Standing {
   if (error instanceof OtherProtocol) return error.isLater ? 'newer' : 'older'
   if (error instanceof PlaceLies) return 'wrong'
+  if (error instanceof NewerContent) return 'newer'
+  if (error instanceof DeviceError) return standingOf(error.cause)
+  if (isNoRoom(error)) return 'deviceFull'
   if (!(error instanceof PlaceError)) {
     // Not the server's doing: the browser refused to store something, or the
     // fault is ours.
@@ -92,10 +112,21 @@ export function whyNot(error: unknown): string {
   }
 }
 
-// The same of a wrong answer, with the title of the score it was for, when
-// that has one here.
-export function wrongFor(title: string | undefined): string {
-  return title === undefined
-    ? wordsOf('wrong')
-    : `Not synced: “${title}”. The server gave a wrong answer.`
+// How syncing stands with one score that it could not bring into step while the
+// others are, with its title where that is known.
+export function wordsFor(standing: Standing, title?: string): string {
+  if (title === undefined) return wordsOf(standing)
+  const named = `Not synced: “${title}”.`
+  switch (standing) {
+    case 'wrong':
+      return `${named} The server gave a wrong answer. Ask who runs it.`
+    case 'down':
+      return `${named} The server fails at it. Trying again.`
+    case 'failed':
+      return `${named} Reload the page.`
+    case 'deviceFull':
+      return `No room for “${title}”. ${wordsOf(standing)}`
+    default:
+      return wordsOf(standing)
+  }
 }

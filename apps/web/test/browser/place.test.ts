@@ -155,6 +155,13 @@ async function getBack(
   await closePanel(page)
 }
 
+// Stops syncing, in the open panel, which asks once whether to.
+async function stopSyncing(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Stop syncing' }).click()
+  await page.getByRole('button', { name: 'Yes, stop' }).click()
+  await page.getByLabel('Invite code').waitFor()
+}
+
 // Who the person is that the words bring back.
 async function personOf(words: string): Promise<Identity> {
   return identityOf(await secretOf(words))
@@ -858,6 +865,7 @@ test('the pages of a book, or of all in a list, are kept on a device ahead, and 
   const isAway = bookRow(phone, 'Finger book').getByText('Not on this device')
   await isAway.waitFor()
   await openPanel(phone)
+  await phone.getByRole('button', { name: 'Stop syncing' }).click()
   await inPanel(
     phone,
     'Before you stop: “Keep on this device”, in their menu.',
@@ -989,6 +997,13 @@ function everyKeyOf(page: Page, store: string): Promise<unknown[][]> {
   )
 }
 
+// Has all that is written on pages here sent, which on an open page waits up to
+// a minute by itself, and waits until the place has it.
+async function sendAll(page: Page): Promise<void> {
+  await askNow(page)
+  await sentAll(page)
+}
+
 // Waits until the place has all that is written on pages here.
 async function sentAll(page: Page): Promise<void> {
   await until(async () => {
@@ -1019,7 +1034,8 @@ test('lines that two devices wrote on one page while apart are all on both, one 
     await page.keyboard.press('w')
   }
   await writeLine(desk, 0.3)
-  await sentAll(desk)
+  await linesWhen(desk, 1)
+  await sendAll(desk)
   await askNow(phone)
   const [first = 0] = await linesWhen(phone, 1)
 
@@ -1034,12 +1050,12 @@ test('lines that two devices wrote on one page while apart are all on both, one 
   await linesWhen(desk, 1)
   await desk.keyboard.press('Control+z')
   await linesWhen(desk, 0)
-  await sentAll(desk)
+  await sendAll(desk)
   await desk.keyboard.press('Control+Shift+z')
   assert.deepEqual(await linesWhen(desk, 1), [first])
   await writeLine(desk, 0.8)
   const ofDesk = await linesWhen(desk, 2)
-  await sentAll(desk)
+  await sendAll(desk)
 
   await phone.context().setOffline(false)
   const both = [...new Set([...ofPhone, ...ofDesk])].toSorted((a, b) => a - b)
@@ -2772,7 +2788,7 @@ test('an admin has a feature off, on for themselves, or on for everyone, and eac
 
   // Without a server it is as the build has it.
   await openPanel(page)
-  await page.getByRole('button', { name: 'Stop syncing' }).click()
+  await stopSyncing(page)
   await page.keyboard.press('Escape')
   assert.equal(await hasCircle(page), true)
 })
@@ -2865,8 +2881,7 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
   }
   await sends.held
   await openPanel(desk)
-  await desk.getByRole('button', { name: 'Stop syncing' }).click()
-  await desk.getByLabel('Invite code').waitFor()
+  await stopSyncing(desk)
   const before = made.length
   sends.release()
 
@@ -2952,6 +2967,25 @@ test('a tab that changes a score while another tab syncs sends it afterwards, an
   await kept(second, 'Aria')
   assert.equal((await stored(second, 'Aria')).rev, 2)
   await synced(first)
+})
+
+test('stopping asks first, says what brings syncing back, and does nothing until the answer', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await openPanel(desk)
+  await desk.getByRole('button', { name: 'Stop syncing' }).click()
+  await inPanel(
+    desk,
+    'To come back you need your 24 words, or another synced device.',
+  ).waitFor()
+  await desk.getByRole('button', { name: 'Show the words' }).click()
+  assert.equal(await wordsShown(desk), words)
+  await desk.getByRole('button', { name: 'Back' }).click()
+  await inPanel(desk, 'Synced.').waitFor()
+
+  await stopSyncing(desk)
+  await closePanel(desk)
+  await getBack(desk, words)
 })
 
 test('syncing can be stopped while the server is first asked', async () => {
@@ -3212,11 +3246,18 @@ test('a new device is added by scanning the code a synced one shows, and then ha
     (shown) => window.camera.sees(shown),
     `data:image/png;base64,${picture.toString('base64')}`,
   )
+  await goOnWithCode(phone)
   await inPanel(phone, 'Synced.').waitFor()
   assert.deepEqual(await cameraOf(phone), { asked: 1, isOn: false })
+  await inPanel(desk, 'By your new device? Then you’re done.').waitFor()
+  // Nobody can tell from here whose device it was.
   await inPanel(
     desk,
-    'The code was used. Nothing on the new device? Show another.',
+    'Someone else? They can see, change, and delete all your scores.',
+  ).waitFor()
+  await inPanel(
+    desk,
+    'Press “Stop syncing” on all your devices, now.',
   ).waitFor()
 
   await phone.getByRole('button', { name: 'Show the words' }).click()
@@ -3249,7 +3290,7 @@ test('the camera is let go when the panel is closed while it looks', async () =>
   await until(async () => !(await cameraOf(page)).isOn)
 })
 
-test('where the camera is refused the code is typed instead, and one that was used adds no other device', async () => {
+test('where the camera is refused the code is typed instead, one for a server that isn’t the usual one asks first on a device with nothing of its own too, and one that was used adds no other device', async () => {
   const [desk, phone, other] = [await device(), await device(), await device()]
   await startKeeping(desk)
   const letters = await showCode(desk)
@@ -3269,20 +3310,34 @@ test('where the camera is refused the code is typed instead, and one that was us
     await page
       .getByLabel('Or type the code')
       .fill(letters.toLowerCase().replaceAll('-', ' '))
+    const made = requestsOf(page.context())
     await page.getByRole('button', { name: 'Start syncing' }).click()
+    await inPanel(page, 'Go on only if the other is yours.').waitFor()
+    assert.deepEqual(
+      made
+        .filter(({ origin }) => origin === place.address)
+        .map(({ path }) => path),
+      ['/v1/place'],
+    )
+    await goOnWithCode(page)
     if (page === phone) await inPanel(page, 'Synced.').waitFor()
   }
   await other
     .getByRole('alert')
-    .getByText(
-      'That code is no good now. Show a new one on your synced device.',
-    )
+    .getByText('That code is no good now. See what your synced device says.')
     .waitFor()
   assert.equal(
     await other.evaluate(() => localStorage.getItem('gakufu.place')),
     null,
   )
 })
+
+// Goes on with a code that was read, at a server that is not the usual one.
+async function goOnWithCode(page: Page): Promise<void> {
+  await inPanel(page, 'Go on only if the other is yours.').waitFor()
+  await inPanel(page, new URL(place.address).host).waitFor()
+  await page.getByRole('button', { name: 'Start syncing' }).click()
+}
 
 // Types the letters of a code on a device whose camera there is none of.
 async function typeCode(page: Page, letters: string): Promise<void> {
@@ -3313,8 +3368,7 @@ test('a device with scores of its own says where they will be before a code is u
 
   await closePanel(phone)
   await typeCode(phone, letters)
-  await inPanel(phone, 'Go on only if the other is yours.').waitFor()
-  await phone.getByRole('button', { name: 'Start syncing' }).click()
+  await goOnWithCode(phone)
   await inPanel(phone, 'Synced.').waitFor()
   await until(async () => {
     const { changes } = await placeOf(
@@ -3343,6 +3397,7 @@ test('a code is good for nothing once it is no longer shown, and says which serv
     if (leave === 'Back') await closePanel(desk)
     const other = await device()
     await typeCode(other, letters)
+    await goOnWithCode(other)
     await other
       .getByRole('alert')
       .getByText('That code is no good now.')
@@ -3423,23 +3478,164 @@ test('what fails unforeseen is said, in the panel and by syncing, and a score th
   await typeAsked(desk, await bringCode(desk, await place.invite()))
   await desk
     .getByRole('alert')
-    .getByText('It failed: QuotaExceededError.')
+    .getByText('This device is full. Empty the trash or remove a book from it.')
     .waitFor()
 
   await desk.reload()
   await startKeeping(desk)
-  await desk.evaluate(() => {
+  await makeScore(desk, 'Bourrée')
+  await toLibrary(desk)
+  await kept(desk, 'Bourrée')
+  const { id } = await storedScore(desk, 'Bourrée')
+  await desk.evaluate((other) => {
     const { put } = IDBObjectStore.prototype
     IDBObjectStore.prototype.put = function (value, key) {
-      if (this.name === 'noted') {
+      if (this.name === 'noted' && value.id !== other) {
+        throw new DOMException('Not stored', 'UnknownError')
+      }
+      return put.call(this, value, key)
+    }
+  }, id)
+  await openScore(desk, 'Bourrée')
+  await writeFirstNote(desk, 'g')
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await desk.getByText('Not synced: “Aria”. Reload the page.').waitFor()
+  // One that the browser fails at holds up no other.
+  await kept(desk, 'Bourrée')
+  const mark = row(desk, 'Aria').getByRole('img', { name: 'Synced' })
+  assert.equal(await mark.count(), 0)
+})
+
+test('a score there is no room for on a device is named there while the others come, and comes once the trash is emptied', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Bourrée')
+  await toLibrary(desk)
+  await kept(desk, 'Bourrée')
+  const phone = await device()
+  await getBack(phone, words)
+  await kept(phone, 'Bourrée')
+  await phone.evaluate(() => {
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'scores' && value.title === 'Aria') {
         throw new DOMException('No room', 'QuotaExceededError')
       }
       return put.call(this, value, key)
     }
+    window.addEventListener('room is made', () => {
+      IDBObjectStore.prototype.put = put
+    })
   })
+  for (const title of ['Aria', 'Courante']) {
+    await makeScore(desk, title)
+    await toLibrary(desk)
+    await kept(desk, title)
+  }
+
+  await askNow(phone)
+  await kept(phone, 'Courante')
+  const isFull = footSays(
+    phone,
+    'No room for “Aria”. This device is full. Empty the trash or remove a book from it.',
+  )
+  await isFull.waitFor()
+
+  await deleteScore(phone, 'Bourrée')
+  await until(async () => {
+    const { changes } = await placeOf(
+      place.address,
+      await personOf(words),
+    ).changes(0)
+    return changes.some(({ deleted }) => deleted)
+  })
+  await turnsOver(phone)
+  // It is tried again once the deletion is sent, and there is still no room.
+  await askNow(phone)
+  await turnsOver(phone)
+  await isFull.waitFor()
+  await phone.evaluate(() => window.dispatchEvent(new Event('room is made')))
+  await emptyTrash(phone)
+  await kept(phone, 'Aria')
+  await isFull.waitFor({ state: 'detached' })
+})
+
+test('a server that did all it can in a day is said to go on when the next one begins, by what it says itself and where its host answers for it', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await desk.clock.setFixedTime(new Date())
+  const ends = await desk.evaluate(() => {
+    const midnight = new Date(new Date().toISOString().slice(0, 10))
+    midnight.setUTCDate(midnight.getUTCDate() + 1)
+    return midnight.toLocaleTimeString([], { timeStyle: 'short' })
+  })
+  const isOfServer = ({ origin }: URL) => origin === place.address
+  const sent: string[] = []
+  await desk.route(isOfServer, (route) => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    sent.push(route.request().url())
+    return route.fulfill({
+      status: 503,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: { error: 'No more today', protocol: 1, reason: 'dayOver' },
+    })
+  })
+  for (const title of ['Aria', 'Bourrée']) {
+    await makeScore(desk, title)
+    await toLibrary(desk)
+  }
+  await footSays(
+    desk,
+    `The rest is synced at ${ends}. The server did all it can today.`,
+  ).waitFor()
+  await askNow(desk)
+  await turnsOver(desk)
+  assert.equal(sent.length, 1)
+
+  // Over its day of requests Cloudflare answers with a page of its own, which
+  // no other page may read.
+  await desk.unroute(isOfServer)
+  await desk.route(isOfServer, (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { 'Access-Control-Allow-Origin': 'https://another.example' },
+      body: 'Error 1027',
+    }),
+  )
+  await askNow(desk)
+  await footSays(
+    desk,
+    `The server takes nothing now. It may go on at ${ends}.`,
+  ).waitFor()
+})
+
+test('writing in an open score is sent once a minute at most, however often it is paused, and the rest once the score is left', async () => {
+  const desk = await device()
+  await startKeeping(desk)
   await makeScore(desk, 'Aria')
   await toLibrary(desk)
-  await desk.getByText('Syncing failed. Reload the page.').waitFor()
+  await kept(desk, 'Aria')
+  await desk.clock.install()
+  await openScore(desk, 'Aria')
+  await turnsOver(desk)
+  const made = requestsOf(desk.context())
+  const sent = () => made.filter(({ method }) => method === 'PUT').length
+  await desk.keyboard.press('e')
+  for (let pause = 0; pause < 12; pause += 1) {
+    const letter = pause % 2 ? 'c' : 'd'
+    for (const key of ['Escape', 'Home', 'n', letter]) {
+      await desk.keyboard.press(key)
+    }
+    await desk.clock.runFor(10_000)
+    await turnsOver(desk)
+  }
+  assert.ok(sent() >= 1 && sent() <= 2, `${sent()} were sent in two minutes`)
+
+  await desk.keyboard.press('g')
+  await toLibrary(desk)
+  await desk.clock.runFor(4000)
+  await kept(desk, 'Aria')
 })
 
 test('a place that fails is said to be down and is tried again, and is not said to have refused', async () => {
@@ -3526,8 +3722,7 @@ test('leaving does not wait for a tab that never ends its sync, and a place can 
   })
 
   await openPanel(desk)
-  await desk.getByRole('button', { name: 'Stop syncing' }).click()
-  await desk.getByLabel('Invite code').waitFor()
+  await stopSyncing(desk)
   await desk.waitForFunction(
     () => localStorage.getItem('gakufu.place') === null,
   )
