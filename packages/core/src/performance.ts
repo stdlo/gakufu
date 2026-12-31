@@ -1,9 +1,11 @@
 // A score as it sounds: repeats unrolled, ties joined, and every note
 // given its time in seconds.
 
+import { MOST } from './fileValues.ts'
 import {
   accented,
   broughtOut,
+  countUpTo,
   DEFAULT_VELOCITY,
   dynamicMarks,
   hasMoment,
@@ -194,21 +196,28 @@ export function tempoChanges(measure: PerformedMeasure): TempoStep[] {
   }))
 }
 
-// The ticks that playing a measure up to `tick` takes as long as at its
+// The ticks that playing a measure up to a tick takes as long as at its
 // first tempo, with what is held or slowed on the way counted at the
 // length it has.
-function ticksAtFirstTempo(pace: Pace, tick: number): number {
+function ticksAtFirstTempo(pace: Pace): (tick: number) => number {
   const all = stretches(pace)
-  return all.reduce((ticks, { from, lasts }, index) => {
-    const to = Math.min(tick, all[index + 1]?.from ?? Infinity)
-    return ticks + Math.max(0, to - from) * lasts
-  }, 0)
+  return (tick) =>
+    all.reduce((ticks, { from, lasts }, index) => {
+      const to = Math.min(tick, all[index + 1]?.from ?? Infinity)
+      return ticks + Math.max(0, to - from) * lasts
+    }, 0)
+}
+
+// The moment each tick of a measure is played.
+function clockOf(measure: PerformedMeasure): (tick: number) => number {
+  const { start, tempo } = measure
+  const ticksAt = ticksAtFirstTempo(measure)
+  return (tick) => start + ticksToSeconds(ticksAt(tick), tempo)
 }
 
 // The moment a tick of a measure is played.
 export function secondsAt(measure: PerformedMeasure, tick: number): number {
-  const { start, tempo } = measure
-  return start + ticksToSeconds(ticksAtFirstTempo(measure, tick), tempo)
+  return clockOf(measure)(tick)
 }
 
 // How far into a measure, in ticks, a moment of the performance is.
@@ -220,7 +229,8 @@ export function ticksPlayed(
   // The ticks that would have gone by had nothing been held or slowed.
   const played = ((seconds - start) * tempo * TICKS_PER_QUARTER) / 60
   const all = stretches(measure)
-  const begins = all.map(({ from }) => ticksAtFirstTempo(measure, from))
+  const ticksAt = ticksAtFirstTempo(measure)
+  const begins = all.map(({ from }) => ticksAt(from))
   const index = Math.max(
     0,
     begins.findLastIndex((begun) => begun <= played),
@@ -237,8 +247,8 @@ function performMeasures(
 ): PerformedMeasure[] {
   const ticks = score.measures.map((_, measure) => playedTicks(score, measure))
   const tempos = measureTempos(score.measures, (measure) => ticks[measure] ?? 0)
-  let start = from
-  return order.map((measure) => {
+  // However often a measure is repeated, it is played at one pace.
+  const paces = score.measures.map((_, measure) => {
     const end = ticks[measure] ?? 0
     const [first, ...later] = tempos[measure] ?? []
     const pace: Pace = {
@@ -251,10 +261,16 @@ function performMeasures(
         tempo: tempo * tempoScale,
       }))
     }
-    const length = ticksToSeconds(ticksAtFirstTempo(pace, end), pace.tempo)
-    const played = { measure, start, length, ...pace }
-    start += length
-    return played
+    const length = ticksToSeconds(ticksAtFirstTempo(pace)(end), pace.tempo)
+    return { measure, length, ...pace }
+  })
+  let start = from
+  return order.flatMap((measure) => {
+    const paced = paces[measure]
+    if (!paced) return []
+    const played = { start, ...paced }
+    start += paced.length
+    return [played]
   })
 }
 
@@ -276,8 +292,9 @@ function playedEvents(
   measures: PerformedMeasure[],
 ): Played[] {
   return measures
-    .flatMap((played) =>
-      staves.flatMap(({ measures: staffMeasures }, staff) =>
+    .flatMap((played) => {
+      const at = clockOf(played)
+      return staves.flatMap(({ measures: staffMeasures }, staff) =>
         (staffMeasures[played.measure]?.voices ?? []).flatMap((voice, v) => {
           const starts = eventStarts(voice)
           return voice.events.map((event, index) => ({
@@ -289,14 +306,14 @@ function playedEvents(
               voice: v,
               event: index,
             },
-            start: secondsAt(played, starts[index] ?? 0),
-            end: secondsAt(played, starts[index + 1] ?? 0),
+            start: at(starts[index] ?? 0),
+            end: at(starts[index + 1] ?? 0),
             measure: played,
             tick: starts[index] ?? 0,
           }))
         }),
-      ),
-    )
+      )
+    })
     .toSorted((a, b) => a.start - b.start)
 }
 
@@ -405,6 +422,12 @@ function joinTied(
   const figures = new Map<PerformedNote, { played: Played; place: number }>()
   const silent = new Set<PerformedNote>()
   const slurs = slursOver(events)
+  const starts = events.map(({ start }) => start)
+  const startingAt = (moment: number) =>
+    events.slice(
+      countUpTo(starts, moment - SAME_TIME),
+      countUpTo(starts, moment + SAME_TIME),
+    )
   let tied: Tie[] = []
   for (const played of events) {
     const { event, source, end } = played
@@ -425,7 +448,7 @@ function joinTied(
         arriving.find(({ from }) => isSameVoice(from.source, source)) ??
         arriving.find(
           (one) =>
-            !events.some(
+            !startingAt(one.from.end).some(
               (other) =>
                 isSameVoice(one.from.source, other.source) &&
                 isArrival(one, other, midi),
@@ -550,9 +573,28 @@ function performInOrder(
   return { notes, measures, pedals, length }
 }
 
+function writtenOrder({ measures }: Score): number[] {
+  return measures.map((_, measure) => measure)
+}
+
+// The measures in the order they are played. An ending may say it is for the
+// 99th time, so where repeats make more of a score than the longest one has,
+// which no music does, each measure is played once.
+function orderOf(score: Score): number[] {
+  const order = playedOrder(score.measures)
+  const events = score.measures.map((_, measure) =>
+    allVoices(score, measure).reduce(
+      (sum, voice) => sum + voice.events.length,
+      0,
+    ),
+  )
+  const played = order.reduce((sum, measure) => sum + (events[measure] ?? 0), 0)
+  return played > MOST.eventsInScore ? writtenOrder(score) : order
+}
+
 // `tempoScale` multiplies every tempo: 0.5 is half speed.
 export function performScore(score: Score, tempoScale = 1): Performance {
-  return performInOrder(score, playedOrder(score.measures), tempoScale, 0)
+  return performInOrder(score, orderOf(score), tempoScale, 0)
 }
 
 // More than the small notes before a note last at any tempo.
@@ -563,12 +605,7 @@ const LEAD_IN_SECONDS = 60
 // followed. The first measure starts late enough that small notes before its
 // first beat are played before it, as they are before any other.
 export function performAsPrinted(score: Score): Performance {
-  return performInOrder(
-    score,
-    score.measures.map((_, measure) => measure),
-    1,
-    LEAD_IN_SECONDS,
-  )
+  return performInOrder(score, writtenOrder(score), 1, LEAD_IN_SECONDS)
 }
 
 // When an event, a rest included, is first played. Undefined for one in a

@@ -23,6 +23,8 @@ type Line = {
   events: { event: Event; start: number; end: number }[]
   // How many of its events are under the pedals put on it so far.
   used: number
+  // How many of its first events no later pedal catches.
+  passed: number
 }
 
 // This late in a note, as a part of its length, the foot is early for the
@@ -32,16 +34,28 @@ const EARLY = 1 / 8
 // Which events of a voice a pedal would run from and to, and how far that is
 // from its own times. The foot that goes down after a note is struck catches
 // it, so the pedal starts from the note still sounding then. It ends with the
-// event that ends nearest to where it lifts.
+// event that ends nearest to where it lifts. No pedal comes before one that
+// goes down earlier.
 function placeOn(
   line: Line,
   { down, up }: TimedPedal,
 ): { from: number; to: number; off: number } | undefined {
   const { events } = line
-  const from = events.findIndex(({ event, start, end }) => {
-    const isStruck = !isRest(event) || start >= down
-    return isStruck && end - (end - start) * EARLY > down
-  })
+  const isPassed = ({ start, end }: Line['events'][number]) =>
+    end - (end - start) * EARLY <= down
+  let next = events[line.passed]
+  while (next && isPassed(next)) {
+    line.passed += 1
+    next = events[line.passed]
+  }
+  let from = line.passed
+  while (
+    next &&
+    (isPassed(next) || (isRest(next.event) && next.start < down))
+  ) {
+    from += 1
+    next = events[from]
+  }
   const first = events[from]
   if (!first || from < line.used || first.start >= up) return undefined
   let to = from
@@ -71,6 +85,7 @@ export function placePedals(
           staff,
           voice,
           used: 0,
+          passed: 0,
           events: measures.flatMap(({ voices }, measure) => {
             const written = voices[voice] ?? { events: [] }
             const ticks = eventStarts(written)

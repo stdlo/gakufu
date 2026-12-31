@@ -79,7 +79,7 @@ type Ramp = Swell & { from: number; to: number }
 
 // How many of some moments, in their order, are at one or before it. Each
 // note of a part asks, so they are halved and not gone through.
-function countUpTo(moments: number[], moment: number): number {
+export function countUpTo(moments: number[], moment: number): number {
   let [low, high] = [0, moments.length]
   while (low < high) {
     const middle = Math.floor((low + high) / 2)

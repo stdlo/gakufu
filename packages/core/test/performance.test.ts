@@ -163,6 +163,59 @@ test('first and second endings each play on their own pass', () => {
   assert.equal(performance.length, 12)
 })
 
+test('a score that its endings would play for hours is played once through', () => {
+  const long = (pass: number) => {
+    let score = melody(
+      150,
+      Array.from({ length: 2400 }, () => note('C', '16th')),
+    )
+    score = setMeasureMeta(score, 149, { ending: [pass], repeatEnd: true })
+    return performScore(score).measures.length
+  }
+  // The last measure is played on its own pass alone.
+  assert.equal(long(9), 149 * 9 + 1)
+  assert.equal(long(99), 150)
+})
+
+test('a score whose endings hold more numbers than a call takes is still played', () => {
+  let score = wholeNotes(...Array.from({ length: 4000 }, () => 'C' as const))
+  const ending = Array.from({ length: 99 }, () => 1)
+  score = {
+    ...score,
+    measures: score.measures.map((meta) => ({ ...meta, ending })),
+  }
+  score = setMeasureMeta(score, 3999, { repeatEnd: true })
+  assert.equal(performScore(score).measures.length, 4000)
+})
+
+test('a score with a pedal on each of many notes is played at once', () => {
+  const pedalled: Event = {
+    ...note('C', '16th'),
+    pedalStart: true,
+    pedalEnd: true,
+  }
+  const score = melody(
+    1,
+    Array.from({ length: 16 }, () => pedalled),
+    'piano',
+  )
+  const [meta] = score.measures
+  const [part] = score.parts
+  const [staff] = part?.staves ?? []
+  const [measure] = staff?.measures ?? []
+  assert.ok(meta && part && staff && measure)
+  const often = <T>(one: T) => Array.from({ length: 5000 }, () => one)
+  const long = {
+    ...score,
+    measures: often(meta),
+    parts: [{ ...part, staves: [{ ...staff, measures: often(measure) }] }],
+  }
+  const from = performance.now()
+  assert.equal(performScore(long).pedals.length, 80_000)
+  // Each note was looked for among all the pedals, for half a minute in all.
+  assert.ok(performance.now() - from < 8000)
+})
+
 test('an ending for two passes and one for a third make three passes', () => {
   let score = wholeNotes('C', 'D', 'E')
   score = setMeasureMeta(score, 1, { ending: [1, 2], repeatEnd: true })

@@ -7,16 +7,20 @@ import type { Jump, MeasureMeta } from './model.ts'
 // at `start` stops: the index of the first measure after it. The endings
 // that follow a repeat barline still belong to its section.
 function sectionEnd(measures: MeasureMeta[], start: number): number {
-  const next = measures.findIndex(
-    (meta, index) =>
-      index > start && (meta.repeatStart || measures[index - 1]?.repeatEnd),
-  )
-  if (next === -1) return measures.length
+  const starts = (index: number) => measures[index]?.repeatStart
+  let next = start + 1
+  while (
+    next < measures.length &&
+    !starts(next) &&
+    !measures[next - 1]?.repeatEnd
+  ) {
+    next += 1
+  }
   if (!measures[next - 1]?.repeatEnd) return next
-  const after = measures.findIndex(
-    (meta, index) => index >= next && (meta.repeatStart || !meta.ending),
-  )
-  return after === -1 ? measures.length : after
+  while (next < measures.length && !starts(next) && measures[next]?.ending) {
+    next += 1
+  }
+  return next
 }
 
 // Measures from `start` up to but not including `end`, played this many
@@ -69,7 +73,10 @@ export function sections(measures: MeasureMeta[]): Section[] {
     // The pass that goes on into the next repeat is one of this one's.
     const last = numbered.length > 0 ? carriedEnding(measures, end) : undefined
     const passes = section.some((meta) => meta.repeatEnd)
-      ? Math.max(2, ...numbered, ...(last ?? []))
+      ? [...numbered, ...(last ?? [])].reduce(
+          (most, pass) => Math.max(most, pass),
+          2,
+        )
       : 1
     found.push({ start, end, passes, endings })
     start = end
@@ -77,12 +84,11 @@ export function sections(measures: MeasureMeta[]): Section[] {
   return found
 }
 
-// How many times the section a measure is in is played.
-export function passesThrough(
-  measures: MeasureMeta[],
-  measure: number,
-): number {
-  return sections(measures).find(({ end }) => measure < end)?.passes ?? 1
+// How many times each measure's section is played.
+export function passesThrough(measures: MeasureMeta[]): number[] {
+  return sections(measures).flatMap(({ start, end, passes }) =>
+    Array.from({ length: end - start }, () => passes),
+  )
 }
 
 // The measures in the order their repeats play them, or with `lastPassOnly`
