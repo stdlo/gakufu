@@ -6,10 +6,11 @@ Turns PDFs of music books into notes, on your own computer: each piece a Gakufu 
 
 ## Use
 
-It needs this repository, Node 26, and pnpm. With Nix, in fish, from the repository's folder:
+It needs this repository, Node 26, and pnpm. With fnm, from the repository's folder:
 
 ```fish
-nix shell nixpkgs#nodejs_26 nixpkgs#pnpm
+fnm install
+fnm use
 pnpm install --frozen-lockfile
 pnpm books ~/Books
 ```
