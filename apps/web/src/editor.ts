@@ -468,12 +468,11 @@ export function measuresCompared(editor: Editor): number[] {
 // once its notes are changed, and what was passed as right is passed only
 // while it stays as it was. One that was compared with its page has its tick
 // only while it stays so too, or is mended as it is compared. An octave line is
-// held to the notes
-// that are left under it, and goes when none is, and a guitar's hammer-on,
-// pull-off, or slide goes when it has no note to lead to. An edit that leaves
-// a jump that cannot be followed, such as by deleting its coda, says so, and
-// otherwise one that took any of these off does. One that would write a
-// note that cannot be kept is not made.
+// held to the notes that are left under it, and goes when none is, and a guitar's
+// hammer-on, pull-off, or slide goes when it has no note to lead to. An edit that
+// leaves a jump that cannot be followed, such as by deleting its coda, says so,
+// and otherwise one that took any of these off does. One that would write a note
+// that cannot be kept is not made.
 export function commit(
   editor: Editor,
   changed: Score,

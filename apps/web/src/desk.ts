@@ -18,6 +18,9 @@ export type Asked = {
   // Whether the original pages and the list of issues are shown.
   pages: boolean
   issues: boolean
+  // Whether the pages are there to be compared with the score, measure by
+  // measure.
+  comparing: boolean
   // Where the fingering is docked, if it is, and how wide it is at a side.
   fingering: Side | undefined
   fingeringWidth: number
@@ -61,6 +64,9 @@ const HALF = 'fit-content(50%)'
 const MOST_BY_HAND = 0.5
 const MOST_BY_HAND_OF_THREE = 0.33
 const REST = 'minmax(0, 1fr)'
+// The height of the pages where a measure on them is compared with the score's,
+// and their width on a phone on its side.
+const COMPARED = '44%'
 
 type Row = { size: string; areas: string[] }
 
@@ -73,12 +79,13 @@ function gridOf(rows: Row[], columns: string[]): string {
 // and the score take turns in one place beside the list, and the fingering and
 // under it the piano are at the bottom.
 function onPhone(asked: Asked): Desk {
-  const { width, height, pages, issues, fingering, piano } = asked
+  const { width, height, pages, issues, fingering, piano, comparing } = asked
   const isLow = height <= 500
   const takesTurns = pages && issues
   const isBeside = isLow && (width > 800 || takesTurns)
+  const hasPagesBeside = isLow && (width > 800 || comparing)
   const at: Desk['at'] = {
-    ...(pages && { pages: isLow && width > 800 ? 'left' : 'top' }),
+    ...(pages && { pages: hasPagesBeside ? 'left' : 'top' }),
     ...(issues && { issues: isBeside ? 'right' : 'bottom' }),
     ...(fingering && { fingering: 'bottom' }),
     ...(piano && { piano: 'bottom' }),
@@ -99,14 +106,16 @@ function onPhone(asked: Asked): Desk {
   return {
     template: gridOf(
       [
-        ...(at.pages === 'top' && !takesTurns ? [across('pages', '38%')] : []),
+        ...(at.pages === 'top' && !takesTurns
+          ? [across('pages', comparing ? COMPARED : '38%')]
+          : []),
         { size: REST, areas: middle },
         ...(at.issues === 'bottom' ? [across('issues', '42%')] : []),
         ...(fingering ? [across('fingering', most)] : []),
         ...(piano ? [across('piano', 'auto')] : []),
       ],
       [
-        ...(hasColumn ? ['42%'] : []),
+        ...(hasColumn ? [comparing ? COMPARED : '42%'] : []),
         REST,
         ...(at.issues === 'right' ? [list] : []),
       ],
@@ -123,9 +132,11 @@ function onPhone(asked: Asked): Desk {
 // fingering at the side or the bottom it was given. The bottom is as wide as the
 // screen, and the piano is the last thing there. A second column that would
 // leave the score too narrow joins the one at the left, but the pages first give
-// way to a fingering window at the right.
+// way to a fingering window at the right. Pages that are compared with the score
+// are over all of these, so that a measure is right over the same in the score.
 export function arrange(asked: Asked): Desk {
-  const { width, height, pages, issues, piano } = asked
+  const { width, height, issues, piano, comparing } = asked
+  const pages = asked.pages && !comparing
   const { fingering, fingeringWidth } = asked
   if (isPhoneSized(width, height)) return onPhone(asked)
   const room = width - LEAST_SCORE
@@ -183,6 +194,9 @@ export function arrange(asked: Asked): Desk {
   return {
     template: gridOf(
       [
+        ...(comparing
+          ? [{ size: COMPARED, areas: columns.map(() => 'pages') }]
+          : []),
         ...rows,
         ...foot.map((thing) => ({
           size: mostOfFoot,
@@ -192,6 +206,7 @@ export function arrange(asked: Asked): Desk {
       columns,
     ),
     at: {
+      ...(comparing && { pages: 'top' }),
       ...Object.fromEntries(left.map((thing) => [thing, 'left'])),
       ...Object.fromEntries(right.map((thing) => [thing, 'right'])),
       ...Object.fromEntries(foot.map((thing) => [thing, 'bottom'])),

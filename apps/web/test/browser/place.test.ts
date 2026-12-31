@@ -32,7 +32,14 @@ import {
   type TestPlace,
 } from '../../../../services/place/test/testPlace.ts'
 import { address, newContext } from './app.ts'
-import { linkTo, openSample, openSounds, stopClockIn } from './editorPage.ts'
+import {
+  linkTo,
+  minuetPages,
+  minuetScore,
+  openSample,
+  openSounds,
+  stopClockIn,
+} from './editorPage.ts'
 import { BOOK, photosOf, standInForReader } from './bookPages.ts'
 import {
   madePage,
@@ -2542,9 +2549,10 @@ async function adminsDevice(
     await rm(folder, { recursive: true })
   })
   const page = await device(options)
-  const { key } = await personOf(await startKeeping(page, server))
+  const words = await startKeeping(page, server)
+  const { key } = await personOf(words)
   await markAdmin([key], { PLACE_DB: file })
-  return { page, server, key }
+  return { page, server, key, words }
 }
 
 const people = (page: Page) => page.locator('#people')
@@ -2711,15 +2719,15 @@ test('an admin names a person, gives them other room, blocks them, and lets them
 
 const features = (page: Page) => page.locator('#features')
 
-// Has the circle menu on for whom the admin chooses.
-async function tryCircle(page: Page, whom: string): Promise<void> {
+// Has a feature on for whom the admin chooses.
+async function tryOut(page: Page, name: string, whom: string): Promise<void> {
   await openPanel(page)
   await page.getByRole('button', { name: 'Beta features' }).click()
-  const circle = features(page).getByRole('group', { name: 'Circle menu' })
+  const feature = features(page).getByRole('group', { name })
   const isSet = page.waitForResponse(
     (answer) => answer.request().method() === 'PUT' && answer.ok(),
   )
-  await circle.getByText(whom, { exact: true }).click()
+  await feature.getByText(whom, { exact: true }).click()
   await isSet
   await features(page).getByRole('button', { name: 'Close' }).click()
 }
@@ -2743,7 +2751,7 @@ test('an admin has a feature off, on for themselves, or on for everyone, and eac
     [true, true],
   )
 
-  await tryCircle(page, 'Only me')
+  await tryOut(page, 'Circle menu', 'Only me')
   const made = requestsOf(phone.context())
   await phone.reload()
   await synced(phone)
@@ -2756,7 +2764,7 @@ test('an admin has a feature off, on for themselves, or on for everyone, and eac
     [true, false],
   )
 
-  await tryCircle(page, 'Off')
+  await tryOut(page, 'Circle menu', 'Off')
   assert.equal(await hasCircle(page), false)
   await page.context().route(`${server.address}/**`, (route) => route.abort())
   await page.reload()
@@ -2777,7 +2785,7 @@ test('a feature turned off while a score is open is there until the score is clo
   const circle = phone.getByRole('button', { name: 'What to do' })
   await circle.waitFor()
 
-  await tryCircle(page, 'Off')
+  await tryOut(page, 'Circle menu', 'Off')
   const told = phone.waitForResponse((answer) =>
     answer.url().startsWith(`${server.address}/v1/library?`),
   )
@@ -2797,6 +2805,43 @@ test('a feature turned off while a score is open is there until the score is clo
   const { parts } = await savedScore(phone, 'Ode to Joy')
   const [first] = parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
   assert.equal(first?.notes[0]?.alter, 1)
+})
+
+test('measures ticked as compared on two devices while apart are ticked on both, once whoever runs the server offers it', async (t) => {
+  const { page: desk, server, words } = await adminsDevice(t)
+  await tryOut(desk, 'Compare with the page', 'Only me')
+  await desk
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await original(desk).waitFor()
+  await toLibrary(desk)
+  await kept(desk, 'Minuet in A minor')
+  const phone = await device()
+  await getBack(phone, words, server)
+  const compared = (page: Page, count: number) =>
+    row(page, 'Minuet in A minor').getByText(`${count} of 30 compared`)
+  for (const page of [desk, phone]) {
+    await compared(page, 0).waitFor()
+    await openScore(page, 'Minuet in A minor')
+    await original(page).waitFor()
+    await page.context().setOffline(true)
+    await page.keyboard.press('=')
+  }
+  await desk.keyboard.press('=')
+  await phone.keyboard.press('ArrowRight')
+  await phone.keyboard.press('=')
+  for (const page of [desk, phone]) {
+    await toLibrary(page)
+    await compared(page, 1).waitFor()
+  }
+  await desk.context().setOffline(false)
+  await kept(desk, 'Minuet in A minor')
+  await phone.context().setOffline(false)
+  await compared(phone, 2).waitFor()
+  await kept(phone, 'Minuet in A minor')
+  await askNow(desk)
+  await compared(desk, 2).waitFor()
+  assert.equal(await desk.getByText('(from another device)').count(), 0)
 })
 
 test('leaving a place ends the send another tab has under way, and lets no tab send again', async () => {

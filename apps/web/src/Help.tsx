@@ -232,7 +232,13 @@ export function HelpEntries(props: HelpEntriesProps) {
   useEffect(() => {
     if (about) document.getElementById(`help-${about}`)?.scrollIntoView()
   }, [about])
-  const isTold = (topic: Topic) => topic !== 'circle' || isCircleOffered
+  const isCompareOffered = useTried('compareMeasures')
+  // An entry on what is being tried is for whoever is offered that.
+  const untold: Topic[] = [
+    ...(isCircleOffered ? [] : (['circle'] as const)),
+    ...(isCompareOffered ? [] : (['comparing'] as const)),
+  ]
+  const isTold = (topic: Topic) => !untold.includes(topic)
   const topics = topicsFound(text).filter(isTold)
   // A finger is not offered the typed line, and moves a note only with the
   // circle: without it, one drawn up or down a note scrolls the page.

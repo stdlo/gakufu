@@ -277,6 +277,17 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'A score read from pages has how many are left in its row in the library, and “No issues left” once you settled each.',
     'What an import left out or changed for good is in the bar over the score, and stays under the list.',
   ],
+  comparing: [
+    'For a score read from pages. “Compare with the page”, in Options, shows a measure on its page and in the score.',
+    '“Same as page” ticks it and goes to the next with no tick. A tick is your word that it is as printed.',
+    '“Before” and “After” go from measure to measure, and “Take tick off” takes a tick back. Press any measure to go to it.',
+    'Draw over several measures of the page to tick them at once. With keys, Shift+→ takes in the next.',
+    'Mend a wrong note as anywhere, then press “Same as page”.',
+    'A measure that is changed later loses its tick, unless it is mended while you compare it.',
+    'Issues are what Gakufu doubts, and a tick is what you saw. “Fine as written” ticks nothing, and a tick settles no issue.',
+    'With every measure ticked, the score is a true copy, here and in the library, until one is changed.',
+    'Your devices share the ticks. A link to the score has none, and nothing of them is printed.',
+  ],
   lists: [
     'A list is scores and songs to go through in an order, as for a lesson: a setlist, or a playlist.',
     '“New list”, in the library, makes one. A score can be in several lists.',

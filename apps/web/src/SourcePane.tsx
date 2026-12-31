@@ -1,21 +1,12 @@
-import type { EventRef, Score } from '@gakufu/core'
 import { useEffect, useRef } from 'react'
 import type { Side } from './desk.ts'
 import { useInSight } from './inSight.ts'
 import { enlargeWithFingers } from './larger.ts'
 import { select } from './selection.ts'
+import { SourcePage } from './SourcePage.tsx'
 import { turnToScore, type OpenSource } from './source.ts'
 import { issuesOf } from './issues.ts'
 import { update, useEditor } from './store.ts'
-
-function firstEventOf(score: Score, measure: number): EventRef | undefined {
-  const has = score.parts[0]?.staves[0]?.measures[measure]?.voices[0]?.events[0]
-  return has ? { part: 0, staff: 0, measure, voice: 0, event: 0 } : undefined
-}
-
-function percent(part: number, whole: number): string {
-  return `${(part / whole) * 100}%`
-}
 
 function showCurrent(pane: HTMLElement): void {
   pane.querySelector('.current')?.scrollIntoView({ block: 'center' })
@@ -52,9 +43,9 @@ export function SourcePane(props: {
     const index = score.measures.findIndex(
       (meta) => meta.recognized === recognizedMeasure,
     )
-    const ref = index === -1 ? undefined : firstEventOf(score, index)
-    if (!ref) return
-    update((editor) => select(editor, ref))
+    if (index === -1) return
+    const first = { part: 0, staff: 0, measure: index, voice: 0, event: 0 }
+    update((editor) => select(editor, first))
     turnToScore()
   }
 
@@ -67,33 +58,19 @@ export function SourcePane(props: {
     >
       <div>
         {source.layout.pages.map((page, number) => (
-          <div
-            className="source-page"
+          <SourcePage
             key={source.urls[number]}
-            style={{ aspectRatio: `${page.width} / ${page.height}` }}
-          >
-            <img
-              src={source.urls[number]}
-              alt={`Original page ${number + 1}`}
-            />
-            {page.measures.map((box) => (
-              <div
-                key={box.measure}
-                className={
-                  (box.measure === recognized ? 'current ' : '') +
-                  (unsure.has(box.measure) ? 'unsure' : '')
-                }
-                title={unsure.get(box.measure)}
-                style={{
-                  left: percent(box.left, page.width),
-                  top: percent(box.top, page.height),
-                  width: percent(box.right - box.left, page.width),
-                  height: percent(box.bottom - box.top, page.height),
-                }}
-                onClick={() => goTo(box.measure)}
-              />
-            ))}
-          </div>
+            page={page}
+            url={source.urls[number]}
+            number={number + 1}
+            shows={({ measure }) => ({
+              className:
+                (measure === recognized ? 'current ' : '') +
+                (unsure.has(measure) ? 'unsure' : ''),
+              title: unsure.get(measure),
+            })}
+            onPress={goTo}
+          />
         ))}
       </div>
     </aside>

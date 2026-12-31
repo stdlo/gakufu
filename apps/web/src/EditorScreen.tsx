@@ -15,6 +15,10 @@ import { CircleButton, CircleTools } from './circle/CircleTools.tsx'
 import { useCircle } from './circle/hasCircle.ts'
 import { NOTHING } from './clearOfWork.ts'
 import { CommandMenu } from './CommandMenu.tsx'
+import { CompareBar } from './CompareBar.tsx'
+import { ComparePane } from './ComparePane.tsx'
+import { endComparing, offerComparing } from './comparing.ts'
+import { useTried } from './features.ts'
 import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
 import { setFullScreen, useFullScreen } from './fullScreen.ts'
@@ -122,7 +126,7 @@ import { TransposePanel } from './Transpose.tsx'
 import { TypedLine } from './TypedLine.tsx'
 import { goToMeasure } from './selection.ts'
 import { isOfSound } from './soundNotices.ts'
-import { getEditor, update, useEditor } from './store.ts'
+import { getEditor, setEditor, update, useEditor } from './store.ts'
 import { isInTools } from './tools/address.ts'
 import { isUnkept } from './unkept.ts'
 import { pressedBy, useHasKeyboard, usePointer } from './pointer.ts'
@@ -285,9 +289,18 @@ export function EditorScreen(props: {
   const isByTouch = usePointer() === 'touch'
   const isAtMouse = useAtMouse(mode !== 'view')
   const hasKeyboard = useHasKeyboard()
-  const showsPages = source?.shown === true && !isFull
-  const showsIssues = hasIssues && !isFull
-  const isFingeringOn = hasFingering && !(isPhone && hasIssues)
+  // A score that has its original pages can be compared with them.
+  const canCompare = useTried('compareMeasures') && source !== undefined
+  useEffect(() => {
+    setEditor(offerComparing(getEditor(), canCompare))
+  }, [id, canCompare])
+  const isComparing = useEditor((editor) => editor.comparing === 'on')
+  const showsPages = (source?.shown === true || isComparing) && !isFull
+  // A phone has no room for the list beside a page that is compared, which tells
+  // of the issues of its measure.
+  const isIssuesOn = hasIssues && !(isPhone && isComparing)
+  const showsIssues = isIssuesOn && !isFull
+  const isFingeringOn = hasFingering && !(isPhone && isIssuesOn)
   const showsFingering = isFingeringOn && !isFull
   // By touch the circle of choices takes the place of the rows of tools for
   // notes and measures. What is held has it open.
@@ -302,7 +315,7 @@ export function EditorScreen(props: {
   const hasBar = !(isPhone && isByTouch && mode === 'notes')
   const issueCount = useEditor((editor) => issuesOf(editor.score).length)
   // The import report is a way in to the list until the list is open.
-  const isWayIn = !hasIssues && issueCount > 0
+  const isWayIn = !isIssuesOn && issueCount > 0
   const unsaved = useUnsaved()
   const print = usePrint(sayRefused)
   // What came of the last “Share a link”, until something else is done.
@@ -416,8 +429,9 @@ export function EditorScreen(props: {
     openLine: () => setTypedLine(true),
     toggleSidePanel: () => show('fingering', !isFingeringOn),
     toggleIssues: () => {
-      if (!hasIssues && issueCount > 0) showSourceBeside()
-      show('issues', !hasIssues)
+      if (!isIssuesOn && issueCount > 0) showSourceBeside()
+      if (isPhone) update(endComparing)
+      show('issues', !isIssuesOn)
     },
     // A finger writes notes with the piano alone, so closing it is “Done”.
     togglePiano: () => {
@@ -546,7 +560,8 @@ export function EditorScreen(props: {
     }
     act?.(shell)
     // What a finger has changed in a list is read on.
-    if (command.id === 'view' && isToRead && pressedBy() === 'touch') {
+    const isDone = command.id === 'view' && !isComparing
+    if (isDone && isToRead && pressedBy() === 'touch') {
       update((editor) => setReading(editor, true))
     }
   }
@@ -625,6 +640,7 @@ export function EditorScreen(props: {
       ...screen,
       pages: showsPages,
       issues: showsIssues,
+      comparing: isComparing,
       fingering:
         showsFingering && fingering !== 'float' ? fingering : undefined,
       fingeringWidth,
@@ -662,7 +678,7 @@ export function EditorScreen(props: {
           }}
           sidePanel={isFingeringOn}
           piano={showsPiano}
-          issues={hasIssues}
+          issues={isIssuesOn}
           listing={palette !== undefined}
         />
       )}
@@ -703,13 +719,22 @@ export function EditorScreen(props: {
         data-turns={desk.takesTurns || undefined}
         style={{ gridTemplate: desk.template }}
       >
-        {source && showsPages && (
+        {source && showsPages && !isComparing && (
           <SourcePane source={source} at={desk.at.pages} />
+        )}
+        {source && isComparing && (
+          <ComparePane
+            source={source}
+            at={desk.at.pages}
+            run={run}
+            onFix={fix}
+          />
         )}
         <div className="stage">
           <ScoreSurface
             onIssue={(issue) => {
-              show('issues', true)
+              // While the score is compared, the page's pane tells of it.
+              if (!isComparing) show('issues', true)
               goTo(issue)
             }}
             keepsPlace={props.linked === undefined}
@@ -786,6 +811,7 @@ export function EditorScreen(props: {
                 <Kit run={run} mode={mode} hasPiano={showsPiano} />
               ))}
             {isByTouch && mode === 'view' && <TouchBar run={run} />}
+            {isComparing && hasBar && <CompareBar run={run} />}
           </div>
         )}
         {hasCircle && !reading && !isTextOpen && (
@@ -818,7 +844,7 @@ export function EditorScreen(props: {
       <ThisScore
         run={run}
         isLinked={props.linked !== undefined}
-        issues={hasIssues}
+        issues={isIssuesOn}
       />
       <PartAsScore
         open={partAsScore.open}

@@ -56,7 +56,8 @@
 
   /* What can be done about an issue, and closing the list: a look
      may show a button by its ground alone. */
-  .issues button:not(.issue-line) {
+  .issues button:not(.issue-line),
+  .issue-here button {
     border: 1px solid ButtonText !important;
   }
 

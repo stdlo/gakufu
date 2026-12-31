@@ -17,7 +17,7 @@ export type Status = {
   word: string
   isSelecting: boolean
   // What of the mode is on, after its word in the block: Stack, Musical typing,
-  // Select, or One note.
+  // Compare, Select, or One note.
   part?: string
   // What of the state can differ while it holds, as a label.
   detail?: string
@@ -96,6 +96,7 @@ export function statusOf(editor: Editor, by: By): Status {
   const parts = [
     isStacking(editor) ? 'Stack' : undefined,
     isTyping(editor) ? 'Musical typing' : undefined,
+    editor.comparing === 'on' ? 'Compare' : undefined,
     selecting && 'Select',
     picked?.part,
   ]

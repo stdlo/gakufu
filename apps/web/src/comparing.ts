@@ -8,6 +8,7 @@ import {
   setCompared,
   type Score,
 } from '@gakufu/core'
+import { TRUE_COPY } from './comparedWords.ts'
 import {
   measuresCompared,
   refuse,
@@ -16,19 +17,13 @@ import {
   withSelection,
   type Editor,
 } from './editor.ts'
-import { select } from './selection.ts'
-
-export const TRUE_COPY = 'True copy'
-
-export function isTrueCopy(score: Score): boolean {
-  return comparedCount(score) === score.measures.length
-}
+import { goToMeasure, select } from './selection.ts'
 
 // How far comparing a score has come: '12 of 40 compared'.
 export function comparedInWords(score: Score): string {
-  return isTrueCopy(score)
-    ? TRUE_COPY
-    : `${comparedCount(score)} of ${score.measures.length} compared`
+  const count = comparedCount(score)
+  const of = score.measures.length
+  return count === of ? TRUE_COPY : `${count} of ${of} compared`
 }
 
 // The first measure that is not ticked from a place on, round from the end to
@@ -45,6 +40,18 @@ function goneTo(editor: Editor, measure: number): Editor {
   const { part, staff } = editor.selection?.head ?? editor.cursor
   const viewing = { ...editor, mode: VIEW }
   return select(viewing, { part, staff, measure, voice: 0, event: 0 })
+}
+
+// Compares the measures from one to another, whichever of them is the first.
+export function compareSpan(editor: Editor, from: number, to: number): Editor {
+  return goToMeasure(goneTo(editor, from), to, true)
+}
+
+// Has a score offered to be compared, or no longer. One that is being compared
+// goes on.
+export function offerComparing(editor: Editor, isOffered: boolean): Editor {
+  const comparing = isOffered ? (editor.comparing ?? 'off') : undefined
+  return editor.comparing === comparing ? editor : { ...editor, comparing }
 }
 
 // Begins at the first measure that is not ticked, from what is selected on.

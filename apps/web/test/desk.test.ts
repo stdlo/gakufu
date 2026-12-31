@@ -7,6 +7,7 @@ const ALONE: Asked = {
   height: 900,
   pages: false,
   issues: false,
+  comparing: false,
   fingering: undefined,
   fingeringWidth: 360,
   piano: false,
@@ -121,6 +122,25 @@ test('the original pages give way to a fingering window at the right, down to wh
   const narrow = arrange({ ...both, width: 1180 })
   assert.deepEqual(narrow.at, { pages: 'left', fingering: 'left' })
   assert.deepEqual(narrow.under, ['fingering'])
+})
+
+test('pages that are compared are over all else, so that a measure is over the same in the score, and beside it on a phone on its side', () => {
+  const comparing: Asked = { ...ALONE, pages: true, comparing: true }
+  const beside = arrange({ ...comparing, issues: true, fingering: 'left' })
+  assert.equal(
+    beside.template,
+    "'pages pages pages' 44% 'fingering score issues' minmax(0, 1fr) / 360px minmax(0, 1fr) 360px",
+  )
+  assert.equal(beside.at.pages, 'top')
+  const phone = { ...comparing, width: 390, height: 844, piano: true }
+  assert.equal(
+    arrange(phone).template,
+    "'pages' 44% 'score' minmax(0, 1fr) 'piano' auto / minmax(0, 1fr)",
+  )
+  assert.equal(
+    arrange({ ...comparing, width: 667, height: 375 }).template,
+    "'pages score' minmax(0, 1fr) / 44% minmax(0, 1fr)",
+  )
 })
 
 test('a phone has the fingering at the bottom wherever it was given a place, and shows the pages and the score by turns beside the list', () => {

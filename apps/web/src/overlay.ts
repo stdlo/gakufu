@@ -5,14 +5,17 @@ import {
   clefOf,
   cursorAt,
   eventAt,
+  isCompared,
   partAt,
   staffLine,
   type EventRef,
+  type Score,
 } from '@gakufu/core'
 import { type Box, type ScoreView } from '@gakufu/render'
 import { currentIssue, tagClass, TAGS } from './issueActions.ts'
 import {
   hasEvent,
+  measuresCompared,
   pickedNote,
   selected,
   selectedMeasures,
@@ -41,6 +44,10 @@ function marker(className: string, box: Box, pad = 0): HTMLDivElement {
   place(element, box, pad)
   return element
 }
+
+// How far the ring round a measure that is compared reaches past its staves, for
+// the notes that stand over and under them, as a share of a staff's height.
+const COMPARING_PAST = 0.75
 
 // How far apart two tags on one measure stand, one over the other, in CSS
 // pixels.
@@ -182,6 +189,76 @@ function markedBox(
   }
 }
 
+// All the staves of a measure, with what stands over and under them.
+function wholeMeasure(
+  view: ScoreView,
+  score: Score,
+  measure: number,
+  onlyIfDrawn: boolean,
+): Box | undefined {
+  const boxes = score.parts.flatMap(({ staves }, part) =>
+    staves.flatMap(
+      (_, staff) =>
+        view.measureBox({ part, staff, measure }, onlyIfDrawn) ?? [],
+    ),
+  )
+  const [first] = boxes
+  const last = boxes.at(-1)
+  if (!first || !last) return undefined
+  const past = first.height * COMPARING_PAST
+  return {
+    ...first,
+    top: first.top - past,
+    height: last.top + last.height - first.top + 2 * past,
+  }
+}
+
+// While a score is compared with its page, each measure that is ticked has a ✓
+// under its end, and those that are compared now are ringed whole. Returns the
+// last of these.
+function markCompared(
+  view: ScoreView,
+  editor: Editor,
+  reveal: boolean,
+  marks: HTMLElement[],
+): HTMLElement | undefined {
+  const { score } = editor
+  const compared = measuresCompared(editor)
+  const last = compared.at(-1)
+  let focus: HTMLElement | undefined
+  for (const measure of compared) {
+    const isLast = measure === last
+    const box = wholeMeasure(view, score, measure, !isLast || !reveal)
+    if (!box) continue
+    const mark = marker('comparing', box)
+    if (isLast) focus = mark
+    marks.push(mark)
+  }
+  if (last === undefined) return undefined
+  for (const measure of score.measures.keys()) {
+    const box =
+      isCompared(score, measure) && wholeMeasure(view, score, measure, true)
+    if (!box) continue
+    const mark = marker('tick', {
+      left: box.left + box.width,
+      top: box.top + box.height,
+      width: 0,
+      height: 0,
+    })
+    mark.textContent = '✓'
+    marks.push(mark)
+  }
+  return focus
+}
+
+// Whether what is selected is only where comparing has gone by itself, so that
+// the ring round its measures says all of it, and no mark lies on a note that is
+// to be read.
+function isRingEnough({ comparing, mode, selection }: Editor): boolean {
+  if (comparing !== 'on' || mode.name !== 'view' || mode.touched) return false
+  return selection?.anchor.event === 0 && selection.head.event === 0
+}
+
 // Lays the selection and the writing cursor over the drawn score. The
 // notation itself is not touched, so moving through a score draws
 // nothing but these boxes. With `reveal`, what the editor is at is scrolled
@@ -196,6 +273,7 @@ export function drawOverlay(
   onIssue: (issue: Issue) => void,
 ): void {
   const marks: HTMLElement[] = []
+  const compared = markCompared(view, editor, reveal, marks)
   const head = editor.selection?.head
   let focus: HTMLElement | undefined
   // In Measures the selected measures are boxed whole, and in every other
@@ -208,7 +286,8 @@ export function drawOverlay(
     if (isHead) focus = mark
     marks.push(mark)
   }
-  const notes = editor.mode.name === 'measures' ? [] : selected(editor)
+  const isMarked = editor.mode.name !== 'measures' && !isRingEnough(editor)
+  const notes = isMarked ? selected(editor) : []
   for (const ref of notes) {
     const isHead = ref.measure === head?.measure && ref.event === head.event
     const box = view.eventBox(ref, !isHead || !reveal)
@@ -260,5 +339,9 @@ export function drawOverlay(
     }
   }
   overlay.replaceChildren(...marks)
-  if (reveal) focus?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  // All of a measure that is compared is to be seen, with no line of music half
+  // in sight in its place.
+  if (reveal && compared) compared.scrollIntoView({ block: 'center' })
+  else if (reveal)
+    focus?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }

@@ -6,6 +6,7 @@ import type { Command } from './command.ts'
 import { partAtSelection, VIEW_ONLY } from './editor.ts'
 import { commandById, isOffered, whereOf } from './lookup.ts'
 import { Fold } from './Fold.tsx'
+import { CompareTool } from './CompareBar.tsx'
 import { IssuesTool } from './Issues.tsx'
 import { Offer } from './Offer.tsx'
 import { OpenKeptMark } from './OpenKeptMark.tsx'
@@ -295,6 +296,7 @@ export function ThisScore(props: {
                 {/* A finger has it in “+”, beside what is selected. */}
                 {!isLinked && !isByTouch && <TransposeOpener />}
                 <IssuesTool run={leaving} pressed={props.issues} />
+                <CompareTool run={leaving} />
               </div>
               <div className="actions exporting">
                 <span className="detail">Export</span>

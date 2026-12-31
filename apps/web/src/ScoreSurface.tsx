@@ -40,6 +40,7 @@ import { TextEntry } from './TextEntry.tsx'
 import type { Issue } from './issues.ts'
 import type { Covered } from './windowBox.ts'
 import { lastScreen, turnedBack, turnedOn } from './turning.ts'
+import { useWindowSize } from './useWindowSize.ts'
 import { useScorePointer } from './useScorePointer.ts'
 import { openText, shownScore } from './verseText.ts'
 
@@ -54,6 +55,12 @@ const FULL_LINE = 1036
 // staff is then as high as in a pocket score on a phone held as a book is.
 const SMALLEST = 2 / 3
 
+// How much larger than the size chosen in Options the music is while a measure of
+// it is compared with the original page: at most this, and less in a window that is
+// lower than this many pixels for each time, where a piano's staves would not fit.
+const COMPARED = 1.4
+const COMPARED_HEIGHT = 640
+
 // How far the line that follows the sound reaches past the staff, in CSS
 // pixels.
 const PAST_STAFF = 8
@@ -63,7 +70,7 @@ const PAST_STAFF = 8
 const NOT_REPEATING: PassageLine[] = []
 
 // The mark on what is worked on: the selected measure or note, or the cursor.
-export const WORKED_ON = '.measure, .selected, .cursor'
+export const WORKED_ON = '.comparing, .measure, .selected, .cursor'
 
 // How much of the page is under a window or a bar, at its top and at its foot,
 // for which it has a scroll padding. Where there is none that is `auto`.
@@ -162,7 +169,7 @@ export function ScoreSurface(props: {
   const follower = useRef<Follower>(undefined)
   const settings = useSettings()
   const dress = useScoreDress()
-  const look = useMemo(
+  const chosenLook = useMemo(
     (): Look => ({
       scale: SCORE_SCALE[settings.scoreSize],
       smallest: SMALLEST,
@@ -170,6 +177,18 @@ export function ScoreSurface(props: {
       octaveMarks: settings.octaveMarks === 'shown',
     }),
     [settings.scoreSize, settings.measureNumbers, settings.octaveMarks],
+  )
+  // Beside the page that it is compared with, the music is larger, and its lines
+  // break where they are full and not where the page's do.
+  const fits = useWindowSize().height / COMPARED_HEIGHT
+  const larger = Math.min(COMPARED, Math.max(1, fits))
+  const isComparing = useEditor((editor) => editor.comparing === 'on')
+  const look = useMemo(
+    (): Look =>
+      isComparing
+        ? { ...chosenLook, scale: chosenLook.scale * larger, smallest: 1 }
+        : chosenLook,
+    [isComparing, chosenLook, larger],
   )
   // Where notes are being written, so that what is there stays where it is.
   const isWriting = mode.name === 'notes'
@@ -710,7 +729,7 @@ export function ScoreSurface(props: {
                 />
               )}
           </div>
-          <PrintedScore score={score} look={look} />
+          <PrintedScore score={score} look={chosenLook} />
           {score.textBelow && (
             <p className="page-text" ref={textUnder}>
               {score.textBelow}

@@ -51,8 +51,10 @@ export function keysIn(where: Where): LiveKeys[] {
   return [...lines.values()]
 }
 
+// What comparing is done with comes before what is there without it.
 function rank({ command }: LiveKeys): number {
-  return isOwn(command) ? 0 : 1
+  if (command.comparing === 'on') return 0
+  return isOwn(command) ? 1 : 2
 }
 
 function isModeName(id: string): id is ModeName {

@@ -1,0 +1,117 @@
+/* A score that is compared with its original page, measure by measure: the page
+   over the score, or beside it on a phone on its side, and the measures that are
+   ticked in both. `print.css` leaves all of it out. */
+
+.compare {
+  grid-area: pages;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--chrome);
+}
+
+.compare > header,
+.issue-here {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-12);
+}
+
+.compare > header {
+  flex: none;
+  padding: var(--space-4) var(--space-12);
+}
+
+.compare h2 {
+  margin: 0;
+}
+
+.compare > header > .tool {
+  margin-left: auto;
+}
+
+/* The box that the page is laid behind, which its size is read from. */
+.close-up {
+  container-type: size;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+.close-up > .source-page {
+  position: absolute;
+  margin: 0;
+}
+
+/* The measure that is compared has the same ring on the page and in the
+   score, whichever mode it is mended in. */
+.close-up .current,
+.overlay .comparing {
+  outline: 2px solid var(--accent);
+  border-radius: var(--round-small);
+}
+
+.close-up > .notice {
+  position: absolute;
+  inset: auto 0 0;
+  margin: 0;
+  padding: var(--space-6) var(--space-12);
+  background: var(--chrome);
+}
+
+/* A measure that is ticked, by the end of it, where no note stands. */
+.close-up .tick {
+  position: absolute;
+  right: var(--space-4);
+  bottom: 0;
+  color: var(--accent);
+  font-size: 1.25rem;
+}
+
+.overlay .tick {
+  display: flex;
+  justify-content: end;
+  color: var(--soft);
+}
+
+.issue-here {
+  flex: 1 1 0;
+}
+
+.issue-here > .says {
+  flex: 0 1 auto;
+}
+
+.issue-here > .fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+/* With no room beside the measure's name, what is in doubt has the next row. */
+@media (max-width: 800px) {
+  .issue-here {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .issue-here > .says {
+    flex: 1 1 8rem;
+  }
+}
+
+/* In Options its count is as long as its name, so it has a row of its own. */
+.actions > .compare-tool {
+  grid-column: 1 / -1;
+}
+
+/* The button that is pressed at every measure has the most of the row. */
+.cells.comparing {
+  grid-template-columns: 1fr 1.4fr 2fr 1fr;
+}

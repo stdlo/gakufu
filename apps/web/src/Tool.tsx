@@ -1,5 +1,5 @@
 import type { Command } from './command.ts'
-import type { EditingMode } from './editor.ts'
+import type { Mode } from './editor.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
 import {
@@ -54,7 +54,7 @@ type ToolLook = {
   isMain?: boolean
   // The mode that its `run` goes to before anything else, so that it does there
   // what it does in that mode.
-  goesTo?: EditingMode['name']
+  goesTo?: Mode['name']
   // Why the command does nothing now, though the mode offers it. The button is
   // dimmed, and the command says the same when it is pressed.
   idle?: string

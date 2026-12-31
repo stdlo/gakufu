@@ -112,6 +112,7 @@ export function StatusLine(props: {
   const hasSeveralWords = useEditor(
     (editor) => whereOf(editor).hasSeveralWords ?? false,
   )
+  const comparing = useEditor((editor) => editor.comparing)
   // The keys of the lyric box are not those of the verses' text.
   const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
   const isLetters = useEditor(isTyping)
@@ -125,9 +126,18 @@ export function StatusLine(props: {
             hasSeveralWords,
             chordKeys,
             isTyping: isLetters,
+            comparing,
           })
         : undefined,
-    [isHinting, mode, instrument, hasSeveralWords, chordKeys, isLetters],
+    [
+      isHinting,
+      mode,
+      instrument,
+      hasSeveralWords,
+      chordKeys,
+      isLetters,
+      comparing,
+    ],
   )
   const notice = useEditor((editor) => editor.notice)
   // A finger is told what a tap does, and a keyboard its keys.
