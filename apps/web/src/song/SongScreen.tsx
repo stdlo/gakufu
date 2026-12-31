@@ -214,7 +214,7 @@ export function SongScreen(props: {
   function play(name: string) {
     goer.stop()
     const shown = shapeOf(song, name, timbre.on)
-    if (shown) void playChord(shown, timbre.sound).then(setNotice)
+    if (shown) void playChord(shown, timbre.sound, setNotice)
   }
 
   function hold(chord: ChordHeld, button: HTMLButtonElement) {
@@ -359,6 +359,7 @@ export function SongScreen(props: {
     <SongTools
       semitones={transposedBy(song)}
       does={going.does}
+      isWaiting={going.isWaiting}
       onPlay={goer.togglePlaying}
       onScroll={goer.toggleScrolling}
       onTranspose={(semitones) => {

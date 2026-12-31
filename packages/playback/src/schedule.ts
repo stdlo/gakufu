@@ -84,7 +84,14 @@ export function firstSound({ notes }: Performance): number {
   return Math.min(0, notes[0]?.start ?? 0)
 }
 
-export type Round = { performance: Performance; start: number }
+export type Round = {
+  performance: Performance
+  start: number
+  // The names of the sounds that were not ready when the round was laid. Its
+  // notes in one of those are heard in the app's own sound, all of them, so
+  // that no sound changes while the music goes on.
+  inOwn: ReadonlySet<string>
+}
 
 export function roundEnd({ performance, start }: Round): number {
   return start + performance.length

@@ -4,6 +4,7 @@ import { BackLink, type Back } from './BackLink.tsx'
 import { issuesOf } from './issues.ts'
 import { IssueCount } from './Issues.tsx'
 import { OptionsOpener } from './Options.tsx'
+import { PlayTool } from './PlayTool.tsx'
 import { Tool, type Run } from './Tool.tsx'
 
 // What Change says, which is how a finger is told what it touched.
@@ -22,7 +23,6 @@ const CHANGE: Record<EditingMode['name'], string> = {
 export function TouchBar(props: {
   run: Run
   back: Back
-  playing: boolean
   sidePanel: boolean
   issues: boolean
 }) {
@@ -42,12 +42,7 @@ export function TouchBar(props: {
       )}
       <div className="cells" role="toolbar" aria-label="Score">
         <BackLink back={props.back} />
-        <Tool
-          id="play"
-          run={run}
-          icon={props.playing ? 'pause' : 'play'}
-          label={props.playing ? 'Pause' : 'Play'}
-        />
+        <PlayTool run={run} />
         <Tool
           id="panel"
           run={run}

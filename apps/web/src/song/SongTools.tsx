@@ -25,12 +25,14 @@ export function SongTools(props: {
   // How far the song is from the key it was written in.
   semitones: number
   does: Going['does']
+  isWaiting: boolean
   onTranspose: (semitones: number) => void
   onPlay: () => void
   onScroll: () => void
 }) {
-  const { semitones, does, onTranspose } = props
+  const { semitones, does, isWaiting, onTranspose } = props
   const isPlaying = does === 'playing'
+  const starts = isPlaying ? 'Pause' : 'Play'
   const { songSize, songShapes } = useSettings()
   return (
     <div
@@ -63,11 +65,11 @@ export function SongTools(props: {
       />
       <div className="goes" role="group" aria-label="Playing">
         <button
-          aria-label={isPlaying ? 'Pause' : 'Play'}
-          title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+          aria-label={isWaiting ? 'Loading' : starts}
+          title={`${starts} (Space)`}
           onClick={props.onPlay}
         >
-          <Icon name={isPlaying ? 'pause' : 'play'} />
+          <Icon name={isWaiting ? 'loading' : isPlaying ? 'pause' : 'play'} />
         </button>
         <button
           title="Scroll by itself (S)"

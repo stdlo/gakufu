@@ -9,8 +9,8 @@
 // that the sound is on is the clock, seen to move, and never the context's
 // word, and a press that finds a dead output opens another.
 
-import type { PerformedNote, Sound } from '@gakufu/core'
-import { layersFor, loaded } from './layers.ts'
+import type { ImportedSound, PerformedNote, Sound } from '@gakufu/core'
+import { layersFor, loaded, nameOf } from './layers.ts'
 import { areFetched, fetchSamples, recordingsHeld } from './samples.ts'
 import { noteSound, soundLog } from './soundLog.ts'
 import { isImported, isSampled } from './sounds.ts'
@@ -97,15 +97,36 @@ export type Sounded = Pick<
   'instrument' | 'sound' | 'midi' | 'velocity'
 >
 
-// Whether these notes can be played in their sounds as they are, with
-// nothing to fetch or to read first.
-export function areReady(notes: Sounded[]): boolean {
-  return notes.every((note) => {
+// What tells one sound from another, the app's own or an imported one.
+export function soundName(sound: Sound | ImportedSound): string {
+  return isImported(sound) ? nameOf(sound) : sound
+}
+
+// The names of those sounds that some of these notes can't be played in as
+// they are, with something to fetch or to read first.
+export function notReady(notes: Sounded[]): Set<string> {
+  const missing = new Set<string>()
+  // Which of a soundfont's recordings a note needs is slow to tell, and a score
+  // has the same few notes over and over.
+  const seen = new Set<string>()
+  for (const note of notes) {
     const { instrument, sound = instrument } = note
-    return isImported(sound)
-      ? layersFor(sound, note) !== undefined
-      : areFetched([sound])
-  })
+    if (!isImported(sound)) {
+      if (!areFetched([sound])) missing.add(sound)
+      continue
+    }
+    const name = nameOf(sound)
+    const struck = `${name} ${note.midi} ${note.velocity}`
+    if (missing.has(name) || seen.has(struck)) continue
+    seen.add(struck)
+    if (!layersFor(sound, note)) missing.add(name)
+  }
+  return missing
+}
+
+// Whether these notes can be played in their sounds as they are.
+export function areReady(notes: Sounded[]): boolean {
+  return notReady(notes).size === 0
 }
 
 let turningOn: Promise<Output> | undefined
@@ -127,12 +148,16 @@ const USUAL_SAMPLE_RATE = 48_000
 
 // Fetches the recordings of those of these sounds that are played from
 // recordings, and settles with the ones whose recordings couldn't be
-// fetched, which play as the sounds made here until they can be.
-export async function fetchSounds(sounds: Iterable<Sound>): Promise<Sound[]> {
+// fetched, which play as the sounds made here until they can be. Ahead of when
+// they are wanted, they are made ready while the page is idle.
+export async function fetchSounds(
+  sounds: Iterable<Sound>,
+  isAhead = false,
+): Promise<Sound[]> {
   const sampled = [...new Set(sounds)].filter(isSampled)
   const sampleRate = output?.context.sampleRate ?? USUAL_SAMPLE_RATE
   const fetched = await Promise.allSettled(
-    sampled.map((sound) => fetchSamples(sound, sampleRate)),
+    sampled.map((sound) => fetchSamples(sound, sampleRate, isAhead)),
   )
   return sampled.filter((_, index) => fetched[index]?.status === 'rejected')
 }

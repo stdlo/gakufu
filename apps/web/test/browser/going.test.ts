@@ -382,6 +382,50 @@ test('a song is strummed in its pattern, and on a piano while its shapes are sho
   assert.deepEqual(errors, [])
 })
 
+test('a song waits for its sound to come before it plays, and is strummed in that alone', async () => {
+  const { page, errors } = await openApp()
+  await page.evaluate(() => {
+    const count = (kind: string) => {
+      const { dataset } = document.body
+      dataset[kind] = String(Number(dataset[kind] ?? 0) + 1)
+    }
+    const play = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function startCounted(...when) {
+      count('recorded')
+      play.apply(this, when)
+    }
+    const sound = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function startCounted(when) {
+      count('made')
+      sound.call(this, when)
+    }
+  })
+  const { promise: isLetThrough, resolve: letThrough } =
+    Promise.withResolvers<void>()
+  await page.route('**/later/sounds/**', async (route) => {
+    await isLetThrough
+    await route.continue()
+  })
+  await paste(page, 'Short Song\nTempo: 480\n\nG  Am\nla la')
+  await button(page, 'Options').click()
+  await page.locator('.sounds > summary').click()
+  await page
+    .getByRole('button', { name: 'Steel-string guitar, Loads 0.8 MB' })
+    .click()
+  await page.keyboard.press('Escape')
+  await button(page, 'Play').click()
+  await button(page, 'Loading').waitFor()
+  await page.getByText('“Steel-string guitar” is loading.').waitFor()
+  letThrough()
+  await button(page, 'Pause').waitFor()
+  await button(page, 'Play').waitFor()
+  // The six strings of a G, and the five of an Am.
+  assert.deepEqual(await page.evaluate(() => ({ ...document.body.dataset })), {
+    recorded: '11',
+  })
+  assert.deepEqual(errors, [])
+})
+
 test('a person who scrolls a song that is played has the page', async () => {
   const { page, errors } = await openApp(PHONE)
   await paste(page, songOf(20).replace('480', '200'))

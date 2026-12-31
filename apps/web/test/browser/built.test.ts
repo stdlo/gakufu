@@ -29,7 +29,12 @@ import {
 import type { Browser, CDPSession, Locator, Page } from 'playwright'
 import { build } from 'vite'
 import { builtApp, builtPackages } from './builtApp.ts'
-import { openInMore, openOptions, openSounds } from './editorPage.ts'
+import {
+  openInMore,
+  openOptions,
+  openSounds,
+  recordingsReady,
+} from './editorPage.ts'
 import { laidOut } from './laidOut.ts'
 import { printedPdf } from './madeBook.ts'
 import { savedScore } from './savedScore.ts'
@@ -686,7 +691,7 @@ test('a device that says it has 1 GB of memory is told to use the script, and no
   await context.close()
 })
 
-test('a sound is fetched when it is first chosen, its recordings alone, and from then on plays with no network', async () => {
+test('a sound is fetched when it is first chosen, its recordings alone, and from then on is made ready as its score is opened and plays with no network', async () => {
   asked.length = 0
   const page = await openControlled()
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
@@ -719,6 +724,8 @@ test('a sound is fetched when it is first chosen, its recordings alone, and from
   await page.context().setOffline(true)
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
+  // It is made ready before anything is played.
+  await recordingsReady(page, 'baroque-recorder')
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await page.getByRole('button', { name: 'Pause' }).waitFor()
   assert.equal(await page.locator('.status .notice').count(), 0)

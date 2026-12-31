@@ -39,7 +39,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
   sounds: [
     'A sound with a size is recordings of the instrument.',
     'They are fetched when it is first heard or chosen, then kept on this device.',
-    'Until they are here, a score plays in a sound made here.',
+    'Play waits a few seconds for it. After that the score plays to its end in a sound made here.',
     '“Made here” needs nothing fetched.',
     'Export MIDI names the part’s instrument, not its sound.',
   ],

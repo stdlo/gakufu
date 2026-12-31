@@ -13,7 +13,7 @@ import {
   REST,
   SHARP,
 } from './noteTools.tsx'
-import { usePlaying } from './playback.ts'
+import { PlayTool } from './PlayTool.tsx'
 import { PlusSheet } from './PlusSheet.tsx'
 import { useEditor } from './store.ts'
 import { keepFocus } from './keepFocus.ts'
@@ -32,19 +32,6 @@ export function DoneTool(props: { run: Run }) {
   return <Tool id="view" run={props.run} text="Done" isMain />
 }
 
-// Plays from what is being changed, to hear what was done to it, and stops.
-export function HearTool(props: { run: Run }) {
-  const playing = usePlaying()
-  return (
-    <Tool
-      id={playing ? 'play' : 'playFrom'}
-      run={props.run}
-      icon={playing ? 'pause' : 'play'}
-      label={playing ? 'Pause' : 'From here'}
-    />
-  )
-}
-
 // What a finger changes the selected notes with.
 function NoteKit(props: { run: Run; plus: React.ReactNode }) {
   const { run } = props
@@ -52,7 +39,7 @@ function NoteKit(props: { run: Run; plus: React.ReactNode }) {
     <div className="cells kit sevens">
       <LengthTools run={run} bases={LENGTHS_OF_A_NOTE} />
       <DotTool run={run} />
-      <HearTool run={run} />
+      <PlayTool run={run} fromHere />
       {props.plus}
       <Tool id="up" run={run} icon="up" />
       <Tool id="down" run={run} icon="down" />
