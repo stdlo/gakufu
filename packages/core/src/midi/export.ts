@@ -15,73 +15,22 @@ import {
   type PerformedMeasure,
 } from '../performance.ts'
 import { soundedNotes } from '../playedString.ts'
-import { TICKS_PER_QUARTER } from '../ticks.ts'
 import { barAt, timeLasting } from './bars.ts'
 import { onOneKeyboard } from './keyboard.ts'
 import type { MidiNote, MidiPedal } from './read.ts'
-
-// A file counts time in parts of a quarter, at most 32,767 of them. The
-// model's own count fits, so every length it has is exact in the file.
-const DIVISION = TICKS_PER_QUARTER
+import {
+  DIVISION,
+  keyEvent,
+  midiFile,
+  tempoEvent,
+  timeEvent,
+  trackName,
+  writeTrack,
+  type TrackEvent,
+} from './write.ts'
 
 const DRUM_CHANNEL = 9
 const CHANNELS = 16
-
-// The slowest tempo three bytes of microseconds can say, somewhat under four
-// quarters a minute.
-const MOST_MICROSECONDS = 0xffffff
-
-type TrackEvent = { tick: number; bytes: number[] }
-
-// A number in as many bytes as the format gives it, the highest first.
-function fixed(value: number, length: number): number[] {
-  return Array.from(
-    { length },
-    (_, index) => Math.floor(value / 256 ** (length - 1 - index)) % 256,
-  )
-}
-
-// A variable-length quantity: seven bits to a byte, the high bit set on
-// every byte but the last.
-function quantity(value: number): number[] {
-  const bytes = [value % 128]
-  let left = Math.floor(value / 128)
-  while (left > 0) {
-    bytes.unshift((left % 128) + 128)
-    left = Math.floor(left / 128)
-  }
-  return bytes
-}
-
-function meta(kind: number, data: number[]): number[] {
-  return [0xff, kind, ...quantity(data.length), ...data]
-}
-
-function trackName(name: string): number[] {
-  return meta(0x03, [...new TextEncoder().encode(name)])
-}
-
-const END_OF_TRACK = meta(0x2f, [])
-
-function chunk(kind: string, data: number[]): number[] {
-  const name = [...kind].map((letter) => letter.charCodeAt(0))
-  return name.concat(fixed(data.length, 4), data)
-}
-
-// A track that lasts until `end`. Events must be in the order of their
-// ticks. Each message is written whole, without running status.
-function writeTrack(events: TrackEvent[], end: number): number[] {
-  const data: number[] = []
-  let at = 0
-  for (const { tick, bytes } of [
-    ...events,
-    { tick: end, bytes: END_OF_TRACK },
-  ]) {
-    data.push(...quantity(tick - at), ...bytes)
-    at = tick
-  }
-  return chunk('MTrk', data)
-}
 
 // A measure as it is played, counted in ticks.
 type Bar = PerformedMeasure & { tick: number; ticks: number }
@@ -108,28 +57,11 @@ function tickAt(bars: Bar[], seconds: number): number {
   return bar ? bar.tick + ticksInto(bar, seconds) : 0
 }
 
-function tempoEvent(tempo: number): number[] {
-  const microseconds = Math.round(60_000_000 / tempo)
-  return meta(0x51, fixed(Math.min(MOST_MICROSECONDS, microseconds), 3))
-}
-
 // The signature of a measure as long as it is played: a pickup in four-four
 // is written as one-four, or every barline after it would be out of place.
 function timeOf({ time }: MeasureMeta, ticks: number): MeasureMeta['time'] {
   const isFull = ticks * time.beatType === time.beats * DIVISION * 4
   return isFull ? time : (timeLasting(ticks) ?? time)
-}
-
-// The second number is a power of two, the third says how many 24ths of a
-// quarter a metronome waits between clicks, and the last that a quarter is
-// eight 32nds.
-function timeEvent({ beats, beatType }: MeasureMeta['time']): number[] {
-  const click = Math.max(1, Math.round(96 / beatType))
-  return meta(0x58, [beats, Math.log2(beatType), click, 8])
-}
-
-function keyEvent({ fifths, mode }: MeasureMeta['key']): number[] {
-  return meta(0x59, [(fifths + 256) % 256, mode === 'minor' ? 1 : 0])
 }
 
 // The track every part follows. What a measure says is written where it is
@@ -174,7 +106,7 @@ const MOST_VELOCITY = 127
 // A note with how hard it is struck, of 127.
 type StruckNote = MidiNote & { velocity: number }
 
-function partTrack(
+export function partTrack(
   part: Part,
   index: number,
   notes: StruckNote[],
@@ -251,12 +183,5 @@ export function exportMidi(score: Score): Uint8Array<ArrayBuffer> {
       end,
     ),
   )
-  const header = chunk('MThd', [
-    ...fixed(1, 2),
-    ...fixed(tracks.length + 1, 2),
-    ...fixed(DIVISION, 2),
-  ])
-  return new Uint8Array(
-    header.concat(conductorTrack(score, bars, end), ...tracks),
-  )
+  return midiFile([conductorTrack(score, bars, end), ...tracks])
 }
