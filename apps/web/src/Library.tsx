@@ -26,6 +26,7 @@ import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
 import { SourceLink } from './SourceLink.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
+import { PullSign } from './PullSign.tsx'
 import { chooseSetting, getSettings } from './settings.ts'
 import { Shelf } from './Shelf.tsx'
 
@@ -204,6 +205,7 @@ export function Library(props: {
           setSearch(text)
         }}
       />
+      <PullSign />
       {/* No `accept`: Safari on a phone lets only the endings it knows be
           chosen, and .gakufu is not one. What a file is, is read from what is
           in it. */}

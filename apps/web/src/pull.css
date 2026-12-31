@@ -1,0 +1,145 @@
+/* The library pulled down past its top by a finger: the list goes down under the
+   row that stays, and a sign shows between them. `pulling.ts` says how far. */
+
+/* How far down the list is, in pixels. Not inherited but by what moves, so that
+   no row is styled again at each move of the finger. */
+@property --pulled {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.pull {
+  position: relative;
+}
+
+.pull,
+.pull * {
+  --pulled: inherit;
+}
+
+@media screen {
+  .pull[data-at] ~ :not(.popover, .sticker) {
+    --pulled: inherit;
+    translate: 0 calc(var(--pulled) * 1px);
+  }
+
+  /* The round label stands under the list there, and else beside it. */
+  @media (max-width: 1023px) {
+    .pull[data-at] ~ .sticker {
+      --pulled: inherit;
+      translate: 0 calc(var(--pulled) * 1px);
+    }
+  }
+}
+
+/* All of the room between the row and the list, that over the first row too. */
+.pull-sign {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--pulled) * 1px + var(--space-12));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  overflow: hidden;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.pull:not([data-at]) > .pull-sign {
+  display: none;
+}
+
+.pull-sign > .icon {
+  flex: none;
+}
+
+/* The ring closes as the list is pulled, and is whole and full where letting go
+   does it, with its arrow turned up. */
+.pull-ring {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--soft);
+  opacity: calc(var(--pulled) / 28);
+
+  > * {
+    grid-area: 1 / 1;
+  }
+
+  > svg:first-child {
+    width: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-dasharray: 1;
+    stroke-dashoffset: max(0, 1 - var(--pulled) / 56);
+    rotate: -90deg;
+  }
+
+  &[data-far] {
+    color: var(--on-accent);
+    background: var(--accent);
+    scale: 1.2;
+
+    /* No seam where the ends of it meet. */
+    > svg:first-child {
+      stroke-dasharray: none;
+    }
+
+    > .icon {
+      rotate: 180deg;
+    }
+  }
+}
+
+/* The list goes with the finger, and by itself only once that is lifted, in 180
+   milliseconds. The arrow turns over with a little spring. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .pull:is([data-at='busy'], [data-at='told'], [data-at='back']) {
+    ~ :not(.popover) {
+      transition: translate 180ms ease-out;
+    }
+
+    > .pull-sign {
+      transition:
+        height 180ms ease-out,
+        opacity 120ms ease-out;
+    }
+  }
+
+  .pull[data-at='back'] > .pull-sign {
+    opacity: 0;
+  }
+
+  .pull-ring,
+  .pull-ring > .icon {
+    transition:
+      scale 140ms cubic-bezier(0.3, 1.9, 0.5, 1),
+      rotate 140ms cubic-bezier(0.3, 1.9, 0.5, 1);
+  }
+
+  .pull[data-at='busy'] > .pull-sign > .icon {
+    animation: pull-turning 700ms linear infinite;
+  }
+
+  .pull[data-at='told'] > .pull-sign > .icon {
+    animation: pull-told 160ms cubic-bezier(0.3, 1.9, 0.5, 1);
+  }
+}
+
+@keyframes pull-turning {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes pull-told {
+  from {
+    scale: 0.4;
+  }
+}

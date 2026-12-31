@@ -46,6 +46,7 @@ import {
 } from './editorPage.ts'
 import { laidOut } from './laidOut.ts'
 import { printedPdf } from './madeBook.ts'
+import { fingerOn } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
 
 const TYPES: Record<string, string> = {
@@ -1308,10 +1309,11 @@ test('a font fetched before the service worker took over is there with no networ
 })
 
 // The library is all a visit may need, so it is not kept waiting for the
-// editor, the notation, or the music fonts. Its scripts are 189,800 bytes
-// now, 9,000 of them for the bars that stand while a score is opened: more than
-// the limit is to be looked at, and the limit moved only with a reason.
-test('the scripts the page starts with are under 194,000 bytes gzipped', async () => {
+// editor, the notation, or the music fonts. Its scripts are 194,200 bytes
+// now, 9,000 of them for the bars that stand while a score is opened and 1,300
+// for pulling the library down, which a finger may do at once: more than the
+// limit is to be looked at, and the limit moved only with a reason.
+test('the scripts the page starts with are under 195,000 bytes gzipped', async () => {
   const page = await readFile(join(dist, 'index.html'), 'utf8')
   const scripts = [
     ...page.matchAll(/<script[^>]+src="([^"]+)"/g),
@@ -1322,7 +1324,7 @@ test('the scripts the page starts with are under 194,000 bytes gzipped', async (
   for (const script of scripts) {
     bytes += gzipSync(await readFile(join(dist, script))).length
   }
-  assert.ok(bytes < 194_000, `${bytes} bytes`)
+  assert.ok(bytes < 195_000, `${bytes} bytes`)
 })
 
 test('the built app starts and draws a score with every other host refused, and asks none for anything', async () => {
@@ -1503,7 +1505,168 @@ test(
   },
 )
 
-test('Refresh in Options does by a key all that brings the app up to date', async (t) => {
+// The library on a phone, which its service worker controls.
+async function openOnPhone(reducedMotion?: 'reduce'): Promise<Page> {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    ...(reducedMotion && { reducedMotion }),
+  })
+  const page = await context.newPage()
+  await page.goto(address)
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  return page
+}
+
+// Where the row at the top and the list under it stand.
+function rowAndList(page: Page): Promise<{ row: number; list: number }> {
+  return page.evaluate(() => {
+    const top = (selector: string) =>
+      document.querySelector(selector)?.getBoundingClientRect().top ?? 0
+    return { row: top('.library > header'), list: top('.library > .rows') }
+  })
+}
+
+const pullSign = (page: Page) => page.locator('.library > .pull')
+
+async function pullIsOver(page: Page): Promise<void> {
+  await page.locator('.pull:not([data-at])').waitFor({ state: 'attached' })
+}
+
+async function pullIs(page: Page, at: 'pulled' | 'far' | 'busy') {
+  await page.locator(`.pull[data-at='${at}']`).waitFor({ state: 'attached' })
+}
+
+const timesLookedFor = () => asked.filter((file) => file === 'sw.js').length
+
+test(
+  'the library pulled down goes with the finger under the row that stays, says by its arrow when letting go will do it, and let go sooner does nothing',
+  chromiumOnly('only Chromium is told of a finger that is held'),
+  async () => {
+    const page = await openOnPhone()
+    const before = await rowAndList(page)
+    const lookedFor = timesLookedFor()
+    const finger = await fingerOn(page)
+    // Waits until the arrow has turned that way.
+    const arrowTurned = (way: string) =>
+      page.waitForFunction((way) => {
+        const arrow = document.querySelector('.pull .icon')
+        return arrow !== null && getComputedStyle(arrow).rotate === way
+      }, way)
+    await finger.down({ x: 195, y: 200 })
+    await finger.by(0, 160)
+    await pullIs(page, 'far')
+    await arrowTurned('180deg')
+    // Drawn up again it says that letting go does nothing now.
+    await finger.by(0, -90)
+    await pullIs(page, 'pulled')
+    await arrowTurned('none')
+    const pulled = await rowAndList(page)
+    assert.equal(pulled.row, before.row)
+    const down = pulled.list - before.list
+    assert.ok(down > 20 && down < 60, `The list is ${down} pixels down`)
+    await finger.up()
+    await pullIsOver(page)
+    assert.deepEqual(await rowAndList(page), before)
+    assert.equal(timesLookedFor(), lookedFor)
+    // No row was pressed.
+    assert.equal(page.url(), address)
+    await page.context().close()
+  },
+)
+
+test(
+  'a finger that came down on a list already scrolled, on the row at the top, or going sideways pulls nothing',
+  chromiumOnly('only Chromium is told of a finger that is held'),
+  async () => {
+    const page = await openOnPhone()
+    await page.setViewportSize({ width: 390, height: 220 })
+    const finger = await fingerOn(page)
+    const isPulled = () => page.locator('.pull[data-at]').count()
+    const before = await rowAndList(page)
+    await page.evaluate(() => document.body.scrollTo(0, 30))
+    await finger.down({ x: 195, y: 90 })
+    await finger.by(0, 120)
+    await page.waitForFunction(() => document.body.scrollTop === 0)
+    await finger.by(0, 5)
+    assert.equal(await isPulled(), 0)
+    await finger.up()
+    for (const [from, x, y] of [
+      [{ x: 50, y: 25 }, 0, 150],
+      [{ x: 100, y: 90 }, 150, 60],
+    ] as const) {
+      await finger.down(from)
+      await finger.by(x, y)
+      assert.equal(await isPulled(), 0)
+      await finger.up()
+    }
+    assert.deepEqual(await rowAndList(page), before)
+    await page.context().close()
+  },
+)
+
+test(
+  'the library pulled down far enough looks for a newer build, says how that ended, and offers one again without loading it',
+  chromiumOnly('only Chromium is told of a finger that is held'),
+  async (t) => {
+    firstBuildAfter(t)
+    const page = await openOnPhone()
+    const before = await rowAndList(page)
+    const pull = async () => {
+      await pullIsOver(page)
+      const finger = await fingerOn(page)
+      await finger.down({ x: 195, y: 200 })
+      await finger.by(0, 160)
+      await finger.up()
+    }
+    await pull()
+    await pullSign(page).getByText('Up to date.').waitFor()
+    await pullIsOver(page)
+    assert.deepEqual(await rowAndList(page), before)
+
+    await page.context().setOffline(true)
+    await pull()
+    await pullSign(page).getByText('No network.', { exact: true }).waitFor()
+    await page.context().setOffline(false)
+
+    // A page that is loaded anew has no such mark.
+    await page.evaluate(() => document.body.classList.add('not-loaded-anew'))
+    served = newer
+    await pull()
+    await pullSign(page).getByText('A newer Gakufu is ready.').waitFor()
+    const notice = page.locator('.update')
+    await notice.getByRole('button', { name: 'Later' }).tap()
+    await notice.waitFor({ state: 'detached' })
+    await pull()
+    await notice.getByRole('button', { name: 'Reload' }).waitFor()
+    assert.equal(await page.locator('body.not-loaded-anew').count(), 1)
+    await page.context().close()
+  },
+)
+
+test(
+  'with less motion asked for nothing of a pull moves by itself',
+  chromiumOnly('only Chromium is told of a finger that is held'),
+  async () => {
+    const page = await openOnPhone('reduce')
+    const finger = await fingerOn(page)
+    const moving = () => page.evaluate(() => document.getAnimations().length)
+    await finger.down({ x: 195, y: 200 })
+    await finger.by(0, 160)
+    await pullIs(page, 'far')
+    assert.equal(await moving(), 0)
+    await finger.up()
+    await pullIs(page, 'busy')
+    assert.equal(await moving(), 0)
+    await pullSign(page).getByText('Up to date.').waitFor()
+    assert.equal(await moving(), 0)
+    await page.context().close()
+  },
+)
+
+test('Refresh in Options does by a key what pulling the library down does', async (t) => {
   firstBuildAfter(t)
   const page = await openControlled()
   await page.getByRole('button', { name: 'Options' }).click()

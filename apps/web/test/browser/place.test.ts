@@ -15,6 +15,7 @@ import {
   secretOf,
   type Identity,
 } from '@gakufu/place'
+import { chromiumOnly } from '@gakufu/test-browser'
 import type {
   BrowserContext,
   BrowserContextOptions,
@@ -41,6 +42,7 @@ import {
   type ChosenFile,
 } from './madeBook.ts'
 import {
+  fingerOn,
   openApp as openPhone,
   openSample as openSampleOn,
 } from './phonePage.ts'
@@ -3417,6 +3419,42 @@ test('a place that fails is said to be down and is tried again, and is not said 
   await kept(desk, 'Aria')
   await synced(desk)
 })
+
+test(
+  'pulling the library down syncs at once, and says why it could not',
+  chromiumOnly('only Chromium is told of a finger that is held'),
+  async () => {
+    const { page: phone } = await openPhone()
+    const words = await startKeeping(phone)
+    const desk = await device()
+    await getBack(desk, words)
+    await makeScore(desk, 'Aria')
+    await toLibrary(desk)
+    await kept(desk, 'Aria')
+    assert.equal(await row(phone, 'Aria').count(), 0)
+
+    const pull = async () => {
+      await phone.locator('.pull:not([data-at])').waitFor({ state: 'attached' })
+      const finger = await fingerOn(phone)
+      await finger.down({ x: 195, y: 200 })
+      await finger.by(0, 160)
+      await finger.up()
+    }
+    const sign = phone.locator('.library > .pull')
+    await pull()
+    await sign.getByText('Up to date.').waitFor()
+    await row(phone, 'Aria').waitFor()
+
+    const isOfLibrary = ({ origin, pathname }: URL) =>
+      origin === place.address && pathname.startsWith('/v1/library')
+    await phone.route(isOfLibrary, (route) => route.abort())
+    await pull()
+    await sign.getByText('No answer. Check the network.').waitFor()
+    await phone.unroute(isOfLibrary)
+    await pull()
+    await sign.getByText('Up to date.').waitFor()
+  },
+)
 
 test('leaving does not wait for a tab that never ends its sync, and a place can be chosen again', async () => {
   const desk = await device()

@@ -33,6 +33,8 @@ const PATHS = {
   repeat:
     'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
   metronome: 'M9 3h6l4 18H5zM6.3 15h11.4M12 15l5-9',
+  // Three quarters of a ring, for what goes round while it works.
+  turning: 'M12 4a8 8 0 1 1-8 8',
   plus: 'M12 5v14M5 12h14',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17h.01',

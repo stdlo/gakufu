@@ -9,6 +9,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“New score” starts one, or a song. “Import” makes one of a file, a PDF, or a tab you have.',
     'The button at the end of a score’s row has what is done with it: share, save a copy, export, delete.',
     'The menu of a book’s row does it to all its pieces: duplicate them, or delete them.',
+    'Pull the list down with a finger and let go: it syncs, and looks for a newer Gakufu. So does “Refresh” in Options.',
     'The search finds a piece by its book’s name and its own, as in “studies 12”.',
   ],
   keeping: [

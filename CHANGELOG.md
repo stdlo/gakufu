@@ -460,6 +460,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- The library pulled down past its top and let go syncs at once and looks for a newer build, which it offers and never loads by itself.
 - “Stop”, “Slower”, and “Faster” are clear of the bar at the foot of an iPhone while a song is read.
 - A note dragged with a finger or a mouse no longer runs ahead of it on music that two fingers made larger.
 - While a score, a song, or pages are opened every bar stands where it stays: no bar shows at the top first and then at the foot, on a tablet and a computer too.
