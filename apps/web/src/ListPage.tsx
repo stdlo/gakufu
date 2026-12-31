@@ -93,8 +93,8 @@ export function ListPage(props: { id: string }) {
   const [first] = scores
   const others = library
     .filter(({ id, deleted }) => !list.scores.includes(id) && !deleted)
-    // A song is no piece of a book.
-    .filter(({ song }) => !list.book || !song)
+    // A song is no piece of a book, and all of a book's pages are in it already.
+    .filter(({ id, song }) => !list.book || (!song && id !== list.book.whole))
     .toSorted((a, b) => b.updated - a.updated)
 
   // The score whose row a pointer is over.
