@@ -460,6 +460,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- The circle opens after half a second, as a hold does elsewhere on a phone, so that a finger that pauses still scrolls, and while you view a slide goes by where your finger is on it.
+- A finger that slips on the circle changes nothing: between two choices, past its edge, back where it began, or with a tap beside it.
 - While you write notes, a choice on the circle changes the note you hold, and writing goes on where it was.
 - A quick turn to a length on the circle keeps it when your finger stops short.
 - Triplet is no longer on the circle of lengths, where it changed nothing.

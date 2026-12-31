@@ -7,7 +7,7 @@ import { expectSound } from '@gakufu/playback'
 import type { Hit } from '@gakufu/render'
 import { useEffect, useRef } from 'react'
 import type { Held } from './circle/circles.ts'
-import { HOLD_MS, takeHold } from './circle/holding.ts'
+import { HOLD_MS, STILL, takeHold } from './circle/holding.ts'
 import {
   goToWrite,
   headAt,
@@ -46,6 +46,7 @@ import {
   refAt,
   selectWritten,
   type Drawn,
+  type Point,
 } from './underPointer.ts'
 import { useHand } from './useHand.ts'
 import { openText } from './verseText.ts'
@@ -55,6 +56,7 @@ import { openText } from './verseText.ts'
 // `isMoving` once one does.
 type Contact = {
   pointerId: number
+  target: EventTarget
   x: number
   y: number
   time: number
@@ -62,7 +64,8 @@ type Contact = {
   isSelecting: boolean
   note?: NoteDrag
   isMoving: boolean
-  // What waits for the finger to have rested.
+  // Where the finger rests, and what waits for it to have rested there.
+  restsAt: { x: number; y: number }
   resting?: ReturnType<typeof setTimeout>
 }
 
@@ -314,15 +317,22 @@ export function useScorePointer(
 
   // Opens the circle for what a finger has rested on, which then belongs to
   // the circle.
-  function hold(from: Contact, target: EventTarget) {
-    if (!onHold || contact.current !== from || from.hasMoved) return
+  function hold(from: Contact) {
+    if (!onHold || contact.current !== from) return
     const held = takeHold(under, { clientX: from.x, clientY: from.y })
     if (!held) return
     contact.current = undefined
-    keepPageStill(target)
+    keepPageStill(from.target)
     takeFinger()
     const { x, y, pointerId } = from
     onHold({ ...held, at: { x, y }, by: { pointerId } })
+  }
+
+  // Waits for a finger to have rested where it is now.
+  function awaitHold(from: Contact, { clientX: x, clientY: y }: Point) {
+    clearTimeout(from.resting)
+    from.restsAt = { x, y }
+    from.resting = setTimeout(() => hold(from), HOLD_MS)
   }
 
   function onPointerDown(event: React.PointerEvent) {
@@ -353,6 +363,7 @@ export function useScorePointer(
     if (note) keepPageStill(target)
     const from: Contact = {
       pointerId: event.pointerId,
+      target,
       x: event.clientX,
       y: event.clientY,
       time: event.timeStamp,
@@ -360,9 +371,10 @@ export function useScorePointer(
       isSelecting: false,
       ...(note && { note }),
       isMoving: false,
+      restsAt: { x: event.clientX, y: event.clientY },
     }
     contact.current = from
-    if (onHold) from.resting = setTimeout(() => hold(from, target), HOLD_MS)
+    if (onHold) awaitHold(from, event)
   }
 
   // A run drawn while viewing is offered what a tapped note is, once the
@@ -506,7 +518,14 @@ export function useScorePointer(
   function onContactMove(event: React.PointerEvent, from: Contact) {
     const across = Math.abs(event.clientX - from.x)
     const along = Math.abs(event.clientY - from.y)
-    if (Math.max(across, along) >= DRAG_START) from.hasMoved = true
+    if (Math.max(across, along) >= DRAG_START) {
+      from.hasMoved = true
+      clearTimeout(from.resting)
+    } else if (onHold && !from.hasMoved) {
+      const { x, y } = from.restsAt
+      const gone = Math.hypot(event.clientX - x, event.clientY - y)
+      if (gone > STILL) awaitHold(from, event)
+    }
     const isUpOrDown = along >= FINGER_START && along > across
     if (from.note && !from.isMoving && !from.isSelecting && isUpOrDown) {
       from.isMoving = true

@@ -11,6 +11,7 @@ import {
 } from '@gakufu/core'
 import { remove } from '../src/changes.ts'
 import {
+  choiceAt,
   hasTurned,
   isOnCircle,
   meant,
@@ -31,17 +32,19 @@ import { select } from '../src/selection.ts'
 const PHONE = { left: 0, top: 0, right: 390, bottom: 844 }
 
 // What a finger means that slides from where a circle opened under it through
-// some places, `after` so many milliseconds.
+// some places, `after` so many milliseconds, while the score is changed or, with
+// `isViewing`, only looked at.
 function slidThrough(
   start: Point,
   middle: Point,
   after: number,
   through: Point[],
-  ways: Way[] = [...WAYS],
+  isViewing = false,
 ) {
+  const ways: Way[] = [...WAYS]
   const slide = through.reduce(
     (one, at) => slideOn(one, at, after),
-    startSlide(start, middle, 0),
+    startSlide(start, middle, 0, !isViewing),
   )
   const at = through.at(-1) ?? start
   return { way: meant(slide, at, ways), turned: hasTurned(slide, at) }
@@ -65,13 +68,23 @@ test('a circle on a screen too small for it is in the middle of it', () => {
   )
 })
 
-test('a slide goes to the nearest choice, and to none far from every one', () => {
+test('a slide goes to the choice it goes straight to, and to none between two or where there is none', () => {
   assert.equal(towards({ x: 0, y: -70 }, [...WAYS]), 'n')
   assert.equal(towards({ x: 50, y: -50 }, [...WAYS]), 'ne')
   assert.equal(towards({ x: -70, y: 10 }, [...WAYS]), 'w')
-  // A circle of few choices takes a careless slide too.
-  assert.equal(towards({ x: 50, y: -50 }, ['n', 's']), 'n')
-  assert.equal(towards({ x: 70, y: 0 }, ['n', 's']), undefined)
+  assert.equal(towards({ x: 29, y: -70 }, [...WAYS]), undefined)
+  assert.equal(towards({ x: 50, y: -50 }, ['n', 's']), undefined)
+})
+
+test('a finger is on a choice where its button is, and on none between two or past the rim', () => {
+  const middle = { x: 200, y: 400 }
+  const on = (x: number, y: number) => choiceAt({ x, y }, middle, [...WAYS])
+  assert.equal(on(200, 324), 'n')
+  assert.equal(on(200, 298), 'n')
+  assert.equal(on(200, 294), undefined)
+  assert.equal(on(200, 360), undefined)
+  assert.equal(on(229, 330), undefined)
+  assert.equal(on(146, 346), 'nw')
 })
 
 test('a finger that slides soon after the circle opens is read by its way alone, wherever the circle had to move', () => {
@@ -79,6 +92,28 @@ test('a finger that slides soon after the circle opens is read by its way alone,
   const middle = middleFor(corner, PHONE)
   const up = [{ x: 380, y: 730 }]
   assert.equal(slidThrough(corner, middle, 400, up).way, 'n')
+})
+
+test('while viewing, a finger that slides at once is read by where it is, as a later one is', () => {
+  const corner = { x: 380, y: 800 }
+  const middle = middleFor(corner, PHONE)
+  const slid = (at: Point) => slidThrough(corner, middle, 100, [at], true)
+  assert.equal(slid({ x: 380, y: 730 }).way, undefined)
+  assert.equal(slid({ x: 230, y: 642 }).way, 'n')
+})
+
+test('a slide that goes on past the circle is a scroll, and means nothing', () => {
+  const at = { x: 200, y: 400 }
+  for (const [after, isViewing] of [
+    [100, false],
+    [900, false],
+    [100, true],
+  ] as const) {
+    const up = (y: number) =>
+      slidThrough(at, at, after, [{ x: 200, y }], isViewing).way
+    assert.equal(up(330), 'n')
+    assert.equal(up(290), undefined)
+  }
 })
 
 test('a finger that slides later is read by where it is on the circle, and means nothing until it is there', () => {
@@ -91,15 +126,26 @@ test('a finger that slides later is read by where it is on the circle, and means
   assert.equal(slidThrough(corner, middle, 900, [{ x: 306, y: 718 }]).way, 'e')
 })
 
-test('a finger held near an edge, where a choice of the circle is under it, means that only once it has gone somewhere', () => {
+test('a finger held near an edge, where a choice of the circle is under it, means nothing there, and nothing once it is back', () => {
   const edge = { x: 60, y: 400 }
   const middle = middleFor(edge, PHONE)
   const slid = (...through: Point[]) =>
     slidThrough(edge, middle, 900, through).way
   assert.equal(slid({ x: 60, y: 420 }), undefined)
-  assert.equal(slid({ x: 100, y: 400 }), 'w')
-  assert.equal(slid({ x: 10, y: 400 }), 'w')
-  assert.equal(slid({ x: 100, y: 400 }, { x: 62, y: 400 }), 'w')
+  assert.equal(slid({ x: 95, y: 400 }), 'w')
+  assert.equal(slid({ x: 160, y: 324 }), 'n')
+  assert.equal(slid({ x: 160, y: 324 }, { x: 72, y: 392 }), undefined)
+})
+
+test('a finger that goes back to where it came down means nothing on the circle of a choice either', () => {
+  const began = { x: 200, y: 120 }
+  const at = { x: 276, y: 190 }
+  const back = (to: Point) => {
+    const slide = { ...startSlide(at, at, 0, true), began }
+    return meant(slideOn(slide, to, 100), to, [...WAYS])
+  }
+  assert.equal(back({ x: 206, y: 124 }), undefined)
+  assert.equal(back({ x: 240, y: 154 }), 'nw')
 })
 
 test('a finger that slides back to the middle, or only trembles, means nothing', () => {
@@ -127,10 +173,10 @@ test('a known slide that turns goes on into the choice it went to, and one that 
   assert.equal(turned({ x: 270, y: 350 }, 900), false)
 })
 
-test('a tap is on an open circle as far out as its words, and beside it from there', () => {
+test('a tap is on an open circle as far out as its plate, and beside it from there', () => {
   const middle = { x: 200, y: 400 }
-  assert.equal(isOnCircle({ x: 340, y: 400 }, middle), true)
-  assert.equal(isOnCircle({ x: 200, y: 570 }, middle), false)
+  assert.equal(isOnCircle({ x: 305, y: 400 }, middle), true)
+  assert.equal(isOnCircle({ x: 200, y: 508 }, middle), false)
 })
 
 // An event of the first measure of Ode to Joy, whose upper staff has the

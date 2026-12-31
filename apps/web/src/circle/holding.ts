@@ -24,8 +24,12 @@ import {
 } from '../underPointer.ts'
 import { kindSelected, modeFor, type Held } from './circles.ts'
 
-// How long, in milliseconds, a finger rests before the circle opens round it.
-export const HOLD_MS = 333
+// How long, in milliseconds, a finger rests before the circle opens round it, as
+// long as iOS takes to call a press a hold, and how far, in CSS pixels, it goes
+// meanwhile and is still. One that goes on further, however slowly, is about to
+// scroll.
+export const HOLD_MS = 500
+export const STILL = 6
 
 // What a finger that rests is on, selected, and the mode that changes it. What
 // is selected stays so, a run of notes too, and beside the notes a finger is

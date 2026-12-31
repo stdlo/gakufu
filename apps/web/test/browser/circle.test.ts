@@ -156,11 +156,91 @@ test('back in the middle, with a second finger down, or by a tap beside it, the 
   await closed('a second finger')
 
   await finger.hold(note)
+  await finger.by(-70, 0)
+  await finger.cancel()
+  await closed('a call')
+
+  const measure = { ...note, y: note.y + 36 }
+  for (const [how, held, beside] of [
+    ['a tap far from it', note, () => ASIDE],
+    // Past the plate, in the direction of a choice.
+    ['a tap close to it', note, ({ x, y }) => ({ x: x - 88, y: y + 88 })],
+    [
+      'a tap close to a measure’s',
+      measure,
+      ({ x, y }) => ({ x: x - 88, y: y + 88 }),
+    ],
+    ['a tap under a word', note, ({ x, y }) => ({ x: x + 95, y: y + 71 })],
+  ] satisfies [string, Point, (middle: Point) => Point][]) {
+    await finger.hold(held)
+    await finger.up()
+    // It stays open for whoever reads it first.
+    const plate = await page.locator('.circle-plate').boundingBox()
+    assert.ok(plate)
+    const { x, y } = beside({
+      x: plate.x + plate.width / 2,
+      y: plate.y + plate.height / 2,
+    })
+    await page.touchscreen.tap(x, y)
+    await closed(how)
+  }
+})
+
+test('near an edge, where the circle stands beside the finger, a slide back to where it began does nothing', async () => {
+  const { page, finger } = await openApp()
+  const before = await stored(page, ODE)
+  const note = await notehead(page, 0)
+  await finger.hold(note)
+  await finger.goTo(await placeOf(page, 'Sharp'))
+  await isLit(page, 'Sharp')
+  await finger.goTo({ x: note.x + 6, y: note.y - 6 })
+  assert.equal(await page.locator('[data-lit]').count(), 0)
   await finger.up()
-  // It stays open for whoever reads it first.
-  assert.equal(await choice(page, 'Sharp').isVisible(), true)
-  await page.touchscreen.tap(ASIDE.x, ASIDE.y)
-  await closed('a tap beside it')
+  await circleOn(page).waitFor({ state: 'detached' })
+  assert.deepEqual(await stored(page, ODE), before)
+})
+
+test('a slide that goes back from the circle of Length does nothing, and leaves the first circle for a tap', async () => {
+  const { page, finger } = await openApp()
+  const before = await stored(page, ODE)
+  const note = await notehead(page, 1)
+  await finger.hold(note)
+  await finger.goTo(await placeOf(page, 'Length'))
+  await choice(page, 'Whole').waitFor()
+  await finger.goTo(note)
+  await finger.up()
+  await choice(page, 'Sharp').waitFor()
+  assert.deepEqual(await stored(page, ODE), before)
+})
+
+test('a finger that rests for less than half a second, or creeps, scrolls, and a longer slide than the circle is wide does nothing', async () => {
+  const { page, errors, finger } = await openApp()
+  const before = await stored(page, ODE)
+  const note = await notehead(page, 1)
+  await page.clock.install()
+  await finger.down(note)
+  await page.clock.runFor(450)
+  assert.equal(await circleOn(page).count(), 0)
+  await finger.by(0, -150)
+  await finger.up()
+  assert.ok((await scrolled(page)) > 0)
+  await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
+
+  await finger.down(note)
+  await page.clock.runFor(300)
+  await finger.by(0, -8)
+  await page.clock.runFor(300)
+  assert.equal(await circleOn(page).count(), 0)
+  // It holds what it was on, once it is still.
+  await page.clock.runFor(200)
+  await circleOn(page).waitFor()
+  await finger.by(0, -150)
+  assert.equal(await page.locator('[data-lit]').count(), 0)
+  await finger.up()
+  await circleOn(page).waitFor({ state: 'detached' })
+  assert.deepEqual(await stored(page, ODE), before)
+  assert.equal(await modeNow(page), 'view')
+  assert.deepEqual(errors, [])
 })
 
 test('while notes are written, each choice is for what is held, and writing goes on where it was', async () => {
@@ -365,7 +445,7 @@ test('Length opens a second circle where the finger rests on it, and the lengths
   await choice(page, 'Whole').waitFor()
   assert.equal(
     await choicesOn(page),
-    'n Whole, ne Half, e Quarter, se Eighth, s 16th, sw 32nd, w Dot',
+    'n Whole, ne Half, e Quarter, se Eighth, s 16th, sw 32nd, nw Dot',
   )
   assert.equal(
     await choice(page, 'Quarter').getAttribute('aria-checked'),

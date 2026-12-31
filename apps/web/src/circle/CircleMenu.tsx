@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Icon } from '../icons.tsx'
 import { useLeaving } from '../leaving.ts'
 import type { Choice, Held } from './circles.ts'
@@ -82,7 +83,9 @@ export function CircleMenu(props: {
     const { x, y } = placeOf(choice.way)
     const origin = { x: ring.middle.x + x, y: ring.middle.y + y }
     go(() => origin)
-    setRing({ choices: choice.ring, middle, origin, from: choice })
+    // At once, so that the finger's next move is not read by the last circle.
+    const { ring: choices } = choice
+    flushSync(() => setRing({ choices, middle, origin, from: choice }))
   }
 
   // A choice with choices of its own opens them in its circle's place.

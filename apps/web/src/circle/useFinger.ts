@@ -3,10 +3,12 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { keepPageStill, takeFinger } from '../stillPage.ts'
+import { getEditor } from '../store.ts'
 import type { Choice, Held } from './circles.ts'
 import {
   awayFrom,
   between,
+  choiceAt,
   hasTurned,
   isOnCircle,
   meant,
@@ -23,6 +25,8 @@ import {
 // time and is still resting.
 const REST_MS = 300
 const REST_REACH = 8
+// How far a tap slips and is still one.
+const TAP_SLIP = 14
 
 // The choices that are open, those of what is held, or the ones that one of
 // them has, which `from` then is. They come out of `origin`.
@@ -46,15 +50,26 @@ export function middleNear(layer: HTMLElement, at: Point): Point {
   })
 }
 
-// A finger that is down, where it is and what it has done. `isTap` is one that
-// came down on a circle that was open, and not the one that opened it. `rested`
-// is where it last came to rest.
+// A slide of the finger that opened a circle. While viewing it goes by where it
+// is on the circle, since what goes one way at once may be a scroll that began
+// with a rest.
+function slideFrom(at: Point, middle: Point): Slide {
+  const mayKnow = getEditor().mode.name !== 'view'
+  return startSlide(at, middle, performance.now(), mayKnow)
+}
+
+// A finger that is down: where it came down, where it is, and where it last came
+// to rest. `slide` is that of the finger that opened the circle, and one without
+// came down on a circle that was open, and taps. `on` is the choice it is on,
+// or the one a tap came down on, and `lit` the one that lifting it does.
 type Finger = {
   pointerId: number
+  from: Point
   at: Point
   rested: Point
-  slide: Slide
-  isTap: boolean
+  slide?: Slide
+  on?: Choice | undefined
+  lit?: Choice | undefined
 }
 
 export function useFinger(props: {
@@ -80,24 +95,30 @@ export function useFinger(props: {
   useEffect(() => {
     const { at, by } = held
     if (!by || !layer.current) return
-    const slide = startSlide(
-      at,
-      middleNear(layer.current, at),
-      performance.now(),
-    )
-    finger.current = { ...by, at, rested: at, slide, isTap: false }
+    const slide = slideFrom(at, middleNear(layer.current, at))
+    finger.current = { ...by, from: at, at, rested: at, slide }
   }, [held, layer])
 
-  function choiceTo(way: Way | undefined): Choice | undefined {
-    return ring?.choices.find((choice) => choice.way === way)
+  function light(on: Finger, choice: Choice | undefined) {
+    on.lit = choice
+    setLit(choice?.way)
   }
 
   function meantIn(choices: Choice[], slide: Slide, at: Point) {
-    return meant(
-      slide,
-      at,
-      choices.map(({ way }) => way),
-    )
+    const ways = choices.map(({ way }) => way)
+    const way = meant(slide, at, ways)
+    return choices.find((choice) => choice.way === way)
+  }
+
+  // The choice a tap comes down on: its button, or its word outside the plate.
+  // It goes by the place, since a browser may give a touch to a button beside it.
+  function tappedIn({ choices, middle }: Ring, at: Point) {
+    const ways = choices.map(({ way }) => way)
+    const button = document
+      .elementFromPoint(at.x, at.y)
+      ?.closest<HTMLElement>('[data-way]')
+    const way = button ? button.dataset.way : choiceAt(at, middle, ways)
+    return choices.find((choice) => choice.way === way)
   }
 
   function onDown(event: PointerEvent) {
@@ -112,60 +133,62 @@ export function useFinger(props: {
     keepPageStill(event.target)
     takeFinger()
     const at = { x: event.clientX, y: event.clientY }
-    const slide: Slide = {
-      ...startSlide(at, ring.middle, performance.now()),
-      kind: 'looking',
-    }
+    const on = tappedIn(ring, at)
     finger.current = {
       pointerId: event.pointerId,
+      from: at,
       at,
       rested: at,
-      slide,
-      isTap: true,
+      on,
     }
     props.onLean(between(ring.middle, at))
-    if (isOnCircle(at, ring.middle)) setLit(meantIn(ring.choices, slide, at))
+    light(finger.current, on)
   }
 
   function onMove(event: PointerEvent) {
     const on = finger.current
-    if (!on || !ring || !layer.current || event.pointerId !== on.pointerId)
-      return
+    if (!on || !ring || event.pointerId !== on.pointerId) return
     const at = { x: event.clientX, y: event.clientY }
     on.at = at
-    on.slide = slideOn(on.slide, at, performance.now())
     props.onLean(between(ring.middle, at))
-    const { far } = on.slide
-    const into = hasTurned(on.slide, at)
-      ? choiceTo(meantIn(ring.choices, on.slide, far))
-      : undefined
+    if (on.slide) onSlide(on, slideOn(on.slide, at, performance.now()), ring)
+    else light(on, awayFrom(on.from, at) <= TAP_SLIP ? on.on : undefined)
+  }
+
+  function onSlide(on: Finger, slide: Slide, { choices }: Ring) {
+    on.slide = slide
+    if (!layer.current) return
+    const { at } = on
+    const { far } = slide
+    const into = hasTurned(slide, at) ? meantIn(choices, slide, far) : undefined
     if (into?.ring) {
       // It may have rested on the choice a moment before it turned.
       clearTimeout(resting.current)
       const middle = middleNear(layer.current, far)
-      on.slide = { ...on.slide, start: far, middle, far: at }
+      on.slide = { ...slide, start: far, middle, far: at }
       props.onEnter(into, middle)
-      setLit(meantIn(into.ring, on.slide, at))
+      on.on = meantIn(into.ring, on.slide, at)
+      light(on, on.on)
       return
     }
-    const way = meantIn(ring.choices, on.slide, at)
-    setLit(way)
-    if (way === lit && awayFrom(on.rested, at) <= REST_REACH) return
+    const choice = meantIn(choices, slide, at)
+    if (choice !== on.on) light(on, choice)
+    else if (awayFrom(on.rested, at) <= REST_REACH) return
+    on.on = choice
     on.rested = at
     clearTimeout(resting.current)
-    const choice = choiceTo(way)
-    if (choice?.ring && !on.isTap) {
-      resting.current = setTimeout(() => goInto(choice), REST_MS)
+    if (choice?.ring) {
+      resting.current = setTimeout(() => goInto(on, slide, choice), REST_MS)
     }
   }
 
   // Opens the choices of the choice a finger rests on, round the finger.
-  function goInto(choice: Choice) {
-    const on = finger.current
-    if (!on || !layer.current) return
+  function goInto(on: Finger, { began }: Slide, choice: Choice) {
+    if (!layer.current) return
     const middle = middleNear(layer.current, on.at)
-    on.slide = startSlide(on.at, middle, performance.now())
-    setLit(undefined)
+    on.slide = { ...slideFrom(on.at, middle), began }
+    on.on = undefined
+    light(on, undefined)
     props.onEnter(choice, middle)
   }
   useEffect(() => () => clearTimeout(resting.current), [])
@@ -175,12 +198,11 @@ export function useFinger(props: {
     if (!on || !ring || event.pointerId !== on.pointerId) return
     clearTimeout(resting.current)
     finger.current = undefined
-    // Let go where it opened, the circle stays open for a tap.
-    if (on.slide.kind === 'resting') return
-    const choice = choiceTo(lit)
     setLit(undefined)
-    if (choice) props.onChoose(choice)
-    else if (on.isTap && !isOnCircle(on.at, ring.middle)) onClose()
+    if (on.lit) props.onChoose(on.lit)
+    // Let go where it opened, the circle stays open for a tap.
+    else if (on.slide?.kind === 'resting') return
+    else if (!on.slide && !isOnCircle(on.at, ring.middle)) onClose()
     else props.onBack()
   }
 

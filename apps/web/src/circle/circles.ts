@@ -83,6 +83,7 @@ export type Choice = {
   ring?: Choice[]
 }
 
+// The way back from Length has none of them, for a finger that goes back.
 const LENGTHS: [Way, DurationBase, string][] = [
   ['n', 'whole', 'Whole'],
   ['ne', 'half', 'Half'],
@@ -111,7 +112,7 @@ function lengthOf(editor: Editor): Choice {
         command: commandById(`length-${base}`),
       })),
       {
-        way: 'w',
+        way: 'nw',
         word: 'Dot',
         sign: { glyph: DOT, kind: 'small' },
         isOn: (now?.dots ?? 0) > 0,
