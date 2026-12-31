@@ -631,7 +631,7 @@ test('in every look what is said on the status line is a sentence in ordinary le
     )
     await openFrom(page, 'Options')
     assert.match(
-      await page.locator('#options p.detail').innerText(),
+      await page.locator('#options p.detail').first().innerText(),
       /^Ode to Joy · 16 measures$/i,
     )
     assert.equal(
