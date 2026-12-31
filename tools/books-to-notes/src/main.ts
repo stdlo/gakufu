@@ -1,12 +1,13 @@
 // Turns books of printed music into notes: `pnpm books <a folder, or PDFs>`.
 // README.md beside this folder says how it is used.
 
+import { existsSync } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { constants, setPriority } from 'node:os'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { downloadsLacking, readerFiles } from '@gakufu/reader/fetch'
-import { openBook, writeWhole, type Book, type Pdf } from './book.ts'
+import { booksIn, openBook, writeWhole, type Pdf } from './book.ts'
 import { listPage, whatCameOf } from './listPage.ts'
 import { readBook } from './readPieces.ts'
 
@@ -116,16 +117,17 @@ async function main(): Promise<void> {
   const beside = (await stat(first)).isDirectory() ? first : dirname(first)
   const to = resolve(values.to ?? join(beside, 'Gakufu'))
   const list = join(to, 'pieces.html')
-  const books: Book[] = []
+  // The books of earlier runs are on the list too.
+  const writeList = async () =>
+    writeWhole(list, listPage(await booksIn(to), to))
   for (const pdf of pdfs) {
     try {
       const book = await openBook(pdf, to, { oneStaffPart: asked, say })
-      books.push(book)
       await readBook(book, pdf.path, {
         async onDone(index) {
           const piece = book.pieces[index]
           if (piece) say(`${piece.title}: ${whatCameOf(piece)}`)
-          await writeWhole(list, listPage(books, to))
+          await writeList()
         },
         onStopped(index) {
           process.exitCode = 1
@@ -138,8 +140,8 @@ async function main(): Promise<void> {
       say(`${pdf.name}: ${whyOf(error)}`)
     }
   }
-  if (books.length === 0) return
-  await writeWhole(list, listPage(books, to))
+  if (!existsSync(to)) return
+  await writeList()
   say(`Every piece is listed in ${list}`)
 }
 

@@ -3,7 +3,14 @@
 // there.
 
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { textThatFits } from '@gakufu/core'
 import {
@@ -78,6 +85,19 @@ export async function loadBook(folder: string): Promise<Book | undefined> {
     await readFile(path, 'utf8'),
   )
   return { ...kept, name: basename(folder), folder }
+}
+
+// Every book that was begun in a folder, whichever run of the tool did it, by
+// its name.
+export async function booksIn(to: string): Promise<Book[]> {
+  if (!existsSync(to)) return []
+  const inside = await readdir(to, { withFileTypes: true })
+  const names = inside
+    .filter((one) => one.isDirectory())
+    .map(({ name }) => name)
+    .toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  const books = await Promise.all(names.map((name) => loadBook(join(to, name))))
+  return books.filter((book) => book !== undefined)
 }
 
 // Finds where each piece of a book begins, by drawing every page of it once.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -7,6 +7,7 @@ import type { ReadPages } from '@gakufu/reader/page'
 import type { SecondLook } from '@gakufu/reader/unlike'
 import { issuesOf } from '@gakufu/web/issues'
 import {
+  booksIn,
   fileOfPiece,
   loadBook,
   piecesLeft,
@@ -69,6 +70,27 @@ const readPages = (measuresFound?: number) =>
     [{ picture: new Blob([Uint8Array.of(1, 2, 3)]), width: 300, height: 100 }],
     measuresFound,
   )
+
+test('the books of every run are found where they are written, in the order of their names', async (context) => {
+  const to = await mkdtemp(join(tmpdir(), 'gakufu-books-'))
+  context.after(() => rm(to, { recursive: true }))
+  for (const name of ['Book 10', 'Book 2']) {
+    const folder = join(to, name)
+    await mkdir(folder)
+    await saveBook({ ...bookIn(folder), name })
+  }
+  await mkdir(join(to, 'No book'))
+  await writeFile(join(to, 'pieces.html'), '')
+  const books = await booksIn(to)
+  assert.deepEqual(
+    books.map(({ name, folder }) => [name, folder]),
+    [
+      ['Book 2', join(to, 'Book 2')],
+      ['Book 10', join(to, 'Book 10')],
+    ],
+  )
+  assert.deepEqual(books[0]?.pieces, bookIn(to).pieces)
+})
 
 const STUDY = { id: 'study', title: 'Study' }
 
