@@ -41,6 +41,8 @@ export function useMetronome(): Metronome {
   const [lit, setLit] = useState<number>()
   const going = useRef<AbortController>(undefined)
   const run = useRef<Run>(undefined)
+  // What is set now, for a start that waits for the sound to come on.
+  const set = useRef({ tempo, beats, between, clickSound })
 
   function stop(why?: string) {
     going.current?.abort()
@@ -59,7 +61,8 @@ export function useMetronome(): Metronome {
     try {
       const output = await turnOn()
       if (signal.aborted) return
-      const counting = { tempo, beats, between, from: 0, first: 0 }
+      const { clickSound, ...pace } = set.current
+      const counting = { ...pace, from: 0, first: 0 }
       const click = new Click()
       click.start(
         output,
@@ -79,6 +82,7 @@ export function useMetronome(): Metronome {
   }
 
   useEffect(() => {
+    set.current = { tempo, beats, between, clickSound }
     if (!run.current) return
     const { click, counting: before, context } = run.current
     const pace = { tempo, beats, between }

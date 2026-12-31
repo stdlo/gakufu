@@ -375,6 +375,28 @@ test('the metronome clicks at its tempo by the audio clock, follows it at once, 
   assert.deepEqual(errors, [])
 })
 
+test('what is set for the metronome while its sound is still coming on holds from its first click', async () => {
+  const { page, errors } = await openTool('metronome')
+  await page.getByLabel('Beats a minute').fill('240')
+  await page.keyboard.press('Enter')
+  // Both presses are over before the sound can be on.
+  await page.evaluate(() => {
+    const press = (name: string) =>
+      [...document.querySelectorAll<HTMLElement>('.tools-screen button')]
+        .find((one) => (one.ariaLabel ?? one.textContent) === name)
+        ?.click()
+    press('Start')
+    press('One beat fewer')
+  })
+  await page.waitForFunction(() => window.standIn.clicks.length >= 5)
+  const clicks = await page.evaluate(() => window.standIn.clicks.slice(0, 5))
+  assert.deepEqual(
+    clicks.map(({ rate }) => rate),
+    [1, 0.5, 0.5, 1, 0.5],
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('a tempo is tapped with a key, and typed, slid, or stepped, within what a metronome has', async () => {
   const { page, errors } = await openTool('metronome')
   const tempo = page.getByLabel('Beats a minute')
