@@ -46,6 +46,16 @@ test('a recording is kept at half the samples of a sound card, a second at a tim
   assert.deepEqual([...(lots[1] ?? [])], [16384, 32767, -32767])
 })
 
+test('a recording that is ended as it is given a lot has that lot once', () => {
+  const lots: number[] = []
+  const thinner = new Thinner(22050, (lot) => {
+    lots.push(lot.length)
+    if (lots.length === 2) thinner.end()
+  })
+  thinner.hear(new Float32Array(2 * 22050 + 100))
+  assert.deepEqual(lots, [22050, 22050])
+})
+
 test('a wave is drawn as high as its loudest moment is loud', () => {
   const samples = new Float32Array(400)
   samples[150] = -0.5

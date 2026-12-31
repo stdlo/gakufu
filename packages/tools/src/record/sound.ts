@@ -42,8 +42,10 @@ export class Thinner {
 
   // Gives what has come since the last lot.
   end(): void {
-    if (this.#filled > 0) this.#give(this.#lot.slice(0, this.#filled))
+    const lot = this.#lot.slice(0, this.#filled)
+    // Whoever is given the last lot there is room for ends it from there.
     this.#filled = 0
+    if (lot.length > 0) this.#give(lot)
   }
 }
 
