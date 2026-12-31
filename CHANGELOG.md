@@ -460,6 +460,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- A quick turn to a length on the circle keeps it when your finger stops short.
 - Triplet is no longer on the circle of lengths, where it changed nothing.
 - The arrow keys go round the second circle too, and no longer change the note under it.
 - “Delete the finger” on the circle takes the number you hold, and leaves the others of its chord.

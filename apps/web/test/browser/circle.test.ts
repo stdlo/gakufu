@@ -72,6 +72,10 @@ function choice(page: Page, name: string) {
   return circleOn(page).getByLabel(name, { exact: true })
 }
 
+async function isLit(page: Page, name: string): Promise<void> {
+  await choice(page, name).and(page.locator('[data-lit]')).waitFor()
+}
+
 async function placeOf(page: Page, name: string): Promise<Point> {
   const box = await choice(page, name).boundingBox()
   assert.ok(box)
@@ -217,6 +221,26 @@ test('the finger that is held on a chord is taken away by itself', async () => {
   assert.deepEqual(await fingers(), [5, 3, 1])
   await finger.choose(await written(page, '3'), 'Delete')
   assert.deepEqual(await fingers(), [5, undefined, 1])
+  assert.deepEqual(errors, [])
+})
+
+test('a quick turn from Length that stops short keeps the length it has lit', async () => {
+  const { page, errors, finger } = await openApp()
+  const { x, y } = await notehead(page, 1)
+  await page.touchscreen.tap(x, y)
+  await press(page, 'Change')
+  await page.clock.install()
+  await finger.down({ x, y })
+  await page.clock.runFor(500)
+  await circleOn(page).waitFor()
+  await finger.by(76, 0)
+  // Just so far that its last move is the one that turns.
+  await finger.by(22.5, 22.5)
+  await isLit(page, 'Eighth')
+  await page.clock.runFor(400)
+  await isLit(page, 'Eighth')
+  await finger.up()
+  assert.equal((await stored(page, ODE))[1], 'E4 eighth')
   assert.deepEqual(errors, [])
 })
 

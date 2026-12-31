@@ -140,6 +140,8 @@ export function useFinger(props: {
       ? choiceTo(meantIn(ring.choices, on.slide, far))
       : undefined
     if (into?.ring) {
+      // It may have rested on the choice a moment before it turned.
+      clearTimeout(resting.current)
       const middle = middleNear(layer.current, far)
       on.slide = { ...on.slide, start: far, middle, far: at }
       props.onEnter(into, middle)
