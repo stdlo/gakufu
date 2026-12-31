@@ -63,7 +63,9 @@ function modeDetail(editor: Editor): string | undefined {
   if (isStacking(editor)) return 'notes go into one chord'
   if (mode.name === 'lyrics') return `verse ${mode.verse}`
   if (mode.name === 'fingers') return fingersDetail(editor)
-  if (mode.name === 'measures') return measuresDetail(editor)
+  if (mode.name === 'measures') {
+    return `${measuresDetail(editor)} · changes go to the whole measure`
+  }
   return undefined
 }
 

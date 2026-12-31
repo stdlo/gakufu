@@ -2918,7 +2918,10 @@ test('M twice selects the measure on both staves, the fingering panel then shows
   for (const key of ['e', 'p', ']', 'm']) await page.keyboard.press(key)
   const status = page.locator('.status')
   assert.equal(await status.locator('.mode').textContent(), 'Measures')
-  assert.equal(await status.locator('.mode-detail').textContent(), '2 of 16')
+  assert.equal(
+    await status.locator('.mode-detail').textContent(),
+    '2 of 16 · changes go to the whole measure',
+  )
   const handsAre = (...names: string[]) =>
     page.waitForFunction(
       (expected) =>
@@ -2933,7 +2936,7 @@ test('M twice selects the measure on both staves, the fingering panel then shows
   await page.keyboard.press('m')
   assert.equal(
     await status.locator('.mode-detail').textContent(),
-    '2 of 16 · both staves',
+    '2 of 16 · both staves · changes go to the whole measure',
   )
   await handsAre('Left hand', 'Right hand')
   // The left hand's B, D, and G.
