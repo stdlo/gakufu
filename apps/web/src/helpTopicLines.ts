@@ -159,6 +159,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Play, or Space, strums the chords and marks the one that sounds.',
     'It goes on from where it stopped, or from the line you turned to.',
     'It strums the pattern the song has, or each chord once, in the shapes shown.',
+    'A strum pattern has a box for each beat. Dots are where the hand passes and strikes nothing. Press it to hear it.',
     '“Sound”, in Options, chooses the guitar or the piano.',
     '“Scroll”, or S, moves the sheet by itself. Move it with a finger or the wheel, and it goes on from there.',
     'Slower and Faster change how long the song takes to scroll, which is kept with it. Options takes a time, as 3:20.',

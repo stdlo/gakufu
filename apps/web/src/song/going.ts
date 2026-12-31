@@ -13,6 +13,7 @@ import {
 } from '@gakufu/song/play'
 import { sound, startPlaying, type Playing, type Timbre } from './playing.ts'
 import { leftToScroll, startScrolling } from './scrolling.ts'
+import { hush } from './sounding.ts'
 import { chordId, inSight, openRepeats } from './useSheet.ts'
 
 export type Going = {
@@ -102,6 +103,7 @@ export function createGoer(
   // The sheet, once nothing goes and nothing keeps it from going.
   function readySheet(): HTMLElement | undefined {
     stop()
+    hush()
     say(undefined)
     const sheet = sheetNow()
     if (!sheet) return undefined

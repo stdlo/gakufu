@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  countsOf,
+  beatsOf,
   stepsInQuarter,
   strumFor,
+  tempoOf,
   timeOf,
   type Stroke,
   type StrumPattern,
@@ -48,35 +49,55 @@ test('a song is in the time its first pattern fills, unless it says another', ()
   assert.deepEqual(timeOf({ time, strums: [pattern('', 6)] }), time)
 })
 
+test('the tempo to know first is the song’s own, or else one that all its patterns have', () => {
+  const slow = { ...pattern('Verse'), tempo: 72 }
+  const fast = { ...pattern('Chorus'), tempo: 96 }
+  assert.equal(tempoOf({ tempo: 80, strums: [slow] }), 80)
+  assert.equal(tempoOf({ strums: [slow, slow] }), 72)
+  assert.equal(tempoOf({ strums: [slow, fast] }), undefined)
+  assert.equal(tempoOf({ strums: [slow, pattern('Chorus')] }), undefined)
+  assert.equal(tempoOf({}), undefined)
+})
+
 test('triplets of eighths are three steps in a quarter note', () => {
   assert.equal(stepsInQuarter({ division: 8, triplets: true }), 3)
   assert.equal(stepsInQuarter({ division: 16 }), 4)
 })
 
-test('the steps of a pattern are counted by the beats of the song’s time', () => {
-  const counted = (
-    division: StrumPattern['division'],
-    steps: number,
-    [beats, beatType]: [number, number],
-    triplets = false,
-  ) =>
-    countsOf(
-      { ...pattern('', steps), division, triplets },
-      { beats, beatType },
-    ).join(' ')
-  assert.equal(counted(4, 4, [4, 4]), '1 2 3 4')
-  assert.equal(counted(8, 8, [4, 4]), '1 & 2 & 3 & 4 &')
-  assert.equal(counted(16, 8, [4, 4]), '1 e & a 2 e & a')
-  assert.equal(counted(8, 6, [4, 4], true), '1 & a 2 & a')
-  assert.equal(counted(8, 6, [6, 8]), '1 2 3 4 5 6')
-  assert.equal(counted(16, 6, [3, 8]), '1 & 2 & 3 &')
-  assert.equal(counted(8, 8, [3, 4]), '1 & 2 & 3 & 1 &')
+// A pattern of so many steps as it is counted, with a bar between two beats.
+function counted(
+  division: StrumPattern['division'],
+  steps: number,
+  [beats, beatType]: [number, number],
+  triplets = false,
+): string {
+  return beatsOf(
+    { ...pattern('', steps), division, triplets },
+    { beats, beatType },
+  )
+    .map((beat) => beat.map(({ count }) => count).join(' '))
+    .join(' | ')
+}
+
+test('the steps of a pattern are counted and grouped by the beats of the song’s time', () => {
+  assert.equal(counted(4, 4, [4, 4]), '1 | 2 | 3 | 4')
+  assert.equal(counted(8, 8, [4, 4]), '1 & | 2 & | 3 & | 4 &')
+  assert.equal(counted(16, 8, [4, 4]), '1 e & a | 2 e & a')
+  assert.equal(counted(8, 8, [3, 4]), '1 & | 2 & | 3 & | 1 &')
 })
 
-test('a step where nothing is counted has no count', () => {
-  const steps = { ...pattern('', 6), triplets: true }
-  assert.deepEqual(
-    countsOf({ ...steps, division: 16 }, { beats: 4, beatType: 4 }),
-    ['1', '', '&', '', 'a', ''],
+test('triplets are counted in words that sixteenths are not', () => {
+  assert.equal(
+    counted(8, 9, [3, 4], true),
+    '1 trip let | 2 trip let | 3 trip let',
   )
+  // A step where nothing is said has no count.
+  assert.equal(counted(16, 6, [4, 4], true), '1  trip  let ')
+  // Three quarters in the time of two are in no beat alone.
+  assert.equal(counted(4, 6, [4, 4], true), '1 let trip | 3 let trip')
+})
+
+test('in 6/8 three eighths are felt together', () => {
+  assert.equal(counted(8, 6, [6, 8]), '1 2 3 | 4 5 6')
+  assert.equal(counted(16, 6, [3, 8]), '1 & 2 & 3 &')
 })

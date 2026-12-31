@@ -1,5 +1,12 @@
 import type { ImportReport } from '@gakufu/core'
-import { withFields, type Song, type Told } from '@gakufu/song'
+import {
+  chordNames,
+  withFields,
+  type Song,
+  type StrumPattern,
+  type Told,
+} from '@gakufu/song'
+import { playPattern } from '@gakufu/song/play'
 import {
   useEffect,
   useEffectEvent,
@@ -64,7 +71,7 @@ import { SongSheet } from './SongSheet.tsx'
 import { SongText } from './SongText.tsx'
 import { SongTools, transposedBy } from './SongTools.tsx'
 import { useStaying } from './staying.ts'
-import { hearSound, hush, playChord } from './sounding.ts'
+import { hearSound, hush, playChord, playPatternOn } from './sounding.ts'
 import { ThisSong } from './ThisSong.tsx'
 import { ToldBar } from './ToldBar.tsx'
 import { useGoer, useTimbre } from './useGoer.ts'
@@ -232,6 +239,22 @@ export function SongScreen(props: {
     goer.stop()
     const shown = shapeOf(song, name, timbre.on)
     if (shown) void playChord(shown, timbre.sound, setNotice)
+  }
+
+  // Plays a strum pattern on the first chord of the song.
+  function strum(
+    pattern: StrumPattern,
+    onStep: (step: number | undefined) => void,
+  ) {
+    goer.stop()
+    const [first] = chordNames(song)
+    void playPatternOn(
+      playPattern(song, pattern),
+      timbre,
+      first === undefined ? undefined : shapeOf(song, first, timbre.on),
+      setNotice,
+      onStep,
+    )
   }
 
   function hold(chord: ChordHeld, button: HTMLButtonElement) {
@@ -428,6 +451,7 @@ export function SongScreen(props: {
               held={held}
               onHold={hold}
               onPlay={play}
+              onPlayPattern={strum}
             />
           </div>
           <div className="song-foot">

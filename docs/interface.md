@@ -145,6 +145,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A song that plays or scrolls has its speed in a row at the foot of the screen, which stays while the bars are away and then has what stops it too. A person who moves the sheet has it, and it goes on by itself from there.
 - The speed a song scrolls at is the time all of it takes, as 3:20, and never a number of its own, so that it is the same on every screen.
 - The chord that sounds is in the colours of the page the other way round, and takes no more room than before.
+- A strum pattern is read by who has never counted one: each beat has an edge, its number is strong and what is said between the numbers is light, triplets have the bracket and the 3 of print and are counted “1 trip let”, which no sixteenth is, and a step where nothing is struck is an arrow’s shaft in dots. A press plays it to a click.
 - The words are at least 1.3rem, and grow with the window and with the size chosen. The size is of the words, the chords, and the riffs, and not of the bars.
 - A chord and the letters under it are one block, so that a line breaks before both. Its line's height is a whole number of pixels, which keeps the words level.
 - In the full screen or a list, and on a phone or a tablet always, a song has the screen's whole width, and its words grow with that to 2.6rem. In the full screen a tap turns the page or brings the bars back, on a chord too.

@@ -199,6 +199,51 @@ export function playSong(song: Song): PlayedSong {
   }
 }
 
+// How often a pattern that is heard by itself is played, so that its end is
+// heard to lead to its start.
+const ROUNDS = 2
+
+export type PlayedPattern = {
+  strokes: Omit<PlayedStroke, 'chord'>[]
+  beats: ClickBeat[]
+  secondsInStep: number
+  length: number
+}
+
+// A strum pattern by itself, at the tempo the song is played in with it, and
+// the beats it is played to.
+export function playPattern(song: Song, pattern: StrumPattern): PlayedPattern {
+  const time = timeOf(song)
+  const perSecond = perSecondIn(song, pattern)
+  const { steps, ticks } = strumRhythm(pattern)
+  const secondsInStep = ticks / perSecond
+  const round = secondsInStep * steps.length
+  const length = round * ROUNDS
+  const done = Array.from({ length: ROUNDS }, () => steps)
+    .flat()
+    .flatMap((step, index) =>
+      step === 'ringing' ? [] : [{ step, start: index * secondsInStep }],
+    )
+  const strokes = done.flatMap(({ step: stroke, start }, index) =>
+    stroke === 'rest'
+      ? []
+      : [{ stroke, start, end: done[index + 1]?.start ?? length }],
+  )
+  const beat = durationTicks(beatOf(time))
+  const beatsInMeasure = measureTicks(time) / beat
+  const inRound = Array.from(
+    { length: Math.ceil((steps.length * ticks) / beat) },
+    (_, index) => index,
+  )
+  const beats = Array.from({ length: ROUNDS }, (_, number) =>
+    inRound.map((index) => ({
+      time: number * round + (index * beat) / perSecond,
+      isDownbeat: index % beatsInMeasure === 0,
+    })),
+  ).flat()
+  return { strokes, beats, secondsInStep, length }
+}
+
 // A measure of beats before a section, for whoever plays along to come in
 // after. They are below zero, which is where the section starts.
 export function countIn(song: Song, section: number): ClickBeat[] {

@@ -87,31 +87,46 @@ export function stepsInQuarter({
 }
 
 // What is said between two beats, by the twelfths of a beat after the first,
-// which has its number: "1 e & a", and in triplets "1 & a".
+// which has its number: "1 e & a", and in triplets "1 trip let". They are also
+// counted "1 & a", which is read as sixteenths with the "e" left out.
 const IN_FOURTHS = new Map([
   [3, 'e'],
   [6, '&'],
   [9, 'a'],
 ])
 const IN_THIRDS = new Map([
-  [4, '&'],
-  [8, 'a'],
+  [4, 'trip'],
+  [8, 'let'],
 ])
 
-// How a player counts the steps of a pattern in a time, one count a step. It is
-// empty for a step that falls where nothing is said.
-export function countsOf(
+export type CountedStep = {
+  stroke: Stroke
+  // What a player says at it. It is empty where nothing is said.
+  count: string
+}
+
+// The steps of a pattern as they are felt in a time, a beat at a time: three
+// eighths together in 6/8, and two beats where triplets go over both.
+export function beatsOf(
   pattern: Pick<StrumPattern, 'division' | 'triplets' | 'strokes'>,
   { beats, beatType }: TimeSignature,
-): string[] {
+): CountedStep[][] {
+  const { strokes, triplets } = pattern
   const stepsInBeat = (stepsInQuarter(pattern) * 4) / beatType
-  const between = pattern.triplets ? IN_THIRDS : IN_FOURTHS
-  return pattern.strokes.map((_, step) => {
+  const between = triplets ? IN_THIRDS : IN_FOURTHS
+  const steps = strokes.map((stroke, step): CountedStep => {
     const twelfths = Math.round((step * 12) / stepsInBeat)
     const part = twelfths % 12
     const beat = (Math.floor(twelfths / 12) % beats) + 1
-    return part === 0 ? String(beat) : (between.get(part) ?? '')
+    const count = part === 0 ? String(beat) : (between.get(part) ?? '')
+    return { stroke, count }
   })
+  const isInThrees = beatType === 8 && beats % 3 === 0
+  let size = stepsInBeat * (isInThrees ? 3 : 1)
+  while (!Number.isInteger(size)) size *= 2
+  return Array.from({ length: Math.ceil(steps.length / size) }, (_, index) =>
+    steps.slice(index * size, (index + 1) * size),
+  )
 }
 
 const WHOLE_SONG = /\b(?:whole|all|entire|main|every)\b/i
@@ -156,6 +171,17 @@ export function tempoIn(
   pattern: StrumPattern | undefined,
 ): number | undefined {
   return pattern?.tempo ?? tempo
+}
+
+// The tempo to know before a song begins: its own, or else the one that all its
+// patterns have.
+export function tempoOf({
+  tempo,
+  strums = [],
+}: Pick<Song, 'tempo' | 'strums'>): number | undefined {
+  const [first] = strums
+  const isShared = strums.every((pattern) => pattern.tempo === first?.tempo)
+  return tempo ?? (isShared ? first?.tempo : undefined)
 }
 
 // The time signature a song is in: its own, or the one its first pattern fills

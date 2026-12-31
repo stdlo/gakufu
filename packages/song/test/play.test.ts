@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readSong, type Song, type StrumPattern } from '../src/index.ts'
-import { countIn, playSong, secondsToPlay } from '../src/play.ts'
+import { countIn, playPattern, playSong, secondsToPlay } from '../src/play.ts'
 
 // A song at 120 quarter notes a minute, so that a measure takes two seconds.
 function songOf(text: string, fields: Partial<Song> = {}): Song {
@@ -88,6 +88,35 @@ test('a pattern is struck over the chords, each stroke until the next, and a cho
     'up D 1-1.25',
     'up D 1.25-1.5',
     'downMuted D 1.5-1.75',
+  ])
+})
+
+test('a pattern by itself is struck twice through, to a click on every beat', () => {
+  const triplets: StrumPattern = {
+    part: '',
+    tempo: 60,
+    division: 8,
+    triplets: true,
+    strokes: ['down', 'ring', 'up', 'down', 'rest', 'rest'],
+  }
+  const { strokes, beats, secondsInStep, length } = playPattern(
+    songOf('G\nla'),
+    triplets,
+  )
+  const inThirds = (seconds: number) => Math.round(seconds * 3)
+  assert.equal(inThirds(secondsInStep), 1)
+  assert.equal(length, 4)
+  assert.deepEqual(
+    strokes.map(({ stroke, start, end }) =>
+      [stroke, inThirds(start), inThirds(end)].join(' '),
+    ),
+    ['down 0 2', 'up 2 3', 'down 3 4', 'down 6 8', 'up 8 9', 'down 9 10'],
+  )
+  assert.deepEqual(beats, [
+    { time: 0, isDownbeat: true },
+    { time: 1, isDownbeat: false },
+    { time: 2, isDownbeat: true },
+    { time: 3, isDownbeat: false },
   ])
 })
 

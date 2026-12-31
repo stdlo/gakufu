@@ -48,12 +48,14 @@ export {
 export { remarksAside } from './remarks.ts'
 export { sectionsPlayed } from './sections.ts'
 export {
-  countsOf,
+  beatsOf,
   DIVISIONS,
   stepsInQuarter,
   STROKES,
   strumFor,
+  tempoOf,
   timeOf,
+  type CountedStep,
   type Stroke,
   type StrumPattern,
 } from './strum.ts'

@@ -385,6 +385,46 @@ test('a song is strummed in its pattern, and on a piano while its shapes are sho
   assert.deepEqual(errors, [])
 })
 
+test('a press on a strum pattern plays it by itself with the step that sounds marked, and another press stops it', async () => {
+  const { page, errors } = await openApp()
+  await paste(page, 'Short Song\nTempo: 240\n\nG  Am\nla la')
+  await button(page, 'Options').click()
+  await page.getByText('Strum pattern', { exact: true }).click()
+  await page.locator('.strum-choices > button').nth(1).click()
+  await page.keyboard.press('Escape')
+  const pattern = page
+    .getByRole('list', { name: 'Strum patterns' })
+    .getByRole('button')
+  // The steps that are marked, one after another, until it is over.
+  const marked = page.evaluate(
+    () =>
+      new Promise<number[]>((resolve) => {
+        const steps = [...document.querySelectorAll('.strums .step')]
+        const seen: number[] = []
+        requestAnimationFrame(function look() {
+          const step = steps.findIndex((step) => step.matches('[data-sounds]'))
+          if (step === -1 && seen.length > 0) {
+            resolve(seen)
+            return
+          }
+          if (step !== -1 && seen.at(-1) !== step) seen.push(step)
+          requestAnimationFrame(look)
+        })
+      }),
+  )
+  await pattern.click()
+  const once = [0, 1, 2, 3, 4, 5, 6, 7]
+  assert.deepEqual(await marked, [...once, ...once])
+
+  await pattern.click()
+  await page.locator('.strums [data-sounds]').waitFor()
+  assert.equal(await pattern.getAttribute('aria-pressed'), 'true')
+  await pattern.click()
+  await page.locator('.strums button[aria-pressed=false]').waitFor()
+  assert.equal(await page.locator('.strums [data-sounds]').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a song waits for its sound to come before it plays, and is strummed in that alone', async () => {
   const { page, errors } = await openApp()
   await page.evaluate(() => {

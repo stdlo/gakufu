@@ -4,7 +4,7 @@ import {
   shownName,
   shownSong,
   stringNames,
-  timeOf,
+  tempoOf,
   type PlacedChord,
   type Section,
   type Song,
@@ -16,19 +16,20 @@ import { ChordPicture } from './ChordPicture.tsx'
 import { namesFor, shapeOf, type Shapes } from './chordShapes.ts'
 import type { ChordHeld } from './ChordPopover.tsx'
 import { lettersAcross, SongLine } from './SongLine.tsx'
-import { StrumArrows } from './StrumArrows.tsx'
+import { Strums, type PlayPattern } from './Strums.tsx'
 import { chordId } from './useSheet.ts'
 
 // What a player sees to before the first chord.
 function factsOf(song: Song, shapes: Shapes): string[] {
-  const { capo, key, tempo, tuning } = song
+  const { capo, key, tuning } = song
+  const tempo = tempoOf(song)
   const isForGuitar = namesFor(shapes) === 'shapes'
   const isTuned =
     tuning && tuning.join() !== STANDARD_GUITAR_TUNING.join() && isForGuitar
   return [
+    ...(key ? [`Key of ${nameOfKey(key)}`] : []),
     ...(capo && isForGuitar ? [`Capo ${capo}`] : []),
     ...(isTuned ? [`Tuning ${stringNames(tuning)}`] : []),
-    ...(key ? [`Key of ${nameOfKey(key)}`] : []),
     ...(tempo ? [`${tempo} bpm`] : []),
   ]
 }
@@ -83,27 +84,6 @@ function ChordShapes(props: {
   )
 }
 
-function Strums({ song }: { song: Song }) {
-  const { strums = [], tempo: ofSong } = song
-  if (strums.length === 0) return null
-  return (
-    <ul className="strums" aria-label="Strum patterns">
-      {strums.map((pattern, index) => {
-        const tempo = pattern.tempo ?? ofSong
-        return (
-          <li key={index}>
-            <p className="detail">
-              <span className="typed">{pattern.part || 'Strum'}</span>
-              {tempo && ` · ${tempo} bpm`}
-            </p>
-            <StrumArrows pattern={pattern} time={timeOf(song)} />
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
 // The most letters across that can be read in one of two columns on paper.
 const READ_IN_A_COLUMN = 70
 
@@ -134,6 +114,7 @@ export function SongSheet(props: {
   held: ChordHeld | undefined
   onHold: (chord: ChordHeld, button: HTMLButtonElement) => void
   onPlay: (name: string) => void
+  onPlayPattern: PlayPattern
 }) {
   const { song, shapes, held } = props
   const shown = useMemo(() => shownSong(song, namesFor(shapes)), [song, shapes])
@@ -182,7 +163,7 @@ export function SongSheet(props: {
       {shapes !== 'none' && (
         <ChordShapes song={song} on={shapes} onPlay={props.onPlay} />
       )}
-      <Strums song={song} />
+      <Strums song={song} onPlay={props.onPlayPattern} />
       <div className="sections">
         {song.sections.map((section, index) => {
           const played = song.sections.indexOf(readAt[index] ?? section)

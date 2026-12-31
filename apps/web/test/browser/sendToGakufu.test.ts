@@ -163,7 +163,7 @@ test('the userscript adds a button that covers nothing and opens the tab in Gaku
   const sheet = app.locator('.song .page')
   await sheet.getByRole('heading', { name: 'Kettle & Cups' }).waitFor()
   await sheet.locator('.heading').getByText('The Tea Towels').waitFor()
-  await sheet.getByText('Capo 2 · Key of A major').waitFor()
+  await sheet.getByText('Key of A major · Capo 2').waitFor()
   assert.deepEqual(await sheet.locator('section .chord').allTextContents(), [
     ...['G', 'Em', 'C', 'D'],
   ])

@@ -58,7 +58,7 @@ type Run = {
   // The round that sounds and those after it with notes on the clock. What
   // plays once is one round.
   rounds: Round[]
-  countIn: ClickBeat[]
+  clicks: ClickBeat[]
   // Everything that starts before this position has been scheduled.
   scheduledTo: number
   given: Given[]
@@ -162,15 +162,15 @@ export class Player {
     }
   }
 
-  // Plays from a position, or from where it was paused, or with beats to
-  // count in, whose times are below zero, from the start after them. The
-  // first call has to come from a click or a key press, or the browser keeps
-  // the sound off. Settles once the sound is on, and rejects when it can't
-  // be: nothing is playing then, and the next call goes on from the same
-  // position.
-  async play(from = this.position, countIn: ClickBeat[] = []): Promise<void> {
+  // Plays from a position, or from where it was paused, with clicks at the
+  // times that are given, in seconds from the start. Those below zero come
+  // before it, to count it in. The first call has to come from a click or a
+  // key press, or the browser keeps the sound off. Settles once the sound is
+  // on, and rejects when it can't be: nothing is playing then, and the next
+  // call goes on from the same position.
+  async play(from = this.position, clicks: ClickBeat[] = []): Promise<void> {
     this.#silence()
-    const run = this.#start(audioOutput(), from, countIn)
+    const run = this.#start(audioOutput(), from, clicks)
     let output: Output
     try {
       output = await turnOn(run.output)
@@ -186,7 +186,7 @@ export class Player {
     // the notes given to the first.
     if (output !== run.output) this.#silence()
     const { over } =
-      output === run.output ? run : this.#start(output, from, countIn)
+      output === run.output ? run : this.#start(output, from, clicks)
     whenStill(
       output,
       () => {
@@ -197,10 +197,10 @@ export class Player {
     )
   }
 
-  #start(output: Output, from: number, countIn: ClickBeat[]): Run {
+  #start(output: Output, from: number, clicks: ClickBeat[]): Run {
     const { context, master } = output
     const opening = from > 0 ? from : firstSound(this.#performance)
-    const position = Math.min(opening, countIn[0]?.time ?? opening)
+    const position = Math.min(opening, clicks[0]?.time ?? opening)
     const mix = new GainNode(context)
     mix.connect(master)
     const run: Run = {
@@ -212,7 +212,7 @@ export class Player {
         tempoScale: this.#tempoScale,
       },
       rounds: [roundOf(this.#performance, 0)],
-      countIn,
+      clicks,
       scheduledTo: position,
       given: [],
       timer: setInterval(() => this.#tick(run), TICK_MILLISECONDS),
@@ -282,7 +282,7 @@ export class Player {
         sound(run, note, round)
       }
     }
-    for (const beat of run.countIn) {
+    for (const beat of run.clicks) {
       if (beat.time >= run.scheduledTo && beat.time < to) click(run, beat)
     }
     run.scheduledTo = to
@@ -405,8 +405,8 @@ function started(
   return startVoice(output.context, mix, { ...played, sound: instrument })
 }
 
-// Gives a beat that counts in to the audio clock. A click is over as soon as
-// it has sounded, so there is nothing to let go.
+// Gives a click to the audio clock. It is over as soon as it has sounded, so
+// there is nothing to let go.
 function click(run: Run, { time, isDownbeat }: ClickBeat): void {
   const tick = tickOf(run.output.context)
   const at = timeAt(run.anchor, time)

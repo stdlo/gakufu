@@ -370,7 +370,7 @@ test('a song moves by half steps and by a capo from the sheet, the typed line, a
   await page.getByText('Capo 4, in the same key').waitFor()
   await page.keyboard.press('Enter')
   assert.deepEqual(await inVerse(), ['F', 'Dm', 'Eb'])
-  assert.match((await facts(page)) ?? '', /^Capo 4/)
+  assert.match((await facts(page)) ?? '', /^Key of D major · Capo 4 · /)
 
   await page.keyboard.press('Control+k')
   await page.keyboard.type('tempo')
@@ -385,7 +385,7 @@ test('a song moves by half steps and by a capo from the sheet, the typed line, a
   await song.getByLabel('Capo').selectOption('Fret 1')
   await button(song, 'Same chords').click()
   assert.deepEqual(await inVerse(), ['F', 'Dm', 'Eb'])
-  assert.match((await facts(page)) ?? '', /^Capo 1/)
+  assert.match((await facts(page)) ?? '', / · Capo 1 · /)
   // The browser tells that a popover closed a moment after it has, and Options
   // then clears what was said. Nobody types a whole line within that moment.
   const closed = page.evaluate(() =>
@@ -499,16 +499,66 @@ test('a strum pattern is on the sheet only once one is added, for the whole song
   await song.getByText('Strum pattern', { exact: true }).click()
   const add = song.getByRole('button', { name: /^1 down, / })
   await add.first().click()
-  await strums.getByText('Whole song · 96 bpm').waitFor()
+  await strums.getByText('Whole song', { exact: true }).waitFor()
   await song.getByLabel('Add one for').selectOption('Chorus')
   await add.last().click()
-  await strums.getByText('Chorus · 96 bpm').waitFor()
+  await strums.getByText('Chorus', { exact: true }).waitFor()
   assert.equal(await strums.getByRole('listitem').count(), 2)
 
   await button(song, 'Remove Whole song').click()
   assert.equal(await strums.getByRole('listitem').count(), 1)
   await button(song, 'Remove Chorus').click()
   await strums.waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})
+
+test('a strum pattern is drawn a beat at a time, its triplets under a 3, and is said in words', async () => {
+  const { page, errors } = await openApp()
+  const strums = [
+    {
+      part: 'Verse',
+      tempo: 72,
+      division: 8,
+      triplets: true,
+      strokes: ['down', 'ring', 'up', 'down', 'up', 'rest'],
+    },
+    { part: 'Chorus', tempo: 90, division: 8, strokes: ['down', 'up'] },
+  ]
+  const song = {
+    id: '',
+    schemaVersion: 1,
+    title: 'Small Hours',
+    strums,
+    sections: [{ lines: [{ kind: 'words', text: 'la', chords: [] }] }],
+  }
+  await openFile(
+    page,
+    'Small Hours.gakufu',
+    Buffer.from(JSON.stringify({ format: 'gakufu-song', song })),
+  )
+  const patterns = sheet(page)
+    .getByRole('list', { name: 'Strum patterns' })
+    .getByRole('button')
+  await patterns.first().waitFor()
+  const drawn = await patterns.evaluateAll((all) =>
+    all.map((pattern) => ({
+      says: pattern.querySelector('.detail')?.textContent,
+      inWords: pattern.querySelector('[role=img]')?.ariaLabel,
+      beats: [...pattern.querySelectorAll('.beat')].map((beat) =>
+        [...beat.querySelectorAll('.three, .step')]
+          .map(({ textContent }) => textContent)
+          .join(' '),
+      ),
+    })),
+  )
+  assert.deepEqual(drawn, [
+    {
+      says: 'Verse · 72 bpm · 3 to a beat',
+      inWords: 'Triplets: 1 down, trip miss, let up, 2 down, trip up, let stop',
+      beats: ['3 1 trip let', '3 2 trip let'],
+    },
+    { says: 'Chorus · 90 bpm', inWords: '1 down, & up', beats: ['1 &'] },
+  ])
   assert.deepEqual(errors, [])
 })
 
@@ -682,7 +732,7 @@ test('a line typed at a song brings its bars back, and is where the letters go',
   await page.keyboard.type('capo 3')
   await page.getByText('Capo 3, in the same key').waitFor()
   await page.keyboard.press('Enter')
-  assert.match((await facts(page)) ?? '', /^Capo 3/)
+  assert.match((await facts(page)) ?? '', /^Key of D major · Capo 3 · /)
   assert.deepEqual(errors, [])
 })
 

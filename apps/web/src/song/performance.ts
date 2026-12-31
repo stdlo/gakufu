@@ -8,7 +8,12 @@ import {
   type Sound,
 } from '@gakufu/core'
 import type { Song } from '@gakufu/song'
-import type { PlayedSong, PlayedStroke, Struck } from '@gakufu/song/play'
+import type {
+  PlayedPattern,
+  PlayedSong,
+  PlayedStroke,
+  Struck,
+} from '@gakufu/song/play'
 import { MOST_NAMES } from '@gakufu/theory'
 import { shapeOf, type ChordShown } from './chordShapes.ts'
 
@@ -51,8 +56,8 @@ export function chordNotes(
 }
 
 function strumNotes(
-  { stroke, start, end }: PlayedStroke,
-  shown: ChordShown,
+  { stroke, start, end }: Omit<PlayedStroke, 'chord'>,
+  shown: Keys,
   sound: Sound,
 ): PerformedNote[] {
   const isMuted = /muted/i.test(stroke)
@@ -72,6 +77,15 @@ function strumNotes(
       velocity: Math.round(DEFAULT_VELOCITY * HARDNESS[stroke]),
     }
   })
+}
+
+// A strum pattern on one chord.
+export function patternNotes(
+  { strokes }: PlayedPattern,
+  shown: Keys,
+  sound: Sound,
+): PerformedNote[] {
+  return strokes.flatMap((stroke) => strumNotes(stroke, shown, sound))
 }
 
 // The song from one of its chords on, which starts at 0. A chord with no known

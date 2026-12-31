@@ -41,7 +41,7 @@
   touch-action: pan-y;
 }
 
-[data-full-screen] .song > .page :is(.chord, .chord-shapes button) {
+[data-full-screen] .song > .page :is(.chord, .chord-shapes button, .strums *) {
   pointer-events: none;
 }
 
@@ -128,17 +128,19 @@
   gap: var(--space-8) var(--space-24);
 }
 
-.strums p {
-  margin: 0 0 var(--space-4);
-}
-
-/* A chord on the sheet is a part of its text, in whatever way a look draws a
-   button, so this names all it is in to come before the look. */
-.editor .song > .page :is(section .chord, .chord-shapes button) {
+/* A chord on the sheet is a part of its text, and so is what else is pressed
+   there, in whatever way a look draws a button, so this names all it is in to
+   come before the look. */
+.editor
+  .song
+  > .page
+  :is(section .chord, .chord-shapes button, .strums button) {
   border: none;
   box-shadow: none;
   background: none;
   font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
   letter-spacing: normal;
   text-transform: none;
 }
@@ -162,16 +164,17 @@
   width: 132px;
 }
 
-/* On a phone they are one row, slid to, so that the words begin on its first
+/* On a phone each is one row, slid to, so that the words begin on its first
    screen. */
 @media (max-width: 660px) {
-  .chord-shapes {
+  .chord-shapes,
+  .strums {
     flex-wrap: nowrap;
     overflow: auto hidden;
     overscroll-behavior-x: contain;
   }
 
-  .chord-shapes li {
+  :is(.chord-shapes, .strums) li {
     flex: none;
   }
 }
@@ -208,25 +211,97 @@
   font-weight: 600;
 }
 
+.editor .song > .page .strums button {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  height: auto;
+  padding: 0;
+}
+
+.strums .detail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.strums .detail svg {
+  width: 1em;
+  height: 1em;
+}
+
 .strum-arrows {
   display: inline-flex;
   flex-wrap: wrap;
-  row-gap: var(--space-4);
+  gap: var(--space-4);
 }
 
-.strum-arrows > span {
+/* A beat has an edge, so that what is counted together is seen together. */
+.strum-arrows .beat {
   display: inline-flex;
+  align-items: end;
+  padding: var(--space-2);
+  border: var(--line) solid var(--field-edge);
+  border-radius: var(--round-small);
+}
+
+.strum-arrows .group {
+  display: inline-grid;
+}
+
+/* The bracket over three in the time of two. */
+.strum-arrows .three {
+  display: flex;
+  grid-area: 1 / 1 / 2 / span 3;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  font: italic 700 max(12px, 0.9rem) / 1 var(--title-font);
+}
+
+.strum-arrows .three::before,
+.strum-arrows .three::after {
+  content: '';
+  flex: 1;
+  height: 0.35em;
+  margin-top: var(--space-4);
+  border-top: var(--line) solid currentcolor;
+}
+
+.strum-arrows .three::before {
+  border-inline-start: var(--line) solid currentcolor;
+}
+
+.strum-arrows .three::after {
+  border-inline-end: var(--line) solid currentcolor;
 }
 
 .strum-arrows .step {
   display: inline-grid;
+  grid-row: 2;
   justify-items: center;
-  width: 1.5rem;
+  width: 1.6rem;
   line-height: 1.2;
 }
 
+/* The words of a triplet's count have room between them. */
+.strum-arrows .three ~ .step {
+  width: 1.9rem;
+}
+
+/* The step that sounds, in the colours of the page the other way round. */
+.strum-arrows .step[data-sounds] {
+  border-radius: var(--space-2);
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.strum-arrows .step:not([data-sounds])[data-stroke='none'] svg {
+  color: var(--soft);
+}
+
 .strum-arrows svg {
-  width: 1.3rem;
+  width: 1.15rem;
   fill: none;
   stroke: currentcolor;
   stroke-width: 2;
@@ -237,6 +312,15 @@
 .strum-arrows .step > span {
   min-height: 1lh;
   font-size: max(11px, var(--text-small));
+}
+
+.strum-arrows .step:not([data-sounds]) > span {
+  color: var(--soft);
+}
+
+.strum-arrows .group:first-child > .step:is(:first-child, .three + *) > span {
+  color: inherit;
+  font-weight: 800;
 }
 
 /* The sections. Everything in them is as large as the words are chosen to be. */
@@ -606,11 +690,19 @@
     font-size: min(100cqi / (var(--columns, 80) * 0.61), 0.75em);
   }
 
-  .chord-shapes {
+  /* Nor is anything pressed there, so a pattern has no sign to play it. */
+  .strums .detail svg {
+    display: none;
+  }
+
+  :is(.chord-shapes, .strums) {
     flex-wrap: wrap;
-    gap: var(--space-4) var(--space-12);
     margin-bottom: var(--space-24);
     overflow: visible;
+  }
+
+  .chord-shapes {
+    gap: var(--space-4) var(--space-12);
   }
 
   .editor .song > .page .chord-shapes button {
