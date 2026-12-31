@@ -13,6 +13,41 @@ export {
 export { Needle, type Shown } from './needle.ts'
 export { PitchReader, type Heard } from './pitch.ts'
 export {
+  beatAtTime,
+  inBeats,
+  nearestStart,
+  steadyBeats,
+  tappedBeats,
+  timeOfBeat,
+  withBeatAt,
+  withFirstAt,
+  withTimesAsMany,
+  type BeatMap,
+} from './record/beatMap.ts'
+export { guessedBeats } from './record/guessBeats.ts'
+export { hearLine } from './record/hearLine.ts'
+export {
+  begun,
+  changed,
+  redone,
+  undone,
+  type History,
+} from './record/history.ts'
+export {
+  joined,
+  moved,
+  named,
+  PITCHES,
+  split,
+  stretched,
+  withNote,
+  without,
+  withSure,
+  type Edge,
+  type TakeNote,
+} from './record/notes.ts'
+export { PEAKS_A_SECOND, peaksOf, Thinner } from './record/sound.ts'
+export {
   A_RANGE,
   centsFrom,
   hertzOf,
