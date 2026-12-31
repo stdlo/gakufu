@@ -6,6 +6,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- While Record records, only “Stop”, “Back”, and the other tools can be pressed, and Stop opens the take it recorded, never an older one.
+- A take with no notes goes no further than its notes until one is added, and makes no damaged score.
 - By touch a swipe over the notes or the beats of a take moves the view and changes nothing: a tap chooses a note or a beat, and only what is chosen is dragged.
 - In Record a drag or a key that changes nothing is no step for Undo, and leaves what can be redone.
 - A take that is recorded up to its five minutes no longer has its last second twice.

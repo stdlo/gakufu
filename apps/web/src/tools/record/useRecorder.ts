@@ -26,7 +26,8 @@ const PRINTED: Record<number, TimeSignature> = {
 }
 
 export type Recorder = {
-  phase: 'off' | 'asking' | 'on' | 'reading'
+  // It is ending until all of the take is kept.
+  phase: 'off' | 'asking' | 'on' | 'ending' | 'reading'
   problem: string | undefined
   // The beat whose light is on, from 0.
   lit: number | undefined
@@ -61,12 +62,15 @@ export function useRecorder(
     const recording = run.current
     run.current = undefined
     going.current?.abort()
-    setPhase('off')
     setLit(undefined)
-    setSeconds(0)
-    if (!recording) return
+    if (!recording) {
+      setPhase('off')
+      return
+    }
+    setPhase('ending')
     try {
       const take = await recording.finish()
+      setPhase('off')
       if (take) onTake(take, why)
       else setProblem(why ?? NOTHING_PLAYED)
     } catch (error) {
@@ -79,6 +83,7 @@ export function useRecorder(
     const { signal } = over
     going.current = over
     setPhase('asking')
+    setSeconds(0)
     setProblem(undefined)
     const lead = metronomeLead(beats)
     const time = lead && PRINTED[beats.beats]

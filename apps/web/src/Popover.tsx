@@ -47,6 +47,8 @@ export function Opener(props: {
   title?: string
   // Whether nothing it opens works where the editor is. It still opens.
   dimmed?: boolean
+  // Whether it can't be pressed for now.
+  isOff?: boolean
   onPointerDown?: (event: React.PointerEvent) => void
   children: ReactNode
 }) {
@@ -64,6 +66,7 @@ export function Opener(props: {
       aria-expanded={isOpenFromHere}
       aria-label={props.label}
       aria-disabled={props.dimmed ? true : undefined}
+      disabled={props.isOff}
       title={props.title}
       onPointerDown={props.onPointerDown}
       onClick={(event) => {

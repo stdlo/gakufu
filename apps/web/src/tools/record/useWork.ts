@@ -1,13 +1,8 @@
-import {
-  begun,
-  changed,
-  redone,
-  undone,
-  type History,
-  type TakeNote,
-} from '@gakufu/tools'
+import { changed, redone, undone, type TakeNote } from '@gakufu/tools'
 import { useEffect, useRef, useState } from 'react'
-import { keepTake, type Take, type Worked } from './takes.ts'
+import type { Revise } from './openTake.ts'
+import type { OpenTake } from './steps.ts'
+import { keepTake, type Worked } from './takes.ts'
 
 const NOT_KEPT = 'Not kept: this device has no room for more.'
 const NONE: ReadonlySet<number> = new Set()
@@ -29,10 +24,7 @@ export type Work = {
 
 // What is done to a take, which undo goes back over. Each step is kept on the
 // device as it is made.
-export function useWork(take: Take): Work {
-  const [history, setHistory] = useState<History<Worked>>(() =>
-    begun(take.worked),
-  )
+export function useWork({ take, history }: OpenTake, revise: Revise): Work {
   const [selected, setSelected] = useState(NONE)
   const [problem, setProblem] = useState<string>()
   const worked = history.now
@@ -71,11 +63,11 @@ export function useWork(take: Take): Work {
     canRedo: history.future.length > 0,
     select: setSelected,
     change: (change, ids) => {
-      setHistory((now) => changed(now, { ...now.now, ...change }))
+      revise((now) => changed(now, { ...now.now, ...change }))
       if (ids) setSelected(ids)
     },
-    replace: (next) => setHistory((now) => changed(now, next)),
-    undo: () => setHistory(undone),
-    redo: () => setHistory(redone),
+    replace: (next) => revise((now) => changed(now, next)),
+    undo: () => revise(undone),
+    redo: () => revise(redone),
   }
 }

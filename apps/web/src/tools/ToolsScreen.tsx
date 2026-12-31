@@ -22,7 +22,8 @@ type ToolShown = {
   // Its address, after that of the tools.
   path: string
   name: string
-  Screen: ComponentType
+  // Told `onBusy` while it is at something that is only stopped or left.
+  Screen: ComponentType<{ onBusy: (isBusy: boolean) => void }>
   // What it gives Options.
   Settings: ComponentType
 }
@@ -97,6 +98,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
   const screen = useRef<HTMLDivElement>(null)
   const [refusal, setRefusal] = useState<string>()
   const { Entries, fetchEntries } = useHelpEntries(setRefusal)
+  const [isBusy, setBusy] = useState(false)
 
   useEffect(() => {
     // What was open over the screen under them would be open again after.
@@ -156,13 +158,17 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
             ))}
           </div>
         )}
-        <Opener popover="help" className="tool" title="Help">
+        <Opener popover="help" className="tool" title="Help" isOff={isBusy}>
           <Icon name="help" />
           <span>Help</span>
         </Opener>
-        <OptionsOpener isNamed />
+        <OptionsOpener isNamed isOff={isBusy} />
       </header>
-      {playedIn ? <PlayedIn playedIn={playedIn} /> : <Screen key={tool.path} />}
+      {playedIn ? (
+        <PlayedIn playedIn={playedIn} />
+      ) : (
+        <Screen key={tool.path} onBusy={setBusy} />
+      )}
       <Options
         {...(!playedIn && { own: { name: tool.name, holds: <Settings /> } })}
       />

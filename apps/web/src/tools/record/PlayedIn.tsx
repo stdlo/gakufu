@@ -4,13 +4,8 @@ import { IntoScoreStep } from './IntoScoreStep.tsx'
 import { useOpenTake } from './openTake.ts'
 import type { PlayedIn as Played } from './playedIn.ts'
 import { Problem } from './Problem.tsx'
-import {
-  Listening,
-  OpenedTake,
-  Steps,
-  type Step,
-  type StepNames,
-} from './TakeSteps.tsx'
+import { stepShown, stepsReady, type Step } from './steps.ts'
+import { Listening, OpenedTake, Steps, type StepNames } from './TakeSteps.tsx'
 
 const TO_THE_CLICK: StepNames = { notes: 'Notes', score: 'Score' }
 const FREELY: StepNames = { notes: 'Notes', beat: 'Beat', score: 'Score' }
@@ -19,8 +14,9 @@ const FREELY: StepNames = { notes: 'Notes', beat: 'Beat', score: 'Score' }
 // its time, its key, and its instrument, and the click where the beats are.
 export function PlayedIn({ playedIn }: { playedIn: Played }) {
   const { take, why, score, at } = playedIn
-  const [step, setStep] = useState<Step>('notes')
-  const { opened, progress, said, say, open } = useOpenTake()
+  const [goneTo, setStep] = useState<Step>('notes')
+  const { opened, progress, said, say, open, revise } = useOpenTake()
+  const step = stepShown(goneTo, opened)
   const isFree = take.worked.beats === undefined
   const names = isFree ? FREELY : TO_THE_CLICK
   const listen = useEffectEvent(() => {
@@ -34,7 +30,7 @@ export function PlayedIn({ playedIn }: { playedIn: Played }) {
       <Steps
         names={names}
         step={step}
-        hasTake={opened !== undefined}
+        ready={stepsReady(opened)}
         onStep={(to) => {
           say(undefined)
           setStep(to)
@@ -50,6 +46,7 @@ export function PlayedIn({ playedIn }: { playedIn: Played }) {
       {opened && (
         <OpenedTake
           opened={opened}
+          revise={revise}
           names={names}
           step={step}
           onStep={setStep}

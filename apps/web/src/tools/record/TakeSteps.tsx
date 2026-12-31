@@ -5,13 +5,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../icons.tsx'
 import { BeatStep } from './BeatStep.tsx'
 import { NotesStep } from './NotesStep.tsx'
+import type { Revise } from './openTake.ts'
 import { Problem } from './Problem.tsx'
-import type { OpenTake } from './steps.ts'
+import { stepsReady, type OpenTake, type Step } from './steps.ts'
 import { useTakePlayer, type Heard, type TakePlayer } from './useTakePlayer.ts'
 import { useWork, type Work } from './useWork.ts'
 import { Viewport } from './viewport.ts'
-
-export type Step = 'take' | 'notes' | 'beat' | 'score'
 
 // The steps there are, by their names, in the order they are gone through.
 export type StepNames = Partial<Record<Step, string>>
@@ -33,11 +32,11 @@ function stepsIn(names: StepNames): Step[] {
 export function Steps(props: {
   names: StepNames
   step: Step
-  // Whether there is a take to go on with.
-  hasTake: boolean
+  // Those that can be gone to.
+  ready: Step[]
   onStep: (step: Step) => void
 }) {
-  const { names, hasTake, onStep } = props
+  const { names, ready, onStep } = props
   return (
     <nav className="segmented take-steps" aria-label="Steps">
       {stepsIn(names).map((step, index) => (
@@ -45,7 +44,7 @@ export function Steps(props: {
           key={step}
           aria-current={step === props.step ? 'step' : undefined}
           aria-pressed={step === props.step}
-          disabled={step !== 'take' && !hasTake}
+          disabled={!ready.includes(step)}
           onClick={() => onStep(step)}
         >
           <span className="detail">{index + 1}</span>
@@ -74,6 +73,7 @@ export function Listening({ progress }: { progress: number }) {
 // be undone.
 export function OpenedTake(props: {
   opened: OpenTake
+  revise: Revise
   names: StepNames
   step: Step
   onStep: (step: Step) => void
@@ -81,7 +81,7 @@ export function OpenedTake(props: {
   last: (work: Work, player: TakePlayer) => ReactNode
 }) {
   const { opened, names, step, onStep } = props
-  const work = useWork(opened.take)
+  const work = useWork(opened, props.revise)
   const { notes, instrument } = work.worked
   const [heard, setHeard] = useState<Heard>(opened.sound ? 'both' : 'notes')
   const last = notes.reduce((latest, { end }) => Math.max(latest, end), 0)
@@ -136,7 +136,11 @@ export function OpenedTake(props: {
             <Icon name={player.isPlaying ? 'pause' : 'play'} />
             {player.isPlaying ? 'Pause' : 'Play'}
           </button>
-          <button className="large primary" onClick={() => onStep(next)}>
+          <button
+            className="large primary"
+            disabled={!stepsReady(opened).includes(next)}
+            onClick={() => onStep(next)}
+          >
             Next
           </button>
         </div>

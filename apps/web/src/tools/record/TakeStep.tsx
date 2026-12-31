@@ -14,7 +14,7 @@ import {
 import { useToolKeys } from '../useToolKeys.ts'
 import { clock, KeptTakes } from './KeptTakes.tsx'
 import { PEAKS_SHOWN, useLiveWave } from './useLiveWave.ts'
-import { useRecorder } from './useRecorder.ts'
+import type { Recorder } from './useRecorder.ts'
 import type { Take } from './takes.ts'
 
 const ADVICE = {
@@ -25,12 +25,13 @@ const ADVICE = {
 
 // How a take is made: what plays it, and to what beat.
 export function TakeStep(props: {
-  onTake: (take: Take, said?: string) => void
+  recorder: Recorder
+  // One of those that are kept is to be opened.
+  onOpen: (take: Take) => void
   onDelete: (id: string) => void
 }) {
-  const { onTake } = props
+  const { recorder } = props
   const { played, playedTo, tempo, beats, clickSound } = useToolSettings()
-  const recorder = useRecorder(onTake)
   const { phase, problem, lit, seconds } = recorder
   const wave = useLiveWave(recorder.recording, phase === 'on')
   const file = useRef<HTMLInputElement>(null)
@@ -39,6 +40,7 @@ export function TakeStep(props: {
   const isGoing = phase !== 'off'
 
   const toggle = () => {
+    if (phase === 'reading' || phase === 'ending') return
     if (isGoing) recorder.stop()
     else recorder.start(played, { to: playedTo, tempo, beats, clickSound })
   }
@@ -63,7 +65,8 @@ export function TakeStep(props: {
           <p className="recorded" role="timer">
             {phase === 'reading' && 'Reading the file…'}
             {phase === 'asking' && 'Allow the microphone.'}
-            {phase === 'on' && (seconds < 0 ? 'Get ready…' : clock(seconds))}
+            {(phase === 'on' || phase === 'ending') &&
+              (seconds < 0 ? 'Get ready…' : clock(seconds))}
           </p>
         </div>
       ) : (
@@ -135,7 +138,7 @@ export function TakeStep(props: {
               <p>{ADVICE[playedTo]}</p>
             </div>
           )}
-          <KeptTakes onOpen={onTake} onDelete={props.onDelete} />
+          <KeptTakes onOpen={props.onOpen} onDelete={props.onDelete} />
         </div>
       )}
       {problem && (
@@ -164,7 +167,7 @@ export function TakeStep(props: {
           ref={go}
           className="large primary tool-go"
           aria-keyshortcuts="Space"
-          disabled={phase === 'reading'}
+          disabled={phase === 'reading' || phase === 'ending'}
           onClick={toggle}
         >
           {isGoing ? 'Stop' : 'Record'}

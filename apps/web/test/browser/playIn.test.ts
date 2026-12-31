@@ -1152,11 +1152,7 @@ test('a take in which nothing is heard says so, and has nothing to put in the sc
   await audioReaches(page, (await audioTime(page)) + 0.5)
   await press(page, 'Stop')
   await page.getByText('No notes heard. Add them, or record again.').waitFor()
-  await goToScore(page)
-  assert.equal(
-    await page.getByRole('button', { name: 'Put in score' }).isDisabled(),
-    true,
-  )
+  assert.equal(await step(page, 'Score').isDisabled(), true)
   assert.deepEqual(errors, [])
 })
 

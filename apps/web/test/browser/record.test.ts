@@ -38,8 +38,19 @@ async function says(page: Page, words: string): Promise<void> {
   await status(page).getByText(words, { exact: true }).waitFor()
 }
 
+const steps = (page: Page) => page.getByRole('navigation', { name: 'Steps' })
+
 async function goToStep(page: Page, step: string): Promise<void> {
-  await page.getByRole('navigation', { name: 'Steps' }).getByText(step).click()
+  await steps(page).getByText(step).click()
+}
+
+// The names of the steps that can be gone to.
+function stepsOpen(page: Page): Promise<string[]> {
+  return steps(page)
+    .locator('button:enabled')
+    .evaluateAll((buttons) =>
+      buttons.map(({ lastChild }) => lastChild?.textContent ?? ''),
+    )
 }
 
 // The app at the notes heard in a sound file.
@@ -115,6 +126,49 @@ test('a microphone that is refused says so, and Record can be pressed again', as
     .getByText('The browser didn’t allow it. Allow it in its settings.')
     .waitFor()
   assert.equal(await button(page, 'Import sound').isVisible(), true)
+  assert.deepEqual(errors, [])
+})
+
+test('a take that is recorded can only be stopped or left, and is the one that is there after', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await openTune(page)
+  await goToStep(page, 'Take')
+  assert.deepEqual(await stepsOpen(page), ['Take', 'Notes', 'Beat', 'Score'])
+  await page.evaluate(() => window.standIn.allow())
+  await page.keyboard.press('Space')
+  await page.getByRole('timer').getByText('0:00').waitFor()
+  const enabled = await page
+    .locator('.tools-screen :is(button:enabled, a[href], input:enabled)')
+    .filter({ visible: true })
+    .evaluateAll((controls) => controls.map((control) => control.textContent))
+  assert.deepEqual(enabled, ['', 'Tuner', 'Metronome', 'Record', 'Stop'])
+  assert.equal(await page.getByRole('link', { name: 'Back' }).isVisible(), true)
+  await page.evaluate(() => {
+    const { audio, play } = window.standIn
+    const now = audio?.currentTime ?? 0
+    play(880, now + 0.2, now + 0.8)
+  })
+  await page.getByRole('timer').getByText('0:02').waitFor()
+  await button(page, 'Stop').click()
+  await says(page, '1 note')
+  assert.deepEqual(await stepsOpen(page), ['Take', 'Notes', 'Beat', 'Score'])
+  assert.equal(await button(page, 'Help').isEnabled(), true)
+  assert.deepEqual(errors, [])
+})
+
+test('a take with no notes goes no further than its notes until it has one', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page, [], 2)
+  await page.getByText('No notes heard. Add them, or record again.').waitFor()
+  assert.deepEqual(await stepsOpen(page), ['Take', 'Notes'])
+  assert.equal(await button(page, 'Next').isDisabled(), true)
+  await page.keyboard.press('n')
+  await button(page, 'Next').click()
+  await status(page).getByText('beats a minute').waitFor()
+  // The note is undone where only the beat is seen.
+  await page.keyboard.press('u')
+  await page.getByRole('img', { name: 'The notes over the wave' }).waitFor()
+  assert.deepEqual(await stepsOpen(page), ['Take', 'Notes'])
   assert.deepEqual(errors, [])
 })
 

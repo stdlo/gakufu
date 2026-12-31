@@ -2,13 +2,13 @@
 // are heard first where that is still to be done.
 
 import type { Part } from '@gakufu/core'
-import { named, peaksOf } from '@gakufu/tools'
+import { begun, named, peaksOf, type History } from '@gakufu/tools'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { askToKeep } from '../../keeping.ts'
 import { hearNotes } from './hearing.ts'
 import { whyNotRecorded } from './recording.ts'
 import type { OpenTake } from './steps.ts'
-import { keepTake, soundOfTake, type Take } from './takes.ts'
+import { keepTake, soundOfTake, type Take, type Worked } from './takes.ts'
 
 const NOTHING_HEARD = 'No notes heard. Add them, or record again.'
 
@@ -23,7 +23,13 @@ export type Opening = {
   // score is heard by that part. `why` is what is said meanwhile.
   open: (kept: Take, why?: string, part?: Part) => Promise<boolean>
   close: () => void
+  // Takes a step forward or back in what was done to the one that is open.
+  revise: Revise
 }
+
+export type Revise = (
+  step: (history: History<Worked>) => History<Worked>,
+) => void
 
 export function useOpenTake(): Opening {
   const [opened, setOpened] = useState<OpenTake>()
@@ -33,6 +39,8 @@ export function useOpenTake(): Opening {
   useEffect(() => () => hearing.current?.abort(), [])
 
   const open = useCallback(async (kept: Take, why?: string, part?: Part) => {
+    // Whatever comes of this one, it is not the one before that is looked at.
+    setOpened(undefined)
     hearing.current?.abort()
     const over = new AbortController()
     hearing.current = over
@@ -57,7 +65,7 @@ export function useOpenTake(): Opening {
       const peaks = sound
         ? peaksOf(sound.samples, sound.rate)
         : new Float32Array()
-      setOpened({ take, sound, peaks })
+      setOpened({ take, history: begun(take.worked), sound, peaks })
       setProgress(undefined)
       void askToKeep()
       return true
@@ -76,5 +84,10 @@ export function useOpenTake(): Opening {
     say,
     open,
     close: useCallback(() => setOpened(undefined), []),
+    revise: useCallback(
+      (step) =>
+        setOpened((now) => now && { ...now, history: step(now.history) }),
+      [],
+    ),
   }
 }

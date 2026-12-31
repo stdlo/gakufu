@@ -21,9 +21,11 @@ export function OptionsOpener(props: {
   // Whether its name is on it, or only its sign.
   isNamed: boolean
   title?: string
+  isOff?: boolean
 }) {
   return (
     <Opener
+      isOff={props.isOff ?? false}
       popover={OPTIONS}
       className="tool options-opener"
       label={props.isNamed ? undefined : 'Options'}
