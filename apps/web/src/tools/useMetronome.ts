@@ -82,9 +82,11 @@ export function useMetronome(): Metronome {
     if (!run.current) return
     const { click, counting: before, context } = run.current
     const pace = { tempo, beats, between }
-    const counting = paced(before, pace, click.time ?? 0)
-    click.change((from, to) => ticksIn(counting, from, to), clickSound)
-    run.current = { click, counting, context }
+    click.change((now) => {
+      const counting = paced(before, pace, now)
+      run.current = { click, counting, context }
+      return (from, to) => ticksIn(counting, from, to)
+    }, clickSound)
   }, [tempo, beats, between, clickSound])
 
   // The light goes by when a click is heard, which is a little after the

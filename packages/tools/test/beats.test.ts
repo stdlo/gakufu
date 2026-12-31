@@ -60,9 +60,54 @@ test('another tempo goes on from the beat that sounds', () => {
   assert.equal(written(ticksIn(slower, 0.75, 4)), '1.5 2.5! 3.5')
 })
 
-test('fewer beats in a measure begin it anew where the beat is past its end', () => {
-  const two = paced(WALTZ, { ...WALTZ, beats: 2 }, 1.1)
-  assert.equal(written(ticksIn(two, 1.1, 3)), '1.5 2! 2.5')
+test('a tempo so much higher that the next beat was due already has it at once, and none is left out', () => {
+  const slow: Counting = { ...WALTZ, tempo: 40, beats: 4 }
+  const fast = paced(slow, { ...slow, tempo: 200 }, 1.1)
+  assert.equal(written(ticksIn(fast, 1.1, 2.5)), '1.1 1.4 1.7 2! 2.3')
+})
+
+test('the next beat is the next one whenever a change comes, also at the very time of a beat', () => {
+  const slow: Counting = { ...WALTZ, tempo: 100, beats: 4 }
+  const isNextTheFirst = (time: number, tempo: number) =>
+    ticksIn(paced(slow, { ...slow, tempo }, time), time, 60)[0]?.isDownbeat
+  // A beat lasts 0.6 seconds. The fourth sounds at 1.8 and the next at 2.4.
+  const shares = Array.from({ length: 999 }, (_, at) => (at + 1) * 0.0006)
+  const early = shares.filter((share) => isNextTheFirst(1.2 + share, 101))
+  assert.deepEqual(early, [])
+  const late = shares.filter((share) => !isNextTheFirst(1.8 + share, 101))
+  assert.deepEqual(late, [])
+  // One that is due just then has not sounded yet.
+  assert.equal(isNextTheFirst(1.2, 100), false)
+  assert.equal(isNextTheFirst(2.4, 100), true)
+  assert.equal(isNextTheFirst(2.4, 300), true)
+})
+
+test('changes one after another leave no beat out', () => {
+  const at100: Counting = { ...WALTZ, tempo: 100, beats: 4 }
+  // The beat at 0.6 has not sounded when the first change comes, nor when the
+  // second does at the same time.
+  const once = paced(at100, { ...at100, tempo: 200 }, 0.6)
+  const twice = paced(once, { ...at100, tempo: 300 }, 0.6)
+  assert.equal(written(ticksIn(twice, 0.6, 1.5)), '0.6 0.8 1 1.2! 1.4')
+})
+
+test('fewer beats in a measure have the first come next where the beat is past its end', () => {
+  const four: Counting = { ...WALTZ, tempo: 60, beats: 4 }
+  const onFourth = paced(four, { ...four, beats: 3 }, 3.2)
+  assert.equal(written(ticksIn(onFourth, 3.2, 8)), '4! 5 6 7!')
+  const onSecond = paced(four, { ...four, beats: 3 }, 1.2)
+  assert.equal(written(ticksIn(onSecond, 1.2, 5)), '2 3! 4')
+})
+
+test('what sounds between the beats goes on where it was at another tempo, and is divided anew from the beat', () => {
+  const eighths: Counting = { ...WALTZ, tempo: 60, between: 2 }
+  const faster = paced(eighths, { ...eighths, tempo: 120 }, 1.6)
+  assert.equal(written(ticksIn(faster, 1.6, 2.6)), '1.75 2. 2.25! 2.5.')
+  const triplets = paced(faster, { ...faster, between: 3, tempo: 60 }, 1.8)
+  assert.equal(
+    written(ticksIn(triplets, 1.8, 3.8)),
+    '2.083. 2.417. 2.75! 3.083. 3.417. 3.75',
+  )
 })
 
 test('a tempo is tapped, and taps after a rest begin anew', () => {

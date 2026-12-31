@@ -42,7 +42,8 @@ type Run = {
   soft: GainNode
   ticks: Ticks
   tick: AudioBuffer
-  // The clicks given to the audio clock that may not have sounded yet.
+  // The clicks given to the audio clock that may not have sounded yet, by the
+  // seconds from the downbeat, as `ticks` has them.
   given: { source: AudioScheduledSourceNode; time: number }[]
   // The time on the audio clock of the take's first downbeat.
   downbeat: number
@@ -90,16 +91,18 @@ export class Click {
   }
 
   // Goes on with other clicks from now, in place of those that were given to
-  // the audio clock and have not sounded yet.
-  change(ticks: Ticks, sound: ClickSound): void {
+  // the audio clock and have not sounded yet. `ticksFrom` is given what now is,
+  // in seconds from the downbeat, since the clock may go on before it is read
+  // again: a click that is due now has not sounded, and those before it have.
+  change(ticksFrom: (now: number) => Ticks, sound: ClickSound): void {
     const run = this.#run
     if (!run) return
-    const now = run.output.context.currentTime
+    const now = run.output.context.currentTime - run.downbeat
     for (const { source, time } of run.given) if (time >= now) source.stop()
     run.given = []
-    run.ticks = ticks
+    run.ticks = ticksFrom(now)
     run.tick = tickOf(run.output.context, sound)
-    run.scheduledTo = now - run.downbeat
+    run.scheduledTo = now
     schedule(run)
   }
 
@@ -124,14 +127,17 @@ export class Click {
 
 function schedule(run: Run): void {
   const now = run.output.context.currentTime
-  const to = now - run.downbeat + LOOK_AHEAD
-  run.given = run.given.filter(({ time }) => time >= now)
-  for (const beat of run.ticks(run.scheduledTo, to)) {
-    const time = run.downbeat + beat.time
-    if (time < now - LATE_SECONDS) continue
-    const mix = beat.isBetween ? run.soft : run.mix
+  const from = now - run.downbeat
+  const to = from + LOOK_AHEAD
+  run.given = run.given.filter(({ time }) => time >= from)
+  for (const { time, isDownbeat, isBetween } of run.ticks(
+    run.scheduledTo,
+    to,
+  )) {
+    if (time < from - LATE_SECONDS) continue
+    const mix = isBetween ? run.soft : run.mix
     run.given.push({
-      source: startTick(mix, run.tick, beat.isDownbeat, time),
+      source: startTick(mix, run.tick, isDownbeat, run.downbeat + time),
       time,
     })
   }
