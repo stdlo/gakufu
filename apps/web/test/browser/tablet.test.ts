@@ -461,7 +461,7 @@ function storedList(page: Page, name: string): Promise<string[]> {
   )
 }
 
-test('lists take a button’s room under the library until there is one, and each is a row among the scores then', async () => {
+test('lists take a button’s room under the library, and each is a row among the scores', async () => {
   const { page, errors } = await openApp(UPRIGHT)
   const make = page.getByRole('button', { name: 'New list' })
   const topOf = async (locator: Locator) =>
@@ -478,7 +478,7 @@ test('lists take a button’s room under the library until there is one, and eac
     .getByRole('link', { name: /^Lesson/ })
     .waitFor()
   assert.equal(await make.count(), 1)
-  assert.ok((await topOf(make)) < (await topOf(score)))
+  assert.ok((await topOf(make)) > (await topOf(score)))
   assert.deepEqual(errors, [])
 })
 

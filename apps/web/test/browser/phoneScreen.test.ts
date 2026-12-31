@@ -224,8 +224,9 @@ test(
     for (let count = 0; count < 9; count += 1) await swipeOn(page, body, DOWN)
     assert.deepEqual(moved(start, await places(page)), [])
     await press(page, 'Close')
-    // The list is longer than the screen, and scrolls again, under the row that
-    // stands over it.
+    // On a screen that the list is longer than, it scrolls again, under the row
+    // that stands over it.
+    await page.setViewportSize({ width: 320, height: 240 })
     const listed = await places(page)
     await swipeOn(page, '.library > header', UP)
     assert.deepEqual(moved(listed, await places(page)), [])
