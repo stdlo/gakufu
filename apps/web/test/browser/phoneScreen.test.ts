@@ -1108,7 +1108,7 @@ test('a change “This score” refuses while viewing has the Change button besi
   await change.tap({ force: true })
   await menu
     .getByRole('status')
-    .getByText('Viewing. Tap a note, then “Change”.')
+    .getByText('Viewing. “Change” starts editing.')
     .waitFor()
   const offer = menu.locator('.offer').getByRole('button')
   assert.equal(await offer.textContent(), 'Change')
@@ -1136,9 +1136,14 @@ test('a title, a composer, and a recorder’s size refused while viewing are sai
   await refusal.waitFor()
   await press(page, 'Close', 'Options')
   await refusal.waitFor({ state: 'detached' })
+  // Nor does the field look as if it could be typed in.
+  const edge = () =>
+    title.evaluate((field) => getComputedStyle(field).borderBottomColor)
+  assert.equal(await edge(), 'rgba(0, 0, 0, 0)')
   await title.tap()
   await refusal.waitFor()
   await menu.locator('.offer').getByRole('button').tap()
+  assert.notEqual(await edge(), 'rgba(0, 0, 0, 0)')
   await title.fill('Bells')
   await menu.getByRole('textbox', { name: 'Composer' }).fill('Pierpont')
   await alto.tap()

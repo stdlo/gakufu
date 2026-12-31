@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import { TransposeOpener } from './Transpose.tsx'
 import { closingFirst, commandsAt } from './CommandMenu.tsx'
 import type { Command } from './command.ts'
-import { partAtSelection } from './editor.ts'
+import { partAtSelection, VIEW_ONLY } from './editor.ts'
 import { commandById, isOffered, whereOf } from './lookup.ts'
 import { Fold } from './Fold.tsx'
 import { IssuesTool } from './Issues.tsx'
@@ -263,6 +263,9 @@ export function ThisScore(props: {
   const { run, isLinked } = props
   const score = useEditor((editor) => editor.score)
   const notice = useEditor((editor) => editor.notice)
+  // The note to tap is under the panel, which has the button itself.
+  const said =
+    notice === VIEW_ONLY.touch ? 'Viewing. “Change” starts editing.' : notice
   const [isOpen, setOpen] = useState(false)
   const isByTouch = usePointer() === 'touch'
   const leaving: Run = (command, answer) => {
@@ -320,10 +323,10 @@ export function ThisScore(props: {
       }
       refusal={
         isOpen &&
-        notice && (
+        said && (
           <div className="refusal">
             <p className="notice" role="status">
-              {notice}
+              {said}
             </p>
             <Offer run={run} />
           </div>

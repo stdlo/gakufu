@@ -123,6 +123,12 @@
   gap: var(--space-4);
 }
 
+/* One that can't be typed in now has no edge to say that it can. */
+#options .field > :is(input, textarea)[readonly] {
+  background: none;
+  border-color: transparent;
+}
+
 /* How fast the score is played: how much, beside the field's name. */
 .speed input {
   margin: 0;
