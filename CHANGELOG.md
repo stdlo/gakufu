@@ -299,6 +299,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - Options is one button in one place on every screen, with what is open, “This score”, “This song”, or “This book”, behind one tab and “Gakufu” behind the other, and no “More” to look under.
 - Sharing, saving, duplicating, and every kind of export are each one press in Options, and a title, a composer, or a tempo is taken at `Enter` or as you leave its field, with no Set button.
+- A link to Gakufu’s source is at the foot of Options, by the build and the licences, and beside the round label in the library.
 - The order of the library stands at the end of the search and opens a menu like the app's others, “New list” is at the foot, and so the list has no row over it.
 - The search takes the room that the app's name leaves in kanji.
 - The library is one list, in the order you choose over it: last opened, last added, or A to Z, where “No. 2” comes before “No. 10”. A sign before each name says whether it is a score, a song, a book, or a list of your own.

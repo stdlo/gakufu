@@ -7,6 +7,7 @@ import { keepFocus } from './keepFocus.ts'
 import { NewsMark } from './NewsMark.tsx'
 import { Place } from './Place.tsx'
 import { Opener, Popover } from './Popover.tsx'
+import { SourceLink } from './SourceLink.tsx'
 
 export const OPTIONS = 'options'
 
@@ -119,8 +120,8 @@ function Parts(props: {
 // opens, on the part of what is open. That is given to it, and it knows nothing
 // of what kinds there are. With nothing open, as in the library, it has the
 // app's alone. A choice shows on the page behind at once. At its foot, under
-// both parts, is what the app itself is: its build and the licences of
-// what is in it.
+// both parts, is what the app itself is: its build, its source, and the
+// licences of what is in it.
 export function Options(props: {
   own?: OwnOptions
   // The ways to Help and the command list, where the bar has none.
@@ -158,6 +159,7 @@ export function Options(props: {
               build {BUILD_NAME} <NewsMark />
             </Opener>
           </span>
+          <SourceLink />
           <a href="licences.txt" target="_blank">
             Licences
           </a>

@@ -1500,6 +1500,34 @@ test('Options opens on the part of what is open, each part a tab that the keys g
   assert.deepEqual(errors, [])
 })
 
+test('the library’s Options has the app’s part alone, and at the foot and beside the round label the way to the source', async () => {
+  const { page, errors } = await openApp()
+  const atSource = page.getByRole('link', { name: 'GitHub' })
+  const label = page.getByRole('complementary', {
+    name: 'This copy of Gakufu',
+  })
+  await label.getByRole('link', { name: 'GitHub' }).waitFor()
+  assert.equal(await label.getByRole('button').count(), 1)
+  await openFrom(page, 'Options')
+  const options = page.getByRole('dialog', { name: 'Options' })
+  assert.equal(await options.getByRole('tab').count(), 0)
+  await options.getByRole('group', { name: 'Look' }).waitFor()
+  const [build = '', ...others] = await options
+    .locator('footer :is(button, a)')
+    .allTextContents()
+  assert.match(build, /^build dev\b/)
+  assert.deepEqual(others, ['GitHub', 'Licences'])
+  for (const link of await atSource.all()) {
+    assert.deepEqual(
+      await link.evaluate((way) =>
+        ['href', 'target', 'rel'].map((name) => way.getAttribute(name)),
+      ),
+      ['https://github.com/stdlo/gakufu', '_blank', 'noopener'],
+    )
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('a press on the build opens what changed, and Escape gives the keyboard back', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })

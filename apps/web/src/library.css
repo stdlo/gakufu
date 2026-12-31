@@ -305,6 +305,21 @@
   right: -4px;
 }
 
+/* The way to the source stands beside it, clear of the disc. */
+.sticker > a {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + var(--space-16));
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control);
+  min-height: var(--control);
+  color: var(--accent);
+  font-size: var(--text-small);
+}
+
 /* In the library it stands under the scores, and beside them where the
    window leaves room for it there. */
 .library > .sticker {
@@ -334,6 +349,12 @@
     top: 16px;
     left: calc(100% - 4px);
     margin: 0;
+  }
+
+  .sticker > a {
+    top: calc(100% + var(--space-8));
+    right: 50%;
+    translate: 50% 0;
   }
 }
 

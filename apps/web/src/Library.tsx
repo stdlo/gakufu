@@ -24,6 +24,7 @@ import {
 import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
+import { SourceLink } from './SourceLink.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
 import { chooseSetting, getSettings } from './settings.ts'
 import { Shelf } from './Shelf.tsx'
@@ -227,7 +228,9 @@ export function Library(props: {
           event.target.value = ''
         }}
       />
-      <RoundLabel />
+      <RoundLabel>
+        <SourceLink />
+      </RoundLabel>
       <Popover id="new-score" title="New score" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={openScore} />
       </Popover>

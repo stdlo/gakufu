@@ -136,6 +136,13 @@
     }
   }
 
+  /* The way to the source is clear of the second disc. */
+  @media (min-width: 1024px) {
+    [data-look='riso']:not([data-riso='simple']) .sticker > a {
+      top: 164%;
+    }
+  }
+
   /* In Options the second disc runs off the edge. */
   [data-look='riso'] #options .last-line {
     overflow: clip;
