@@ -322,7 +322,7 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'app',
     via: 'redo',
     redoKey: 'reload',
-    title: 'Redo, not reload',
+    title: 'Redo, once on in Options',
     key: 'Ctrl+R',
     edit: redo,
   },

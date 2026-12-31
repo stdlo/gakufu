@@ -237,7 +237,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `Ctrl+A` | Select every measure |
 | `Ctrl+Z` or `U` | Undo |
 | `Shift+U` or `Ctrl+Shift+Z` | Redo |
-| `Ctrl+R` | Redo, not reload |
+| `Ctrl+R` | Redo, once on in Options |
 | `Ctrl+B` | Add a measure after |
 | `Enter` | Fine as written |
 

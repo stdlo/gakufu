@@ -1286,6 +1286,14 @@ test('while reading, the keys a page-turning pedal sends turn the page', () => {
   assert.equal(titleAt(at('normal'), 'PageUp'), 'Previous screen')
 })
 
+test('a key that works only once it is switched on is listed with the switch it needs', () => {
+  const switched = COMMANDS.filter(({ redoKey }) => redoKey === 'reload')
+  assert.deepEqual(
+    switched.map(({ key, title }) => [key, title.includes('on in Options')]),
+    [['Ctrl+R', true]],
+  )
+})
+
 test("a mode's keys are listed with its own first, each key once", () => {
   assert.deepEqual(
     keysIn(at('lyrics')).map(({ command, keys }) => [

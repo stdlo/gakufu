@@ -59,6 +59,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- The keys that `?` and the README list say that `Ctrl+R` redoes only with its switch on in Options.
 - Leaving Notes no longer moves the notes of the line you wrote on. It is laid out anew once you write on another line.
 - A switch in Options has `Ctrl+R` redo. Off, as it is at first, it is the browser’s reload.
 - The letter after a stacked chord is taken nearest the note of the chord typed first, so that a left hand stays where it is.
