@@ -24,6 +24,7 @@ import {
   LETTERS_PAST_LONGEST,
   type ImportReport,
 } from '../musicxml/report.ts'
+import { DEFAULT_TEMPO } from '../pace.ts'
 import { isNoChord } from '../tab/chordLine.ts'
 import type { Guitar } from '../tab/music.ts'
 import { TabError } from '../tab/systems.ts'
@@ -50,6 +51,8 @@ export type Stretch = {
   name?: string | undefined
   lines: SheetLine[]
   rhythm?: StrumRhythm<Step> | undefined
+  // Quarter notes a minute, where the song says it.
+  tempo?: number | undefined
 }
 
 export type LeadSheet = {
@@ -59,13 +62,12 @@ export type LeadSheet = {
   // As it sounds. Without it the one that fits the chords is taken.
   key?: KeySignature | undefined
   time: TimeSignature
-  tempo?: number | undefined
   guitar: Guitar
   stretches: Stretch[]
 }
 
 // The measures of one stretch.
-type Laid = Sheet & Pick<Stretch, 'name' | 'rhythm'>
+type Laid = Sheet & Pick<Stretch, 'name' | 'rhythm' | 'tempo'>
 
 // As many measures as a Gakufu file may hold.
 const MOST_MEASURES = 10_000
@@ -143,11 +145,11 @@ export function writeLeadSheet(
   sheet: LeadSheet,
   chordTones: ChordTones,
 ): { score: Score; report: ImportReport } {
-  const { id, title, composer, time, tempo, guitar } = sheet
+  const { id, title, composer, time, guitar } = sheet
   const reporter = createReporter()
   const laid: Laid[] = []
   let count = 0
-  for (const { name, lines, rhythm } of sheet.stretches) {
+  for (const { name, lines, rhythm, tempo } of sheet.stretches) {
     const read = readSheet(
       lines,
       count,
@@ -155,7 +157,7 @@ export function writeLeadSheet(
       (chord) => chordTones(chord) !== undefined,
       reporter,
     )
-    laid.push({ ...read, name, rhythm })
+    laid.push({ ...read, name, rhythm, tempo })
     count += read.measures.length
     if (count > MOST_MEASURES) {
       throw new TabError(
@@ -187,10 +189,14 @@ export function writeLeadSheet(
       part.tuning = guitar.tuning
       if (guitar.capo > 0) part.capo = guitar.capo
     }
-    const [start] = measures
-    if (start && tempo !== undefined) start.tempo = tempo
-    for (const { first, name, measures: written } of laid) {
+    let before: number | undefined
+    for (const { first, name, tempo, measures: written } of laid) {
       const meta = measures[first]
+      if (written.length > 0 && tempo !== before) {
+        // One that says none is played at the tempo of a score that says none.
+        if (meta) meta.tempo = tempo ?? DEFAULT_TEMPO
+        before = tempo
+      }
       if (meta && name && written.length > 0) {
         if (name.length <= LONGEST_TEXT.rehearsal) meta.rehearsal = name
         else reporter.dropped(`Section name “${name}”: too long`, first)

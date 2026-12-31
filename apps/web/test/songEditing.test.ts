@@ -3,6 +3,7 @@ import {
   renameChord,
   songText,
   transposeSong,
+  withFields,
   withText,
 } from '@gakufu/song'
 import assert from 'node:assert/strict'
@@ -124,6 +125,26 @@ test('a typed line says what it does to a song, or why it does nothing', () => {
     'Type transpose, capo, or tempo, and a number. “lines” is none of these.',
   )
   assert.equal(readSongLine('capo 13', song).change, undefined)
+})
+
+test('a tempo that is set is the one a song plays at, in place of its patterns’ own', () => {
+  const song = withFields(newSong('hours'), {
+    tempo: 60,
+    strums: [
+      { part: 'Verse', tempo: 120, division: 8, strokes: ['down', 'up'] },
+    ],
+  })
+  for (const [line, tempo] of [
+    ['tempo 90', 90],
+    ['tempo 60', 60],
+    ['tempo 0', undefined],
+  ] as const) {
+    const set = readSongLine(line, song).change?.(song).song
+    assert.equal(set?.tempo, tempo)
+    assert.deepEqual(set?.strums, [
+      { part: 'Verse', division: 8, strokes: ['down', 'up'] },
+    ])
+  }
 })
 
 test('how long a song takes is no step, and Undo does not take it back', () => {

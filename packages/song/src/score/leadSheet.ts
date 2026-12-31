@@ -13,7 +13,13 @@ import { orSongError } from '../refusals.ts'
 import { sectionPlayed } from '../sections.ts'
 import { checkSize, rhythmOf, sheetLines } from '../sheetLines.ts'
 import type { Song } from '../song.ts'
-import { strumFor, timeOf, type Stroke, type StrumPattern } from '../strum.ts'
+import {
+  strumFor,
+  tempoIn,
+  timeOf,
+  type Stroke,
+  type StrumPattern,
+} from '../strum.ts'
 import { createTeller, type Teller } from '../told.ts'
 
 const STEPS: Record<Exclude<Stroke, object>, Step | 'ringing'> = {
@@ -98,6 +104,7 @@ export function leadSheetFromSong(
       name: time === 0 ? section.name : undefined,
       lines,
       rhythm,
+      tempo: tempoIn(song, pattern),
     }))
   })
   const { score, report } = orSongError(() =>
@@ -108,7 +115,6 @@ export function leadSheetFromSong(
         composer: artist,
         key,
         time: timeOf(song),
-        tempo: song.tempo ?? strums.find(({ tempo }) => tempo)?.tempo,
         guitar,
         stretches,
       },

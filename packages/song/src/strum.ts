@@ -148,6 +148,15 @@ export function strumFor(
   )
 }
 
+// The tempo a song is played at in a pattern: the pattern's own, or else the
+// song's, where either says one.
+export function tempoIn(
+  { tempo }: Pick<Song, 'tempo'>,
+  pattern: StrumPattern | undefined,
+): number | undefined {
+  return pattern?.tempo ?? tempo
+}
+
 // The time signature a song is in: its own, or the one its first pattern fills
 // measures of, or else 4/4.
 export function timeOf({

@@ -222,6 +222,27 @@ test('the report names each chord shape of the song that is another than its sla
   ])
 })
 
+test('each section of a lead sheet has the tempo that the song is played at there', () => {
+  const song: Song = {
+    ...songOf('[Verse]\nG\nla\n[Chorus]\nC\nla\n[Verse]\nG\nla'),
+    tempo: 60,
+    strums: [
+      { part: 'Verse', division: 4, strokes: ['down'] },
+      { part: 'Chorus', tempo: 120, division: 4, strokes: ['down'] },
+    ],
+  }
+  const { score } = leadSheetFromSong(song, 'lead')
+  assert.deepEqual(
+    score.measures.map(({ tempo }) => tempo),
+    [60, 120, 60],
+  )
+  // A measure each, of four quarter notes.
+  assert.deepEqual(
+    playSong(song).chords.map(({ start, end }) => end - start),
+    [4, 2, 4],
+  )
+})
+
 test('no slash stands under “N.C.”', () => {
   const { score } = strummedOnce('[N.C.]so [C]long')
   assert.deepEqual(
