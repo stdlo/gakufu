@@ -106,14 +106,9 @@ function lackingOf(value: unknown): string[] {
   return value.lacking
 }
 
-// A person's files at the place at `address`. `stopped` ends what is being
-// asked, and lets nothing more be.
-export function filesOf(
-  address: string,
-  identity: Identity,
-  stopped?: AbortSignal,
-): Files {
-  const signed = signerFor(address, identity, stopped)
+// A person's files at the place at `address`.
+export function filesOf(address: string, identity: Identity): Files {
+  const signed = signerFor(address, identity)
   const { sealing } = identity
   const fileAt = (id: string) => `/v1/files/${id}`
 
