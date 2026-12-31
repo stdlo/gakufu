@@ -260,8 +260,14 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
-- On a phone, a menu has the whole screen again while the original pages are open.
+- The fingering window follows the pointer from any edge or corner, with the neck, the keys, and the recorder growing and shrinking in it, and keeps that size until it is docked or an edge is pressed twice.
+- Docked at the bottom the fingering window is about a quarter of the screen high, with what is in it side by side, and its top edge makes it higher.
+- A button on the fingering window’s title docks it and has it float again, and a grip, its corners, and a line along its edges show that it is moved and resized.
+- The fingering window floats at about 520 pixels wide, and nothing in it moves between notes but what changed.
+- The note worked on and the line at what sounds are never behind the fingering window: it is a little lower or goes to the other side where the page has no room to scroll them clear.
+- At the right beside the original pages, the fingering window is made no wider than leaves it there.
 - “Fingering” is no longer marked as on once the browser is too narrow for the window beside Issues.
+- On a phone, a menu has the whole screen again while the original pages are open.
 - A chord looked up for the piano gives no hand more notes than it has fingers, and its inversions and suspended chords have fingers that fit where their notes lie.
 - A piano’s suggested fingers are chosen over the whole phrase: chords, scales, and broken chords have the fingers a teacher gives them, each goes on easily to the next and from the fingers in the score, and what one hand can’t reach has none.
 - The fingering window shows the score’s own instrument, once: a guitar on a piano score, or any other, is chosen in one list in it and kept for that score.
@@ -270,7 +276,6 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Issues and the fingering window can be open together.
 - A score is printed without the fingering window, which had stood over its last lines while it was open.
 - The bar that a click on the music opens has all its buttons in sight beside the original pages, in two lines where the score is narrow.
-- At the bottom of the screen the fingering window has a longer neck and more keys, as wide as the screen.
 - “Hear”, “Names”, and “Other ways” over the neck and the keys sound what is played, name its notes, and show other shapes for it.
 - Looking up a chord, and moving it by semitones, is behind “Chord” on the fingering window, “Look up a chord” in `Ctrl+K`, and `chord` on the typed line.
 - While a passage repeats, the shape, the keys, and the fingering marked as next at its last measure are those of its first, where they were those of the measure after it, and the row of shapes by the neck has that shape at its end.

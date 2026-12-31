@@ -84,9 +84,8 @@ export function Hand(props: Props) {
         name={name}
         says={
           reading?.heldAs &&
-          reading.chord && (
-            <p>With this capo or tuning, it sounds as {reading.chord.name}.</p>
-          )
+          reading.chord &&
+          `With this capo or tuning, it sounds as ${reading.chord.name}.`
         }
         ways={
           reading &&

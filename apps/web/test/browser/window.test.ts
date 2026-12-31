@@ -15,7 +15,13 @@ import {
   openSample,
   switchPiano,
 } from './editorPage.ts'
-import { openApp as openByTouch, press, swipe, troubles } from './phonePage.ts'
+import {
+  change,
+  openApp as openByTouch,
+  press,
+  swipe,
+  troubles,
+} from './phonePage.ts'
 
 type Size = [width: number, height: number]
 type Point = [x: number, y: number]
@@ -24,6 +30,8 @@ type Box = { x: number; y: number; width: number; height: number }
 
 const LAPTOP: Size = [1280, 720]
 const WIDE_DESK: Size = [1920, 1080]
+
+const WORKED_ON = '.overlay :is(.measure, .selected, .cursor)'
 
 function fingering(page: Page): Locator {
   return page.getByRole('complementary', { name: 'Fingering' })
@@ -100,6 +108,51 @@ async function putAt(page: Page, at: At): Promise<void> {
   }
   await dragTo(page, points[at])
   await isAt(page, at)
+}
+
+type Handle = 'n' | 'e' | 's' | 'w' | 'ne' | 'se' | 'sw' | 'nw'
+
+// A point on an edge or a corner of the window, so many pixels outside it.
+async function onEdge(page: Page, edge: Handle, out = 0): Promise<Point> {
+  const { x, y, width, height } = await boxOf(fingering(page))
+  const across = { w: -out, e: width + out }
+  const down = { n: -out, s: height + out }
+  const isWest = edge.includes('w')
+  const isNorth = edge.includes('n')
+  const isAcross = isWest || edge.includes('e')
+  const isDown = isNorth || edge.includes('s')
+  return [
+    x + (isAcross ? across[isWest ? 'w' : 'e'] : width / 2),
+    y + (isDown ? down[isNorth ? 'n' : 's'] : height / 2),
+  ]
+}
+
+// Draws an edge or a corner of the window along by so much.
+async function pull(page: Page, edge: Handle, [x, y]: Point): Promise<void> {
+  const at = await onEdge(page, edge)
+  await page.mouse.move(...at)
+  await page.mouse.down()
+  await page.mouse.move(at[0] + x, at[1] + y, { steps: 4 })
+  await page.mouse.up()
+}
+
+// Whether the window lies over the mark on what is worked on, or while the
+// score plays over the line at what sounds, or the mark is off the page.
+function isHidden(page: Page, mark: string): Promise<boolean> {
+  return page.evaluate((mark) => {
+    const sheet = document.querySelector('.sheet')?.getBoundingClientRect()
+    const over = document.querySelector('.window')?.getBoundingClientRect()
+    const at = [...document.querySelectorAll(mark)]
+      .find((one) => one.checkVisibility())
+      ?.getBoundingClientRect()
+    if (!sheet || !over || !at) throw new Error(`No ${mark}`)
+    const isUnder =
+      at.left < over.right &&
+      at.right > over.left &&
+      at.top < over.bottom &&
+      at.bottom > over.top
+    return isUnder || at.bottom < sheet.top || at.top > sheet.bottom
+  }, mark)
 }
 
 // Has the window show another instrument besides the score's own.
@@ -270,22 +323,79 @@ test('the fingering window grows and shrinks with what is in it, up to the room 
   await page.locator('.fretboard').waitFor({ state: 'detached' })
   assert.equal(await height(), ofKeys)
 
-  await showAlso(page, 'Piano + Guitar')
-  await page.locator('.fretboard').waitFor()
+  await showAlso(page, 'All three')
+  await page.locator('.now-and-next').waitFor()
   await page.setViewportSize({ width: 1280, height: 520 })
   assert.ok((await outOfSight(page)) > 0)
   assert.deepEqual(await overlapping(page), [])
   assert.deepEqual(errors, [])
 })
 
-test('the fingering window keeps its height as the notes go by', async () => {
-  const { page, errors } = await openWith(LAPTOP, 'Study in A minor')
-  const heights = new Set<number>()
-  for (let note = 0; note < 12; note += 1) {
-    heights.add((await boxOf(fingering(page))).height)
+// Goes through the notes of the first measures, some of which are too low for a
+// recorder, which says so in a line more, and has what `look` finds at each.
+async function throughNotes<Found>(
+  page: Page,
+  look: () => Promise<Found>,
+): Promise<Found[]> {
+  await page.keyboard.press('Home')
+  const found: Found[] = []
+  const tooLow = new Set<boolean>()
+  for (let note = 0; note < 20; note += 1) {
+    await drawn(page)
+    found.push(await look())
+    tooLow.add((await fingering(page).getByText('is too low').count()) > 0)
     await page.keyboard.press('ArrowRight')
   }
-  assert.equal(heights.size, 1)
+  assert.equal(tooLow.size, 2, 'some notes are too low and others not')
+  return found
+}
+
+test('nothing in the fingering window moves as the notes go by', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Study in A minor')
+  await showAlso(page, 'All three')
+  await page.locator('.now-and-next').waitFor()
+  for (const at of ['float', 'right', 'bottom'] as const) {
+    await putAt(page, at)
+    const places = await throughNotes(page, () =>
+      fingering(page).evaluate((shown) => {
+        const { left, top } = shown.getBoundingClientRect()
+        const kept =
+          'h2, button:not(.shapes *), .shapes, .drawing, .drawing svg'
+        const boxes = [...shown.querySelectorAll(kept)]
+          .map((one) => one.getBoundingClientRect())
+          .map(({ x, y, width, height }) =>
+            [x - left, y - top, width, height].map(Math.round).join(),
+          )
+        const keys = [...shown.querySelectorAll('.hand-keys text')]
+          .map(({ textContent }) => textContent)
+          .filter((name) => /^C\d$/.test(name))
+        return [...boxes, ...keys].join(' ')
+      }),
+    )
+    assert.equal(new Set(places).size, 1, at)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('the buttons over a neck stay where they are, however long the name of what is played', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Study in A minor')
+  const hear = fingering(page).getByRole('button', { name: 'Play this' })
+  const { x } = await boxOf(hear)
+  // The last measure has a chord in place of single notes.
+  await page.keyboard.press('End')
+  await fingering(page).locator('.played', { hasText: 'Am' }).waitFor()
+  assert.equal((await boxOf(hear)).x, x)
+  assert.deepEqual(errors, [])
+})
+
+test('on a phone the fingering holds the height of the highest it has been as the notes go by', async () => {
+  const { page, errors } = await openWith([390, 844], 'Study in A minor')
+  await showAlso(page, 'All three')
+  await page.locator('.now-and-next').waitFor()
+  const height = () =>
+    page.locator('.window-body').evaluate((body) => body.scrollHeight)
+  await throughNotes(page, height)
+  assert.equal(new Set(await throughNotes(page, height)).size, 1)
   assert.deepEqual(errors, [])
 })
 
@@ -354,33 +464,327 @@ test('the fingering window stays where it was put for the next time, and on the 
   assert.deepEqual(errors, [])
 })
 
-test('the fingering window is resized from its edges and corners, and beside the score from the edge next to it', async () => {
+test('whichever edge or corner of the fingering window is drawn along follows the pointer up to the room there is, and what is in it grows with it', async () => {
   const { page, errors } = await openWith([1440, 900], 'Study in A minor')
   const shown = fingering(page)
-  const pull = async (edge: string, [x, y]: Point) => {
-    const from = await boxOf(page.locator(`.window-edge[data-edge="${edge}"]`))
-    const at = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
-    await page.mouse.move(at.x, at.y)
-    await page.mouse.down()
-    await page.mouse.move(at.x + x, at.y + y, { steps: 4 })
-    await page.mouse.up()
-  }
+  const neck = page.locator('.fretboard')
   await putAt(page, 'float')
+  await dragTo(page, [500, 220])
+  // It fits what is in it, to less than a pixel, until it is drawn along.
+  await pull(page, 'n', [0, -1])
   const before = await boxOf(shown)
-  await pull('w', [-80, 0])
+  const neckBefore = await boxOf(neck)
+  await pull(page, 'w', [-80, 0])
   const wider = await boxOf(shown)
-  assert.deepEqual([wider.x, wider.width], [before.x - 80, before.width + 80])
-  await pull('se', [40, -100])
-  const lower = await boxOf(shown)
-  assert.equal(lower.width, wider.width + 40)
-  assert.ok(Math.abs(lower.height - (wider.height - 100)) <= 1)
-  assert.deepEqual([lower.x, lower.y], [wider.x, wider.y])
+  assert.deepEqual(
+    [wider.x, wider.width, wider.height],
+    [before.x - 80, before.width + 80, before.height],
+  )
+  await pull(page, 'n', [0, -100])
+  const higher = await boxOf(shown)
+  assert.deepEqual(
+    [higher.y, higher.height],
+    [wider.y - 100, wider.height + 100],
+  )
+  await pull(page, 'se', [100, 100])
+  const larger = await boxOf(shown)
+  assert.deepEqual(larger, {
+    ...higher,
+    width: higher.width + 100,
+    height: higher.height + 100,
+  })
+  const neckAfter = await boxOf(neck)
+  assert.ok(neckAfter.width > 1.3 * neckBefore.width)
+  assert.ok(neckAfter.height > 1.3 * neckBefore.height)
+  assert.equal(await outOfSight(page), 0)
+
+  // It is drawn back the same way, and nothing in it is cut off.
+  await pull(page, 'se', [-100, -100])
+  assert.deepEqual(await boxOf(shown), higher)
+  assert.equal(await outOfSight(page), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('an edge of the fingering window answers a mouse 8 pixels inside it and outside, and its corners further in and in sight', async () => {
+  const { page, errors } = await openWith([1440, 900], 'Study in A minor')
+  await putAt(page, 'float')
+  await dragTo(page, [500, 300])
+  const edgeAt = async (edge: Handle, out: number) =>
+    page.evaluate(
+      ([x, y]) =>
+        document
+          .elementFromPoint(x, y)
+          ?.closest('.window-edge')
+          ?.getAttribute('data-edge'),
+      await onEdge(page, edge, out),
+    )
+  for (const edge of ['n', 'e', 's', 'w'] as const) {
+    assert.equal(await edgeAt(edge, 8), edge)
+    assert.equal(await edgeAt(edge, -8), edge)
+  }
+  for (const corner of ['ne', 'se', 'sw', 'nw'] as const) {
+    assert.equal(await edgeAt(corner, 7), corner)
+    assert.equal(await edgeAt(corner, -11), corner)
+    const line = await page
+      .locator(`.window-edge[data-edge="${corner}"]`)
+      .evaluate((shown) => getComputedStyle(shown, '::after').borderColor)
+    assert.doesNotMatch(line, /, 0\)|transparent/)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('while an edge of the fingering window is drawn along, what is in it keeps its arrangement, its lines, its keys, and its frets, but for one change', async () => {
+  const { page, errors } = await openWith([1440, 900], 'Study in A minor')
+  await showAlso(page, 'All three')
+  await page.locator('.hand-keys').waitFor()
+  // What is in the window, but for its drawings: how high each is, and how far
+  // from the nearer sides of the window.
+  const look = () =>
+    page.evaluate(() => {
+      const shown = document.querySelector<HTMLElement>('.window')
+      const body = shown?.querySelector<HTMLElement>('.window-body')
+      if (!shown || !body) throw new Error('No window')
+      const frame = shown.getBoundingClientRect()
+      const words = shown.querySelectorAll('button, select, h2, .played')
+      return {
+        shape: shown.dataset.shape,
+        width: frame.width,
+        height: frame.height,
+        scrollBar: body.offsetWidth - body.clientWidth,
+        octaves: shown.querySelectorAll('.hand-keys text').length,
+        frets: shown
+          .querySelector('.fretboard .fret')
+          ?.getAttribute('d')
+          ?.split('M').length,
+        lines: [...words].map((one) =>
+          Math.round(one.getBoundingClientRect().height),
+        ),
+      }
+    })
+  await pull(page, 'n', [0, 240])
+  const [x, y] = await onEdge(page, 'w')
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  const seen: Awaited<ReturnType<typeof look>>[] = []
+  for (let step = 0; step <= 60; step += 1) {
+    await page.mouse.move(x - (step * (x - 14)) / 60, y)
+    await drawn(page)
+    seen.push(await look())
+  }
+  await page.mouse.up()
+  const [first] = seen
+  assert.ok(first)
+  const { lines, scrollBar, octaves, frets } = first
+  assert.ok((seen.at(-1)?.width ?? 0) > first.width + 800)
+  const changes = seen.filter((one, at) => one.shape !== seen[at - 1]?.shape)
+  assert.deepEqual(
+    changes.map(({ shape }) => shape),
+    ['tall', 'wide'],
+  )
+  for (const { shape, width, height, ...same } of seen) {
+    assert.deepEqual(
+      same,
+      { lines, scrollBar, octaves, frets },
+      `${shape} at ${width} by ${height}`,
+    )
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('the size that the fingering window is given by hand is kept for the next time, until a double press on an edge or docking it has it fit what is in it', async () => {
+  const { page, errors } = await openWith([1440, 900], 'Study in A minor')
+  const shown = fingering(page)
+  await putAt(page, 'float')
+  const { width, height } = await boxOf(shown)
+  await pull(page, 'nw', [-100, -90])
+  const larger = await boxOf(shown)
+  assert.equal(larger.width, width + 100)
+  assert.ok(Math.abs(larger.height - (height + 90)) < 1)
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  await showFingering(page)
+  assert.deepEqual(await boxOf(shown), larger)
+
+  await page.mouse.dblclick(...(await onEdge(page, 'e')))
+  const fitting = await boxOf(shown)
+  assert.deepEqual([fitting.width, fitting.height], [width, height])
+
+  await pull(page, 'nw', [-100, -90])
+  await putAt(page, 'right')
+  await putAt(page, 'float')
+  const undocked = await boxOf(shown)
+  assert.deepEqual([undocked.width, undocked.height], [width, height])
+  assert.deepEqual(errors, [])
+})
+
+test('a fingering window that only its width was changed of has all its height again once the screen has room for it', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  await showAlso(page, 'All three')
+  await page.locator('.now-and-next').waitFor()
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  const { height } = await boxOf(fingering(page))
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const low = await boxOf(fingering(page))
+  assert.ok(low.height < height)
+  await title(page).focus()
+  await page.keyboard.press('Shift+ArrowLeft')
+  assert.equal((await boxOf(fingering(page))).width, low.width - 16)
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  assert.ok((await boxOf(fingering(page))).height > low.height + 40)
+  assert.equal(await outOfSight(page), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('the fingering window opens low at the bottom, with what is in it side by side, and is made higher there and at a side wider by the edge next to the score, for the next time too', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Study in A minor')
+  const shown = fingering(page)
+  const neck = page.locator('.fretboard')
+  await putAt(page, 'bottom')
+  const low = await boxOf(shown)
+  assert.ok(low.height <= 720 / 4, `${low.height}`)
+  const neckLow = await boxOf(neck)
+  const shapes = await boxOf(page.locator('.shapes'))
+  assert.ok(neckLow.width < 1280 / 2)
+  assert.ok(shapes.x > neckLow.x + neckLow.width)
+
+  await pull(page, 'n', [0, -100])
+  const higher = await boxOf(shown)
+  assert.equal(higher.height, low.height + 100)
+  assert.equal(higher.y + higher.height, low.y + low.height)
+  assert.ok((await boxOf(neck)).height > neckLow.height + 50)
+  await title(page).focus()
+  await page.keyboard.press('Shift+ArrowDown')
+  assert.equal((await boxOf(shown)).height, higher.height - 16)
+  await page.reload()
+  await page.locator('.systems svg').first().waitFor()
+  await showFingering(page)
+  assert.equal((await boxOf(shown)).height, higher.height - 16)
 
   await putAt(page, 'right')
   const docked = await boxOf(shown)
-  await pull('w', [-60, 0])
+  await pull(page, 'w', [-60, 0])
   assert.equal((await boxOf(shown)).width, docked.width + 60)
+  assert.equal((await boxOf(page.locator('.sheet'))).width, 860)
   assert.deepEqual(await overlapping(page), [])
+  await page.keyboard.press('Shift+ArrowRight')
+  await title(page).focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  assert.equal((await boxOf(shown)).width, docked.width + 44)
+  assert.deepEqual(errors, [])
+})
+
+test('beside the original pages the fingering window is made no wider than leaves it at its side, and under them it is made higher and not wider', async () => {
+  const { page, errors } = await openAt(LAPTOP)
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  await showFingering(page)
+  const shown = fingering(page)
+  const edges = () =>
+    page
+      .locator('.window-edge')
+      .evaluateAll((all) => all.map((one) => one.getAttribute('data-edge')))
+  await putAt(page, 'right')
+  assert.deepEqual(await edges(), ['w'])
+  await pull(page, 'w', [-150, 0])
+  await isAt(page, 'right')
+  assert.equal((await boxOf(shown)).width, 400)
+  await title(page).focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  assert.equal((await boxOf(shown)).width, 384)
+
+  // This narrow a screen has it under the pages at the left.
+  await page.setViewportSize({ width: 1024, height: 720 })
+  await isAt(page, 'left')
+  assert.deepEqual(await edges(), ['n'])
+  const under = await boxOf(shown)
+  await pull(page, 'n', [0, -40])
+  const higher = await boxOf(shown)
+  assert.deepEqual(
+    [higher.width, higher.height],
+    [under.width, under.height + 40],
+  )
+  await title(page).focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  assert.deepEqual(await boxOf(shown), higher)
+  await page.keyboard.press('ArrowRight')
+  await isAt(page, 'float')
+  assert.deepEqual(errors, [])
+})
+
+test('one button on its title docks the fingering window where it was last docked, and has it float again where it was', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  await putAt(page, 'float')
+  const before = await boxOf(fingering(page))
+  await fingering(page).getByRole('button', { name: 'Dock' }).click()
+  await isAt(page, 'right')
+  await fingering(page).getByRole('button', { name: 'Float' }).click()
+  await isAt(page, 'float')
+  assert.deepEqual(await boxOf(fingering(page)), before)
+  await putAt(page, 'left')
+  await fingering(page).getByRole('button', { name: 'Float' }).click()
+  await fingering(page).getByRole('button', { name: 'Dock' }).click()
+  await isAt(page, 'left')
+  assert.deepEqual(errors, [])
+})
+
+test('the fingering window opens about 520 pixels wide where it floats, clear of the note worked on', async () => {
+  for (const sample of ['Ode to Joy', 'Study in A minor', 'Jingle Bells']) {
+    const { page, errors } = await openWith([1440, 900], sample)
+    await isAt(page, 'float')
+    assert.equal((await boxOf(fingering(page))).width, 520)
+    assert.equal(await isHidden(page, WORKED_ON), false)
+    assert.deepEqual(errors, [])
+  }
+})
+
+test('a high fingering window hides neither the note worked on nor the line at what sounds', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  await showAlso(page, 'All three')
+  await page.locator('.now-and-next').waitFor()
+  await page.keyboard.press('e')
+  for (let step = 0; step < 45; step += 1) {
+    await page.keyboard.press('l')
+    await drawn(page)
+    assert.equal(await isHidden(page, WORKED_ON), false, `step ${step}`)
+  }
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Space')
+  await page.locator('.playhead:visible').waitFor()
+  for (let look = 0; look < 40; look += 1) {
+    await page.waitForTimeout(200)
+    assert.equal(await isHidden(page, '.playhead'), false, `look ${look}`)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('a fingering window made too large to leave a line of music beside it is lower once it is let go, and hides no note', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  await pull(page, 'nw', [-600, -380])
+  assert.ok((await boxOf(fingering(page))).width > 1000)
+  await page.keyboard.press('e')
+  for (let step = 0; step < 45; step += 1) {
+    await page.keyboard.press('l')
+    await drawn(page)
+    assert.equal(await isHidden(page, WORKED_ON), false, `step ${step}`)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('once the browser is too narrow for the fingering beside the issues, its button is off, and P shows it', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  await page.keyboard.press('!')
+  await page.locator('.issues').waitFor()
+  await page.setViewportSize({ width: 780, height: 720 })
+  await fingering(page).waitFor({ state: 'detached' })
+  const button = page.getByRole('button', { name: 'Fingering', exact: true })
+  assert.equal(await button.getAttribute('aria-pressed'), 'false')
+  await page.keyboard.press('p')
+  await fingering(page).waitFor()
+  assert.equal(await page.locator('.issues').count(), 0)
+  assert.equal(await button.getAttribute('aria-pressed'), 'true')
   assert.deepEqual(errors, [])
 })
 
@@ -424,7 +828,7 @@ test('the fingering window has one switch for the names, however many instrument
           (button) => button.getAttribute('aria-label') ?? button.textContent,
         ),
       ),
-    ['Names', 'Look up a chord', 'Hide'],
+    ['Names', 'Look up a chord', 'Dock', 'Hide'],
   )
   assert.equal(await page.getByRole('button', { name: 'Names' }).count(), 1)
   assert.deepEqual(errors, [])
@@ -466,21 +870,6 @@ test('a phone has the fingering at the bottom, by turns with the issues, with no
   assert.deepEqual(errors, [])
 })
 
-test('once the browser is too narrow for the fingering beside the issues, its button is off, and P shows it', async () => {
-  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
-  await page.keyboard.press('!')
-  await page.locator('.issues').waitFor()
-  await page.setViewportSize({ width: 780, height: 720 })
-  await fingering(page).waitFor({ state: 'detached' })
-  const button = page.getByRole('button', { name: 'Fingering', exact: true })
-  assert.equal(await button.getAttribute('aria-pressed'), 'false')
-  await page.keyboard.press('p')
-  await fingering(page).waitFor()
-  assert.equal(await page.locator('.issues').count(), 0)
-  assert.equal(await button.getAttribute('aria-pressed'), 'true')
-  assert.deepEqual(errors, [])
-})
-
 test('a menu on a phone has the whole screen, with the original pages open too', async () => {
   const { page, errors } = await openByTouch(390, 844)
   await page
@@ -491,6 +880,67 @@ test('a menu on a phone has the whole screen, with the original pages open too',
   const menu = await boxOf(page.getByRole('dialog', { name: 'Options' }))
   assert.ok(menu.y < 60, `from ${menu.y}`)
   assert.ok(menu.height > 700, `${menu.height} high`)
+  assert.deepEqual(errors, [])
+})
+
+test(
+  'a finger makes the fingering window higher at the bottom of a tablet, and while the score is edited all the strings to press are in sight there',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen.'),
+  async () => {
+    const { page, errors } = await openByTouch(1180, 820)
+    await openSample(page, 'Study in A minor')
+    await press(page, 'Fingering')
+    await isAt(page, 'bottom')
+    await change(page)
+    await page.locator('.for-fingers').waitFor()
+    assert.equal(await outOfSight(page), 0)
+    await press(page, 'Done')
+    await page.locator('.for-fingers').waitFor({ state: 'detached' })
+
+    const low = await boxOf(fingering(page))
+    // A finger may come down this far from the edge.
+    const from = { x: 590, y: low.y - 12 }
+    await swipe(page, { from, to: { x: 590, y: from.y - 80 } })
+    assert.equal((await boxOf(fingering(page))).height, low.height + 80)
+    assert.deepEqual(errors, [])
+  },
+)
+
+test('at the bottom every drawing stays in sight beside the other ways to play a note', async () => {
+  const { page, errors } = await openWith([1440, 900], 'Study in A minor')
+  await showAlso(page, 'All three')
+  await putAt(page, 'bottom')
+  for (const ways of ['Other shapes', 'Inversions', 'Other fingerings']) {
+    const button = fingering(page).getByRole('button', { name: ways })
+    await button.click()
+    await page.locator('.other-ways').waitFor()
+    await drawn(page)
+    const widths = await page
+      .locator('.drawing svg')
+      .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().width))
+    assert.equal(widths.length, 4)
+    assert.ok(Math.min(...widths) >= 24, `${ways}: ${widths.join()}`)
+    await button.click()
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('the box that a word is typed in lies under a window that is carried over it', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  await page.keyboard.press('e')
+  await page.keyboard.press('w')
+  const { x, y, width, height } = await boxOf(page.locator('.text-entry'))
+  await carry(page, [x, y - 10])
+  assert.equal(
+    await page.evaluate(
+      ([x, y]) =>
+        document.elementFromPoint(x, y)?.closest('.window, .text-entry')
+          ?.className,
+      [x + width / 2, y + height / 2] as const,
+    ),
+    'side window',
+  )
+  await page.mouse.up()
   assert.deepEqual(errors, [])
 })
 

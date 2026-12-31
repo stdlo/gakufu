@@ -114,32 +114,40 @@ const LEAST_HEIGHT = 200
 
 // The least width, with the room beside it, that one is worth being cut to.
 const LEAST_WIDTH = 360
-// What a window that floats keeps from the edge of the score's place.
+// What a window that floats keeps from the edge of the score's place, and how
+// narrow it is made there for what opens beside it.
 const WINDOW_GAP = 8
+const NARROW_WINDOW = 360
 
 type Place = { left: number; right: number; top: number; bottom: number }
 
 // Where a popover can stand clear of what is docked beside the score and under
 // it: the score's place, and the wider side there of a window that floats, as
-// wide as it is once that window has gone to the edge. Outside the editor, and
-// on a phone, which has no room to spare, it is the whole page.
+// wide as it is once that window has gone to the edge and is narrow there.
+// Outside the editor, and on a phone, which has no room to spare, it is the
+// whole page.
 function clearPlace(floating: Element | null): Place {
   const stage = document.querySelector('.stage')?.getBoundingClientRect()
-  const page = window
-  if (!stage || isPhoneSized(page.innerWidth, page.innerHeight)) {
-    const { innerWidth: right, innerHeight: bottom } = page
+  const { innerWidth: right, innerHeight: bottom } = window
+  if (!stage || isPhoneSized(right, bottom)) {
     return { left: 0, right, top: 0, bottom }
   }
-  const { left, right, top, bottom, width } = stage
   const box = floating?.getBoundingClientRect()
   if (!box) return stage
+  const { left, top, width } = stage
   const before = box.left - left
-  const after = right - box.right
-  const beside = Math.max(before, after, width - box.width - WINDOW_GAP)
+  const after = stage.right - box.right
+  const narrowed = Math.min(box.width, NARROW_WINDOW)
+  const beside = Math.max(before, after, width - narrowed - WINDOW_GAP)
   if (beside < LEAST_WIDTH) return stage
   return before >= after
-    ? { left, right: left + beside, top, bottom }
-    : { left: right - beside, right, top, bottom }
+    ? { left, right: left + beside, top, bottom: stage.bottom }
+    : {
+        left: stage.right - beside,
+        right: stage.right,
+        top,
+        bottom: stage.bottom,
+      }
 }
 
 // Puts a popover under its opener, or over one that is in the lower half of

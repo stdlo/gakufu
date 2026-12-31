@@ -5,37 +5,72 @@
 import { useSyncExternalStore } from 'react'
 import { isPhoneSized, type Side } from './desk.ts'
 import { isHandheld } from './pointer.ts'
-import { hasDeskFor, isOnDesk, LEAST_WIDTH, SHEET } from './windowBox.ts'
+import {
+  hasDeskFor,
+  isOnDesk,
+  LEAST_HEIGHT,
+  LEAST_WIDTH,
+  SHEET,
+  usualWidth,
+  type Size,
+} from './windowBox.ts'
 
 export type Place = {
   at: Side | 'float'
+  // The edge that it docks at by its button: the one it was last docked at.
+  dock: Side
   // Where it floats, from the corner of the score's room, once it was put
-  // somewhere, and how wide it is there.
+  // somewhere.
   spot: { left: number; top: number } | undefined
-  width: number
-  // How wide it is docked at a side.
-  sideWidth: number
+  // How large it was made by hand while it floats. With none it fits what is
+  // in it.
+  size: Size | undefined
+  // How wide it was made by hand docked at a side.
+  sideWidth: number | undefined
+  // How high it was made by hand, docked at the bottom of the screen and under
+  // something else at a side.
+  footHeight: number | undefined
+  underHeight: number | undefined
 }
 
 const KEY = 'gakufu.fingering'
 type Screen = 'upright' | 'wide'
-const EDGES = ['left', 'right', 'bottom', 'float'] as const
+const SIDES = ['left', 'right', 'bottom'] as const
 
-// How wide it is until it is resized: 360 pixels where a rem is 14, as it is in a
-// browser whose letters nobody has made larger.
+// How large it is until it is resized, in pixels where a rem is 14, as it is in
+// a browser whose letters nobody has made larger: how wide at a side, how wide
+// where it floats, and at the bottom of the screen a quarter of the height,
+// within these.
 const REM = Number.parseFloat(
   getComputedStyle(document.documentElement).fontSize,
 )
-const USUAL_WIDTH = (360 / 14) * REM
+const SIDE_WIDTH = (360 / 14) * REM
+const FLOAT_WIDTH = (520 / 14) * REM
+const FOOT = 1 / 4
+const LEAST_FOOT = (165 / 14) * REM
+const MOST_FOOT = (240 / 14) * REM
+
+// How wide it floats in a room until it is resized.
+export function usualFloatWidth(room: Size): number {
+  return usualWidth(room, FLOAT_WIDTH, SIDE_WIDTH)
+}
+
+export function usualFootHeight(screenHeight: number): number {
+  const share = Math.round(screenHeight * FOOT)
+  return Math.max(LEAST_FOOT, Math.min(share, MOST_FOOT))
+}
 
 // Nobody has put it anywhere yet. On a tablet, whose page is as wide as the
 // screen, it is at the bottom, where it narrows no music.
 function unmoved(): Place {
   return {
     at: isHandheld() ? 'bottom' : 'float',
+    dock: isHandheld() ? 'bottom' : 'right',
     spot: undefined,
-    width: USUAL_WIDTH,
-    sideWidth: USUAL_WIDTH,
+    size: undefined,
+    sideWidth: undefined,
+    footHeight: undefined,
+    underHeight: undefined,
   }
 }
 
@@ -43,8 +78,8 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
-function widthFrom(stored: unknown): number {
-  return isNumber(stored) ? Math.max(LEAST_WIDTH, stored) : USUAL_WIDTH
+function atLeast(least: number, stored: unknown): number | undefined {
+  return isNumber(stored) ? Math.max(least, stored) : undefined
 }
 
 function fieldsOf(stored: unknown): Partial<Record<string, unknown>> {
@@ -53,13 +88,21 @@ function fieldsOf(stored: unknown): Partial<Record<string, unknown>> {
 
 function placeFrom(stored: unknown): Place {
   const usual = unmoved()
-  const { at, spot, width, sideWidth } = fieldsOf(stored)
-  const { left, top } = fieldsOf(spot)
+  const stands = fieldsOf(stored)
+  const { left, top } = fieldsOf(stands.spot)
+  const size = fieldsOf(stands.size)
+  const width = atLeast(LEAST_WIDTH, size.width)
+  const height = atLeast(LEAST_HEIGHT, size.height)
+  const dock = SIDES.find((side) => side === stands.dock)
+  const at = SIDES.find((side) => side === stands.at)
   return {
-    at: EDGES.find((edge) => edge === at) ?? usual.at,
+    at: at ?? (stands.at === 'float' ? 'float' : usual.at),
+    dock: dock ?? at ?? usual.dock,
     spot: isNumber(left) && isNumber(top) ? { left, top } : undefined,
-    width: widthFrom(width),
-    sideWidth: widthFrom(sideWidth),
+    size: width && height ? { width, height } : undefined,
+    sideWidth: atLeast(LEAST_WIDTH, stands.sideWidth),
+    footHeight: atLeast(LEAST_HEIGHT, stands.footHeight),
+    underHeight: atLeast(LEAST_HEIGHT, stands.underHeight),
   }
 }
 
@@ -96,6 +139,12 @@ export function putWindow(place: Partial<Place>): void {
   changed()
 }
 
+// Docks the window at an edge. The size it was given by hand while it floated
+// goes with that.
+export function dockWindow(side: Side): void {
+  putWindow({ at: side, dock: side, size: undefined })
+}
+
 // Keeps where it was put for the next time.
 export function keepWindow(): void {
   try {
@@ -127,7 +176,10 @@ export function useDocked(): { at: Place['at']; sideWidth: number } {
       : getPlace().at,
   )
   const sideWidth = useSyncExternalStore(subscribe, () =>
-    Math.min(getPlace().sideWidth, Math.floor(window.innerWidth / 2)),
+    Math.min(
+      getPlace().sideWidth ?? SIDE_WIDTH,
+      Math.floor(window.innerWidth / 2),
+    ),
   )
   return { at, sideWidth }
 }
@@ -137,10 +189,11 @@ export function useDocked(): { at: Place['at']; sideWidth: number } {
 export function opensClear(): boolean {
   const { innerWidth: width, innerHeight: height } = window
   if (isHandheld() || isPhoneSized(width, height)) return false
-  const { at, spot, width: ownWidth, sideWidth } = getPlace()
+  const { at, spot, size, sideWidth = SIDE_WIDTH } = getPlace()
   if (at === 'bottom') return false
   if (at !== 'float') return width - sideWidth >= SHEET
   const room = { width, height }
+  const ownWidth = size?.width ?? usualFloatWidth(room)
   return spot
     ? isOnDesk(room, { left: spot.left, width: ownWidth }, false)
     : hasDeskFor(room, ownWidth)

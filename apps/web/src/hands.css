@@ -1,5 +1,6 @@
-/* What the fingering window shows: a hand for each instrument, side by side
-   where the window is wide enough. */
+/* What the fingering window shows: a hand for each instrument. On a phone they
+   are side by side where it is wide enough, and elsewhere as `windowShape.ts`
+   says. */
 .window-body > div {
   container: hands / inline-size;
 }
@@ -62,10 +63,274 @@
   flex-basis: 100%;
 }
 
+.hand header > p:empty {
+  display: none;
+}
+
+/* Everywhere but on a phone a window is made any size, and what is in it fills
+   that. The words and the shapes stay as large as they are, each in a place that
+   it keeps, and the drawings have the rest. */
+.window[data-shape] {
+  > .window-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  > .window-body > div,
+  .each-hand {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .hand {
+    --strip: 88px;
+    --ways: 172px;
+    display: flex;
+    flex: var(--share) 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: calc(
+      var(--control) + var(--over, 0px) + var(--least) + 2 * var(--space-6)
+    );
+  }
+
+  .hand[data-instrument='guitar'] {
+    --usual: 35cqw;
+    --least: 84px;
+    --share: 16;
+    --over: calc(var(--strip) + var(--space-6));
+  }
+
+  .hand[data-instrument='piano'] {
+    --usual: 24cqw;
+    --least: 56px;
+    --share: 11;
+  }
+
+  .hand[data-instrument='recorder'] {
+    --usual: 34cqw;
+    --least: 84px;
+    --share: 15;
+  }
+
+  .hand > header {
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  }
+
+  .hand > header > :is(h2, .played) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Whether or not there is a title or a name before them. */
+  .hand > header > .tools {
+    grid-column: 3;
+  }
+
+  .hand > header > p {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hand header > p:empty {
+    display: block;
+    height: 1lh;
+  }
+
+  .hand .drawing {
+    flex: 1 1 var(--usual);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .drawing > :is(.neck-slide, .keys-room, .now-and-next, .ways) {
+    height: 100%;
+    margin: 0;
+  }
+
+  .drawing :is(.fretboard, .hand-keys) {
+    width: auto;
+    max-width: none;
+  }
+
+  .drawing > :is(.neck-slide, .keys-room) {
+    contain: strict;
+  }
+
+  /* A neck for fingers is as large as they need. */
+  .hand:has(.for-fingers) {
+    min-height: auto;
+  }
+
+  .drawing:has(> .for-fingers) {
+    flex: none;
+
+    > .neck-slide {
+      contain: none;
+      height: auto;
+      overflow: auto hidden;
+    }
+  }
+
+  .hand > .shapes {
+    contain: content;
+    flex: none;
+    height: var(--strip);
+    margin: 0;
+  }
+
+  .shapes .play > span {
+    white-space: nowrap;
+  }
+
+  /* The other ways are slid through in one row, as the shapes are. */
+  .other-ways {
+    flex: none;
+    height: var(--ways);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .hand:has(> .other-ways) {
+    --over: calc(var(--ways) + var(--space-6));
+  }
+
+  .ways {
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+
+  .ways li {
+    flex: none;
+  }
+
+  .ways.keyboards li {
+    width: 240px;
+  }
+
+  /* A recorder's note has its words beside it, where they take no height from
+     it, and the next one has its place while there is none. */
+  .now-and-next {
+    display: grid;
+    grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 26rem));
+  }
+
+  .now-and-next li {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(24px, 1fr) minmax(0, 5.5rem);
+    align-items: center;
+    padding: var(--space-6);
+  }
+
+  .now-and-next .recorder-fingering {
+    width: 100%;
+    height: 100%;
+  }
+
+  .note-words {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .drawing > .ways {
+    overflow: auto hidden;
+  }
+
+  .drawing > .ways li {
+    min-height: 0;
+  }
+
+  .drawing > .ways .recorder-fingering {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+.window:is([data-shape='wide'], [data-shape='low']) {
+  .each-hand {
+    flex-direction: row;
+    align-content: stretch;
+  }
+
+  .hand {
+    flex: 1 1 0;
+  }
+}
+
+/* The other ways are beside a drawing there, and need as much again. */
+.window[data-shape='low'] .hand:has(> .other-ways) {
+  flex-grow: 2;
+}
+
+.window[data-shape='low'] .hand {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 132px minmax(0, 1fr);
+  column-gap: var(--space-16);
+  align-content: stretch;
+  min-height: 0;
+
+  > header {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  > header > p {
+    white-space: normal;
+  }
+
+  > header > .tools {
+    grid-column: auto;
+    flex-wrap: wrap;
+  }
+
+  > :is(.shapes, .other-ways) {
+    grid-area: 1 / 3;
+  }
+
+  > .other-ways {
+    height: 100%;
+  }
+
+  /* Beside others a neck has no room for the shapes, and marks the next one. */
+  &:not(:only-child) > .shapes {
+    display: none;
+  }
+
+  &:has(> .shapes):only-child,
+  &:has(> .other-ways) {
+    grid-template-columns: 132px minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+/* While a score is edited, a shape has a button under it that writes its
+   chord. */
+.editor:not([data-mode='view']) .window[data-shape] .hand {
+  --strip: calc(62px + var(--control));
+}
+
+/* Across the foot of the screen there is more room than a drawing needs. */
+.window[data-at='bottom'][data-shape] .drawing > :is(.neck-slide, .keys-room) {
+  max-width: 1080px;
+}
+
+/* Low at the bottom, it is still high enough for all the strings of a neck for
+   fingers, until it is given a height by hand. */
+.window[data-at='bottom'][data-shape]:not([data-sized]):has(.for-fingers) {
+  min-height: calc(var(--control) + 300px);
+}
+
 /* Where the window is wide, one hand has its words beside it, so that the
    drawing has the height, and a recorder's other ways are beside its notes. */
 @container hands (min-width: 700px) {
-  .hand:has(.now-and-next) {
+  .window:not([data-shape]) .hand:has(.now-and-next) {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: var(--space-24);
 
@@ -74,7 +339,7 @@
     }
   }
 
-  .hand:only-child {
+  .window:not([data-shape]) .hand:only-child {
     grid-template-columns: 11rem minmax(0, 1fr);
     column-gap: var(--space-16);
 
@@ -89,7 +354,7 @@
     }
   }
 
-  .hand:only-child:has(.now-and-next) {
+  .window:not([data-shape]) .hand:only-child:has(.now-and-next) {
     grid-template-columns: 11rem auto minmax(0, 1fr);
   }
 }
@@ -148,6 +413,12 @@
 .fretboard {
   display: block;
   width: 100%;
+}
+
+/* Letters are then only drawn larger as the drawing grows, and not set anew at
+   every size of it. */
+:is(.fretboard, .hand-keys) text {
+  text-rendering: geometricPrecision;
 }
 
 /* Every place on it is a fingertip wide, so it is wider than the window. */

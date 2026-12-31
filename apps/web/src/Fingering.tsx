@@ -82,6 +82,7 @@ export function Fingering(props: {
       deskWith={props.deskWith}
       onCovers={props.onCovers}
       onClose={props.onClose}
+      drawn={hands.map(({ instrument }) => instrument)}
       shows={[
         ...hands.map(({ id }) => id),
         withWays,

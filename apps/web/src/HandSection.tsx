@@ -1,3 +1,4 @@
+import type { Instrument } from '@gakufu/core'
 import type { ReactNode } from 'react'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
@@ -5,6 +6,7 @@ import { keepFocus } from './keepFocus.ts'
 // One hand of the window: its instrument and what it plays, the drawing, and a
 // press away what the drawing doesn't say. What its marks mean is in Help.
 export function HandSection(props: {
+  instrument: Instrument
   title: string
   // What is played: the name of the chord or of the note.
   name?: string | undefined
@@ -28,7 +30,11 @@ export function HandSection(props: {
     <div className="other-ways">{ways()}</div>
   )
   return (
-    <section className="hand" aria-label={title}>
+    <section
+      className="hand"
+      data-instrument={props.instrument}
+      aria-label={title}
+    >
       <header>
         <h2>{title}</h2>
         <strong className="played" aria-live="polite" title={name}>
@@ -44,15 +50,14 @@ export function HandSection(props: {
           >
             <Icon name="speaker" />
           </button>
-          {ways && (
-            <button
-              aria-expanded={showsWays}
-              onPointerDown={keepFocus}
-              onClick={props.onWays}
-            >
-              {props.waysName}
-            </button>
-          )}
+          <button
+            aria-expanded={ways !== undefined && showsWays}
+            disabled={!ways}
+            onPointerDown={keepFocus}
+            onClick={props.onWays}
+          >
+            {props.waysName}
+          </button>
         </div>
         {says}
       </header>

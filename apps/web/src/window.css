@@ -1,5 +1,5 @@
 /* A small window: its title, what is chosen about what it shows, and what it
-   shows, which alone scrolls, and only once the window has no room to grow. */
+   shows, which alone scrolls, and only once it can be drawn no smaller. */
 .window {
   grid-area: fingering;
   position: relative;
@@ -20,16 +20,34 @@
 .window[data-at='float'] {
   grid-area: score;
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   border: var(--line) solid var(--edge);
   border-radius: var(--round);
   box-shadow: 0 4px 20px var(--shadow-over);
 }
 
+/* In a hand it lies over what is beside it, and is drawn apart from it, so that
+   none of a long score is drawn again. */
+.window:is([data-moving], [data-resizing]) {
+  z-index: 3;
+  will-change: transform;
+}
+
+.window[data-resizing] {
+  max-height: none;
+
+  > .window-body {
+    overflow: hidden;
+  }
+}
+
 .window > header {
   flex: none;
   display: grid;
-  grid-template: 'title close' auto 'options options' auto / minmax(0, 1fr) auto;
+  grid-template: 'title dock close' auto 'options options options' auto / minmax(
+      0,
+      1fr
+    ) auto auto;
   align-items: center;
   gap: var(--space-4) var(--space-8);
   padding: var(--space-4) var(--space-12);
@@ -37,8 +55,9 @@
   user-select: none;
 }
 
-.window[data-at='bottom'] > header {
-  grid-template: 'title options close' auto / auto minmax(0, 1fr) auto;
+.window:is([data-at='bottom'], [data-shape='wide'], [data-shape='low'])
+  > header {
+  grid-template: 'title options dock close' auto / auto minmax(0, 1fr) auto auto;
 }
 
 /* It is taken hold of by its title. */
@@ -56,10 +75,26 @@
   align-self: stretch;
   display: flex;
   align-items: center;
+  gap: var(--space-4);
 }
 
-.window > header > .tool {
+.window > header > h2 > .icon {
+  color: var(--soft);
+}
+
+.window > header > .dock {
+  grid-area: dock;
+}
+
+.window > header > .hide {
   grid-area: close;
+}
+
+/* They are pressed where an edge reaches over them. */
+.window > header > button,
+.window-options > * {
+  position: relative;
+  z-index: 1;
 }
 
 .window-options {
@@ -88,26 +123,38 @@
   overscroll-behavior: contain;
 }
 
-/* What is drawn along to resize it lies along its edge, most of it outside. */
+/* What is drawn along to resize it lies along its edge, on both sides of it, and
+   a corner reaches further in, up to what the title is taken hold of by. */
+.window {
+  --out: 10px;
+  --in: 8px;
+  --corner: 18px;
+}
+
+:root[data-pointer='touch'] .window {
+  --out: 16px;
+  --in: 14px;
+  --corner: 26px;
+}
+
+.window[data-at='float'] > header {
+  padding-inline: var(--space-24);
+}
+
 .window-edge {
-  --reach: 10px;
   position: absolute;
   touch-action: none;
 }
 
-:root[data-pointer='touch'] .window-edge {
-  --reach: 24px;
-}
-
 .window-edge:is([data-edge='n'], [data-edge='s']) {
   inset-inline: 0;
-  height: var(--reach);
+  height: calc(var(--out) + var(--in));
   cursor: ns-resize;
 }
 
 .window-edge:is([data-edge='e'], [data-edge='w']) {
   inset-block: 0;
-  width: var(--reach);
+  width: calc(var(--out) + var(--in));
   cursor: ew-resize;
 }
 
@@ -117,8 +164,8 @@
   [data-edge='sw'],
   [data-edge='nw']
 ) {
-  width: calc(2 * var(--reach));
-  height: calc(2 * var(--reach));
+  width: calc(var(--out) + var(--corner));
+  height: calc(var(--out) + var(--corner));
 }
 
 .window-edge:is([data-edge='ne'], [data-edge='sw']) {
@@ -130,19 +177,117 @@
 }
 
 .window-edge[data-edge^='n'] {
-  bottom: calc(100% - var(--space-4));
+  top: calc(-1 * var(--out));
 }
 
 .window-edge[data-edge^='s'] {
-  top: calc(100% - var(--space-4));
+  bottom: calc(-1 * var(--out));
 }
 
 .window-edge[data-edge$='e'] {
-  left: calc(100% - var(--space-4));
+  right: calc(-1 * var(--out));
 }
 
 .window-edge[data-edge$='w'] {
-  right: calc(100% - var(--space-4));
+  left: calc(-1 * var(--out));
+}
+
+/* What is seen of it: a line along an edge that the pointer is on, a short one
+   in the middle of an edge that a docked window has, and the corners. */
+.window-edge::after {
+  content: '';
+  position: absolute;
+  border: 0 solid var(--soft);
+  pointer-events: none;
+}
+
+.window-edge:is([data-edge='n'], [data-edge='s'])::after {
+  inset-inline: 0;
+}
+
+.window-edge:is([data-edge='e'], [data-edge='w'])::after {
+  inset-block: 0;
+}
+
+.window[data-at='bottom'] > .window-edge::after,
+.window[data-under] > .window-edge[data-edge='n']::after {
+  inset-inline: calc(50% - 20px);
+}
+
+.window:is([data-at='left'], [data-at='right'])
+  > .window-edge:is([data-edge='e'], [data-edge='w'])::after {
+  inset-block: calc(50% - 20px);
+}
+
+.window:not([data-at='float']) > .window-edge::after {
+  border-radius: 2px;
+  background: var(--soft);
+}
+
+.window-edge[data-edge^='n']::after {
+  top: calc(var(--out) - 1px);
+  border-top-width: 2px;
+}
+
+.window-edge[data-edge^='s']::after {
+  bottom: calc(var(--out) - 1px);
+  border-bottom-width: 2px;
+}
+
+.window-edge[data-edge$='e']::after {
+  right: calc(var(--out) - 1px);
+  border-right-width: 2px;
+}
+
+.window-edge[data-edge$='w']::after {
+  left: calc(var(--out) - 1px);
+  border-left-width: 2px;
+}
+
+.window-edge:is(
+    [data-edge='ne'],
+    [data-edge='se'],
+    [data-edge='sw'],
+    [data-edge='nw']
+  )::after {
+  width: 10px;
+  height: 10px;
+}
+
+.window-edge[data-edge='nw']::after {
+  border-top-left-radius: var(--round);
+}
+
+.window-edge[data-edge='ne']::after {
+  border-top-right-radius: var(--round);
+}
+
+.window-edge[data-edge='se']::after {
+  border-bottom-right-radius: var(--round);
+}
+
+.window-edge[data-edge='sw']::after {
+  border-bottom-left-radius: var(--round);
+}
+
+.window[data-at='float']
+  > .window-edge:is(
+    [data-edge='n'],
+    [data-edge='e'],
+    [data-edge='s'],
+    [data-edge='w']
+  )::after {
+  border-color: transparent;
+}
+
+.window[data-resizing] > .window-edge:active::after {
+  border-color: var(--accent);
+}
+
+@media (hover: hover) {
+  .window > .window-edge:hover::after {
+    border-color: var(--accent);
+  }
 }
 
 /* What a window can float in: the score's place, but for its foot, where the

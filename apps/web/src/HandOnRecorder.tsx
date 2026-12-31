@@ -89,8 +89,10 @@ function OneNote(props: { note: RecorderNote; before?: RecorderNote }) {
         fingering={fingering}
         {...(last && { before: last })}
       />
-      <strong>{pitchName(note.played)}</strong>
-      <NoteProblem note={note} />
+      <div className="note-words">
+        <strong>{pitchName(note.played)}</strong>
+        <NoteProblem note={note} />
+      </div>
     </>
   )
 }
@@ -121,6 +123,7 @@ export function HandOnRecorder(props: {
   const following = next && readAt(score, recorder, next.at, next.note)
   return (
     <HandSection
+      instrument="recorder"
       title={props.title}
       ways={ways && (() => ways(present))}
       waysName="Other fingerings"

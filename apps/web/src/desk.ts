@@ -25,11 +25,14 @@ export type Desk = {
   // The grid, as `grid-template` takes it. The score's place is `score`.
   template: string
   // The edge of the screen that each is at.
-  at: Partial<Record<Thing, Side | 'top'>>
+  at: { pages?: Side | 'top'; issues?: Side; fingering?: Side }
   // Those with something over them in their column.
   under: Thing[]
   // How wide the columns beside the score are, in pixels.
   widths: { left: number; right: number }
+  // The largest that the fingering is made there by hand, in pixels. It has no
+  // width of its own where that is its column's or the screen's.
+  most: { width: number | undefined; height: number }
   // Whether the pages and the score take turns in the score's place.
   takesTurns: boolean
 }
@@ -49,6 +52,10 @@ const MOST = 'fit-content(60%)'
 const MOST_OF_THREE = 'fit-content(40%)'
 const MOST_UNDER_PAGES = 'fit-content(35%)'
 const HALF = 'fit-content(50%)'
+// The most of the window's height that the fingering is given by hand, where it
+// shares that with one other or with two.
+const MOST_BY_HAND = 0.5
+const MOST_BY_HAND_OF_THREE = 0.33
 const REST = 'minmax(0, 1fr)'
 
 // A phone, held either way, or a window as small as one.
@@ -106,6 +113,7 @@ function onPhone(asked: Asked): Desk {
     at,
     under: [],
     widths: { left: 0, right: 0 },
+    most: { width: undefined, height: height * MOST_BY_HAND },
     takesTurns,
   }
 }
@@ -157,6 +165,12 @@ export function arrange(asked: Asked): Desk {
     REST,
     ...(right.length > 0 ? [`${rightWidth}px`] : []),
   ]
+  // No wider than leaves it at the side it was given.
+  const beside = isAtRight && pages ? room - LEAST_PAGES : width
+  const hasOwnWidth = isAtRight || (isAtLeft && !pages)
+  const mostWidth = hasOwnWidth
+    ? Math.min(Math.floor(width / 2), beside)
+    : undefined
   const foot = { size: MOST, areas: columns.map(() => 'fingering') }
   return {
     template: gridOf(fingering === 'bottom' ? [...rows, foot] : rows, columns),
@@ -167,6 +181,11 @@ export function arrange(asked: Asked): Desk {
     },
     under: [...left.slice(1), ...right.slice(1)],
     widths: { left: leftWidth, right: rightWidth },
+    most: {
+      width: mostWidth,
+      height:
+        height * (several.length > 2 ? MOST_BY_HAND_OF_THREE : MOST_BY_HAND),
+    },
     takesTurns: false,
   }
 }
