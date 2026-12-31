@@ -376,6 +376,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- “Stop syncing” asks once, and says what you need to come back.
 - While you write, a score is synced once a minute and when you leave it, and where a server did all it can in a day the app says when it goes on.
 - A song or a score that a newer Gakufu wrote, or that can’t be opened, is fetched once and not each minute.
 - “The code was used.” says what to do if somebody else used it, and a code for a server other than the usual one asks before it is used.

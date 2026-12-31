@@ -148,6 +148,13 @@ async function getBack(
   await closePanel(page)
 }
 
+// Stops syncing, in the open panel, which asks once whether to.
+async function stopSyncing(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Stop syncing' }).click()
+  await page.getByRole('button', { name: 'Yes, stop' }).click()
+  await page.getByLabel('Invite code').waitFor()
+}
+
 // Who the person is that the words bring back.
 async function personOf(words: string): Promise<Identity> {
   return identityOf(await secretOf(words))
@@ -851,6 +858,7 @@ test('the pages of a book, or of all in a list, are kept on a device ahead, and 
   const isAway = bookRow(phone, 'Finger book').getByText('Not on this device')
   await isAway.waitFor()
   await openPanel(phone)
+  await phone.getByRole('button', { name: 'Stop syncing' }).click()
   await inPanel(
     phone,
     'Before you stop: “Keep on this device”, in their menu.',
@@ -2772,7 +2780,7 @@ test('an admin has a feature off, on for themselves, or on for everyone, and eac
 
   // Without a server it is as the build has it.
   await openPanel(page)
-  await page.getByRole('button', { name: 'Stop syncing' }).click()
+  await stopSyncing(page)
   await page.keyboard.press('Escape')
   assert.equal(await hasCircle(page), true)
 })
@@ -2828,8 +2836,7 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
   }
   await sends.held
   await openPanel(desk)
-  await desk.getByRole('button', { name: 'Stop syncing' }).click()
-  await desk.getByLabel('Invite code').waitFor()
+  await stopSyncing(desk)
   const before = made.length
   sends.release()
 
@@ -2915,6 +2922,25 @@ test('a tab that changes a score while another tab syncs sends it afterwards, an
   await kept(second, 'Aria')
   assert.equal((await stored(second, 'Aria')).rev, 2)
   await synced(first)
+})
+
+test('stopping asks first, says what brings syncing back, and does nothing until the answer', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await openPanel(desk)
+  await desk.getByRole('button', { name: 'Stop syncing' }).click()
+  await inPanel(
+    desk,
+    'To come back you need your 24 words, or another synced device.',
+  ).waitFor()
+  await desk.getByRole('button', { name: 'Show the words' }).click()
+  assert.equal(await wordsShown(desk), words)
+  await desk.getByRole('button', { name: 'Back' }).click()
+  await inPanel(desk, 'Synced.').waitFor()
+
+  await stopSyncing(desk)
+  await closePanel(desk)
+  await getBack(desk, words)
 })
 
 test('syncing can be stopped while the server is first asked', async () => {
@@ -3651,8 +3677,7 @@ test('leaving does not wait for a tab that never ends its sync, and a place can 
   })
 
   await openPanel(desk)
-  await desk.getByRole('button', { name: 'Stop syncing' }).click()
-  await desk.getByLabel('Invite code').waitFor()
+  await stopSyncing(desk)
   await desk.waitForFunction(
     () => localStorage.getItem('gakufu.place') === null,
   )

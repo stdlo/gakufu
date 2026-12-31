@@ -88,6 +88,24 @@ function ShownWords(props: { secret: Uint8Array<ArrayBuffer> }) {
   )
 }
 
+// Asks once whether to stop, and says what brings syncing back: it takes the key
+// off this device.
+function Stopping(props: { onWords: () => void }) {
+  const { run, isBusy, refusal } = useWork()
+  return (
+    <>
+      <p>Stop syncing here? Your scores stay here and on the server.</p>
+      <p>To come back you need your 24 words, or another synced device.</p>
+      <PagesAway />
+      <button onClick={props.onWords}>Show the words</button>
+      <button disabled={isBusy} onClick={() => run(leavePlace)}>
+        Yes, stop
+      </button>
+      {refusal}
+    </>
+  )
+}
+
 // What a person who is in has chosen to do.
 type Doing = 'adding' | 'words'
 
@@ -104,9 +122,16 @@ function Doing(props: { kept: Kept; doing: Doing; isOwnServer: boolean }) {
 export function Chosen(props: { address: string; isOwnServer: boolean }) {
   const { standing, says } = usePlace()
   const kept = useKept()
-  const { run, isBusy, refusal } = useWork()
-  const [doing, setDoing] = useState<Doing>()
+  const [doing, setDoing] = useState<Doing | 'stopping'>()
 
+  if (doing === 'stopping') {
+    return (
+      <>
+        <Stopping onWords={() => setDoing('words')} />
+        <button onClick={() => setDoing(undefined)}>Back</button>
+      </>
+    )
+  }
   if (doing && kept) {
     return (
       <>
@@ -125,11 +150,7 @@ export function Chosen(props: { address: string; isOwnServer: boolean }) {
       {kept?.hasPasskey && <WordsCheck kept={kept} />}
       <button onClick={() => setDoing('adding')}>Add a device</button>
       <button onClick={() => setDoing('words')}>Show the words</button>
-      <PagesAway />
-      <button disabled={isBusy} onClick={() => run(leavePlace)}>
-        Stop syncing
-      </button>
-      {refusal}
+      <button onClick={() => setDoing('stopping')}>Stop syncing</button>
     </>
   )
 }
