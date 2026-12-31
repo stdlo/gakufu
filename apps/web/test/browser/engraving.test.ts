@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { test } from 'node:test'
+import { afterEach, test } from 'node:test'
 import {
   eventAt,
   importGuitarText,
@@ -63,16 +63,14 @@ import {
 import { chordTones } from '@gakufu/theory'
 import { engine } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
-import { address, newContext } from './app.ts'
+import { address, libraryListed, newContext } from './app.ts'
 import { isHead, readMarks, type Box, type Mark } from './drawn.ts'
 
-// Opens a score in the app, in a window this wide and tall enough to have
-// every system drawn.
-async function openDrawn(
-  score: Score,
-  width: number,
-  scoreSize: 'small' | 'medium' | 'large' = 'medium',
-): Promise<Page> {
+type ScoreSize = 'small' | 'medium' | 'large'
+
+// The app at its library, in a window this wide and tall enough to have
+// every system of a score drawn.
+async function openAt(width: number, scoreSize: ScoreSize): Promise<Page> {
   const context = await newContext({
     viewport: { width, height: 10_000 },
   })
@@ -82,6 +80,11 @@ async function openDrawn(
     JSON.stringify({ scoreSize }),
   )
   await page.goto(address)
+  return page
+}
+
+// Opens a score from the library, and waits until every system is drawn.
+async function open(page: Page, score: Score): Promise<void> {
   await page.locator('input[type=file]').setInputFiles({
     name: 'score.gakufu',
     mimeType: 'application/json',
@@ -92,21 +95,48 @@ async function openDrawn(
     .locator('.system:not(:has(svg))')
     .first()
     .waitFor({ state: 'detached' })
+}
+
+// Opens a score in the app, in a page of its own.
+async function openDrawn(
+  score: Score,
+  width: number,
+  scoreSize: ScoreSize = 'medium',
+): Promise<Page> {
+  const page = await openAt(width, scoreSize)
+  await open(page, score)
   return page
 }
+
+// The pages a test's scores are drawn in, by width and size: the app is
+// started once for each, and a score after the first is opened from its
+// library, where the one before was left. A test's pages are closed when it
+// ends.
+const drawingPages = new Map<string, Page>()
+afterEach(() => drawingPages.clear())
 
 // Opens a score and reads the marks of each system.
 async function draw(
   score: Score,
   width = 1200,
-  scoreSize?: 'small' | 'medium' | 'large',
+  scoreSize: ScoreSize = 'medium',
 ): Promise<Mark[][]> {
-  const page = await openDrawn(score, width, scoreSize)
+  const kind = `${width} ${scoreSize}`
+  let page = drawingPages.get(kind)
+  if (page) {
+    await page.evaluate(() => {
+      location.hash = '#/'
+    })
+    await libraryListed(page)
+  } else {
+    page = await openAt(width, scoreSize)
+    drawingPages.set(kind, page)
+  }
+  await open(page, score)
   const systems: Mark[][] = []
   for (const svg of await page.locator('.systems svg').all()) {
     systems.push(await svg.evaluate(readMarks))
   }
-  await page.context().close()
   return systems
 }
 
