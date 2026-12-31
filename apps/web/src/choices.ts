@@ -55,10 +55,10 @@ export function isTypedTold({ typed, group }: Command): boolean {
 }
 
 function saidOf(command: Command): Said {
-  const { title, name, words, byTouch, picture } = command
+  const { title, name, knownAs, words, byTouch, picture } = command
   const typed = typedName(command)
   const label = labelOf(command)
-  return { title, label, name, typed, words, byTouch, picture }
+  return { title, label, name, typed, knownAs, words, byTouch, picture }
 }
 
 function deedOf(command: Command): Deed {

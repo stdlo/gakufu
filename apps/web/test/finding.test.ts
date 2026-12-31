@@ -253,6 +253,10 @@ test('the typed line offers what completes it, the best first', () => {
   assert.equal(underLine('finger')[0], 'finger 1')
   // What is put on the music comes before what goes about in the app.
   assert.deepEqual(underLine('smooth'), ['slur', 'expression legato'])
+  // A mark comes before what only has the word that it is best known by.
+  assert.equal(underLine('hold')[0], 'fermata')
+  assert.equal(underLine('hold t')[0], 'hold through rests')
+  assert.equal(underLine('tr')[0], 'trill')
   assert.deepEqual(underLine('xyzzy'), [])
 })
 

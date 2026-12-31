@@ -158,7 +158,7 @@ function toggleDynamic(editor: Editor, dynamic: Dynamic): Editor {
   )
 }
 
-type Ornamented = Pick<Command, 'title' | 'words' | 'isRare'> & {
+type Ornamented = Pick<Command, 'title' | 'knownAs' | 'words' | 'isRare'> & {
   ornamentKind: OrnamentKind
 }
 
@@ -166,6 +166,7 @@ const ORNAMENTS: Ornamented[] = [
   {
     ornamentKind: 'trill',
     title: 'Trill',
+    knownAs: 'tr',
     words: 'tr shake ornament fast two notes',
   },
   { ornamentKind: 'mordent', title: 'Mordent', words: 'lower ornament stroke' },
@@ -285,6 +286,7 @@ export const NOTE_MARK_COMMANDS: Command[] = [
     ...MARK,
     group: 'joined',
     title: 'Fermata',
+    knownAs: 'hold',
     words: 'pause hold longer stop eye',
     key: 'Shift+Y',
     picture: overNote(SIGN.fermata),

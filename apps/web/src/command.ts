@@ -198,6 +198,9 @@ export type Command = {
   name?: string
   // What the button a finger has for it says, where that is another word.
   byTouch?: string
+  // The word it is best known by where its title is another, for which it is
+  // found before what has that word in its title.
+  knownAs?: string
   // What a newcomer may call it that its title does not, for the search in
   // Help and in the command list.
   words?: string
