@@ -555,7 +555,7 @@ test('the fingering panel shows the score’s own instrument, and another only o
   await page.keyboard.press('p')
   await page.locator('.hand-keys').waitFor()
   assert.deepEqual(await shown(), ['Right hand'])
-  assert.equal(await page.locator('.hand svg').count(), 1)
+  assert.equal(await page.locator('.hand .drawing svg').count(), 1)
   await showAlso(page, 'Piano + Guitar')
   await page.locator('.fretboard').waitFor()
   assert.deepEqual(await shown(), ['Right hand', 'Guitar'])
