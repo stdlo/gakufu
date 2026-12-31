@@ -43,11 +43,12 @@ import {
 import { goToIssue } from './issueActions.ts'
 import {
   byApp,
+  type Editor,
   KEEP_FIRST,
+  named,
   NORMAL,
   partAtSelection,
   refuse,
-  type Editor,
 } from './editor.ts'
 import { Fingering } from './Fingering.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
@@ -137,6 +138,7 @@ import { bothCovered, type Covered } from './windowBox.ts'
 import { opensClear, useSideWidth } from './usualSizes.ts'
 import { isPhoneSized } from './screenSizes.ts'
 import { useStandsAt } from './windowPlace.ts'
+import { useUndoTaps } from './useUndoTaps.ts'
 import { useWindowSize } from './useWindowSize.ts'
 
 // The score and what was last said of its jumps, so the same is said once and
@@ -320,6 +322,7 @@ export function EditorScreen(props: {
   const isWayIn = !isIssuesOn && issueCount > 0
   const unsaved = useUnsaved()
   const print = usePrint(sayRefused)
+  useUndoTaps(run)
   // What came of the last “Share a link”, until something else is done.
   const [sharedAs, setSharedAs] = useState<SharedAs>()
   const partAsScore = usePartAsScore()
@@ -552,8 +555,15 @@ export function EditorScreen(props: {
       return
     }
     if (edit) {
+      // A change is called what its command is, for an undo of it to say so. A
+      // step back or on keeps the names that are there.
+      const isStep = command.id === 'undo' || command.id === 'redo'
       keepingTyped((editor) =>
-        changeInSight(editor, (from) => edit(from, answer)),
+        changeInSight(editor, (from) =>
+          isStep
+            ? edit(from, answer)
+            : named(edit(from, answer), from, command.title),
+        ),
       )
     } else {
       keepTyped()

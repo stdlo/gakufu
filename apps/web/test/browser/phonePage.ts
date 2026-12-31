@@ -192,6 +192,31 @@ export async function fingerOn(page: Page) {
   }
 }
 
+// Taps with several fingers at once, each where it is given. Every finger slips
+// sideways by `slip` pixels before they are lifted, after `heldFor`
+// milliseconds.
+export async function tapWith(
+  page: Page,
+  fingers: Point[],
+  slip = 0,
+  heldFor = 0,
+): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', by: number) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        type === 'touchEnd'
+          ? []
+          : fingers.map(({ x, y }, id) => ({ x: x + by, y, id })),
+    })
+  await send('touchStart', 0)
+  if (slip !== 0) await send('touchMove', slip)
+  if (heldFor > 0) await page.waitForTimeout(heldFor)
+  await send('touchEnd', slip)
+  await session.detach()
+}
+
 // The seconds between two frames of a screen that draws sixty a second.
 const FRAME = 1 / 60
 

@@ -38,6 +38,20 @@
   pointer-events: none;
 }
 
+/* What two fingers tapped took back, said over the pages for a moment. */
+.tap-said {
+  place-self: start center;
+  grid-area: 1 / 1;
+  z-index: 1;
+  margin: var(--space-12) 0 0;
+  padding: var(--space-4) var(--space-12);
+  border: var(--line) solid var(--edge);
+  border-radius: var(--round-large);
+  background: var(--chrome);
+  color: var(--ink);
+  pointer-events: none;
+}
+
 /* One that was made larger, here or by the browser with the whole page, is
    moved with a finger, unless that writes. */
 .pages:is([data-larger], [data-zoomed]) {

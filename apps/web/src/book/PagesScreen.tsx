@@ -50,6 +50,7 @@ import {
 } from './showPages.ts'
 import { framedByMarks } from './useMarks.ts'
 import { usePagesWriting } from './usePagesWriting.tsx'
+import { useFingerTaps } from '../fingerTaps.ts'
 import { useHand } from '../useHand.ts'
 import { useComing } from './useComing.ts'
 import { useSight } from './useSight.ts'
@@ -64,6 +65,8 @@ function placeLeft(id: string): PlaceIn {
   return at === 'end' ? END : { part: at, from: 0 }
 }
 
+// How long what two fingers tapped did is said, in milliseconds.
+const SAID_FOR = 1400
 const NOT_DRAWN = 'The page didn’t draw. Close other tabs, then reload.'
 const NOT_READ = 'The pages couldn’t be read. Reload the page.'
 const NOT_WRITTEN = 'What you write isn’t being stored. Reload the page.'
@@ -253,6 +256,21 @@ export function PagesScreen(props: {
 
   const toggleWriting = () => writing.writeByHand(!writing.isByHand)
 
+  // Two fingers tapped on the pages undo what was written and three redo it,
+  // and say so over the pages for a moment.
+  const [tapSaid, setTapSaid] = useState<string>()
+  useEffect(() => {
+    if (!tapSaid) return
+    const over = setTimeout(() => setTapSaid(undefined), SAID_FOR)
+    return () => clearTimeout(over)
+  }, [tapSaid])
+  useFingerTaps('.pages', {
+    onUndo: () =>
+      setTapSaid(writing.undo() === false ? 'Nothing to undo.' : 'Undone.'),
+    onRedo: () =>
+      setTapSaid(writing.redo() === false ? 'Nothing to redo.' : 'Redone.'),
+  })
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const { key, target } = event
@@ -438,6 +456,11 @@ export function PagesScreen(props: {
           {writing.layers}
         </div>
         {writing.over}
+        {tapSaid && (
+          <p className="tap-said" role="status">
+            {tapSaid}
+          </p>
+        )}
         {coming.isComing && (
           <p className="coming" role="status">
             Fetching the page…

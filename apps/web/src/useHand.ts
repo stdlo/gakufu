@@ -6,7 +6,7 @@ import { chooseSetting, getSettings } from './settings.ts'
 const HAND_FOLLOWS = 500
 // What touches the screen wider than this, in CSS pixels, is the side of a
 // hand. A finger's tip is some 40 to 50.
-const HAND_WIDTH = 70
+export const HAND_WIDTH = 70
 
 // Tells a hand from a finger on an open score: what touches it while the pencil
 // is on it or was a moment ago, and, where a pencil was ever used on the

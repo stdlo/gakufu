@@ -269,6 +269,8 @@ test(
     await pencil.rest()
     await pencil.touch([350, 400], FINGER)
     await pencil.fingers('touchStart', FINGER, [350, 400], [500, 600])
+    // They spread, as two that tap and undo do not.
+    await pencil.fingers('touchMove', FINGER, [330, 380], [520, 620])
     await pencil.liftHand()
     await page.clock.runFor(7000)
     assert.equal(await tools(page).count(), 0)
@@ -399,6 +401,38 @@ test(
     await areStored(page, 3)
     await page.touchscreen.tap(780, 900)
     await shows(page, 'Page 2')
+  },
+)
+
+test(
+  'two fingers tapped on a page take back the line written last and three write it again, and the hand beside the pencil does neither',
+  PENCIL,
+  async () => {
+    const { page } = await openApp()
+    await keepPages(page, printedPdf(2))
+    const pencil = await pencilOn(page)
+    for (const x of [200, 300]) await pencil.write([x, 400], [x, 440])
+    await haveLines(page, 2)
+    // Two parts of the hand that has just written come down and go.
+    await pencil.fingers('touchStart', HAND, [500, 600], [560, 640])
+    await pencil.liftHand()
+    await pencil.rest()
+    await haveLines(page, 2)
+    await pencil.fingers('touchStart', FINGER, [300, 600], [380, 620])
+    await pencil.liftHand()
+    await haveLines(page, 1)
+    await page.getByRole('status').getByText('Undone.').waitFor()
+    await pencil.fingers(
+      'touchStart',
+      FINGER,
+      [300, 600],
+      [380, 620],
+      [460, 630],
+    )
+    await pencil.liftHand()
+    await haveLines(page, 2)
+    await page.getByRole('status').getByText('Redone.').waitFor()
+    await shows(page, 'Page 1')
   },
 )
 

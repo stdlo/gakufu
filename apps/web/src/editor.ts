@@ -85,6 +85,9 @@ type Snapshot = {
   lastPitch: Pitch | undefined
   // Where writing left off on each staff that has been written on.
   leftOff: Cursor[]
+  // What the change made from here is called, where a command with a name made
+  // it, for an undo of it to say what it took back.
+  did?: string
 }
 
 // What the keys do. It is one value, so the editor is never in two modes
@@ -594,6 +597,22 @@ export const VIEW_ONLY: Told = {
 // The same of a score from a link, whose changes nothing would save.
 export const KEEP_FIRST = 'Viewing. Keep the score to edit.'
 
+function didOf({ did }: Snapshot): Pick<Snapshot, 'did'> {
+  return did === undefined ? {} : { did }
+}
+
+// Names the change that `after` has and `before` had not yet, if it has one.
+export function named(after: Editor, before: Editor, did: string): Editor {
+  const last = after.past.at(-1)
+  if (!last || after.past.length <= before.past.length) return after
+  return { ...after, past: [...after.past.slice(0, -1), { ...last, did }] }
+}
+
+// The editor unchanged but for saying something of what was done.
+export function say(editor: Editor, notice: string): Editor {
+  return { ...editor, notice, offer: undefined }
+}
+
 // The editor while viewing, saying that a key that edits did nothing.
 export function refuseWhileViewing(editor: Editor): Editor {
   return refuse(editor, VIEW_ONLY, 'edit')
@@ -618,7 +637,7 @@ export function undo(editor: Editor): Editor {
     ...snapshot,
     score: withComparedOf(snapshot.score, editor.score),
     past: editor.past.slice(0, -1),
-    future: [...editor.future, snapshotOf(editor)],
+    future: [...editor.future, { ...snapshotOf(editor), ...didOf(snapshot) }],
   })
 }
 
@@ -637,7 +656,7 @@ export function redo(editor: Editor): Editor {
     ...editor,
     ...snapshot,
     score: withComparedOf(snapshot.score, editor.score),
-    past: [...editor.past, snapshotOf(editor)],
+    past: [...editor.past, { ...snapshotOf(editor), ...didOf(snapshot) }],
     future: editor.future.slice(0, -1),
   })
 }

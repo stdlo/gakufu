@@ -81,6 +81,7 @@ import { hearSound, hush, playChord, playPatternOn } from './sounding.ts'
 import { ThisSong } from './ThisSong.tsx'
 import { ToldBar } from './ToldBar.tsx'
 import { useGoer, useTimbre } from './useGoer.ts'
+import { useFingerTaps } from '../fingerTaps.ts'
 import { turnSheet, useSteadyPlace } from './useSheet.ts'
 import { useSongKeys } from './useSongKeys.ts'
 import { sizeWithFingers } from './wordSize.ts'
@@ -217,6 +218,21 @@ export function SongScreen(props: {
     if (editing.future.length > 0) edit(redone)
     else setNotice('Nothing to redo.')
   }
+
+  // Two fingers tapped on the song undo and three redo, and say so, since a
+  // song's changes have no names.
+  useFingerTaps('.song', {
+    onUndo() {
+      const isUndone = canUndo(editing)
+      undo()
+      if (isUndone) setNotice('Undone.')
+    },
+    onRedo() {
+      const isRedone = editing.future.length > 0
+      redo()
+      if (isRedone) setNotice('Redone.')
+    },
+  })
 
   function toggleText() {
     setFullScreen(false)

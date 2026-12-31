@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { chromiumOnly, clipboardPermissions } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
 import { address } from './app.ts'
-import { moved, places, swipe, swipeToRest } from './phonePage.ts'
+import { moved, places, swipe, swipeToRest, tapWith } from './phonePage.ts'
 import {
   button,
   chords,
@@ -716,6 +716,30 @@ test(
     assert.equal(Math.round((size / before.size) * 100), 150)
     assert.deepEqual(rest, { zoom: 1, across: before.across })
     assert.deepEqual(await tools(page).boundingBox(), bars)
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  'two fingers tapped on a song undo its last change and three do it again, and say so',
+  chromiumOnly('Only Chromium lets a test put several fingers down'),
+  async () => {
+    const { page, errors } = await openApp(PHONE)
+    await paste(page)
+    const inVerse = async () => (await chords(page)).slice(2, 5)
+    await button(page, 'Down a semitone').tap()
+    await button(page, 'Down a semitone').tap()
+    assert.deepEqual(await inVerse(), ['F', 'Dm', 'Eb'])
+    const two = [
+      { x: 150, y: 400 },
+      { x: 240, y: 430 },
+    ]
+    await tapWith(page, two)
+    await page.getByRole('status').getByText('Undone.').waitFor()
+    assert.deepEqual(await inVerse(), ['F#', 'D#m', 'E'])
+    await tapWith(page, [...two, { x: 300, y: 380 }])
+    await page.getByRole('status').getByText('Redone.').waitFor()
+    assert.deepEqual(await inVerse(), ['F', 'Dm', 'Eb'])
     assert.deepEqual(errors, [])
   },
 )

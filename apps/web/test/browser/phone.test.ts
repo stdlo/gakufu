@@ -22,6 +22,7 @@ import {
   stored,
   swipe,
   swipeToRest,
+  tapWith,
   UPRIGHT,
 } from './phonePage.ts'
 
@@ -289,6 +290,46 @@ test(
       { from: { x: 330, y: 300 }, to: { x: 210, y: 300 } },
     )
     assert.deepEqual(await scales(page), { page: 1, music: 1 })
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  'two fingers tapped on the music undo and three redo, each saying what, and fingers that slip far, stay, spread, or are not both on the music do neither',
+  chromiumOnly('Only Chromium lets a test put several fingers down'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    await change(page)
+    await press(page, 'Up a step')
+    const first = async () => (await stored(page, 'Ode to Joy'))[0]
+    assert.equal(await first(), 'F4 quarter')
+    const two = [
+      { x: 150, y: 400 },
+      { x: 240, y: 430 },
+    ]
+    // Each finger slips as far as one that taps does.
+    await tapWith(page, two, 8)
+    await page.getByText('Undid: Up a step').waitFor()
+    assert.equal(await first(), 'E4 quarter')
+    await tapWith(page, [...two, { x: 300, y: 380 }], 8)
+    await page.getByText('Redid: Up a step').waitFor()
+    assert.equal(await first(), 'F4 quarter')
+
+    await tapWith(page, two, 30)
+    await tapWith(page, two, 0, 400)
+    // One finger is on the row at the top.
+    await tapWith(page, [
+      { x: 150, y: 400 },
+      { x: 195, y: 28 },
+    ])
+    await swipe(
+      page,
+      { from: { x: 175, y: 400 }, to: { x: 135, y: 400 } },
+      { from: { x: 215, y: 400 }, to: { x: 255, y: 400 } },
+    )
+    assert.equal(await first(), 'F4 quarter')
+    assert.equal(await page.getByText('Undid: Up a step').count(), 0)
     assert.deepEqual(errors, [])
   },
 )
