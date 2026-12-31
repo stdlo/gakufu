@@ -342,7 +342,8 @@ export type StaffMeasure = {
   // unsure.
   unsureOf?: number
   // What left it unsure: the reading of a page, a take, or a measure an
-  // import added as a guess. A score from before this was kept has none.
+  // import added as a guess. It stays once the measure is unsure no longer. A
+  // score from before this was kept has none.
   unsureFrom?: UnsureFrom
   // The issues found in this measure and passed as fine as it is
   // written, each by the words the finding is known by. A finding is not

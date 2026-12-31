@@ -49,17 +49,12 @@ export function markUnsure(
   })
 }
 
-function unmark(measure: Draft<StaffMeasure> | undefined): void {
-  delete measure?.unsureOf
-  delete measure?.unsureFrom
-}
-
 // The score with these measures no longer marked, as they are written anew
-// or passed as right.
+// or passed as right. What left them unsure stays, and says that they once were.
 export function clearUnsure(score: Score, measures: MeasureRef[]): Score {
   return produce(score, (draft) => {
     for (const { part, staff, measure } of measures) {
-      unmark(draft.parts[part]?.staves[staff]?.measures[measure])
+      delete draft.parts[part]?.staves[staff]?.measures[measure]?.unsureOf
     }
   })
 }
@@ -103,6 +98,15 @@ export function unsureFrom(
 // Every measure that is unsure.
 export function unsureOfTakes(score: Score): MeasureRef[] {
   return measuresThat(score, isUnsure)
+}
+
+// Whether any measure was ever left unsure by this, though none may be now.
+export function wasUnsureFrom(score: Score, from: UnsureFrom): boolean {
+  return score.parts.some(({ staves }) =>
+    staves.some(({ measures }) =>
+      measures.some((measure) => measure.unsureFrom === from),
+    ),
+  )
 }
 
 // The score without the marks of measures whose notes have been changed.

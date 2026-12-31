@@ -36,14 +36,21 @@ export function signOf({ pages, song }: Listed): IconName {
   return pages === undefined ? 'note' : 'sheet'
 }
 
+// A piece is checked only once a person has settled each of its issues.
+function issuesLeft(count: number): string {
+  if (count === 0) return 'Checked'
+  return count === 1 ? '1 issue' : `${count} issues`
+}
+
 // What a score of the library is, in a few facts.
 export function factsOf(listed: Listed): string[] {
-  const { pages = 0, song, instruments, measures } = listed
+  const { pages = 0, song, instruments, measures, issues } = listed
   if (song) return [song.artist ? `Song by ${song.artist}` : 'Song']
   if (!isOfNotes(listed)) return [pagesInWords(pages)]
   return [
     instruments.map((name) => INSTRUMENT_NAMES[name]).join(', '),
     `${measures} ${measures === 1 ? 'measure' : 'measures'}`,
+    ...(issues === undefined ? [] : [issuesLeft(issues)]),
   ]
 }
 

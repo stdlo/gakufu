@@ -2,11 +2,12 @@
 // sheet, what syncing with a place notes of it, and what each thing its owner
 // does to it makes of the record. Nothing here touches the browser's storage.
 
-import type { Instrument, Score } from '@gakufu/core'
+import { wasUnsureFrom, type Instrument, type Score } from '@gakufu/core'
 import type { PagesPiece } from '@gakufu/pages'
 import type { Content } from '@gakufu/place'
 import type { Song } from '@gakufu/song'
 import type { Beside } from './besides.ts'
+import { issuesOf } from './issues.ts'
 
 export type Stored = {
   id: string
@@ -48,6 +49,9 @@ export type Listed = {
   // Each part's instrument, in order.
   instruments: Instrument[]
   measures: number
+  // How many issues are left in it, for a score with a measure that the reading
+  // of its pages was in doubt of.
+  issues?: number
   // How many pages it is on, for a score that is pages and has no notes, and of
   // which book.
   pages?: number
@@ -63,7 +67,10 @@ export type Listed = {
 // What the library's list says of what is in a record.
 function heldIn(
   stored: Kept,
-): Pick<Listed, 'instruments' | 'measures' | 'pages' | 'book' | 'song'> {
+): Pick<
+  Listed,
+  'instruments' | 'measures' | 'issues' | 'pages' | 'book' | 'song'
+> {
   if ('piece' in stored) {
     const { piece, pages } = stored
     return { instruments: [], measures: 0, pages, book: piece.book }
@@ -75,6 +82,9 @@ function heldIn(
   return {
     instruments: stored.score.parts.map((part) => part.instrument),
     measures: stored.score.measures.length,
+    ...(wasUnsureFrom(stored.score, 'page') && {
+      issues: issuesOf(stored.score).length,
+    }),
   }
 }
 

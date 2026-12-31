@@ -17,6 +17,7 @@ import {
   toggleArticulation,
   transposeScoreBy,
   unsureOfTakes,
+  wasUnsureFrom,
   writeEvents,
   writeLine,
   writeTake,
@@ -610,6 +611,12 @@ describe('a take marks the measures it was unsure of', () => {
     assert.deepEqual(unsureOfTakes(guessed), first)
     const renamed = setChordSymbol(guessed, { ...FIRST, event: 0 }, 'D')
     assert.deepEqual(unsureOfTakes(renamed), [])
+  })
+
+  test('and once it is passed, that a take left it unsure is still known', () => {
+    const score = writeTake(altoScore(2), take, FIRST)
+    assert.equal(wasUnsureFrom(clearUnsure(score, SECOND), 'take'), true)
+    assert.equal(wasUnsureFrom(score, 'page'), false)
   })
 })
 
