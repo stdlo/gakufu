@@ -65,7 +65,7 @@ function selectedToLastBeat(before: Editor, after: Editor): Editor {
 // make up the rhythm, or takes the slashes off when they are all there is.
 export function slashes(editor: Editor): Editor {
   const refs = selected(editor)
-  if (refs.every((ref) => isSlash(editor, ref, 'beat'))) {
+  if (isSlashed(editor)) {
     return withSlashes(editor, removeSlashes(editor.score, refs))
   }
   const slashed = slashBeats(editor.score, refs)
@@ -94,12 +94,29 @@ export function rhythmSlashes(editor: Editor): Editor {
   const refs = distinct(
     selected(editor).flatMap((ref) => tiedChain(score, ref)),
   )
-  const played = refs.filter((ref) => !isRest(eventAt(score, ref)))
-  const areThere =
-    played.length > 0 && played.every((ref) => isSlash(editor, ref, 'rhythm'))
   return withSlashes(
     editor,
-    areThere ? removeSlashes(score, played) : slashRhythm(score, refs),
+    isSlashedInRhythm(editor)
+      ? removeSlashes(score, playedOf(editor, refs))
+      : slashRhythm(score, refs),
+  )
+}
+
+function playedOf({ score }: Editor, refs: EventRef[]): EventRef[] {
+  return refs.filter((ref) => !isRest(eventAt(score, ref)))
+}
+
+// Whether slashes on the beat are all that is selected.
+export function isSlashed(editor: Editor): boolean {
+  const refs = selected(editor)
+  return refs.length > 0 && refs.every((ref) => isSlash(editor, ref, 'beat'))
+}
+
+// Whether slashes in a rhythm are all that is selected but rests.
+export function isSlashedInRhythm(editor: Editor): boolean {
+  const played = playedOf(editor, selected(editor))
+  return (
+    played.length > 0 && played.every((ref) => isSlash(editor, ref, 'rhythm'))
   )
 }
 

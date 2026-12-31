@@ -33,20 +33,36 @@ function inPieces(
   )
 }
 
+function allHave(editor: Editor, notes: NoteRef[], flag: NoteFlag): boolean {
+  return (
+    notes.length > 0 &&
+    notes.every(({ at, place }) =>
+      Boolean(eventAt(editor.score, at).notes[place]?.[flag]),
+    )
+  )
+}
+
 // Puts a mark on these notes, or takes it off when all of them have it.
 function toggle(editor: Editor, notes: NoteRef[], flag: NoteFlag): Editor {
-  const allHave = notes.every(
-    ({ at, place }) => eventAt(editor.score, at).notes[place]?.[flag],
+  return apply(editor, (score) =>
+    setNoteFlag(score, notes, flag, !allHave(editor, notes, flag)),
   )
-  return apply(editor, (score) => setNoteFlag(score, notes, flag, !allHave))
 }
 
 // A note in parentheses has them on all the pieces it is tied from.
+function wholeNotes(editor: Editor): NoteRef[] {
+  return inPieces(selectedNotes(editor), (at) => tiedChain(editor.score, at))
+}
+
 export function parentheses(editor: Editor): Editor {
-  const notes = selectedNotes(editor)
-  if (notes.length === 0) return refuse(editor, 'Parentheses go round a note.')
-  const pieces = inPieces(notes, (at) => tiedChain(editor.score, at))
-  return toggle(editor, pieces, 'inParentheses')
+  const notes = wholeNotes(editor)
+  return notes.length === 0
+    ? refuse(editor, 'Parentheses go round a note.')
+    : toggle(editor, notes, 'inParentheses')
+}
+
+export function isInParentheses(editor: Editor): boolean {
+  return allHave(editor, wholeNotes(editor), 'inParentheses')
 }
 
 // Where the notes are struck: the first of the pieces of each.
@@ -62,11 +78,23 @@ export function bringOut(editor: Editor): Editor {
   return toggle(editor, notes, 'broughtOut')
 }
 
-export function circleFinger(editor: Editor): Editor {
-  const fingered = struckNotes(editor).filter(
+export function isBroughtOut(editor: Editor): boolean {
+  return allHave(editor, struckNotes(editor), 'broughtOut')
+}
+
+function fingeredNotes(editor: Editor): NoteRef[] {
+  return struckNotes(editor).filter(
     ({ at, place }) =>
       eventAt(editor.score, at).notes[place]?.finger !== undefined,
   )
+}
+
+export function isFingerCircled(editor: Editor): boolean {
+  return allHave(editor, fingeredNotes(editor), 'fingerCircled')
+}
+
+export function circleFinger(editor: Editor): Editor {
+  const fingered = fingeredNotes(editor)
   const [first] = fingered
   if (!first) {
     return refuse(editor, 'The selected notes have no finger to circle.')

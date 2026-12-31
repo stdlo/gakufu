@@ -15,6 +15,7 @@ import {
   voiceAt,
   type Arpeggio,
   type Break,
+  type Event,
   type EventRef,
   type Glissando,
   type TremoloStrokes,
@@ -27,6 +28,12 @@ function selectedNotes(editor: Editor): EventRef[] {
   )
 }
 
+// Whether something is so of every selected note, where any is selected.
+function allAre(editor: Editor, is: (event: Event) => boolean): boolean {
+  const refs = selectedNotes(editor)
+  return refs.length > 0 && refs.every((ref) => is(eventAt(editor.score, ref)))
+}
+
 // Puts an arpeggio sign before the selected notes, in place of another, or
 // takes it off when all of them have it.
 export function arpeggio(editor: Editor, kind: Arpeggio): Editor {
@@ -34,12 +41,14 @@ export function arpeggio(editor: Editor, kind: Arpeggio): Editor {
   if (refs.length === 0) {
     return refuse(editor, 'An arpeggio sign goes before a chord.')
   }
-  const allHave = refs.every(
-    (ref) => eventAt(editor.score, ref).arpeggio === kind,
-  )
+  const allHave = isSpread(editor, kind)
   return apply(editor, (score) =>
     setArpeggio(score, refs, allHave ? undefined : kind),
   )
+}
+
+export function isSpread(editor: Editor, kind: Arpeggio): boolean {
+  return allAre(editor, ({ arpeggio }) => arpeggio === kind)
 }
 
 // The strokes typed, none when nothing is, or undefined when what is typed
@@ -109,18 +118,27 @@ export function tremoloTyped(
   return strokes === undefined ? '' : String(strokes)
 }
 
+// The selected notes that a glissando can lead on from.
+function leadingOn(editor: Editor): EventRef[] {
+  return selectedNotes(editor).filter((ref) => glissandoEnd(editor.score, ref))
+}
+
+export function isGliding(editor: Editor, kind: Glissando): boolean {
+  const refs = leadingOn(editor)
+  return (
+    refs.length > 0 &&
+    refs.every((ref) => eventAt(editor.score, ref).glissando === kind)
+  )
+}
+
 // Draws a glissando from each selected note that has a note after it, in
 // place of another, or takes it away when all of them have it.
 export function glissando(editor: Editor, kind: Glissando): Editor {
-  const refs = selectedNotes(editor).filter((ref) =>
-    glissandoEnd(editor.score, ref),
-  )
+  const refs = leadingOn(editor)
   if (refs.length === 0) {
     return refuse(editor, 'A glissando leads to the next note.')
   }
-  const allHave = refs.every(
-    (ref) => eventAt(editor.score, ref).glissando === kind,
-  )
+  const allHave = isGliding(editor, kind)
   return apply(editor, (score) =>
     refs.reduce(
       (edited, ref) => setGlissando(edited, ref, allHave ? undefined : kind),
@@ -136,10 +154,12 @@ export function breakAfter(editor: Editor, kind: Break): Editor {
   if (refs.length === 0) {
     return refuse(editor, 'A breath mark or a caesura goes after a note.')
   }
-  const allHave = refs.every(
-    (ref) => eventAt(editor.score, ref).breakAfter === kind,
-  )
+  const allHave = hasBreakAfter(editor, kind)
   return apply(editor, (score) =>
     setBreak(score, refs, allHave ? undefined : kind),
   )
+}
+
+export function hasBreakAfter(editor: Editor, kind: Break): boolean {
+  return allAre(editor, ({ breakAfter }) => breakAfter === kind)
 }

@@ -43,26 +43,43 @@ function change(
 export function ornament(editor: Editor, kind: OrnamentKind): Editor {
   const refs = struck(editor)
   if (refs.length === 0) return refuse(editor, 'An ornament goes on a note.')
-  const allHave = refs.every(
-    (ref) => eventAt(editor.score, ref).ornament?.kind === kind,
-  )
+  const allHave = hasOrnament(editor, kind)
   return apply(editor, (score) =>
     setOrnament(score, refs, allHave ? undefined : { kind }),
+  )
+}
+
+export function hasOrnament(editor: Editor, kind: OrnamentKind): boolean {
+  const refs = struck(editor)
+  return (
+    refs.length > 0 &&
+    refs.every((ref) => eventAt(editor.score, ref).ornament?.kind === kind)
+  )
+}
+
+// The selected notes that have a trill.
+function trilledNotes(editor: Editor): EventRef[] {
+  return struck(editor).filter(
+    (ref) => eventAt(editor.score, ref).ornament?.kind === 'trill',
+  )
+}
+
+export function hasTrillLine(editor: Editor): boolean {
+  const refs = trilledNotes(editor)
+  return (
+    refs.length > 0 &&
+    refs.every((ref) => eventAt(editor.score, ref).ornament?.line)
   )
 }
 
 // Draws the wavy line after the trills of the selected notes, or takes it
 // away when all of them have it.
 export function trillLine(editor: Editor): Editor {
-  const trilled = struck(editor).filter(
-    (ref) => eventAt(editor.score, ref).ornament?.kind === 'trill',
-  )
+  const trilled = trilledNotes(editor)
   if (trilled.length === 0) {
     return refuse(editor, 'A wavy line goes after a trill.')
   }
-  const allHave = trilled.every(
-    (ref) => eventAt(editor.score, ref).ornament?.line,
-  )
+  const allHave = hasTrillLine(editor)
   return apply(editor, (score) =>
     change(score, trilled, ({ line: _, ...rest }) =>
       allHave ? rest : { ...rest, line: true },

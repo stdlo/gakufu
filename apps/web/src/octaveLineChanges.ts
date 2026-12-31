@@ -96,6 +96,22 @@ export function octaveLine(editor: Editor, kind: OctaveLineKind): Editor {
   return commit(editor, toggleOctaveLine(score, own.ref, stretch, kind), {})
 }
 
+// Whether the selected notes are under an octave line of a kind.
+export function isUnderOctaveLine(
+  editor: Editor,
+  kind: OctaveLineKind,
+): boolean {
+  const own = selectedStretches(editor)
+  return (
+    own.length > 0 &&
+    own.every(({ ref, stretch }) => {
+      const staff = partAt(editor.score, ref.part).staves[ref.staff]
+      const over = staff && octaveLineAt(staff, stretch.from)
+      return over?.kind === kind && !isEarlier(over.to, stretch.to)
+    })
+  )
+}
+
 // What a line is over, as the status line says it.
 function saidOf(score: Score, { kind, from, to }: OctaveLine): string {
   const numbers = measureNumbers(score.measures)

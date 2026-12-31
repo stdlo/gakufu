@@ -18,6 +18,7 @@ import {
   type BentBy,
   type EventRef,
   type Legato,
+  type Note,
   type SlideWay,
 } from '@gakufu/core'
 import { LEGATO_WORD } from './legatoWords.ts'
@@ -80,22 +81,44 @@ function cannotLead(editor: Editor, at: NotePlace, legato: Legato): string {
     : `${name} needs both notes on one string.`
 }
 
+// The selected notes that can lead to the next in this way.
+function leadingNotes(editor: Editor, kind: Legato): NotePlace[] {
+  return selectedNotes(editor, 'last').filter(({ ref, note }) =>
+    legatoTarget(editor.score, ref, note, kind),
+  )
+}
+
+// Whether something is so of all of these notes, where there are any.
+function allAre(
+  { score }: Editor,
+  notes: NotePlace[],
+  is: (note: Note) => boolean,
+): boolean {
+  return (
+    notes.length > 0 &&
+    notes.every(({ ref, note }) => {
+      const written = eventAt(score, ref).notes[note]
+      return written !== undefined && is(written)
+    })
+  )
+}
+
+export function isLedBy(editor: Editor, kind: Legato): boolean {
+  const notes = leadingNotes(editor, kind)
+  return allAre(editor, notes, ({ legato }) => legato === kind)
+}
+
 // Leads each selected note that can to the note after it on its string, in
 // place of how it led there, or takes that away when all of them do so.
 export function legato(editor: Editor, kind: Legato): Editor {
-  const { score } = editor
   const refused = refuseWithout(editor, `A ${LEGATO_WORD[kind]}`)
   if (refused) return refused
   const notes = selectedNotes(editor, 'last')
   const [first] = notes
   if (!first) return editor
-  const able = notes.filter(({ ref, note }) =>
-    legatoTarget(score, ref, note, kind),
-  )
+  const able = leadingNotes(editor, kind)
   if (able.length === 0) return refuse(editor, cannotLead(editor, first, kind))
-  const allHave = able.every(
-    ({ ref, note }) => eventAt(score, ref).notes[note]?.legato === kind,
-  )
+  const allHave = isLedBy(editor, kind)
   return apply(editor, (before) =>
     able.reduce((edited, { ref, note }) => {
       if (allHave) return setLegato(edited, ref, note, undefined)
@@ -105,6 +128,24 @@ export function legato(editor: Editor, kind: Legato): Editor {
         : edited
     }, before),
   )
+}
+
+// The selected notes whose string is pressed at that end of them.
+function slidingNotes(
+  editor: Editor,
+  end: 'slideIn' | 'slideOut',
+): NotePlace[] {
+  const notes = selectedNotes(editor, end === 'slideIn' ? 'first' : 'last')
+  return notes.filter(({ ref, note }) => fretAt(editor.score, ref, note))
+}
+
+export function hasSlide(
+  editor: Editor,
+  end: 'slideIn' | 'slideOut',
+  way: SlideWay,
+): boolean {
+  const notes = slidingNotes(editor, end)
+  return allAre(editor, notes, (note) => note[end] === way)
 }
 
 // Slides into the selected notes from no other, or off them to none, the way
@@ -117,15 +158,11 @@ export function slideAlone(
 ): Editor {
   const refused = refuseWithout(editor, 'A slide')
   if (refused) return refused
-  const { score } = editor
-  const notes = selectedNotes(editor, end === 'slideIn' ? 'first' : 'last')
-  const pressed = notes.filter(({ ref, note }) => fretAt(score, ref, note))
+  const pressed = slidingNotes(editor, end)
   if (pressed.length === 0) {
     return refuse(editor, 'An open string has no slide.')
   }
-  const allHave = pressed.every(
-    ({ ref, note }) => eventAt(score, ref).notes[note]?.[end] === way,
-  )
+  const allHave = hasSlide(editor, end, way)
   const set = end === 'slideIn' ? setSlideIn : setSlideOut
   return apply(editor, (before) =>
     pressed.reduce(

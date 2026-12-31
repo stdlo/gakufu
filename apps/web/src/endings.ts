@@ -126,6 +126,15 @@ function withoutEndings(score: Score, at: number): Score {
   return setMeasureMeta(bare, last, { repeatEnd: isStarted })
 }
 
+// Whether the selected measures are all in an ending of this pass alone.
+export function isUnderEnding(editor: Editor, pass: Pass): boolean {
+  return isEvery(
+    editor.score.measures,
+    selectedSpan(editor),
+    ({ ending }) => ending?.join() === String(pass),
+  )
+}
+
 // Makes the selected measures a first ending, joined to one they are next
 // to: the repeat sign after them and a second ending on the measure that
 // follows come with it. In a repeat that is there already, its end sign
@@ -136,7 +145,7 @@ export function firstEnding(editor: Editor): Editor {
   const { measures } = editor.score
   if (hasOtherEndings(measures, selection)) return refuse(editor, OTHER_ENDINGS)
   const { first, last } = selection
-  if (isEvery(measures, selection, ({ ending }) => ending?.join() === '1')) {
+  if (isUnderEnding(editor, 1)) {
     return apply(editor, (score) => withoutEndings(score, first))
   }
   const from = measures[first]?.repeatStart
@@ -182,7 +191,7 @@ export function secondEnding(editor: Editor): Editor {
   const { measures } = editor.score
   if (hasOtherEndings(measures, selection)) return refuse(editor, OTHER_ENDINGS)
   const { first, last } = selection
-  if (isEvery(measures, selection, ({ ending }) => ending?.join() === '2')) {
+  if (isUnderEnding(editor, 2)) {
     const from = runFrom(measures, first, 2)
     const isPart = isUnder(measures, from - 1, 1)
     if (isPart && from === first) return refuse(editor, FIRST_NEEDS_SECOND)
@@ -257,6 +266,16 @@ function withoutRepeat(score: Score, first: number, end: number): Score {
   )
 }
 
+// Whether repeat signs stand around the selected measures.
+export function isRepeated(editor: Editor): boolean {
+  const selection = selectedSpan(editor)
+  const { measures } = editor.score
+  const end = endSignPlace(measures, selection)
+  return Boolean(
+    measures[selection.first]?.repeatStart && measures[end]?.repeatEnd,
+  )
+}
+
 // Puts repeat signs around the selected measures, or takes them off when
 // both are there, and with them the endings, which are nothing without a
 // repeat.
@@ -265,7 +284,7 @@ export function repeatMeasures(editor: Editor): Editor {
   const { first } = selection
   const { measures } = editor.score
   const end = endSignPlace(measures, selection)
-  const has = measures[first]?.repeatStart && measures[end]?.repeatEnd
+  const has = isRepeated(editor)
   if (!has && isUnder(measures, first, 1)) {
     return refuse(editor, 'A repeat starts before its endings, not in them.')
   }

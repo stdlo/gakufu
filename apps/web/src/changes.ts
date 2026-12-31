@@ -210,16 +210,38 @@ export function articulate(editor: Editor, articulation: Articulation): Editor {
   )
 }
 
+// Whether every selected note has an articulation.
+export function isArticulated(
+  editor: Editor,
+  articulation: Articulation,
+): boolean {
+  const notes = selected(editor)
+    .map((ref) => eventAt(editor.score, ref))
+    .filter((event) => !isRest(event))
+  return (
+    notes.length > 0 &&
+    notes.every(({ articulations }) => articulations?.includes(articulation))
+  )
+}
+
+// A note cut by a barline is held at its end, so its last piece has the
+// fermata, whichever of them are selected.
+function heldPieces(score: Score, refs: EventRef[]): EventRef[] {
+  return distinct(refs.map((ref) => tiedChain(score, ref).at(-1) ?? ref))
+}
+
 // Puts a fermata on the selected notes and rests, or takes it off when
-// all of them have one. A note cut by a barline is held at its end, so its
-// last piece has the fermata, whichever of them are selected.
+// all of them have one.
 export function hold(editor: Editor): Editor {
   return editSelected(editor, (score, refs) =>
-    toggleFermata(
-      score,
-      distinct(refs.map((ref) => tiedChain(score, ref).at(-1) ?? ref)),
-    ),
+    toggleFermata(score, heldPieces(score, refs)),
   )
+}
+
+export function isHeld(editor: Editor): boolean {
+  const { score } = editor
+  const refs = heldPieces(score, selected(editor))
+  return refs.length > 0 && refs.every((ref) => eventAt(score, ref).fermata)
 }
 
 type Fingers = { finger?: Finger; pluck?: PluckingFinger }
@@ -292,6 +314,20 @@ export function finger(editor: Editor, answer: string): Editor {
   )
 }
 
+// The fingers of the selected note, or of the note picked in its chord, as
+// they are typed.
+export function fingerTyped(editor: Editor): string {
+  const selectedHead = editor.selection?.head
+  if (!selectedHead) return ''
+  const head = tiedChain(editor.score, selectedHead)[0] ?? selectedHead
+  const { notes } = eventAt(editor.score, head)
+  const picked = pickedNote(editor)
+  const typed = (picked ? [picked.note] : notes).map(({ finger, pluck }) =>
+    finger === undefined && !pluck ? '-' : `${finger ?? ''}${pluck ?? ''}`,
+  )
+  return typed.every((one) => one === '-') ? '' : typed.join(' ')
+}
+
 function isAlone(refs: EventRef[]): boolean {
   return refs.length === 1
 }
@@ -331,31 +367,57 @@ export function slur(editor: Editor): Editor {
     : commit(editor, score, {})
 }
 
-// Puts a hairpin of this kind along the selected notes, or removes the one
-// that is there. Selected measures get one for all their voices: on both
-// staves of a piano it is the upper one's, which stands between the two.
-export function swell(editor: Editor, hairpin: Hairpin): Editor {
-  const { score } = editor
+// The score with a hairpin of this kind along the selected notes, or without
+// the one that is there. Selected measures get one for all their voices: on
+// both staves of a piano it is the upper one's, which stands between the two.
+function withHairpin(
+  editor: Editor,
+  hairpin: Hairpin,
+): { score: Score; isPutOn: boolean } | undefined {
   const [own, ...others] = stretches(selectedByVoice(editor))
-  if (!own) return editor
-  const toggled = toggleHairpin(score, own.from, own.to, hairpin, others)
-  const isPutOn = eventAt(toggled, own.from).hairpinStart === hairpin
-  const isPlayed = selected(editor).some((ref) => !isRest(eventAt(score, ref)))
-  return isPutOn && !isPlayed
+  if (!own) return undefined
+  const { from, to } = own
+  const score = toggleHairpin(editor.score, from, to, hairpin, others)
+  return { score, isPutOn: eventAt(score, from).hairpinStart === hairpin }
+}
+
+export function swell(editor: Editor, hairpin: Hairpin): Editor {
+  const toggled = withHairpin(editor, hairpin)
+  if (!toggled) return editor
+  const isPlayed = selected(editor).some(
+    (ref) => !isRest(eventAt(editor.score, ref)),
+  )
+  return toggled.isPutOn && !isPlayed
     ? refuse(editor, 'A hairpin needs a note to go with.')
-    : commit(editor, toggled, {})
+    : commit(editor, toggled.score, {})
+}
+
+export function isSwelling(editor: Editor, hairpin: Hairpin): boolean {
+  return withHairpin(editor, hairpin)?.isPutOn === false
+}
+
+// Where the pedal goes. A piano has one, under its lower staff, so selected
+// measures of both staves have it on that one.
+function pedalled(editor: Editor): Stretch | undefined {
+  const voices = stretches(selectedByVoice(editor))
+  const lowest = Math.max(...voices.map(({ from }) => from.staff))
+  return voices.find(({ from }) => from.staff === lowest)
 }
 
 // Puts the pedal down from the first selected note to the end of the last, or
-// removes the pedal that is there. A piano has one, under its lower staff, so
-// selected measures of both staves have it on that one.
+// removes the pedal that is there.
 export function pedal(editor: Editor): Editor {
-  const voices = stretches(selectedByVoice(editor))
-  const lowest = Math.max(...voices.map(({ from }) => from.staff))
-  const own = voices.find(({ from }) => from.staff === lowest)
+  const own = pedalled(editor)
   return own
     ? commit(editor, togglePedal(editor.score, own.from, own.to), {})
     : editor
+}
+
+export function isPedalled(editor: Editor): boolean {
+  const own = pedalled(editor)
+  if (!own) return false
+  const toggled = togglePedal(editor.score, own.from, own.to)
+  return !eventAt(toggled, own.from).pedalStart
 }
 
 function stretches(voices: EventRef[][]): Stretch[] {
