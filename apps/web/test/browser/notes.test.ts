@@ -655,6 +655,91 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   assert.deepEqual(errors, [])
 })
 
+type Head = { x: number; y: number }
+
+// Where the head of each note is on the page now, from left to right.
+function headsNow(page: Page): Promise<Head[]> {
+  return page.locator('.systems .vf-notehead').evaluateAll((heads) =>
+    heads
+      // VexFlow draws a rest as a head too.
+      .filter((head) => /^[\ue0a2-\ue0a4]/.test(head.textContent))
+      .map((head) => head.getBoundingClientRect())
+      .map(({ x, y }) => ({ x, y }))
+      .toSorted((a, b) => a.x - b.x),
+  )
+}
+
+// The same once what slides has got there.
+async function headsOf(page: Page): Promise<Head[]> {
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map(({ finished }) => finished)),
+  )
+  return headsNow(page)
+}
+
+function assertSamePlaces(now: Head[], before: Head[]): void {
+  assert.equal(now.length, before.length)
+  before.forEach(({ x, y }, index) => {
+    const at = now[index]
+    assert.ok(at)
+    assert.ok(Math.abs(at.x - x) < 1 && Math.abs(at.y - y) < 1, `${index}`)
+  })
+}
+
+test('notes written move none before them, however short they are, and stand clear of each other', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Still', 8)
+  let before: Head[] = []
+  // Quarters, a measure of sixteenths, and quarters again.
+  for (const [length, letters] of [
+    ['5', 'gabc'],
+    ['3', 'dcbagabcdcbagabc'],
+    ['5', 'gabc'],
+  ] as const) {
+    await page.keyboard.press(length)
+    for (const letter of letters) {
+      await page.keyboard.press(letter)
+      const heads = await headsOf(page)
+      assertSamePlaces(heads.slice(0, -1), before)
+      const last = heads.at(-1)
+      const previous = before.at(-1)
+      assert.ok(last)
+      if (previous) assert.ok(last.x - previous.x > 16)
+      before = heads
+    }
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('once Notes is left the line is laid out anew, and what is on it slides there from where it was, or is there at once with less motion', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Slid', 8)
+  for (const key of '4gabcdcba5g') await page.keyboard.press(key)
+  const before = await headsOf(page)
+  // What slides is held at its start, to be looked at.
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (...given) {
+      const animation = animate.apply(this, given)
+      animation.pause()
+      return animation
+    }
+  })
+  await page.keyboard.press('Escape')
+  assertSamePlaces(await headsNow(page), before)
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.finish()
+  })
+  const after = await headsNow(page)
+  const [to, from] = [after.at(-1), before.at(-1)]
+  assert.ok(to && from && Math.abs(to.x - from.x) > 4)
+  // The same again with less motion asked for.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const key of ['n', 'a', 'b', 'Escape']) await page.keyboard.press(key)
+  assert.equal(await page.evaluate(() => document.getAnimations().length), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a click on one head of a chord picks that note, and the bar under the score moves and deletes it alone', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

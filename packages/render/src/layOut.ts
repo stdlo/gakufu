@@ -37,6 +37,7 @@ import type { PlacedUnder } from './learnerRows.ts'
 import type { Sung, SungOver } from './lyrics.ts'
 import type { Marked } from './marks.ts'
 import type { Page } from './noteWords.ts'
+import { onsetsOf, putOnsets, type Onset, type Spacing } from './onsets.ts'
 import { SPACE } from './space.ts'
 import {
   measuresOf,
@@ -73,10 +74,12 @@ export type StaffPlace = { top: number; tab: TabPlace | undefined }
 
 // The measures of a system, how wide each is drawn, how far the page goes on
 // from the system's left end, and for each staff and voice the held syllables
-// whose lines are on the system.
+// whose lines are on the system. A measure with `onsets` has its notes at those
+// places, and any other has them spaced for its width.
 export type SystemMeasures = {
   line: Line
   widths: number[]
+  onsets?: (Onset[] | undefined)[]
   room: number
   held: HeldSyllable[][][]
 }
@@ -92,6 +95,7 @@ export type MeasureLayout = {
   right: number
   noteStart: number
   noteEnd: number
+  spacing: Spacing
 }
 
 // One staff across the system. The lists of the same length as the system's
@@ -157,7 +161,7 @@ function putOnStaves(
 // on each staff.
 function layOutMeasure(
   score: Score,
-  { line, widths }: SystemMeasures,
+  { line, widths, onsets }: SystemMeasures,
   offset: number,
   x: number,
   marks: SystemMarks,
@@ -202,14 +206,19 @@ function layOutMeasure(
   const noteStart = allStaves[0]?.getNoteStartX() ?? x
   const noteEnd = Math.min(...allStaves.map((stave) => stave.getNoteEndX()))
   const all = [...voices, ...roomlessVoices]
-  formatter.format(all, noteEnd - noteStart - 2 * NOTE_PADDING)
+  const room = noteEnd - noteStart - 2 * NOTE_PADDING
+  formatter.format(all, room)
+  const held = onsets?.[offset]
+  if (held) putOnsets(formatter, held)
+  const start = noteStart + NOTE_PADDING - x
+  const spacing = { start, room, onsets: onsetsOf(formatter) }
   for (const { stave, tabStave, engraved } of staves) {
     // VexFlow centres a fret on the left edge of the note over it.
     tabStave?.setNoteStartX(noteStart + HALF_HEAD)
     putOnStaves(engraved, stave, tabStave)
   }
   const span = { left: x, right: x + width, noteStart, noteEnd }
-  return { measure: { index, meta, parts, ...span }, staves }
+  return { measure: { index, meta, parts, spacing, ...span }, staves }
 }
 
 // The notes and rests of a staff in one measure, with what their marks and

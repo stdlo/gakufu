@@ -42,6 +42,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- The line you write on holds still: what is written stays where it is, and the line is laid out anew once, in a short slide, when you go on to the next line or leave Notes.
 - A new score with no notes opens in Notes, ready to be written.
 - Measures says on the status line that a change goes to the whole measure.
 - By touch, the cross on the piano closes it and ends writing notes, as “Done” does, where it said that the piano stays.

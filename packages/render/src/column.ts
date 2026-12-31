@@ -17,16 +17,20 @@ import {
   needsOtherSize,
   startOf,
   systemFor,
+  type Held,
   type Look,
   type Shape,
   type System,
+  type Writing,
 } from './columnLine.ts'
 import { NEAR, PagePlace, topIn, type Place } from './columnPlace.ts'
 import { Measures, sameInputs } from './measures.ts'
 import { layOutSystem } from './layOut.ts'
+import { hasLessMotion, slideDown, slideLine } from './slide.ts'
+import { stillSystem } from './stillLine.ts'
 import { drawSystem } from './system.ts'
 
-export type { Look, System }
+export type { Look, System, Writing }
 
 // How long one turn of laying out in the page's idle time goes on starting
 // lines, in milliseconds: short enough to fit between two frames. It ends
@@ -130,13 +134,14 @@ export class Column {
     return this.shape.look.scale
   }
 
-  // How many measures a line from before keeps if they still fit, or
+  // What a line from before keeps of its measures if they still fit, or
   // undefined when it is filled afresh: where the score now ends before
   // the line did, and where the score's last line is no longer its last,
   // since measures were added after it.
-  private countToKeep(old: System, total: number): number | undefined {
+  private toKeep(old: System, total: number): Held | undefined {
     const isKept = old.isLast ? endOf(old) === total : endOf(old) <= total
-    return isKept ? old.plan.line.count : undefined
+    const { closeness, plan } = old
+    return isKept ? { count: plan.line.count, closeness } : undefined
   }
 
   // The system of a line, on the element of the system that was there
@@ -161,14 +166,24 @@ export class Column {
   // planned again waits for the page to be idle: one from before stays as
   // it was until then, and where there was none, or the page has another
   // width, the score ends under the screen for now.
-  update(score: Score, width: number, look: Look): void {
+  //
+  // While notes are written, the line they are written in is kept still.
+  update(score: Score, width: number, look: Look, writing?: Writing): void {
     const old = this.systems
-    const asked = { width, look }
+    const asked = { width, look, writing }
     let { measures } = this
     if (measures?.score !== score) {
       measures = new Measures(score, lineWidth(asked), measures)
     }
-    const shape = { width, look: fittedLook(measures, asked) }
+    // The music keeps its size while it is written.
+    const isGoingOn =
+      writing !== undefined &&
+      width === this.asked.width &&
+      look.scale === this.asked.look.scale
+    const shape = {
+      ...asked,
+      look: isGoingOn ? this.shape.look : fittedLook(measures, asked),
+    }
     if (measures.lineWidth !== lineWidth(shape)) {
       measures = new Measures(score, lineWidth(shape), measures)
     }
@@ -201,21 +216,33 @@ export class Column {
     while (first < total) {
       while (startOf(old[at]) < first) at += 1
       const here = startOf(old[at]) === first ? old[at] : undefined
-      const before = keeps && here ? this.countToKeep(here, total) : undefined
+      const still =
+        keeps && here?.isChecked
+          ? stillSystem(measures, shape, here)
+          : undefined
+      if (still) {
+        made.push(still)
+        height += still.height
+        first = endOf(still)
+        continue
+      }
+      const before = keeps && here ? this.toKeep(here, total) : undefined
       if (here && before !== undefined && !here.near) {
         // A line from before, away from the screen, whose measures are as
         // they were and still fit is kept, which takes no measuring and
         // no planning. Any other stays as it was, to be checked when the
         // page is idle or it comes near.
-        const line = { first, count: before }
+        const line = { first, count: before.count }
         const count = countFrom(measures, first, shape, false, before)
         const kept =
-          count === before ? keptSystem(measures, line, shape, here) : undefined
+          count === before.count
+            ? keptSystem(measures, line, shape, here)
+            : undefined
         if (!kept) here.isChecked = false
         const system = kept ?? here
         made.push(system)
         height += system.height
-        first += before
+        first += before.count
         continue
       }
       // With no line to keep here and lines from before further on, the
@@ -229,6 +256,7 @@ export class Column {
       height += system.height
       first += count
     }
+    const settle = this.settling(made)
     if (this.movesLines(made)) {
       this.page.keep(() => this.replace(0, old.length, made))
       this.page.findNear()
@@ -236,7 +264,7 @@ export class Column {
       this.replace(0, old.length, made)
     }
     if (needsOtherSize(measures, made, asked, shape.look)) {
-      this.update(score, width, look)
+      this.update(score, width, look, writing)
       return
     }
     // A system away from the screen keeps its old drawing until it comes
@@ -245,7 +273,37 @@ export class Column {
       if (system.near) this.draw(system)
       system.layout = undefined
     }
+    settle?.()
     this.queueTurn()
+  }
+
+  // What slides the lines from where they are now to where `made` has them,
+  // once it is drawn, where a line that was kept still is laid out anew.
+  private settling(made: System[]): (() => void) | undefined {
+    const now = new Map(made.map((system) => [system.element, system]))
+    const isAnySettled = this.systems.some(
+      ({ element, isStill }) => isStill && now.get(element)?.isStill === false,
+    )
+    if (!isAnySettled || hasLessMotion()) return undefined
+    const before = this.systems
+      .filter(({ near }) => near)
+      .map(({ element, geometry }) => {
+        return { element, geometry, top: element.getBoundingClientRect().top }
+      })
+    return () => {
+      const tops = before.map(
+        ({ element }) => element.getBoundingClientRect().top,
+      )
+      before.forEach(({ element, geometry, top }, index) => {
+        const system = now.get(element)
+        if (!system) return
+        slideDown(element, top - (tops[index] ?? top))
+        if (!geometry || !system.geometry || geometry === system.geometry) {
+          return
+        }
+        slideLine(element, geometry, system.geometry)
+      })
+    }
   }
 
   // Whether putting `made` in the place of every system changes the
@@ -296,7 +354,7 @@ export class Column {
       if (meets && made.length > 0 && (here?.isChecked || isEnough(first))) {
         break
       }
-      const before = here && this.countToKeep(here, total)
+      const before = here && this.toKeep(here, total)
       const count = countFrom(measures, first, this.shape, true, before, isHeld)
       made.push(this.systemFor(measures, { first, count }, here))
       // What a line was laid out as is kept for its drawing, but a long score
@@ -313,7 +371,8 @@ export class Column {
       !isAdding && this.page.keep(() => this.replace(from, at, made))
     if (!isAdding) this.page.findNear()
     if (needsOtherSize(measures, made, this.asked, this.shape.look)) {
-      this.update(measures.score, this.asked.width, this.asked.look)
+      const { width, look, writing } = this.asked
+      this.update(measures.score, width, look, writing)
       this.tellPlaced()
       return
     }

@@ -34,6 +34,7 @@ import {
 } from './layOut.ts'
 import { drawMarks, type DrawnMark } from './marks.ts'
 import { rowsOf } from './rowOrder.ts'
+import type { Spacing } from './onsets.ts'
 import { stackRows } from './rows.ts'
 import { signsRoom } from './signs.ts'
 import { BOTTOM_LINE, SPACE } from './space.ts'
@@ -52,6 +53,10 @@ export type SystemPlan = SystemMeasures & {
   staves: StaffPlace[]
   // For each staff, the line of each of its rows, in their order.
   rowLines: number[][]
+  // For each staff, the room it takes over its lines and under them.
+  rooms: Room[]
+  // How the notes of each measure are spaced.
+  spacings: Spacing[]
   height: number
   // The width of the warning after its last measure of a new key or time on
   // the next system, or 0 when it has none.
@@ -118,9 +123,11 @@ function tabReach({ tab, beside, edges }: StaffLayout): number {
   return Math.max(0, ...ink.map(({ y }) => -y))
 }
 
+type Room = { above: number; below: number }
+
 // The room a staff takes over its top line and under its bottom one, given
 // the ink of all that is drawn with it when its top line is at 0.
-function roomOf(staff: StaffLayout, ink: Box[]) {
+function roomOf(staff: StaffLayout, ink: Box[]): Room {
   const bottom = BOTTOM_LINE * SPACE
   const heads = staff.marked.flatMap(({ note }) => note.getYs())
   const highest = Math.min(...ink.map(({ y }) => y))
@@ -136,6 +143,7 @@ function roomOf(staff: StaffLayout, ink: Box[]) {
 // Where each staff of a system and its rows go, and how tall the system is, by
 // the ink of the system once it is laid out, which comes with it. `engraved`
 // has those of its measures that are engraved already and laid out nowhere yet.
+// `kept` is the room each staff takes at least in a line that is kept still.
 export function planSystem(
   score: Score,
   written: Score,
@@ -143,18 +151,24 @@ export function planSystem(
   warningWidth: number,
   marks: SystemMarks,
   engraved: (EngravedMeasure | undefined)[],
+  kept: Room[] = [],
 ): { plan: SystemPlan; layout: SystemLayout } {
   const measures = { ...place, held: heldLines(score, place.line) }
   const layout = layOutSystem(score, written, measures, marks, engraved)
   const staves: StaffPlace[] = []
   const rowLines: number[][] = []
+  const rooms: Room[] = []
   let y = 0
   for (const staff of layout.staves) {
     const { lines, ink } = stackRows(
       rowsOf(score, layout, staff),
       staffInk(staff),
     )
-    const { above, below } = roomOf(staff, ink)
+    const needed = roomOf(staff, ink)
+    const had = kept[staff.index] ?? needed
+    const above = Math.max(needed.above, had.above)
+    const below = Math.max(needed.below, had.below)
+    rooms.push({ above, below })
     // VexFlow draws the lines of a staff at whole units and its notes where
     // they are, so a staff and its tablature are put at whole ones.
     const top = Math.ceil(y + above)
@@ -168,7 +182,16 @@ export function planSystem(
     rowLines.push(lines)
   }
   const height = y + SYSTEM_GAP
-  const plan = { ...measures, staves, rowLines, height, warningWidth }
+  const spacings = layout.measures.map(({ spacing }) => spacing)
+  const plan = {
+    ...measures,
+    staves,
+    rowLines,
+    rooms,
+    spacings,
+    height,
+    warningWidth,
+  }
   return { plan, layout }
 }
 

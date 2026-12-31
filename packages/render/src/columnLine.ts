@@ -4,7 +4,12 @@
 import type { Score } from '@gakufu/core'
 import { fillLine, justify, type Line } from './breakLines.ts'
 import type { SystemGeometry } from './geometry.ts'
-import { SYSTEM_INDENT, type SystemLayout, type SystemMarks } from './layOut.ts'
+import {
+  NOTE_PADDING,
+  SYSTEM_INDENT,
+  type SystemLayout,
+  type SystemMarks,
+} from './layOut.ts'
 import { heldLinesKey } from './lyrics.ts'
 import { sameInputs, type Measures } from './measures.ts'
 import { heldLines, planSystem, type SystemPlan } from './system.ts'
@@ -38,6 +43,14 @@ export type System = {
   // the same, and the system is redrawn when the two differ.
   inputs: unknown[]
   drawnFrom: unknown[] | undefined
+  // What decides how each of its measures is drawn.
+  music: unknown[][]
+  // Whether it is kept still while notes are written in it.
+  isStill: boolean
+  // How close its measures may stand for it to hold as many as it does. Once it
+  // has been kept still it stays as it is while they fit closer than on a line
+  // that is filled: a measure that goes to another line is lost to the eye.
+  closeness: number
   geometry: SystemGeometry | undefined
   // On or near the screen, as the observer last said. It tells of a new
   // system only once a frame has shown it, and until then this is
@@ -52,9 +65,17 @@ export type System = {
   isChecked: boolean
 }
 
-// The page the lines are laid out for: its width in CSS pixels, and how
-// the score is drawn on it.
-export type Shape = { width: number; look: Look }
+// The measures notes are being written in: that of the note written last, or
+// that is gone to, and that of the place the next one goes.
+export type Writing = { last: number; next: number }
+
+// The page the lines are laid out for: its width in CSS pixels, how the score
+// is drawn on it, and where notes are being written, if they are.
+export type Shape = {
+  width: number
+  look: Look
+  writing?: Writing | undefined
+}
 
 // The measure a line starts at, or one past every measure for no line.
 export function startOf(system: System | undefined): number {
@@ -71,7 +92,7 @@ export function holds(system: System, measure: number): boolean {
 
 // How close the measures may stand on a line that the score says the end of, as
 // a share of the widths they have where a line is filled with what fits.
-const CLOSEST = 0.9
+export const CLOSEST = 0.9
 
 // A size is told in twentieths, so that a line which fills up as notes are
 // written in it makes the music smaller now and then and not at each note.
@@ -84,6 +105,46 @@ const LINES_MEASURED = 4
 // The width the measures of a line share, in drawing units.
 export function lineWidth({ width, look }: Shape): number {
   return width / look.scale - SYSTEM_INDENT - 2
+}
+
+// The least room a quarter note is given in a measure that is to be written.
+const QUARTER_ROOM = 26
+
+// How wide a measure is made for the notes still to be written in it: as the
+// measure before it, which what follows is likely to be like, but no wider than
+// twice what its quarter notes take, and no narrower than that.
+export function roomToWrite(measures: Measures, index: number): number {
+  const { time } = measures.score.measures[index] ?? {}
+  const quarters = time ? (time.beats * 4) / time.beatType : 0
+  const usual = Math.max(3, quarters) * QUARTER_ROOM + 2 * NOTE_PADDING
+  const before = measures.hasNote(index - 1) ? measures.widthOf(index - 1) : 0
+  return Math.min(Math.max(usual, before), 2 * usual)
+}
+
+// How much room a measure needs on a line: more than its rests do where the
+// next note goes in it, at the end of all that is written.
+export function widthIn(
+  measures: Measures,
+  { writing }: Shape,
+  index: number,
+): number {
+  const own = measures.widthOf(index)
+  const isToWrite = index === writing?.next && index >= measures.writtenEnd
+  return isToWrite ? Math.max(own, roomToWrite(measures, index)) : own
+}
+
+// How many of the measures of a line come before those that take what room it
+// has left, since they are still to be written: those after the one where the
+// next note goes, or that one where it is the line's last.
+export function openFrom(
+  measures: Measures,
+  { writing }: Shape,
+  { first, count }: Line,
+): number {
+  const { writtenEnd } = measures
+  const next = Math.max(writing?.next ?? 0, writtenEnd - 1)
+  const isLast = next >= writtenEnd && next === first + count - 1
+  return Math.max(0, (isLast ? next : next + 1) - first)
 }
 
 // Whether a line of `count` measures from `first` fits the page, with each as
@@ -103,7 +164,7 @@ function fits(
   let sum = 0
   for (let index = first; index < first + count; index += 1) {
     const width = mayMeasure
-      ? measures.widthOf(index)
+      ? widthIn(measures, shape, index)
       : measures.knownWidth(index)
     if (width === undefined) return undefined
     sum += width
@@ -112,12 +173,14 @@ function fits(
   return true
 }
 
+// How many measures a line from before held, and how close they may stand.
+export type Held = { count: number; closeness: number }
+
 // How many measures the line that starts at `first` holds. Where the score says
 // which measure starts the next, it holds all before that one, or where they
 // don't fit at the size the music is drawn at, part of them: never so many that
-// one or two are left to a line of their own. Elsewhere it is filled, and
-// `before`, how many it held when a line last started here, are kept while they
-// fit.
+// one or two are left to a line of their own. Elsewhere it is filled, and as
+// many as the line held that started here `before` are kept while they fit.
 //
 // Without `mayMeasure`, it is undefined where that takes a width nobody has
 // measured. The line ends before a measure that `isHeld` says another line may
@@ -127,7 +190,7 @@ export function countFrom(
   first: number,
   shape: Shape,
   mayMeasure: true,
-  before?: number,
+  before?: Held,
   isHeld?: (measure: number) => boolean,
 ): number
 export function countFrom(
@@ -135,7 +198,7 @@ export function countFrom(
   first: number,
   shape: Shape,
   mayMeasure: boolean,
-  before?: number,
+  before?: Held,
   isHeld?: (measure: number) => boolean,
 ): number | undefined
 export function countFrom(
@@ -143,15 +206,18 @@ export function countFrom(
   first: number,
   shape: Shape,
   mayMeasure: boolean,
-  before?: number,
+  before?: Held,
   isHeld: (measure: number) => boolean = () => false,
 ): number | undefined {
   const end = measures.lineEnd(first)
   const closeness = end === undefined ? 1 : CLOSEST
-  const fitsHere = (count: number) =>
-    fits(measures, { first, count }, shape, mayMeasure, closeness)
+  const fitsHere = (count: number) => {
+    const held = count === before?.count ? before.closeness : 1
+    const nearest = Math.min(held, closeness)
+    return fits(measures, { first, count }, shape, mayMeasure, nearest)
+  }
   if (end === undefined) {
-    return fillLine(first, measures.count, fitsHere, before, isHeld)
+    return fillLine(first, measures.count, fitsHere, before?.count, isHeld)
   }
   let wanted = 1
   while (first + wanted < end && !isHeld(first + wanted)) wanted += 1
@@ -228,13 +294,15 @@ export function fittedLook(measures: Measures, shape: Shape): Look {
 
 // Whether one of the systems just laid out is cut short of the line the score
 // wants, and that line, now measured, changes the size the score is to be drawn
-// at from `drawn`. `asked` is the shape before any such change.
+// at from `drawn`. `asked` is the shape before any such change. While notes are
+// written the size stays as it is.
 export function needsOtherSize(
   measures: Measures,
   systems: System[],
   asked: Shape,
   drawn: Look,
 ): boolean {
+  if (asked.writing) return false
   let isAnyCut = false
   for (const { plan, isChecked } of systems) {
     const { first, count } = plan.line
@@ -259,11 +327,27 @@ function marksOf(
   }
 }
 
+// What decides how each measure of a line is drawn.
+export function musicOf(
+  measures: Measures,
+  { first, count }: Line,
+): unknown[][] {
+  return Array.from({ length: count }, (_, offset) =>
+    measures.inputsOf(first + offset),
+  )
+}
+
 // What decides the plan of the system of a line, and its drawing.
-function inputsOf(measures: Measures, line: Line, shape: Shape): unknown[] {
+export function inputsOf(
+  measures: Measures,
+  line: Line,
+  shape: Shape,
+  isStill = false,
+): unknown[] {
   const end = line.first + line.count
   const { number, octaveMarks } = marksOf(measures, line, shape)
-  const inputs: unknown[] = [
+  return [
+    isStill,
     shape.width,
     shape.look.scale,
     number,
@@ -275,11 +359,8 @@ function inputsOf(measures: Measures, line: Line, shape: Shape): unknown[] {
     measures.runningInto(line.first),
     heldLinesKey(heldLines(measures.drawnTo(end), line)),
     leadingOut(measures.score, end),
+    ...musicOf(measures, line).flat(),
   ]
-  for (let index = line.first; index < end; index += 1) {
-    inputs.push(...measures.inputsOf(index))
-  }
-  return inputs
 }
 
 type Planned = Pick<System, 'plan' | 'layout'>
@@ -288,42 +369,59 @@ type Planned = Pick<System, 'plan' | 'layout'>
 // was measured from.
 function newPlan(measures: Measures, line: Line, shape: Shape): Planned {
   const end = line.first + line.count
-  const warning = measures.warningWidth(end)
   const own: number[] = []
   for (let index = line.first; index < end; index += 1) {
-    own.push(measures.widthOf(index))
+    own.push(widthIn(measures, shape, index))
   }
   const widths = justify(
     own,
-    lineWidth(shape) - warning,
+    lineWidth(shape) - measures.warningWidth(end),
     measures.startWidth(line.first),
     end === measures.count,
+    openFrom(measures, shape, line),
   )
+  return planned(measures, shape, { line, widths })
+}
+
+// The plan of a system with its measures as wide as is said. `rooms` is the
+// room each staff takes at least.
+export function planned(
+  measures: Measures,
+  shape: Shape,
+  place: Pick<SystemPlan, 'line' | 'widths' | 'onsets'>,
+  rooms?: SystemPlan['rooms'],
+): Planned {
+  const { line } = place
+  const end = line.first + line.count
   const marks = marksOf(measures, line, shape)
-  const engraved = own.map((_, offset) =>
+  const engraved = place.widths.map((_, offset) =>
     measures.takeEngraved(line.first + offset, marks.octaveMarks),
   )
   return planSystem(
     measures.drawnTo(end),
     measures.score,
-    { line, widths, room: lineWidth(shape) },
-    warning,
+    { ...place, room: lineWidth(shape) },
+    measures.warningWidth(end),
     marks,
     engraved,
+    rooms,
   )
 }
 
 // The system of a line with a plan, on the element of the system that was
 // there before, with its drawing, or on a new one.
-function withPlan(
+export function withPlan(
   measures: Measures,
   shape: Shape,
   { plan, layout }: Planned,
   inputs: unknown[],
   old: System | undefined,
   element: HTMLDivElement,
+  isStill = false,
 ): System {
   const { line } = plan
+  const isAsClose =
+    old?.closeness === CLOSEST && old.plan.line.count === line.count
   return {
     element,
     plan,
@@ -331,6 +429,9 @@ function withPlan(
     height: plan.height * shape.look.scale,
     marks: marksOf(measures, line, shape),
     inputs,
+    music: musicOf(measures, line),
+    isStill,
+    closeness: isStill || isAsClose ? CLOSEST : 1,
     drawnFrom: old?.drawnFrom,
     geometry: old?.geometry,
     near: old?.near,

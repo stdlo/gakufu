@@ -6,6 +6,7 @@
 
 import {
   handOf,
+  isRest,
   lineStarts,
   measureNumbers,
   octaveLinesKey,
@@ -138,6 +139,7 @@ export class Measures {
   private readonly inputs: unknown[][] = []
   private readonly known: number[] = []
   private readonly numbers: number[]
+  private end: number | undefined
   // The measures engraved to measure them and not laid out yet, each with what
   // decided its drawing. They have the small 8 of an octave clef.
   private readonly engraved = new Map<
@@ -251,11 +253,37 @@ export class Measures {
       : inputsIn(this.drawn, index))
   }
 
+  // One past the last measure with a note in it. Those from there on are still
+  // to be written.
+  get writtenEnd(): number {
+    return (this.end ??=
+      1 + this.score.measures.findLastIndex((_, index) => this.hasNote(index)))
+  }
+
+  hasNote(index: number): boolean {
+    return this.staves.some((measures) =>
+      measures[index]?.voices.some(({ events }) =>
+        events.some((event) => !isRest(event)),
+      ),
+    )
+  }
+
   // Measures the width of a measure of a score, whose drawing `inputs` decide.
   private measure(score: Score, index: number, inputs: unknown[]): number {
     const engraved = engraveMeasure(score, index, true)
     this.engraved.set(index, { inputs, engraved })
     return measureWidth(score, index, engraved)
+  }
+
+  // A measure engraved and measured, and still to be laid out.
+  engravedAt(index: number): EngravedMeasure {
+    const inputs = this.inputsOf(index)
+    if (this.engraved.get(index)?.inputs !== inputs) {
+      this.measure(this.drawn, index, inputs)
+    }
+    const kept = this.engraved.get(index)
+    if (!kept) throw new RangeError(`No measure ${index}`)
+    return kept.engraved
   }
 
   // A measure as it was engraved to measure it, where it was just now and is

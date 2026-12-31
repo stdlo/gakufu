@@ -57,6 +57,18 @@ test('the last line is stretched by a quarter at most', () => {
   assert.deepEqual(justify([100, 100], 1050, 50, true), [175, 125])
 })
 
+test('the measures still to be written take all that is left of the line', () => {
+  assert.deepEqual(
+    justify([100, 100, 100, 100], 650, 50, false, 2),
+    [150, 100, 200, 200],
+  )
+  // On a line that is too full, every measure gives way.
+  assert.deepEqual(
+    justify([200, 200, 200], 550, 50, false, 2),
+    [216.66666666666669, 166.66666666666669, 166.66666666666669],
+  )
+})
+
 test('a measure wider than the line is drawn as wide as the line', () => {
   assert.deepEqual(justify([700], 550, 50, false), [550])
 })

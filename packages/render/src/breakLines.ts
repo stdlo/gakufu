@@ -58,17 +58,28 @@ export function fillLine(
 // share of the room left over. The last line of a score is stretched
 // only a little, so a few closing measures aren't spread across the page.
 // A measure wider than a whole line is drawn closer, to end with the page.
+//
+// Where the measures from `open` on are still to be written, they take all of
+// the room left over, so that those before them don't move as they are.
 export function justify(
   widths: number[],
   lineWidth: number,
   lineStart: number,
   isLastLine: boolean,
+  open = widths.length,
 ): number[] {
-  const natural = widths.reduce((sum, width) => sum + width, 0)
+  const natural = sumOf(widths)
   const spare = lineWidth - lineStart - natural
   const stretch = isLastLine ? Math.min(spare, natural * 0.25) : spare
+  const from = stretch > 0 && open < widths.length ? open : 0
+  const sharing = sumOf(widths.slice(from))
   return widths.map((width, index) => {
-    const share = natural > 0 ? (width / natural) * stretch : 0
+    const isSharing = index >= from && sharing > 0
+    const share = isSharing ? (width / sharing) * stretch : 0
     return width + share + (index === 0 ? lineStart : 0)
   })
+}
+
+export function sumOf(widths: number[]): number {
+  return widths.reduce((sum, width) => sum + width, 0)
 }

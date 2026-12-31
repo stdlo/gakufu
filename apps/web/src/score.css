@@ -145,8 +145,10 @@
   position: relative;
 }
 
+/* A line that slides to its new place may start further down than it is high. */
 .systems svg {
   display: block;
+  overflow: visible;
 }
 
 /* VexFlow draws in black: on a dark sheet the drawing is turned over. */

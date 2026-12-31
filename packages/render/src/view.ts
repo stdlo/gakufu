@@ -3,7 +3,7 @@
 
 import type { Cursor, EventRef, MeasureRef, Score } from '@gakufu/core'
 import { eventStarts, measureTicks } from '@gakufu/core'
-import { Column, type Look, type System } from './column.ts'
+import { Column, type Look, type System, type Writing } from './column.ts'
 import type {
   EventGeometry,
   MeasureGeometry,
@@ -12,7 +12,7 @@ import type {
 } from './geometry.ts'
 import { staffSlots } from './staff.ts'
 
-export type { Look }
+export type { Look, Writing }
 
 // A rectangle in the view's own coordinates, from its top left corner.
 export type Box = { left: number; top: number; width: number; height: number }
@@ -74,10 +74,11 @@ export class ScoreView {
     this.column = new Column(root, scroller, onPlaced)
   }
 
-  // Shows a score at a width in CSS pixels.
-  update(score: Score, width: number, look: Look): void {
+  // Shows a score at a width in CSS pixels. While notes are written, `writing`
+  // says where, and what is written there stays where it is on the page.
+  update(score: Score, width: number, look: Look, writing?: Writing): void {
     this.score = score
-    this.column.update(score, width, look)
+    this.column.update(score, width, look, writing)
   }
 
   // Lays the whole score out and draws every system, for printing.

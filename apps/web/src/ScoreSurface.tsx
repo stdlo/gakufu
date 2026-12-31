@@ -1,4 +1,4 @@
-import { ScoreView, type Box, type Look } from '@gakufu/render'
+import { ScoreView, type Box, type Look, type Writing } from '@gakufu/render'
 import { scaleOf } from '@gakufu/render/scale'
 import {
   useEffect,
@@ -169,6 +169,14 @@ export function ScoreSurface(props: {
     }),
     [settings.scoreSize, settings.measureNumbers, settings.octaveMarks],
   )
+  // Where notes are being written, so that what is there stays where it is.
+  const isWriting = mode.name === 'notes'
+  const last = selection?.head.measure ?? cursor.measure
+  const next = cursor.measure
+  const writing = useMemo(
+    (): Writing | undefined => (isWriting ? { last, next } : undefined),
+    [isWriting, last, next],
+  )
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
   const { ghost, passing, handlers } = useScorePointer(
@@ -233,8 +241,9 @@ export function ScoreSurface(props: {
     const wide = systems.current?.clientWidth ?? 0
     if (wide === 0) return
     const larger = isFull ? Math.max(1, wide / FULL_LINE) : 1
-    view.current?.update(score, wide, { ...look, scale: look.scale * larger })
-  }, [score, width, look, isFull])
+    const size = { ...look, scale: look.scale * larger }
+    view.current?.update(score, wide, size, writing)
+  }, [score, width, look, isFull, writing])
 
   // A score that another device's change was put in leaves the page where the
   // reader has it, which may be far from what is selected. So does a page laid
