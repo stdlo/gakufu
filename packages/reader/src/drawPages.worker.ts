@@ -10,15 +10,8 @@ import {
 } from '@gakufu/pages/lines'
 import { isPdf } from './isPdf.ts'
 import { pagesIn } from './pageRange.ts'
-import {
-  contextOf,
-  faultOf,
-  openPdf,
-  type Pdf,
-  type PagePicture,
-  pictureOf,
-} from './pdf.ts'
-import { MOST_PIXELS } from './pdfPage.ts'
+import { contextOf, faultOf, openPdf, type Pdf, pictureOf } from './pdf.ts'
+import { MOST_PIXELS, type PagePicture } from './pdfPage.ts'
 import { ReadRefused, type Refusal } from './refused.ts'
 import type { Word } from './words.ts'
 

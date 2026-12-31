@@ -24,6 +24,14 @@ export function kept(name: string): string {
   return fileURLToPath(new URL(name, KEPT))
 }
 
+// What is still to be downloaded.
+export async function downloadsLacking(): Promise<Download[]> {
+  const there = await Promise.all(
+    DOWNLOADS.map(({ name }) => isFile(kept(name))),
+  )
+  return DOWNLOADS.filter((_, index) => !there[index])
+}
+
 export type ReaderFile = { name: string; path: string }
 
 // Every file the app serves under `reader/`, but the worker's own script.

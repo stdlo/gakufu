@@ -8,6 +8,15 @@ import type {
 } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { Word } from './words.ts'
 
+// A page as a picture.
+export type PagePicture = {
+  picture: Blob
+  width: number
+  height: number
+  // The words the page holds as text, which a photo and a scan don't.
+  words?: Word[]
+}
+
 // The six numbers of a flat change of place, as a canvas takes them.
 export type Change = [number, number, number, number, number, number]
 

@@ -1,0 +1,262 @@
+// Reads the pieces of a book that are left, and writes each as a Gakufu file
+// with its page in it.
+
+import { Worker } from 'node:worker_threads'
+import {
+  importMusicXml,
+  markUnsure,
+  measuresWithLostNotes,
+  type MeasureRef,
+  type Score,
+} from '@gakufu/core'
+import type { Part } from '@gakufu/pages'
+import { pngOf, sixteenGrays } from '@gakufu/pages/files'
+import {
+  engravedMeasures,
+  type EngravedMeasure,
+} from '@gakufu/reader/engravedNotes'
+import type { PagePicture } from '@gakufu/reader/pdfPage'
+import type { ReadPages } from '@gakufu/reader/page'
+import { pieceToFile, type Original } from '@gakufu/reader/pieceFile'
+import { tieToPages } from '@gakufu/reader/score'
+import { signsBetween, type Signs } from '@gakufu/reader/signs'
+import {
+  measuresUnlike,
+  notesOf,
+  type MeasureNotes,
+} from '@gakufu/reader/unlike'
+import type { Word } from '@gakufu/reader/words'
+import { issuesOf } from '@gakufu/web/issues'
+import {
+  fileOfPiece,
+  piecesLeft,
+  saveBook,
+  writeWhole,
+  type Book,
+} from './book.ts'
+import {
+  madeSmaller,
+  openBookPages,
+  type BookPages,
+  type DrawnPage,
+  type Gray,
+} from './bookPages.ts'
+import type { FromReader } from './reading.worker.ts'
+
+// How many pieces are read before they are written. A reading holds more memory
+// the longer it goes on, and gives it back only as its worker ends.
+const PIECES_AT_ONCE = 5
+
+const NO_MUSIC = 'No staves found.'
+const BROKE = 'The reader stopped at it.'
+const NO_SCORE = 'What was read couldn’t be made a score.'
+
+type DrawnPiece = {
+  pages: PagePicture[]
+  // The notes that the signs of a notation program say it has, where one drew
+  // it, and else its pages as another picture, for a second reading.
+  check: { engraved: EngravedMeasure[] } | { again: PagePicture[] }
+}
+
+async function pictureOf(picture: Gray): Promise<PagePicture> {
+  const png = pngOf(await sixteenGrays(picture))
+  const { width, height } = picture
+  return { picture: new Blob([png], { type: 'image/png' }), width, height }
+}
+
+function partOf({ width, data }: Gray, { top, bottom }: Part): Gray {
+  const part = data.subarray(top * width, bottom * width)
+  return { width, height: bottom - top, data: part }
+}
+
+function wordsIn(words: Word[], { top, bottom }: Part): Word[] {
+  return words
+    .filter(({ baseline }) => baseline >= top && baseline < bottom)
+    .map((word) => ({ ...word, baseline: word.baseline - top }))
+}
+
+async function drawPieces(
+  pages: BookPages,
+  pieces: { parts: Part[] }[],
+): Promise<DrawnPiece[]> {
+  // Two pieces after one another are often on one page.
+  let last: { number: number; page: DrawnPage } | undefined
+  const drawn: DrawnPiece[] = []
+  for (const { parts } of pieces) {
+    const pictures: PagePicture[] = []
+    const again: PagePicture[] = []
+    const signs: Signs[] = []
+    for (const part of parts) {
+      const number = part.page + 1
+      if (last?.number !== number) {
+        last = { number, page: await pages.draw(number) }
+      }
+      const { picture, words, engraved } = last.page
+      const own = partOf(picture, part)
+      pictures.push({
+        ...(await pictureOf(own)),
+        words: wordsIn(words, part),
+      })
+      again.push(await pictureOf(madeSmaller(own)))
+      if (engraved) {
+        const { signs: drawn, scale } = engraved
+        signs.push(signsBetween(drawn, part.top / scale, part.bottom / scale))
+      }
+    }
+    const engraved = engravedMeasures(signs)
+    const isEngraved = engraved.some(({ staves }) => staves.flat().length > 0)
+    drawn.push({
+      pages: pictures,
+      check: isEngraved ? { engraved } : { again },
+    })
+  }
+  return drawn
+}
+
+function everyMeasure(score: Score): MeasureRef[] {
+  return score.parts.flatMap(({ staves }, part) =>
+    staves.flatMap(({ measures }, staff) =>
+      measures.map((_, measure) => ({ part, staff, measure })),
+    ),
+  )
+}
+
+// The score that homr wrote, unless it is one that can't be opened.
+function scoreIn({ musicXml }: ReadPages) {
+  try {
+    return importMusicXml(musicXml, crypto.randomUUID())
+  } catch {
+    return undefined
+  }
+}
+
+// Gives a score that was read its title, and marks every measure in doubt:
+// those that homr was unsure of, those that don't add up, those with more
+// voices than a score has room for, and those whose notes are not the ones that
+// `others` has.
+export async function scoreOf(
+  read: ReadPages,
+  title: string,
+  others: MeasureNotes[],
+): Promise<{ score: Score; original: Original } | undefined> {
+  const made = scoreIn(read)
+  if (!made) return undefined
+  const { pages } = read
+  const score = { ...made.score, title }
+  const doubted = [
+    ...measuresWithLostNotes(made.report),
+    ...measuresUnlike(score, others),
+  ]
+  const tied = tieToPages(score, pages, { isNamed: true, doubted })
+  const pictures = await Promise.all(
+    pages.map(
+      async ({ picture }) => new Uint8Array(await picture.arrayBuffer()),
+    ),
+  )
+  if (tied) {
+    return {
+      score: tied.score,
+      original: { pages: pictures, layout: tied.layout },
+    }
+  }
+  // Where the measures can't be matched to the pages, nothing says which of them
+  // are in doubt.
+  const places = pages.map(({ width, height }) => ({
+    width,
+    height,
+    measures: [],
+  }))
+  return {
+    score: markUnsure(score, everyMeasure(score), 'page'),
+    original: { pages: pictures, layout: { pages: places } },
+  }
+}
+
+// Has one worker read the pieces in turn, until it has been through them all or
+// breaks.
+function readUntilItEnds(
+  pieces: PagePicture[][],
+  onRead: (read: ReadPages | undefined) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./reading.worker.ts', import.meta.url), {
+      workerData: { pieces },
+    })
+    let hasBegun = false
+    worker.on('message', (message: FromReader) => {
+      if (message.kind === 'read') onRead(message.read)
+      hasBegun ||= message.kind !== 'fetching'
+    })
+    // One that breaks before it has begun would break again.
+    worker.on('error', (error) => (hasBegun ? resolve() : reject(error)))
+    worker.on('exit', () => resolve())
+  })
+}
+
+type Read = ReadPages | { unread: string }
+
+// Reads each piece as a score of its own. One that the reader breaks at is
+// passed over, and a new worker goes on with those after it.
+async function readAll(pieces: PagePicture[][]): Promise<Read[]> {
+  const all: Read[] = []
+  while (all.length < pieces.length) {
+    await readUntilItEnds(pieces.slice(all.length), (read) => {
+      all.push(read ?? { unread: NO_MUSIC })
+    })
+    if (all.length < pieces.length) all.push({ unread: BROKE })
+  }
+  return all
+}
+
+// The notes that a second look at each piece says it has.
+async function checksOf(drawn: DrawnPiece[]): Promise<MeasureNotes[][]> {
+  const again = drawn.flatMap(({ check }) =>
+    'again' in check ? [check.again] : [],
+  )
+  const second = (await readAll(again)).values()
+  return drawn.map(({ check }) => {
+    if ('engraved' in check) return check.engraved
+    const read = second.next().value
+    const made = read && 'musicXml' in read ? scoreIn(read) : undefined
+    // With nothing read, every measure of the first reading is in doubt.
+    return made ? notesOf(made.score) : []
+  })
+}
+
+// `onDone` is told of each piece as it is read, or not, once that is kept.
+export async function readBook(
+  book: Book,
+  file: string,
+  onDone: (index: number) => Promise<void>,
+): Promise<void> {
+  for (;;) {
+    const now = piecesLeft(book).slice(0, PIECES_AT_ONCE)
+    if (now.length === 0) return
+    const asked = now.flatMap((index) => book.pieces[index] ?? [])
+    const pages = await openBookPages(file)
+    const drawn = await drawPieces(pages, asked)
+    await pages.close()
+    const readings = await readAll(drawn.map((piece) => piece.pages))
+    const checks = await checksOf(drawn)
+
+    for (const [at, piece] of asked.entries()) {
+      const read = readings[at]
+      const index = now[at]
+      if (!read || index === undefined) continue
+      const made =
+        'unread' in read
+          ? undefined
+          : await scoreOf(read, piece.title, checks[at] ?? [])
+      if (made) {
+        const { score, original } = made
+        await writeWhole(fileOfPiece(book, index), pieceToFile(score, original))
+        piece.read = {
+          measures: score.measures.length,
+          issues: issuesOf(score).length,
+        }
+      } else piece.unread = 'unread' in read ? read.unread : NO_SCORE
+      await saveBook(book)
+      await onDone(index)
+    }
+  }
+}

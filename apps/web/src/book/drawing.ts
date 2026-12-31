@@ -3,7 +3,7 @@
 // canvas until the thread that drew on it is gone.
 
 import type { Book, BookPage, PagesPiece, Turn, Writing } from '@gakufu/pages'
-import type { PagePicture } from '@gakufu/reader/draw'
+import type { PagePicture } from '@gakufu/reader/pdfPage'
 import type { BookKey } from './cameAs.ts'
 import { bring } from './bringing.ts'
 import { itemsIn } from './packs.ts'

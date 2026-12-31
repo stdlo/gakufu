@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "books": "node tools/books-to-notes/src/main.ts",
     "tune": "pnpm --filter @gakufu/web tune",
     "typecheck": "pnpm --recursive typecheck",
     "lint": "oxlint --deny-warnings && oxfmt --check",
     "format": "oxfmt",
-    "test": "node --test \"{packages,apps,services}/*/test/*.test.ts\"",
+    "test": "node --test \"{packages,apps,services,tools}/*/test/*.test.ts\"",
     "test:browser": "node --test --test-global-setup=apps/web/test/browser/builtApp.ts --test-timeout=120000 --test-concurrency=3 \"{packages,apps}/*/test/browser/*.test.ts\"",
     "test:browser:firefox": "TEST_BROWSER=firefox pnpm test:browser",
     "test:browser:webkit": "TEST_BROWSER=webkit pnpm test:browser",

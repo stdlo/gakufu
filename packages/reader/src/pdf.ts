@@ -13,20 +13,12 @@ export { PDFDataRangeTransport } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api.js'
 import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?worker'
 import { PDFJS, PDFJS_FONTS } from './files.ts'
-import { MOST_PIXELS, wordsOn } from './pdfPage.ts'
+import { MOST_PIXELS, wordsOn, type PagePicture } from './pdfPage.ts'
 import type { Word } from './words.ts'
 
 // What homr itself draws a PDF at, in dots an inch. A PDF's own unit is
 // 1/72 inch.
 const DOTS_PER_INCH = 300
-
-export type PagePicture = {
-  picture: Blob
-  width: number
-  height: number
-  // The words the page holds as text, which a photo and a scan don't.
-  words?: Word[]
-}
 
 export type Pdf = {
   pages: number

@@ -440,7 +440,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 - `services/place` is the server that syncing goes through: one handler that runs as a Node program over a SQLite file and as a Cloudflare Worker over D1. Its README says how to run each.
 - `services/omr` is the import service: it runs Audiveris on an uploaded PDF or image. Its README says how to run it.
 - `tools/pdf-to-score` holds the scripts that turn a PDF into a score on one's own computer. Its README says what they download and what has been tried.
-- `tools/books-to-notes` turns many PDFs of books into Gakufu files on one's own computer, with the app's own reader under Node. Its README says how it is used and how often it is wrong.
+- `tools/books-to-notes` turns many PDFs of books into Gakufu files on one's own computer, with the reader of `packages/reader` under Node, and checks what homr read against the signs of the PDF's own music font, or against a second reading. Its README says how it is used and how often it is wrong.
 - `fixtures/musicxml` holds the scores the MusicXML tests import, and `fixtures/pdf` a page to try the import service on, each with its source and licence.
 - `fixtures/audio` holds a recording of guitar chords with the notes played in it, which the model is tested on, with its source and licence.
 - `fixtures/strummed` holds scores that an earlier Gakufu made of chord sheets, which must open as they were.

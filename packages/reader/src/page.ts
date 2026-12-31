@@ -3,7 +3,7 @@
 
 import { type HomrFiles, startHomr } from './homr.ts'
 import type { PageRead } from './layout.ts'
-import type { PagePicture } from './pdf.ts'
+import type { PagePicture } from './pdfPage.ts'
 
 export { NotFetched } from './fetched.ts'
 

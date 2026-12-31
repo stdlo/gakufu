@@ -2,7 +2,7 @@
 
 import type { ImportReport } from '@gakufu/core'
 import type { Book, Part } from '@gakufu/pages'
-import type { PagePicture } from '@gakufu/reader/draw'
+import type { PagePicture } from '@gakufu/reader/pdfPage'
 import type { ReadPages, ReadProgress } from '@gakufu/reader/page'
 import { keepReport } from '../keepReport.ts'
 import { loadReaders } from '../lazy.ts'

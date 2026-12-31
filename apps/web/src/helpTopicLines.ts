@@ -131,6 +131,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'The script reads a scan’s words too. It runs Audiveris on your own computer, and sends the PDF nowhere.',
     'The first time, the script downloads Audiveris: 100 to 165 MB.',
     'An import service is for whoever runs their own.',
+    'Whole books: a script for that, books-to-notes, is with Gakufu’s source. “Open a folder” takes in what it makes.',
   ],
   pages: [
     '“Keep as pages”, in “Import PDF”, keeps a book or a printout just as it is printed. No notes are read.',
@@ -271,6 +272,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'F8 goes to the next, Shift+F8 to the one before, and ! shows or hides the list.',
     '“Fine as written” takes one off the list, and Undo brings it back. While editing, Enter does the same.',
     'It is listed again only if its measure changes.',
+    'A score read from pages has how many are left in its row in the library, and “Checked” once you settled each.',
     'What an import left out or changed for good is in the bar over the score, and stays under the list.',
   ],
   lists: [

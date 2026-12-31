@@ -12,7 +12,7 @@ import { NotFetched } from './fetched.ts'
 import { ReadRefused } from './refused.ts'
 
 export type { Chosen, DrawnPage } from './drawPages.worker.ts'
-export type { PagePicture } from './pdf.ts'
+export type { PagePicture } from './pdfPage.ts'
 export { NotFetched } from './fetched.ts'
 export { ReadRefused, type Refusal } from './refused.ts'
 

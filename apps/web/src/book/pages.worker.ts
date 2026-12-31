@@ -36,13 +36,12 @@ import {
   type PdfPicture,
 } from '@gakufu/pages/pdf'
 import { isPdf } from '@gakufu/reader'
+import { contextOf, faultOf, pictureOf } from '@gakufu/reader/pdf'
 import {
-  contextOf,
-  faultOf,
-  pictureOf,
+  MOST_PIXELS,
+  type Change,
   type PagePicture,
-} from '@gakufu/reader/pdf'
-import { MOST_PIXELS, type Change } from '@gakufu/reader/pdfPage'
+} from '@gakufu/reader/pdfPage'
 import { PDF_PIECE, saveBytes } from './bookBytes.ts'
 import {
   openCameAs,

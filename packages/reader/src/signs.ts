@@ -232,3 +232,18 @@ export function isIn(
 ): boolean {
   return code >= first && code <= last
 }
+
+// What is drawn between two heights of a page.
+export function signsBetween(
+  { signs, lines, beams, curves }: Signs,
+  top: number,
+  bottom: number,
+): Signs {
+  const isBetween = (y: number) => y >= top && y < bottom
+  return {
+    signs: signs.filter(({ y }) => isBetween(y)),
+    lines: lines.filter((line) => isBetween(line.top)),
+    beams: beams.filter(({ left, edgesAt }) => isBetween(edgesAt(left)[0])),
+    curves: curves.filter(({ from }) => isBetween(from)),
+  }
+}

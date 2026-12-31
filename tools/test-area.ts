@@ -27,14 +27,16 @@ if (!area) {
 
 const inRoot = (pattern: string): string[] =>
   globSync(pattern, { cwd: ROOT }).toSorted()
-const unitFiles = inRoot('{packages,apps,services}/*/test/*.test.ts')
+const unitFiles = inRoot('{packages,apps,services,tools}/*/test/*.test.ts')
 const browserFiles = inRoot('{packages,apps}/*/test/browser/*.test.ts')
 const testFiles = [...unitFiles, ...browserFiles]
 
 // Where each import of a workspace package leads: `@gakufu/core/link` to
 // `packages/core/src/link.ts`.
 const packageFiles = new Map<string, string>()
-for (const manifest of inRoot('{packages,apps,services}/*/package.json')) {
+for (const manifest of inRoot(
+  '{packages,apps,services,tools}/*/package.json',
+)) {
   const { name, exports = {} } = JSON.parse(
     readFileSync(join(ROOT, manifest), 'utf8'),
   ) as { name: string; exports?: string | Record<string, string> }

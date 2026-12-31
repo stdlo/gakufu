@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { importMusicXml } from '@gakufu/core'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { measuresUnlike } from '../src/engravedCheck.ts'
+import { measuresUnlike } from '../src/unlike.ts'
 import { engravedMeasures } from '../src/engravedNotes.ts'
 import { signsOn } from '../src/signs.ts'
 

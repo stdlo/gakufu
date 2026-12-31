@@ -18,7 +18,7 @@
     "./pieceFile": "./src/pieceFile.ts",
     "./signs": "./src/signs.ts",
     "./engravedNotes": "./src/engravedNotes.ts",
-    "./engravedCheck": "./src/engravedCheck.ts",
+    "./unlike": "./src/unlike.ts",
     "./score": "./src/scoreOfPages.ts",
     "./words": "./src/words.ts"
   },

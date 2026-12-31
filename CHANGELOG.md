@@ -239,6 +239,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- Whole books of PDFs are read into notes on your own computer with `pnpm books <folder>`: each piece is a Gakufu file with its page, and each place that may be wrong is an issue. `tools/books-to-notes` says how often it is wrong.
 - A measure read from a page that has more than two voices on a staff, whose other notes a score has no room for, is in “Issues”, and the report names each such measure.
 - “Open a folder”, under “Import”, takes in all the Gakufu files of a folder at once, as a book named for it, and again once there is more in it.
 - A Gakufu file made from a book's page opens with that page as its original.

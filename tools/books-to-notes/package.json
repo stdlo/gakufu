@@ -1,0 +1,17 @@
+{
+  "name": "@gakufu/books-to-notes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gakufu/core": "workspace:*",
+    "@gakufu/pages": "workspace:*",
+    "@gakufu/reader": "workspace:*",
+    "@gakufu/web": "workspace:*",
+    "@napi-rs/canvas": "1.2.1",
+    "pdfjs-dist": "6.5.438"
+  }
+}
