@@ -18,6 +18,7 @@ import {
 import { MOST } from '../checked.ts'
 import { isChordName, isKnownChord } from '../chordNames.ts'
 import { durationTyped } from '../duration.ts'
+import { isOfSheet } from '../remarks.ts'
 import type { ChordShape, Song } from '../song.ts'
 import type { Teller } from '../told.ts'
 import { hasWord, type TypedLine } from './line.ts'
@@ -222,9 +223,6 @@ function isOfMusic(piece: Piece): boolean {
   )
 }
 
-// Who typed a sheet, or where it is from, which nobody sings.
-const OF_SHEET = /^\W*(?:tabbed|transcribed|arranged) by\b|https?:|\bwww\./i
-
 // Takes what a piece says of the song, and gives what is left of it. Words that
 // say nothing are left as they are, for they may be sung.
 function withoutFact(
@@ -243,7 +241,7 @@ function withoutFact(
   const isTaken =
     takeSaid(facts, text) || takeShapes(facts, text) || takeNamed(facts, text)
   if (isTaken) return []
-  return isWords && !OF_SHEET.test(text)
+  return isWords && !isOfSheet(text)
     ? [piece]
     : [{ kind: 'remark', number, text: text.trim() }]
 }
