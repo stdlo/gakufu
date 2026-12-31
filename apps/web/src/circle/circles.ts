@@ -13,14 +13,12 @@ import {
   toggleTie,
   type DurationBase,
 } from '@gakufu/core'
-import { finger } from '../changes.ts'
-import { pick } from '../chordNotes.ts'
+import { finger, removePlucks } from '../changes.ts'
 import type { Command } from '../command.ts'
 import {
   apply,
   hasEvent,
   NORMAL,
-  pickedNote,
   sameEvent,
   type EditingMode,
   type Editor,
@@ -145,28 +143,7 @@ function withoutFinger(editor: Editor): Editor {
   const head = editor.selection?.head
   if (!head) return editor
   const isGuitar = partAt(editor.score, head.part).instrument === 'guitar'
-  if (!isGuitar) return finger(editor, '')
-  const picked = pickedNote(editor)
-  const notes = picked ? [picked.note] : eventAt(editor.score, head).notes
-  return finger(editor, notes.map((note) => note.finger ?? '-').join(' '))
-}
-
-// Gives a finger to the note that is held, and to a chord held whole its
-// lowest note that has none, so that one after another goes up the chord. On a
-// guitar the fretting finger and the plucking one are kept beside each other.
-function withFinger(editor: Editor, one: string): Editor {
-  const head = editor.selection?.head
-  if (!head) return editor
-  const { notes } = eventAt(editor.score, head)
-  const isPluck = PLUCKING_FINGERS.some((pluck) => pluck === one)
-  const free = notes.findIndex((note) =>
-    isPluck ? note.pluck === undefined : note.finger === undefined,
-  )
-  const place = pickedNote(editor)?.place ?? Math.max(0, free)
-  const { finger: number = '', pluck = '' } = notes[place] ?? {}
-  const typed = isPluck ? `${number}${one}` : `${one}${pluck}`
-  const fingered = finger(pick(editor, head, place), typed)
-  return { ...fingered, selection: editor.selection }
+  return isGuitar ? removePlucks(editor) : finger(editor, '')
 }
 
 // Clockwise from the top, with the way back from Finger last, which only a guitar
@@ -190,7 +167,7 @@ function fingerOf(editor: Editor): Choice | undefined {
       const command: Command = {
         kind: 'fingers',
         title: `Finger ${one}`,
-        edit: (current) => withFinger(current, one),
+        edit: (current) => finger(current, one),
       }
       return way ? [{ way, word: '', sign: { symbol: one }, command }] : []
     }),

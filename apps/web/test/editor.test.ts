@@ -3109,13 +3109,33 @@ test('a chord takes a finger for each note from the lowest, and a dash leaves on
   ])
 })
 
-test('a guitar note takes a fretting finger from 0 to 4, a plucking finger, or both', () => {
+test('one finger given to a chord goes on its lowest note that has none, or on the one that is picked, and takes none away', () => {
+  const chord = select(editingOde(), LEFT_HAND)
+  const once = finger(chord, '5')
+  assert.deepEqual(fingersAt(once, LEFT_HAND), ['5', '-', '-'])
+  assert.deepEqual(fingersAt(finger(once, '3'), LEFT_HAND), ['5', '3', '-'])
+  const gap = finger(chord, '5 - 1')
+  assert.deepEqual(fingersAt(finger(gap, '3'), LEFT_HAND), ['5', '3', '1'])
+  const all = finger(chord, '5 3 1')
+  const refused = finger(all, '4')
+  assert.equal(refused.score, all.score)
+  assert.equal(
+    refused.notice,
+    'Each note has a finger. ; picks the one to change.',
+  )
+  const picked = finger(pick(all, LEFT_HAND, 1), '4')
+  assert.deepEqual(fingersAt(picked, LEFT_HAND), ['5', '4', '1'])
+})
+
+test('a guitar note takes a fretting finger from 0 to 4, a plucking finger, or both, one beside the other', () => {
   let editor = pickOnNeck(toggleNotes(guitar()), A3_ON_THIRD, () => false)
   editor = select(toggleNotes(editor), eventOf(0, 0))
   assert.deepEqual(fingersAt(finger(editor, '0'), eventOf(0, 0)), ['0'])
   assert.deepEqual(fingersAt(finger(editor, 'm'), eventOf(0, 0)), ['m'])
   assert.deepEqual(fingersAt(finger(editor, '2i'), eventOf(0, 0)), ['2i'])
   assert.deepEqual(fingersAt(finger(editor, 'P'), eventOf(0, 0)), ['p'])
+  const fretted = finger(editor, '2')
+  assert.deepEqual(fingersAt(finger(fretted, 'i'), eventOf(0, 0)), ['2i'])
   const { string, fret } =
     eventAt(finger(editor, '2i').score, eventOf(0, 0)).notes[0] ?? {}
   assert.deepEqual([string, fret], [3, 2])
