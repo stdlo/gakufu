@@ -35,6 +35,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- The inversions that Fingering offers for a chord that is written are its own notes, turned, and a wider voicing has none that isn’t in it: C, E, and A♯ no longer gain a G or become B♭. One that lies wide has “Close together”.
 - In musical typing the two keys under the piano’s go an octave by their place, on a German and a French keyboard too.
 - “Left” and “Right” on the piano take each hand back to where it left off, so that a change of hands no longer writes over a note.
 - Piano keys held together while stacking go into the chord as one step for Undo, and those an instrument can’t play together, as on a recorder, are refused.

@@ -3,12 +3,14 @@ import { test } from 'node:test'
 import { parsePitchClass, type Pitch } from '@gakufu/core'
 import {
   closePosition,
+  inversionsOf,
   keyboardStart,
   parseChord,
   movedNear,
   pianoShapes,
   pianoVoicings,
   pitchClassName,
+  tonesIn,
   turnChord,
   type PianoShape,
 } from '../src/index.ts'
@@ -174,6 +176,19 @@ test('a wider voicing is shared so that each hand has a finger for each of its n
   assert.equal(fingers(spread.right), '1 2 5')
 })
 
+test('a chord written without its fifth has no voicing with one, and keeps its spelling', () => {
+  const chord = parseChord('C7')
+  assert.ok(chord)
+  const tones = tonesIn(chord, read('C4 E4 A#4'))
+  assert.deepEqual(
+    pianoVoicings(chord, tones).map(({ name, pitches }) => [
+      name,
+      written(pitches),
+    ]),
+    [['With the octave', 'C4 E4 A#4 C5']],
+  )
+})
+
 test('a chord over another bass has no wider voicing of its own', () => {
   assert.deepEqual(voicings('C/D'), [])
 })
@@ -187,6 +202,34 @@ test('a chord turned goes through its inversions up or down the keys', () => {
   assert.equal(down('G4 A4 C5 E5'), 'E4 G4 A4 C5')
   // Spread over more than an octave, it stays spread.
   assert.equal(up('C3 G3 E4'), 'G3 E4 C5')
+})
+
+test('the inversions of a written chord are its own notes turned, from the root up wherever it starts', () => {
+  const inversions = (symbol: string, notes: string) => {
+    const chord = parseChord(symbol)
+    assert.ok(chord)
+    return inversionsOf(chord, read(notes)).map(({ inversion, pitches }) => [
+      inversion,
+      written(pitches),
+    ])
+  }
+  assert.deepEqual(inversions('C', 'E4 G4 C5'), [
+    [0, 'C5 E5 G5'],
+    [1, 'E4 G4 C5'],
+    [2, 'G4 C5 E5'],
+  ])
+  // It has no fifth, and the seventh is spelled as it is written.
+  assert.deepEqual(inversions('C7', 'C4 E4 A#4'), [
+    [0, 'C4 E4 A#4'],
+    [1, 'E4 A#4 C5'],
+    [3, 'A#4 C5 E5'],
+  ])
+  assert.deepEqual(inversions('C', 'C4 E4 G4 C5'), [
+    [0, 'C4 E4 G4 C5'],
+    [1, 'E4 G4 C5 E5'],
+    [2, 'G4 C5 E5 G5'],
+  ])
+  assert.deepEqual(inversions('C/D', 'D4 C5 E5 G5').at(-1), [-1, 'D4 C5 E5 G5'])
 })
 
 test('a chord with its lowest note again on top has the next one there when it is turned', () => {

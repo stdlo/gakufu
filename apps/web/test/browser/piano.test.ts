@@ -3,9 +3,11 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { newScore, scoreToFile, writeEvents } from '@gakufu/core'
 import type { Page } from 'playwright'
 import { savedScore } from './savedScore.ts'
 import {
+  firstVoice,
   newPianoScore,
   newRecorderScore,
   openApp,
@@ -340,5 +342,50 @@ test('a chord’s inversions and voicings are heard as they are pointed at, one 
   await page.keyboard.press('Shift+Q')
   await page.keyboard.press('Shift+Q')
   assert.equal(await leftHand(), 'G2+C3+E3 whole')
+  assert.deepEqual(errors, [])
+})
+
+test('the inversions of a written chord are its own notes as they are spelled, and one that was spread is brought together again', async () => {
+  const { page, errors } = await openApp()
+  const { score } = writeEvents(
+    newScore({
+      id: 'sharp',
+      title: 'Sharp',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    }),
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [
+      {
+        duration: { base: 'whole', dots: 0 },
+        notes: [
+          { step: 'C', alter: 0, octave: 4 },
+          { step: 'E', alter: 0, octave: 4 },
+          { step: 'A', alter: 1, octave: 4 },
+        ],
+      },
+    ],
+  )
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'sharp.gakufu',
+    mimeType: 'application/json',
+    buffer: Buffer.from(scoreToFile(score)),
+  })
+  await page.locator('.systems svg').first().waitFor()
+  for (const key of ['e', 'p']) await page.keyboard.press(key)
+  const hand = page.getByRole('region', { name: 'Right hand' })
+  await hand.getByRole('button', { name: 'Inversions' }).click()
+  const chord = async () =>
+    firstVoice(await savedScore(page, 'Sharp'), 0)?.[0]
+      ?.notes.map(({ step, alter, octave }) => `${step}${alter}${octave}`)
+      .join(' ')
+  await hand.getByRole('button', { name: /^Write C7, 1st inversion/ }).click()
+  assert.equal(await chord(), 'E04 A14 C05')
+  await hand.getByRole('button', { name: /With the octave/ }).click()
+  assert.equal(await chord(), 'C04 E04 A14 C05')
+  await hand.getByRole('button', { name: /Close together/ }).click()
+  assert.equal(await chord(), 'C04 E04 A14')
   assert.deepEqual(errors, [])
 })

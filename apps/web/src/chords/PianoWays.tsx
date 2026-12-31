@@ -2,10 +2,13 @@ import { midiNumber, type Instrument, type Pitch } from '@gakufu/core'
 import {
   closePosition,
   fromRoot,
+  inversionsOf,
   movedNear,
+  nameChords,
   pianoShapes,
   pianoVoicings,
   pitchClassName,
+  tonesIn,
   type Chord,
   type HandKey,
   type PianoShape,
@@ -29,6 +32,8 @@ type Props = {
   // The notes that the keys over these show already, near which the others are
   // put.
   onKeys?: Pitch[]
+  // The notes of the chord where they are written, which its inversions keep.
+  written?: Pitch[] | undefined
   onPlay: (pitches: Pitch[], instrument: Instrument) => void
   onInsert?: ((pitches: Pitch[], instrument: Instrument) => void) | undefined
   isInPlace?: boolean
@@ -55,14 +60,45 @@ function shapeOf(pitches: Pitch[]): string {
   return [lowest % 12, ...midis.map((midi) => midi - lowest)].join(' ')
 }
 
+function nameOf({ inversion, pitches: [lowest] }: PianoShape): string {
+  return inversion === -1 && lowest
+    ? `Over ${pitchClassName(lowest)}`
+    : (INVERSIONS[inversion] ?? `${inversion}th inversion`)
+}
+
+function named({ inversion, ...shape }: PianoShape): Way {
+  return { ...shape, name: nameOf({ inversion, ...shape }) }
+}
+
+// The name that written notes have for the root and the kind of a chord, or else
+// the first they have. A chord symbol over them may name another chord.
+function nameIn(written: Pitch[], chord: Chord): Chord {
+  const names = nameChords(written).map(fromRoot)
+  const { name } = fromRoot(chord)
+  return names.find((one) => one.name === name) ?? names[0] ?? chord
+}
+
 // The inversions of a chord and then its wider voicings.
 function waysOf(chord: Chord): Way[] {
+  return [...pianoShapes(chord).map(named), ...pianoVoicings(chord)]
+}
+
+// The same of a chord that is written: its notes, turned, and then its wider
+// voicings, which have no note that is not in it. One that lies wide itself, or
+// has a note twice, can be brought together again.
+function waysOfWritten(chord: Chord, written: Pitch[]): Way[] {
+  const inversions = inversionsOf(chord, written)
+  const tones = tonesIn(chord, written)
+  const [together] = pianoShapes({ ...chord, tones })
+  const isTogether =
+    !together ||
+    inversions.some(
+      ({ pitches }) => shapeOf(pitches) === shapeOf(together.pitches),
+    )
   return [
-    ...pianoShapes(chord).map(({ inversion, ...shape }) => ({
-      ...shape,
-      name: INVERSIONS[inversion] ?? `${inversion}th inversion`,
-    })),
-    ...pianoVoicings(chord),
+    ...inversions.map(named),
+    ...pianoVoicings(chord, tones),
+    ...(isTogether ? [] : [{ ...together, name: 'Close together' }]),
   ]
 }
 
@@ -88,15 +124,21 @@ function useWrittenInSight(written: string | undefined) {
 // one way, all are in the order they have from the root, so that they stay where
 // they are as one takes the place of another.
 export function PianoWays(props: Props) {
-  const { reading, onKeys, onPlay, onInsert, isInPlace = false } = props
+  const { reading, onKeys, written, onPlay, onInsert } = props
+  const { isInPlace = false } = props
   const { chord, pitches, isPassage } = reading
   const list = useWrittenInSight(onKeys && shapeOf(onKeys))
   const loose = closePosition(pitches)
   if (chord) {
-    const played = onKeys ? fromRoot(chord) : chord
+    const played = written
+      ? nameIn(written, chord)
+      : onKeys
+        ? fromRoot(chord)
+        : chord
+    const ways = written ? waysOfWritten(played, written) : waysOf(played)
     return (
       <ul className="ways keyboards" ref={list}>
-        {waysOf(played).map((way) => {
+        {ways.map((way) => {
           const [left, right] = handLines(way)
           const keys = movedNear(way.pitches, onKeys ?? [])
           const isWritten = onKeys && shapeOf(keys) === shapeOf(onKeys)

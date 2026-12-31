@@ -14,8 +14,8 @@ import {
 } from './pitchClass.ts'
 
 export type PianoShape = {
-  // How many of the lowest tones have moved up an octave: 0 is root
-  // position.
+  // Which of the chord's tones is the lowest: 0 is root position, and -1 is over
+  // a bass that is none of them.
   inversion: number
   pitches: Pitch[]
   // Each hand's share of it: the notes it takes, lowest first, with their
