@@ -334,6 +334,13 @@ export async function coverEdges(
 ): Promise<void> {
   const session = await page.context().newCDPSession(page)
   await session.send('Emulation.setSafeAreaInsetsOverride', { insets })
+  // The bars fit themselves to the room that is left in the next frame.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
 }
 
 // Has a keyboard on the screen, which leaves the page its height and makes less
