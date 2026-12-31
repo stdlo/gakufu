@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- More of the notes in strummed guitar chords are heard.
 - “Tools”, on the library's top line and at the foot of a score's, a song's, or a book's Options, opens a tuner, a metronome, and Record over what is open. In the library on a phone, Help is now at the foot of Options.
 - A metronome: its tempo is typed, slid, or tapped, with one to twelve beats in a measure, eighths, triplets, or sixteenths between them, and a light that moves with the beat.
 - Record: a tune whistled, sung, played, or from a sound file becomes notes over its wave, to put right by hand, give a beat, and make a score or a MIDI file of.

@@ -472,6 +472,40 @@ describe('what a transcriber heard is made into the notes of a take', () => {
   })
 })
 
+describe('the notes of a guitar chord that is strummed', () => {
+  // Two strings heard well, and a third as weakly as is said.
+  const strum = (at: number, weak: { confidence: number; attack: number }) => [
+    heard(43, at, at + 1),
+    heard(50, at + 0.02, at + 1),
+    { ...heard(59, at + 0.04, at + 1), ...weak },
+  ]
+  const weak = { confidence: 0.4, attack: 0.5 }
+  const midis = (notes: TranscribedNote[], instrument: Instrument) =>
+    playedNotes(notes, partOf(instrument)).map(({ midi }) => midi)
+
+  test('one heard weakly with two others is kept, and marked unsure', () => {
+    const [, , third] = playedNotes(strum(0, weak), partOf('guitar'))
+    assert.deepEqual(third, { midi: 59, start: 0.04, end: 1, isUnsure: true })
+  })
+
+  test('one heard more weakly still, or with no start of its own, is left out', () => {
+    const faint = strum(0, { ...weak, confidence: 0.39 })
+    assert.deepEqual(midis(faint, 'guitar'), [43, 50])
+    const ringing = strum(0, { ...weak, attack: 0.49 })
+    assert.deepEqual(midis(ringing, 'guitar'), [43, 50])
+  })
+
+  test('one heard weakly beside a single other, or on a piano, is left out', () => {
+    assert.deepEqual(midis(strum(0, weak).slice(1), 'guitar'), [50])
+    assert.deepEqual(midis(strum(0, weak), 'piano'), [43, 50])
+  })
+
+  test('the same chord strummed again as it ends is heard twice', () => {
+    const again = [...strum(0, weak), ...strum(1, weak)]
+    assert.deepEqual(midis(again, 'guitar'), [43, 50, 59, 43, 50, 59])
+  })
+})
+
 describe('a take marks the measures it was unsure of', () => {
   // Two measures at a click of 120: a sure C, and in the second measure
   // a D the transcriber was not sure of.

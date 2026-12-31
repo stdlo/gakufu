@@ -31,12 +31,36 @@ const SURE_CONFIDENCE = 0.5
 // most of those heard twice did.
 const AGAIN_SECONDS = 0.03
 const CLEAR_ATTACK = 0.7
+// The strings of a guitar that are struck together hide one another, and each
+// is heard with less confidence than it would be alone. So a note that starts
+// within this many seconds of at least this many others heard well is taken for
+// part of their chord with less of both. In guitar chords, recorded and made,
+// four in five of those heard between the two confidences were played, and
+// under this one more were not than were.
+const STRUM_SECONDS = 0.06
+const STRUM_OTHERS = 2
+const STRUM_CONFIDENCE = 0.4
+const STRUM_ATTACK = 0.5
 // Notes that sound together for no longer than this follow each other.
 const OVERLAP_SECONDS = 0.05
 
+type Heard = TranscribedNote & { isStrummed: boolean }
+
+// Whether a note was struck with others of a guitar's chord.
+function isStrummed(note: TranscribedNote, heard: TranscribedNote[]): boolean {
+  if (note.attack < STRUM_ATTACK) return false
+  const others = heard.filter(
+    ({ midi, start, confidence }) =>
+      midi !== note.midi &&
+      Math.abs(start - note.start) <= STRUM_SECONDS &&
+      confidence >= LEAST_CONFIDENCE,
+  )
+  return others.length >= STRUM_OTHERS
+}
+
 // A note heard twice in a row, as one, which is as sure as the surer.
-function heldNotes(notes: TranscribedNote[]): TranscribedNote[] {
-  const last = new Map<number, TranscribedNote>()
+function heldNotes(notes: Heard[]): Heard[] {
+  const last = new Map<number, Heard>()
   return notes
     .toSorted((a, b) => a.start - b.start)
     .flatMap((note) => {
@@ -44,7 +68,8 @@ function heldNotes(notes: TranscribedNote[]): TranscribedNote[] {
       const isHeldOn =
         before !== undefined &&
         note.start - before.end <= AGAIN_SECONDS &&
-        note.attack < CLEAR_ATTACK
+        note.attack < CLEAR_ATTACK &&
+        !note.isStrummed
       if (isHeldOn) {
         before.end = Math.max(before.end, note.end)
         before.confidence = Math.max(before.confidence, note.confidence)
@@ -105,8 +130,15 @@ export function playedNotes(
 ): PlayedNote[] {
   const { lowest, highest } = instrumentRange(part)
   const inRange = heard.filter(({ midi }) => midi >= lowest && midi <= highest)
-  const clear = heldNotes(inRange).filter(
-    ({ confidence }) => confidence >= LEAST_CONFIDENCE,
+  const hasStrums = part.instrument === 'guitar'
+  const struck = inRange.map((note) => ({
+    ...note,
+    isStrummed: hasStrums && isStrummed(note, inRange),
+  }))
+  const clear = heldNotes(struck).filter(
+    (note) =>
+      note.confidence >=
+      (note.isStrummed ? STRUM_CONFIDENCE : LEAST_CONFIDENCE),
   )
   return playable(clear, mostAtOnce(part)).map(
     ({ midi, start, end, confidence }) => ({
