@@ -31,6 +31,7 @@ import {
   type Event,
   type EventRef,
   type Instrument,
+  type Part,
   type Score,
   type Step,
 } from '@gakufu/core'
@@ -139,6 +140,7 @@ import {
   type KeyPress,
   type Where,
 } from '../src/lookup.ts'
+import { partInWords } from '../src/instrument.ts'
 import { fingersDetail } from '../src/fingers.ts'
 import { keyName } from '../src/keyNames.ts'
 import {
@@ -6761,4 +6763,15 @@ test('a slash is counted as one, is no note to move or to finger, and is taken b
     'E quarter',
     'F quarter',
   ])
+})
+
+test('a part is called by its instrument, and by its number too where another has the same', () => {
+  const score = odeToJoy()
+  const [piano] = score.parts
+  assert.ok(piano)
+  const recorder: Part = { ...piano, instrument: 'recorder' }
+  const parts = [piano, recorder, piano]
+  assert.equal(partInWords(parts, 0), 'piano 1')
+  assert.equal(partInWords(parts, 1), 'recorder')
+  assert.equal(partInWords(parts, 2), 'piano 2')
 })

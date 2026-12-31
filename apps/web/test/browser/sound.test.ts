@@ -849,6 +849,19 @@ test('the sound of a score that was closed is there for the next one that has it
   assert.deepEqual(errors, [])
 })
 
+test('“Sound” says which instrument it is chosen for, and that it holds for the whole score', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await openSounds(page)
+  const panel = page.locator('.sounds')
+  assert.match(
+    (await panel.locator('summary').textContent()) ?? '',
+    /^Sound of the piano/,
+  )
+  await panel.getByText('For the whole score').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('an imported sound plays on through another output when the first is dead, and is let go of once no part has it', async () => {
   const { page, errors } = await openApp(breakableSound)
   await page.evaluate(notesCounted)

@@ -168,6 +168,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - A score or a song is heard in one sound from its first note to its last. The sound is made ready as the score is opened, and Play waits a few seconds for one that is not, with an hourglass and how much of it has come. If it takes longer, the app's own sound plays to the end.
 - A note you press or move, and a chord of a song, is heard in the sound that is chosen, fetched if it has to be, where the app's own stood in until something else had fetched it.
+- “Sound” in “This score” names the instrument it is chosen for, and says that it holds for the whole score.
 - The line that moves with the sound reaches across every staff and a guitar's tablature, where it had crossed only the first.
 - While a score plays the page keeps still and turns once a screenful, with every staff of the line that sounds in sight, where it shook sideways at the end of each line and showed only the top staff at the foot of the screen; and it leaves the page alone when you scroll away, until what sounds is on the screen again.
 - How fast a score is played is set in “This score”, beside a field for the tempo it opens at, and no longer on the top bar.
