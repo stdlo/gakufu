@@ -3153,7 +3153,7 @@ test('a code is good for nothing once it is no longer shown, and says which serv
     await typeCode(other, letters)
     await other
       .getByRole('alert')
-      .getByText('That code is wrong, used, or too old.')
+      .getByText('That code is no good now.')
       .waitFor()
   }
 })
