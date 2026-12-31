@@ -2,7 +2,6 @@ import { handOf, midiNumber, partAt, type Note, type Score } from '@gakufu/core'
 import {
   lowToHigh,
   pianoHands,
-  staffMoments,
   type HandKey,
   type PianoShape,
 } from '@gakufu/theory'
@@ -45,8 +44,8 @@ export function HandOnKeys(props: {
   const side = handOf(partAt(looking.score, part), staff)
   const shapesIn = useCallback(
     (score: Score, first: number, end: number) =>
-      pianoHands(staffMoments(score, { part, staff }, first, end), side),
-    [part, staff, side],
+      pianoHands(score, { part, staff }, first, end),
+    [part, staff],
   )
   const { hands, present, next } = useHands(looking, shapesIn)
   const hand =
