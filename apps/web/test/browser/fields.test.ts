@@ -66,7 +66,8 @@ const FIELDS: Record<string, string> = {
   'song/ThisSong.tsx': '[data-help=song] #options',
   'tools/Metronome.tsx': '.tempo',
   'tools/NumberField.tsx': '.tempo > .field',
-  'tools/record/ScoreStep.tsx': '.take-written',
+  'tools/record/ScoreStep.tsx': '.take-title',
+  'tools/record/ShortestNote.tsx': '.take-written',
   'tools/record/TakeStep.tsx': '.take-pace',
   'tools/Tuner.tsx': '.tools-over #options .part:not([data-off])',
 }

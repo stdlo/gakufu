@@ -1,4 +1,3 @@
-import { TAKE_GRIDS, type TakeGrid } from '@gakufu/core'
 import { useDeferredValue, useId, useMemo, useState } from 'react'
 import { newId, saveScore } from '../../db.ts'
 import { download, fileName } from '../../download.ts'
@@ -7,7 +6,10 @@ import { MAJOR_KEYS } from '../../musicKeys.ts'
 import { tooLongFor } from '../../names.ts'
 import { useToolKeys } from '../useToolKeys.ts'
 import { MusicPreview } from './MusicPreview.tsx'
+import { Problem } from './Problem.tsx'
+import { ShortestNote } from './ShortestNote.tsx'
 import type { StepProps } from './steps.ts'
+import { fitted, WhatChanged } from './WhatChanged.tsx'
 import {
   keyOf,
   midiOf,
@@ -21,22 +23,13 @@ const NOT_STORED = 'Not saved: '
 // A move shorter than this is not heard.
 const HEARD_SECONDS = 0.03
 
-const SHORTEST: Record<TakeGrid, string> = {
-  eighth: 'Eighths',
-  sixteenth: 'Sixteenths',
-  triplet: 'Triplets',
-}
-
 // What the written music says otherwise than it was played, in words.
 function rounded(music: WrittenMusic): string[] {
   const { moved, missing, octaves, isUneven, tempo } = music
-  const many = Math.abs(octaves)
   return [
     moved >= HEARD_SECONDS &&
       `Notes moved to the beat by up to ${moved.toFixed(2)} s.`,
-    missing > 0 && `${missing} ${missing === 1 ? 'note' : 'notes'} left out.`,
-    octaves !== 0 &&
-      `Moved ${octaves > 0 ? 'up' : 'down'} ${many} ${many === 1 ? 'octave' : 'octaves'}.`,
+    ...fitted({ missing, octaves }),
     isUneven && `Written at one speed: ${tempo} beats a minute.`,
   ].filter((line) => line !== false)
 }
@@ -47,7 +40,7 @@ export function ScoreStep({
   player,
 }: Omit<StepProps, 'view' | 'opened'>) {
   const { worked, change } = work
-  const { title, time, grid, instrument } = worked
+  const { title, time, instrument } = worked
   const [problem, setProblem] = useState<string>()
   const id = useId()
   // The fields answer at once, and the music follows.
@@ -121,22 +114,7 @@ export function ScoreStep({
             ))}
           </select>
         </label>
-        <label className="field">
-          <span>Shortest note</span>
-          <select
-            value={grid}
-            onChange={({ target }) => {
-              const chosen = TAKE_GRIDS[target.selectedIndex]
-              if (chosen) change({ grid: chosen })
-            }}
-          >
-            {TAKE_GRIDS.map((choice) => (
-              <option key={choice} value={choice}>
-                {SHORTEST[choice]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ShortestNote work={work} />
         <div className="field">
           <span id={id}>Instrument</span>
           <div className="segmented" role="group" aria-labelledby={id}>
@@ -153,16 +131,8 @@ export function ScoreStep({
         </div>
       </div>
       <MusicPreview score={music.score} />
-      <ul className="take-rounded" aria-label="What was changed">
-        {rounded(music).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
+      <WhatChanged lines={rounded(music)} />
+      <Problem>{problem}</Problem>
       <div className="take-go">
         <button
           onClick={() =>

@@ -121,10 +121,8 @@ for (const [width, height] of UPRIGHT) {
     assert.equal((await stored(page, 'Ode to Joy'))[0], 'F4 quarter')
     await press(page, 'Close')
     await change(page, 'Play in')
-    const click = page.getByRole('checkbox', { name: /Click after/ })
-    const before = await click.isChecked()
-    await click.tap()
-    assert.equal(await click.isChecked(), !before)
+    await page.getByText('Only to count in').tap()
+    assert.equal(await page.getByLabel('Only to count in').isChecked(), true)
     assert.deepEqual(errors, [])
   })
 }

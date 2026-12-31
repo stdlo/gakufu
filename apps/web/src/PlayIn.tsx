@@ -2,49 +2,38 @@ import {
   measureMetaAt,
   partAt,
   quartersIn,
-  TAKE_GRIDS,
   tempoAt,
   tempoBeatOf,
   type Score,
-  type TakeGrid,
 } from '@gakufu/core'
 import { useState } from 'react'
+import { Fold } from './Fold.tsx'
 import { hasMidi } from './midiInput.ts'
 import {
-  cancelPlayIn,
   findInstruments,
   forgetDelay,
   MICROPHONE,
-  RECORDING,
+  recordingNow,
   startPlayIn,
   stopPlayIn,
+  VOICE,
   type PlayInChoices,
 } from './playIn.ts'
 import { TAKING } from './playInRefusal.ts'
 import { usePlayIn } from './playInState.ts'
 import { Popover } from './Popover.tsx'
-import { chooseSetting, useSettings } from './settings.ts'
+import { useSettings } from './settings.ts'
 import { useEditor } from './store.ts'
 import { takeStart } from './take.ts'
 import { inWords, usePointer, type Told } from './pointer.ts'
-
-const GRID_NAMES: Record<TakeGrid, string> = {
-  eighth: 'Eighths',
-  sixteenth: 'Sixteenths',
-  triplet: 'Triplets',
-}
+import { PEAKS_SHOWN, useLiveWave } from './tools/record/useLiveWave.ts'
+import { PLAYED } from './tools/toolSettings.ts'
 
 const STATUS: Record<string, Told | string> = {
   starting: 'Starting…',
-  fetching: 'Getting ready to hear chords…',
   measuring: 'Measuring the microphone’s delay: four clicks.',
   counting: 'Counting in…',
   playing: TAKING,
-  recording: {
-    keys: 'Recording. Stop or Esc writes it down. Cancel drops it.',
-    touch: 'Recording. “Stop” writes it down. “Cancel” drops it.',
-  },
-  transcribing: 'Writing it down. Cancel drops it.',
   steps: {
     keys: 'Each key writes a note. Stop or Esc ends.',
     touch: 'Each key writes a note. “Stop” ends.',
@@ -101,65 +90,70 @@ function scoreTempoAt(score: Score, measure: number): number {
   return lastTempo.tempo
 }
 
+const BEATS: Record<PlayInChoices['beat'], string> = {
+  click: 'Click',
+  count: 'Only to count in',
+  none: 'None',
+}
+
 // Playing music in, from a MIDI instrument or a microphone. It opens
 // from the editing bar as a popover that stays while a take is played,
-// showing only its Stop then, and for a recorded take its Cancel and how
-// far the writing down is. The browser is asked for the instrument or
+// showing only its Stop then. The browser is asked for the instrument or
 // the microphone when Start is pressed, never before.
 export function PlayIn() {
-  const { phase, progress, message, instruments, delayMeasured } = usePlayIn()
+  const { phase, message, instruments, delayMeasured } = usePlayIn()
   const scoreTempo = useEditor((editor) =>
     scoreTempoAt(editor.score, takeStart(editor).measure),
   )
   // A tempo is shown and typed in the beat of the measure.
-  const beat = useEditor((editor) =>
+  const quarters = useEditor((editor) =>
     quartersIn(
       tempoBeatOf(measureMetaAt(editor.score, takeStart(editor).measure)),
     ),
+  )
+  const instrument = useEditor(
+    (editor) => partAt(editor.score, takeStart(editor).part).instrument,
   )
   const hasTwoStaves = useEditor(
     (editor) => partAt(editor.score, takeStart(editor).part).staves.length > 1,
   )
   const [chosenSource, setSource] = useState('')
   const [way, setWay] = useState<PlayInChoices['way']>('time')
+  const [beat, setBeat] = useState<PlayInChoices['beat']>('click')
   // The tempo as it is typed, and none while it is the score's.
   const [tempo, setTempo] = useState<string>()
-  const [grid, setGrid] = useState<TakeGrid>('eighth')
   const [countIn, setCountIn] = useState(1)
-  const [clickThrough, setClickThrough] = useState(true)
   // A take goes where the last one was told to, but with measures selected on
-  // both staves it goes to both until it is told otherwise here.
+  // both staves it goes to both until it is told otherwise.
   const { hands: lastHands } = useSettings()
-  const [chosenHands, setHands] = useState<PlayInChoices['hands']>()
   const onBothStaves = useEditor(
     ({ mode }) => mode.name === 'measures' && mode.staves === 'part',
   )
-  const hands = chosenHands ?? (onBothStaves ? 'hands' : lastHands)
   const isIdle = phase === 'idle'
   // An instrument that is no longer connected can't be chosen.
   const isThere =
     chosenSource === MICROPHONE ||
-    chosenSource === RECORDING ||
+    chosenSource === VOICE ||
     instruments.some(({ id }) => id === chosenSource)
   // A finger is not offered what its browser can't hear, as on an iPad.
   const isByTouch = usePointer() === 'touch'
   const offersMidi = hasMidi() || !isByTouch
   const source = isThere ? chosenSource : offersMidi ? '' : MICROPHONE
-  const isRecorded = source === RECORDING
-  // Both hear through the microphone; only one line is written as played.
-  const isLine = source === MICROPHONE
-  const isMicrophone = isLine || isRecorded
+  const isMicrophone = source === MICROPHONE || source === VOICE
   const inTime = isMicrophone || way === 'time'
+  const hasBeat = inTime && beat !== 'none'
+  const isHeard = isMicrophone && (phase === 'counting' || phase === 'playing')
+  const wave = useLiveWave(recordingNow, isHeard)
 
   function start() {
-    const chosen = Number(tempo) * beat || scoreTempo
+    const chosen = (hasBeat && Number(tempo) * quarters) || scoreTempo
+    const hands = onBothStaves ? 'hands' : lastHands
     void startPlayIn({
       source,
       way,
+      beat,
       tempo: Math.min(FASTEST, Math.max(SLOWEST, chosen)),
-      grid,
       countIn,
-      clickThrough,
       hands: hasTwoStaves ? hands : 'staff',
     })
   }
@@ -168,7 +162,6 @@ export function PlayIn() {
     <Popover
       id="play-in"
       title="Play in"
-      isWide={isRecorded && isIdle}
       staysOpen
       isHeld={!isIdle}
       standsUnder="menu-more"
@@ -189,92 +182,77 @@ export function PlayIn() {
                 {name}
               </option>
             ))}
-            <option value={MICROPHONE}>Microphone, one line</option>
-            <option value={RECORDING}>Microphone, chords (slower)</option>
+            <option value={MICROPHONE}>Microphone: {PLAYED[instrument]}</option>
+            <option value={VOICE}>Microphone: {PLAYED.voice}</option>
           </select>
         </label>
-        {isMicrophone ? (
-          <>
-            {isLine ? (
-              <p>One note at a time, in the instrument’s range.</p>
-            ) : (
-              <RecordedTakeWords />
-            )}
-            <p>
-              {delayMeasured
-                ? `Delay measured ${MEASURED_AT.format(delayMeasured)}.`
-                : 'The first take measures the delay.'}
-            </p>
-            <button className="aside" onClick={forgetDelay}>
-              Measure again next time
-            </button>
-          </>
-        ) : (
+        {!isMicrophone && (
           <Segments
             legend="Notes are written"
             name="play-in-way"
             choices={['time', 'steps']}
-            names={['In time, to a click', 'In steps, one by one']}
+            names={['As you play', 'In steps, one by one']}
             chosen={way}
             choose={setWay}
           />
         )}
-        <div className="form" hidden={!inTime}>
-          <label className="field">
-            <span>Tempo, in beats a minute</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={Math.ceil(SLOWEST / beat)}
-              max={Math.floor(FASTEST / beat)}
-              value={tempo ?? Math.round((scoreTempo / beat) * 100) / 100}
-              onChange={(event) => setTempo(event.target.value)}
-              // Left empty, it is the score's again.
-              onBlur={() => setTempo(tempo || undefined)}
-            />
-          </label>
+        {inTime ? (
           <Segments
-            legend="Shortest note"
-            name="play-in-grid"
-            choices={TAKE_GRIDS}
-            names={TAKE_GRIDS.map((choice) => GRID_NAMES[choice])}
-            chosen={grid}
-            choose={setGrid}
+            legend="Beat"
+            name="play-in-beat"
+            choices={['click', 'count', 'none']}
+            names={[BEATS.click, BEATS.count, BEATS.none]}
+            chosen={beat}
+            choose={setBeat}
           />
-          <Segments
-            legend="Measures counted in"
-            name="play-in-count"
-            choices={[1, 2]}
-            names={['One', 'Two']}
-            chosen={countIn}
-            choose={setCountIn}
-          />
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={clickThrough}
-              onChange={(event) => setClickThrough(event.target.checked)}
-            />
-            <span>Click after the count</span>
-          </label>
-          {hasTwoStaves && !isLine && (
-            <Segments
-              legend="Notes go to"
-              name="play-in-hands"
-              choices={['staff', 'hands']}
-              names={['This staff only', 'Both, split at middle C']}
-              chosen={hands}
-              choose={(choice) => {
-                setHands(choice)
-                chooseSetting('hands', choice)
-              }}
-            />
-          )}
-          <p>A measure you play in is replaced whole.</p>
-        </div>
-        {!inTime && (
+        ) : (
           <p>Each note goes in at the cursor, with the editing bar’s length.</p>
         )}
+        {hasBeat && (
+          <>
+            <label className="field">
+              <span>Tempo, in beats a minute</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={Math.ceil(SLOWEST / quarters)}
+                max={Math.floor(FASTEST / quarters)}
+                value={tempo ?? Math.round((scoreTempo / quarters) * 100) / 100}
+                onChange={(event) => setTempo(event.target.value)}
+                // Left empty, it is the score's again.
+                onBlur={() => setTempo(tempo || undefined)}
+              />
+            </label>
+            {isMicrophone && beat === 'click' && (
+              <p>Wear headphones, so the click isn’t recorded.</p>
+            )}
+            <Fold name={isMicrophone ? 'Count-in and delay' : 'Count-in'}>
+              <div className="form">
+                <Segments
+                  legend="Measures counted in"
+                  name="play-in-count"
+                  choices={[1, 2]}
+                  names={['One', 'Two']}
+                  chosen={countIn}
+                  choose={setCountIn}
+                />
+                {isMicrophone && (
+                  <>
+                    <p>
+                      {delayMeasured
+                        ? `Delay measured ${MEASURED_AT.format(delayMeasured)}.`
+                        : 'The first take measures the delay.'}
+                    </p>
+                    <button className="aside" onClick={forgetDelay}>
+                      Measure again next time
+                    </button>
+                  </>
+                )}
+              </div>
+            </Fold>
+          </>
+        )}
+        {inTime && <p>Takes stay on this device, in “Record”.</p>}
       </div>
       {message && (
         <p className="problem" role="alert">
@@ -282,25 +260,18 @@ export function PlayIn() {
         </p>
       )}
       <p role="status">{inWords(STATUS[phase] ?? '')}</p>
-      {phase === 'transcribing' && (
-        <progress aria-label="How much is written down" value={progress} />
+      {isHeard && (
+        <canvas
+          className="live-wave"
+          ref={wave}
+          width={PEAKS_SHOWN}
+          height={96}
+          aria-hidden="true"
+        />
       )}
-      {phase !== 'transcribing' && (
-        <button className="primary" onClick={isIdle ? start : stopPlayIn}>
-          {isIdle ? 'Start' : 'Stop'}
-        </button>
-      )}
-      {isRecorded && !isIdle && <button onClick={cancelPlayIn}>Cancel</button>}
+      <button className="primary" onClick={isIdle ? start : stopPlayIn}>
+        {isIdle ? 'Start' : 'Stop'}
+      </button>
     </Popover>
-  )
-}
-
-// What to do for a recorded take, and what stays on the device.
-function RecordedTakeWords() {
-  return (
-    <>
-      <p>Play to the click, with headphones on. Expect mistakes.</p>
-      <p>Nothing recorded leaves this page.</p>
-    </>
   )
 }

@@ -40,7 +40,7 @@ export function TakeStep(props: {
 
   const toggle = () => {
     if (isGoing) recorder.stop()
-    else recorder.start({ played, to: playedTo, tempo, beats, clickSound })
+    else recorder.start(played, { to: playedTo, tempo, beats, clickSound })
   }
   useToolKeys({ ' ': toggle })
 

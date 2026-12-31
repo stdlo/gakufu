@@ -223,15 +223,18 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing in
 
+- What you play into a score is put right as in Record before it is written: its notes over the wave, then the music with the take beside what it replaces, and “Put in score” as one step for Undo.
+- Play in can go without a click, with the beats set afterwards, and hears whistling and singing for any instrument.
+- A take that is played into a score is kept in Record until you delete it, also when you leave before it is put in the score.
 - A take whose sound stops under it ends and says so, with what was played kept, and the next one starts on a sound that works.
 - On a busy or slow device the delay of the speakers is measured as it is, and notes played into the microphone are written at their time: sound the device skipped was left out of the count, so the delay came out short, or the clicks were said not to be heard.
 - In Firefox, what is played into the microphone after a silence is written at its time, and the delay of the speakers is measured, where the silence was left out of the count.
 - Playing in says that the browser's sound didn't start, where Start waited without a word in a Firefox whose sound was off.
-- Play in records chords and two hands from the microphone and writes them down as one take, with the measures it was unsure of tinted; what hears them is fetched the first time it is used, and then works with no network.
+- Play in hears chords and two hands from the microphone, with the measures it was unsure of tinted; what hears them is fetched the first time it is used, and then works with no network.
 - Play in takes a tempo in the beat of the measure, as the tempo command does: a dotted quarter in 6/8.
 - Opening Options or Transpose no longer ends a take or step entry.
 - Play in says when a MIDI instrument can't be opened because another program may hold it, goes on when an instrument that is not being played is unplugged, says that softly tongued repeats may be heard as one long note, and keeps whether a piano take goes to one staff or both.
-- Playing one line in from a microphone, in time to a click, with no recording kept or sent.
+- Playing one line in from a microphone, in time to a click.
 - Playing in from a MIDI instrument: in time to a click, written as notes on an eighth, sixteenth, or triplet grid from the cursor's measure, or in steps, each key writing a note at the cursor.
 
 ### Opening, importing, exporting, and printing

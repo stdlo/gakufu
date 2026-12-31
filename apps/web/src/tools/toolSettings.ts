@@ -10,7 +10,7 @@ import {
   type Pace,
 } from '@gakufu/tools'
 import { useSyncExternalStore } from 'react'
-import type { PlayedTo } from './record/recording.ts'
+import type { PlayedTo } from './record/metronomeLead.ts'
 import type { Played } from './record/takes.ts'
 
 export type ToolSettings = Pace & {

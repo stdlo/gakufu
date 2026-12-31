@@ -10,8 +10,10 @@ import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
 import { Options, OptionsOpener } from '../Options.tsx'
 import { Opener } from '../Popover.tsx'
-import { TOOLS } from './address.ts'
+import { isInTools, PLAYED_IN, TOOLS } from './address.ts'
 import { Metronome, MetronomeSettings } from './Metronome.tsx'
+import { PlayedIn } from './record/PlayedIn.tsx'
+import { getPlayedIn } from './record/playedIn.ts'
 import { Record } from './record/Record.tsx'
 import { chooseForTools, getToolSettings } from './toolSettings.ts'
 import { Tuner, TunerSettings } from './Tuner.tsx'
@@ -32,6 +34,14 @@ const TUNER: ToolShown = {
   Settings: TunerSettings,
 }
 
+const RECORD: ToolShown = {
+  path: 'record',
+  name: 'Record',
+  Screen: Record,
+  // Its click is the metronome's.
+  Settings: MetronomeSettings,
+}
+
 // Every tool there is, in the order of the bar.
 const ALL: ToolShown[] = [
   TUNER,
@@ -41,26 +51,26 @@ const ALL: ToolShown[] = [
     Screen: Metronome,
     Settings: MetronomeSettings,
   },
-  {
-    path: 'record',
-    name: 'Record',
-    Screen: Record,
-    // Its click is the metronome's.
-    Settings: MetronomeSettings,
-  },
+  RECORD,
 ]
 
+// The tool stays as it is while the tools are left.
 function subscribe(listener: () => void): () => void {
-  window.addEventListener('hashchange', listener)
-  return () => window.removeEventListener('hashchange', listener)
+  const onHash = () => {
+    if (isInTools(location.hash)) listener()
+  }
+  window.addEventListener('hashchange', onHash)
+  return () => window.removeEventListener('hashchange', onHash)
 }
 
 function toolAt(path: string): ToolShown | undefined {
   return ALL.find((tool) => tool.path === path)
 }
 
-// The tool the address names, or else the one that was used last.
+// The tool the address names, or else the one that was used last. A take that was
+// played into a score is among Record's once that score is gone.
 function toolShown(): ToolShown {
+  if (location.hash === PLAYED_IN) return RECORD
   const path = location.hash.slice(TOOLS.length + 1)
   return toolAt(path) ?? toolAt(getToolSettings().tool) ?? TUNER
 }
@@ -81,6 +91,9 @@ function leaveFocus(event: React.PointerEvent): void {
 // was opened at a tool.
 export function ToolsScreen({ from }: { from: string | undefined }) {
   const tool = useSyncExternalStore(subscribe, toolShown)
+  const [playedIn] = useState(() =>
+    location.hash === PLAYED_IN ? getPlayedIn() : undefined,
+  )
   const screen = useRef<HTMLDivElement>(null)
   const [refusal, setRefusal] = useState<string>()
   const { Entries, fetchEntries } = useHelpEntries(setRefusal)
@@ -100,8 +113,8 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
   }, [])
 
   useEffect(() => {
-    document.title = `${tool.name} · Gakufu`
-  }, [tool])
+    document.title = `${playedIn ? 'Play in' : tool.name} · Gakufu`
+  }, [tool, playedIn])
 
   const { Screen, Settings } = tool
   return (
@@ -125,28 +138,34 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
         >
           <Icon name="back" />
         </a>
-        <div className="segmented" role="group" aria-label="Tools">
-          {ALL.map(({ path, name }) => (
-            <button
-              key={path}
-              aria-pressed={path === tool.path}
-              onClick={() => {
-                chooseForTools({ tool: path })
-                location.replace(`${TOOLS}/${path}`)
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
+        {playedIn ? (
+          <h1>Play in</h1>
+        ) : (
+          <div className="segmented" role="group" aria-label="Tools">
+            {ALL.map(({ path, name }) => (
+              <button
+                key={path}
+                aria-pressed={path === tool.path}
+                onClick={() => {
+                  chooseForTools({ tool: path })
+                  location.replace(`${TOOLS}/${path}`)
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
         <Opener popover="help" className="tool" title="Help">
           <Icon name="help" />
           <span>Help</span>
         </Opener>
         <OptionsOpener isNamed />
       </header>
-      <Screen key={tool.path} />
-      <Options own={{ name: tool.name, holds: <Settings /> }} />
+      {playedIn ? <PlayedIn playedIn={playedIn} /> : <Screen key={tool.path} />}
+      <Options
+        {...(!playedIn && { own: { name: tool.name, holds: <Settings /> } })}
+      />
       <Help
         Entries={Entries}
         refusal={

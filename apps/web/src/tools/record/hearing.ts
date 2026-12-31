@@ -1,8 +1,10 @@
 // The notes in what was recorded, by what it was played on.
 
 import {
+  instrumentRange,
   newPartSettings,
   playedNotes,
+  type Part,
   type PlayedNote,
   type Range,
 } from '@gakufu/core'
@@ -11,7 +13,7 @@ import { openTranscriber } from '../../transcriber.ts'
 import type { ToHear } from './hear.worker.ts'
 import type { Played } from './takes.ts'
 
-const NOT_HEARD = 'The listener stopped. Open the take to try again.'
+const NOT_HEARD = 'The listener stopped. Try again.'
 
 // From a low voice to a high whistle.
 const VOICE: Range = { lowest: 40, highest: 108 }
@@ -41,7 +43,7 @@ function lineIn(
 
 async function chordsIn(
   { samples, rate }: Sound,
-  instrument: 'guitar' | 'piano',
+  part: Part,
   onProgress: (share: number) => void,
   signal: AbortSignal,
 ): Promise<PlayedNote[]> {
@@ -49,16 +51,16 @@ async function chordsIn(
   await transcriber.ready
   // The page still draws the recording and plays it.
   transcriber.hear(samples.slice())
-  const heard = await transcriber.transcribe(rate, onProgress)
-  const settings = newPartSettings(instrument)
-  return playedNotes(heard, { instrument, staves: [], ...settings })
+  return playedNotes(await transcriber.transcribe(rate, onProgress), part)
 }
 
-// Hears a recording, away from the page's thread. `onProgress` is told how far
+// Hears a recording, away from the page's thread. What is played for a part of a
+// score is heard by that part's strings or size. `onProgress` is told how far
 // it is, from 0 to 1, where that is known.
 export async function hearNotes(
   sound: Sound,
   played: Exclude<Played, 'midi'>,
+  part: Part | undefined,
   onProgress: (share: number) => void,
   leaving: AbortSignal,
 ): Promise<PlayedNote[]> {
@@ -66,8 +68,12 @@ export async function hearNotes(
   const signal = AbortSignal.any([leaving, over.signal])
   try {
     if (played === 'voice') return await lineIn(sound, VOICE, signal)
-    if (played === 'recorder') return await lineIn(sound, RECORDER, signal)
-    return await chordsIn(sound, played, onProgress, signal)
+    if (played === 'recorder') {
+      const range = part ? instrumentRange(part) : RECORDER
+      return await lineIn(sound, range, signal)
+    }
+    const own = { instrument: played, staves: [], ...newPartSettings(played) }
+    return await chordsIn(sound, part ?? own, onProgress, signal)
   } finally {
     over.abort()
   }

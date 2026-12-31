@@ -10,7 +10,13 @@ import {
   type TimeSignature,
   type WrittenTake,
 } from '@gakufu/core'
-import { guessedBeats, inBeats, timeOfBeat, type BeatMap } from '@gakufu/tools'
+import {
+  guessedBeats,
+  inBeats,
+  nearTempo,
+  timeOfBeat,
+  type BeatMap,
+} from '@gakufu/tools'
 import type { Worked } from './takes.ts'
 
 // Played this much faster or slower somewhere than on the whole, it is said to
@@ -26,7 +32,7 @@ export const TIMES: TimeSignature[] = [
 
 // How many quarters a beat lasts, and how many beats a measure has: in six-eight
 // there are two of three eighths.
-function quartersInBeat(time: TimeSignature): number {
+export function quartersInBeat(time: TimeSignature): number {
   return quartersIn(beatOf(time))
 }
 
@@ -34,8 +40,10 @@ export function beatsInMeasure(time: TimeSignature): number {
   return (time.beats * 4) / time.beatType / quartersInBeat(time)
 }
 
-export function beatsOf({ beats, notes }: Worked): BeatMap {
-  return beats ?? guessedBeats(notes)
+export function beatsOf({ beats, pace, notes }: Worked): BeatMap {
+  if (beats) return beats
+  const guessed = guessedBeats(notes)
+  return pace === undefined ? guessed : nearTempo(guessed, pace)
 }
 
 export function keyOf({ key, notes }: Worked): KeySignature {

@@ -1,14 +1,15 @@
 // The transcriber, which hears the chords of a recorded take: a worker
 // that is started, and whose model is fetched, only when a take asks for
-// it. Ending the take ends the worker, and the recording goes with it.
+// it.
 
 import type { TranscribedNote } from '@gakufu/core'
 import { PlayInRefused } from './playInRefusal.ts'
 import type { FromTranscriber, ToTranscriber } from './transcribe.worker.ts'
 
-const NOT_STARTED = 'The listener didn’t load. Check the network, then Start.'
+const NOT_STARTED =
+  'The listener didn’t load. Check the network, then try again.'
 
-const NOT_WRITTEN = 'Not written down: the listener stopped. Start again.'
+const NOT_WRITTEN = 'The listener stopped. Try again.'
 
 export type Transcriber = {
   // Settles once the model can hear, and rejects when it can't be

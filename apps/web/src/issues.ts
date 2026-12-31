@@ -27,6 +27,7 @@ import {
   type Finding,
   type FindingKind,
 } from './findings.ts'
+import { measureWords } from './measureWords.ts'
 import { rhythmOf, type Rhythm } from './rhythm.ts'
 
 export type IssueKind = FindingKind | 'time'
@@ -233,20 +234,13 @@ function joinsRuns(kind: IssueKind): boolean {
   return !isUnsureKind(kind) && kind !== 'jump'
 }
 
-function placeWords(numbers: number[], first: number, last: number): string {
-  if (numbers[first] === 0) return 'Pickup measure'
-  return first === last
-    ? `Measure ${numbers[first]}`
-    : `Measures ${numbers[first]} to ${numbers[last]}`
-}
-
 function issueOf(score: Score, numbers: number[], line: Line): Issue[] {
   const [head] = line.found
   if (!head) return []
   const at = line.found.map((found) => found.at)
   const first = head.at.measure
   const last = at.at(-1)?.measure ?? first
-  const place = placeWords(numbers, first, last)
+  const place = measureWords(numbers, first, last)
   const count = line.found.reduce((sum, { finding }) => sum + finding.count, 0)
   const wrong = wrongWords(score, { ...head.finding, count }, head.at)
   const { kind, ticks, groups } = head.finding
@@ -285,7 +279,7 @@ function misreadIssue(
   const last = at.at(-1)?.measure
   if (first === undefined || last === undefined) return []
   const { time: read } = measureMetaAt(score, first)
-  const place = placeWords(numbers, first, last)
+  const place = measureWords(numbers, first, last)
   const beats = beatsOf(time.length, read)
   const wrong =
     `${time.isOfAll ? 'all' : 'most'} have ${beats} beats, ` +

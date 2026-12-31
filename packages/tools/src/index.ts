@@ -16,6 +16,7 @@ export {
   beatAtTime,
   inBeats,
   nearestStart,
+  nearTempo,
   steadyBeats,
   tappedBeats,
   timeOfBeat,

@@ -42,7 +42,6 @@ export function midiKeyboard(): void {
     play: () => undefined,
     strike: () => undefined,
     holdsTranscribing: false,
-    transcribe: () => undefined,
     tracks: [],
     speakers: '',
     send(bytes, time) {

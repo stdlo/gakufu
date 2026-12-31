@@ -1,22 +1,29 @@
-import { beatAt, Thinner } from '@gakufu/tools'
+import type { TimeSignature } from '@gakufu/core'
+import { beatAt, Thinner, type Counting } from '@gakufu/tools'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { fileName } from '../../download.ts'
-import { reasonFor } from '../../playInRefusal.ts'
+import { countingOf, metronomeLead, type Beats } from './metronomeLead.ts'
 import {
   LONGEST_SECONDS,
   newTake,
-  NOT_KEPT,
+  NOTHING_PLAYED,
   startRecording,
+  whyNotRecorded,
   type Recording,
-  type RecordingChoices,
 } from './recording.ts'
 import { soundInFile } from './soundFile.ts'
 import { keepSound, type Played, type Take } from './takes.ts'
 
-const NOTHING_PLAYED = 'Nothing was recorded.'
 const CUT = 'Only its first five minutes were taken.'
 // A light is on for this much of its beat, as a metronome's is.
 const LIT_SHARE = 0.6
+
+// The time signature of so many beats in a measure. Any others are written as
+// four, until somebody says otherwise.
+const PRINTED: Record<number, TimeSignature> = {
+  2: { beats: 2, beatType: 4 },
+  3: { beats: 3, beatType: 4 },
+}
 
 export type Recorder = {
   phase: 'off' | 'asking' | 'on' | 'reading'
@@ -27,7 +34,7 @@ export type Recorder = {
   seconds: number
   // What goes on now, for drawing its wave.
   recording: () => Recording | undefined
-  start: (choices: RecordingChoices) => void
+  start: (played: Played, beats: Beats) => void
   stop: () => void
   open: (file: File, played: Exclude<Played, 'midi'>) => void
 }
@@ -43,12 +50,11 @@ export function useRecorder(
   const [seconds, setSeconds] = useState(0)
   const going = useRef<AbortController>(undefined)
   const run = useRef<Recording>(undefined)
+  const counted = useRef<Counting>(undefined)
 
   function refuse(error: unknown) {
     setPhase('off')
-    // What storage refuses has no more to say than that there is no room.
-    const isFull = error instanceof DOMException && error.name.includes('Quota')
-    setProblem(isFull ? NOT_KEPT : reasonFor(error))
+    setProblem(whyNotRecorded(error))
   }
 
   async function stop(why?: string) {
@@ -68,16 +74,20 @@ export function useRecorder(
     }
   }
 
-  async function start(choices: RecordingChoices) {
+  async function start(played: Played, beats: Beats) {
     const over = new AbortController()
     const { signal } = over
     going.current = over
     setPhase('asking')
     setProblem(undefined)
+    const lead = metronomeLead(beats)
+    const time = lead && PRINTED[beats.beats]
+    const take = newTake(played, time && { time })
+    counted.current = lead && countingOf(beats)
     try {
       const recording = await startRecording(
-        choices,
-        (why) => void stop(why),
+        { take, lead },
+        { end: (why) => void stop(why) },
         signal,
       )
       if (signal.aborted) return
@@ -97,7 +107,7 @@ export function useRecorder(
       const { samples, rate, isCut } = await soundInFile(file, LONGEST_SECONDS)
       const title = fileName(file.name.replace(/\.[^.]*$/, ''))
       const take = {
-        ...newTake(played, rate, title),
+        ...newTake(played, { title }, rate),
         seconds: samples.length / rate,
       }
       const lots: Int16Array<ArrayBuffer>[] = []
@@ -115,13 +125,12 @@ export function useRecorder(
   const follow = useEffectEvent(() => {
     const recording = run.current
     if (!recording) return
-    const { context, led } = recording
-    const now = context.currentTime
-    const since = led?.downbeat ?? recording.start() ?? now
+    const { output, downbeat } = recording
+    const now = output.context.currentTime
+    const since = downbeat ?? recording.start() ?? now
     setSeconds(Math.floor(now - since))
-    if (!led) return
-    const { counting, downbeat } = led
-    const beat = beatAt(counting, now - downbeat)
+    if (!counted.current || downbeat === undefined) return
+    const beat = beatAt(counted.current, now - downbeat)
     setLit(beat && beat.share < LIT_SHARE ? beat.beat : undefined)
   })
   useEffect(() => {
@@ -149,7 +158,7 @@ export function useRecorder(
     lit,
     seconds,
     recording: () => run.current,
-    start: (choices) => void start(choices),
+    start: (played, beats) => void start(played, beats),
     stop: () => void stop(),
     open: (file, played) => void open(file, played),
   }

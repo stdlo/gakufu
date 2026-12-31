@@ -373,10 +373,8 @@ declare global {
       allow: () => void
       play: (hertz: number, from: number, to: number) => void
       strike: (hertz: number, from: number, to: number) => void
-      // Keeps a recorded take waiting to be transcribed, until the test
-      // lets it be.
+      // Whether a take that is to be transcribed never is.
       holdsTranscribing: boolean
-      transcribe: () => void
       tracks: MediaStreamTrack[]
       speakers: string
     }
@@ -459,7 +457,6 @@ export function microphoneByTheSpeakers(): void {
     tracks: [],
     speakers: 'Desk speakers',
     holdsTranscribing: false,
-    transcribe: () => undefined,
   }
   window.standIn = standIn
   const post: (
@@ -469,12 +466,8 @@ export function microphoneByTheSpeakers(): void {
   ) => void = Worker.prototype.postMessage
   Object.defineProperty(Worker.prototype, 'postMessage', {
     value(this: Worker, message: { kind?: string }, transfer: Transferable[]) {
-      const send = () => post.call(this, message, transfer)
-      if (standIn.holdsTranscribing && message.kind === 'transcribe') {
-        standIn.transcribe = send
-      } else {
-        send()
-      }
+      const isHeld = standIn.holdsTranscribing && message.kind === 'transcribe'
+      if (!isHeld) post.call(this, message, transfer)
     },
   })
   window.AudioContext = class extends AudioContext {
@@ -568,13 +561,6 @@ export const EMPTY_STAVES = [
   [EMPTY_MEASURE, EMPTY_MEASURE],
   [EMPTY_MEASURE, EMPTY_MEASURE],
 ]
-
-// Waits until a take is over, whether the panel is open or not.
-export async function takeIsOver(page: Page): Promise<void> {
-  await page
-    .getByRole('button', { name: 'Start', includeHidden: true })
-    .waitFor({ state: 'attached' })
-}
 
 // The middle of each notehead of the first line of Ode to Joy, from left to
 // right and top to bottom: the melody's, and the left hand's under them.

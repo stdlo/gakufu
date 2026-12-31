@@ -20,6 +20,9 @@ export type Worked = {
   notes: TakeNote[]
   // Nothing while nobody has said where the beats are.
   beats?: BeatMap
+  // The tempo it was meant to be played at, in beats a minute, where that is
+  // known. It is what the beats are guessed by.
+  pace?: number
   time: TimeSignature
   // Nothing while the key is what the notes say.
   key?: KeySignature

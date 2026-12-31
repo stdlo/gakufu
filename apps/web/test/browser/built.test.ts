@@ -328,43 +328,45 @@ function askedLater(): string[] {
     .toSorted()
 }
 
-// Opens the Play in panel of the score the page shows, set to record a
-// take.
-async function openRecordedTake(page: Page): Promise<void> {
+// Plays a moment of a take into the score the page shows, by the microphone.
+async function playIn(page: Page): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('e')
   await openPanel(page, 'Play in')
-  await page.getByLabel('From').selectOption('recording')
+  await page.getByLabel('From').selectOption('microphone')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('dialog').getByText('Playing in.').waitFor()
+  await page.waitForTimeout(500)
+  await page.getByRole('button', { name: 'Stop' }).click()
 }
 
-test('what hears chords is fetched when a recorded take is first started, and from then on works with no network', async () => {
+const LISTENED = 'No notes heard. Add them, or record again.'
+
+test('what hears chords is fetched when a take is first listened to, and from then on works with no network', async () => {
   asked.length = 0
   const page = await openControlled()
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
-  await openRecordedTake(page)
-  assert.deepEqual(askedLater(), [])
-
-  await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Stop').waitFor()
+  await playIn(page)
+  await page.getByText(LISTENED).waitFor()
   assert.deepEqual(askedLater(), [
     'later/group1-shard1of1.bin',
     'later/model.json',
     'later/tfjs-backend-wasm-simd.wasm',
     'later/transcribe.worker.js',
   ])
-  await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('link', { name: 'Back', exact: true }).click()
+  await page.locator('.tools-screen').waitFor({ state: 'detached' })
 
   // The page reloads into the score it was showing.
   await page.context().setOffline(true)
   await page.reload()
-  await openRecordedTake(page)
-  await page.getByRole('button', { name: 'Start' }).click()
-  await page.getByText('Recording. Stop').waitFor()
+  await playIn(page)
+  await page.getByText(LISTENED).waitFor()
   await page.context().close()
 })
 
 test(
-  'a recorded take first started with no network says so, and starts once there is one',
+  'a take first listened to with no network says so, and is heard once there is one',
   skippedIn(
     ['firefox'],
     'Playwright takes the network from a page of Firefox and not from its service worker, which fetches for the page',
@@ -372,33 +374,37 @@ test(
   async () => {
     const page = await openControlled()
     await page.getByRole('link', { name: /Ode to Joy/ }).click()
-    await openRecordedTake(page)
     await page.context().setOffline(true)
-    await page.getByRole('button', { name: 'Start' }).click()
-    await page.getByText('Check the network, then Start.').waitFor()
+    await playIn(page)
+    await page.getByText('Check the network, then try again.').waitFor()
     await page.context().setOffline(false)
-    await page.getByRole('button', { name: 'Start' }).click()
-    await page.getByText('Recording. Stop').waitFor()
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await page.getByText(LISTENED).waitFor()
     await page.context().close()
   },
 )
 
 test(
-  'a recorded take starts in a browser with no room to keep what hears it',
+  'a take is heard in a browser with no room to keep what hears it',
   chromiumOnly(
     'Only Chromium lets a test take away the room a site has to keep things',
   ),
   async () => {
     const page = await openControlled()
     await page.getByRole('link', { name: /Ode to Joy/ }).click()
-    await openRecordedTake(page)
+    // The take is kept while there is still room for it, and is listened to
+    // once there is none.
+    await page.context().setOffline(true)
+    await playIn(page)
+    await page.getByText('Check the network, then try again.').waitFor()
+    await page.context().setOffline(false)
     const browserSide = await page.context().newCDPSession(page)
     await browserSide.send('Storage.overrideQuotaForOrigin', {
       origin: new URL(address).origin,
       quotaSize: 1,
     })
-    await page.getByRole('button', { name: 'Start' }).click()
-    await page.getByText('Recording. Stop').waitFor()
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await page.locator('.timeline').waitFor()
     assert.deepEqual(
       await page.evaluate(async () => {
         const kept = await caches.open('gakufu-kept')

@@ -84,7 +84,7 @@ import { PianoWindow } from './piano/PianoWindow.tsx'
 import { LETTERS, typedMidi } from './piano/typedKeys.ts'
 import { PlayIn } from './PlayIn.tsx'
 import { topMeasure, turnPage } from './reading.ts'
-import { dropPlayIn, stopPlayIn } from './playIn.ts'
+import { backFromTake, dropPlayIn, leavePlayIn, stopPlayIn } from './playIn.ts'
 import { isBusy, isTaking } from './playInState.ts'
 import { takePrintRequest, usePrint } from './print.ts'
 import { SharedNote } from './SharedNote.tsx'
@@ -485,9 +485,9 @@ export function EditorScreen(props: {
   // of what is played, which is for them.
   useEffect(() => {
     const onHash = () => {
-      if (!isInTools(location.hash)) return
+      if (!isInTools(location.hash)) return backFromTake()
       stopPlayback()
-      stopPlayIn()
+      leavePlayIn()
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -554,10 +554,9 @@ export function EditorScreen(props: {
         return
       }
       // Escape does one thing. It ends a take or step entry, or one that is
-      // starting, wherever the keys are going, and does nothing while a
-      // recording is written down; or else what the control
-      // with the focus has it do; or else it closes what stays open over
-      // the score.
+      // starting, wherever the keys are going, and does nothing while a take
+      // is put right; or else what the control with the focus has it do; or
+      // else it closes what stays open over the score.
       if (event.key === 'Escape') {
         if (isBusy()) return stopPlayIn()
         // The browser closes what covers the score, and only that.

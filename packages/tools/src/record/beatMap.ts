@@ -101,12 +101,19 @@ export function withFirstAt(map: BeatMap, time: number): BeatMap {
 }
 
 // Twice as many beats, or with a half, half as many.
-export function withTimesAsMany(map: BeatMap, times: 0.5 | 2): BeatMap {
+export function withTimesAsMany(map: BeatMap, times: number): BeatMap {
   const marks = eachMark(map, ({ beat, time }) => ({
     beat: beat * times,
     time,
   }))
   return { marks, tempo: map.tempo * times }
+}
+
+// Beats that were guessed, with one for every two, or two for every one, until
+// they are as near as they can be to the tempo that was meant.
+export function nearTempo(map: BeatMap, tempo: number): BeatMap {
+  const doublings = Math.round(Math.log2(tempo / map.tempo))
+  return withTimesAsMany(map, 2 ** doublings)
 }
 
 // The fewest of these beats that put every other within a moment of where it

@@ -1,16 +1,15 @@
-// What every take played to a click shares: the count, where the take is
-// in the score, how late the microphone hears, and the take written into
-// the score as one change.
+// The beats a take is played to in a score: the count, the click, where the take
+// is in the score, and how late the microphone hears them.
 
 import {
+  measureMetaAt,
   takeBars,
   takeClick,
   takePlace,
   ticksPerSecond,
   type Cursor,
-  type Take,
 } from '@gakufu/core'
-import { Click, whenStill, type Output } from '@gakufu/playback'
+import { Click, type Output } from '@gakufu/playback'
 import { useSyncExternalStore } from 'react'
 import type { Editor } from './editor.ts'
 import {
@@ -22,14 +21,16 @@ import {
   type Microphone,
 } from './microphone.ts'
 import type { PlayInChoices } from './playIn.ts'
-import { NOT_HEARD, SOUND_STOPPED, TAKING } from './playInRefusal.ts'
+import { NOT_HEARD } from './playInRefusal.ts'
 import { setPlayIn } from './playInState.ts'
-import { getEditor, setEditor } from './store.ts'
-import { takeStart, withTake, type TakeOf } from './take.ts'
-import { inWords } from './pointer.ts'
+import { getEditor } from './store.ts'
+import { takeStart } from './take.ts'
+import { pickupQuarters } from './tools/record/playedIn.ts'
+import type { Lead } from './tools/record/recording.ts'
+import { quartersInBeat } from './tools/record/writing.ts'
 
 // How often the panel is told how far the count or the take is.
-export const SHOW_MILLISECONDS = 250
+const SHOW_MILLISECONDS = 250
 
 let playhead: (() => Cursor | undefined) | undefined
 const followers = new Set<() => void>()
@@ -64,25 +65,9 @@ export function ended(signal: AbortSignal): Promise<void> {
   })
 }
 
-// Ends a take whose sound dies under it, and says so.
-export function endWhenStill(
-  output: Output,
-  stop: () => void,
-  signal: AbortSignal,
-): void {
-  whenStill(
-    output,
-    () => {
-      setPlayIn({ message: SOUND_STOPPED })
-      stop()
-    },
-    signal,
-  )
-}
-
 // How late the microphone hears the speakers, in seconds: as it was
 // measured for these devices, or measured now with four clicks.
-export async function delayThrough(
+async function delayThrough(
   microphone: Microphone,
   signal: AbortSignal,
 ): Promise<number> {
@@ -102,39 +87,29 @@ export async function delayThrough(
   return delayOf(devices) ?? 0
 }
 
-// Shows the score with a take written from the editor as it was when the
-// take started, so that the whole take is one change.
-export function showTake(base: Editor, take: Take, takeOf: TakeOf): void {
-  const taken = withTake(base, take, takeOf)
-  // What a refused edit was told stays for as long as the take.
-  const isTold = getEditor().notice === inWords(TAKING)
-  setEditor(isTold ? { ...taken, notice: inWords(TAKING) } : taken)
-}
-
 // Counts in to a take that starts in the editor's measure, and clicks on
 // through it, until the signal is aborted. The panel is told when the
 // count is over, and the page where the take is. Returns the time on the
 // audio clock of the take's first downbeat.
-export function countIn(
+function countIn(
   output: Output,
   choices: PlayInChoices,
   base: Editor,
-  after: 'playing' | 'recording',
   signal: AbortSignal,
 ): number {
   const at = takeStart(base)
-  const { tempo, clickThrough } = choices
+  const { tempo, beat } = choices
   const { start, between } = takeClick(base.score, at.measure, choices)
   const click = new Click()
   const downbeat = click.start(
     output,
     (from, to) =>
-      between(from, to).filter(({ time }) => clickThrough || time < 0),
+      between(from, to).filter(({ time }) => beat === 'click' || time < 0),
     start,
     signal,
   )
   const timer = setInterval(() => {
-    setPlayIn({ phase: (click.time ?? 0) < 0 ? 'counting' : after })
+    setPlayIn({ phase: (click.time ?? 0) < 0 ? 'counting' : 'playing' })
   }, SHOW_MILLISECONDS)
   setPlayIn({ phase: 'counting' })
   setPlayhead(() => {
@@ -151,4 +126,17 @@ export function countIn(
     setPlayhead(undefined)
   })
   return downbeat
+}
+
+// The score's own beats, from where the take starts in the editor.
+export function scoreLead(base: Editor, choices: PlayInChoices): Lead {
+  const { score } = base
+  const { measure } = takeStart(base)
+  const { time } = measureMetaAt(score, measure)
+  return {
+    tempo: choices.tempo / quartersInBeat(time),
+    pickup: (pickupQuarters(score, measure) * 60) / choices.tempo,
+    start: (output, signal) => countIn(output, choices, base, signal),
+    delay: delayThrough,
+  }
 }

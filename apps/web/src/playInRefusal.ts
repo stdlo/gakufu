@@ -4,14 +4,11 @@
 import { SoundOff } from '@gakufu/playback'
 import type { Told } from './pointer.ts'
 
-// What anything that would change the score is told during a take,
+// What anything that would change the score is told during a take.
 export const TAKING: Told = {
   keys: 'Playing in. Stop or Esc ends the take.',
   touch: 'Playing in. “Stop” ends the take.',
 }
-// and while a recorded one is written down, when the panel may be closed.
-export const WRITING_DOWN =
-  'Writing the take down. Cancel in “Play in” drops it.'
 
 // Playing in that can't go on, with a message for the user.
 export class PlayInRefused extends Error {}
@@ -30,10 +27,6 @@ export const MICROPHONE_GONE =
 export const SOUND_STOPPED = 'The sound stopped. What you played is kept.'
 export const NOT_HEARD =
   'Clicks not heard, so the timing is the browser’s guess.'
-
-export const NOTHING_HEARD = 'No notes heard. Nothing written.'
-export const RECORDED_LONG_ENOUGH =
-  'Five minutes is the limit. That much is written.'
 
 export function notHeard(names: string[]): string {
   return `Not heard, maybe in use elsewhere: ${names.join(', ')}.`

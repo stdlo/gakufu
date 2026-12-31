@@ -1,0 +1,155 @@
+// A take written into a score that is there, and what that changes in it.
+
+import {
+  deleteMeasures,
+  instrumentRange,
+  isRest,
+  measureTicks,
+  octavesInto,
+  partAt,
+  staffMeasureAt,
+  TICKS_PER_QUARTER,
+  writeLine,
+  WriteRefused,
+  writeTake,
+  writeTwoHands,
+  type PlayedNote,
+  type Score,
+  type VoiceRef,
+} from '@gakufu/core'
+import { inBeats } from '@gakufu/tools'
+import { pickupQuarters, type PlayedIn } from './playedIn.ts'
+import type { Played, Worked } from './takes.ts'
+import { beatsOf, quartersInBeat } from './writing.ts'
+
+const OCTAVE = 12
+// At this tempo a quarter lasts a second, so that seconds are quarters.
+const QUARTER_A_SECOND = 60
+
+export type IntoScore = {
+  score: Score
+  // The measures the take is in, and those of them that had notes in its voice.
+  changed: number[]
+  over: number[]
+  // How many measures the score got at its end.
+  added: number
+  // How many notes of the take are not written.
+  missing: number
+  // How far it was moved to be on the instrument, in octaves up.
+  octaves: number
+}
+
+export type ToWrite = Pick<PlayedIn, 'score' | 'at' | 'hands'> & {
+  worked: Worked
+  played: Played
+  // Whether it was played to no click, so that nothing says which measure its
+  // first notes are in.
+  isFree: boolean
+}
+
+// The quarters from the start of the measure the take starts in to the beat
+// that it counts from: the first of a whole measure.
+function quartersBefore(
+  { score, at, worked, isFree }: ToWrite,
+  notes: PlayedNote[],
+): number {
+  const pickup = pickupQuarters(score, at.measure)
+  if (pickup > 0 || !isFree) return pickup
+  // An upbeat has a measure of its own, before the first whole one.
+  const whole = measureTicks(worked.time) / TICKS_PER_QUARTER
+  const least = worked.grid === 'sixteenth' ? 1 / 8 : 1 / 4
+  const first = Math.min(...notes.map(({ start }) => start))
+  return first < -least ? Math.ceil(-first / whole) * whole : 0
+}
+
+function eventsAt(score: Score, at: VoiceRef) {
+  return staffMeasureAt(score, at).voices[at.voice]?.events ?? []
+}
+
+// The notes that start in a measure, without those that only go on in it.
+function startsIn(score: Score, at: VoiceRef): number {
+  return eventsAt(score, at)
+    .flatMap(({ notes }) => notes)
+    .reduce((starts, { tieToNext }) => starts + (tieToNext ? 0 : 1), 0)
+}
+
+// The score with the take from its place on, in the score's own time, key, and
+// tempo, or nothing where the take does not fit over what is written there.
+export function intoScore(toWrite: ToWrite): IntoScore | undefined {
+  const { score, at, hands, worked, played } = toWrite
+  const quarters = quartersInBeat(worked.time)
+  const counted = inBeats(worked.notes, beatsOf(worked)).map((note) => ({
+    ...note,
+    start: note.start * quarters,
+    end: note.end * quarters,
+  }))
+  const before = quartersBefore(toWrite, counted)
+  // Somebody who whistles or sings does so at any height.
+  const octaves =
+    played === 'voice'
+      ? octavesInto(instrumentRange(partAt(score, at.part)), counted)
+      : 0
+  const take = {
+    notes: counted.map((note) => ({
+      ...note,
+      midi: note.midi + octaves * OCTAVE,
+      start: note.start + before,
+      end: note.end + before,
+    })),
+    tempo: QUARTER_A_SECOND,
+    grid: worked.grid,
+  }
+  const isLine = played === 'voice' || played === 'recorder'
+  const write = isLine
+    ? writeLine
+    : hands === 'hands'
+      ? writeTwoHands
+      : writeTake
+  let written: Score
+  try {
+    written = write(score, take, at)
+  } catch (error) {
+    if (error instanceof WriteRefused) return undefined
+    throw error
+  }
+  const staves = partAt(written, at.part).staves
+  const isNew = (staff: number, measure: number) =>
+    staves[staff]?.measures[measure] !==
+    score.parts[at.part]?.staves[staff]?.measures[measure]
+  const places = staves.flatMap(({ measures }, staff) =>
+    measures.flatMap((_, measure) =>
+      isNew(staff, measure) ? [{ ...at, staff, measure }] : [],
+    ),
+  )
+  const isOver = (place: VoiceRef) =>
+    place.measure < score.measures.length &&
+    eventsAt(score, place).some((event) => !isRest(event))
+  const measuresOf = (found: VoiceRef[]) =>
+    [...new Set(found.map(({ measure }) => measure))].toSorted((a, b) => a - b)
+  const starts = places.reduce(
+    (sum, place) => sum + startsIn(written, place),
+    0,
+  )
+  return {
+    score: written,
+    changed: measuresOf(places),
+    over: measuresOf(places.filter(isOver)),
+    added: written.measures.length - score.measures.length,
+    missing: Math.max(0, take.notes.length - starts),
+    octaves,
+  }
+}
+
+// One part of a score from one measure to another, or up to its end, for a
+// picture of it.
+export function excerpt(
+  score: Score,
+  part: number,
+  first: number,
+  last: number,
+): Score {
+  const after = score.measures.length - last - 1
+  const upTo = after > 0 ? deleteMeasures(score, last + 1, after) : score
+  const from = first > 0 ? deleteMeasures(upTo, 0, first) : upTo
+  return { ...from, parts: [partAt(from, part)] }
+}

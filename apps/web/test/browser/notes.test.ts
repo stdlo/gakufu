@@ -45,7 +45,6 @@ import {
   staffMeasures,
   startFromMicrophone,
   switchPiano,
-  takeIsOver,
   unfoldKeys,
   versesBox,
 } from './editorPage.ts'
@@ -332,7 +331,7 @@ test('while a take is played in, a piano key makes no sound a microphone could h
   await key.click()
   assert.deepEqual(await pianoNotes(page), [])
   await page.getByRole('button', { name: 'Stop' }).click()
-  await takeIsOver(page)
+  await page.getByRole('button', { name: 'Start' }).waitFor()
   assert.deepEqual(staffMeasures(await savedScore(page, 'Quiet')), EMPTY_STAVES)
   await key.click()
   assert.equal((await pianoNotes(page)).length, 1)

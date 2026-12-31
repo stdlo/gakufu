@@ -45,7 +45,10 @@ export type WrittenTake = {
 
 // The octaves up that bring the most of the notes into a range, and of several
 // the fewest.
-function octavesInto({ lowest, highest }: Range, notes: PlayedNote[]): number {
+export function octavesInto(
+  { lowest, highest }: Range,
+  notes: PlayedNote[],
+): number {
   const outside = (octaves: number) =>
     notes.filter(({ midi }) => {
       const at = midi + octaves * OCTAVE

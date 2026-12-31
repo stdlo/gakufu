@@ -5,6 +5,7 @@ import {
   beatAtTime,
   guessedBeats,
   inBeats,
+  nearTempo,
   steadyBeats,
   tappedBeats,
   timeOfBeat,
@@ -116,6 +117,15 @@ test('two notes say nothing of a beat, which is then a steady one from the first
     firstTimes(guessedBeats(notesAt([0.7, 2])), 3),
     [0.7, 1.3, 1.9],
   )
+})
+
+test('beats guessed at half or a quarter of the tempo that was meant are doubled until they are near it', () => {
+  const meant = (guessed: number, tempo: number) =>
+    firstTimes(nearTempo(steadyBeats(1, guessed), tempo), 3)
+  assert.deepEqual(meant(58, 120), [1, 1.517, 2.034])
+  assert.deepEqual(meant(31, 120), [1, 1.484, 1.968])
+  assert.deepEqual(meant(118, 60), [1, 2.017, 3.034])
+  assert.deepEqual(meant(110, 120), [1, 1.545, 2.091])
 })
 
 test('notes are counted in beats', () => {

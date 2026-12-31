@@ -1488,7 +1488,7 @@ for (const [width, height] of UPRIGHT) {
     await change(page, 'Play in')
     assert.deepEqual(
       await page.getByLabel('From').locator('option').allTextContents(),
-      ['Microphone, one line', 'Microphone, chords (slower)'],
+      ['Microphone: Piano', 'Microphone: Whistle or sing'],
     )
     await press(page, 'Close', 'Done')
     await page.keyboard.press('ArrowRight')
