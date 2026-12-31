@@ -256,6 +256,11 @@
     border-radius: 0;
   }
 
+  /* With this edge round them they are as high as the bar's other tools. */
+  [data-look='riso'] .bar.top > .segmented > button {
+    min-height: calc(var(--control) - 4px);
+  }
+
   /* The bars are bare paper, ruled off with both inks. */
   [data-look='riso'] .bar,
   [data-look='riso'] .report {
