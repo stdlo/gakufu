@@ -15,10 +15,6 @@ const PATHS = {
   redo: 'M15 4l5 5-5 5M20 9H10a5.5 5.5 0 0 0 0 11h3',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
   panel: 'M3 5h18v14H3zM15 5v14',
-  // The same window with the panel filled in, on each side it stands on.
-  panelLeft: 'M3 5h18v14H3zM5 7v10M7 7v10M9 5v14',
-  panelBottom: 'M3 5h18v14H3zM5 17h14M5 15h14M3 13h18',
-  panelRight: 'M3 5h18v14H3zM19 7v10M17 7v10M15 5v14',
   close: 'M6 6l12 12M18 6L6 18',
   sheet: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
   pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',

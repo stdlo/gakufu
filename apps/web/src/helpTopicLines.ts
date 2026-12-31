@@ -252,7 +252,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'On an iPad’s Home Screen that needs iPadOS 18.4.',
   ],
   hands: [
-    'The panel shows the whole shape the hand holds around the cursor, with a number for each finger.',
+    'The window shows the whole shape the hand holds around the cursor, with a number for each finger.',
     'Filled: the notes at the cursor. In outline: the rest of the hand. In a broken outline: where it goes next.',
     'A ring is round a finger that stays where it is for the next shape.',
     'The small shapes by the neck are those of eight measures. A press on one goes to it.',
@@ -261,7 +261,9 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Not one shape” stands under notes that one hand can’t hold together, which then have no fingers.',
     'The fingers are a suggestion, but for those the score gives.',
     'On a piano the shape is the five keys under the hand. On a recorder, arrows point at the holes that change.',
-    'The list on the panel adds another instrument, for this score alone. “Other ways” has other shapes for the notes.',
-    'The pictures move the panel to a side or the bottom. “Over” covers the music, and “Beside” makes it narrower.',
+    'The list in the window adds another instrument, for this score alone. “Other ways” has other shapes for the notes.',
+    'Drag the window by its title. At the left, the right, or the bottom it docks, and dragged off it floats.',
+    'Its edges and corners resize it. Where you put it is kept on this device.',
+    'With the keyboard on its title the arrows move it, one more at an edge docks it, and Shift with them resizes it.',
   ],
 }

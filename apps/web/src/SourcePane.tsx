@@ -1,5 +1,6 @@
 import type { EventRef, Score } from '@gakufu/core'
 import { useRef } from 'react'
+import type { Side } from './desk.ts'
 import { useInSight } from './inSight.ts'
 import { select } from './selection.ts'
 import { turnToScore, type OpenSource } from './source.ts'
@@ -23,7 +24,11 @@ function showCurrent(pane: HTMLElement): void {
 // screen, in its place. The measure being edited is outlined on its page and
 // kept in sight, the measures the engine was unsure of are tinted and say so
 // when pointed at, and a click on a measure goes to it in the score.
-export function SourcePane(props: { source: OpenSource }) {
+export function SourcePane(props: {
+  source: OpenSource
+  // The edge of the screen it is at.
+  at: Side | 'top' | undefined
+}) {
   const { source } = props
   const score = useEditor((editor) => editor.score)
   const measure = useEditor((editor) => editor.selection?.head.measure)
@@ -52,6 +57,7 @@ export function SourcePane(props: { source: OpenSource }) {
     <aside
       className={source.isInFront ? 'source in-front' : 'source'}
       aria-label="Original pages"
+      data-at={props.at}
       ref={pane}
     >
       {source.layout.pages.map((page, number) => (

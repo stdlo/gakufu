@@ -5,7 +5,7 @@ import {
   type Instrument,
   type Score,
 } from '@gakufu/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
 import { CommandMenu } from './CommandMenu.tsx'
@@ -13,11 +13,10 @@ import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
 import { EditBar, MorePanel, TopBar, TransposePanel } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
-import { opensClear, useDock } from './dock.ts'
+import { arrange, isPhoneSized, type Side } from './desk.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { Options } from './Options.tsx'
 import { useSettings } from './settings.ts'
-import { SidePanel } from './SidePanel.tsx'
 import type { Command, Shell } from './command.ts'
 import {
   commandById,
@@ -37,6 +36,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { EntryPiano } from './EntryPiano.tsx'
+import { Fingering } from './Fingering.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
 import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
 import { jumpNotice } from './jumps.ts'
@@ -78,7 +78,7 @@ import {
   useSource,
 } from './source.ts'
 import { SourcePane } from './SourcePane.tsx'
-import { StatusLine } from './StatusLine.tsx'
+import { Saying, StatusLine } from './StatusLine.tsx'
 import { ThisScore } from './ThisScore.tsx'
 import { askBox } from './textBox.ts'
 import { UnderBar, useAtMouse } from './UnderBar.tsx'
@@ -94,8 +94,10 @@ import {
 import { TypedLine } from './TypedLine.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 import { isUnkept } from './unkept.ts'
-import { usePointer } from './pointer.ts'
+import { useHasKeyboard, usePointer } from './pointer.ts'
 import { TouchBar } from './TouchBar.tsx'
+import type { Covered } from './windowBox.ts'
+import { opensClear, useDocked, useWindowSize } from './windowPlace.ts'
 
 // The score and what was last said of its jumps, so the same is said once and
 // not at every playing.
@@ -219,30 +221,38 @@ export function EditorScreen(props: {
   const [palette, setPalette] = useState<Listed>()
   const [typedLine, setTypedLine] = useState(false)
   const playing = usePlaying()
-  // What is beside the score. The fingering panel starts open on a guitar
-  // score, where it shows the neck, but only where it covers no music.
-  const [sidePanel, setSidePanel] = useState<
-    'fingering' | 'issues' | undefined
-  >(() => (hasGuitar && opensClear() ? 'fingering' : undefined))
-  const dock = useDock()
+  const source = useSource()
+  // What is beside the score. The fingering starts open on a guitar score,
+  // where it shows the neck, but only where it takes nothing from the music.
+  const [hasFingering, setHasFingering] = useState(
+    () => hasGuitar && !source?.shown && opensClear(),
+  )
+  const [hasIssues, setHasIssues] = useState(false)
+  const screen = useWindowSize()
+  // A phone has room for one of the two.
+  const isPhone = isPhoneSized(screen.width, screen.height)
+  function show(one: 'fingering' | 'issues', isShown: boolean) {
+    if (one === 'fingering' || isPhone) {
+      setHasFingering(one === 'fingering' && isShown)
+    }
+    if (one === 'issues' || isPhone) setHasIssues(one === 'issues' && isShown)
+  }
   // The piano keys under the score, when they are asked for, in any mode. A
   // finger has them besides whenever notes are written, but where the
   // guitar's neck, which writes them too, is open.
   const [piano, setPiano] = useState(false)
   const isByTouch = usePointer() === 'touch'
   const isAtMouse = useAtMouse()
-  const hasHands = sidePanel === 'fingering' && !reading
+  const hasKeyboard = useHasKeyboard()
+  const showsPages = source?.shown === true && !reading
+  const showsIssues = hasIssues && !reading
+  const showsFingering = hasFingering && !reading && !(isPhone && hasIssues)
   const staysForFinger =
-    isByTouch &&
-    mode === 'notes' &&
-    !(sidePanel === 'fingering' && instrument === 'guitar')
+    isByTouch && mode === 'notes' && !(hasFingering && instrument === 'guitar')
   const showsPiano = piano || staysForFinger
-  const toggleSide = (panel: 'fingering' | 'issues') =>
-    setSidePanel((shown) => (shown === panel ? undefined : panel))
   const issueCount = useEditor((editor) => issuesOf(editor.score).length)
   // The import report is a way in to the list until the list is open.
-  const isWayIn = sidePanel !== 'issues' && issueCount > 0
-  const source = useSource()
+  const isWayIn = !hasIssues && issueCount > 0
   const unsaved = useUnsaved()
   const settings = useSettings()
   const print = usePrint(sayRefused)
@@ -310,10 +320,10 @@ export function EditorScreen(props: {
     },
     openKeys: () => setPalette('keys'),
     openLine: () => setTypedLine(true),
-    toggleSidePanel: () => toggleSide('fingering'),
+    toggleSidePanel: () => show('fingering', !hasFingering),
     toggleIssues: () => {
-      if (sidePanel !== 'issues' && issueCount > 0) showSourceBeside()
-      toggleSide('issues')
+      if (!hasIssues && issueCount > 0) showSourceBeside()
+      show('issues', !hasIssues)
     },
     togglePiano: () => {
       if (staysForFinger) update((editor) => refuse(editor, ALWAYS_PIANO))
@@ -466,9 +476,23 @@ export function EditorScreen(props: {
       name: props.list.name,
     },
     playing,
-    sidePanel: sidePanel === 'fingering',
-    issues: sidePanel === 'issues',
+    sidePanel: hasFingering,
+    issues: hasIssues,
   }
+
+  // Where each stands. A window that floats has no place in the desk.
+  const { at, sideWidth } = useDocked()
+  const deskWith = (side: Side | 'float') =>
+    arrange({
+      ...screen,
+      pages: showsPages,
+      issues: showsIssues,
+      fingering: showsFingering && side !== 'float' ? side : undefined,
+      fingeringWidth: sideWidth,
+    })
+  const desk = deskWith(at)
+  const room = useRef<HTMLDivElement>(null)
+  const [covered, setCovered] = useState<Covered>()
 
   return (
     <div
@@ -510,29 +534,51 @@ export function EditorScreen(props: {
           onClose={props.onReportClosed}
         />
       )}
-      <div className="work">
-        {source?.shown && !reading && <SourcePane source={source} />}
-        <ScoreSurface
-          onIssue={(issue) => {
-            setSidePanel('issues')
-            goTo(issue)
-          }}
-          keepsPlace={props.list !== undefined}
-          isFootCovered={hasHands && dock.lies === 'over'}
-          onTurn={shell.turnPage}
-          onSwipe={(direction) => {
-            if (props.list) openNeighbour(direction)
-          }}
-        />
-        {hasHands && (
-          <SidePanel dock={dock} onClose={() => setSidePanel(undefined)} />
+      <div
+        className="work"
+        data-turns={desk.takesTurns || undefined}
+        style={{ gridTemplate: desk.template }}
+      >
+        {source && showsPages && (
+          <SourcePane source={source} at={desk.at.pages} />
         )}
-        {sidePanel === 'issues' && !reading && (
+        <div className="stage">
+          <ScoreSurface
+            onIssue={(issue) => {
+              show('issues', true)
+              goTo(issue)
+            }}
+            keepsPlace={props.list !== undefined}
+            covered={covered}
+            onTurn={shell.turnPage}
+            onSwipe={(direction) => {
+              if (props.list) openNeighbour(direction)
+            }}
+          />
+          <div className="window-room" ref={room} />
+          {isAtMouse && !isByTouch && mode !== 'view' && !isTextOpen && (
+            <UnderBar run={run} />
+          )}
+          {isByTouch && !hasKeyboard && <Saying run={run} />}
+        </div>
+        {showsIssues && (
           <IssuesPanel
+            at={desk.at.issues}
+            isUnder={desk.under.includes('issues')}
             report={props.keptReport}
             onGo={goTo}
             onFix={fix}
-            onClose={() => setSidePanel(undefined)}
+            onClose={() => show('issues', false)}
+          />
+        )}
+        {showsFingering && (
+          <Fingering
+            room={room}
+            isMovable={!isPhone}
+            desk={desk}
+            deskWith={deskWith}
+            onCovers={setCovered}
+            onClose={() => show('fingering', false)}
           />
         )}
       </div>
@@ -555,15 +601,14 @@ export function EditorScreen(props: {
             onClose={() => setTypedLine(false)}
           />
         )}
-        <StatusLine
-          hints={settings.hints === 'shown'}
-          chordKeys={settings.chordKeys}
-          playing={playing}
-          linked={props.linked !== undefined}
-          run={run}
-        />
-        {isAtMouse && !isByTouch && mode !== 'view' && !isTextOpen && (
-          <UnderBar run={run} />
+        {(!isByTouch || hasKeyboard) && (
+          <StatusLine
+            hints={settings.hints === 'shown'}
+            chordKeys={settings.chordKeys}
+            playing={playing}
+            linked={props.linked !== undefined}
+            run={run}
+          />
         )}
       </div>
       {mode !== 'view' && <MorePanel run={run} />}
@@ -583,7 +628,7 @@ export function EditorScreen(props: {
         run={run}
         isLinked={props.linked !== undefined}
         piano={showsPiano}
-        issues={sidePanel === 'issues'}
+        issues={hasIssues}
       />
       <PartAsScore
         asked={partAsScore.asked}

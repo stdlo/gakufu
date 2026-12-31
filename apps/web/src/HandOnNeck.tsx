@@ -68,13 +68,14 @@ export function HandOnNeck(props: {
   guitar: Guitar
   // The notes shown.
   groups: NoteGroup[]
-  isLong: boolean
   // Whether a press on the neck writes a note.
   canPick: boolean
   name: string | undefined
   says: ReactNode
   // The other ways to play the notes than at the places marked on the neck.
   ways: ((onNeck: TabPosition[]) => ReactNode) | undefined
+  showsWays: boolean
+  onWays: () => void
   onHear: (notes: Note[]) => void
 }) {
   const { looking, part, staff, guitar, groups, canPick, ways } = props
@@ -117,7 +118,8 @@ export function HandOnNeck(props: {
           {canPick && <p>Press a string at a fret to put the note there.</p>}
         </>
       }
-      hasNames
+      showsWays={props.showsWays}
+      onWays={props.onWays}
       onHear={
         heard.length > 0 ? () => props.onHear(heard.map(noteOf)) : undefined
       }
@@ -148,7 +150,6 @@ export function HandOnNeck(props: {
         positions={positions}
         hand={hand?.places}
         next={isOne ? next?.places : undefined}
-        isLong={props.isLong}
         nameOf={
           showsNames ? (place) => pitchClassName(noteOf(place)) : undefined
         }

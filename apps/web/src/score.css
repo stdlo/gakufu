@@ -1,15 +1,22 @@
-/* The score, with the original pages on one side when it has them and
-   the list of its issues on the other. `hands.css` has where the fingering
-   panel stands. */
+/* The score and what stands beside it. `desk.ts` gives the grid, in which each
+   has a place of its own. */
 .work {
   flex: 1;
-  display: flex;
+  position: relative;
+  display: grid;
+  min-height: 0;
+}
+
+/* The score's place, with what lies over the page there and nowhere else. */
+.stage {
+  grid-area: score;
+  position: relative;
+  min-width: 0;
   min-height: 0;
 }
 
 .sheet {
-  flex: 1;
-  min-width: 0;
+  height: 100%;
   overflow: hidden auto;
   overscroll-behavior: contain;
   padding: var(--space-24) clamp(var(--space-8), 2.5vw, 32px) 0;
@@ -324,10 +331,9 @@
 
 /* The original pages a score was read from. */
 .source {
-  flex: 0 0 42%;
+  grid-area: pages;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  border-right: var(--line) solid var(--edge);
   background: var(--chrome);
   padding: var(--space-8);
 }
@@ -403,58 +409,33 @@
   outline: 2px solid var(--accent);
 }
 
-/* What stands beside the score: the list of its issues, or the fingering
-   panel. */
+/* What stands beside the score: the list of its issues, and the fingering. */
 .side {
-  flex: 0 0 var(--side);
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  border-left: var(--line) solid var(--edge);
   background: var(--chrome);
 }
 
-/* Between the original pages and what stands beside the score, the score would
-   be a strip, up to the width that leaves it 600 pixels there. The list or the
-   fingering panel stands under the pages instead, and the score is as wide as
-   with the pages alone. A fingering panel at the foot of the score or over it
-   leaves it that width already. */
-@media screen and (min-width: 801px) and (max-width: 1659px) and (min-height: 501px) {
-  .work:has(> .source):has(
-      > .side:not([data-side='bottom'], [data-lies='over'])
-    ) {
-    display: grid;
-    grid-template:
-      'source sheet' minmax(0, 1fr)
-      'side sheet' minmax(0, 1fr) / 42% minmax(0, 1fr);
+/* Each has a line where it meets what is next to it. */
+.work > [data-at='left'] {
+  border-right: var(--line) solid var(--edge);
+}
 
-    > .source {
-      grid-area: source;
-    }
+.work > [data-at='right'] {
+  border-left: var(--line) solid var(--edge);
+}
 
-    > .sheet {
-      grid-area: sheet;
-    }
+.work > [data-at='top'] {
+  border-bottom: var(--line) solid var(--edge);
+}
 
-    > .side {
-      grid-area: side;
-      border-top: var(--line) solid var(--edge);
-      border-right: var(--line) solid var(--edge);
-      border-left: none;
-    }
-
-    /* It ends over the bar that a click on the music opens. */
-    &:has(~ .foot > .bar.under) > .side::after {
-      content: '';
-      flex: none;
-      height: calc(var(--control) + 2 * var(--space-4));
-    }
-  }
+.work > :is([data-at='bottom'], [data-under]) {
+  border-top: var(--line) solid var(--edge);
 }
 
 /* The issues: a line for each, and under the one looked at, what can be done
    about it. The lines scroll under the heading, whose buttons stay in
    sight. */
 .issues {
+  grid-area: issues;
   display: flex;
   flex-direction: column;
   padding: var(--space-12) 0 0;

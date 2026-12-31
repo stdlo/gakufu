@@ -106,7 +106,7 @@
    moves. */
 .saying {
   position: absolute;
-  inset: auto 0 100%;
+  inset: auto 0 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

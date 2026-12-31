@@ -1,28 +1,36 @@
-import { useDeferredValue, useMemo } from 'react'
-import { DockChoice } from './DockChoice.tsx'
-import type { Dock } from './dock.ts'
+import { useDeferredValue, useMemo, useState, type RefObject } from 'react'
+import type { Desk, Side } from './desk.ts'
 import { Hand } from './Hand.tsx'
 import type { Looking } from './hands.ts'
 import './hands.css'
 import { Icon } from './icons.tsx'
 import { InstrumentsShown } from './InstrumentsShown.tsx'
 import { LOOK_UP } from './LookUp.tsx'
+import { NamesSwitch } from './NamesSwitch.tsx'
 import { useNotesShown } from './notesShown.ts'
 import { usePlaying } from './playback.ts'
 import { Opener } from './Popover.tsx'
 import { useShownOn, type ShownOn } from './shownOn.ts'
 import { useLastHeard } from './sounding.ts'
 import { useEditor } from './store.ts'
-import { keepFocus } from './Tool.tsx'
+import { Window } from './Window.tsx'
+import type { Covered } from './windowBox.ts'
 
-// The panel that shows how to play what is selected: the hand there and where
+// The window that shows how to play what is selected: the hand there and where
 // it goes next, on each instrument it is shown on. While the score plays it
 // follows the notes that are sounding.
-export function SidePanel(props: { dock: Dock; onClose: () => void }) {
-  const { dock } = props
+export function Fingering(props: {
+  room: RefObject<HTMLElement | null>
+  isMovable: boolean
+  desk: Desk
+  deskWith: (side: Side) => Desk
+  onCovers: (covered: Covered) => void
+  onClose: () => void
+}) {
   const score = useEditor((editor) => editor.score)
   const cursor = useEditor((editor) => editor.cursor)
   const passage = useEditor((editor) => editor.passage)
+  const isEditing = useEditor((editor) => editor.mode.name !== 'view')
   const isPlaying = usePlaying()
   const notes = useNotesShown()
   const { groups, isSounding } = notes
@@ -56,43 +64,56 @@ export function SidePanel(props: { dock: Dock; onClose: () => void }) {
       ? both.map((staff) => ({ ...on, staff, id: `piano ${staff}` }))
       : [one]
   })
-  const octaves = hands.length > 1 ? 2 : dock.octaves
+  // The hands that have their other ways shown.
+  const [withWays, setWithWays] = useState<string[]>([])
+  const toggleWays = (id: string) =>
+    setWithWays((shown) =>
+      shown.includes(id) ? shown.filter((one) => one !== id) : [...shown, id],
+    )
+  const hasNames = hands.some(({ instrument }) => instrument !== 'recorder')
+  const isPassage = !isSounding && groups.length > 1
   return (
-    <aside
-      className="side hands"
-      aria-label="Fingering"
-      data-help="hands"
-      data-side={dock.side}
-      data-lies={dock.lies}
+    <Window
+      title="Fingering"
+      about="hands"
+      room={props.room}
+      isMovable={props.isMovable}
+      desk={props.desk}
+      deskWith={props.deskWith}
+      onCovers={props.onCovers}
+      onClose={props.onClose}
+      shows={[
+        ...hands.map(({ id }) => id),
+        withWays,
+        isPassage,
+        isEditing,
+      ].join()}
+      options={
+        <>
+          <InstrumentsShown />
+          {hasNames && <NamesSwitch />}
+          <Opener
+            popover={LOOK_UP}
+            label="Look up a chord"
+            title="Look up a chord"
+          >
+            <Icon name="search" />
+            <span>Chord</span>
+          </Opener>
+        </>
+      }
     >
-      <div className="dock">
-        <DockChoice dock={dock} />
-        <button
-          className="tool"
-          aria-label="Hide"
-          title="Hide"
-          onPointerDown={keepFocus}
-          onClick={props.onClose}
-        >
-          <Icon name="close" />
-        </button>
-      </div>
       <div className="each-hand">
         {hands.map(({ id, ...on }) => (
-          <Hand key={id} {...on} {...{ notes, looking, octaves }} />
+          <Hand
+            key={id}
+            {...on}
+            {...{ notes, looking }}
+            showsWays={withWays.includes(id)}
+            onWays={() => toggleWays(id)}
+          />
         ))}
       </div>
-      <div className="more">
-        <InstrumentsShown />
-        <Opener
-          popover={LOOK_UP}
-          label="Look up a chord"
-          title="Look up a chord"
-        >
-          <Icon name="search" />
-          <span>Chord</span>
-        </Opener>
-      </div>
-    </aside>
+    </Window>
   )
 }
