@@ -90,9 +90,10 @@ export function shapes(page: Page): Promise<string[]> {
 
 export const facts = (page: Page) => sheet(page).locator('.facts').textContent()
 
+// To the library, once it lists what it holds.
 export async function toLibrary(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await page.getByRole('listitem').first().waitFor()
 }
 
 export const row = (page: Page, title: string) =>
