@@ -555,6 +555,20 @@ test('what is still being typed in “This song” is taken before one of its bu
   assert.deepEqual(errors, [])
 })
 
+test('a fret that is chosen for the capo and not set is not there when “This song” is opened again', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  await button(page, 'Options').click()
+  const capo = page
+    .getByRole('tabpanel', { name: 'This song' })
+    .getByLabel('Capo')
+  await capo.selectOption('Fret 5')
+  await page.keyboard.press('Escape')
+  await button(page, 'Options').click()
+  assert.equal(await capo.inputValue(), '2')
+  assert.deepEqual(errors, [])
+})
+
 test('what a pasted sheet left out is said once, in a line that opens', async () => {
   const { page, errors } = await openApp()
   await paste(page, `${PAPER_KITES}\n\nPlease rate this tab\n`)

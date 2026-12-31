@@ -12,6 +12,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Songs
 
+- A fret chosen for the capo and not set is not shown as the capo when Options is opened again.
 - “Make a score of a riff” writes a riff on four or five strings where the song's own strings sound, not an octave or two lower. One whose strings can't be told is refused.
 - “Make a song” holds each chord as long as the score does, through measures that name none, and says so where words leave no room for it.
 - “Tempo” sets the tempo a song plays at, whatever its strum patterns say, and “Make sheet music” takes the tempo of each section.

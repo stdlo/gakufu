@@ -221,8 +221,8 @@ type ThisSongProps = {
 
 // Which song it is, what is done with it, and under that what is set for it. A
 // song from a link has only what works while it is not kept.
-function SongPart(props: ThisSongProps) {
-  const { song, isLinked, onChange, onDo } = props
+function SongPart(props: ThisSongProps & { isOpen: boolean }) {
+  const { song, isLinked, isOpen, onChange, onDo } = props
   return (
     <>
       <p className="detail">
@@ -277,7 +277,8 @@ function SongPart(props: ThisSongProps) {
       {!isLinked && (
         <Names song={song} onChange={onChange} onRefused={props.onNotice} />
       )}
-      <Capo key={`capo ${song.capo}`} song={song} onChange={onChange} />
+      {/* A fret that was chosen and not set is not the capo once it closes. */}
+      <Capo key={`${song.capo} ${isOpen}`} song={song} onChange={onChange} />
       <div className="folds">
         {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
         <Sounds onHear={props.onHear} />
@@ -296,7 +297,7 @@ export function ThisSong(props: ThisSongProps) {
     <Options
       own={{
         name: 'This song',
-        holds: <SongPart {...props} />,
+        holds: <SongPart {...props} isOpen={isOpen} />,
       }}
       ways={
         <>
