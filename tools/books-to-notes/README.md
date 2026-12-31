@@ -29,7 +29,7 @@ Stop it with `Ctrl+C` whenever you like. The same command goes on with the piece
 
 It reads with one processor core and lets everything else on the computer go first. A Mac that sleeps stops it; `caffeinate -i pnpm books ~/Books` keeps the Mac awake until it is done.
 
-In Gakufu's library press “Import”, then “Open a folder”, and choose a book's folder, or `Gakufu` for all of them. Each book is one row that opens to its pieces, and each piece says how many issues are left, or “Checked” once you have settled every one. Bring the folder in again when more of it is read: the pieces you have stay as you left them.
+In Gakufu's library press “Import”, then “Open a folder”, and choose a book's folder, or `Gakufu` for all of them. Each book is one row that opens to its pieces, and each piece says how many issues are left, or “No issues left” once you have settled every one, which does not say that every note is right. Bring the folder in again when more of it is read: the pieces you have stay as you left them.
 
 ## What it does
 

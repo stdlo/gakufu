@@ -116,6 +116,15 @@ export async function loadBringTabSteps(): Promise<ComponentType> {
   return BringTabSteps
 }
 
+// What counts the issues of scores that were read from pages. Most visits have
+// none that is not counted.
+export function loadIssueCounts(): Promise<typeof import('./issueCounts.ts')> {
+  return fetched(
+    () => import('./issueCounts.ts'),
+    'The issues couldn’t be counted. Check the network.',
+  )
+}
+
 // What asks which part of a score a new one is made of. Most visits make none.
 export async function loadPartForm(): Promise<ComponentType<PartFormProps>> {
   const { PartForm } = await fetched(

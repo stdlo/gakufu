@@ -78,7 +78,7 @@ test('a folder’s pieces come in as a book named for it, in their order, and on
   assert.deepEqual(errors, [])
 })
 
-test('a piece says how many issues it has until each is settled, and then that it is checked', async (context) => {
+test('a piece says how many issues it has until each is settled, and then that none is left', async (context) => {
   const folder = await bookFolder(context)
   await writePiece(folder, 1)
   const { page, errors } = await openApp()
@@ -93,6 +93,27 @@ test('a piece says how many issues it has until each is settled, and then that i
     .getByRole('button', { name: '1 issue' })
     .waitFor({ state: 'detached' })
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await row.filter({ hasText: 'Checked' }).waitFor()
+  await row.filter({ hasText: 'No issues left' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a count of issues that the browser won’t keep leaves the piece’s row without one', async (context) => {
+  const folder = await bookFolder(context)
+  await writePiece(folder, 1)
+  const { page, errors } = await openApp()
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'listed' && typeof value.issues === 'number') {
+        document.documentElement.dataset.refused = value.id
+        throw new DOMException('Refused', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await bringIn(page, folder)
+  await page.locator('[data-refused="piece 1"]').waitFor()
+  await page.getByRole('link', { name: 'Book, No. 1' }).waitFor()
+  assert.equal(await page.getByText(/issue/).count(), 0)
   assert.deepEqual(errors, [])
 })

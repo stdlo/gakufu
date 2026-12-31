@@ -11,7 +11,7 @@ import { deletedLists, type DeletedList } from './deletedLists.ts'
 import { loadPages } from './lazy.ts'
 import type { ScoreList } from './lists.ts'
 import { chooseSetting, getSettings } from './settings.ts'
-import { listingOf } from './stored.ts'
+import { listingOf, markOf } from './stored.ts'
 
 export type Held = {
   scores: Listed[]
@@ -59,13 +59,16 @@ export async function openHeld(): Promise<Held> {
   return readHeld()
 }
 
-// One score listed as it was just read. The others are left as they are, which
-// takes no longer the more scores there are.
+// One score listed as it was just read, where it was stored again since it was
+// listed. The others are left as they are, which takes no longer the more scores
+// there are.
 export function withRead(held: Held, stored: Stored): Held {
   return {
     ...held,
     scores: held.scores.map((listed) =>
-      listed.id === stored.id ? listingOf(stored) : listed,
+      listed.id === stored.id && markOf(listed) !== markOf(stored)
+        ? listingOf(stored)
+        : listed,
     ),
   }
 }

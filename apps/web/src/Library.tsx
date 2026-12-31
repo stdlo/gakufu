@@ -7,7 +7,7 @@ import { openHeld, readHeld, type Held } from './held.ts'
 import { Help, useHelpEntries } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
-import { loadEditingWhenIdle } from './lazy.ts'
+import { loadEditingWhenIdle, loadIssueCounts } from './lazy.ts'
 import { LibraryHeader } from './LibraryHeader.tsx'
 import { NewList, NewListOpener } from './Lists.tsx'
 import { NewScore } from './NewScore.tsx'
@@ -141,6 +141,18 @@ export function Library(props: {
   useEffect(() => {
     if (isListed) loadEditingWhenIdle()
   }, [isListed])
+
+  useEffect(() => {
+    const uncounted = (held?.scores ?? []).filter(
+      ({ issues }) => issues === 'uncounted',
+    )
+    if (uncounted.length === 0) return
+    void loadIssueCounts()
+      .then(({ countIssues }) => countIssues(uncounted.map(({ id }) => id)))
+      .then((isAnyCounted) => (isAnyCounted ? listAll() : undefined))
+      // The rows only don't say how many there are.
+      .catch(() => undefined)
+  }, [held])
 
   function choose(what: 'files' | 'folder') {
     const picker = filePicker.current

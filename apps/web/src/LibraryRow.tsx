@@ -36,9 +36,10 @@ export function signOf({ pages, song }: Listed): IconName {
   return pages === undefined ? 'note' : 'sheet'
 }
 
-// A piece is checked only once a person has settled each of its issues.
+// That none is left says that a person settled each, and not that every note is
+// as it is printed.
 function issuesLeft(count: number): string {
-  if (count === 0) return 'Checked'
+  if (count === 0) return 'No issues left'
   return count === 1 ? '1 issue' : `${count} issues`
 }
 
@@ -50,7 +51,7 @@ export function factsOf(listed: Listed): string[] {
   return [
     instruments.map((name) => INSTRUMENT_NAMES[name]).join(', '),
     `${measures} ${measures === 1 ? 'measure' : 'measures'}`,
-    ...(issues === undefined ? [] : [issuesLeft(issues)]),
+    ...(typeof issues === 'number' ? [issuesLeft(issues)] : []),
   ]
 }
 

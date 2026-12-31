@@ -272,7 +272,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'F8 goes to the next, Shift+F8 to the one before, and ! shows or hides the list.',
     '“Fine as written” takes one off the list, and Undo brings it back. While editing, Enter does the same.',
     'It is listed again only if its measure changes.',
-    'A score read from pages has how many are left in its row in the library, and “Checked” once you settled each.',
+    'A score read from pages has how many are left in its row in the library, and “No issues left” once you settled each.',
     'What an import left out or changed for good is in the bar over the score, and stays under the list.',
   ],
   lists: [
