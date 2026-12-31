@@ -6,7 +6,12 @@ import { createServer, type Server } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { after, afterEach, before } from 'node:test'
 import { launch } from '@gakufu/test-browser'
-import type { Browser, BrowserContext, BrowserContextOptions } from 'playwright'
+import type {
+  Browser,
+  BrowserContext,
+  BrowserContextOptions,
+  Page,
+} from 'playwright'
 import { builtApp } from './builtApp.ts'
 
 const TYPES: Record<string, string> = {
@@ -88,4 +93,11 @@ export function newContext(
   options: BrowserContextOptions = {},
 ): Promise<BrowserContext> {
   return browser.newContext({ serviceWorkers: 'block', ...options })
+}
+
+// Resolves once the library is on the page with what it holds listed. Its
+// heading is there sooner, while the library is still being read: a row
+// that is counted then, or looked for and not found, is not there yet.
+export async function libraryListed(page: Page): Promise<void> {
+  await page.locator('main.library > :is(ul.rows, p.empty)').waitFor()
 }

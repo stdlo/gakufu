@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BrowserContextOptions, Page } from 'playwright'
-import { address, newContext } from './app.ts'
+import { address, libraryListed, newContext } from './app.ts'
 import { assertPageShown, minuetPages, minuetScore } from './editorPage.ts'
 import { savedScore } from './savedScore.ts'
 
@@ -31,7 +31,7 @@ async function openMinuet(
     await page.route('**/later/place/**', (route) => route.abort())
   }
   await page.goto(address)
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   await page
     .locator('input[type=file]')
     .setInputFiles([minuetPages, minuetScore])

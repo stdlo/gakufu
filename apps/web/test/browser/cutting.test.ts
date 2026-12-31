@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { BrowserContextOptions, Locator, Page } from 'playwright'
-import { address, newContext } from './app.ts'
+import { address, libraryListed, newContext } from './app.ts'
 import {
   BOOK,
   type DrawnLine,
@@ -419,7 +419,7 @@ test('the cuts are as they were left when the page is gone back to', async () =>
   const { page, errors } = await openBook()
   await button(page, 'Join No. 2 to the one before').click()
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   await page.goBack()
   await page.getByLabel('Name of the book').waitFor()
   assert.deepEqual(await lineCounts(page), [5, 1])
@@ -1033,7 +1033,7 @@ test('a score that is still being stored as the page is left is known of when it
       }),
   )
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   await page.goBack()
   await page.evaluate(() => {
     window.standInReader.waits = false

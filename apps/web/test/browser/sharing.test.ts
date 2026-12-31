@@ -15,7 +15,7 @@ import {
 } from '@gakufu/core'
 import { clipboardPermissions } from '@gakufu/test-browser'
 import type { Download, Page } from 'playwright'
-import { address, newContext } from './app.ts'
+import { address, libraryListed, newContext } from './app.ts'
 import { barsNoted, noteBars } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
 import { inTrash, openTrash } from './trash.ts'
@@ -138,7 +138,7 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
   const file = await download.path()
 
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   await page.locator('input[type=file]').setInputFiles(file)
   await page.locator('.systems svg').first().waitFor()
   await page.getByRole('link', { name: 'Back to the library' }).click()
@@ -601,7 +601,7 @@ async function openWithout(part: string): Promise<Page> {
   await context.route(`**/assets/${part}-*`, (route) => route.abort())
   const page = await context.newPage()
   await page.goto(address)
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   return page
 }
 
@@ -676,7 +676,7 @@ test('while the editor is fetched the score’s title and that it is opening are
     'Opening the score.',
   )
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   await noteBars(page)
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.getByRole('heading', { name: 'Ode to Joy' }).waitFor()

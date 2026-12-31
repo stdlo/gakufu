@@ -40,17 +40,44 @@ export function chromiumOnly(reason: string): { skip: string | false } {
   return skippedIn(['firefox', 'webkit'], reason)
 }
 
+// How many times slower `SLOW_CPU` makes the processor of every page: 1
+// with nothing set.
+function slowdown(): number {
+  const times = Number(process.env.SLOW_CPU ?? 1)
+  if (!(times >= 1)) {
+    throw new Error(`SLOW_CPU is “${process.env.SLOW_CPU}”: it is 1 or more.`)
+  }
+  return times
+}
+
+// Gives every page the browser opens from now on a slower processor, as
+// DevTools does. A test that waits for too little then fails nearly every
+// time, where on a fast machine it fails once in many runs.
+function slowPagesOf(browser: Browser, times: number): void {
+  const newContext = browser.newContext.bind(browser)
+  browser.newContext = async (options) => {
+    const context = await newContext(options)
+    context.on('page', async (page) => {
+      const session = await context.newCDPSession(page)
+      await session.send('Emulation.setCPUThrottlingRate', { rate: times })
+    })
+    return context
+  }
+}
+
 // Starts the browser. `CHROMIUM_PATH` names a Chromium other than
 // Playwright's own. With `hasMicrophone`, the browser has its own
 // microphone for tests, given without asking. WebKit always has one, for
-// a page of a context made with `microphoneAllowed`.
-export function launch(
+// a page of a context made with `microphoneAllowed`. `SLOW_CPU=6` slows
+// the processor of Chromium's pages six times.
+export async function launch(
   options: { hasMicrophone?: boolean } = {},
 ): Promise<Browser> {
   const { hasMicrophone = false } = options
+  const times = slowdown()
   if (engine === 'chromium') {
     const executablePath = process.env.CHROMIUM_PATH
-    return chromium.launch({
+    const browser = await chromium.launch({
       // Playwright's own is else a smaller one with no window, which can't
       // keep the screen on.
       ...(executablePath ? { executablePath } : { channel: 'chromium' }),
@@ -61,7 +88,10 @@ export function launch(
           ]
         : [],
     })
+    if (times > 1) slowPagesOf(browser, times)
+    return browser
   }
+  if (times > 1) throw new Error('SLOW_CPU slows only Chromium.')
   if (engine === 'firefox') {
     return firefox.launch({
       firefoxUserPrefs: hasMicrophone

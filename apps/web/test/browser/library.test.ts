@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BrowserContextOptions, Page } from 'playwright'
-import { address, newContext } from './app.ts'
+import { address, libraryListed, newContext } from './app.ts'
 import { showKeyboard } from './phonePage.ts'
 import { putBook } from './savedScore.ts'
 import { emptyTrash, inTrash, openTrash, trashOf } from './trash.ts'
@@ -46,7 +46,7 @@ async function openAndLeave(page: Page, name: RegExp): Promise<void> {
   await page.getByRole('link', { name }).click()
   await page.locator('.systems svg').first().waitFor()
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   await page.locator('main > .rows > li').first().waitFor()
 }
 

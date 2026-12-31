@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import type { BrowserContextOptions, Locator, Page } from 'playwright'
 import type { Changelog } from '../../src/changelog.ts'
 import type { Build, Ran } from '../../src/lastBuild.ts'
-import { address, newContext } from './app.ts'
+import { address, libraryListed, newContext } from './app.ts'
 import { builtApp } from './builtApp.ts'
 import {
   focusedName,
@@ -41,7 +41,7 @@ test('an appearance option is applied at once and kept after a reload', async ()
   }
   assert.deepEqual(await applied(), chosen)
   await page.reload()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   assert.deepEqual(await applied(), chosen)
   assert.deepEqual(errors, [])
 })

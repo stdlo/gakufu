@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Page } from 'playwright'
-import { address } from './app.ts'
+import { address, libraryListed } from './app.ts'
 import {
   microphoneByTheSpeakers,
   newRecorderScore,
@@ -224,7 +224,7 @@ test('a tool is opened by its address, with its files fetched only then, and one
   await button(page, 'Tuner').click()
   await page.getByText('Press Start, then play a string.').waitFor()
   await page.goBack()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   assert.equal(await button(page, 'Start').count(), 0)
 
   // The one that was used last opens again, and leads to the library where

@@ -2,7 +2,7 @@
 // one.
 
 import type { Locator, Page } from 'playwright'
-import { address, newContext } from './app.ts'
+import { address, libraryListed, newContext } from './app.ts'
 
 export const PHONE = { width: 390, height: 844 }
 export const COMPUTER = { width: 1280, height: 820 }
@@ -49,7 +49,7 @@ export async function openApp(
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(address)
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   return { page, errors }
 }
 

@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { newScore, scoreToFile, writeTake, type Score } from '@gakufu/core'
 import type { Page } from 'playwright'
-import { address } from './app.ts'
+import { address, libraryListed } from './app.ts'
 import { savedScore } from './savedScore.ts'
 import {
   ANOTHER_WAY,
@@ -840,7 +840,7 @@ const WAYS_OUT: [string, (page: Page) => Promise<void>][] = [
     'leaving the score',
     async (page) => {
       await page.getByRole('link', { name: 'Back to the library' }).click()
-      await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+      await libraryListed(page)
     },
   ],
 ]
@@ -915,7 +915,7 @@ test('a browser with an audio session is told the page records as well as plays 
   const { page, errors } = await openApp(microphoneByTheSpeakers)
   await page.addInitScript(audioSession)
   await page.reload()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   await newRecorderScore(page, 'Session')
   await page.evaluate(() => window.standIn.allow())
   const session = () => page.evaluate(() => navigator.audioSession?.type)
@@ -1205,7 +1205,7 @@ const WAYS_TO_LEAVE: [string, (page: Page) => Promise<void>][] = [
     'leaving the score while a take is recorded',
     async (page) => {
       await page.getByRole('link', { name: 'Back to the library' }).click()
-      await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+      await libraryListed(page)
     },
   ],
   [

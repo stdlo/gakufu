@@ -2,6 +2,7 @@
 // it, and the button that opens it.
 // What a slide means is tested by itself, in `test/circle.test.ts`.
 
+import { stopClockIn } from './editorPage.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
@@ -288,7 +289,10 @@ test('a finger that rests for less than half a second, or creeps, scrolls, and a
   const { page, errors, finger } = await openApp()
   const before = await stored(page, ODE)
   const note = await notehead(page, 1)
+  // Only the test moves the clock: on a slow machine the time between two
+  // of its steps would count as resting too.
   await page.clock.install()
+  await stopClockIn(page, 0)
   await finger.down(note)
   await page.clock.runFor(450)
   assert.equal(await circleOn(page).count(), 0)

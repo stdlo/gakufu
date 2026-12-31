@@ -24,7 +24,7 @@ import {
 } from '@gakufu/core'
 import { engine } from '@gakufu/test-browser'
 import type { Download, Page } from 'playwright'
-import { address, newContext } from './app.ts'
+import { address, libraryListed, newContext } from './app.ts'
 import { FOUR_ISSUES } from './fourIssues.ts'
 import { laidOut } from './laidOut.ts'
 import { keptOf, savedScore } from './savedScore.ts'
@@ -2220,7 +2220,7 @@ test('stored settings that are not choices fall back to the defaults, and one th
     ),
   )
   await page.reload()
-  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  await libraryListed(page)
   assert.deepEqual(
     await page.evaluate(() => ({ ...document.documentElement.dataset })),
     {
