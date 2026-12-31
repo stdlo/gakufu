@@ -3,6 +3,7 @@ import { describe, test } from 'node:test'
 import {
   ACCIDENTAL_TEXT,
   newScore,
+  newTakeScore,
   clearUnsure,
   playedNotes,
   setChordSymbol,
@@ -701,5 +702,86 @@ describe('the click of a take', () => {
       measure: 1,
       tick: 1.5 * QUARTER,
     })
+  })
+})
+
+describe('a take on its own', () => {
+  const options = {
+    id: 'take',
+    title: 'Whistled',
+    instrument: 'recorder',
+    key: { fifths: 1, mode: 'major' },
+    time: { beats: 3, beatType: 4 },
+  } as const
+
+  test('is written as a new score, in its time, its key, and its tempo', () => {
+    const notes = [
+      { midi: 79, start: 0.02, end: 0.45 },
+      { midi: 78, start: 0.55, end: 0.7 },
+      { midi: 76, start: 0.76, end: 0.98 },
+      { midi: 74, start: 1.04, end: 1.5 },
+      { midi: 79, start: 1.5, end: 2.9 },
+    ]
+    const taken = newTakeScore({ notes, tempo: 120, grid: 'eighth' }, options)
+    assert.deepEqual(written(taken.score), [
+      [['G5 quarter', 'F#5 eighth', 'E5 eighth', 'D5 quarter']],
+      [['G5 half.']],
+    ])
+    assert.equal(taken.score.measures[0]?.tempo, 120)
+    assert.equal(taken.score.title, 'Whistled')
+    assert.equal(taken.missing, 0)
+    assert.equal(Math.round(taken.moved * 1000), 50)
+  })
+
+  test('has a pickup for what is played before the first beat', () => {
+    const notes = [
+      { midi: 74, start: -0.52, end: -0.02 },
+      { midi: 79, start: 0, end: 1.5 },
+    ]
+    const { score } = newTakeScore(
+      { notes, tempo: 120, grid: 'eighth' },
+      options,
+    )
+    assert.deepEqual(written(score), [[['D5 quarter']], [['G5 half.']]])
+    assert.equal(score.measures[0]?.pickup, true)
+  })
+
+  test('leaves out the measures before its first note', () => {
+    const notes = [{ midi: 79, start: 3.5, end: 4 }]
+    const { score } = newTakeScore(
+      { notes, tempo: 120, grid: 'eighth' },
+      options,
+    )
+    assert.deepEqual(written(score), [
+      [['rest quarter', 'G5 quarter', 'rest quarter']],
+    ])
+  })
+
+  test('is moved by octaves onto its instrument, and says which notes gave way', () => {
+    const notes = [
+      { midi: 55, start: 0, end: 0.5 },
+      { midi: 57, start: 0.05, end: 0.2 },
+      { midi: 59, start: 0.5, end: 1 },
+    ]
+    const taken = newTakeScore({ notes, tempo: 120, grid: 'eighth' }, options)
+    assert.equal(taken.octaves, 2)
+    assert.equal(taken.missing, 1)
+    assert.deepEqual(written(taken.score), [
+      [['G5 quarter', 'B5 quarter', 'rest quarter']],
+    ])
+  })
+
+  test('is written in two hands for a piano', () => {
+    const notes = [
+      { midi: 48, start: 0, end: 1.4 },
+      { midi: 72, start: 0, end: 0.5 },
+      { midi: 76, start: 0.5, end: 1.4 },
+    ]
+    const { score } = newTakeScore(
+      { notes, tempo: 120, grid: 'eighth' },
+      { ...options, instrument: 'piano' },
+    )
+    assert.deepEqual(written(score, 0), [[['C5 quarter', 'E5 half']]])
+    assert.deepEqual(written(score, 1), [[['C3 half.']]])
   })
 })

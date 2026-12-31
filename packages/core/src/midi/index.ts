@@ -1,3 +1,5 @@
+export { likelyKey } from './bars.ts'
 export { exportMidi } from './export.ts'
+export { exportTakeMidi, type TakeMidi } from './exportTake.ts'
 export { importMidi } from './import.ts'
 export { isMidi, MidiError } from './read.ts'

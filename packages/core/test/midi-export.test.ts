@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   exportMidi,
+  exportTakeMidi,
   newScore,
   setDynamic,
   setMeasureMeta,
@@ -259,4 +260,42 @@ test('a score with octave lines exports the same MIDI file, byte for byte, as wi
     '00905450',
     '00901850',
   ])
+})
+
+test('a take is written as it was played, with tempos that follow its beats', () => {
+  const file = readMidi(
+    exportTakeMidi({
+      title: 'Whistled',
+      instrument: 'recorder',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      // The first is played before the first downbeat.
+      notes: [
+        { midi: 79, start: -0.5, end: 0 },
+        { midi: 84, start: 0.01, end: 0.9 },
+        { midi: 86, start: 4, end: 6 },
+      ],
+      tempos: [
+        { from: 0, tempo: 120 },
+        { from: 4, tempo: 90 },
+      ],
+    }),
+  )
+  assert.deepEqual(
+    file.lines.flatMap(({ notes }) =>
+      notes.map(({ midi, start, end }) => [midi, start, end]),
+    ),
+    [
+      [79, 3.5 * QUARTER, 4 * QUARTER],
+      [84, 4 * QUARTER + 67, 4.9 * QUARTER],
+      [86, 8 * QUARTER, 10 * QUARTER],
+    ],
+  )
+  assert.deepEqual(
+    file.tempos.map(({ tick, microseconds }) => [tick, microseconds]),
+    [
+      [0, 500_000],
+      [8 * QUARTER, 666_667],
+    ],
+  )
 })
