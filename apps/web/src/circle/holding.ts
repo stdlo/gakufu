@@ -75,6 +75,45 @@ function findUnder(
   }
 }
 
+// Whether a finger that rests there would have a circle open round it, which it
+// is shown from the moment it comes down.
+export function canHold(under: Under, point: Point): boolean {
+  const editor = getEditor()
+  const { name } = editor.mode
+  if (name === 'lyrics' || name === 'chords' || holdsSelecting(editor)) {
+    return false
+  }
+  const found = findUnder(under, editor, point)
+  return (
+    found !== undefined &&
+    kindSelected({ ...found.selecting, mode: found.mode }) !== undefined
+  )
+}
+
+// The note or rest a tap is on, whose circle opens at its usual place: what is
+// selected once the tap has selected, where the finger was no further from it
+// than one that holds it may be. A measure has its circle at a second tap.
+export function tapped(
+  under: Under,
+  point: Point,
+  isTwice: boolean,
+): Pick<Held, 'kind' | 'verse'> | undefined {
+  const editor = getEditor()
+  const { name } = editor.mode
+  if (name !== 'normal' && name !== 'measures') return undefined
+  const held = kindSelected(editor)
+  if (held?.kind === 'measure') return isTwice ? held : undefined
+  const hit = under.hitAt(point)
+  const ref = hit && refAt(hit, undefined)
+  const isOnIt =
+    ref !== undefined &&
+    editor.selection !== undefined &&
+    sameEvent(ref, editor.selection.head) &&
+    under.awayFrom(ref, point) <= FINGER_REACH
+  const isNote = held?.kind === 'note' || held?.kind === 'rest'
+  return isOnIt && isNote ? held : undefined
+}
+
 // Selects what a finger has rested on, for the circle to open for it, or finds
 // nothing there that has one. While viewing, it is touched as by a tap. A finger
 // does nothing so while words are typed, or while selecting is held on, when it
@@ -83,7 +122,7 @@ function findUnder(
 export function takeHold(
   under: Under,
   point: Point,
-): Omit<Held, 'at' | 'by'> | undefined {
+): Pick<Held, 'kind' | 'verse' | 'writing'> | undefined {
   const editor = getEditor()
   const { name } = editor.mode
   const isTyping = name === 'lyrics' || name === 'chords'

@@ -19,6 +19,7 @@ import {
 } from './circles.ts'
 import { Said, type Taken } from './Said.tsx'
 import { SignOf } from './SignOf.tsx'
+import { usualPlace } from './usualPlace.ts'
 import { goOnWriting } from './writing.ts'
 import './circle.css'
 
@@ -31,20 +32,32 @@ const NAMED: Record<CircleKind, string> = {
   finger: 'What to do with the finger',
 }
 
+// The commands a circle offers itself, on it or among the choices of a choice.
+function commandsOn(choices: Choice[]): string[] {
+  return choices
+    .flatMap(({ command, ring = [] }) => [
+      command,
+      ...ring.map((one) => one.command),
+    ])
+    .flatMap((command) => (command?.id ? [command.id] : []))
+}
+
 // The round button at the thumb. It opens the circle for what is selected as a
 // finger comes down on it, so that a slide from there is a slide from a note.
-export function CircleButton(props: { onHold: (held: Held) => void }) {
+export function CircleButton(props: {
+  isOpen: boolean
+  onHold: (held: Held) => void
+}) {
   const { thumb } = useSettings()
   const selected = useEditor((editor) => kindSelected(editor)?.kind)
   if (!selected) return null
-  function open(button: Element, by?: Held['by']) {
+  function open(by?: Held['by']) {
     const editor = getEditor()
     const kind = kindSelected(editor)
-    const { left, top, width, height } = button.getBoundingClientRect()
-    const at = { x: left + width / 2, y: top + height / 2 }
     if (!kind) return
     const writing = editor.mode.name === 'notes' && { writing: editor }
-    props.onHold({ ...kind, at, ...(by && { by }), ...writing })
+    const at = usualPlace()
+    props.onHold({ ...kind, at, place: 'usual', ...(by && { by }), ...writing })
   }
   return (
     <button
@@ -52,16 +65,17 @@ export function CircleButton(props: { onHold: (held: Held) => void }) {
       data-thumb={thumb}
       aria-label="What to do"
       aria-haspopup="menu"
+      aria-expanded={props.isOpen}
       onPointerDown={(event) => {
         if (event.button !== 0 || !event.isPrimary) return
         event.preventDefault()
         keepPageStill(event.target)
         takeFinger()
-        open(event.currentTarget, { pointerId: event.pointerId })
+        open({ pointerId: event.pointerId })
       }}
       // A key, and a screen reader, click with no press.
-      onClick={({ detail, currentTarget }) => {
-        if (detail === 0) open(currentTarget)
+      onClick={({ detail }) => {
+        if (detail === 0) open()
       }}
     >
       <SignOf sign={KIND_SIGN[selected]} />
@@ -77,7 +91,9 @@ export function CircleTools(props: {
   onHold: (held: Held | undefined) => void
 }) {
   const { run, held, onHold } = props
-  const [hasMore, setMore] = useState(false)
+  // What the circle that “More” was chosen on offers itself, while its list is
+  // open, which then leaves that out.
+  const [more, setMore] = useState<string[]>()
   const [taken, setTaken] = useState<Taken>()
   // The writing that goes on once what is held has been changed.
   const writing = useRef<Editor>(undefined)
@@ -109,7 +125,7 @@ export function CircleTools(props: {
       mode: modeFor(held, editor),
     }))
     if (!command) {
-      setMore(true)
+      setMore(commandsOn(choices))
       return
     }
     const { score } = getEditor()
@@ -125,7 +141,7 @@ export function CircleTools(props: {
   // was held as well. Writing goes on once the menu is closed, and is left for
   // the search.
   function closeMore(chosen?: Command) {
-    setMore(false)
+    setMore(undefined)
     const menu = document.querySelector<HTMLElement>(
       '[popover=auto]:popover-open',
     )
@@ -141,7 +157,7 @@ export function CircleTools(props: {
 
   return (
     <>
-      {hasMore && <PlusSheet run={run} onClose={closeMore} />}
+      {more && <PlusSheet run={run} besides={more} onClose={closeMore} />}
       {taken && (
         <Said taken={taken} run={run} onClose={() => setTaken(undefined)} />
       )}

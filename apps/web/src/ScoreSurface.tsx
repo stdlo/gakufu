@@ -92,7 +92,7 @@ export function ScoreSurface(props: {
   covered: Covered | undefined
   // Given while a finger that rests on the music opens the circle of choices
   // for what it is on. A finger then moves the note that is selected, too.
-  onHold: ((held: Held) => void) | undefined
+  onHold: ((held: Held | undefined) => void) | undefined
   // A tap on a side of the page while reading: a turn on, or back.
   onTurn: (direction: 1 | -1) => void
   // A tap in its middle while reading, or by touch round the music while
@@ -200,7 +200,7 @@ export function ScoreSurface(props: {
   )
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
-  const { ghost, passing, handlers } = useScorePointer(
+  const { ghost, passing, holding, handlers } = useScorePointer(
     { view, systems },
     props.onHold,
   )
@@ -738,6 +738,7 @@ export function ScoreSurface(props: {
         </div>
       </div>
       <div className="passing-name" ref={passing} hidden />
+      <div className="hold-ring" ref={holding} hidden />
     </>
   )
 }

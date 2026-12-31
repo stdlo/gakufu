@@ -7,7 +7,8 @@ import { expectSound } from '@gakufu/playback'
 import type { Hit } from '@gakufu/render'
 import { useEffect, useRef } from 'react'
 import type { Held } from './circle/circles.ts'
-import { HOLD_MS, STILL, takeHold } from './circle/holding.ts'
+import { canHold, HOLD_MS, STILL, takeHold, tapped } from './circle/holding.ts'
+import { usualPlace } from './circle/usualPlace.ts'
 import {
   goToWrite,
   headAt,
@@ -113,9 +114,11 @@ function extendTo(hit: Hit | undefined): void {
 // the note a click would write, and the one that names the note a finger moves.
 export function useScorePointer(
   drawn: Drawn,
-  // Given while a finger that rests opens the circle of choices for what it is
-  // on. A finger then moves the note that is selected, too.
-  onHold: ((held: Held) => void) | undefined,
+  // Given while a finger opens the circle of choices for what it is on: round
+  // itself where it rests, and at the circle's usual place where it taps. A tap
+  // on anything else closes the circle, with nothing held. A finger then moves
+  // the note that is selected, too.
+  onHold: ((held: Held | undefined) => void) | undefined,
 ) {
   const { view } = drawn
   const under = lookUnder(drawn)
@@ -123,6 +126,7 @@ export function useScorePointer(
     under
   const ghost = useRef<HTMLDivElement>(null)
   const passing = useRef<HTMLDivElement>(null)
+  const holding = useRef<HTMLDivElement>(null)
   const mode = useEditor((editor) => editor.mode.name)
   // Undefined while a mouse is used, and once two fingers are down.
   const contact = useRef<Contact>(undefined)
@@ -171,6 +175,7 @@ export function useScorePointer(
         putNoteBack()
       }
       contact.current = undefined
+      showHolding(undefined)
     }
     function onTouchStart(event: TouchEvent) {
       if (!isOfHand) return
@@ -318,6 +323,7 @@ export function useScorePointer(
   // Opens the circle for what a finger has rested on, which then belongs to
   // the circle.
   function hold(from: Contact) {
+    showHolding(undefined)
     if (!onHold || contact.current !== from) return
     const held = takeHold(under, { clientX: from.x, clientY: from.y })
     if (!held) return
@@ -325,14 +331,39 @@ export function useScorePointer(
     keepPageStill(from.target)
     takeFinger()
     const { x, y, pointerId } = from
-    onHold({ ...held, at: { x, y }, by: { pointerId } })
+    onHold({ ...held, at: { x, y }, place: 'finger', by: { pointerId } })
   }
 
-  // Waits for a finger to have rested where it is now.
-  function awaitHold(from: Contact, { clientX: x, clientY: y }: Point) {
+  // Shows a finger that a circle is about to open round it: a ring that closes
+  // in on it for as long as it has to rest, from the moment it does. Shown
+  // anew, it starts over.
+  function showHolding(at: { x: number; y: number } | undefined) {
+    const ring = holding.current
+    if (!ring) return
+    ring.hidden = true
+    if (!at) return
+    ring.style.left = `${at.x}px`
+    ring.style.top = `${at.y}px`
+    // Read, so that the browser starts the ring's motion from its beginning.
+    void ring.offsetWidth
+    ring.hidden = false
+  }
+
+  // Waits for a finger to have rested where it is now, on something that has a
+  // circle.
+  function awaitHold(from: Contact, point: Point) {
+    const { clientX: x, clientY: y } = point
     clearTimeout(from.resting)
     from.restsAt = { x, y }
+    if (!canHold(under, point)) return
+    showHolding({ x, y })
     from.resting = setTimeout(() => hold(from), HOLD_MS)
+  }
+
+  // A finger that goes on, or is lifted, is not holding.
+  function endHold(from: Contact) {
+    clearTimeout(from.resting)
+    showHolding(undefined)
   }
 
   function onPointerDown(event: React.PointerEvent) {
@@ -391,7 +422,7 @@ export function useScorePointer(
   function onPointerUp(event: React.PointerEvent) {
     const from = contact.current
     if (from?.pointerId !== event.pointerId) return
-    clearTimeout(from.resting)
+    endHold(from)
     if (from.isMoving) {
       // The browser lets only the end of a touch turn the sound on, for the
       // next note that is moved where this one was not heard.
@@ -472,38 +503,53 @@ export function useScorePointer(
     return true
   }
 
+  // A tap while viewing touches what it is on, and changes nothing.
+  function tapWhileViewing(event: React.MouseEvent) {
+    const written = writtenAt(event)
+    if (written) {
+      event.stopPropagation()
+      update((editor) => touch(selectWritten(editor, written), modeOf(written)))
+      return
+    }
+    if (!isOnMusic(event)) return
+    // What the page round the music does at a tap is not done as well.
+    event.stopPropagation()
+    const isTwice = isSecondTap(event)
+    if (isTwice) pressTwice(event)
+    else press(event)
+    update((editor) =>
+      touch(
+        editor,
+        isTwice ? { name: 'measures', staves: 'one' } : { name: 'normal' },
+      ),
+    )
+  }
+
+  // A tap while the score is changed selects, and says whether it was the
+  // second of two on one thing.
+  function tapWhileChanging(event: React.MouseEvent): boolean {
+    const isTwice = isSecondTap(event)
+    if (goesOn(event)) return isTwice
+    if (isTwice && getEditor().mode.name !== 'notes') pressTwice(event)
+    else press(event)
+    return isTwice
+  }
+
   function onClick(event: React.MouseEvent) {
     // A mouse has already pressed, and a drag has selected or moved a note.
     if (!contact.current || contact.current.isSelecting) return
     // The next drag may sound a note, and only a tap may turn the sound on.
     if (onHold) expectSound()
     if (getEditor().mode.name === 'view') {
-      const written = writtenAt(event)
-      if (written) {
-        event.stopPropagation()
-        update((editor) =>
-          touch(selectWritten(editor, written), modeOf(written)),
-        )
-        return
-      }
-      if (!isOnMusic(event)) return
-      // What the page round the music does at a tap is not done as well.
-      event.stopPropagation()
-      const isTwice = isSecondTap(event)
-      if (isTwice) pressTwice(event)
-      else press(event)
-      update((editor) =>
-        touch(
-          editor,
-          isTwice ? { name: 'measures', staves: 'one' } : { name: 'normal' },
-        ),
-      )
+      tapWhileViewing(event)
+      onHold?.(undefined)
       return
     }
-    const isTwice = isSecondTap(event)
-    if (goesOn(event)) return
-    if (isTwice && getEditor().mode.name !== 'notes') pressTwice(event)
-    else press(event)
+    const isTwice = tapWhileChanging(event)
+    // The circle goes to the note or rest a tap is on, and closes at a tap on
+    // anything else.
+    const held = tapped(under, event, isTwice)
+    onHold?.(held && { ...held, at: usualPlace(), place: 'usual' })
   }
 
   function onDoubleClick(event: React.MouseEvent) {
@@ -520,7 +566,7 @@ export function useScorePointer(
     const along = Math.abs(event.clientY - from.y)
     if (Math.max(across, along) >= DRAG_START) {
       from.hasMoved = true
-      clearTimeout(from.resting)
+      endHold(from)
     } else if (onHold && !from.hasMoved) {
       const { x, y } = from.restsAt
       const gone = Math.hypot(event.clientX - x, event.clientY - y)
@@ -593,6 +639,7 @@ export function useScorePointer(
     },
     onPointerCancel: ({ pointerId }: React.PointerEvent) => {
       if (contact.current?.pointerId !== pointerId) return
+      endHold(contact.current)
       if (contact.current.isMoving) return putNoteBack()
       offerRun()
       contact.current = undefined
@@ -606,5 +653,5 @@ export function useScorePointer(
       if (ghost.current) ghost.current.hidden = true
     },
   }
-  return { ghost, passing, handlers }
+  return { ghost, passing, holding, handlers }
 }

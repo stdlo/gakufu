@@ -1,18 +1,22 @@
 /* The circle of choices round a finger, and the round button that opens it. */
 
-/* All of the screen, so that a press beside the circle closes it and does
-   nothing else. Its padding is what the circle keeps clear of. */
+/* All of the screen. Its padding is what the circle keeps clear of. A press
+   beside a circle at its usual place goes through to the page, where one on
+   another note takes the circle to that note. */
 .circle-layer {
   position: fixed;
   z-index: 10;
   inset: 0;
   padding: var(--inset-top) var(--inset-right) var(--inset-bottom)
     var(--inset-left);
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-  touch-action: none;
   outline: none;
+  pointer-events: none;
+
+  /* A press beside a circle round a finger closes it and does nothing else. */
+  &[data-place='finger'] {
+    touch-action: none;
+    pointer-events: auto;
+  }
 }
 
 /* A point, with everything of the circle placed from it. */
@@ -37,6 +41,61 @@
   display: grid;
   place-items: center;
   translate: -50% -50%;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+/* The choices of a choice lie on a plate with a second rim, the edge of the
+   circle they came out of, and their middle says whose they are and is the way
+   back. */
+/* A circle that goes is a picture, which no press is on. */
+.circle-parting > .circle > * {
+  pointer-events: none;
+}
+
+.circle[data-inner] > .circle-plate {
+  box-shadow:
+    0 0 0 8px var(--chrome),
+    0 0 0 calc(8px + var(--line)) var(--edge),
+    0 4px 20px var(--shadow-over);
+}
+
+.circle[data-inner] > .circle-middle {
+  align-content: center;
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+/* Round a choice that a finger has to rest on before it opens or is lit: a ring
+   that closes in on it for as long as that takes. */
+.circle-rest {
+  position: absolute;
+  inset: -8px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* Round a finger that has come down on what has a circle: a ring that closes in
+   on it for as long as it has to rest there, wider than the finger, so that
+   the hold is seen from its start. A tap is over before it shows. */
+.hold-ring {
+  position: fixed;
+  z-index: 2;
+  width: 88px;
+  height: 88px;
+  translate: -50% -50%;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: show-hold 1ms 120ms both;
+}
+
+@keyframes show-hold {
+  from {
+    opacity: 0;
+  }
 }
 
 /* What letting go does now. A slide goes away from it, so it is in sight where
@@ -148,6 +207,17 @@
   right: calc(100% + 1px);
 }
 
+/* Round a finger near the side of the screen the words at that side have no
+   room, and the middle names what the finger is on. */
+.circle[data-tight-left]
+  > :is([data-way='nw'], [data-way='w'], [data-way='sw'])
+  > .word,
+.circle[data-tight-right]
+  > :is([data-way='ne'], [data-way='e'], [data-way='se'])
+  > .word {
+  display: none;
+}
+
 /* How far a part of the circle leans after the finger, which the script works
    out at each move. Not inherited, so that nothing in the part is styled again. */
 @property --lean {
@@ -185,6 +255,14 @@
     animation: lean-choice 110ms cubic-bezier(0.3, 1.9, 0.5, 1);
   }
 
+  .hold-ring {
+    animation: close-in 500ms ease-in both;
+  }
+
+  .circle-rest {
+    animation: close-in 300ms linear both;
+  }
+
   /* As it goes, under the circle that takes its place. */
   .circle-parting {
     z-index: 9;
@@ -217,6 +295,17 @@
     opacity: 0;
     scale: 0.25;
     rotate: var(--circle-turn, -15deg);
+  }
+}
+
+@keyframes close-in {
+  from {
+    opacity: 0;
+    scale: 1.6;
+  }
+
+  25% {
+    opacity: 0.5;
   }
 }
 
@@ -278,6 +367,12 @@
   box-shadow: 0 4px 20px var(--shadow-over);
   color: var(--ink);
   white-space: nowrap;
+}
+
+/* While the circle is open the button is the circle. It stays where it is for
+   the finger that is down on it. */
+.circle-button[aria-expanded='true'] {
+  visibility: hidden;
 }
 
 /* In the corner of the music, over the bars at the foot and under a notice. */

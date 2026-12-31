@@ -48,12 +48,13 @@ export const KIND_SIGN: Record<CircleKind, Sign> = {
 }
 
 // What a circle is opened for, and where: round the finger that holds it, which
-// is still down, or at the button.
+// is still down, or at its usual place, where the button is, for a tap.
 export type Held = {
   kind: CircleKind
   // The verse a word is in.
   verse: number
   at: Point
+  place: 'finger' | 'usual'
   // The finger or the pencil that is down on it.
   by?: { pointerId: number }
   // The editor as it was before, where notes were being written, for that to go
@@ -82,6 +83,8 @@ export type Choice = {
   // What is said once it is made, for one that takes away what is written or
   // writes over it. A slide has to come to rest on one of these.
   takesAway?: string
+  // The way back from the choices of a choice to the circle they came from.
+  goesBack?: true
 }
 
 // The way back from Length has none of them, for a finger that goes back.

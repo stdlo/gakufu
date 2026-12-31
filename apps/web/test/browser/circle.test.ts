@@ -202,7 +202,7 @@ test('near an edge, where the circle stands beside the finger, a slide back to w
   assert.deepEqual(await stored(page, ODE), before)
 })
 
-test('a slide that goes back from the circle of Length does nothing, and leaves the first circle for a tap', async () => {
+test('a slide that goes back from the circle of Length lights the way back, does nothing, and leaves the first circle for a tap', async () => {
   const { page, finger } = await openApp()
   const before = await stored(page, ODE)
   const note = await notehead(page, 1)
@@ -210,6 +210,7 @@ test('a slide that goes back from the circle of Length does nothing, and leaves 
   await finger.goTo(await placeOf(page, 'Length'))
   await choice(page, 'Whole').waitFor()
   await finger.goTo(note)
+  await isLit(page, 'Back')
   await finger.up()
   await choice(page, 'Sharp').waitFor()
   assert.deepEqual(await stored(page, ODE), before)
@@ -372,23 +373,31 @@ test('the finger that is held on a chord is taken away by itself', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('a quick turn from Length that stops short keeps the length it has lit', async () => {
+test('a finger that passes over Length falls into no second circle, and the one it rests into says whose it is and goes back at a tap on its middle', async () => {
   const { page, errors, finger } = await openApp()
-  const { x, y } = await notehead(page, 1)
-  await page.touchscreen.tap(x, y)
-  await press(page, 'Change')
-  await page.clock.install()
-  await finger.down({ x, y })
-  await page.clock.runFor(500)
-  await circleOn(page).waitFor()
-  await finger.by(76, 0)
-  // Just so far that its last move is the one that turns.
-  await finger.by(22.5, 22.5)
-  await isLit(page, 'Eighth')
-  await page.clock.runFor(400)
-  await isLit(page, 'Eighth')
+  const before = await stored(page, ODE)
+  await finger.hold(await notehead(page, 1))
+  const length = await placeOf(page, 'Length')
+  const slur = await placeOf(page, 'Slur')
+  await finger.goTo(length)
+  await finger.goTo(slur)
+  await isLit(page, 'Slur')
+  assert.equal(await choice(page, 'Whole').count(), 0)
+  await finger.goTo(length)
+  await choice(page, 'Whole').waitFor()
+  // The circle that went is still in sight for a moment, as a picture.
+  const middle = circleOn(page).locator('.circle-middle')
+  assert.equal(await middle.textContent(), 'Length')
+  assert.equal(await circleOn(page).getAttribute('aria-label'), 'Length')
   await finger.up()
-  assert.equal((await stored(page, ODE))[1], 'E4 eighth')
+  // Lifted where it went in, it has chosen nothing, and the circle stays.
+  await choice(page, 'Whole').waitFor()
+  const box = await middle.boundingBox()
+  assert.ok(box)
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+  await choice(page, 'Sharp').waitFor()
+  assert.equal(await choice(page, 'Whole').count(), 0)
+  assert.deepEqual(await stored(page, ODE), before)
   assert.deepEqual(errors, [])
 })
 
@@ -465,14 +474,14 @@ test('for a person who asked for less motion the circle only appears and goes', 
   assert.deepEqual(errors, [])
 })
 
-test('Length opens a second circle where the finger rests on it, and the lengths are in the order of the clock', async () => {
+test('Length opens a second circle where the finger rests on it, with the lengths in the order of the clock and the way back across from where the finger came in', async () => {
   const { page, errors, finger } = await openApp()
   await finger.hold(await notehead(page, 1))
   await finger.by(76, 0)
   await choice(page, 'Whole').waitFor()
   assert.equal(
     await choicesOn(page),
-    'n Whole, ne Half, e Quarter, se Eighth, s 16th, sw 32nd, nw Dot',
+    'n Whole, ne Half, e Quarter, se Eighth, s 16th, sw 32nd, nw Dot, w Back',
   )
   assert.equal(
     await choice(page, 'Quarter').getAttribute('aria-checked'),
@@ -531,7 +540,7 @@ test('each kind of thing has a circle of its own, with what they share in the sa
   await choice(page, 'Finger 1').waitFor()
   assert.equal(
     await choicesOn(page),
-    'n Finger 1, ne Finger 2, se Finger 3, s Finger 4, sw Finger 5',
+    'n Finger 1, ne Finger 2, se Finger 3, s Finger 4, sw Finger 5, e Back',
   )
   await choice(page, 'Finger 4').tap()
   assert.equal(
@@ -541,6 +550,72 @@ test('each kind of thing has a circle of its own, with what they share in the sa
 
   await finger.choose(await note(), 'Delete')
   assert.equal(await held(await note()), 'n Note, e Length, sw More, nw Delete')
+  assert.deepEqual(errors, [])
+})
+
+// Where the middle of the open circle is.
+async function middleOf(page: Page): Promise<Point> {
+  const plate = await page.locator('.circle-plate').boundingBox()
+  assert.ok(plate)
+  return { x: plate.x + plate.width / 2, y: plate.y + plate.height / 2 }
+}
+
+test('a finger that comes down on a note has a ring round it from the start, and the circle opens round the finger, which may slip a little', async () => {
+  const { page, errors, finger } = await openApp()
+  const note = await notehead(page, 1)
+  await finger.down(note)
+  const ring = page.locator('.hold-ring:not([hidden])')
+  await ring.waitFor({ state: 'attached' })
+  const box = await ring.boundingBox()
+  assert.ok(box)
+  const ringed = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  assert.ok(Math.hypot(ringed.x - note.x, ringed.y - note.y) < 1)
+  await finger.by(3, 2)
+  await opened(page)
+  assert.equal(await ring.count(), 0)
+  const middle = await middleOf(page)
+  assert.ok(Math.hypot(middle.x - note.x, middle.y - note.y) <= 4)
+  await finger.up()
+  assert.deepEqual(errors, [])
+})
+
+test('while the score is changed a tap on a note opens its circle at the place it always has, clear of the note, a tap on another note has it be that note’s, and a tap on no note closes it', async () => {
+  const { page, errors } = await openApp()
+  // A sharp moves the notes after it, so each is looked for as it is tapped.
+  const second = () => notehead(page, 1)
+  const fourth = () => notehead(page, 3)
+  const tap = async (place: Point | Promise<Point>) => {
+    const { x, y } = await place
+    // A tap too soon after the last one would be the second of two.
+    await page.waitForTimeout(400)
+    await page.touchscreen.tap(x, y)
+  }
+  // While it is only read, a tap offers what to play, and no circle.
+  await tap(second())
+  await page.getByRole('button', { name: 'Change', exact: true }).waitFor()
+  assert.equal(await circleOn(page).count(), 0)
+  await press(page, 'Change')
+  await opened(page)
+  const usual = await middleOf(page)
+  assert.deepEqual(usual, { x: 230, y: 660 })
+  await choice(page, 'Sharp').tap()
+  await circleOn(page).waitFor({ state: 'detached' })
+  assert.deepEqual(await raised(page), [0, 1, 0, 0])
+
+  await tap(fourth())
+  await opened(page)
+  assert.deepEqual(await middleOf(page), usual)
+  await tap(second())
+  await opened(page)
+  assert.deepEqual(await middleOf(page), usual)
+  await choice(page, 'Flat').tap()
+  assert.deepEqual(await raised(page), [0, 0, 0, 0])
+
+  await tap(fourth())
+  await opened(page)
+  await tap({ x: 60, y: 480 })
+  await circleOn(page).waitFor({ state: 'detached' })
+  assert.equal(await modeNow(page), 'normal')
   assert.deepEqual(errors, [])
 })
 

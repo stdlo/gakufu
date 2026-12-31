@@ -13,8 +13,10 @@ const CHANGE: Record<EditingMode['name'], string> = {
 }
 
 // What a finger has under the score while viewing, once something on the page
-// is touched: what can be done with it.
-export function TouchBar({ run }: { run: Run }) {
+// is touched: what can be done with it. `onChange` is told once Change has
+// gone on to changing it.
+export function TouchBar(props: { run: Run; onChange: () => void }) {
+  const { run } = props
   const touched = useEditor(({ mode }) =>
     mode.name === 'view' ? mode.touched?.name : undefined,
   )
@@ -23,7 +25,15 @@ export function TouchBar({ run }: { run: Run }) {
     <div className="cells" role="toolbar" aria-label="What was touched">
       <Tool id="playFrom" run={run} icon="play" text="From here" />
       <Tool id="repeat" run={run} icon="repeat" text="Repeat" />
-      <Tool id="edit" run={run} icon="pencil" text={CHANGE[touched]} />
+      <Tool
+        id="edit"
+        run={(command, answer) => {
+          run(command, answer)
+          props.onChange()
+        }}
+        icon="pencil"
+        text={CHANGE[touched]}
+      />
     </div>
   )
 }

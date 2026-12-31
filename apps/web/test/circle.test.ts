@@ -14,12 +14,12 @@ import { remove } from '../src/changes.ts'
 import { addAbove } from '../src/chordNotes.ts'
 import {
   choiceAt,
-  hasTurned,
   isOnCircle,
   meant,
   middleFor,
   slideOn,
   startSlide,
+  tightSides,
   towards,
   WAYS,
   type Point,
@@ -50,23 +50,48 @@ function slidThrough(
     startSlide(start, middle, 0, !isViewing),
   )
   const at = through.at(-1) ?? start
-  return { way: meant(slide, at, ways), turned: hasTurned(slide, at) }
+  return { way: meant(slide, at, ways) }
 }
 
-test('a circle is round the finger, and near an edge moves in only as far as shows it whole', () => {
-  assert.deepEqual(middleFor({ x: 200, y: 400 }, PHONE), { x: 200, y: 400 })
-  assert.deepEqual(middleFor({ x: 10, y: 400 }, PHONE), { x: 160, y: 400 })
-  assert.deepEqual(middleFor({ x: 385, y: 840 }, PHONE), { x: 230, y: 718 })
+test('a circle at its usual place moves in from an edge as far as shows it whole, words and all', () => {
+  const usual = (at: Point, screen = PHONE) => middleFor(at, screen, false)
+  assert.deepEqual(usual({ x: 200, y: 400 }), { x: 200, y: 400 })
+  assert.deepEqual(usual({ x: 10, y: 400 }), { x: 160, y: 400 })
+  assert.deepEqual(usual({ x: 385, y: 840 }), { x: 230, y: 718 })
   // What covers the edges of the screen is kept clear of too.
-  assert.deepEqual(
-    middleFor({ x: 10, y: 10 }, { ...PHONE, left: 40, top: 50 }),
-    { x: 200, y: 176 },
-  )
+  assert.deepEqual(usual({ x: 10, y: 10 }, { ...PHONE, left: 40, top: 50 }), {
+    x: 200,
+    y: 176,
+  })
+})
+
+test('a circle round a finger stays round it as far out as its plate is whole, and its words give way at that side', () => {
+  const round = (x: number) => middleFor({ x, y: 400 }, PHONE, true)
+  assert.deepEqual(round(120), { x: 120, y: 400 })
+  assert.deepEqual(round(270), { x: 270, y: 400 })
+  assert.deepEqual(round(60), { x: 112, y: 400 })
+  assert.deepEqual(round(385), { x: 278, y: 400 })
+  assert.deepEqual(tightSides({ x: 120, y: 400 }, PHONE), {
+    left: true,
+    right: false,
+  })
+  assert.deepEqual(tightSides({ x: 270, y: 400 }, PHONE), {
+    left: false,
+    right: true,
+  })
+  assert.deepEqual(tightSides({ x: 200, y: 400 }, PHONE), {
+    left: false,
+    right: false,
+  })
 })
 
 test('a circle on a screen too small for it is in the middle of it', () => {
   assert.deepEqual(
-    middleFor({ x: 0, y: 0 }, { left: 0, top: 0, right: 300, bottom: 200 }),
+    middleFor(
+      { x: 0, y: 0 },
+      { left: 0, top: 0, right: 300, bottom: 200 },
+      false,
+    ),
     { x: 150, y: 100 },
   )
 })
@@ -92,14 +117,14 @@ test('a finger is on a choice where its button is, and on none between two or pa
 
 test('a finger that slides soon after the circle opens is read by its way alone, wherever the circle had to move', () => {
   const corner = { x: 380, y: 800 }
-  const middle = middleFor(corner, PHONE)
+  const middle = middleFor(corner, PHONE, false)
   const up = [{ x: 380, y: 730 }]
   assert.equal(slidThrough(corner, middle, 400, up).way, 'n')
 })
 
 test('while viewing, a finger that slides at once is read by where it is, as a later one is', () => {
   const corner = { x: 380, y: 800 }
-  const middle = middleFor(corner, PHONE)
+  const middle = middleFor(corner, PHONE, false)
   const slid = (at: Point) => slidThrough(corner, middle, 100, [at], true)
   assert.equal(slid({ x: 380, y: 730 }).way, undefined)
   assert.equal(slid({ x: 230, y: 642 }).way, 'n')
@@ -121,7 +146,7 @@ test('a slide that goes on past the circle is a scroll, and means nothing', () =
 
 test('a finger that slides later is read by where it is on the circle, and means nothing until it is there', () => {
   const corner = { x: 380, y: 800 }
-  const middle = middleFor(corner, PHONE)
+  const middle = middleFor(corner, PHONE, false)
   assert.equal(
     slidThrough(corner, middle, 900, [{ x: 380, y: 700 }]).way,
     undefined,
@@ -131,7 +156,7 @@ test('a finger that slides later is read by where it is on the circle, and means
 
 test('a finger held near an edge, where a choice of the circle is under it, means nothing there, and nothing once it is back', () => {
   const edge = { x: 60, y: 400 }
-  const middle = middleFor(edge, PHONE)
+  const middle = middleFor(edge, PHONE, false)
   const slid = (...through: Point[]) =>
     slidThrough(edge, middle, 900, through).way
   assert.equal(slid({ x: 60, y: 420 }), undefined)
@@ -160,20 +185,21 @@ test('a finger that slides back to the middle, or only trembles, means nothing',
       { x: 202, y: 395 },
     ]
     const slid = slidThrough(at, at, after, back)
-    assert.deepEqual(slid, { way: undefined, turned: false })
+    assert.equal(slid.way, undefined)
   }
 })
 
-test('a known slide that turns goes on into the choice it went to, and one that goes straight on does not', () => {
+test('a slide that turns on its way means the choice it is on then, and never the one it passed', () => {
   const at = { x: 200, y: 400 }
-  const out = { x: 270, y: 400 }
-  const turned = (to: Point, after = 100) =>
-    slidThrough(at, at, after, [{ x: 230, y: 400 }, out, to]).turned
-  assert.equal(turned({ x: 270, y: 350 }), true)
-  assert.equal(turned({ x: 270, y: 350 }, 400), true)
-  assert.equal(turned({ x: 320, y: 405 }), false)
-  // One who reads the circle may wander on it.
-  assert.equal(turned({ x: 270, y: 350 }, 900), false)
+  const through = [
+    { x: 230, y: 400 },
+    { x: 270, y: 400 },
+    { x: 254, y: 454 },
+  ]
+  // One that knows the way goes by its way from where it began, and one that
+  // reads the circle by where it is: both are on what stands down right.
+  assert.equal(slidThrough(at, at, 100, through).way, 'se')
+  assert.equal(slidThrough(at, at, 900, through).way, 'se')
 })
 
 test('a tap is on an open circle as far out as its plate, and beside it from there', () => {

@@ -13,6 +13,7 @@ import { ChangeBar } from './circle/ChangeBar.tsx'
 import type { Held } from './circle/circles.ts'
 import { CircleButton, CircleTools } from './circle/CircleTools.tsx'
 import { useCircle } from './circle/hasCircle.ts'
+import { heldAtUsualPlace } from './circle/usualPlace.ts'
 import { NOTHING } from './clearOfWork.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { CompareBar } from './CompareBar.tsx'
@@ -754,7 +755,9 @@ export function EditorScreen(props: {
             !reading &&
             !isTextOpen &&
             mode !== 'lyrics' &&
-            mode !== 'chords' && <CircleButton onHold={setHeld} />}
+            mode !== 'chords' && (
+              <CircleButton isOpen={held !== undefined} onHold={setHeld} />
+            )}
         </div>
         {showsIssues && (
           <IssuesPanel
@@ -811,7 +814,14 @@ export function EditorScreen(props: {
               ) : (
                 <Kit run={run} mode={mode} hasPiano={showsPiano} />
               ))}
-            {isByTouch && mode === 'view' && <TouchBar run={run} />}
+            {isByTouch && mode === 'view' && (
+              <TouchBar
+                run={run}
+                onChange={() => {
+                  if (hasCircle) setHeld(heldAtUsualPlace())
+                }}
+              />
+            )}
             {isComparing && hasBar && <CompareBar run={run} />}
           </div>
         )}

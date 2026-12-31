@@ -1,12 +1,12 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '../icons.tsx'
 import { useLeaving } from '../leaving.ts'
 import type { Choice, Held } from './circles.ts'
 import { part } from './parting.ts'
-import { between, placeOf, type Point } from './ring.ts'
+import { across, between, placeOf, tightSides, type Point } from './ring.ts'
 import { SignOf } from './SignOf.tsx'
-import { middleNear, useFinger, type Ring } from './useFinger.ts'
+import { middleNear, screenOf, useFinger, type Ring } from './useFinger.ts'
 
 // What a choice is called, where its sign says it to the eye alone.
 function nameOf({ word, command }: Choice): string {
@@ -29,9 +29,38 @@ function leanTo(
   )
 }
 
+const SELECTED = '.overlay :is(.selected, .measure)'
+// How far, in CSS pixels, a circle at its usual place reaches up from its
+// middle, with room to see what it is for over it.
+const CLEAR_OVER = 150
+
+// Brings what is selected out from under a circle at its usual place, by as
+// much scrolling as the page has.
+function keepInSight(middle: Point): void {
+  const mark = document.querySelector(SELECTED)
+  const sheet = mark?.closest('.sheet')
+  if (!mark || !sheet) return
+  const { bottom } = mark.getBoundingClientRect()
+  const hidden = bottom - (middle.y - CLEAR_OVER)
+  if (hidden > 0) sheet.scrollBy({ top: hidden })
+}
+
+// The way back from the choices of a choice, across from where that stands, so
+// that a finger that goes back the way it came is on it. A circle that has a
+// choice there keeps it, and its middle is the way back alone.
+function withWayBack(from: Choice): Choice[] {
+  const way = across(from.way)
+  const choices = from.ring ?? []
+  if (choices.some((choice) => choice.way === way)) return choices
+  return [
+    ...choices,
+    { way, word: 'Back', sign: { icon: 'back' }, goesBack: true },
+  ]
+}
+
 // The middle of what is selected, which a choice changes, where it is in sight.
 function middleOfSelected(): Point | undefined {
-  const mark = document.querySelector('.overlay :is(.selected, .measure)')
+  const mark = document.querySelector(SELECTED)
   if (!mark) return undefined
   const { left, top, width, height } = mark.getBoundingClientRect()
   const at = { x: left + width / 2, y: top + height / 2 }
@@ -58,16 +87,39 @@ export function CircleMenu(props: {
 
   // It is placed before the browser paints, and has the keyboard while it is
   // open, each circle of it anew, since what was pressed goes with its circle.
+  // The sides of a circle with its middle there that are too near the screen's
+  // for the words beside it.
+  function tightAt(middle: Point) {
+    return layer.current
+      ? tightSides(middle, screenOf(layer.current))
+      : { left: false, right: false }
+  }
+
+  const isRoundFinger = held.place === 'finger'
   useLayoutEffect(() => {
     if (!layer.current) return
-    const middle = middleNear(layer.current, held.at)
-    setRing({ choices, middle, origin: held.at })
+    const middle = middleNear(layer.current, held.at, isRoundFinger)
+    setRing({ choices, middle, origin: held.at, tight: tightAt(middle) })
+    if (!isRoundFinger) keepInSight(middle)
     const before = document.activeElement
     return () => {
       if (before instanceof HTMLElement) before.focus({ preventScroll: true })
     }
-  }, [held, choices])
+  }, [held, choices, isRoundFinger])
   useLayoutEffect(() => layer.current?.focus({ preventScroll: true }), [ring])
+
+  // A circle left open where a finger held belongs to that place on the page,
+  // and goes once the page is scrolled from under it.
+  useEffect(() => {
+    if (!isRoundFinger) return
+    const watching = new AbortController()
+    document.addEventListener('scroll', () => props.onClose(), {
+      capture: true,
+      passive: true,
+      signal: watching.signal,
+    })
+    return () => watching.abort()
+  })
 
   function go(goal: () => Point, chosen?: Choice) {
     if (!circle.current || !ring) return
@@ -84,12 +136,19 @@ export function CircleMenu(props: {
     const origin = { x: ring.middle.x + x, y: ring.middle.y + y }
     go(() => origin)
     // At once, so that the finger's next move is not read by the last circle.
-    const { ring: choices } = choice
-    flushSync(() => setRing({ choices, middle, origin, from: choice }))
+    const inner = withWayBack(choice)
+    const tight = tightAt(middle)
+    flushSync(() =>
+      setRing({ choices: inner, middle, origin, from: choice, tight }),
+    )
   }
 
   // A choice with choices of its own opens them in its circle's place.
   function choose(choice: Choice) {
+    if (choice.goesBack) {
+      back()
+      return
+    }
     if (choice.ring && ring) {
       enter(choice, ring.middle)
       return
@@ -110,7 +169,7 @@ export function CircleMenu(props: {
       return
     }
     go(() => ring.origin)
-    setRing({ choices, middle: ring.middle, origin: ring.middle })
+    setRing({ ...ring, choices, origin: ring.middle, from: undefined })
   }
 
   // The middle leans after the finger, and so does the choice that is lit, with
@@ -125,7 +184,7 @@ export function CircleMenu(props: {
     }
   }
 
-  const lit = useFinger({
+  const { lit, rest } = useFinger({
     layer,
     held,
     ring,
@@ -160,6 +219,7 @@ export function CircleMenu(props: {
   return (
     <div
       className="circle-layer"
+      data-place={held.place}
       ref={layer}
       role="menu"
       aria-label={ring?.from ? nameOf(ring.from) : props.label}
@@ -171,6 +231,9 @@ export function CircleMenu(props: {
           // Another circle opens as the first one did.
           key={ring.from ? nameOf(ring.from) : ''}
           className="circle"
+          data-inner={ring.from ? '' : undefined}
+          data-tight-left={ring.tight.left || undefined}
+          data-tight-right={ring.tight.right || undefined}
           ref={circle}
           style={{
             left: ring.middle.x,
@@ -180,7 +243,16 @@ export function CircleMenu(props: {
         >
           <div className="circle-plate" />
           <div className="circle-middle" ref={middleBox} aria-hidden="true">
-            {litChoice ? nameOf(litChoice) : <Icon name="close" />}
+            {litChoice ? (
+              nameOf(litChoice)
+            ) : ring.from ? (
+              <>
+                <Icon name="back" />
+                {nameOf(ring.from)}
+              </>
+            ) : (
+              <Icon name="close" />
+            )}
           </div>
           {ring.choices.map((choice) => {
             const { x, y } = placeOf(choice.way)
@@ -205,6 +277,9 @@ export function CircleMenu(props: {
               >
                 <SignOf sign={choice.sign} />
                 {choice.word && <span className="word">{choice.word}</span>}
+                {choice.way === rest?.way && (
+                  <span className="circle-rest" key={rest.count} />
+                )}
               </button>
             )
           })}
