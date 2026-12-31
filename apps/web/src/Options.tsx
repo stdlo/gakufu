@@ -124,7 +124,7 @@ function Parts(props: {
 // licences of what is in it.
 export function Options(props: {
   own?: OwnOptions
-  // The ways to Help and the command list, where the bar has none.
+  // The ways to the tools, Help, and the command list, where the bar has none.
   ways?: ReactNode
   refusal?: ReactNode
   onOpen?: () => void

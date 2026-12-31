@@ -5,15 +5,16 @@ import { isUnderTools } from './leaving.ts'
 import { OrderMenu } from './OrderMenu.tsx'
 import { Opener } from './Popover.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
+import { ToolsButton } from './ToolsButton.tsx'
 import { useWholeRow } from './wholeRow.ts'
 import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 
 // The buttons that keep only their icons where the row has no room for their
 // words, the best known icon first.
 const WORDED = [
-  '[popovertarget="help"]',
   '[popovertarget="options"]',
   '[popovertarget="import"]',
+  '.tools-opener',
   '[popovertarget="new-score"]',
 ]
 
@@ -63,8 +64,8 @@ function Wordmark() {
 }
 
 // The top of the library: the app's name, the search with the order of what is
-// under it, and the ways to everything else, in one row. On a phone the search is a button that opens its
-// box under the row.
+// under it, and the ways to everything else, in one row. On a phone the search
+// is a button that opens its box under the row, and Help is in Options.
 export function LibraryHeader(props: {
   search: string
   onSearch: (search: string) => void
@@ -148,6 +149,7 @@ export function LibraryHeader(props: {
       >
         <Icon name="search" />
       </button>
+      <ToolsButton hasIcon />
       <Opener popover="help" title="Help">
         <Icon name="help" />
         <span>Help</span>

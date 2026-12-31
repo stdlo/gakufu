@@ -105,6 +105,39 @@ test('a score that the tools are opened over is there as it was: its place, what
   assert.deepEqual(errors, [])
 })
 
+test('“Tools” on the library’s top line opens them, and Back is the library again', async () => {
+  const { page, errors } = await openApp()
+  const library = page.url()
+  await button(page, 'Tools').click()
+  await button(page, 'Start').waitFor()
+  assert.equal(await page.title(), 'Tuner · Gakufu')
+  await page.getByRole('link', { name: 'Back' }).click()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  assert.equal(page.url(), library)
+  assert.deepEqual(errors, [])
+})
+
+test('“Tools” at the foot of a score’s Options opens them, and one press of Back is the score again, with Options closed', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const score = page.url()
+  const options = page.getByRole('dialog', { name: 'Options' })
+  await button(page, 'Options').click()
+  await options.getByRole('button', { name: 'Tools' }).click()
+  await button(page, 'Start').waitFor()
+  await options.waitFor({ state: 'hidden' })
+  // The tools are open already, so their own Options has no way to them.
+  await button(page, 'Options').click()
+  await options.waitFor()
+  assert.equal(await options.getByRole('button', { name: 'Tools' }).count(), 0)
+  await page.keyboard.press('Escape')
+  await page.goBack()
+  await page.locator('.sheet').waitFor()
+  assert.equal(page.url(), score)
+  assert.equal(await options.isVisible(), false)
+  assert.deepEqual(errors, [])
+})
+
 test('a score and a song stop playing as the tools are opened over them', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')

@@ -115,7 +115,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.locator('.since select').waitFor()
   await look()
   await close()
-  await lookIn('Help')
+  await lookIn('Options', 'Help')
   await lookIn('New score')
   await lookIn('Import', 'Paste a tab')
   await lookIn('Import', 'Import PDF')

@@ -265,7 +265,14 @@ export function Library(props: {
         />
       </Popover>
       <PartAsScore open={partAsScore.open} onMade={openScore} />
-      <Options {...refusing('options')} />
+      <Options
+        ways={
+          <Opener popover="help" className="tool">
+            Help
+          </Opener>
+        }
+        {...refusing('options')}
+      />
       <Help
         Entries={Entries}
         {...refusingHelp}

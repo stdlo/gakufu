@@ -24,6 +24,7 @@ import { Sounds } from './Sounds.tsx'
 import { Speed } from './Speed.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 import { hint, Tool, type Run } from './Tool.tsx'
+import { ToolsButton } from './ToolsButton.tsx'
 import { TypedField } from './TypedField.tsx'
 
 // What can be shown under the staves of a part, each with its command.
@@ -302,18 +303,21 @@ export function ThisScore(props: {
         ),
       }}
       ways={
-        isByTouch && (
-          <>
-            <Opener
-              popover="help"
-              className="tool"
-              title={hint(commandById('help'))}
-            >
-              Help
-            </Opener>
-            <Tool id="palette" run={leaving} text="Commands" />
-          </>
-        )
+        <>
+          {isByTouch && (
+            <>
+              <Opener
+                popover="help"
+                className="tool"
+                title={hint(commandById('help'))}
+              >
+                Help
+              </Opener>
+              <Tool id="palette" run={leaving} text="Commands" />
+            </>
+          )}
+          <ToolsButton />
+        </>
       }
       refusal={
         isOpen &&

@@ -12,6 +12,7 @@ import { OpenKeptMark } from '../OpenKeptMark.tsx'
 import { Options } from '../Options.tsx'
 import { usePointer } from '../pointer.ts'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
+import { ToolsButton } from '../ToolsButton.tsx'
 import { TypedField } from '../TypedField.tsx'
 import { commonStrums } from './commonStrums.ts'
 import type { RiffPlace } from './conversions.ts'
@@ -287,11 +288,14 @@ export function ThisSong(props: ThisSongProps) {
     <Options
       own={{ name: 'This song', holds: <SongPart {...props} /> }}
       ways={
-        isByTouch && (
-          <button className="tool" onClick={props.onCommands}>
-            Commands
-          </button>
-        )
+        <>
+          {isByTouch && (
+            <button className="tool" onClick={props.onCommands}>
+              Commands
+            </button>
+          )}
+          <ToolsButton />
+        </>
       }
       refusal={
         isOpen &&
