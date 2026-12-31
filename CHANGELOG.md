@@ -396,6 +396,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### On a phone
 
 - While a score, a song, or pages are opened every bar stands where it stays: no bar shows at the top first and then at the foot, on a tablet and a computer too.
+- The circle opens out of the finger, the choice under it leans to it, and the one that is made falls into the note.
 - Holding a note, a rest, a measure, a word, a chord name, or a finger number opens a circle of what can be done to it round the finger: slide to a choice and let go, or tap one.
 - A selected note, or one note of a chord, is dragged up or down along the key, sounding at each step with its name beside the finger.
 - A round button in the corner opens the circle with one tap, and stands in place of the rows of tools for a note and a measure. “Circle menu” in Options brings those back.

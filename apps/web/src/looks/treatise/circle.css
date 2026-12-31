@@ -1,7 +1,7 @@
 /* The circle of choices and its button in the treatise look: in lines alone,
    and in black where a choice is lit. */
 [data-look='treatise'] {
-  .circle-layer .circle::before,
+  .circle-layer .circle-plate,
   .circle-layer .circle > button,
   .work > .circle-button {
     border: var(--line) solid var(--ink);

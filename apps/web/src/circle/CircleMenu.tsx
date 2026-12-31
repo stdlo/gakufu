@@ -2,16 +2,41 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.tsx'
 import { useLeaving } from '../leaving.ts'
 import type { Choice, Held } from './circles.ts'
-import { placeOf, type Point } from './ring.ts'
+import { part } from './parting.ts'
+import { between, placeOf, type Point } from './ring.ts'
 import { SignOf } from './SignOf.tsx'
 import { middleNear, useFinger, type Ring } from './useFinger.ts'
-
-// How far the middle leans after the finger, in CSS pixels.
-const LEAN = 6
 
 // What a choice is called, where its sign says it to the eye alone.
 function nameOf({ word, command }: Choice): string {
   return word || (command?.title ?? '')
+}
+
+const CENTRE = { x: 0, y: 0 }
+// How far, in CSS pixels, what leans after the finger goes at most.
+const LEAN = 8
+
+// Leans something after a finger: a third of the way to it, and never far.
+function leanTo(
+  box: HTMLElement,
+  finger: { x: number; y: number; away: number },
+): void {
+  const share = Math.min(1 / 3, LEAN / finger.away)
+  box.style.setProperty(
+    '--lean',
+    `${finger.x * share}px, ${finger.y * share}px`,
+  )
+}
+
+// The middle of what is selected, which a choice changes, where it is in sight.
+function middleOfSelected(): Point | undefined {
+  const mark = document.querySelector('.overlay :is(.selected, .measure)')
+  if (!mark) return undefined
+  const { left, top, width, height } = mark.getBoundingClientRect()
+  const at = { x: left + width / 2, y: top + height / 2 }
+  const isInSight =
+    at.x > 0 && at.x < innerWidth && at.y > 0 && at.y < innerHeight
+  return isInSight ? at : undefined
 }
 
 // The circle of choices round what a finger holds. A slide lights a choice and
@@ -24,16 +49,18 @@ export function CircleMenu(props: {
   onChoose: (choice: Choice) => void
   onClose: () => void
 }) {
-  const { held, choices, onClose } = props
+  const { held, choices } = props
   const layer = useRef<HTMLDivElement>(null)
-  const middle = useRef<HTMLDivElement>(null)
+  const circle = useRef<HTMLDivElement>(null)
+  const middleBox = useRef<HTMLDivElement>(null)
   const [ring, setRing] = useState<Ring>()
 
   // It is placed before the browser paints, and has the keyboard while it is
   // open.
   useLayoutEffect(() => {
     if (!layer.current) return
-    setRing({ choices, middle: middleNear(layer.current, held.at) })
+    const middle = middleNear(layer.current, held.at)
+    setRing({ choices, middle, origin: held.at })
     const before = document.activeElement
     layer.current.focus({ preventScroll: true })
     return () => {
@@ -41,27 +68,57 @@ export function CircleMenu(props: {
     }
   }, [held, choices])
 
-  function enter(choice: Choice, at: Point) {
-    if (choice.ring) setRing({ choices: choice.ring, middle: at, from: choice })
+  function go(goal: () => Point, chosen?: Choice) {
+    if (!circle.current || !ring) return
+    const { middle } = ring
+    part(circle.current, () => between(middle, goal()), chosen?.way)
+    // It goes once, whatever else then closes it.
+    circle.current = null
+  }
+
+  // The choices of a choice come out of where that stands.
+  function enter(choice: Choice, middle: Point) {
+    if (!choice.ring || !ring) return
+    const { x, y } = placeOf(choice.way)
+    const origin = { x: ring.middle.x + x, y: ring.middle.y + y }
+    go(() => origin)
+    setRing({ choices: choice.ring, middle, origin, from: choice })
   }
 
   // A choice with choices of its own opens them in its circle's place.
   function choose(choice: Choice) {
-    if (choice.ring && ring) enter(choice, ring.middle)
-    else props.onChoose(choice)
+    if (choice.ring && ring) {
+      enter(choice, ring.middle)
+      return
+    }
+    go(() => middleOfSelected() ?? held.at, choice)
+    props.onChoose(choice)
+  }
+
+  function close() {
+    if (ring) go(() => ring.origin)
+    props.onClose()
   }
 
   // From the second circle back to the first, and from that to the page.
   function back() {
-    if (ring?.from) setRing({ choices, middle: ring.middle })
-    else onClose()
+    if (!ring?.from) {
+      close()
+      return
+    }
+    go(() => ring.origin)
+    setRing({ choices, middle: ring.middle, origin: ring.middle })
   }
 
-  // The middle leans after the finger, with nothing drawn anew.
-  function lean({ x, y }: Point) {
-    const share = LEAN / Math.max(LEAN, Math.hypot(x, y))
-    if (middle.current) {
-      middle.current.style.translate = `${x * share}px ${y * share}px`
+  // The middle leans after the finger, and so does the choice that is lit, with
+  // nothing drawn anew.
+  function lean(finger: Point) {
+    if (!circle.current || !middleBox.current || !ring) return
+    leanTo(middleBox.current, between(CENTRE, finger))
+    const buttons = circle.current.querySelectorAll('button')
+    for (const [nth, { way }] of ring.choices.entries()) {
+      const button = buttons[nth]
+      if (button) leanTo(button, between(placeOf(way), finger))
     }
   }
 
@@ -72,10 +129,10 @@ export function CircleMenu(props: {
     onChoose: choose,
     onEnter: enter,
     onBack: back,
-    onClose,
+    onClose: close,
     onLean: lean,
   })
-  useLeaving(layer, true, onClose, back)
+  useLeaving(layer, true, close, back)
 
   // No key reaches the score. The arrows go round the choices.
   function onKeyDown(event: React.KeyboardEvent) {
@@ -94,6 +151,8 @@ export function CircleMenu(props: {
     items.at(next % items.length)?.focus()
   }
 
+  // What the circle comes out of, from its middle.
+  const from = ring && between(ring.middle, ring.origin)
   const litChoice = ring?.choices.find(({ way }) => way === lit)
   return (
     <div
@@ -104,14 +163,20 @@ export function CircleMenu(props: {
       tabIndex={-1}
       onKeyDown={onKeyDown}
     >
-      {ring && (
+      {ring && from && (
         <div
           // Another circle opens as the first one did.
           key={ring.from ? nameOf(ring.from) : ''}
           className="circle"
-          style={{ left: ring.middle.x, top: ring.middle.y }}
+          ref={circle}
+          style={{
+            left: ring.middle.x,
+            top: ring.middle.y,
+            transformOrigin: `${from.x}px ${from.y}px`,
+          }}
         >
-          <div className="circle-middle" ref={middle} aria-hidden="true">
+          <div className="circle-plate" />
+          <div className="circle-middle" ref={middleBox} aria-hidden="true">
             {litChoice ? nameOf(litChoice) : <Icon name="close" />}
           </div>
           {ring.choices.map((choice) => {

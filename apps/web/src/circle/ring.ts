@@ -54,7 +54,7 @@ export function middleFor(at: Point, screen: Screen): Point {
   }
 }
 
-function between(from: Point, to: Point): Point & { away: number } {
+export function between(from: Point, to: Point): Point & { away: number } {
   const x = to.x - from.x
   const y = to.y - from.y
   return { x, y, away: Math.hypot(x, y) }

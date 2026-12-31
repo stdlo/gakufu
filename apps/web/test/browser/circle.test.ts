@@ -79,7 +79,7 @@ async function placeOf(page: Page, name: string): Promise<Point> {
 
 // What is on the open circle, each choice after its place.
 function choicesOn(page: Page): Promise<string> {
-  return page
+  return circleOn(page)
     .locator('.circle > button')
     .evaluateAll((all) =>
       all
@@ -155,6 +155,79 @@ test('back in the middle, with a second finger down, or by a tap beside it, the 
   assert.equal(await choice(page, 'Sharp').isVisible(), true)
   await page.touchscreen.tap(ASIDE.x, ASIDE.y)
   await closed('a tap beside it')
+})
+
+// Has every motion stand still at its start, as on a phone too busy to draw.
+async function stopMotion(page: Page): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  await session.send('Animation.enable')
+  await session.send('Animation.setPlaybackRate', { playbackRate: 0 })
+}
+
+test('a choice waits for no motion: with all of it standing still, one is made as the circle opens, and the next circle opens while the last one goes', async () => {
+  const { page, errors, finger } = await openApp()
+  await stopMotion(page)
+  for (const [index, after] of [
+    [1, [0, 1, 0, 0]],
+    [2, [0, 1, 1, 0]],
+  ] as const) {
+    await finger.down(await notehead(page, index))
+    await circleOn(page).waitFor()
+    await finger.by(0, -70)
+    await finger.up()
+    await circleOn(page).waitFor({ state: 'detached' })
+    assert.deepEqual(await raised(page), after)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('the choice that is made lands on the note where the change has left it, and nothing of the circle is left', async () => {
+  const { page, errors, finger } = await openApp()
+  await stopMotion(page)
+  await finger.down(await notehead(page, 2))
+  await circleOn(page).waitFor()
+  await finger.by(0, -70)
+  await finger.up()
+  const landing = page.locator('.circle-parting .is-chosen > button')
+  await landing.waitFor()
+  const away = await landing.evaluate((choice) => {
+    const [motion] = choice.getAnimations()
+    const note = document.querySelector('.overlay .selected')
+    if (!motion || !note) return undefined
+    // When it lands, before it spreads.
+    motion.currentTime = 102
+    const [one, other] = [choice, note].map((box) => {
+      const { left, top, width, height } = box.getBoundingClientRect()
+      return { x: left + width / 2, y: top + height / 2 }
+    })
+    return one && other && Math.hypot(one.x - other.x, one.y - other.y)
+  })
+  assert.ok(away !== undefined && away < 1, `${away} pixels away`)
+  await page.evaluate(() => {
+    for (const motion of document.getAnimations()) motion.finish()
+  })
+  await page.locator('.circle-parting').waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})
+
+test('for a person who asked for less motion the circle only appears and goes', async () => {
+  const { page, errors, finger } = await openApp()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await stopMotion(page)
+  const moving = () => page.evaluate(() => document.getAnimations().length)
+  await finger.down(await notehead(page, 1))
+  await circleOn(page).waitFor()
+  assert.equal(await moving(), 0)
+  await finger.by(0, -70)
+  assert.equal(await choice(page, 'Sharp').getAttribute('data-lit'), 'true')
+  assert.equal(await moving(), 0)
+  await finger.up()
+  await circleOn(page).waitFor({ state: 'detached' })
+  // What goes in its place would be there by the next frame.
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  assert.equal(await page.locator('.circle-parting').count(), 0)
+  assert.deepEqual(await raised(page), [0, 1, 0, 0])
+  assert.deepEqual(errors, [])
 })
 
 test('Length opens a second circle where the finger rests on it, and the lengths are in the order of the clock', async () => {

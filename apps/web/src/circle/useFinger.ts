@@ -6,6 +6,7 @@ import { keepPageStill, takeFinger } from '../stillPage.ts'
 import type { Choice, Held } from './circles.ts'
 import {
   awayFrom,
+  between,
   hasTurned,
   isOnCircle,
   meant,
@@ -24,8 +25,13 @@ const REST_MS = 300
 const REST_REACH = 8
 
 // The choices that are open, those of what is held, or the ones that one of
-// them has, which `from` then is.
-export type Ring = { choices: Choice[]; middle: Point; from?: Choice }
+// them has, which `from` then is. They come out of `origin`.
+export type Ring = {
+  choices: Choice[]
+  middle: Point
+  origin: Point
+  from?: Choice
+}
 
 // Where a circle opened at a point stands on the screen, less what covers the
 // screen's edges, which the padding of its layer is.
@@ -63,7 +69,7 @@ export function useFinger(props: {
   // Lifted from the middle, where it gives up.
   onBack: () => void
   onClose: () => void
-  // Where the finger is from the middle, at each of its moves.
+  // Where the finger is from the middle, as it comes down and at each move.
   onLean: (by: Point) => void
 }): Way | undefined {
   const { layer, held, ring, onClose } = props
@@ -124,6 +130,7 @@ export function useFinger(props: {
       slide,
       isTap: true,
     }
+    props.onLean(between(ring.middle, at))
     if (isOnCircle(at, ring.middle)) setLit(meantIn(ring.choices, slide, at))
   }
 
@@ -134,7 +141,7 @@ export function useFinger(props: {
     const at = { x: event.clientX, y: event.clientY }
     on.at = at
     on.slide = slideOn(on.slide, at, performance.now())
-    props.onLean({ x: at.x - ring.middle.x, y: at.y - ring.middle.y })
+    props.onLean(between(ring.middle, at))
     const { far } = on.slide
     const into = hasTurned(on.slide, at)
       ? choiceTo(meantIn(ring.choices, on.slide, far))

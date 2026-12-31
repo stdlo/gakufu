@@ -7,6 +7,8 @@
    library is a sleeve with its spine showing, and a printer's register marks
    stand beside the paper. */
 [data-look='label'] {
+  /* The circle of choices turns as it opens, as a record does. */
+  --circle-turn: -40deg;
   --paper: #f6f4ee;
   --desk: #dddbd0;
   --ink: #151514;

@@ -23,10 +23,9 @@
 }
 
 /* The plate the choices lie on, which the music shows round and not through. */
-.circle::before {
-  content: '';
-  position: absolute;
-  inset: -106px;
+.circle > .circle-plate {
+  width: 212px;
+  height: 212px;
   border: var(--line) solid var(--edge);
   border-radius: 50%;
   background: var(--chrome);
@@ -43,12 +42,12 @@
 /* What letting go does now. A slide goes away from it, so it is in sight where
    the finger covers the choice itself. */
 .circle-middle {
-  inset: -38px;
+  width: 76px;
+  height: 76px;
   color: var(--soft);
   font-size: 1.05rem;
   line-height: 1.1;
   text-align: center;
-  translate: none;
 
   .circle:has([data-lit]) > & {
     color: var(--ink);
@@ -79,7 +78,7 @@
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
-  scale: 1.2;
+  scale: 1.22;
 }
 
 .circle-layer .symbol,
@@ -149,20 +148,110 @@
   right: calc(100% + 1px);
 }
 
+/* How far a part of the circle leans after the finger, which the script works
+   out at each move. Not inherited, so that nothing in the part is styled again. */
+@property --lean {
+  syntax: '*';
+  inherits: false;
+}
+
+/* The circle's motion. The choices are thrown out of the finger, each the way a
+   slide to it goes, and the one that is made falls into what it changes. It is
+   all over in 180 milliseconds, a choice can be made at any time of it, and
+   only `opacity` and the transforms move, which the browser does by itself
+   however busy the page is. The circle opens and closes as one, since a motion
+   for each choice takes longer than a frame to start on a slow processor. A
+   look may say how far it turns with `--circle-turn`, and how far a choice
+   spreads where it lands with `--circle-spread`. */
 @media screen and (prefers-reduced-motion: no-preference) {
   .circle {
-    animation: open-circle 100ms cubic-bezier(0.3, 1.5, 0.5, 1);
+    animation: open-circle 150ms cubic-bezier(0.25, 1.5, 0.5, 1);
+  }
+
+  .circle > .circle-middle {
+    transform: translate(var(--lean, 0px, 0px));
   }
 
   .circle > button {
-    transition: scale 80ms cubic-bezier(0.3, 1.8, 0.5, 1);
+    transition:
+      scale 110ms cubic-bezier(0.3, 1.9, 0.5, 1),
+      transform 110ms ease-out;
+  }
+
+  /* A lit choice springs toward the finger, and from then on goes with it. */
+  .circle > button[data-lit] {
+    transform: translate(var(--lean, 0px, 0px));
+    transition-property: scale;
+    animation: lean-choice 110ms cubic-bezier(0.3, 1.9, 0.5, 1);
+  }
+
+  /* As it goes, under the circle that takes its place. */
+  .circle-parting {
+    z-index: 9;
+
+    > .circle {
+      animation: close-circle 100ms ease-in forwards;
+
+      > button {
+        animation: none;
+      }
+    }
+
+    /* What was not chosen only fades, so that one thing moves. */
+    > .circle:has(+ .is-chosen) {
+      animation: fade-circle 90ms ease-out forwards;
+    }
+
+    > .is-chosen {
+      animation: none;
+
+      > button {
+        animation: land-choice 170ms ease-in forwards;
+      }
+    }
   }
 }
 
 @keyframes open-circle {
   from {
     opacity: 0;
-    scale: 0.6;
+    scale: 0.25;
+    rotate: var(--circle-turn, -15deg);
+  }
+}
+
+@keyframes lean-choice {
+  from {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes close-circle {
+  to {
+    opacity: 0;
+    scale: 0.25;
+  }
+}
+
+@keyframes fade-circle {
+  to {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
+@keyframes land-choice {
+  60% {
+    opacity: 1;
+    scale: 0.45;
+    translate: calc(var(--to-x, 0px) - 50%) calc(var(--to-y, 0px) - 50%);
+    animation-timing-function: ease-out;
+  }
+
+  to {
+    opacity: 0;
+    scale: var(--circle-spread, 1.1);
+    translate: calc(var(--to-x, 0px) - 50%) calc(var(--to-y, 0px) - 50%);
   }
 }
 
