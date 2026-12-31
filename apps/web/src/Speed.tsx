@@ -1,3 +1,5 @@
+import { slidBy } from './sliding.ts'
+
 // How fast what is open is played, against its own tempo.
 export const SLOWEST = 0.4
 export const FASTEST = 1.5
@@ -14,7 +16,7 @@ export function Speed(props: {
   const { speed, onChange } = props
   const percent = percentOf(speed)
   return (
-    <label className="field speed">
+    <label className="field speed" {...slidBy(onChange)}>
       <span>
         Speed <span className="value">{percent}</span>
       </span>

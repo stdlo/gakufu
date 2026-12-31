@@ -240,8 +240,13 @@
   text-align: center;
 }
 
-.tempo > input {
+.tempo > [data-slides] {
   grid-column: 1 / -1;
+  padding-block: var(--space-12);
+}
+
+.tempo > [data-slides] > input {
+  display: block;
   width: 100%;
   margin: 0;
   padding: 0;

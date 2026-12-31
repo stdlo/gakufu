@@ -136,6 +136,19 @@
   touch-action: pan-x pan-y;
 }
 
+/* The row of a slider goes with a finger sideways (`sliding.ts`), and lets one
+   that goes up or down scroll. The slider itself hears nothing of a finger
+   there, which it would jump to. */
+[data-slides] {
+  touch-action: pan-y;
+}
+
+@media (pointer: coarse) {
+  [data-slides] > input {
+    pointer-events: none;
+  }
+}
+
 body {
   margin: 0;
   background: var(--desk);

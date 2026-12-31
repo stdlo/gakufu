@@ -19,6 +19,7 @@ import {
   assertUsable,
   barsNoted,
   coverEdges,
+  fingerOn,
   moved,
   newScore,
   newSong,
@@ -1199,6 +1200,41 @@ for (const [width, height] of UPRIGHT) {
     assert.deepEqual(errors, [])
   })
 }
+
+test(
+  'a finger anywhere on the row of the speed moves it by as far as the finger goes and never to where it came down, and a tap beside the knob is one step towards the tap',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    await press(page, 'Options')
+    const menu = page.getByRole('dialog', { name: 'Options' })
+    const slider = menu.getByRole('slider', { name: 'Speed' })
+    const box = await slider.boundingBox()
+    assert.ok(box)
+    assert.equal(box.width, 184)
+    const finger = await fingerOn(page)
+    // On the name over the slider, far to the left of the knob at 100%.
+    await finger.down({ x: box.x + 20, y: box.y - 12 })
+    await finger.by(40, 0)
+    await menu.getByText('Speed 120%').waitFor()
+    // A finger that slips up or down goes on.
+    await finger.by(-80, 3)
+    await menu.getByText('Speed 70%').waitFor()
+    await finger.up()
+    const middle = box.y + box.height / 2
+    await page.touchscreen.tap(box.x + box.width - 10, middle)
+    await menu.getByText('Speed 75%').waitFor()
+    await page.touchscreen.tap(box.x + 10, middle)
+    await menu.getByText('Speed 70%').waitFor()
+    // A tap on the knob, and one on the name, leave it.
+    await page.touchscreen.tap(box.x + 50, middle)
+    await page.touchscreen.tap(box.x + box.width - 10, box.y - 12)
+    await page.touchscreen.tap(box.x + box.width - 10, middle)
+    await menu.getByText('Speed 75%').waitFor()
+    assert.deepEqual(errors, [])
+  },
+)
 
 test('Help, the menus, and the button a notice offers are named and large enough on a screen 360 wide', async () => {
   const { page, errors } = await openApp(360)

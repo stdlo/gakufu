@@ -1,5 +1,6 @@
 import { Taps, TEMPO_RANGE, type Between } from '@gakufu/tools'
 import { useId, useRef } from 'react'
+import { slidBy } from '../sliding.ts'
 import { BetweenPicture } from './BetweenPicture.tsx'
 import { Lights } from './Lights.tsx'
 import { NumberField } from './NumberField.tsx'
@@ -87,14 +88,16 @@ export function Metronome() {
         >
           +
         </button>
-        <input
-          type="range"
-          aria-label="Tempo"
-          min={TEMPO_RANGE.min}
-          max={TEMPO_RANGE.max}
-          value={tempo}
-          onChange={(event) => setTempo(Number(event.target.value))}
-        />
+        <div {...slidBy(setTempo)}>
+          <input
+            type="range"
+            aria-label="Tempo"
+            min={TEMPO_RANGE.min}
+            max={TEMPO_RANGE.max}
+            value={tempo}
+            onChange={(event) => setTempo(Number(event.target.value))}
+          />
+        </div>
       </div>
       <div className="segmented" role="group" aria-label="Between the beats">
         {PARTS.map((parts) => (
