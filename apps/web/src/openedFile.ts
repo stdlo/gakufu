@@ -18,12 +18,25 @@ const MEGABYTE = 1024 * 1024
 // The most of an .omr file that is opened. A page's image in one is somewhat
 // over a megabyte at most.
 const MOST_PAGES_BYTES = 500 * MEGABYTE
+// The most of a Gakufu file, which may have in it every page of a long piece.
+const MOST_GAKUFU_BYTES = 200 * MEGABYTE
 
 const NOT_OF_PAGES = 'An .omr file goes with the .mxl file made with it.'
 
-export async function readBytes(file: File, most: number): Promise<Uint8Array> {
+async function readBytes(file: File, most: number): Promise<Uint8Array> {
   if (file.size > most) throw new Error('The file is too large.')
   return new Uint8Array(await file.arrayBuffer())
+}
+
+export function isGakufuFile(file: File): boolean {
+  return /\.gakufu$/i.test(file.name)
+}
+
+export function readScoreFile(file: File): Promise<Uint8Array> {
+  return readBytes(
+    file,
+    isGakufuFile(file) ? MOST_GAKUFU_BYTES : LARGEST_SCORE_FILE,
+  )
 }
 
 // Audiveris's project file, which holds the pages a score was read from.
@@ -61,7 +74,7 @@ export async function saveOpened(
   { id: string; report?: ImportReport } | { id: string; told: Told[] }
 > {
   const { readFile, readPages } = await loadReaders()
-  const read = readFile(await readBytes(file, LARGEST_SCORE_FILE), newId())
+  const read = readFile(await readScoreFile(file), newId())
   const fallback = file.name.replace(/\.[^.]+$/, '')
   if ('song' in read && !project) {
     return { id: await saveSong(read.song, fallback), told: read.told }

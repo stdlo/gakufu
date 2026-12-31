@@ -27,17 +27,26 @@ const LAYOUT = {
   ],
 }
 
-// Writes a piece whose second measure is in doubt.
-async function writePiece(folder: string, number: number): Promise<void> {
+// Writes a piece whose second measure is in doubt, and gives where it is. Its
+// page has `padding` bytes after its picture, which nothing reads.
+async function writePiece(
+  folder: string,
+  number: number,
+  padding = 0,
+): Promise<string> {
   const [photo] = await photosOf([[]])
   assert.ok(photo)
+  const page = new Uint8Array(photo.buffer.length + padding)
+  page.set(photo.buffer)
   const title = `Book, No. ${number}`
   const score = { ...odeToJoy(), id: `piece ${number}`, title }
   const file = pieceToFile(withUnsureOfPages(tiedToPages(score), LAYOUT), {
-    pages: [new Uint8Array(photo.buffer)],
+    pages: [page],
     layout: LAYOUT,
   })
-  await writeFile(join(folder, `${number} ${title}.gakufu`), file)
+  const path = join(folder, `${number} ${title}.gakufu`)
+  await writeFile(path, file)
+  return path
 }
 
 async function bookFolder(context: TestContext): Promise<string> {
@@ -108,6 +117,27 @@ test('a piece says how many issues it has until each is settled, and then that n
   assert.deepEqual(errors, [])
 })
 
+test('a count of issues that the browser won’t keep leaves the piece’s row without one', async (context) => {
+  const folder = await bookFolder(context)
+  await writePiece(folder, 1)
+  const { page, errors } = await openApp()
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'listed' && typeof value.issues === 'number') {
+        document.documentElement.dataset.refused = value.id
+        throw new DOMException('Refused', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await bringIn(page, folder)
+  await page.locator('[data-refused="piece 1"]').waitFor()
+  await rowOf(page, 'No. 1').waitFor()
+  assert.equal(await page.getByText(/issue/).count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a piece in the trash is put back as it was left when its folder is brought in again', async (context) => {
   const folder = await bookFolder(context)
   await writePiece(folder, 1)
@@ -151,23 +181,14 @@ test('a piece that was deleted for good comes in as a score of its own while ano
   assert.deepEqual(errors, [])
 })
 
-test('a count of issues that the browser won’t keep leaves the piece’s row without one', async (context) => {
+test('a piece with so many pages that its file is over 20 MB opens by itself too', async (context) => {
   const folder = await bookFolder(context)
-  await writePiece(folder, 1)
+  const piece = await writePiece(folder, 1, 20 * 1024 * 1024)
   const { page, errors } = await openApp()
-  await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put
-    IDBObjectStore.prototype.put = function (value, key) {
-      if (this.name === 'listed' && typeof value.issues === 'number') {
-        document.documentElement.dataset.refused = value.id
-        throw new DOMException('Refused', 'QuotaExceededError')
-      }
-      return put.call(this, value, key)
-    }
-  })
-  await bringIn(page, folder)
-  await page.locator('[data-refused="piece 1"]').waitFor()
-  await page.getByRole('link', { name: 'Book, No. 1' }).waitFor()
-  assert.equal(await page.getByText(/issue/).count(), 0)
+  await openFrom(page, 'Import')
+  const choosing = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open a file' }).click()
+  await (await choosing).setFiles(piece)
+  await page.getByRole('complementary', { name: 'Original pages' }).waitFor()
   assert.deepEqual(errors, [])
 })

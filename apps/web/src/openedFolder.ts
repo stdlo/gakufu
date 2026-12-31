@@ -13,10 +13,7 @@ import {
 } from './db.ts'
 import { loadReaders } from './lazy.ts'
 import { newList, withScore, type ScoreList } from './lists.ts'
-import { readBytes, saveWithOriginal } from './openedFile.ts'
-
-// A long piece with every page it is on.
-const MOST_BYTES = 200 * 1024 * 1024
+import { isGakufuFile, readScoreFile, saveWithOriginal } from './openedFile.ts'
 
 // What the folder a file is right in is called.
 function folderOf(file: File): string {
@@ -40,7 +37,7 @@ async function readThere(): Promise<There> {
 // is more in it. One that is in the trash is put back as a person left it.
 async function savePiece(file: File, there: There): Promise<string> {
   const { pieceFromFile } = await loadReaders()
-  const bytes = await readBytes(file, MOST_BYTES)
+  const bytes = await readScoreFile(file)
   const { score, original } = pieceFromFile(new TextDecoder().decode(bytes))
   const listed = there.listed.get(score.id)
   if (listed) {
@@ -88,13 +85,11 @@ function isFull(error: unknown): boolean {
 // Brings in the pieces of a folder, and of the folders in it, each a book of
 // its own. Gives why each file that could not be opened was not.
 export async function bringInFolder(files: File[]): Promise<string[]> {
-  const pieces = files
-    .filter(({ name }) => /\.gakufu$/i.test(name))
-    .toSorted((a, b) =>
-      a.webkitRelativePath.localeCompare(b.webkitRelativePath, undefined, {
-        numeric: true,
-      }),
-    )
+  const pieces = files.filter(isGakufuFile).toSorted((a, b) =>
+    a.webkitRelativePath.localeCompare(b.webkitRelativePath, undefined, {
+      numeric: true,
+    }),
+  )
   if (pieces.length === 0) throw new Error('No Gakufu file is in it.')
   const there = await readThere()
   const refused: string[] = []
