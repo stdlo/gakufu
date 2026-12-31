@@ -1236,6 +1236,27 @@ test(
   },
 )
 
+test('under a finger a press selects no words and flashes nothing grey, but where words are typed', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await press(page, 'Options')
+  const pressed = (shown: Locator) =>
+    shown.first().evaluate((element) => {
+      const style = getComputedStyle(element)
+      return [
+        style.userSelect,
+        style.getPropertyValue('-webkit-tap-highlight-color'),
+      ]
+    })
+  const none = ['none', 'rgba(0, 0, 0, 0)']
+  for (const selector of ['.heading', '.speed', '#options button', 'a']) {
+    assert.deepEqual(await pressed(page.locator(selector)), none, selector)
+  }
+  const tempo = page.getByRole('textbox', { name: 'Tempo' })
+  assert.deepEqual(await pressed(tempo), ['text', 'rgba(0, 0, 0, 0)'])
+  assert.deepEqual(errors, [])
+})
+
 test('Help, the menus, and the button a notice offers are named and large enough on a screen 360 wide', async () => {
   const { page, errors } = await openApp(360)
   await press(page, 'Options', 'Help')

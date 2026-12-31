@@ -136,6 +136,27 @@
   touch-action: pan-x pan-y;
 }
 
+/* A press flashes nothing grey over what is pressed, which says so itself. */
+:root {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Where the screen is what the device is worked with, nothing is taken for
+   text to select, and a hold opens no menu of the phone's: a press and a hold
+   are the app's own. What is typed in, or is there to be copied, stays text. */
+@media (pointer: coarse) {
+  :root {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  :is(input, textarea, [contenteditable], code, pre, .words-to-save) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
 /* The row of a slider goes with a finger sideways (`sliding.ts`), and lets one
    that goes up or down scroll. The slider itself hears nothing of a finger
    there, which it would jump to. */
