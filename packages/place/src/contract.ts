@@ -14,6 +14,16 @@ export type Description = {
   address: string
 }
 
+// What syncs beside the scores: a book kept as pages, what is written on one of
+// its pages, and the scan of a score. The id of each begins with what it is and
+// a dot, which no score's does, so that a place can tell them from scores.
+export const BESIDE_KINDS = ['book', 'marks', 'scan'] as const
+export type BesideKind = (typeof BESIDE_KINDS)[number]
+
+export function besideKindOf(id: string): BesideKind | undefined {
+  return BESIDE_KINDS.find((kind) => id.startsWith(`${kind}.`))
+}
+
 // One line of `GET /v1/library?since=<n>`: a score that was written or
 // deleted, with the number of that change among all of its owner's.
 export type Change = { id: string; rev: number; seq: number; deleted: boolean }

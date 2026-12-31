@@ -4,6 +4,8 @@
 
 export { fromBase64Url, sha256Hex, toBase64Url, utf8 } from './bytes.ts'
 export {
+  BESIDE_KINDS,
+  besideKindOf,
   FILE_PART_BYTES,
   HANDOVER_LASTS,
   MOST_CHANGES,

@@ -20,11 +20,13 @@ export {
   type OfPages,
 } from './content.ts'
 export {
+  besideKindOf,
   HANDOVER_LASTS,
-  type Reason,
+  type BesideKind,
   type Invited,
   type People,
   type Person,
+  type Reason,
   type Room,
 } from './contract.ts'
 export { filesOf, type FileName, type Files } from './files.ts'

@@ -3,7 +3,7 @@
 // own, in which syncing sees that it was changed, so that no page is read for
 // that.
 
-import type { FileName } from '@gakufu/place'
+import type { BesideKind, FileName } from '@gakufu/place'
 import { newMark } from './stored.ts'
 
 export const BESIDES = 'besides'
@@ -50,9 +50,12 @@ export const bookId = (book: string) => `book.${book}`
 export const marksId = (book: string, page: number) => `marks.${book}.${page}`
 export const scanId = (score: string) => `scan.${score}`
 
+// Each of the package's kinds, whose own list is only fetched with syncing.
+const KINDS: Record<BesideKind, true> = { book: true, marks: true, scan: true }
+
 // Whether an id is one of these, which no score may have then.
 export function isBesideId(id: string): boolean {
-  return /^(?:book|marks|scan)\./.test(id)
+  return Object.keys(KINDS).some((kind) => id.startsWith(`${kind}.`))
 }
 
 // The records of all that is written on a book's pages.
