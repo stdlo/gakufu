@@ -739,11 +739,23 @@ test('notes written move none before them, however short they are, and stand cle
   assert.deepEqual(errors, [])
 })
 
-test('once Notes is left the line is laid out anew, and what is on it slides there from where it was, or is there at once with less motion', async () => {
-  const { page, errors } = await openApp()
-  await newRecorderScore(page, 'Slid', 8)
+// A new score with notes written close together at the start of its first line,
+// which a line that is laid out anew has further apart or closer.
+async function writtenOnLine(page: Page, title: string): Promise<Head[]> {
+  await newRecorderScore(page, title, 16)
   for (const key of '4gabcdcba5g') await page.keyboard.press(key)
-  const before = await headsOf(page)
+  return headsOf(page)
+}
+
+test('leaving Notes for another mode or for viewing moves no note, and the line is laid out anew once writing goes on on another', async () => {
+  const { page, errors } = await openApp()
+  const before = await writtenOnLine(page, 'Left')
+  for (const key of ['Escape', 'm', 'Escape', 'w', 'Escape', '#', 'Escape']) {
+    await page.keyboard.press(key)
+    assertSamePlaces(await headsOf(page), before)
+  }
+  for (const key of ['z', 'e', '$', 'n']) await page.keyboard.press(key)
+  assertSamePlaces(await headsOf(page), before)
   // What slides is held at its start, to be looked at.
   await page.evaluate(() => {
     const animate = Element.prototype.animate
@@ -753,18 +765,69 @@ test('once Notes is left the line is laid out anew, and what is on it slides the
       return animation
     }
   })
-  await page.keyboard.press('Escape')
-  assertSamePlaces(await headsNow(page), before)
+  const isWritten = (heads: Head[]) => heads.length === before.length + 1
+  await page.keyboard.press('g')
+  const start = await headsNow(page)
+  assert.ok(isWritten(start))
   await page.evaluate(() => {
     for (const animation of document.getAnimations()) animation.finish()
   })
   const after = await headsNow(page)
-  const [to, from] = [after.at(-1), before.at(-1)]
+  const onLine = ({ y }: Head) => Math.abs(y - (before[0]?.y ?? 0)) < 60
+  assertSamePlaces(start.filter(onLine), before)
+  const [to, from] = [after.filter(onLine).at(-1), before.at(-1)]
   assert.ok(to && from && Math.abs(to.x - from.x) > 4)
-  // The same again with less motion asked for.
+  assert.deepEqual(errors, [])
+})
+
+test('a line that was written on is laid out anew at once with less motion', async () => {
+  const { page, errors } = await openApp()
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const key of ['n', 'a', 'b', 'Escape']) await page.keyboard.press(key)
+  await writtenOnLine(page, 'At once')
+  for (const key of ['Escape', '$', 'n', 'g']) await page.keyboard.press(key)
   assert.equal(await page.evaluate(() => document.getAnimations().length), 0)
+  assert.deepEqual(errors, [])
+})
+
+// Opens the score that is open again, as the library does.
+async function openAgain(page: Page, title: string): Promise<void> {
+  await savedScore(page, title)
+  await page.reload()
+  await page.locator('.systems .vf-notehead').first().waitFor()
+}
+
+test('a line kept still after Notes is left has a change of its notes in Normal where they stand, and is printed as when the score is opened again', async () => {
+  const { page, errors } = await openApp()
+  const before = await writtenOnLine(page, 'Changed')
+  for (const key of ['Escape', 'Shift+K']) await page.keyboard.press(key)
+  const raised = await headsOf(page)
+  assertSamePlaces(raised.slice(0, -1), before.slice(0, -1))
+  const [to, from] = [raised.at(-1), before.at(-1)]
+  assert.ok(to && from && to.y < from.y - 1 && Math.abs(to.x - from.x) < 1)
+  const printed = () =>
+    page.evaluate(() => {
+      window.dispatchEvent(new Event('beforeprint'))
+      const paper = document.querySelector('.printed')?.innerHTML
+      return paper?.replaceAll(/ id="[^"]*"/g, '')
+    })
+  const print = await printed()
+  assert.ok(print?.includes('vf-notehead'))
+  await openAgain(page, 'Changed')
+  assert.equal(await printed(), print)
+  assert.deepEqual(errors, [])
+})
+
+test('a line kept still after Notes is left is laid out as when the score is opened again once one of its measures is deleted', async () => {
+  const { page, errors } = await openApp()
+  await writtenOnLine(page, 'Shorter')
+  for (const key of 'abcdef') await page.keyboard.press(key)
+  for (const key of ['Escape', 'Home', 'Control+Backspace']) {
+    await page.keyboard.press(key)
+  }
+  const deleted = await headsOf(page)
+  assert.equal(deleted.length, 7)
+  await openAgain(page, 'Shorter')
+  assertSamePlaces(await headsOf(page), deleted)
   assert.deepEqual(errors, [])
 })
 

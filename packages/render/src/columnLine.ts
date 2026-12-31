@@ -27,6 +27,16 @@ export type Look = {
   octaveMarks: boolean
 }
 
+// Whether two looks draw a score the same.
+export function isSameLook(a: Look, b: Look): boolean {
+  return (
+    a.scale === b.scale &&
+    a.smallest === b.smallest &&
+    a.measureNumbers === b.measureNumbers &&
+    a.octaveMarks === b.octaveMarks
+  )
+}
+
 export type System = {
   element: HTMLDivElement
   plan: SystemPlan
@@ -45,7 +55,8 @@ export type System = {
   drawnFrom: unknown[] | undefined
   // What decides how each of its measures is drawn.
   music: unknown[][]
-  // Whether it is kept still while notes are written in it.
+  // Whether it is kept still, as the line that notes are or were last written
+  // in.
   isStill: boolean
   // How close its measures may stand for it to hold as many as it does. Once it
   // has been kept still it stays as it is while they fit closer than on a line
@@ -294,15 +305,13 @@ export function fittedLook(measures: Measures, shape: Shape): Look {
 
 // Whether one of the systems just laid out is cut short of the line the score
 // wants, and that line, now measured, changes the size the score is to be drawn
-// at from `drawn`. `asked` is the shape before any such change. While notes are
-// written the size stays as it is.
+// at from `drawn`. `asked` is the shape before any such change.
 export function needsOtherSize(
   measures: Measures,
   systems: System[],
   asked: Shape,
   drawn: Look,
 ): boolean {
-  if (asked.writing) return false
   let isAnyCut = false
   for (const { plan, isChecked } of systems) {
     const { first, count } = plan.line

@@ -59,12 +59,13 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- Leaving Notes no longer moves the notes of the line you wrote on. It is laid out anew once you write on another line.
 - A switch in Options has `Ctrl+R` redo. Off, as it is at first, it is the browser’s reload.
 - The letter after a stacked chord is taken nearest the note of the chord typed first, so that a left hand stays where it is.
 - A second paste follows the first, where it went over it.
 - `A` in Normal writes after the selected note, and `N` goes on after the note written last, or after the last note of a score just opened, so that a letter no longer writes over a note you did not go to.
 - The key of a mode, `N`, `#`, `W`, `Q`, or `M`, goes straight to it from viewing, with no `E` first. `M` there now goes to Measures; a double click still selects the notes of a measure.
-- The line you write on holds still: what is written stays where it is, and the line is laid out anew once, in a short slide, when you go on to the next line or leave Notes.
+- The line you write on holds still: what is written stays where it is, and the line is laid out anew once, in a short slide, when you go on to the next line.
 - A new score with no notes opens in Notes, ready to be written.
 - Measures says on the status line that a change goes to the whole measure.
 - By touch, the cross on the piano closes it and ends writing notes, as “Done” does, where it said that the piano stays.
