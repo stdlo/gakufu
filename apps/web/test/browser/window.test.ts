@@ -182,6 +182,13 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
       await page.locator('.systems .vf-notehead').first().click({ force: true })
       await page.locator('.bar.under').waitFor()
       await isClear('with the bar that a click opens')
+      assert.equal(
+        await page
+          .locator('.bar.under')
+          .evaluate((bar) => bar.scrollWidth - bar.clientWidth),
+        0,
+        `all of the bar that a click opens is in sight, ${at}`,
+      )
       await openInMore(page, 'Transpose')
       await isClear('with Transpose')
       await page.keyboard.press('Escape')

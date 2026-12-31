@@ -1,5 +1,5 @@
 import { fingersOf, PLUCKING_FINGERS, STEPS } from '@gakufu/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { pickNeeds } from './chordNotes.ts'
 import { NOTE_CHANGING } from './command.ts'
 import { NOTHING_COPIED, NOTHING_SELECTED } from './clipboard.ts'
@@ -45,9 +45,25 @@ export function useAtMouse(): boolean {
 // the fingers in Fingers, and in Measures a chord held longer or shorter, the
 // repeat signs, and the endings. In Lyrics it has the hyphen that carries a
 // word on, the verses, a verse's words moved a note, and the verses as text.
-// What is selected is brought from under it as it comes.
+// What is selected is brought from under it as it comes. On a narrow page it has
+// two lines, so it says how high it is to what must keep clear of it.
 export function UnderBar(props: { run: Run }) {
   const { run } = props
+  const bar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const element = bar.current
+    const place = element?.parentElement
+    if (!element || !place) return
+    const say = () =>
+      place.style.setProperty('--under-bar', `${element.offsetHeight}px`)
+    say()
+    const observer = new ResizeObserver(say)
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+      place.style.removeProperty('--under-bar')
+    }
+  }, [])
   useEffect(() => {
     document
       .querySelector('.overlay .selected')
@@ -98,7 +114,7 @@ export function UnderBar(props: { run: Run }) {
     </>
   )
   return (
-    <div className="bar under" role="toolbar" aria-label="Notes">
+    <div className="bar under" role="toolbar" aria-label="Notes" ref={bar}>
       {mode === 'notes' && (
         <div className="keys">
           {STEPS.map((step) => (

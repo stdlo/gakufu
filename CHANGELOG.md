@@ -251,6 +251,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Fingering is a small window as large as what is in it: drag it by its title, dock it at the left, the right, or the bottom, or let it float, resize it from its edges, and do the same with the arrow keys on its title. It stays where you put it.
 - The fingering window, the original pages, and Issues each have a place of their own, and no bar or box that stays open covers them.
 - Issues and the fingering window can be open together.
+- The bar that a click on the music opens has all its buttons in sight beside the original pages, in two lines where the score is narrow.
 - At the bottom of the screen the fingering window has a longer neck and more keys, as wide as the screen.
 - “Hear”, “Names”, and “Other ways” over the neck and the keys sound what is played, name its notes, and show other shapes for it.
 - Looking up a chord, and moving it by semitones, is behind “Chord” on the fingering window, “Look up a chord” in `Ctrl+K`, and `chord` on the typed line.
