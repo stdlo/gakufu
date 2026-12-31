@@ -3,7 +3,7 @@
 
 import type { Sound } from '@gakufu/core'
 import { sampleFilesOf } from './sampleFiles.ts'
-import { held, struck } from './shape.ts'
+import { held, LONGEST_SECONDS, struck } from './shape.ts'
 import { noteSound } from './soundLog.ts'
 import { isSampled, type SampledSound } from './sounds.ts'
 
@@ -35,10 +35,16 @@ export function recordingsHeld(): string[] {
   return [...ready.keys(), ...[...coming.keys()].map((s) => `${s} coming`)]
 }
 
+// The seconds that are needed of a struck note's recording: what it is kept for,
+// and more silence before it than any recording here has. A piano's string rings
+// for three times as long, and mixing all of it would hold a phone up.
+const STRUCK_SECONDS = LONGEST_SECONDS + 2
+
 // The channels of a recording mixed into one, which is what a phone's
 // speaker plays in any case, and takes half the memory.
-function mixed(decoded: AudioBuffer): Float32Array {
-  const samples = new Float32Array(decoded.length)
+function mixed(decoded: AudioBuffer, seconds = Infinity): Float32Array {
+  const needed = Math.round(seconds * decoded.sampleRate)
+  const samples = new Float32Array(Math.min(decoded.length, needed))
   for (let channel = 0; channel < decoded.numberOfChannels; channel += 1) {
     const data = decoded.getChannelData(channel)
     for (let index = 0; index < samples.length; index += 1) {
@@ -102,12 +108,12 @@ function sampleOf(
   midi: number,
   decoded: AudioBuffer,
 ): Sample {
-  const recorded = mixed(decoded)
   const rate = decoded.sampleRate
   if (!HELD.has(sound)) {
+    const recorded = mixed(decoded, STRUCK_SECONDS)
     return { midi, buffer: bufferOf(struck(recorded, rate), rate) }
   }
-  const { samples, roundFrom } = held(recorded, rate)
+  const { samples, roundFrom } = held(mixed(decoded), rate)
   return {
     midi,
     buffer: bufferOf(samples, rate),

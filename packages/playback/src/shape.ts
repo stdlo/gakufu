@@ -17,7 +17,10 @@ const END_FADE_SECONDS = 0.25
 
 function peakOf(samples: Float32Array): number {
   let peak = 0
-  for (const value of samples) peak = Math.max(peak, Math.abs(value))
+  // Going through it by `for (const … of …)` takes ten times as long.
+  for (let index = 0; index < samples.length; index += 1) {
+    peak = Math.max(peak, Math.abs(samples[index] ?? 0))
+  }
   return peak
 }
 
