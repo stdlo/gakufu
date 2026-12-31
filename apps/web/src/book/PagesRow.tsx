@@ -1,8 +1,8 @@
 import { loadPages } from '../lazy.ts'
+import { factsOf } from '../LibraryRow.tsx'
 import { PlainRow, useRowActions, type RowProps } from '../PlainRow.tsx'
 import { bookAddress } from './address.ts'
 import { loadBook, loadPiece } from './books.ts'
-import { pagesInWords } from './inWords.ts'
 import { useHere } from './useHere.tsx'
 import { usePdfExport } from './usePdfExport.tsx'
 
@@ -33,7 +33,7 @@ export function PagesRow(props: RowProps & { isInBook: boolean }) {
       face={face}
       sign="sheet"
       facts={[
-        pagesInWords(listed.pages ?? 0),
+        ...factsOf(listed),
         isInBook && here.held ? undefined : here.where,
       ]}
       isKept={here.isSynced}

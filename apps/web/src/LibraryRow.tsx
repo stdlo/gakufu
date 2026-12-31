@@ -1,7 +1,10 @@
+import { pagesInWords } from './book/inWords.ts'
 import { Icon, type IconName } from './icons.tsx'
+import { INSTRUMENT_NAMES } from './instrument.ts'
 import { listAddress } from './lists.ts'
 import { KeptMark } from './Place.tsx'
 import type { ScoreShown } from './shelf.ts'
+import { isOfNotes, type Listed } from './stored.ts'
 
 const DAY = new Intl.DateTimeFormat(undefined, {
   month: 'short',
@@ -25,6 +28,17 @@ function dayOf(time: number): string {
   if (then.toDateString() === daysAgo(1).toDateString()) return 'Yesterday'
   const isThisYear = then.getFullYear() === new Date().getFullYear()
   return (isThisYear ? DAY : DAY_AND_YEAR).format(then)
+}
+
+// What a score of the library is, in a few facts.
+export function factsOf(listed: Listed): string[] {
+  const { pages = 0, song, instruments, measures } = listed
+  if (song) return [song.artist ? `Song by ${song.artist}` : 'Song']
+  if (!isOfNotes(listed)) return [pagesInWords(pages)]
+  return [
+    instruments.map((name) => INSTRUMENT_NAMES[name]).join(', '),
+    `${measures} ${measures === 1 ? 'measure' : 'measures'}`,
+  ]
 }
 
 // What a row of the library shows: a sign for what kind of thing it is, what it

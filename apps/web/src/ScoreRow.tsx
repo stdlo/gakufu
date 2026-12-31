@@ -9,11 +9,11 @@ import {
   type Listed,
   type Stored,
 } from './db.ts'
-import { INSTRUMENT_NAMES, rangeNotice } from './instrument.ts'
+import { rangeNotice } from './instrument.ts'
 import { saveCopy } from './download.ts'
 import { useHere } from './book/useHere.tsx'
 import { loadSongs } from './lazy.ts'
-import { RowLink, type Face } from './LibraryRow.tsx'
+import { factsOf, RowLink, type Face } from './LibraryRow.tsx'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { duplicate } from './newScores.ts'
 import { printWhenOpen } from './print.ts'
@@ -52,7 +52,7 @@ export function ScoreRow(props: {
   onSongRead: (id: string, told: Told[]) => void
 }) {
   const { listed, face, onChanged, onRead, onDeleted, onTakePart } = props
-  const { id, instruments, measures } = listed
+  const { id, instruments } = listed
   // The read of the score that began when the menu last opened. The
   // library lists the scores without reading them, and another tab may have
   // changed this one since. It begins as the menu opens and not at a choice
@@ -201,11 +201,7 @@ export function ScoreRow(props: {
       <RowLink
         face={face}
         sign="note"
-        facts={[
-          instruments.map((name) => INSTRUMENT_NAMES[name]).join(', '),
-          `${measures} ${measures === 1 ? 'measure' : 'measures'}`,
-          here.where,
-        ]}
+        facts={[...factsOf(listed), here.where]}
         isKept={props.isKept}
       />
       <Menu

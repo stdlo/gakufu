@@ -2,6 +2,7 @@ import type { ImportReport } from '@gakufu/core'
 import type { Song, Told } from '@gakufu/song'
 import { useRef, useState } from 'react'
 import { loadSongs } from '../lazy.ts'
+import { factsOf } from '../LibraryRow.tsx'
 import { PlainRow, useRowActions, type RowProps } from '../PlainRow.tsx'
 import { printWhenOpen } from '../print.ts'
 import { SharedNote } from '../SharedNote.tsx'
@@ -64,12 +65,11 @@ export function SongRow(
     reading.current.catch(() => undefined)
   }
 
-  const artist = listed.song?.artist
   return (
     <PlainRow
       face={face}
       sign="song"
-      facts={[artist ? `Song by ${artist}` : 'Song']}
+      facts={factsOf(listed)}
       isKept={isKept}
       items={[
         duplicating,
