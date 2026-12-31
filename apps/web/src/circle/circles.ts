@@ -27,14 +27,8 @@ import {
 } from '../editor.ts'
 import type { IconName } from '../icons.tsx'
 import { commandById } from '../lookup.ts'
-import {
-  DOT,
-  FLAT,
-  LENGTH_GLYPH,
-  REPEAT_SIGNS,
-  REST,
-  SHARP,
-} from '../noteTools.tsx'
+import { DOT, FLAT, REPEAT_SIGNS, REST, SHARP } from '../noteTools.tsx'
+import { LENGTH_GLYPH } from '../pictures.ts'
 import type { Point, Way } from './ring.ts'
 
 export type CircleKind =

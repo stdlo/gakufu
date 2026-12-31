@@ -2,19 +2,9 @@
 // mouse, the kits for a finger, and the circle have.
 
 import { eventAt, type Duration, type DurationBase } from '@gakufu/core'
+import { LENGTH_GLYPH } from './pictures.ts'
 import { useEditor } from './store.ts'
 import { Tool } from './Tool.tsx'
-
-// Each length's note in the music font.
-export const LENGTH_GLYPH: Record<DurationBase, string> = {
-  '64th': '\uE1DD',
-  '32nd': '\uE1DB',
-  '16th': '\uE1D9',
-  eighth: '\uE1D7',
-  quarter: '\uE1D5',
-  half: '\uE1D3',
-  whole: '\uE1D2',
-}
 
 export const DOT = '\uE1E7'
 export const SHARP = '\uE262'
