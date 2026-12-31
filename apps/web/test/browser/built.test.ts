@@ -234,6 +234,16 @@ test('the built app opens again with no network, and opens a score', async () =>
   await page.context().close()
 })
 
+test('the tuner and the metronome open with no network, though neither was open before', async () => {
+  const page = await openControlled()
+  await page.context().setOffline(true)
+  await page.goto(`${address}#/tools/metronome`)
+  await page.getByRole('button', { name: 'Tap' }).waitFor()
+  await page.getByRole('button', { name: 'Tuner' }).click()
+  await page.getByText('Press Start, then play a string.').waitFor()
+  await page.context().close()
+})
+
 test('a book is kept as its pages with nothing fetched for it before and none of it sent, and is read with no network', async () => {
   asked.length = 0
   const page = await openControlled()
@@ -1170,7 +1180,7 @@ test('a first visit fetches the script it starts with once, and the page again f
   const times = (name: RegExp) => asked.filter((file) => name.test(file)).length
   // The service worker keeps the copy the browser already has of a file
   // that is named after its content.
-  assert.equal(times(/^assets\/index-.*\.js$/), 1)
+  assert.equal(times(/^assets\/start-.*\.js$/), 1)
   // The page has one name whatever it holds, so it is fetched afresh.
   assert.equal(times(/^index\.html$/), 2)
   await page.context().close()

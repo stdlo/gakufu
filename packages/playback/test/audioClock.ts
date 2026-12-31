@@ -150,6 +150,14 @@ export async function clockGoesOn(seconds: number): Promise<void> {
   }
 }
 
+// Moves the clock on while the page can do nothing, as one that is busy or in
+// the background, and then lets its timers fire once.
+export async function pageIsHeldUpFor(seconds: number): Promise<void> {
+  now += seconds
+  mock.timers.tick(100)
+  await Promise.resolve()
+}
+
 export function clockTime(): number {
   return now
 }

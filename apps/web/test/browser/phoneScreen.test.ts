@@ -1013,7 +1013,7 @@ test(
 
 test('Help says to drag a note only where a mouse can', async () => {
   const { page } = await openApp()
-  await press(page, 'Help')
+  await press(page, 'Options', 'Help')
   await page.getByText('Change its pitch').waitFor()
   await page
     .getByText('Touch: draw across them, or “+”, “Select”, then tap')
@@ -1159,7 +1159,7 @@ for (const [width, height] of UPRIGHT) {
 
 test('Help, the menus, and the button a notice offers are named and large enough on a screen 360 wide', async () => {
   const { page, errors } = await openApp(360)
-  await press(page, 'Help')
+  await press(page, 'Options', 'Help')
   await assertUsable(page, 'Help on the library')
   await press(page, 'Close')
   await openSample(page, 'Ode to Joy')

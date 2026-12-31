@@ -352,6 +352,16 @@ body:focus-visible {
   outline-color: var(--on-pressed);
 }
 
+/* What the tools stand over keeps its place and is not seen, so that it is
+   there as it was once they are left. */
+.under-tools {
+  display: contents;
+}
+
+.under-tools[inert] {
+  visibility: hidden;
+}
+
 /* What is shown in place of the app when drawing it has failed. */
 .failure {
   max-width: 34rem;

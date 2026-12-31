@@ -7,8 +7,9 @@ import {
 } from '@gakufu/pages'
 import { useState } from 'react'
 import type { StoredBook } from '../db.ts'
-import { Options } from '../Options.tsx'
+import { Options, WaysByTouch } from '../Options.tsx'
 import { KeptMark } from '../Place.tsx'
+import { ToolsButton } from '../ToolsButton.tsx'
 import { TypedField } from '../TypedField.tsx'
 import { bookAddress } from './address.ts'
 import { loadBook } from './books.ts'
@@ -269,6 +270,12 @@ export function PagesScore(props: {
   return (
     <Options
       own={{ name: piece.parts ? 'This score' : 'This book', holds: settings }}
+      ways={
+        <>
+          <WaysByTouch />
+          <ToolsButton />
+        </>
+      }
       refusal={
         problem && (
           <div className="refusal">

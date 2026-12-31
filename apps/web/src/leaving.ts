@@ -6,10 +6,19 @@ const COVERS = '[popover=auto]:popover-open, .palette, .typed-line, .plus-sheet'
 // What a press outside it closes: all of those, and a score's menu.
 const CLOSED_FROM_OUTSIDE = `${COVERS}, .menu:has([role=menu])`
 
-// Whether something is open that has the keyboard, so that no key is the
-// score's.
-export function isCovered(): boolean {
+// Whether something is open that has the keyboard.
+export function hasOpened(): boolean {
   return document.querySelector(COVERS) !== null
+}
+
+// Whether the tools stand over the screen, which stays as it was under them.
+export function isUnderTools(): boolean {
+  return document.querySelector('.tools-over') !== null
+}
+
+// Whether no key is the score's, for something else has the keyboard.
+export function isCovered(): boolean {
+  return hasOpened() || isUnderTools()
 }
 
 // The popover that stays open while the score is worked on, if one is open.

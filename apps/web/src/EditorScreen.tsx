@@ -117,6 +117,7 @@ import { TypedLine } from './TypedLine.tsx'
 import { goToMeasure } from './selection.ts'
 import { isOfSound } from './soundNotices.ts'
 import { getEditor, update, useEditor } from './store.ts'
+import { isInTools } from './tools/address.ts'
 import { isUnkept } from './unkept.ts'
 import { pressedBy, useHasKeyboard, usePointer } from './pointer.ts'
 import { TouchBar } from './TouchBar.tsx'
@@ -480,6 +481,18 @@ export function EditorScreen(props: {
   useEffect(() => {
     if (!showsPiano) update((editor) => endTyping(editor))
   }, [showsPiano])
+
+  // The score falls silent where the tools are opened over it, and hears no more
+  // of what is played, which is for them.
+  useEffect(() => {
+    const onHash = () => {
+      if (!isInTools(location.hash)) return
+      stopPlayback()
+      stopPlayIn()
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
 
   // A take or step entry ends with the score it is played into.
   useEffect(() => dropPlayIn, [])

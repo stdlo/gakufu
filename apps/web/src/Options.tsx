@@ -117,6 +117,20 @@ function Parts(props: {
   )
 }
 
+// Help, and with it what else is given, for a finger, whose bars have no room for
+// them.
+export function WaysByTouch({ children }: { children?: ReactNode }) {
+  if (usePointer() !== 'touch') return null
+  return (
+    <>
+      <Opener popover="help" className="tool" title="Help">
+        Help
+      </Opener>
+      {children}
+    </>
+  )
+}
+
 // The one panel for what is open and for the app, which every Options button
 // opens, on the part of what is open. That is given to it, and it knows nothing
 // of what kinds there are. With nothing open, as in the library, it has the
@@ -125,7 +139,8 @@ function Parts(props: {
 // licences of what is in it.
 export function Options(props: {
   own?: OwnOptions
-  // What a finger has beside Help, which its bars have no button for.
+  // What stands beside the app's own at the foot: the way to the tools, and what
+  // a finger's bars have no button for.
   ways?: ReactNode
   refusal?: ReactNode
   onOpen?: () => void
@@ -133,7 +148,6 @@ export function Options(props: {
 }) {
   const { own, ways } = props
   const [isOnApp, setOnApp] = useState(false)
-  const isByTouch = usePointer() === 'touch'
   return (
     <>
       <Popover
@@ -154,14 +168,7 @@ export function Options(props: {
           </div>
         )}
         <footer>
-          {own && isByTouch && (
-            <div className="actions ways">
-              <Opener popover="help" className="tool" title="Help">
-                Help
-              </Opener>
-              {ways}
-            </div>
-          )}
+          {ways && <div className="actions ways">{ways}</div>}
           <span className="build">
             Gakufu,{' '}
             <Opener popover="changelog" title="What changed">

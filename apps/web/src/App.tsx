@@ -3,7 +3,6 @@ import type { Told } from '@gakufu/song'
 import { useEffect, useState } from 'react'
 import { bookAt } from './book/address.ts'
 import { loadPiece } from './book/books.ts'
-import { CutOpener } from './book/CutOpener.tsx'
 import {
   comingAt,
   IN_LIBRARY,
@@ -14,10 +13,16 @@ import {
 } from './coming.ts'
 import { loadReport, loadScore, type KeptReport } from './db.ts'
 import { isFullScreen, setFullScreen } from './fullScreen.ts'
+import { Fetched } from './Fetched.tsx'
 import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
-import { ListOpener } from './ListOpener.tsx'
-import { loadEditing, loadPages, loadSongs } from './lazy.ts'
+import {
+  loadEditing,
+  loadListPage,
+  loadPages,
+  loadSongs,
+  loadTools,
+} from './lazy.ts'
 import type { ReadIn } from './ListBar.tsx'
 import { listAddress, listedAt } from './lists.ts'
 import { Opening } from './Opening.tsx'
@@ -26,6 +31,7 @@ import { askFirst, holdOpen, type Held } from './place.ts'
 import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
 import type { StoredPiece, StoredSong } from './stored.ts'
+import { isInTools } from './tools/address.ts'
 
 type Editing = Awaited<ReturnType<typeof loadEditing>>
 type Pages = Awaited<ReturnType<typeof loadPages>>
@@ -75,10 +81,26 @@ type OpenSong = {
   Screen: Songs['SongScreen']
 }
 
+// What stands in place of a screen that could not be fetched.
+function notShown(why: string) {
+  return (
+    <main className="library">
+      <p className="problem" role="alert">
+        {why}
+      </p>
+      <a href="#/">Back to the library</a>
+    </main>
+  )
+}
+
 export function App() {
   const [address, setAddress] = useState(scoreAddress)
   const [list, setList] = useState(listPage)
   const [book, setBook] = useState(() => bookAt(location.hash))
+  // Whether the tools are open, over everything else, and the address they were
+  // opened from, if that was one of the app's.
+  const [isTooling, setTooling] = useState(() => isInTools(location.hash))
+  const [from, setFrom] = useState<string>()
   // The score that is open, and the screen that shows it.
   const [opened, setOpened] = useState<
     Open & { Screen: Editing['EditorScreen'] }
@@ -104,8 +126,14 @@ export function App() {
     let readFrom = listedAt(location.hash)?.list
     // The screen stays as it is for the moment it takes to read what comes, so
     // that every bar of what it goes over to is in its place at once.
-    const onHash = async () => {
+    const onHash = async (event?: HashChangeEvent) => {
       const { hash } = location
+      setTooling(isInTools(hash))
+      if (isInTools(hash)) {
+        const before = event && new URL(event.oldURL).hash
+        if (before !== undefined && !isInTools(before)) setFrom(before || '#/')
+        return
+      }
       const to = scoreAddress()
       if (to) {
         const what = isSharedLink(to) ? undefined : await comingAt(to)
@@ -358,57 +386,109 @@ export function App() {
     showImported(id, report)
   }
 
-  if (list) return <ListOpener key={list} id={list} />
-  if (book) {
-    return <CutOpener key={book} book={book} onImported={showImported} />
+  async function showTools() {
+    const { ToolsScreen } = await loadTools()
+    return <ToolsScreen from={from} />
   }
-  if (!address) {
+
+  async function showList(id: string) {
+    const ListPage = await loadListPage()
+    return <ListPage id={id} />
+  }
+
+  // A book that is gone opens the library.
+  async function showCutting(id: string, left: AbortSignal) {
+    const { CutScreen, openCutting } = await loadPages()
+    const opened = await openCutting(id)
+    if (opened) return <CutScreen opened={opened} onImported={showImported} />
+    if (!left.aborted) location.replace('#/')
+  }
+
+  // A book's list has the id of the book, so each key says which it is of.
+  function screen() {
+    if (list) {
+      return (
+        <Fetched
+          key={`list ${list}`}
+          load={() => showList(list)}
+          refused={notShown}
+        />
+      )
+    }
+    if (book) {
+      return (
+        <Fetched
+          key={`cut ${book}`}
+          load={(left) => showCutting(book, left)}
+          refused={notShown}
+        />
+      )
+    }
+    if (!address) {
+      return (
+        <Library
+          refusal={refusal}
+          onImported={(id, report) => void openImported(id, report)}
+          onSongRead={showRead}
+        />
+      )
+    }
+    if (openPages?.address === address) {
+      const { Screen, stored, list } = openPages
+      return (
+        <Screen
+          key={address}
+          stored={stored}
+          list={list}
+          onImported={showImported}
+        />
+      )
+    }
+    if (openSong?.address === address) {
+      const { Screen, id, open, linked, list } = openSong
+      return (
+        <Screen
+          key={address}
+          open={open}
+          linked={linked}
+          list={list}
+          told={readAs?.id === id ? readAs.told : []}
+          onToldClosed={() => setReadAs(undefined)}
+          onImported={(id, report) => void openImported(id, report)}
+        />
+      )
+    }
+    if (opened?.address !== address) {
+      return (
+        <Opening
+          coming={coming?.address === address ? coming.what : undefined}
+        />
+      )
+    }
     return (
-      <Library
-        refusal={refusal}
-        onImported={(id, report) => void openImported(id, report)}
+      <opened.Screen
+        linked={opened.linked}
+        list={opened.list}
+        report={imported?.id === opened.id ? imported.report : undefined}
+        keptReport={opened.report}
+        onReportClosed={() => setImported(undefined)}
         onSongRead={showRead}
       />
     )
   }
-  if (openPages?.address === address) {
-    const { Screen, stored, list } = openPages
-    return (
-      <Screen
-        key={address}
-        stored={stored}
-        list={list}
-        onImported={showImported}
-      />
-    )
-  }
-  if (openSong?.address === address) {
-    const { Screen, id, open, linked, list } = openSong
-    return (
-      <Screen
-        key={address}
-        open={open}
-        linked={linked}
-        list={list}
-        told={readAs?.id === id ? readAs.told : []}
-        onToldClosed={() => setReadAs(undefined)}
-        onImported={(id, report) => void openImported(id, report)}
-      />
-    )
-  }
-  if (opened?.address !== address) {
-    return (
-      <Opening coming={coming?.address === address ? coming.what : undefined} />
-    )
-  }
+
+  // The tools come first, so that what they open is found before what has its
+  // name under them.
   return (
-    <opened.Screen
-      linked={opened.linked}
-      list={opened.list}
-      report={imported?.id === opened.id ? imported.report : undefined}
-      keptReport={opened.report}
-      onReportClosed={() => setImported(undefined)}
-      onSongRead={showRead}
-    />
+    <>
+      {isTooling && (
+        <div className="tools-over">
+          <Fetched load={showTools} refused={notShown} />
+        </div>
+      )}
+      <div className="under-tools" inert={isTooling}>
+        {screen()}
+      </div>
+    </>
   )
 }

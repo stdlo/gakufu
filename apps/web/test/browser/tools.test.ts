@@ -1,0 +1,358 @@
+// The tuner and the metronome, and what is under them while they are open.
+
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Page } from 'playwright'
+import { address } from './app.ts'
+import {
+  microphoneByTheSpeakers,
+  newRecorderScore,
+  openApp,
+  openSample,
+  settled,
+  startFromMicrophone,
+  stopClockIn,
+} from './editorPage.ts'
+import { savedScore } from './savedScore.ts'
+import { button, paste } from './songPage.ts'
+
+// Goes to an address of the app from where it is, as a link does.
+async function goTo(page: Page, hash: string): Promise<void> {
+  await page.evaluate((to) => {
+    location.hash = to
+  }, hash)
+}
+
+// The app at a tool, whose microphone hears what `standIn.play` plays and what
+// the speakers do, once `standIn.allow` has answered for the user.
+async function openTool(tool: 'tuner' | 'metronome') {
+  const opened = await openApp(microphoneByTheSpeakers)
+  await goTo(opened.page, `#/tools/${tool}`)
+  await button(opened.page, 'Start').waitFor()
+  return opened
+}
+
+async function startTuner(page: Page): Promise<void> {
+  await button(page, 'Start').click()
+  await page.getByText('Allow the microphone.').waitFor()
+  await page.evaluate(() => window.standIn.allow())
+  await page.getByText('Play a string.').waitFor()
+}
+
+// Plays a tone into the microphone for some seconds, once the last is over.
+async function play(page: Page, hertz: number, seconds: number): Promise<void> {
+  await page
+    .locator('.tuner-face[data-sounding]')
+    .waitFor({ state: 'detached' })
+  await page.evaluate(
+    ([pitch, length]) => {
+      const { audio, play: sound } = window.standIn
+      const now = audio?.currentTime ?? 0
+      sound(pitch, now, now + length)
+    },
+    [hertz, seconds] as const,
+  )
+}
+
+// Waits until the tuner says something.
+async function says(page: Page, word: string): Promise<void> {
+  await page.getByRole('status').filter({ hasText: word }).waitFor()
+}
+
+async function microphonesOpen(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      window.standIn.tracks.filter(({ readyState }) => readyState === 'live')
+        .length,
+  )
+}
+
+test('a score that the tools are opened over is there as it was: its place, what is selected, and what can be undone', async () => {
+  const { page, errors } = await openApp()
+  await page.setViewportSize({ width: 700, height: 420 })
+  await openSample(page, 'Ode to Joy')
+  const sheet = page.locator('.sheet')
+  const original = await savedScore(page, 'Ode to Joy')
+  for (const key of ['e', 'n', 'g', 'Escape']) await page.keyboard.press(key)
+  await sheet.evaluate((element) => {
+    element.scrollTop = 200
+  })
+  await settled(page)
+  const selected = () =>
+    page.locator('.overlay').evaluate((overlay) => overlay.innerHTML)
+  const before = await selected()
+  const at = await sheet.evaluate(({ scrollTop }) => scrollTop)
+  assert.ok(at > 100)
+  const written = await savedScore(page, 'Ode to Joy')
+  assert.notDeepEqual(written, original)
+
+  await goTo(page, '#/tools/metronome')
+  await button(page, 'Start').waitFor()
+  assert.equal(await page.title(), 'Metronome · Gakufu')
+  // No key is the score's meanwhile.
+  await page.keyboard.press('Delete')
+  await page.keyboard.press('u')
+  await page.getByRole('link', { name: 'Back' }).click()
+  await button(page, 'Start').waitFor({ state: 'detached' })
+
+  assert.equal(await page.title(), 'Ode to Joy · Gakufu')
+  assert.equal(await sheet.evaluate(({ scrollTop }) => scrollTop), at)
+  assert.equal(await selected(), before)
+  assert.deepEqual(await savedScore(page, 'Ode to Joy'), written)
+  await page.keyboard.press('u')
+  await settled(page)
+  assert.deepEqual(await savedScore(page, 'Ode to Joy'), original)
+  assert.deepEqual(errors, [])
+})
+
+test('“Tools” on the library’s top line opens them, and Back is the library again', async () => {
+  const { page, errors } = await openApp()
+  const library = page.url()
+  await button(page, 'Tools').click()
+  await button(page, 'Start').waitFor()
+  assert.equal(await page.title(), 'Tuner · Gakufu')
+  await page.getByRole('link', { name: 'Back' }).click()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  assert.equal(page.url(), library)
+  assert.deepEqual(errors, [])
+})
+
+test('“Tools” at the foot of a score’s Options opens them, and one press of Back is the score again, with Options closed', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const score = page.url()
+  const options = page.getByRole('dialog', { name: 'Options' })
+  await button(page, 'Options').click()
+  await options.getByRole('button', { name: 'Tools' }).click()
+  await button(page, 'Start').waitFor()
+  await options.waitFor({ state: 'hidden' })
+  // The tools are open already, so their own Options has no way to them.
+  await button(page, 'Options').click()
+  await options.waitFor()
+  assert.equal(await options.getByRole('button', { name: 'Tools' }).count(), 0)
+  await page.keyboard.press('Escape')
+  await page.goBack()
+  await page.locator('.sheet').waitFor()
+  assert.equal(page.url(), score)
+  assert.equal(await options.isVisible(), false)
+  assert.deepEqual(errors, [])
+})
+
+test('a score and a song stop playing as the tools are opened over them', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await button(page, 'Play').first().click()
+  await button(page, 'Pause').first().waitFor()
+  await goTo(page, '#/tools')
+  await button(page, 'Start').waitFor()
+  await page.goBack()
+  await button(page, 'Play').first().waitFor()
+
+  await page.goto(address)
+  await paste(page)
+  await button(page, 'Play').click()
+  await button(page, 'Pause').waitFor()
+  await goTo(page, '#/tools')
+  await button(page, 'Start').waitFor()
+  await page.goBack()
+  await button(page, 'Play').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a score that is played into hears nothing more once the tools are opened over it', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newRecorderScore(page, 'Take')
+  await page.evaluate(() => window.standIn.allow())
+  await startFromMicrophone(page)
+  await page.getByText('Counting in').waitFor()
+  assert.equal(await microphonesOpen(page), 1)
+  await goTo(page, '#/tools')
+  await button(page, 'Start').and(page.locator('.tool-go')).waitFor()
+  assert.equal(await microphonesOpen(page), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a tool is opened by its address, with its files fetched only then, and one press of Back leaves whichever is open', async () => {
+  const { page, errors } = await openApp()
+  await page.waitForLoadState('networkidle')
+  const fetched: string[] = []
+  page.on('request', (request) => fetched.push(request.url()))
+  await goTo(page, '#/tools/metronome')
+  await button(page, 'Tap').waitFor()
+  assert.ok(fetched.some((url) => url.endsWith('.css')))
+
+  await button(page, 'Tuner').click()
+  await page.getByText('Press Start, then play a string.').waitFor()
+  await page.goBack()
+  await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  assert.equal(await button(page, 'Start').count(), 0)
+
+  // The one that was used last opens again, and leads to the library where
+  // nothing was open before it.
+  await page.goto('about:blank')
+  await page.goto(`${address}#/tools`)
+  await page.getByText('Press Start, then play a string.').waitFor()
+  await page.getByRole('link', { name: 'Back' }).click()
+  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the tuner finds which string is played, and says to tighten it, to loosen it, or that it is in tune', async () => {
+  const { page, errors } = await openTool('tuner')
+  await startTuner(page)
+  // The A string twenty cents flat, the D string in tune, and the low E a
+  // semitone sharp.
+  await play(page, 108.74, 1)
+  await says(page, 'Tighten')
+  await page.getByText('−20 cents').waitFor()
+  await page.locator('[data-played][aria-label="String 5, A"]').waitFor()
+  await play(page, 146.83, 1)
+  await says(page, 'In tune')
+  await page.locator('[data-played][aria-label="String 4, D"]').waitFor()
+  await play(page, 87.31, 1)
+  await says(page, 'Loosen')
+  await page.getByText('+100 cents').waitFor()
+  await page.locator('[data-played][aria-label="String 6, E"]').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a string that is pressed sounds its note, which is not taken for the string, and is the one that is tuned', async () => {
+  const { page, errors } = await openTool('tuner')
+  await startTuner(page)
+  await button(page, 'String 5, A').click()
+  await says(page, 'Listen.')
+  assert.equal(await page.locator('.tuner-note').textContent(), 'A')
+  await says(page, 'Play a string.')
+  // The D string's pitch is far too high for the A string.
+  await play(page, 146.83, 1)
+  await says(page, 'Loosen')
+  await button(page, 'Auto').click()
+  await play(page, 146.83, 1)
+  await says(page, 'In tune')
+  assert.deepEqual(errors, [])
+})
+
+test('“Any note” names what is heard, by an A that can be changed', async () => {
+  const { page, errors } = await openTool('tuner')
+  await button(page, 'Any note').click()
+  await button(page, 'Start').click()
+  await page.evaluate(() => window.standIn.allow())
+  await says(page, 'Play a note.')
+  await play(page, 442, 1)
+  await page.getByText('+8 cents').waitFor()
+  assert.equal(await page.locator('.tuner-note').textContent(), 'A4')
+
+  await button(page, 'Options').click()
+  await page.getByLabel('A in hertz').fill('442')
+  await page.keyboard.press('Enter')
+  await button(page, 'Close').click()
+  await play(page, 442, 1)
+  await says(page, 'In tune')
+  await page.reload()
+  await button(page, 'Options').click()
+  assert.equal(await page.getByLabel('A in hertz').inputValue(), '442')
+  assert.deepEqual(errors, [])
+})
+
+test('the microphone is let go when the tuner is stopped, left for another tool, closed, or hidden', async () => {
+  const { page, errors } = await openTool('tuner')
+  const ends = [
+    () => button(page, 'Stop').click(),
+    () => button(page, 'Metronome').click(),
+    () => page.getByRole('link', { name: 'Back' }).click(),
+    () =>
+      page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden' })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }),
+  ]
+  for (const end of ends) {
+    await goTo(page, '#/tools/tuner')
+    await startTuner(page)
+    assert.equal(await microphonesOpen(page), 1)
+    await end()
+    await settled(page)
+    assert.equal(await microphonesOpen(page), 0)
+  }
+  await page.getByText('Press Start, then play a string.').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a microphone that is refused, missing, or taken is said, with what to do, and Start asks again', async () => {
+  const { page, errors } = await openApp(() => {
+    const refusals = ['NotAllowedError', 'NotFoundError', 'NotReadableError']
+    Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
+      value: () => Promise.reject(new DOMException('', refusals.shift())),
+    })
+  })
+  await goTo(page, '#/tools/tuner')
+  for (const said of [
+    'The browser didn’t allow it. Allow it in its settings.',
+    'No microphone was found.',
+    'Microphone busy. Close what uses it, then Start.',
+  ]) {
+    await button(page, 'Start').click()
+    await page.getByRole('alert').filter({ hasText: said }).waitFor()
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('the metronome clicks at its tempo by the audio clock, follows it at once, and falls silent when it is left', async () => {
+  const { page, errors } = await openTool('metronome')
+  const clicks = () => page.evaluate(() => window.standIn.clicks)
+  const clicked = (count: number) =>
+    page.waitForFunction(
+      (enough) => window.standIn.clicks.length >= enough,
+      count,
+    )
+  await page.getByLabel('Beats a minute').fill('240')
+  await page.keyboard.press('Enter')
+  await button(page, 'One beat fewer').click()
+  await page.keyboard.press('Space')
+  await clicked(9)
+  const [first, ...others] = (await clicks()).slice(0, 9)
+  assert.ok(first)
+  // Three beats to a measure, a quarter of a second apart, the first of each
+  // higher than the others.
+  for (const [index, { rate, time }] of others.entries()) {
+    const beat = index + 1
+    assert.ok(Math.abs(time - first.time - beat * 0.25) < 0.000_1)
+    assert.equal(rate, beat % 3 === 0 ? 1 : 0.5)
+  }
+  await page.locator('.beats li[data-lit]').waitFor()
+
+  await button(page, 'Eighths').click()
+  const before = (await clicks()).length
+  await clicked(before + 4)
+  const [one, two] = (await clicks()).slice(-2)
+  assert.ok(one && two)
+  assert.ok(Math.abs(two.time - one.time - 0.125) < 0.000_1)
+
+  await button(page, 'Tuner').click()
+  const left = (await clicks()).length
+  await page.waitForTimeout(400)
+  assert.equal((await clicks()).length, left)
+  assert.deepEqual(errors, [])
+})
+
+test('a tempo is tapped with a key, and typed, slid, or stepped, within what a metronome has', async () => {
+  const { page, errors } = await openTool('metronome')
+  const tempo = page.getByLabel('Beats a minute')
+  await page.clock.install()
+  await stopClockIn(page, 1000)
+  await page.keyboard.press('t')
+  await page.clock.runFor(500)
+  await page.keyboard.press('t')
+  assert.equal(await tempo.inputValue(), '120')
+  await button(page, 'Faster').click()
+  assert.equal(await tempo.inputValue(), '121')
+  await page.getByLabel('Tempo').press('ArrowLeft')
+  assert.equal(await tempo.inputValue(), '120')
+  await tempo.fill('9000')
+  await tempo.press('Enter')
+  assert.equal(await tempo.inputValue(), '300')
+  await tempo.fill('fast')
+  await tempo.press('Enter')
+  assert.equal(await tempo.inputValue(), '300')
+  assert.deepEqual(errors, [])
+})

@@ -9,7 +9,7 @@ import { Fold } from './Fold.tsx'
 import { IssuesTool } from './Issues.tsx'
 import { Offer } from './Offer.tsx'
 import { OpenKeptMark } from './OpenKeptMark.tsx'
-import { Options, OPTIONS } from './Options.tsx'
+import { Options, OPTIONS, WaysByTouch } from './Options.tsx'
 import {
   DUPLICATE,
   MAKE_SONG,
@@ -24,6 +24,7 @@ import { Sounds } from './Sounds.tsx'
 import { Speed } from './Speed.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 import { hint, Tool, type Run } from './Tool.tsx'
+import { ToolsButton } from './ToolsButton.tsx'
 import { TypedField } from './TypedField.tsx'
 
 // What can be shown under the staves of a part, each with its command.
@@ -303,7 +304,14 @@ export function ThisScore(props: {
           </>
         ),
       }}
-      ways={<Tool id="palette" run={leaving} text="Commands" />}
+      ways={
+        <>
+          <WaysByTouch>
+            <Tool id="palette" run={leaving} text="Commands" />
+          </WaysByTouch>
+          <ToolsButton />
+        </>
+      }
       refusal={
         isOpen &&
         notice && (

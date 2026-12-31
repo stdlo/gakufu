@@ -1,7 +1,7 @@
-// The click a take is played to: a short tick on each beat, brighter on
-// a measure's first, given to the audio clock ahead of time. A tick is a
-// burst of noise and not a tone, so a microphone that hears it from the
-// speakers during a take has no pitch to take for a note.
+// The click a take is played to, and a metronome's: a short tick on each
+// beat, brighter on a measure's first, given to the audio clock ahead of time.
+// The tick of a take is a burst of noise and not a tone, so a microphone that
+// hears it from the speakers has no pitch to take for a note.
 
 import type { ClickBeat } from '@gakufu/core'
 import type { Output } from './output.ts'
@@ -12,6 +12,9 @@ const LOOK_AHEAD = 1.5
 const TICK_MILLISECONDS = 100
 // Time to get the first click into the audio graph before it is due.
 const START_DELAY = 0.1
+// One that is due longer ago than this is left out: after a page was held up,
+// all it missed would else sound at once.
+const LATE_SECONDS = 0.1
 const FADE_SECONDS = 0.02
 
 const CLICK_PEAK = 0.5
@@ -21,10 +24,26 @@ const CLICK_SECONDS = 0.03
 // A click off the first beat is played at half speed, which makes it
 // lower and duller than the one on it.
 const BEAT_RATE = 0.5
+// One between two beats is softer than theirs.
+const BETWEEN_GAIN = 0.35
+
+export type ClickSound = 'click' | 'wood' | 'beep'
+
+export type Tick = ClickBeat & { isBetween?: boolean }
+
+// Gives the clicks from one time up to, but not at, another, in seconds from
+// the first downbeat.
+export type Ticks = (from: number, to: number) => Tick[]
 
 type Run = {
   output: Output
   mix: GainNode
+  // Where the clicks between two beats go.
+  soft: GainNode
+  ticks: Ticks
+  tick: AudioBuffer
+  // The clicks given to the audio clock that may not have sounded yet.
+  given: { source: AudioScheduledSourceNode; time: number }[]
   // The time on the audio clock of the take's first downbeat.
   downbeat: number
   // Every click before this many seconds from the downbeat is scheduled.
@@ -37,43 +56,55 @@ export class Click {
 
   // Starts clicking at `from`, seconds from the downbeat, which is below
   // zero by the length of what is counted in, on an output that is on.
-  // `beats` gives the clicks from one time up to, but not at, another.
   // Returns the time on the audio clock of the downbeat. Aborting the
   // signal stops the clicks.
   start(
     output: Output,
-    beats: (from: number, to: number) => ClickBeat[],
+    ticks: Ticks,
     from: number,
     signal: AbortSignal,
+    sound: ClickSound = 'click',
   ): number {
     this.stop()
     signal.throwIfAborted()
     signal.addEventListener('abort', () => this.stop(), { once: true })
     const mix = new GainNode(output.context)
     mix.connect(output.master)
+    const soft = new GainNode(output.context, { gain: BETWEEN_GAIN })
+    soft.connect(mix)
     const downbeat = output.context.currentTime + START_DELAY - from
-    const tick = tickOf(output.context)
-    const schedule = () => {
-      const to = output.context.currentTime - downbeat + LOOK_AHEAD
-      for (const { time, isDownbeat } of beats(run.scheduledTo, to)) {
-        startTick(mix, tick, isDownbeat, downbeat + time)
-      }
-      run.scheduledTo = to
-    }
     const run: Run = {
       output,
       mix,
+      soft,
+      ticks,
+      tick: tickOf(output.context, sound),
+      given: [],
       downbeat,
       scheduledTo: from,
-      timer: setInterval(schedule, TICK_MILLISECONDS),
+      timer: setInterval(() => schedule(run), TICK_MILLISECONDS),
     }
     this.#run = run
-    schedule()
+    schedule(run)
     return downbeat
   }
 
-  // How far the take is from its first downbeat now, in seconds: below
-  // zero while it is counted in.
+  // Goes on with other clicks from now, in place of those that were given to
+  // the audio clock and have not sounded yet.
+  change(ticks: Ticks, sound: ClickSound): void {
+    const run = this.#run
+    if (!run) return
+    const now = run.output.context.currentTime
+    for (const { source, time } of run.given) if (time >= now) source.stop()
+    run.given = []
+    run.ticks = ticks
+    run.tick = tickOf(run.output.context, sound)
+    run.scheduledTo = now - run.downbeat
+    schedule(run)
+  }
+
+  // How far the click is from its first downbeat now, in seconds: below
+  // zero while a take is counted in.
   get time(): number | undefined {
     if (!this.#run) return undefined
     return this.#run.output.context.currentTime - this.#run.downbeat
@@ -89,6 +120,22 @@ export class Click {
     mix.gain.linearRampToValueAtTime(0, fadeStart + FADE_SECONDS)
     this.#run = undefined
   }
+}
+
+function schedule(run: Run): void {
+  const now = run.output.context.currentTime
+  const to = now - run.downbeat + LOOK_AHEAD
+  run.given = run.given.filter(({ time }) => time >= now)
+  for (const beat of run.ticks(run.scheduledTo, to)) {
+    const time = run.downbeat + beat.time
+    if (time < now - LATE_SECONDS) continue
+    const mix = beat.isBetween ? run.soft : run.mix
+    run.given.push({
+      source: startTick(mix, run.tick, beat.isDownbeat, time),
+      time,
+    })
+  }
+  run.scheduledTo = to
 }
 
 // Gives one click to the audio clock, or sounds it now if it is late.
@@ -107,15 +154,47 @@ export function startTick(
   return source
 }
 
-// The sound of one click: noise that dies away.
-export function tickOf(context: BaseAudioContext): AudioBuffer {
-  const length = Math.round(context.sampleRate * CLICK_SECONDS)
-  const tick = new AudioBuffer({ length, sampleRate: context.sampleRate })
+// What each sound is made of, by the seconds since it began, before it dies
+// away in `decay` seconds.
+const SOUNDS: Record<
+  ClickSound,
+  { seconds: number; decay: number; wave: (time: number) => number }
+> = {
+  click: {
+    seconds: CLICK_SECONDS,
+    decay: CLICK_DECAY_SECONDS,
+    wave: () => Math.random() * 2 - 1,
+  },
+  // A block of wood has two tones that are no octave apart.
+  wood: {
+    seconds: 0.08,
+    decay: 0.012,
+    wave: (time) =>
+      0.7 * Math.sin(2 * Math.PI * 1600 * time) +
+      0.5 * Math.sin(2 * Math.PI * 2570 * time),
+  },
+  // It swells for a moment, or it would begin with a click of its own.
+  beep: {
+    seconds: 0.12,
+    decay: 0.025,
+    wave: (time) =>
+      Math.min(1, time / 0.002) * Math.sin(2 * Math.PI * 1760 * time),
+  },
+}
+
+// The sound of one click, which dies away.
+export function tickOf(
+  context: BaseAudioContext,
+  sound: ClickSound = 'click',
+): AudioBuffer {
+  const { sampleRate } = context
+  const { seconds, decay, wave } = SOUNDS[sound]
+  const length = Math.round(sampleRate * seconds)
+  const tick = new AudioBuffer({ length, sampleRate })
   const samples = tick.getChannelData(0)
-  const decay = context.sampleRate * CLICK_DECAY_SECONDS
   for (let index = 0; index < length; index += 1) {
-    const noise = Math.random() * 2 - 1
-    samples[index] = CLICK_PEAK * noise * Math.exp(-index / decay)
+    const time = index / sampleRate
+    samples[index] = CLICK_PEAK * wave(time) * Math.exp(-time / decay)
   }
   return tick
 }

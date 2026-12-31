@@ -62,6 +62,9 @@ const FIELDS: Record<string, string> = {
   'song/HowPlayed.tsx': '[data-help=song] #options .playing',
   'song/SongText.tsx': '.song-text',
   'song/ThisSong.tsx': '[data-help=song] #options',
+  'tools/Metronome.tsx': '.tempo',
+  'tools/NumberField.tsx': '.tempo > .field',
+  'tools/Tuner.tsx': '.tools-over #options .part:not([data-off])',
 }
 
 async function filesWithFields(): Promise<string[]> {
@@ -113,7 +116,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.locator('.since select').waitFor()
   await look()
   await close()
-  await lookIn('Help')
+  await lookIn('Options', 'Help')
   await lookIn('New score')
   await lookIn('Import', 'Paste a tab')
   await lookIn('Import', 'Import PDF')
@@ -206,6 +209,12 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await close()
   await press(page, 'Edit')
   await look()
+
+  await page.goto(`${address}#/tools/metronome`)
+  await page.locator('.metronome').waitFor()
+  await look()
+  await press(page, 'Tuner')
+  await lookIn('Options')
 }
 
 test('no field on a phone, in any look, has letters that Safari would zoom into', async () => {

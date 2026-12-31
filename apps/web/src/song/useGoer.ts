@@ -33,13 +33,16 @@ export function useGoer(
   useEffect(() => {
     goer.show({ song, timbre: { on, sound }, isTextOpen })
   }, [goer, song, on, sound, isTextOpen])
-  useEffect(
-    () => () => {
+  // The song stops where it is left, and where the tools are opened over it.
+  useEffect(() => {
+    const stop = () => goer.stop()
+    window.addEventListener('hashchange', stop)
+    return () => {
+      window.removeEventListener('hashchange', stop)
       goer.stop()
       letGoSoon()
-    },
-    [goer],
-  )
+    }
+  }, [goer])
   useEffect(() => void readyAhead([sound]), [sound])
   return { goer, going }
 }

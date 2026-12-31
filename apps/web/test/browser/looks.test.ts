@@ -890,8 +890,12 @@ function fitted(page: Page): Promise<void> {
 }
 
 test('the top of the library is one row, on a phone with a button in place of the search, nothing in it touches, and the search alone takes the room that the name leaves in kanji, in every look', async () => {
-  const wide = [['Gakufu', 'Search', 'New score', 'Import', 'Help', 'Options']]
-  const phone = [['Gakufu', 'New score', 'Import', 'Search', 'Help', 'Options']]
+  const wide = [
+    ['Gakufu', 'Search', 'New score', 'Import', 'Tools', 'Help', 'Options'],
+  ]
+  const phone = [
+    ['Gakufu', 'New score', 'Import', 'Search', 'Tools', 'Options'],
+  ]
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     await page.locator(`:root[data-look=${look}]`).waitFor()
@@ -1515,6 +1519,7 @@ test('the library’s Options has the app’s part alone, and at the foot and be
   await options.getByRole('group', { name: 'Look' }).waitFor()
   const [build = '', ...others] = await options
     .locator('footer :is(button, a)')
+    .filter({ visible: true })
     .allTextContents()
   assert.match(build, /^build dev\b/)
   assert.deepEqual(others, ['GitHub', 'Licences'])

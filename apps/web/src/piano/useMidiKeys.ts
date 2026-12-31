@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { refuse } from '../editor.ts'
+import { isUnderTools } from '../leaving.ts'
 import {
   followInstruments,
   hasMidi,
@@ -36,7 +37,11 @@ export function useMidiKeys(): WindowSetting {
     const following = new AbortController()
     followInstruments(
       {
-        key: ({ midi, isDown, time }) => (isDown ? strike : lift)(midi, time),
+        key: ({ midi, isDown, time }) => {
+          if (!isDown) lift(midi, time)
+          // What is played for the tuner to hear is not for the score.
+          else if (!isUnderTools()) strike(midi, time)
+        },
         instruments: (connected) => {
           setInstruments(connected)
           const [first] = connected

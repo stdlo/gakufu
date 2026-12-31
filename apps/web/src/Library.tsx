@@ -1,13 +1,13 @@
 import { sampleScores, type ImportReport } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CUT_SHORT, wasCutShort } from './cutShort.ts'
 import { clearDeleted, storeScore } from './db.ts'
 import { openHeld, readHeld, type Held } from './held.ts'
-import { Help, type HelpEntriesProps } from './HelpPopover.tsx'
+import { Help, useHelpEntries } from './HelpPopover.tsx'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
-import { loadEditingWhenIdle, loadHelpEntries } from './lazy.ts'
+import { loadEditingWhenIdle } from './lazy.ts'
 import { LibraryHeader } from './LibraryHeader.tsx'
 import { NewList, NewListOpener } from './Lists.tsx'
 import { NewScore } from './NewScore.tsx'
@@ -56,8 +56,6 @@ export function Library(props: {
   // Whether the browser may clear the library by itself, once it has said.
   const [isAtRisk, setAtRisk] = useState(false)
   // What Help holds, once it is fetched.
-  const [HelpEntries, setHelpEntries] =
-    useState<ComponentType<HelpEntriesProps>>()
   const partAsScore = usePartAsScore()
   const filePicker = useRef<HTMLInputElement>(null)
   const syncProblem = useSyncProblem()
@@ -103,16 +101,7 @@ export function Library(props: {
     onClose: () => setProblem((now) => (now?.popover === id ? undefined : now)),
   })
 
-  // What Help holds is most of the editor, so it is fetched when Help is
-  // opened, and again each time until it has come.
-  function fetchHelp() {
-    if (HelpEntries) return
-    loadHelpEntries().then(
-      (Entries) => setHelpEntries(() => Entries),
-      (error: unknown) =>
-        refuse(error instanceof Error ? error.message : String(error)),
-    )
-  }
+  const { Entries, fetchEntries } = useHelpEntries(refuse)
   const refusingHelp = refusing('help')
 
   useEffect(() => {
@@ -276,13 +265,20 @@ export function Library(props: {
         />
       </Popover>
       <PartAsScore open={partAsScore.open} onMade={openScore} />
-      <Options {...refusing('options')} />
+      <Options
+        ways={
+          <Opener popover="help" className="tool">
+            Help
+          </Opener>
+        }
+        {...refusing('options')}
+      />
       <Help
-        Entries={HelpEntries}
+        Entries={Entries}
         {...refusingHelp}
         onOpen={() => {
           refusingHelp.onOpen()
-          fetchHelp()
+          fetchEntries()
         }}
       />
       {refusalIn(undefined)}

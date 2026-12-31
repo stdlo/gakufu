@@ -242,6 +242,14 @@ export function loadWhatChanged(): Promise<typeof import('./WhatChanged.tsx')> {
   )
 }
 
+// The tuner and the metronome, which most visits need neither of.
+export function loadTools(): Promise<typeof import('./tools/showing.ts')> {
+  return fetched(
+    () => import('./tools/showing.ts'),
+    'The tools didn’t load. Check the network, then open them.',
+  )
+}
+
 // The place's panel, with what keeps scores at one. Most visits have no
 // place.
 export async function loadPlacePanel(): Promise<ComponentType> {
