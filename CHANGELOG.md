@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- A title is typed without a wait on a long take in Record.
 - Two presses on “Make a score” in Record make one score, not two.
 - A sound file that there is no room for is refused whole in Record, and is not listed with only its first seconds.
 - What can't be recorded in Record is said without naming “Start”, which Record hasn't.

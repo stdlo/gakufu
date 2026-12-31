@@ -9,6 +9,7 @@ import { MusicPreview } from './MusicPreview.tsx'
 import { Problem } from './Problem.tsx'
 import { ShortestNote } from './ShortestNote.tsx'
 import type { StepProps } from './steps.ts'
+import type { Worked } from './takes.ts'
 import { fitted, WhatChanged } from './WhatChanged.tsx'
 import {
   keyOf,
@@ -34,6 +35,17 @@ function rounded(music: WrittenMusic): string[] {
   ].filter((line) => line !== false)
 }
 
+// The take as music, a moment after what it is made of. Its title is not drawn,
+// so a letter of it writes nothing anew.
+function useMusic(worked: Worked): WrittenMusic {
+  const { notes, beats, pace, time, key, grid, instrument } =
+    useDeferredValue(worked)
+  return useMemo(() => {
+    const untitled = { title: '', notes, beats, pace }
+    return writtenMusic({ ...untitled, time, key, grid, instrument }, 'take')
+  }, [notes, beats, pace, time, key, grid, instrument])
+}
+
 // The take as music: its time, key, and shortest note, and what is made of it.
 export function ScoreStep({
   work,
@@ -44,9 +56,7 @@ export function ScoreStep({
   const [problem, setProblem] = useState<string>()
   const id = useId()
   const [isMaking, setMaking] = useState(false)
-  // The fields answer at once, and the music follows.
-  const drawn = useDeferredValue(worked)
-  const music = useMemo(() => writtenMusic(drawn, 'take'), [drawn])
+  const music = useMusic(worked)
 
   async function make() {
     const named = title.trim() || UNTITLED

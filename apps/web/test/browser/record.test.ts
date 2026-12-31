@@ -600,6 +600,31 @@ test('a sound file there is no room for is said to be refused, and nothing of it
   assert.deepEqual(errors, [])
 })
 
+test('a title that is typed leaves the music as it was drawn', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  await goToStep(page, 'Score')
+  await page.locator('.take-music .systems svg').first().waitFor()
+  await page.evaluate(() => {
+    const music = document.querySelector('.take-music .systems')
+    if (!(music instanceof HTMLElement)) return
+    new MutationObserver(() => {
+      music.dataset.redrawn = 'yes'
+    }).observe(music, { childList: true, subtree: true })
+  })
+  await page.getByLabel('Title').fill('')
+  await page.getByLabel('Title').pressSequentially('Our tune')
+  // What the letters set off is over once the page is idle.
+  await page.evaluate(
+    () => new Promise((resolve) => requestIdleCallback(resolve)),
+  )
+  const music = page.locator('.take-music .systems')
+  assert.equal(await music.getAttribute('data-redrawn'), null)
+  // It is drawn again for what it is made of.
+  await page.getByLabel('Key').selectOption('G major')
+  await page.locator('.take-music .systems[data-redrawn]').waitFor()
+  assert.deepEqual(errors, [])
+})
 
 test('two presses on “Make a score” make one', async () => {
   const { page, errors } = await openApp()
@@ -613,7 +638,6 @@ test('two presses on “Make a score” make one', async () => {
   assert.equal(await made.count(), 1)
   assert.deepEqual(errors, [])
 })
-
 
 test('a take is saved as a MIDI file with every note where it was played', async () => {
   const { page, errors } = await openApp()
