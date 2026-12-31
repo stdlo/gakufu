@@ -291,6 +291,44 @@ test(
 )
 
 test(
+  'a page that is laid out anew while a finger scrolls it away from what sounds stays where the finger leaves it',
+  chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
+  async () => {
+    const { page, errors } = await openApp()
+    await openPiece(page)
+    await play(page)
+    await page.waitForFunction(
+      () => (document.querySelector('.sheet')?.scrollTop ?? 0) > 0,
+    )
+    const session = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: y === undefined ? [] : [{ x: 195, y }],
+      })
+    await touch('touchStart', 60)
+    for (let y = 80; y <= 740; y += 20) await touch('touchMove', y)
+    const height = () =>
+      page.locator('.sheet').evaluate(({ clientHeight }) => clientHeight)
+    const before = await height()
+    await page.setViewportSize({ width: 390, height: 700 })
+    await page.waitForFunction(
+      (was) => document.querySelector('.sheet')?.clientHeight !== was,
+      before,
+    )
+    await touch('touchEnd')
+    // What the finger threw goes on to the top.
+    await page.waitForFunction(
+      () => document.querySelector('.sheet')?.scrollTop === 0,
+    )
+    const away = await frames(page, 1.5)
+    assert.deepEqual(changes(away.map(({ down }) => down)), [0])
+    assert.ok(away.every(({ isWhole }) => !isWhole))
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
   'the part of the page that is zoomed into goes along a line in steps, and on to the next',
   chromiumOnly('Only Chromium lets a test zoom into the page'),
   async () => {

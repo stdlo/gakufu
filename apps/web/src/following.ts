@@ -61,6 +61,8 @@ export function startFollowing(page: Page): Follower {
   let wasHeld = false
   // Whether a person has scrolled what sounds off the screen.
   let isLeft = false
+  // How far the page was scrolled in the last frame that a person had it.
+  let heldAt: number | undefined
   // Whether the part of the page that is zoomed into goes with what sounds:
   // from when that is in it, until a person moves it off.
   let isZoomFollowed = false
@@ -83,23 +85,33 @@ export function startFollowing(page: Page): Follower {
     return line.top >= top - NEAR && line.bottom <= bottom + NEAR
   }
 
+  // A person has left what sounds once neither the line that sounded when they
+  // took the page nor the one that sounds now is on the screen.
+  const hasLeft = (line: Line | undefined): boolean => {
+    const before = followed === undefined ? undefined : lineWith(followed)
+    return ![before, line].some((one) => one && isPartlySeen(one))
+  }
+
   return {
     follow(sounding) {
       const isHeldNow = hand.isOnPage()
       // `score.css` and `song.css` have what this does to the scroll bar.
       scroller.toggleAttribute('data-follows', !isHeldNow)
+      const line = lineWith(sounding)
       if (isHeldNow) {
+        // The page may be laid out anew under the finger, as when the bars come
+        // back, which moves lines too. Only a scroll is the person's.
+        const { scrollTop } = scroller
+        if (scrollTop !== heldAt) isLeft = hasLeft(line)
+        heldAt = scrollTop
         wasHeld = true
         return
       }
-      const line = lineWith(sounding)
+      heldAt = undefined
       if (!line) return
       const isSame = line.first === followed && !isStale
       if (isSame && !wasHeld) return
-      if (wasHeld && !isStale) {
-        const before = followed === undefined ? undefined : lineWith(followed)
-        isLeft = ![before, line].some((one) => one && isPartlySeen(one))
-      }
+      if (wasHeld && !isStale) isLeft = hasLeft(line)
       followed = line.first
       isStale = false
       wasHeld = false

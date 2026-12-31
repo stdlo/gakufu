@@ -177,6 +177,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing
 
+- A page that you flick away from the music just as you lift your finger stays where you put it, and no longer jumps back to what sounds.
 - A score or a song is heard in one sound from its first note to its last. The sound is made ready as the score is opened, and Play waits a few seconds for one that is not, with an hourglass and how much of it has come. If it takes longer, the app's own sound plays to the end.
 - A note you press or move, and a chord of a song, is heard in the sound that is chosen, fetched if it has to be, where the app's own stood in until something else had fetched it.
 - “Sound” in “This score” names the instrument it is chosen for, and says that it holds for the whole score.
