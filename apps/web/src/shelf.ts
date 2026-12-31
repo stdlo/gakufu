@@ -2,6 +2,7 @@
 // score, book, and list is a row, in the order that was chosen. Nothing here
 // touches the browser's storage.
 
+import type { DeletedList } from './deletedLists.ts'
 import { nameIn, scoresOf, titledAs, type ScoreList } from './lists.ts'
 import type { OpenedTimes } from './opened.ts'
 import type { Settings } from './settings.ts'
@@ -16,14 +17,18 @@ export type ScoreShown = {
   book?: ScoreList
 }
 
-// Scores that were deleted, which are put back or deleted for good together: a
-// book's that went at one time, or one alone.
+// A thing that was deleted, which is put back or deleted for good as one: a
+// book's scores that went at one time, one score alone, or a list.
 export type Deleted = {
   kind: 'deleted'
-  // The id of one of them.
+  // The id of one of its scores, or the list's.
   id: string
   title: string
+  // When it was deleted.
+  deleted: number
+  // None for a list, whose scores stayed.
   scores: Listed[]
+  list?: ScoreList
   // How many pieces of a book they are, where they are several.
   pieces?: number
   // What the book they are of is called.
@@ -62,8 +67,8 @@ type Held = {
   opened: OpenedTimes
   // The ids of the books that are open.
   openBooks: string[]
-  // The scores deleted since the library was opened, which have a row where
-  // they were.
+  deletedLists: DeletedList[]
+  // The ids of what was deleted just now, which has a row where it was.
   justDeleted: string[]
 }
 
@@ -103,8 +108,13 @@ function scoreIn(list: ScoreList, listed: Listed): ScoreShown {
 }
 
 function deletedAlone(listed: Listed): Deleted {
-  const { id, title } = listed
-  return { kind: 'deleted', id, title, scores: [listed] }
+  const { id, title, deleted = 0 } = listed
+  return { kind: 'deleted', id, title, deleted, scores: [listed] }
+}
+
+function deletedList({ list, deleted }: DeletedList): Deleted {
+  const { id, name: title } = list
+  return { kind: 'deleted', id, title, deleted, scores: [], list }
 }
 
 // A book as one row, or nothing for one with a single piece left: that stands
@@ -151,9 +161,9 @@ function isShownAsList(list: ScoreList, inList: Listed[]): boolean {
   )
 }
 
-// The deleted scores, those of one book that went at one time together, and
-// what went last first.
-function deletedOf({ scores, lists }: Held): Deleted[] {
+// What was deleted, with the scores of one book that went at one time together,
+// and what went last first.
+function deletedOf({ scores, lists, deletedLists }: Held): Deleted[] {
   const together = new Map<string, Listed[]>()
   const bookOf = (id: string) =>
     lists.find(({ book }) => book?.whole === id || book?.pieces.includes(id))
@@ -162,19 +172,18 @@ function deletedOf({ scores, lists }: Held): Deleted[] {
     const key = `${bookOf(listed.id)?.id ?? listed.id} ${listed.deleted}`
     together.set(key, [...(together.get(key) ?? []), listed])
   }
-  return [...together.values()]
-    .toSorted(([one], [other]) => (other?.deleted ?? 0) - (one?.deleted ?? 0))
-    .flatMap((some) => {
-      const [first] = some
-      const list = first && bookOf(first.id)
-      if (!list) return some.map(deletedAlone)
-      const book = list.name
-      if (some.length === 1) return [{ ...deletedAlone(first), book }]
-      const pieces = some.filter(({ id }) => id !== list.book?.whole).length
-      return [
-        { ...deletedAlone(first), title: book, scores: some, pieces, book },
-      ]
-    })
+  const ofScores = [...together.values()].flatMap((some) => {
+    const [first] = some
+    const list = first && bookOf(first.id)
+    if (!list) return some.map(deletedAlone)
+    const book = list.name
+    if (some.length === 1) return [{ ...deletedAlone(first), book }]
+    const pieces = some.filter(({ id }) => id !== list.book?.whole).length
+    return [{ ...deletedAlone(first), title: book, scores: some, pieces, book }]
+  })
+  return [...ofScores, ...deletedLists.map(deletedList)].toSorted(
+    (one, other) => other.deleted - one.deleted,
+  )
 }
 
 // The pieces of a book that are looked for: by the book's name and their own
@@ -200,7 +209,7 @@ export function shelfOf(
   held: Held,
   order: Settings['libraryOrder'],
   search: string,
-): { rows: Row[]; deletedBefore: Deleted[] } {
+): { rows: Row[]; trash: Deleted[] } {
   const { scores, lists, opened, justDeleted } = held
   const has = finder(search)
 
@@ -250,20 +259,17 @@ export function shelfOf(
     if (!has(soughtOf(title, [listed]))) continue
     add({ kind: 'score', listed, name: title }, title, [listed])
   }
-  const deleted = deletedOf(held)
-  for (const row of deleted) {
-    const { id, title, scores, book = '' } = row
+  const trash = deletedOf(held)
+  for (const row of trash) {
+    const { id, title, list, book = '' } = row
     if (!justDeleted.includes(id) || inBooks.has(id)) continue
-    if (!has(`${book} ${soughtOf(title, scores)}`)) continue
-    add(row, title, scores)
+    if (!has(`${book} ${soughtOf(title, row.scores)}`)) continue
+    add(row, title, list ? scoresOf(list, scores) : row.scores)
   }
 
   rows.sort((one, other) => {
     const byTime = order === 'name' ? 0 : other.time - one.time
     return byTime || inOrder(one.name, other.name)
   })
-  return {
-    rows: rows.map(({ row }) => row),
-    deletedBefore: deleted.filter(({ id }) => !justDeleted.includes(id)),
-  }
+  return { rows: rows.map(({ row }) => row), trash }
 }

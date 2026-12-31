@@ -21,9 +21,8 @@ export function BookRow(props: {
   isKept: boolean
   onOpen: (isOpen: boolean) => void
   onChanged: () => Promise<void>
+  // Its scores were deleted, or it alone, as the list it may be.
   onDeleted: (ids: string[]) => Promise<void>
-  // It was deleted as the list it may be, with none of its scores.
-  onListDeleted: () => void
   onRefused: (why: string) => void
   // The rows of its pieces.
   children: ReactNode
@@ -101,10 +100,7 @@ export function BookRow(props: {
           ...here.keeping,
           ...here.removing,
           list.book?.isGuessed
-            ? deletingList(id, {
-                onDeleted: props.onListDeleted,
-                onRefused: props.onRefused,
-              })
+            ? deletingList(id, props)
             : { ...deleting, label: `Delete ${pieces} pieces` },
         ]}
         onOpen={() => undefined}

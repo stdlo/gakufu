@@ -22,6 +22,7 @@ import { address, newContext } from './app.ts'
 import { FOUR_LINES, FOUR_ISSUES } from './fourIssues.ts'
 import { drawings, laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
+import { inTrash, openTrash } from './trash.ts'
 import {
   chooseIn,
   EMPTY_STAVES,
@@ -1609,10 +1610,8 @@ test('a library that kept what an import left out, and no list of its scores, is
   await page.goto(address)
   const row = page.getByRole('listitem').filter({ hasText: title })
   await row.getByText('piano · 16 measures').waitFor()
-  await page
-    .getByRole('region', { name: 'Deleted' })
-    .getByText('Deleted “Gone”.')
-    .waitFor()
+  await openTrash(page)
+  await inTrash(page, 'Gone').waitFor()
   assert.deepEqual(await libraryNow(page), {
     ...NO_BOOKS_OR_SONGS,
     ...withScan(id),
@@ -1672,10 +1671,8 @@ test('a library with its syllables held as they are now, and no list of its scor
   await page.goto(address)
   const row = page.getByRole('listitem').filter({ hasText: title })
   await row.getByText('piano · 16 measures').waitFor()
-  await page
-    .getByRole('region', { name: 'Deleted' })
-    .getByText('Deleted “Gone”.')
-    .waitFor()
+  await openTrash(page)
+  await inTrash(page, 'Gone').waitFor()
   const listing = { instruments: ['piano'], measures: 16 }
   assert.deepEqual(await libraryNow(page), {
     ...NO_BOOKS_OR_SONGS,

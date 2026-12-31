@@ -56,7 +56,7 @@ export function notStored(error: unknown): string {
 }
 
 // How many scores there are and how many songs, as “2 scores · 1 song”.
-function countInWords(listed: Listed[]): string {
+export function countInWords(listed: Listed[]): string {
   const songs = listed.filter(({ song }) => song !== undefined).length
   const scores = listed.length - songs
   return [
@@ -70,13 +70,17 @@ function countInWords(listed: Listed[]): string {
 // Deletes a list, and none of its scores.
 export function deletingList(
   id: string,
-  then: { onDeleted: () => void; onRefused: (why: string) => void },
+  then: {
+    onDeleted: (ids: string[]) => Promise<void>
+    onRefused: (why: string) => void
+  },
 ): MenuItem {
   return {
     label: 'Delete',
     run: () =>
-      void deleteList(id).then(then.onDeleted, (error: unknown) =>
-        then.onRefused(notStored(error)),
+      void deleteList(id).then(
+        () => then.onDeleted([id]),
+        (error: unknown) => then.onRefused(notStored(error)),
       ),
   }
 }
@@ -86,7 +90,7 @@ export function deletingList(
 export function ListRow(props: {
   shown: ListShown
   time: number | undefined
-  onDeleted: () => void
+  onDeleted: (ids: string[]) => Promise<void>
   onRefused: (why: string) => void
 }) {
   const { shown, time } = props

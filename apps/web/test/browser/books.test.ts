@@ -31,6 +31,7 @@ import {
 } from './madeBook.ts'
 import { scales } from './phonePage.ts'
 import { keptOf } from './savedScore.ts'
+import { deleteForGood, emptyTrash, inTrash, openTrash } from './trash.ts'
 import { countScreenLocks, holds } from './screenLocks.ts'
 
 // How light the paper of the page in sight is, from 0 to 255: most of a page is
@@ -450,14 +451,10 @@ test('the pages of a book, and what is written on them, are cleared with the las
 async function deleteRow(page: Page, title: string): Promise<void> {
   await button(page, `More for ${title}`).tap()
   await page.getByRole('menuitem', { name: 'Delete' }).tap()
-  await deletedRow(page, title).waitFor()
+  await page.getByText(`Deleted “${title}”.`).waitFor()
 }
 
-function deletedRow(page: Page, title: string): Locator {
-  return page.getByRole('listitem').filter({ hasText: `Deleted “${title}”.` })
-}
-
-test('a score that is pages is deleted for good from its row, and the pages of its book, and what is written on them, go at once with the last score that is there or can be put back', async () => {
+test('a score that is pages is deleted for good from the trash, and the pages of its book, and what is written on them, go at once with the last score that is there or can be put back', async () => {
   const { page, errors } = await openApp()
   await keepPages(page, printedPdf(2))
   await page.keyboard.press('w')
@@ -469,20 +466,17 @@ test('a score that is pages is deleted for good from its row, and the pages of i
   await toLibrary(page)
   await deleteRow(page, 'Copy of Printed')
   await deleteRow(page, 'Printed')
-  const all = page.getByRole('listitem').filter({ hasText: /^All \d deleted/ })
-  await all.getByText('All 2 deleted').waitFor()
+  await openTrash(page)
+  assert.equal(await inTrash(page).count(), 2)
 
-  const copy = deletedRow(page, 'Copy of Printed')
-  await copy.getByRole('button', { name: 'Delete for good' }).tap()
-  await copy.getByRole('button', { name: 'Yes, delete' }).tap()
-  await copy.waitFor({ state: 'detached' })
+  await deleteForGood(page, 'Copy of Printed')
   assert.deepEqual(await stored(page), {
     books: 1,
     bookBytes: 1,
     marks: 1,
     pieces: 1,
   })
-  await deletedRow(page, 'Printed').getByRole('button', { name: 'Undo' }).tap()
+  await inTrash(page, 'Printed').getByRole('button', { name: 'Put back' }).tap()
   await page.getByRole('link', { name: 'Printed' }).waitFor()
   await openRow(page, 'Printed')
   await shows(page, 'Page 1')
@@ -490,9 +484,8 @@ test('a score that is pages is deleted for good from its row, and the pages of i
   await toLibrary(page)
   await deleteRow(page, 'Printed')
   await deleteRow(page, 'Ode to Joy')
-  await all.getByRole('button', { name: 'Delete for good' }).tap()
-  await all.getByRole('button', { name: 'Yes, delete all' }).tap()
-  await all.waitFor({ state: 'detached' })
+  await emptyTrash(page)
+  await inTrash(page).first().waitFor({ state: 'detached' })
   assert.deepEqual(await stored(page), {
     books: 0,
     bookBytes: 0,

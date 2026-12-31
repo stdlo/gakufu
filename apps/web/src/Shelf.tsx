@@ -6,21 +6,15 @@ import { BookRow } from './BookRow.tsx'
 import { PagesRow } from './book/PagesRow.tsx'
 import {
   deleteForGood,
+  restoreList,
   restoreScores,
-  saveList,
   type Listed,
   type Stored,
 } from './db.ts'
-import {
-  AllDeletedRow,
-  DeletedRow,
-  forGoodId,
-  useQuestions,
-} from './DeletedRow.tsx'
+import { forgetDeletedList } from './deletedLists.ts'
 import { readHeld, withRead, type Held } from './held.ts'
 import { addressIn, type Face } from './LibraryRow.tsx'
-import { ListRow, notStored } from './Lists.tsx'
-import type { ScoreList } from './lists.ts'
+import { ListRow } from './Lists.tsx'
 import { keepOpen, openBooks } from './openBooks.ts'
 import { openedTimes } from './opened.ts'
 import type { useAtPlace } from './Place.tsx'
@@ -35,9 +29,19 @@ import {
 } from './shelf.ts'
 import { SongRow } from './song/SongRow.tsx'
 import { isOfNotes, markOf } from './stored.ts'
+import { Trash } from './Trash.tsx'
+import { Undo } from './Undo.tsx'
+
+// What deleted things are called where they are spoken of together.
+function named([thing, ...others]: Deleted[]): string {
+  if (!thing) return 'nothing'
+  if (others.length > 0) return `${others.length + 1} things`
+  const { title, pieces } = thing
+  return `“${title}”${pieces ? `, ${pieces} pieces` : ''}`
+}
 
 // All that the library holds, or what of it is looked for: one list, how it is
-// ordered, and what was deleted, which can be put back.
+// ordered, and the trash.
 export function Shelf(props: {
   held: Held
   search: string
@@ -53,11 +57,9 @@ export function Shelf(props: {
   onRefused: (why: string) => void
 }) {
   const { held, search, atPlace, onHeld, onRefused: refuse } = props
-  const { scores, lists, bookIds } = held
-  // The scores and the lists deleted since the library was opened. Nothing of a
-  // deleted list is stored, so it is kept here to be put back.
+  const { bookIds } = held
+  // The ids of what was deleted last, while Undo stands for it.
   const [justDeleted, setJustDeleted] = useState<string[]>([])
-  const [deletedLists, setDeletedLists] = useState<ScoreList[]>([])
   // A score that is opened leaves the library, so this is read once.
   const [opened] = useState(openedTimes)
   const [open, setOpen] = useState(openBooks)
@@ -65,88 +67,45 @@ export function Shelf(props: {
   const { libraryOrder } = useSettings()
   const listAll = () => readHeld().then(onHeld)
 
-  // A deleted list has one row, the one it is put back from, whether or not the
-  // stored lists have been read again since.
-  const deletedList = ({ id }: ScoreList) =>
-    deletedLists.find((one) => one.id === id)
-  // None of the scores of a deleted list is under it, were it a book's.
-  const emptied = deletedLists.map(({ id, name, scores }) => ({
-    id,
-    name,
-    scores,
-  }))
-  const { rows: shown, deletedBefore } = shelfOf(
-    {
-      scores,
-      lists: [...lists.filter((list) => !deletedList(list)), ...emptied],
-      opened,
-      openBooks: open,
-      justDeleted,
-    },
+  const { rows: shown, trash } = shelfOf(
+    { ...held, opened, openBooks: open, justDeleted },
     libraryOrder,
     search,
   )
-  // Every row of deleted scores there is, in the order of the rows.
-  const deletedShown = [
-    ...shown
-      .flatMap((row) => (row.kind === 'book' && row.isOpen ? row.rows : [row]))
-      .filter((row) => row.kind === 'deleted'),
-    ...deletedBefore,
-  ]
-  const questionOf = useQuestions(
-    deletedShown
-      .flatMap((row) => row.scores)
-      .map((listed) => `${listed.id} ${markOf(listed)}`)
-      .join(),
-  )
 
-  async function restore({ title, scores }: Deleted) {
+  // Shows the library as it is stored, once some of the trash was taken out of
+  // it. The keyboard goes to the list where its button is gone with the trash.
+  async function showTaken(): Promise<Held> {
+    const left = await readHeld()
+    flushSync(() => onHeld(left))
+    const isLost = document.activeElement === document.body
+    if (isLost && !document.querySelector('.trash')) {
+      rows.current?.focus({ preventScroll: true })
+    }
+    return left
+  }
+
+  async function putBack(things: Deleted[]) {
+    const ids = things.flatMap(({ scores }) => scores.map(({ id }) => id))
     try {
-      const areThere = await restoreScores(scores.map(({ id }) => id))
-      await listAll()
-      if (!areThere) refuse(`“${title}” is no longer kept.`)
+      const areThere = ids.length === 0 || (await restoreScores(ids))
+      for (const { list } of things) if (list) await restoreList(list)
+      await showTaken()
+      if (!areThere) refuse(`Not all of ${named(things)} is kept any longer.`)
     } catch (error) {
       refuse(
-        `“${title}” could not be put back. ` +
+        `Not put back: ${named(things)}. ` +
           (error instanceof Error ? error.message : String(error)),
       )
     }
   }
 
-  // Its row stays until the list is read back as stored.
-  async function restoreList(list: ScoreList) {
+  async function forGood(things: Deleted[]) {
+    const gone = things.flatMap(({ scores }) => scores)
     try {
-      await saveList(list)
-      await listAll()
-      setDeletedLists((all) => all.filter((one) => one !== list))
-    } catch (error) {
-      refuse(notStored(error))
-    }
-  }
-
-  // The keyboard goes from the button that is gone with its row to the next
-  // deleted row's, or to the one's before, or to the list where none is left.
-  function focusAfter(asked: Deleted[], left: Listed[]) {
-    if (document.activeElement !== document.body) return
-    const at = deletedShown.findIndex(({ id }) => id === asked.at(-1)?.id)
-    const others = [
-      ...deletedShown.slice(at + 1),
-      ...deletedShown.slice(0, at).toReversed(),
-    ]
-    const next = others.find(({ id }) =>
-      left.some((one) => one.id === id && one.deleted !== undefined),
-    )
-    const button = next && document.getElementById(forGoodId(next.id))
-    ;(button ?? rows.current)?.focus()
-  }
-
-  async function forGood(asked: Deleted[]) {
-    const gone = asked.flatMap(({ scores }) => scores)
-    try {
-      await deleteForGood(gone)
-      const left = await readHeld()
-      flushSync(() => onHeld(left))
-      focusAfter(asked, left.scores)
+      if (gone.length > 0) await deleteForGood(gone)
+      for (const { list } of things) if (list) forgetDeletedList(list.id)
+      const left = await showTaken()
       const kept = left.scores.find(({ id }) =>
         gone.some((one) => one.id === id),
       )
@@ -162,21 +121,16 @@ export function Shelf(props: {
     }
   }
 
-  function deletedRow(deleted: Deleted, isJustNow: boolean) {
-    const { id, title, pieces } = deleted
+  // Undo of one thing, where its row was.
+  function undoRow(deleted: Deleted) {
     return (
-      <DeletedRow
-        key={id}
-        title={title}
-        pieces={pieces}
-        isJustNow={isJustNow}
-        onUndo={() => void restore(deleted)}
-        forGood={{
-          ...questionOf(id),
-          id: forGoodId(id),
-          onYes: () => void forGood([deleted]),
-        }}
-      />
+      <li key={deleted.id}>
+        <Undo
+          what={named([deleted])}
+          onUndo={() => void putBack([deleted])}
+          onOver={() => setJustDeleted([])}
+        />
+      </li>
     )
   }
 
@@ -189,13 +143,8 @@ export function Shelf(props: {
 
   async function listDeleted(ids: string[]) {
     props.onDeleted()
-    setJustDeleted((all) => [...all, ...ids])
+    setJustDeleted(ids)
     await listAll()
-  }
-
-  function listGone(list: ScoreList) {
-    setDeletedLists((all) => [...all, list])
-    void listAll()
   }
 
   function openBook(id: string, isOpen: boolean) {
@@ -250,12 +199,11 @@ export function Shelf(props: {
         onOpen={(isOpen) => openBook(list.id, isOpen)}
         onChanged={listAll}
         onDeleted={listDeleted}
-        onListDeleted={() => listGone(list)}
         onRefused={refuse}
       >
         {book.rows.map((row) =>
           row.kind === 'deleted'
-            ? deletedRow(row, true)
+            ? undoRow(row)
             : scoreRow(row, { name: row.name, address: addressIn(row) }, true),
         )}
       </BookRow>
@@ -263,7 +211,7 @@ export function Shelf(props: {
   }
 
   function row(shown: Row) {
-    if (shown.kind === 'deleted') return deletedRow(shown, true)
+    if (shown.kind === 'deleted') return undoRow(shown)
     if (shown.kind === 'book') return bookRow(shown, shown.time)
     if (shown.kind === 'score') {
       const { name, book, time } = shown
@@ -271,23 +219,12 @@ export function Shelf(props: {
       return scoreRow(shown, { name, address, book: book?.name, time })
     }
     const { list, time } = shown
-    const deleted = deletedList(list)
-    if (deleted) {
-      return (
-        <DeletedRow
-          key={list.id}
-          title={list.name}
-          isJustNow
-          onUndo={() => void restoreList(deleted)}
-        />
-      )
-    }
     return (
       <ListRow
         key={list.id}
         shown={shown}
         time={time}
-        onDeleted={() => listGone(list)}
+        onDeleted={listDeleted}
         onRefused={refuse}
       />
     )
@@ -303,23 +240,12 @@ export function Shelf(props: {
           {search.trim() ? 'Nothing matches.' : 'Nothing here yet.'}
         </p>
       )}
-      {(deletedBefore.length > 0 || deletedShown.length > 1) && (
-        <section className="deleted" aria-labelledby="deleted">
-          <h2 id="deleted">Deleted</h2>
-          <p>Each can be put back for two days.</p>
-          <ul className="rows">
-            {deletedBefore.map((deleted) => deletedRow(deleted, false))}
-            {deletedShown.length > 1 && (
-              <AllDeletedRow
-                count={deletedShown.flatMap((row) => row.scores).length}
-                forGood={{
-                  ...questionOf('all'),
-                  onYes: () => void forGood(deletedShown),
-                }}
-              />
-            )}
-          </ul>
-        </section>
+      {trash.length > 0 && (
+        <Trash
+          things={trash}
+          onPutBack={(thing) => putBack([thing])}
+          onForGood={forGood}
+        />
       )}
     </>
   )

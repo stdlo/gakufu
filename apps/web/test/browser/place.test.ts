@@ -47,6 +47,7 @@ import {
   openSample as openSampleOn,
 } from './phonePage.ts'
 import { keptOf, savedScore, storedScore } from './savedScore.ts'
+import { deleteForGood, emptyTrash, inTrash, openTrash } from './trash.ts'
 
 let place: TestPlace
 
@@ -776,10 +777,8 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await second.close()
 
   await toLibrary(desk)
-  await desk
-    .getByRole('region', { name: 'Deleted' })
-    .getByText('Deleted “Aria”.')
-    .waitFor()
+  await openTrash(desk)
+  await inTrash(desk, 'Aria').waitFor()
   await desk
     .getByRole('link', { name: /^Evening/ })
     .getByText('1 score')
@@ -1341,17 +1340,11 @@ test('a book for which there is no room is said to need it before it is kept and
   await drawn(desk, 1)
   await toLibrary(desk)
 
+  await deleteScore(desk, 'Finger book')
   await deleteForGood(desk, 'Finger book')
   await bookSynced(desk, 'Large book')
   assert.equal(await large.getByText('On this device only').count(), 0)
 })
-
-// Deletes a score from its row, and then for good.
-async function deleteForGood(page: Page, title: string): Promise<void> {
-  await deleteScore(page, title)
-  await page.getByRole('button', { name: 'Delete for good' }).click()
-  await page.getByRole('button', { name: 'Yes, delete' }).click()
-}
 
 // Pictures in colour, which are kept as they came, each larger than the file
 // that several scanned pages go in.
@@ -1512,6 +1505,7 @@ test('a book deleted for good is gone from the server with its files', async () 
   const person = await personOf(words)
   const used = async () => (await roomAt(place.address, person))?.used ?? 0
   assert.ok((await used()) > 50_000)
+  await deleteScore(desk, 'Finger book')
   await deleteForGood(desk, 'Finger book')
   await until(async () => (await used()) < 5_000)
 })
@@ -1869,9 +1863,7 @@ test('a score deleted for good with no network is deleted at the place once ther
   const isOfPlace = ({ origin }: URL) => origin === place.address
   await desk.context().route(isOfPlace, (route) => route.abort())
   await deleteScore(desk, 'Aria')
-  await desk.getByRole('button', { name: 'Delete for good' }).click()
-  await desk.getByRole('button', { name: 'Yes, delete' }).click()
-  await desk.getByText('Deleted “Aria”.').waitFor({ state: 'detached' })
+  await deleteForGood(desk, 'Aria')
   assert.deepEqual(await keptOf(desk, id), ['noted'])
   const later = await desk.context().newPage()
   await desk.close()
@@ -1882,7 +1874,8 @@ test('a score deleted for good with no network is deleted at the place once ther
   await synced(later)
 
   await askNow(phone)
-  await phone.getByText('Deleted “Aria”.').waitFor()
+  await openTrash(phone)
+  await inTrash(phone, 'Aria').waitFor()
   await later.reload()
   await synced(later)
   assert.equal(await row(later, 'Aria').count(), 0)
@@ -1921,14 +1914,7 @@ test('a sample or a linked score stored again after it was deleted for good is a
   const isOfPlace = ({ origin }: URL) => origin === place.address
   await desk.context().route(isOfPlace, (route) => route.abort())
   for (const title of ['Aria', 'Jingle Bells']) await deleteScore(desk, title)
-  for (const title of ['Aria', 'Jingle Bells']) {
-    const its = desk
-      .getByRole('listitem')
-      .filter({ hasText: `Deleted “${title}”.` })
-    await its.getByRole('button', { name: 'Delete for good' }).click()
-    await its.getByRole('button', { name: 'Yes, delete' }).click()
-    await its.waitFor({ state: 'detached' })
-  }
+  for (const title of ['Aria', 'Jingle Bells']) await deleteForGood(desk, title)
   await desk.getByRole('button', { name: 'New score' }).click()
   await desk.getByRole('button', { name: 'Jingle Bells' }).click()
   await desk.locator('.systems svg').first().waitFor()
@@ -1942,23 +1928,21 @@ test('a sample or a linked score stored again after it was deleted for good is a
   await kept(desk, 'Aria, a sketch')
 
   await askNow(phone)
-  const deleted = phone.getByRole('region', { name: 'Deleted' })
   for (const title of ['Aria, a draft', 'Aria, a sketch']) {
     await phone.getByRole('link', { name: title }).waitFor()
   }
   await row(phone, 'Jingle Bells').waitFor()
+  await openTrash(phone)
   for (const title of ['Aria', 'Jingle Bells']) {
-    await deleted
-      .getByRole('listitem')
-      .filter({ hasText: `Deleted “${title}”.` })
-      .getByRole('button', { name: 'Undo' })
+    await inTrash(phone, title)
+      .getByRole('button', { name: 'Put back' })
       .click()
   }
   await row(phone, 'Aria').waitFor()
   await row(phone, 'Jingle Bells').nth(1).waitFor()
 })
 
-test('the question whether to delete all the deleted scores for good closes when another device deletes one more, and nothing is deleted then', async () => {
+test('the question whether to empty the trash closes when another device deletes one more, and nothing is deleted then', async () => {
   const desk = await device()
   const words = await startKeeping(desk)
   for (const title of ['Aria', 'Bourrée']) {
@@ -1971,19 +1955,43 @@ test('the question whether to delete all the deleted scores for good closes when
   await row(phone, 'Bourrée').waitFor()
 
   for (const title of ['Aria', 'Ode to Joy']) await deleteScore(desk, title)
-  const all = desk.getByRole('listitem').filter({ hasText: /^All \d deleted/ })
-  await all.getByText('All 2 deleted').waitFor()
-  await all.getByRole('button', { name: 'Delete for good' }).click()
-  const sure = all.getByRole('button', { name: 'Yes, delete all' })
-  await sure.waitFor()
+  const trash = await openTrash(desk)
+  await trash.getByRole('button', { name: 'Empty trash' }).click()
+  await trash.getByText('2 things will be gone.').waitFor()
   const { rev = 0 } = await stored(phone, 'Bourrée')
   await deleteScore(phone, 'Bourrée')
   await until(async () => (await stored(phone, 'Bourrée')).rev === rev + 1)
 
   await askNow(desk)
-  await all.getByText('All 3 deleted').waitFor()
-  assert.equal(await sure.count(), 0)
-  assert.equal(await desk.getByText(/^Deleted “/).count(), 3)
+  await trash.getByText('3 things', { exact: true }).waitFor()
+  assert.equal(
+    await trash.getByRole('button', { name: 'Yes, empty' }).count(),
+    0,
+  )
+  assert.equal(await inTrash(desk).count(), 3)
+})
+
+test('a score that one device put back while another emptied its trash without knowing of that is in the library of both', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  const { rev = 0 } = await stored(desk, 'Aria')
+  await deleteScore(desk, 'Aria')
+  await until(async () => (await stored(desk, 'Aria')).rev === rev + 1)
+  await askNow(phone)
+  await openTrash(phone)
+
+  const isOfPlace = ({ origin }: URL) => origin === place.address
+  await desk.context().route(isOfPlace, (route) => route.abort())
+  await inTrash(phone, 'Aria').getByRole('button', { name: 'Put back' }).click()
+  await until(async () => (await stored(phone, 'Aria')).rev === rev + 2)
+  await emptyTrash(desk)
+  await inTrash(desk).waitFor({ state: 'detached' })
+
+  await desk.context().unroute(isOfPlace)
+  await askNow(desk)
+  await kept(desk, 'Aria')
+  await askNow(phone)
+  await kept(phone, 'Aria')
+  assert.equal(await inTrash(phone).count(), 0)
 })
 
 // Leaves a copy of a score, renamed, as a page does that is gone before the
@@ -2432,7 +2440,8 @@ test('a duplicate and a part made a new score are new at the place, and a duplic
   await row(desk, 'Aria').getByRole('button', { name: 'Undo' }).click()
   await until(async () => (await stored(desk, 'Copy of Aria')).rev === 2)
   await askNow(phone)
-  await phone.getByText('Deleted “Copy of Aria”.').waitFor()
+  await openTrash(phone)
+  await inTrash(phone, 'Copy of Aria').waitFor()
 
   await desk.getByRole('button', { name: 'More for Aria' }).first().click()
   await desk.getByRole('menuitem', { name: 'Part as a new score' }).click()

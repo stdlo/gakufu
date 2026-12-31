@@ -3,6 +3,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { DeletedList } from '../src/deletedLists.ts'
 import type { ScoreList } from '../src/lists.ts'
 import type { OpenedTimes } from '../src/opened.ts'
 import type { Settings } from '../src/settings.ts'
@@ -50,16 +51,20 @@ function shelf(
     lists?: ScoreList[]
     opened?: OpenedTimes
     openBooks?: string[]
+    deletedLists?: DeletedList[]
     justDeleted?: string[]
   },
   order: Settings['libraryOrder'] = 'opened',
   search = '',
 ) {
-  return shelfOf(
-    { lists: [], opened: {}, openBooks: [], justDeleted: [], ...held },
-    order,
-    search,
-  )
+  const nothing = {
+    lists: [],
+    opened: {},
+    openBooks: [],
+    deletedLists: [],
+    justDeleted: [],
+  }
+  return shelfOf({ ...nothing, ...held }, order, search)
 }
 
 function nameOf(row: Row | Deleted): string {
@@ -210,30 +215,32 @@ test('a song deleted just now keeps its row in what its artist was looked for by
   )
 })
 
-test('a book that was deleted has one row where it was, and one after the rows once the library is opened again', () => {
+test('a book that was deleted is one thing in the trash, and has a row where it was only while it was just deleted', () => {
   const gone = PIECES.map((one) => deletedAt(one, 50))
   const held = { scores: [MINUET, ...gone], lists: [STUDIES] }
   const justDeleted = gone.map(({ id }) => id)
   const now = shelf({ ...held, justDeleted })
   assert.deepEqual(names(now.rows), ['Minuet', 'Studies'])
-  assert.deepEqual(now.deletedBefore, [])
   const later = shelf(held)
   assert.deepEqual(names(later.rows), ['Minuet'])
-  const [deleted, ...others] = later.deletedBefore
-  assert.equal(deleted?.pieces, 3)
-  assert.equal(deleted?.scores.length, 4)
-  assert.deepEqual(others, [])
+  for (const { trash } of [now, later]) {
+    const [deleted, ...others] = trash
+    assert.equal(deleted?.title, 'Studies')
+    assert.equal(deleted?.pieces, 3)
+    assert.equal(deleted?.scores.length, 4)
+    assert.deepEqual(others, [])
+  }
 })
 
-test('a piece deleted before its book did has a row of its own', () => {
+test('a piece deleted before its book is a thing of its own in the trash', () => {
   const [all, one, two, three] = PIECES
   assert.ok(all && one && two && three)
   const scores = [
     deletedAt(one, 40),
     ...[all, two, three].map((listed) => deletedAt(listed, 50)),
   ]
-  const { deletedBefore } = shelf({ scores, lists: [STUDIES] })
-  assert.deepEqual(names(deletedBefore), ['Studies', 'Studies, No. 1'])
+  const { trash } = shelf({ scores, lists: [STUDIES] })
+  assert.deepEqual(names(trash), ['Studies', 'Studies, No. 1'])
 })
 
 test('a piece deleted just now keeps its place in its book', () => {
@@ -284,12 +291,12 @@ test('a book with one piece has a row as a list where a piece was taken out, or 
 test('a book that was deleted whole has no other row, though a piece was taken out of it before', () => {
   const [all, one, two, three] = PIECES
   assert.ok(all && one && two && three)
-  const { rows, deletedBefore } = shelf({
+  const { rows, trash } = shelf({
     scores: [one, ...[all, two, three].map((listed) => deletedAt(listed, 50))],
     lists: [{ ...STUDIES, scores: ['no2', 'no3'] }],
   })
   assert.deepEqual(names(rows), ['Studies, No. 1'])
-  assert.deepEqual(names(deletedBefore), ['Studies'])
+  assert.deepEqual(names(trash), ['Studies'])
 })
 
 test('a piece deleted just now has a row of its own where its book is closed or not found', () => {
@@ -320,4 +327,17 @@ test('the pieces of a book that has another name than their titles say are calle
   }
   const { rows } = shelf({ scores: PIECES, lists: [list] })
   assert.deepEqual(names(onlyBook(rows).rows), ['No. 1', 'No. 2', 'No. 3'])
+})
+
+test('a deleted list is in the trash among the scores, what went last first, and has a row where it was while it was just deleted', () => {
+  const lesson = { id: 'lesson', name: 'Lesson', scores: ['waltz'] }
+  const held = {
+    scores: [MINUET, WALTZ, deletedAt(ETUDE, 50), deletedAt(KITES, 70)],
+    deletedLists: [{ list: lesson, deleted: 60 }],
+  }
+  const { rows, trash } = shelf(held)
+  assert.deepEqual(names(trash), ['Paper Kites', 'Lesson', 'Étude'])
+  assert.deepEqual(names(rows), ['Minuet', 'Waltz'])
+  const now = shelf({ ...held, justDeleted: ['lesson'] })
+  assert.deepEqual(names(now.rows), ['Minuet', 'Lesson', 'Waltz'])
 })

@@ -413,7 +413,7 @@
 
 /* One list of all there is. A score, a book, and a list are each a row, told
    apart by the sign at its start. */
-.library :is(.rows, .in-book) {
+.library :is(.rows, .in-book, .in-trash) {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -453,7 +453,7 @@
 }
 
 .library :is(.rows, .in-book) > li > a,
-.library .book summary {
+.library .rows summary {
   flex: 1 1 0;
   min-width: 0;
   display: grid;
@@ -532,27 +532,27 @@
   grid-column: 1 / -1;
 }
 
-.library .book summary {
+.library .rows summary {
   position: relative;
   cursor: pointer;
   list-style: none;
 }
 
 /* Its last column is under its arrow and its menu. */
-.library .rows .book summary:has(> .icon) {
+.library .rows li summary:has(> .icon) {
   grid-template-columns: auto minmax(0, 1fr) calc(18px + var(--control));
 }
 
-.library .book summary > :is(.title, .detail) {
+.library .rows summary > :is(.title, .detail) {
   grid-column: 2;
 }
 
-.library .book summary::-webkit-details-marker {
+.library .rows summary::-webkit-details-marker {
   display: none;
 }
 
 /* It stands beside the menu's button, however many lines the name takes. */
-.library .book summary > .icon:last-child {
+.library .rows summary > .icon:last-child {
   position: absolute;
   top: 0;
   right: calc(var(--control) + var(--space-8));
@@ -560,7 +560,7 @@
   color: var(--soft);
 }
 
-.library .book > details[open] > summary > .icon:last-child {
+.library .rows details[open] > summary > .icon:last-child {
   rotate: 180deg;
 }
 
@@ -592,6 +592,74 @@
   font-weight: 400;
 }
 
+/* The trash is a row like a book's, with what can be done about each thing in it
+   beside it, and under it where there is no room. */
+.library .trash .rows {
+  margin-top: 0;
+
+  > li {
+    padding-right: 0;
+  }
+}
+
+.library .trash details {
+  flex: 1;
+  min-width: 0;
+}
+
+.library .trash .asks {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-12);
+  padding: var(--space-6) var(--space-12);
+  border-top: var(--line) solid var(--edge);
+
+  > .icon {
+    grid-row: span 2;
+    width: 22px;
+    height: 22px;
+    color: var(--soft);
+    stroke-width: 1.6;
+  }
+
+  > .detail {
+    grid-column: 2;
+  }
+
+  > .choices {
+    grid-area: 1 / 3 / 3 / 4;
+    display: flex;
+    gap: var(--space-8);
+  }
+
+  > .empty-it {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  > .row-note {
+    grid-column: 1 / -1;
+    justify-content: end;
+    padding: var(--space-4) 0;
+  }
+
+  > .empty-it + .row-note {
+    justify-content: start;
+  }
+}
+
+.library .trash .asks .title {
+  font-weight: 400;
+}
+
+@media (max-width: 560px) {
+  .library .trash .asks > .choices {
+    grid-area: 3 / 2 / 4 / 4;
+    justify-content: space-between;
+  }
+}
+
 .library .book .continue {
   display: flex;
   align-items: center;
@@ -608,7 +676,8 @@
 }
 
 @media (hover: hover) {
-  .library .book :is(summary, .continue):hover,
+  .library .rows summary:hover,
+  .library .book .continue:hover,
   .library .in-book > li > a:hover {
     color: var(--accent);
   }
@@ -707,13 +776,6 @@
   background: none;
   border: 0;
   padding: 0 var(--space-16) var(--space-12);
-}
-
-/* The scores deleted before this visit, which can still be put back. */
-.library .deleted > p {
-  margin: var(--space-4) 0 0;
-  color: var(--soft);
-  font-size: var(--text-small);
 }
 
 /* That the browser may delete the library, and how to keep a score. */

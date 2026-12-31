@@ -7,6 +7,7 @@ import {
   type Listed,
   type Stored,
 } from './db.ts'
+import { deletedLists, type DeletedList } from './deletedLists.ts'
 import { loadPages } from './lazy.ts'
 import type { ScoreList } from './lists.ts'
 import { chooseSetting, getSettings } from './settings.ts'
@@ -17,6 +18,8 @@ export type Held = {
   lists: ScoreList[]
   // The books whose pages are here.
   bookIds: string[]
+  // The lists that can be put back.
+  deletedLists: DeletedList[]
 }
 
 export async function readHeld(): Promise<Held> {
@@ -25,7 +28,15 @@ export async function readHeld(): Promise<Held> {
     listLists(),
     listBookIds(),
   ])
-  return { scores, lists, bookIds }
+  // A book that was made one again since its list was deleted is there.
+  const isBack = ({ list }: DeletedList) =>
+    lists.some(({ id }) => id === list.id)
+  return {
+    scores,
+    lists,
+    bookIds,
+    deletedLists: deletedLists().filter((one) => !isBack(one)),
+  }
 }
 
 // Reads what the library holds as it is opened. The first time there is

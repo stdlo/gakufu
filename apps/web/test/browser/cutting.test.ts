@@ -17,6 +17,7 @@ import {
 } from './bookPages.ts'
 import { swipe } from './phonePage.ts'
 import { keptOf, scoreDeleted, storedScore } from './savedScore.ts'
+import { deleteForGood } from './trash.ts'
 
 const TABLET = {
   viewport: { width: 820, height: 1180 },
@@ -710,19 +711,15 @@ test('a book that was cut in another tab since is not cut over that, and no scor
 })
 
 // Deletes what a row of the library stands for from its menu, and then for
-// good. `deleted` is what is said of it.
-async function deleteForGood(
+// good. `title` is what it is called in the trash.
+async function deleteWhole(
   page: Page,
   row: string,
-  deleted: string,
+  title: string,
 ): Promise<void> {
   await button(page, `More for ${row}`).click()
   await page.getByRole('menuitem', { name: /^Delete/ }).click()
-  await page.getByText(`Deleted ${deleted}.`).waitFor()
-  await button(page, 'Delete for good').last().click()
-  const yes = page.getByRole('button', { name: /^Yes, delete/ })
-  await yes.click()
-  await yes.waitFor({ state: 'detached' })
+  await deleteForGood(page, title)
 }
 
 test('a piece whose score is deleted for good is left out when the pieces are kept again, and is made anew once it is ticked', async () => {
@@ -731,7 +728,7 @@ test('a piece whose score is deleted for good is left out when the pieces are ke
   const second = page.getByRole('link', { name: /Studies, No. 2/ })
   const id = (await second.getAttribute('href'))?.split('/').at(-1) ?? ''
   await openInLibrary(page)
-  await deleteForGood(page, 'No. 2', '“Studies, No. 2”')
+  await deleteWhole(page, 'No. 2', 'Studies, No. 2')
   assert.deepEqual(await keptOf(page, id), [])
 
   await cutAgain(page)
@@ -759,7 +756,7 @@ test('a book that is open to be cut makes no score that another tab has deleted 
   await cutAgain(page)
   const other = await page.context().newPage()
   await openInLibrary(other)
-  await deleteForGood(other, 'No. 2', '“Studies, No. 2”')
+  await deleteWhole(other, 'No. 2', 'Studies, No. 2')
 
   await page.bringToFront()
   await button(page, 'Keep 3').click()
@@ -771,7 +768,7 @@ test('a book that is open to be cut makes no score that another tab has deleted 
   await button(page, 'Keep 2').waitFor()
 
   await other.bringToFront()
-  await deleteForGood(other, 'Studies', '“Studies”, 2 pieces')
+  await deleteWhole(other, 'Studies', 'Studies')
   await page.bringToFront()
   await button(page, 'Keep 2').click()
   await why.waitFor()
@@ -793,7 +790,7 @@ test('a score that was read of a piece and is deleted for good leaves the piece 
   const bookAddress = page.url()
 
   await page.goto(address)
-  await deleteForGood(page, 'Studies 1, No. 1', '“Studies 1, No. 1”')
+  await deleteWhole(page, 'Studies 1, No. 1', 'Studies 1, No. 1')
   assert.deepEqual(await keptOf(page, id), [])
 
   await page.goto(bookAddress)

@@ -239,7 +239,7 @@
     font-weight: 400;
   }
 
-  [data-look='label'] .library .in-book > li .title {
+  [data-look='label'] .library :is(.in-book, .in-trash) > li .title {
     font-size: 1.1rem;
   }
 

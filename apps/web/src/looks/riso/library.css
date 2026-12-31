@@ -57,7 +57,7 @@
     letter-spacing: -0.02em;
   }
 
-  [data-look='riso'] .library .in-book > li .title {
+  [data-look='riso'] .library :is(.in-book, .in-trash) > li .title {
     font-weight: 600;
     font-size: 1.1rem;
   }

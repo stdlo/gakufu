@@ -340,6 +340,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- What is deleted, lists too, goes into “Trash”, one row at the foot of the library, where each thing says when it goes by itself and has “Put back” and “Delete for good”, and “Empty trash” deletes them all.
+- Undo of something deleted in the library goes by itself after ten seconds, and puts back all that was deleted last.
 - While viewing, the title, the composer, and the tempo in Options no longer look as if they could be typed in, and a tap on one names the button beside it that starts editing.
 - What is still being typed in Options, as a title or a tempo, is taken before one of its buttons acts, before the browser goes back, and before the page goes, for a score, a song, and a book. What can’t be taken goes back to what it was, with why, and the text over and under the music has no “Set” to press.
 - Back in the browser no longer returns to a score that was just left.

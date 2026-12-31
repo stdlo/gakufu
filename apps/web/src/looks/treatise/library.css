@@ -33,7 +33,7 @@
     font-size: 1.3rem;
   }
 
-  [data-look='treatise'] .library .in-book > li .title {
+  [data-look='treatise'] .library :is(.in-book, .in-trash) > li .title {
     font-size: 1.1rem;
   }
 

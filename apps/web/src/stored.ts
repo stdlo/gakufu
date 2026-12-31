@@ -201,14 +201,18 @@ export function isToBeTold(entry: {
 // are large, are not kept for longer.
 const DELETED_FOR = 2 * 24 * 60 * 60 * 1000
 
-// Whether a score deleted then can no longer be put back.
+// When a score deleted then can no longer be put back.
+export function undoEnds(deleted: number): number {
+  return deleted + DELETED_FOR
+}
+
 export function isPastUndo(deleted: number): boolean {
-  return deleted <= Date.now() - DELETED_FOR
+  return undoEnds(deleted) <= Date.now()
 }
 
 // Whether what is noted of a score that is here no longer has done its work.
 // Until the place is told of the deletion, the note is what tells it. Until
-// the two days are over, another device may have the score under “Deleted”:
+// the two days are over, another device may have the score in its trash:
 // one stored here under its id would be sent as an edit of it and replace it
 // there.
 export function isNoteOver(noted: Gone): boolean {

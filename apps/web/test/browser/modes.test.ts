@@ -28,6 +28,7 @@ import { address, newContext } from './app.ts'
 import { FOUR_ISSUES } from './fourIssues.ts'
 import { laidOut } from './laidOut.ts'
 import { keptOf, savedScore } from './savedScore.ts'
+import { inTrash, openTrash, trashOf } from './trash.ts'
 import {
   assertPageShown,
   chooseInWindow,
@@ -2257,7 +2258,7 @@ test('a score deleted from its menu can be put back where it was, a double click
     await newRecorderScore(page, title)
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
-  const rows = page.locator('.library li')
+  const rows = page.locator('main > .rows > li')
   await page.getByRole('link', { name: /^Five/ }).waitFor()
   const before = await savedScore(page, 'Five')
   await page.getByRole('button', { name: 'More for Five' }).click()
@@ -2339,18 +2340,21 @@ test('a deleted score can be put back after a reload for two days, and is then g
     await page.getByText(`Deleted “${title}”.`).waitFor()
   }
   const listed = page.getByRole('link', { name: new RegExp(`^${title}`) })
-  const deleted = page.getByRole('region', { name: 'Deleted' })
+  const trash = trashOf(page)
 
   await remove()
   await page.reload()
-  await deleted.getByText(`Deleted “${title}”.`).waitFor()
+  await openTrash(page)
+  await inTrash(page, title)
+    .getByText(/ · goes in 2 days$/)
+    .waitFor()
   assert.equal(await listed.count(), 0)
   await page.getByRole('searchbox').fill(title)
   await page.getByText('Nothing matches.').waitFor()
   // Its address opens nothing, and leads back here.
   await page.goto(address)
-  await deleted.waitFor()
-  await deleted.getByRole('button', { name: 'Undo' }).click()
+  await openTrash(page)
+  await inTrash(page, title).getByRole('button', { name: 'Put back' }).click()
   await listed.click()
   await assertPageShown(page)
 
@@ -2362,9 +2366,9 @@ test('a deleted score can be put back after a reload for two days, and is then g
     await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
   }
   await visitAfter(47)
-  await deleted.waitFor()
+  await trash.waitFor()
   await visitAfter(49)
-  assert.equal(await deleted.count(), 0)
+  assert.equal(await trash.count(), 0)
   assert.deepEqual(
     await page.evaluate(
       () =>
@@ -2453,9 +2457,9 @@ test('a score is deleted for good once that is confirmed in its row, a double cl
   await page.getByText(`Deleted “${title}”.`).waitFor()
   await page.reload()
 
-  const deleted = page.getByRole('region', { name: 'Deleted' })
-  const forGood = deleted.getByRole('button', { name: 'Delete for good' })
-  const sure = deleted.getByRole('button', { name: 'Yes, delete' })
+  const trash = await openTrash(page)
+  const forGood = trash.getByRole('button', { name: 'Delete for good' })
+  const sure = trash.getByRole('button', { name: 'Yes, delete' })
   await forGood.dblclick()
   await sure.waitFor()
   await forGood.click()
@@ -2476,7 +2480,7 @@ test('a score is deleted for good once that is confirmed in its row, a double cl
 
   await forGood.click()
   await sure.click()
-  await deleted.waitFor({ state: 'detached' })
+  await trash.waitFor({ state: 'detached' })
   assert.deepEqual(await keptOf(page, id), [])
   await page.reload()
   await page
@@ -2504,9 +2508,11 @@ test('one deleted score at a time asks whether it is to go for good, and no seco
     await page.setViewportSize({ width, height: 900 })
     await deleteScores(page, SAMPLES)
     await page.reload()
-    const rows = page.getByText(/^Deleted “/)
-    const ask = page.getByRole('button', { name: 'Delete for good' })
-    const answers = page.getByRole('button', { name: /^Yes, delete/ })
+    await openTrash(page)
+    const rows = inTrash(page)
+    // The first is the whole trash's.
+    const ask = page.locator('.asks button[aria-expanded]')
+    const answers = page.getByRole('button', { name: /^Yes, / })
 
     // Each row asked after one over it, then after one under it. The button
     // stays under the finger, and what the second press meets is that button.
@@ -2529,69 +2535,44 @@ test('one deleted score at a time asks whether it is to go for good, and no seco
     // A press elsewhere, which may move the rows, takes the question away.
     await ask.first().click()
     await answers.waitFor()
-    await page.getByRole('heading', { name: 'Deleted' }).click()
+    await page.locator('footer').click({ position: { x: 2, y: 2 } })
     await answers.waitFor({ state: 'detached' })
 
     // The rows move up under a second press on the answer itself.
+    await ask.nth(2).click()
     await ask.nth(1).click()
-    await ask.first().click()
     const { x, y } = (await answers.boundingBox()) ?? { x: 0, y: 0 }
     await page.mouse.click(x + 20, y + 10)
     await page.waitForFunction(
-      () => document.querySelectorAll('.deleted .rows > li').length === 3,
+      () => document.querySelectorAll('.in-trash > li').length === 2,
     )
+    // Whatever is there then, neither a second press nor a third deletes it.
     await page.mouse.click(x + 20, y + 10)
-    assert.equal(await answers.count(), 0)
+    await page.mouse.click(x + 20, y + 10)
     assert.equal(await rows.count(), 2)
     assert.deepEqual(errors, [])
   }
-})
-
-test('one row counts and deletes all the deleted scores on the screen, those deleted just now with those from before', async () => {
-  const { page, errors } = await openApp()
-  const all = page.getByRole('listitem').filter({ hasText: /^All \d deleted/ })
-  await deleteScores(page, SAMPLES.slice(0, 2))
-  await all.getByText('All 2 deleted').waitFor()
-  await page.reload()
-  await all.getByText('All 2 deleted').waitFor()
-  await deleteScores(page, SAMPLES.slice(2))
-  await all.getByText('All 3 deleted').waitFor()
-
-  // One that the search leaves out is neither counted nor taken.
-  await page.getByRole('searchbox').fill('Joy')
-  await all.getByText('All 2 deleted').waitFor()
-  await all.getByRole('button', { name: 'Delete for good' }).click()
-  await all.getByRole('button', { name: 'Yes, delete all' }).click()
-  await all.waitFor({ state: 'detached' })
-  await page.getByRole('searchbox').fill('')
-  await page.getByText('Deleted “Study in A minor”.').waitFor()
-  assert.equal(await page.getByText(/^Deleted “/).count(), 1)
-  assert.deepEqual(errors, [])
 })
 
 test('after “Yes, delete” by keyboard the next deleted score’s button has the focus, then the one’s before, and the list where none is left', async () => {
   const { page, errors } = await openApp()
   await deleteScores(page, SAMPLES)
   await page.reload()
-  const row = (title: string) =>
-    page.getByRole('listitem').filter({ hasText: `Deleted “${title}”.` })
-  const rows = page.getByRole('listitem').filter({ hasText: /^Deleted “/ })
-  await rows.nth(2).waitFor()
-  const [first = '', second = '', third = ''] = (
-    await rows.allInnerTexts()
-  ).map((text) => text.match(/“(.*)”/)?.[1] ?? '')
+  await openTrash(page)
+  // What went last is first.
+  const [first = '', second = '', third = ''] = SAMPLES.toReversed()
   const forGood = async (title: string) => {
     await page.keyboard.press('Enter')
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
-    await row(title).waitFor({ state: 'detached' })
+    await inTrash(page, title).waitFor({ state: 'detached' })
   }
+  const buttonOf = (title: string) =>
+    inTrash(page, title).getByRole('button', { name: 'Delete for good' })
   const isFocused = (title: string) =>
-    row(title)
-      .getByRole('button', { name: 'Delete for good' })
-      .evaluate((button) => button === document.activeElement)
+    buttonOf(title).evaluate((button) => button === document.activeElement)
 
-  await row(second).getByRole('button', { name: 'Delete for good' }).focus()
+  await buttonOf(second).focus()
   await forGood(second)
   assert.equal(await isFocused(third), true)
   await forGood(third)
@@ -2606,27 +2587,27 @@ test('after “Yes, delete” by keyboard the next deleted score’s button has 
   assert.deepEqual(errors, [])
 })
 
-test('all the deleted scores are deleted for good at once, but for one that another tab has put back', async () => {
+test('the trash is emptied at once, but for a score that another tab has put back', async () => {
   const { page, errors } = await openApp()
   await deleteScores(page, SAMPLES)
   await page.reload()
-  const all = page.getByRole('listitem').filter({ hasText: 'All 3 deleted' })
-  await all.waitFor()
+  const trash = await openTrash(page)
+  await trash.getByText('3 things').waitFor()
 
   const other = await page.context().newPage()
   await other.goto(page.url())
-  await other
-    .getByRole('listitem')
-    .filter({ hasText: 'Ode to Joy' })
-    .getByRole('button', { name: 'Undo' })
+  await openTrash(other)
+  await inTrash(other, 'Ode to Joy')
+    .getByRole('button', { name: 'Put back' })
     .click()
   await other.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
 
-  await all.getByRole('button', { name: 'Delete for good' }).click()
-  await all.getByRole('button', { name: 'Yes, delete all' }).click()
+  await trash.getByRole('button', { name: 'Empty trash' }).click()
+  await trash.getByText('3 things will be gone.').waitFor()
+  await trash.getByRole('button', { name: 'Yes, empty' }).click()
   await page.getByText('“Ode to Joy” was put back meanwhile.').waitFor()
   await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
-  assert.equal(await page.getByRole('region', { name: 'Deleted' }).count(), 0)
+  assert.equal(await trash.count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -2838,7 +2819,7 @@ test('an export from a menu whose score could not be read says so, and hands ove
   assert.deepEqual(errors, [])
 })
 
-test('a score another tab deleted goes to the deleted ones when its menu is opened', async () => {
+test('a score another tab deleted goes to the trash when its menu is opened', async () => {
   const { page, errors } = await openApp()
   const other = await page.context().newPage()
   await other.goto(page.url())
@@ -2850,13 +2831,13 @@ test('a score another tab deleted goes to the deleted ones when its menu is open
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor({
     state: 'detached',
   })
-  const deleted = page.getByRole('region', { name: 'Deleted' })
-  await deleted.getByText('Deleted “Ode to Joy”.').waitFor()
+  await openTrash(page)
+  await inTrash(page, 'Ode to Joy').waitFor()
   assert.equal(await page.getByRole('link', { name: /Study/ }).count(), 1)
   assert.deepEqual(errors, [])
 })
 
-test('scores stored before the library kept a list of them are listed, and the deleted one among the deleted', async () => {
+test('scores stored before the library kept a list of them are listed, and the deleted one in the trash', async () => {
   const context = await newContext()
   const page = await context.newPage()
   // A page at the app's address that does not start the app.
@@ -2899,11 +2880,10 @@ test('scores stored before the library kept a list of them are listed, and the d
     .filter({ hasText: 'Study in A minor' })
   await study.getByText('guitar · 8 measures').waitFor()
   // The library was not empty, so it was given no samples, and the score
-  // that was deleted then is among the deleted ones, to be put back.
+  // that was deleted then is in the trash, to be put back.
   assert.equal(await page.getByRole('link', { name: /measures/ }).count(), 1)
-  const deleted = page.getByRole('region', { name: 'Deleted' })
-  await deleted.getByText('Deleted “Gone”.').waitFor()
-  await deleted.getByRole('button', { name: 'Undo' }).click()
+  await openTrash(page)
+  await inTrash(page, 'Gone').getByRole('button', { name: 'Put back' }).click()
   await page.getByRole('link', { name: /^Gone/ }).waitFor()
   await study.getByRole('link').click()
   await page.locator('.systems .vf-notehead').first().waitFor()

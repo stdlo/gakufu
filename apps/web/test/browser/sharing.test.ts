@@ -18,6 +18,7 @@ import type { Download, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { barsNoted, noteBars } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
+import { inTrash, openTrash } from './trash.ts'
 import {
   ANOTHER_WAY,
   assertPageShown,
@@ -457,7 +458,10 @@ test('a link to a score that was deleted here is kept as a new one, and the dele
     .waitFor({ state: 'detached' })
   assert.notEqual((await savedScore(page, 'Theirs')).id, 'sample-ode-to-joy')
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await openTrash(page)
+  await inTrash(page, 'Ode to Joy')
+    .getByRole('button', { name: 'Put back' })
+    .click()
   await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
   assert.deepEqual((await titles(page)).toSorted(), [
     'Jingle Bells',

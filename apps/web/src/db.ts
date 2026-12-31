@@ -29,6 +29,11 @@ import {
 } from './besides.ts'
 import { BOOK_BYTES, keysOf } from './book/bookKeys.ts'
 import type { PackedBook } from './book/packs.ts'
+import {
+  clearDeletedLists,
+  forgetDeletedList,
+  keepDeletedList,
+} from './deletedLists.ts'
 import { keepHidden } from './hiddenPages.ts'
 import { askToKeep } from './keeping.ts'
 import {
@@ -1035,6 +1040,7 @@ async function clearThose(
     keepPlace(id, undefined)
     forgetOpened(id)
   }
+  clearDeletedLists(new Set(cleared))
   return cleared
 }
 
@@ -1192,9 +1198,20 @@ export async function standBeside(piece: string, made: string): Promise<void> {
   }
 }
 
-// Deletes a list. Its scores stay in the library.
+// Deletes a list, which can be put back as a score can. Its scores stay in the
+// library.
 export async function deleteList(id: string): Promise<void> {
+  const list = await loadList(id)
+  if (!list) return
+  keepDeletedList(list)
   await run(LISTS, 'readwrite', (store) => store.delete(id))
+}
+
+// Puts a deleted list back as it was. Where its book was made one again since,
+// that stays as it is.
+export async function restoreList(list: ScoreList): Promise<void> {
+  if (!(await loadList(list.id))) await saveList(list)
+  forgetDeletedList(list.id)
 }
 
 export function listSoundfonts(): Promise<KeptSoundfont[]> {

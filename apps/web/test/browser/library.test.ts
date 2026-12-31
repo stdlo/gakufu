@@ -1,11 +1,12 @@
 // The library: its one list and the order it is in, a book in it as one row,
-// what is looked for in it, and the search on a phone.
+// what is looked for in it, the trash, and the search on a phone.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BrowserContextOptions, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { putBook } from './savedScore.ts'
+import { emptyTrash, inTrash, openTrash, trashOf } from './trash.ts'
 
 const PHONE = {
   viewport: { width: 390, height: 844 },
@@ -119,7 +120,10 @@ test('a book is duplicated and deleted whole, and each comes undone with one pre
   await choose('Duplicate')
   await page.getByText('Copy of Studies', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Undo' }).click()
-  await page.getByText('Deleted “Copy of Studies”, 3 pieces.').waitFor()
+  await openTrash(page)
+  await inTrash(page, 'Copy of Studies')
+    .getByText(/^3 pieces/)
+    .waitFor()
   assert.equal(await book.count(), 1)
   assert.equal((await rows(page)).includes('Copy of Studies'), false)
 
@@ -172,6 +176,122 @@ test('a duplicate of a piece stands after it in its book, and a piece deleted th
   await page.getByRole('button', { name: 'Undo' }).click()
   await page.getByText('3 pieces').waitFor()
   assert.deepEqual(await inBook(page), ['No. 1', 'Copy of No. 1', 'No. 2'])
+  assert.deepEqual(errors, [])
+})
+
+// Chooses an item from the menu of a row.
+async function choose(page: Page, row: string, item: string): Promise<void> {
+  await page.getByRole('button', { name: `More for ${row}` }).click()
+  await page.getByRole('menuitem', { name: item }).click()
+}
+
+async function makeList(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: 'New list' }).click()
+  await page.getByLabel('Name of a new list').fill(name)
+  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  await page.getByRole('button', { name: 'Add Ode to Joy' }).click()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('link', { name: new RegExp(`^${name}`) }).waitFor()
+}
+
+test('a score, a book, and a list that were deleted are in the trash, each as one thing that says what it is, and nowhere else, and each is put back whole', async () => {
+  const { page, errors } = await openLibrary()
+  await putBook(page, 'Studies', 3)
+  await makeList(page, 'Evening')
+  assert.equal(await trashOf(page).count(), 0)
+  await choose(page, 'Jingle Bells', 'Delete')
+  await choose(page, 'Evening', 'Delete')
+  await choose(page, 'Studies', 'Delete 3 pieces')
+  await trashOf(page).getByText('3 things').waitFor()
+  await page.reload()
+
+  await openTrash(page)
+  assert.deepEqual(await rows(page), ['Study in A minor', 'Ode to Joy'])
+  const details = inTrash(page).locator('.detail')
+  assert.deepEqual(await details.allTextContents(), [
+    '3 pieces · goes in 2 days',
+    'List · goes in 2 days',
+    'Recorder · 16 measures · goes in 2 days',
+  ])
+  for (const title of ['Studies', 'Evening', 'Jingle Bells']) {
+    await inTrash(page, title).getByRole('button', { name: 'Put back' }).click()
+    await inTrash(page, title).waitFor({ state: 'detached' })
+  }
+  await page.locator('.book').getByText('3 pieces').waitFor()
+  await page
+    .getByRole('link', { name: /^Evening/ })
+    .getByText('1 score')
+    .waitFor()
+  assert.equal(await trashOf(page).count(), 0)
+  assert.equal((await rows(page)).length, 5)
+  assert.deepEqual(errors, [])
+})
+
+test('Undo goes by itself after ten seconds, but not from under the keyboard, nor while a menu or the trash is open, and what was deleted is then in the trash alone', async () => {
+  const { page, errors } = await openLibrary()
+  await page.clock.install()
+  await choose(page, 'Ode to Joy', 'Delete')
+  const undo = page.getByRole('button', { name: 'Undo' })
+  await undo.waitFor()
+  await page.getByRole('button', { name: 'More for Jingle Bells' }).click()
+  await page.clock.runFor(15_000)
+  assert.equal(await undo.count(), 1)
+  await page.keyboard.press('Escape')
+  await openTrash(page)
+  await page.clock.runFor(10_000)
+  assert.equal(await undo.count(), 1)
+  await trashOf(page).locator('summary').click()
+  await page.clock.runFor(10_000)
+  assert.equal(await undo.count(), 0)
+  assert.deepEqual((await rows(page)).toSorted(), [
+    'Jingle Bells',
+    'Study in A minor',
+  ])
+  await openTrash(page)
+  await inTrash(page, 'Ode to Joy').waitFor()
+  await trashOf(page).locator('summary').click()
+
+  // “Delete” is the last of the menu, one press up from the first.
+  await page.getByRole('button', { name: 'More for Jingle Bells' }).focus()
+  for (const key of ['Enter', 'ArrowUp', 'Enter']) {
+    await page.keyboard.press(key)
+  }
+  await undo.waitFor()
+  await page.clock.runFor(30_000)
+  assert.equal(
+    await undo.evaluate((button) => button === document.activeElement),
+    true,
+  )
+  await page.keyboard.press('Tab')
+  await page.clock.runFor(10_000)
+  assert.equal(await undo.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a deleted list can be put back for two days, and nothing of it is kept once the trash is emptied or the days are over', async () => {
+  const { page, errors } = await openLibrary()
+  const kept = () =>
+    page.evaluate(() => localStorage.getItem('gakufu.deletedLists'))
+  await makeList(page, 'Evening')
+  await choose(page, 'Evening', 'Delete')
+  await emptyTrash(page)
+  await trashOf(page).waitFor({ state: 'detached' })
+  assert.equal(await kept(), null)
+
+  await makeList(page, 'Morning')
+  await choose(page, 'Morning', 'Delete')
+  await trashOf(page).waitFor()
+  const visitAfter = async (hours: number) => {
+    await page.clock.setFixedTime(Date.now() + hours * 60 * 60 * 1000)
+    await page.reload()
+    await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
+  }
+  await visitAfter(47)
+  await openTrash(page)
+  await inTrash(page, 'Morning').waitFor()
+  await visitAfter(49)
+  assert.equal(await trashOf(page).count(), 0)
+  assert.equal(await kept(), null)
   assert.deepEqual(errors, [])
 })
 

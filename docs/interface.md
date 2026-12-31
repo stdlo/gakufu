@@ -38,6 +38,8 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - A book is one row with the edge of another sheet under it, which each look draws its own way. It opens where it stands, and each of its pieces is then a quieter line, by what it is called in the book. What is done from its row is done with all of it, and the word that deletes it says how many pieces go. A list that is only taken for a book, by the names of its scores, may be a person's own: it is deleted as a list is, and its scores stay.
 - By touch, the library pulled down past its top is brought up to date: it syncs, where syncing is on, and looks for a newer build, which is offered as any is and never loaded by itself. The list goes with the finger, less and less far, under the row, which stays. Between them a ring closes round an arrow as the list comes down, and where letting go will do it the ring is whole and filled and the arrow points up. Let go sooner, or with a second finger down, it goes back and does nothing. Only a finger that comes down while the list is at its top pulls it, and not one on the row, in a field, or while something is open. The list is held a little down until it is said there how it ended, and can be scrolled and pressed meanwhile. “Refresh” in Options, under syncing, does the same for a keyboard, a screen reader, and whoever doesn't know of the pull. Where the browser doesn't keep the app and syncing is off there is nothing to ask, and neither is there.
 - Treatise numbers the scores on a list's own page, where the order is a person's own, and not the library, where a number would say nothing.
+- What is deleted is in the trash, and nowhere else but where Undo stands for it: one row at the foot of the library, there only while something is in it, that says how many things it holds and opens where it stands, as a book does. Each thing in it says what it is and the day it goes by itself. A book is one thing, deleted, counted, and put back as one, and a piece deleted alone is one too. A search leaves the trash as it is.
+- Undo stands where the thing was, for ten seconds, and for the last thing alone. It waits while the keyboard is on it, and while a menu or the trash is open, so that no button moves from under a finger.
 
 ## Colour
 
@@ -227,7 +229,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - What came of sharing a link is a bar over the score, or a line in its row in the library, with the link's length, until something else is done.
 - A text that came from outside, such as the title of a score from a link, is not put in the app's own sentence, where it could pass for the app's words.
 - A sheet that arrives by an address opens in the form a paste opens in, filled, and nothing is made of it until that is asked for. One that can't be read is a refusal in the library.
-- Nothing asks “Really?”. What was taken away can be put back. Only “Delete for good”, which nothing brings back, asks once: in its own row, on a line under the button pressed, which stays where it is, so that a second tap in one place deletes nothing. One question is open at a time. The line of one that another took the place of stays, empty, until the question closes, and any press elsewhere, or any change to what is deleted, closes it.
+- Nothing asks “Really?”. What was taken away can be put back. Only “Delete for good” and “Empty trash”, which nothing brings back, ask once: in their own row, on a line under the button pressed, which stays where it is, so that a second tap in one place deletes nothing. One question is open at a time. The line of one that another took the place of stays, empty, until the question closes, and any press elsewhere, or any change to what is deleted, closes it.
 - An edit that can change nothing says why.
 - What can't be done to a score whole, but can be to a part of it, is asked about and not refused: the form asks only what the score gives a choice of, starts at the likeliest answers, and says in a line what is left out.
 - What names what can be done instead names it first, and what was wrong after it.
@@ -264,7 +266,7 @@ The interface shows a thing and lets it be done. It does not explain itself: the
 - Last opened, Last added, and A to Z are the orders of the library, and Continue at goes on in a book. All pages is a book whole. Never sort, recent, or folder.
 - Duplicate for a second score in the library, which “Save a copy” does not make.
 - Close for what has opened, Cancel for stopping work under way, and Later for a notice that will be back.
-- Delete for a score or a measure, and remove for a mark. Delete for good for a deleted score that is then not to be put back.
+- Delete for a score or a measure, and remove for a mark. What is deleted from the library is in the Trash, which has Put back, Delete for good, and Empty trash. Never bin, restore, recover, or permanently.
 - An instrument has a capital as a choice or a heading, and none in a sentence.
 - An instrument is what a part is written for, and a sound what it is played in. A sound played from recordings says that it loads, and its size, beside its name wherever it can be chosen, since choosing it fetches them.
 - A distance is a semitone, a tone, or an octave where it has a name.
