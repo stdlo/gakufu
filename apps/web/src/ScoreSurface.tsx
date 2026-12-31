@@ -11,7 +11,7 @@ import {
 import { flushSync } from 'react-dom'
 import { setAtWork, workMoved } from './atWork.ts'
 import type { Held } from './circle/circles.ts'
-import { EVENT_PLACE } from './editor.ts'
+import { byApp, EVENT_PLACE } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
 import { isReading, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
@@ -481,7 +481,7 @@ export function ScoreSurface(props: {
     if (hasStarted && isAlwaysFull) return
     const line = view.current?.lineWith(Math.min(at, score.measures.length - 1))
     if (line) showFrom(line.top)
-    if (hasStopped) update((editor) => goToMeasure(editor, at))
+    if (hasStopped) update((editor) => byApp(goToMeasure(editor, at)))
   }, [score, width, look, reading, isAlwaysFull])
 
   useEffect(() => {

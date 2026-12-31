@@ -50,16 +50,30 @@ import { inWords, type Told } from './pointer.ts'
 // it is, so that pressing Delete once too often doesn't take a note nobody
 // selected. `picked` is the one note of the head's chord, counted from the
 // lowest, that a change in Normal or Notes is made to alone: `pickedNote`
-// reads it. `unsought` says that nobody went there: the score opened with it,
-// or it is what was written or pasted last.
+// reads it. `by` is who selected it, which decides where Notes begins, in
+// `writingPlace.ts`. `ahead` is what becomes of the notes that writing on from it
+// comes to: they are replaced, as after a note that a person went to and wrote
+// over, or they move on. With neither, a letter leaves them and is refused.
 export type Selection = {
   anchor: EventRef
   head: EventRef
   note?: number
   landed?: 'rest' | 'note'
   picked?: number
-  unsought?: 'opened' | 'written'
+  by: SelectedBy
+  ahead?: 'replaced' | 'moved'
 }
+
+// Who came to select a place. Only a person who went there, by a key or a
+// click, asks for what is there to be written over.
+export type SelectedBy =
+  | 'person'
+  // It is what was written or pasted last.
+  | 'writing'
+  // The score opened with it.
+  | 'opening'
+  // The app went there for something else, such as to the next note to finger.
+  | 'app'
 
 type Snapshot = {
   score: Score
@@ -181,7 +195,7 @@ export function openScore(score: Score): Editor {
   return {
     score,
     mode: hasNotes(score) ? VIEW : NOTES,
-    selection: first && { anchor: first, head: first, unsought: 'opened' },
+    selection: first && { anchor: first, head: first, by: 'opening' },
     cursor: { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
     leftOff: [],
     duration: { base: 'quarter', dots: 0 },
@@ -235,7 +249,8 @@ export function here(editor: Editor): EventRef | undefined {
 export function withSelection(editor: Editor): Editor {
   if (editor.selection) return editor
   const at = here(editor)
-  return { ...editor, selection: single(at && printedAt(editor.score, at)) }
+  const ref = at && printedAt(editor.score, at)
+  return { ...editor, selection: single(ref, 'app') }
 }
 
 // The first and the last measure of the selection, whichever way it was
@@ -268,14 +283,36 @@ export function printedAt(score: Score, ref: EventRef): EventRef | undefined {
   return undefined
 }
 
-export function single(ref: EventRef | undefined): Selection | undefined {
-  return ref && { anchor: ref, head: ref }
+export function single(
+  ref: EventRef | undefined,
+  by: SelectedBy = 'person',
+): Selection | undefined {
+  return ref && { anchor: ref, head: ref, by }
+}
+
+// A selection brought down to the end that moves, which whoever selected it
+// still did.
+export function onHead(selection: Selection): Selection {
+  const { head, by, ahead } = selection
+  return { anchor: head, head, by, ...(ahead && { ahead }) }
+}
+
+// The editor where the app went and no person did.
+export function byApp(editor: Editor): Editor {
+  const { selection } = editor
+  return selection
+    ? { ...editor, selection: { ...selection, by: 'app' } }
+    : editor
 }
 
 // What was just written or pasted, selected, so that what comes next goes after
 // it and not over it.
-export function justWritten(ref: EventRef | undefined): Selection | undefined {
-  return ref && { anchor: ref, head: ref, unsought: 'written' }
+export function justWritten(
+  ref: EventRef | undefined,
+  ahead?: Selection['ahead'],
+): Selection | undefined {
+  const written = single(ref, 'writing')
+  return written && ahead ? { ...written, ahead } : written
 }
 
 export function hasEvent(score: Score, ref: EventRef): boolean {
@@ -342,7 +379,7 @@ export function selected(editor: Selecting): EventRef[] {
 
 // The nearest event to a place that an edit removed: the last event of
 // the same voice at or before it.
-function nearest(score: Score, ref: EventRef): EventRef | undefined {
+export function nearest(score: Score, ref: EventRef): EventRef | undefined {
   if (hasEvent(score, ref)) return printedAt(score, ref)
   const { part, staff, voice } = ref
   const measure = Math.min(ref.measure, score.measures.length - 1)
@@ -486,17 +523,26 @@ export function commit(
   const picked = next.selection?.picked
   const isStillPicked =
     picked !== undefined && head && hasSameChord(editor, score, head)
-  // What was written stays so while it is changed.
-  const isWritten = next.selection?.unsought === 'written'
   const { score: old } = editor
+  // An event that has come to the place of the selected one, as when rests
+  // before it are made one, was selected by nobody.
+  const isStillThere =
+    head !== undefined &&
+    next.selection !== undefined &&
+    sameEvent(head, next.selection.head) &&
+    (next.selection !== editor.selection ||
+      cursorAt(old, head).tick === cursorAt(score, head).tick)
+  const by = (isStillThere && next.selection?.by) || 'app'
+  const ahead = isStillThere ? next.selection?.ahead : undefined
   return {
     ...next,
     selection: head &&
       anchor && {
         anchor,
         head,
+        by,
         ...(isStillPicked && { picked }),
-        ...(isWritten && { unsought: 'written' }),
+        ...(ahead && { ahead }),
       },
     notice:
       brokenJump(old, score) ??
@@ -559,7 +605,7 @@ export function undo(editor: Editor): Editor {
 
 // An earlier or later state, which may be from Notes with nothing selected
 // and be brought back in another mode.
-function restored(editor: Editor): Editor {
+export function restored(editor: Editor): Editor {
   return editor.mode.name === 'notes' ? editor : withSelection(editor)
 }
 
@@ -577,7 +623,7 @@ export function redo(editor: Editor): Editor {
 
 // The cursor in another score, where it was or as near to it as an event
 // starts.
-function cursorIn(score: Score, cursor: Cursor): Cursor {
+export function cursorIn(score: Score, cursor: Cursor): Cursor {
   const { part, staff, measure, voice, tick } = cursor
   const last = score.measures.length - 1
   const inScore = score.parts[part]?.staves[staff]
@@ -587,25 +633,6 @@ function cursorIn(score: Score, cursor: Cursor): Cursor {
   const isAtStart = events && eventStarts(events).includes(tick)
   const at = isAtStart ? undefined : eventAtTick(score, inScore)
   return at ? cursorAt(score, at) : inScore
-}
-
-// The editor with its score as another device left it, in the same mode and
-// at the same place, or the nearest there is. There is nothing to undo:
-// what was undone here would take the other device's change back with it,
-// on every device.
-export function replaced(editor: Editor, score: Score): Editor {
-  const { selection, cursor } = editor
-  const head = selection && nearest(score, selection.head)
-  const anchor = selection && nearest(score, selection.anchor)
-  return restored({
-    ...editor,
-    score,
-    selection: head && anchor && { anchor, head },
-    cursor: cursorIn(score, cursor),
-    chord: undefined,
-    past: [],
-    future: [],
-  })
 }
 
 // The part the selection is in, or the cursor's when nothing is selected.
@@ -669,11 +696,17 @@ export function commitInPlace(editor: Editor, changed: Score): Editor {
   const { score, selection } = editor
   const moved = (ref: EventRef) =>
     eventAtTick(changed, cursorAt(score, ref)) ?? ref
+  if (!selection) return commit(editor, changed, {})
+  const head = moved(selection.head)
+  // A rest taken into the note before it leaves that note selected.
+  const isOnBeat =
+    cursorAt(changed, head).tick === cursorAt(score, selection.head).tick
   return commit(editor, changed, {
-    selection: selection && {
+    selection: {
+      ...selection,
       anchor: moved(selection.anchor),
-      head: moved(selection.head),
-      picked: selection.picked,
+      head,
+      by: isOnBeat ? selection.by : 'app',
     },
   })
 }

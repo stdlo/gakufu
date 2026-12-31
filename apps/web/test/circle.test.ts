@@ -4,12 +4,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  newScore,
   odeToJoy,
   staffMeasureAt,
   TICKS_PER_QUARTER,
   type EventRef,
 } from '@gakufu/core'
 import { remove } from '../src/changes.ts'
+import { addAbove } from '../src/chordNotes.ts'
 import {
   choiceAt,
   hasTurned,
@@ -25,6 +27,7 @@ import {
 } from '../src/circle/ring.ts'
 import { goOnWriting } from '../src/circle/writing.ts'
 import { NORMAL, openScore, undo, type Editor } from '../src/editor.ts'
+import { typeLetter } from '../src/entry.ts'
 import { setBase } from '../src/lengths.ts'
 import { setEditing, toggleNotes } from '../src/modes.ts'
 import { select } from '../src/selection.ts'
@@ -230,4 +233,24 @@ test('writing goes on after a note that a choice makes last over the place it wa
   const longer = madeAt(writing, 1, (editor) => setBase(editor, 'half'))
   assert.deepEqual(written(longer), ['E quarter', 'E half', 'G quarter'])
   assert.equal(longer.cursor.tick, 3 * TICKS_PER_QUARTER)
+})
+
+test('the first letter in a new score goes over a note that a choice put where writing begins', () => {
+  const writing = openScore(
+    newScore({
+      id: 'new',
+      title: 'New',
+      instrument: 'piano',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 1,
+    }),
+  )
+  const put = madeAt(writing, 0, addAbove)
+  assert.deepEqual(written(put), ['B whole'])
+  assert.deepEqual(written(typeLetter(typeLetter(put, 'C'), 'D')), [
+    'C quarter',
+    'D quarter',
+    'rest half',
+  ])
 })

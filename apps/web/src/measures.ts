@@ -6,9 +6,11 @@ import {
   apply,
   hasEvent,
   here,
+  onHead,
   refuse,
   selectedMeasures,
   selectedSpan,
+  withSelection,
   type Editor,
 } from './editor.ts'
 import { select } from './selection.ts'
@@ -16,9 +18,13 @@ import { select } from './selection.ts'
 // Enters the mode with the measure the selection is in selected on its
 // staff.
 export function enterMeasures(editor: Editor): Editor {
-  const head = here(editor)
-  if (!head) return editor
-  return { ...select(editor, head), mode: { name: 'measures', staves: 'one' } }
+  const on = withSelection(editor)
+  if (!on.selection) return editor
+  return {
+    ...on,
+    selection: onHead(on.selection),
+    mode: { name: 'measures', staves: 'one' },
+  }
 }
 
 // Selects every measure, on every staff of the part the selection is in, and
@@ -34,7 +40,7 @@ export function selectAll(editor: Editor): Editor {
   }
   return {
     ...select(editor, last),
-    selection: { anchor: first, head: last },
+    selection: { anchor: first, head: last, by: 'app' },
     mode: { name: 'measures', staves: 'part' },
   }
 }

@@ -1,6 +1,6 @@
 import { holdAlongSlurs, splitWords } from '@gakufu/core'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { sameEvent } from './editor.ts'
+import { byApp, sameEvent } from './editor.ts'
 import { keyName } from './keyNames.ts'
 import { select } from './selection.ts'
 import { getEditor, update, useEditor } from './store.ts'
@@ -30,7 +30,7 @@ function followCaret(area: HTMLTextAreaElement) {
   const place = opened && whereAt(opened, area.selectionStart).place
   const selected = getEditor().selection?.head
   if (place && !(selected && sameEvent(place, selected))) {
-    update((editor) => select(editor, place))
+    update((editor) => byApp(select(editor, place)))
   }
 }
 

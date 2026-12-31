@@ -29,16 +29,16 @@ import {
   commit,
   hasEvent,
   holdsSelecting,
+  onHead,
   pickedNote,
   refuse,
   sameEvent,
-  single,
   type Editor,
 } from './editor.ts'
 import { addToEvent, middleAt, pastMost } from './entry.ts'
-import { withLengthOf } from './modes.ts'
 import { atCursor, moveStaff, select } from './selection.ts'
 import { inWords, type Told } from './pointer.ts'
+import { withLengthOf } from './writingPlace.ts'
 
 // Where the picked note is: its chord, and its place counted from the
 // lowest. Two notes of a guitar's chord may be one pitch on two strings, so
@@ -169,14 +169,17 @@ export function pickNeeds(editor: Editor): string | undefined {
 // in Notes the next letter still goes after the chord.
 function withNextPicked(
   editor: Editor,
-  { head, count }: { head: EventRef; count: number },
+  { count }: { count: number },
   by: 1 | -1,
 ): Editor | undefined {
   const from = pickedNote(editor)?.place
   const first = by === 1 ? 0 : count - 1
   const next = from === undefined ? first : from + by
-  if (next < 0 || next >= count) return undefined
-  return { ...editor, selection: { anchor: head, head, picked: next } }
+  if (!editor.selection || next < 0 || next >= count) return undefined
+  return {
+    ...editor,
+    selection: { ...onHead(editor.selection), picked: next },
+  }
 }
 
 // Picks the next note of the selected chord, up or down, and past the last
@@ -185,12 +188,13 @@ export function pickStep(editor: Editor, by: 1 | -1): Editor {
   const needs = pickNeeds(editor)
   const chord = chordSelected(editor)
   if (needs || !chord) return refuse(editor, needs ?? PICK_NEEDS_CHORD)
-  return (
-    withNextPicked(editor, chord, by) ?? {
-      ...editor,
-      selection: single(chord.head),
-    }
-  )
+  return withNextPicked(editor, chord, by) ?? wholeChord(editor)
+}
+
+// The editor with the chord selected whole that one note was picked of.
+export function wholeChord(editor: Editor): Editor {
+  const { selection } = editor
+  return selection ? { ...editor, selection: onHead(selection) } : editor
 }
 
 // Goes up or down through the notes of the selected chord, and past the
@@ -263,7 +267,7 @@ function repitchPicked(
   )
   return commit(editor, score, {
     lastPitch: pitch,
-    selection: { anchor: at, head: at, picked },
+    selection: editor.selection && { ...onHead(editor.selection), picked },
   })
 }
 

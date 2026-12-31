@@ -534,9 +534,10 @@ export function remove(editor: Editor): Editor {
     const taken = at && onto && sameEvent(at, onto) ? at : before
     if (!taken) return editor
     const { cursor, selection } = atCursor(editor, taken)
+    const ahead = editor.selection?.ahead
     return commit(editor, deleteEvents(editor.score, [taken]), {
       cursor,
-      selection,
+      selection: selection && ahead ? { ...selection, ahead } : selection,
       leftOff: leavingOffAt(editor, cursor),
     })
   }
@@ -549,12 +550,13 @@ export function remove(editor: Editor): Editor {
 }
 
 // The editor with the selected notes turned into rests, which the next ones go
-// over, though the last written were among them.
+// over, since a person took the notes away.
 export function emptied(editor: Editor): Editor {
   const gone = editSelected(editor, deleteEvents)
-  if (!gone.selection) return gone
-  const { unsought: _, ...selection } = gone.selection
-  return { ...gone, selection }
+  const { selection } = gone
+  return selection && isRest(eventAt(gone.score, selection.head))
+    ? { ...gone, selection: { ...selection, by: 'person' } }
+    : gone
 }
 
 // Adds an empty measure before the selected ones, or after them. What was
@@ -568,9 +570,9 @@ export function addMeasure(editor: Editor, where: 'before' | 'after'): Editor {
   const moved = (ref: EventRef) => ({ ...ref, measure: ref.measure + 1 })
   return commit(editor, insertMeasures(score, first, 1), {
     selection: selection && {
+      ...selection,
       anchor: moved(selection.anchor),
       head: moved(selection.head),
-      picked: selection.picked,
     },
   })
 }
@@ -590,7 +592,7 @@ export function removeMeasures(editor: Editor): Editor {
   const measure = Math.min(first.measure, score.measures.length - 1)
   const head = { part, staff, measure, voice: 0, event: 0 }
   return commit(editor, score, {
-    selection: single(hasEvent(score, head) ? head : firstEvent(score)),
+    selection: single(hasEvent(score, head) ? head : firstEvent(score), 'app'),
     cursor: { part, staff, measure, voice: 0, tick: 0 },
   })
 }

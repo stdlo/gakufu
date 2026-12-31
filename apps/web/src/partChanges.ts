@@ -67,7 +67,7 @@ function placesOn(
     ...moved,
     selection:
       staff === undefined
-        ? single({ ...head, ...first, event: 0 })
+        ? single({ ...head, ...first, event: 0 }, 'app')
         : {
             ...selection,
             anchor: { ...anchor, staff },

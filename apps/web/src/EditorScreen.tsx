@@ -37,6 +37,7 @@ import {
 } from './lookup.ts'
 import { goToIssue } from './issueActions.ts'
 import {
+  byApp,
   KEEP_FIRST,
   NORMAL,
   partAtSelection,
@@ -381,7 +382,7 @@ export function EditorScreen(props: {
   function selectWhatIsRead() {
     const at = topMeasure()
     if (!reading || isGoing || at === restedAt.current) return
-    update((editor) => goToMeasure(editor, at ?? 0))
+    update((editor) => byApp(goToMeasure(editor, at ?? 0)))
   }
 
   // A score opened by the library's "Export PDF" is printed at once.

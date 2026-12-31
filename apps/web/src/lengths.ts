@@ -1,17 +1,14 @@
 // The length of the selected notes and of the next one typed.
 
 import {
-  barTicks,
   cursorAt,
   durationTicks,
   eventAt,
-  eventStarts,
   isRest,
   isSameLength,
   measureNumbers,
   setDuration,
   setDurations,
-  staffMeasureAt,
   type Duration,
   type DurationBase,
   type EventRef,
@@ -24,6 +21,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { attempt, DOES_NOT_FIT } from './entry.ts'
+import { isFreeAt } from './writingPlace.ts'
 
 const TRIPLET = { actual: 3, normal: 2 }
 
@@ -64,25 +62,10 @@ function wouldTakeNote(
   ref: EventRef,
   duration: Duration,
 ): boolean {
-  // Where the length ends, counted from the start of each measure it reaches.
-  let end = cursorAt(score, ref).tick + durationTicks(duration)
-  for (let { measure } = ref; measure < score.measures.length; measure += 1) {
-    const at = { ...ref, measure }
-    const { events } = staffMeasureAt(score, at).voices[ref.voice] ?? {
-      events: [],
-    }
-    const starts = eventStarts({ events })
-    const isAfter = (event: number) =>
-      measure > ref.measure || event > ref.event
-    const takesNote = events.some(
-      (event, index) =>
-        isAfter(index) && !isRest(event) && (starts[index] ?? 0) < end,
-    )
-    if (takesNote) return true
-    end -= barTicks(score, at)
-    if (end <= 0) return false
-  }
-  return false
+  const { tick, ...start } = cursorAt(score, ref)
+  const lasts = durationTicks(eventAt(score, ref).duration)
+  const end = { ...start, tick: tick + lasts }
+  return !isFreeAt(score, end, durationTicks(duration) - lasts)
 }
 
 // Gives the typed length to the selected event when one event is

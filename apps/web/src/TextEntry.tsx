@@ -12,7 +12,7 @@ import {
 import type { Box } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { BoxAction } from './command.ts'
-import { apply, type Editor } from './editor.ts'
+import { apply, byApp, type Editor } from './editor.ts'
 import { select } from './selection.ts'
 import { commandFor, commandOn, whereOf } from './lookup.ts'
 import { getEditor, update, useEditor } from './store.ts'
@@ -115,7 +115,7 @@ export function TextEntry(props: {
     const to = go === 0 ? undefined : neighbour()
     // Text left as it was is not a change to undo.
     if (text.trim() === existing) {
-      if (to) update((editor) => select(editor, to))
+      if (to) update((editor) => byApp(select(editor, to)))
       return
     }
     update((editor) => {
@@ -124,7 +124,7 @@ export function TextEntry(props: {
           ? setChordSymbol(score, props.at, text)
           : setLyric(score, props.at, verse, text),
       )
-      return to ? select(written, to) : written
+      return to ? byApp(select(written, to)) : written
     })
   }
 
