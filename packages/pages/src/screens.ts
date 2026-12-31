@@ -20,8 +20,10 @@ export type Screen = Placed[]
 
 // The room between two pages side by side.
 const GAP = 8
-// A page narrower than this, in CSS pixels, is too small to be read from.
-const LEAST_WIDTH = 480
+// A page narrower than this, in CSS pixels, is too small to be read from. A
+// tablet on its side has two that wide between the browser's bars and the
+// app's.
+const LEAST_WIDTH = 440
 // How much smaller than alone two pages may be side by side.
 const LEAST_BESIDE = 0.85
 // How much of a screen a turn goes by on a page higher than the screen, so

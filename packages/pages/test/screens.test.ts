@@ -29,6 +29,11 @@ test('a tablet on its side has two pages side by side', () => {
   assert.ok((right?.left ?? 0) > (left?.left ?? 0) + 580)
 })
 
+test('a tablet on its side has two pages side by side under the bars of a browser and of a list', () => {
+  const screens = screensFor([A4, A4, A4], { width: 1180, height: 645 })
+  assert.deepEqual(partsOn(screens), [[0, 1], [2]])
+})
+
 test('one page alone on a tablet on its side stands whole in the middle', () => {
   const [screen, ...others] = screensFor([A4], ON_ITS_SIDE)
   assert.deepEqual(others, [])
