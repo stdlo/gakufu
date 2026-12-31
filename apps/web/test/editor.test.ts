@@ -546,6 +546,11 @@ test('in musical typing the letters are the piano’s and no commands, and Escap
   }
   assert.equal(titleOf('z'), 'Piano an octave lower')
   assert.equal(titleOf('x'), 'Piano an octave higher')
+  // On a German keyboard Y is where Z is on others, and Z where Y is.
+  const german = (key: string, code: string) =>
+    commandFor(press(key, { code }), where)?.title
+  assert.equal(german('y', 'KeyZ'), 'Piano an octave lower')
+  assert.equal(german('z', 'KeyY'), undefined)
   assert.equal(titleOf('Tab'), 'Tie, in musical typing')
   assert.equal(titleOf('4'), 'Length: eighth note')
   assert.equal(titleOf('0'), 'Rest')

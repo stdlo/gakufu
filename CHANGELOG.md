@@ -35,6 +35,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- In musical typing the two keys under the piano’s go an octave by their place, on a German and a French keyboard too.
 - “Left” and “Right” on the piano take each hand back to where it left off, so that a change of hands no longer writes over a note.
 - Piano keys held together while stacking go into the chord as one step for Undo, and those an instrument can’t play together, as on a recorder, are refused.
 - A piano’s key that is let go writes the note it went down for: not once the finger has left the piano, not with one held before `Z` or `X` went an octave, and not with one of a MIDI keyboard that was unplugged. A MIDI keyboard writes nothing behind an open panel, and a note the instrument hasn’t got is refused.

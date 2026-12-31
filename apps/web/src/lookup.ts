@@ -127,9 +127,15 @@ export function countedAs(key: string, where: Where): string {
   return isLetter ? (ARROWS_AS_LETTERS[key] ?? key) : key
 }
 
-// The key a press counts as where the editor is.
+// The key a press counts as where the editor is. In musical typing a letter
+// counts by its place, as the piano's keys do, since a German or a French
+// keyboard has other letters under them.
 export function keyAt(event: KeyPress, where: Where): string {
-  return countedAs(keyOf(event), where)
+  const key = keyOf(event)
+  const isLetterAlone = /^[A-Z]$/.test(key)
+  const place = /^Key([A-Z])$/.exec(event.code)?.[1]
+  if (where.isTyping && isLetterAlone && place) return place
+  return countedAs(key, where)
 }
 
 export function whereOf(editor: Editor): Where {
