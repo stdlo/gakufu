@@ -44,6 +44,25 @@ test('a seventh has three inversions, each spelled as its chord', () => {
   )
 })
 
+test('a seventh and its inversions leave out the third finger or the fourth, as their gaps fall', () => {
+  assert.deepEqual(
+    shapes('C7').map(({ left, right }) => [fingers(left), fingers(right)]),
+    [
+      ['5 3 2 1', '1 2 3 5'],
+      ['5 3 2 1', '1 2 4 5'],
+      ['5 3 2 1', '1 2 3 5'],
+      ['5 4 2 1', '1 2 4 5'],
+    ],
+  )
+})
+
+test('a suspended fourth is held with the fourth finger beside the little one', () => {
+  const [root] = shapes('Csus4')
+  assert.ok(root)
+  assert.equal(fingers(root.right), '1 4 5')
+  assert.equal(fingers(root.left), '5 2 1')
+})
+
 test('a slash chord starts with the inversion that has its bass', () => {
   const [first] = shapes('Am7/G')
   assert.ok(first)
@@ -65,6 +84,22 @@ test('a thirteenth is split so that neither hand spans over an octave', () => {
   assert.equal(written(first.left.map(({ pitch }) => pitch)), 'C4 E4 G4')
   assert.equal(fingers(first.left), '5 3 1')
   assert.equal(written(first.right.map(({ pitch }) => pitch)), 'Bb4 D5 A5')
+})
+
+test('no hand has more notes of a shape than fingers, and each note has its own', () => {
+  for (const symbol of ['C9', 'C11', 'C13', 'Cmaj13', 'Cm11', 'C6/9']) {
+    for (const { left, right } of shapes(symbol)) {
+      for (const part of [left, right]) {
+        const own = new Set(part.map(({ finger }) => finger))
+        assert.equal(
+          own.size,
+          part.length,
+          `${symbol} ${written(part.map(({ pitch }) => pitch))}`,
+        )
+        assert.ok(!own.has(undefined))
+      }
+    }
+  }
 })
 
 test('the keyboard starts at F when two octaves from C are too few', () => {

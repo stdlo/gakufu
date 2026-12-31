@@ -255,6 +255,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
+- A chord looked up for the piano gives no hand more notes than it has fingers, and its inversions and suspended chords have fingers that fit where their notes lie.
 - A piano’s suggested fingers are chosen over the whole phrase: chords, scales, and broken chords have the fingers a teacher gives them, each goes on easily to the next and from the fingers in the score, and what one hand can’t reach has none.
 - The fingering window shows the score’s own instrument, once: a guitar on a piano score, or any other, is chosen in one list in it and kept for that score.
 - Fingering is a small window as large as what is in it: drag it by its title, dock it at the left, the right, or the bottom, or let it float, resize it from its edges, and do the same with the arrow keys on its title. It stays where you put it.
