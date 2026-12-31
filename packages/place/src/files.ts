@@ -34,6 +34,9 @@ export type Files = {
   remove(id: string): Promise<boolean>
   // Whether the place has all of a file.
   isWhole(name: FileName): Promise<boolean>
+  // The ids of the files that something of the person's names and the place
+  // does not have whole, as after it lost some.
+  lacking(): Promise<string[]>
 }
 
 // How long the place has for one part, in milliseconds: enough for a phone
@@ -93,6 +96,17 @@ function heldOf(value: unknown): FileHeld {
     throw new PlaceLies('Not how much of a file there is')
   }
   return { parts: value.parts, held: value.held }
+}
+
+function lackingOf(value: unknown): string[] {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.lacking) ||
+    !value.lacking.every((id) => typeof id === 'string')
+  ) {
+    throw new PlaceLies('Not which files are lacking')
+  }
+  return value.lacking
 }
 
 // A person's files at the place at `address`. `stopped` ends what is being
@@ -198,6 +212,14 @@ export function filesOf(
         if (response.status === 409) return false
         if (!response.ok) throw await refusal(response)
         return true
+      }),
+
+    lacking: () =>
+      signed({ method: 'GET', path: '/v1/files' }, async (response) => {
+        // A place from before there were files has none to lack.
+        if (response.status === 404) return []
+        if (!response.ok) throw await refusal(response)
+        return lackingOf(await response.json().catch(() => undefined))
       }),
   }
 }

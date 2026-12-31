@@ -12,6 +12,8 @@ export type FileStore = {
     sha256: string,
   ): Promise<void>
   get(key: string): Promise<ReadableStream<Uint8Array<ArrayBuffer>> | undefined>
+  // Whether something is stored under a key.
+  has(key: string): Promise<boolean>
   // Takes away what is stored under the keys. One with nothing under it does
   // no harm.
   delete(keys: string[]): Promise<void>

@@ -24,6 +24,7 @@ import {
   MOST_PARTS,
   SEAL_BYTES,
   type FileHeld,
+  type FilesLacking,
 } from '@gakufu/place/protocol'
 import { bytes, HEADERS, json, Refusal } from './answers.ts'
 import type { Database } from './database.ts'
@@ -56,11 +57,18 @@ const IS_NAMED = `(EXISTS (
                   json_each(earlier.files) AS named
     WHERE earlier.owner = files.owner AND named.value = files.id))`
 
+// Whether every part of the file of the row of `files` this stands in a
+// statement on is there. It is counted each time, and noted nowhere, so that no
+// statement that fails can leave it said wrongly.
+const IS_WHOLE = `(files.parts = (
+  SELECT COUNT(*) FROM file_parts
+  WHERE file_parts.stem = files.stem AND file_parts.is_held = 1))`
+
 // Whether every file of a JSON list is there whole, for its three values: the
 // owner, and the list twice.
 export const ARE_ALL_THERE = `(
   SELECT COUNT(*) FROM files
-  WHERE owner = ? AND is_dropped = 0 AND is_whole = 1
+  WHERE owner = ? AND is_dropped = 0 AND ${IS_WHOLE}
     AND id IN (SELECT value FROM json_each(?))) = json_array_length(?)`
 
 function noFile(): Refusal {
@@ -250,23 +258,27 @@ export function filesIn(
     }
   }
 
-  // Notes that a part of a file came: the file is whole with its last one,
-  // and until then has a week more for the next.
+  // Gives a file that a part came of a week more for the next, or, with its
+  // last, a month to be named.
   async function noteArrived(stem: string): Promise<void> {
-    const whole = await database.run(
-      `UPDATE files SET is_whole = 1, due = ?
-       WHERE stem = ? AND is_dropped = 0 AND parts = (
-         SELECT COUNT(*) FROM file_parts
-         WHERE stem = files.stem AND is_held = 1)`,
-      now() + UNNAMED_LASTS,
-      stem,
-    )
-    if (whole > 0) return
     await database.run(
-      `UPDATE files SET due = ?
-       WHERE stem = ? AND is_dropped = 0 AND is_whole = 0`,
+      `UPDATE files SET due = CASE WHEN ${IS_WHOLE} THEN ? ELSE ? END
+       WHERE stem = ? AND is_dropped = 0`,
+      now() + UNNAMED_LASTS,
       now() + BROKEN_OFF_LASTS,
       stem,
+    )
+  }
+
+  // Notes that the bytes of some parts are gone from under the place, so that a
+  // device that still has the file sends them again.
+  async function noteLost(stem: string, parts: number[]): Promise<void> {
+    await database.run(
+      `UPDATE file_parts SET is_held = 0
+       WHERE stem = ? AND is_held = 1
+         AND part IN (SELECT value FROM json_each(?))`,
+      stem,
+      JSON.stringify(parts),
     )
   }
 
@@ -303,9 +315,10 @@ export function filesIn(
     return bytes(new Uint8Array())
   }
 
-  // How much of a file is there.
+  // How much of a file is there, by the store itself: a device may delete its
+  // own on this word.
   async function describe(key: string, id: string): Promise<Response> {
-    stored()
+    const bucket = stored()
     const file = await there(key, id)
     if (!file) throw noFile()
     const rows = await database.all(
@@ -313,11 +326,35 @@ export function filesIn(
        ORDER BY part`,
       file.stem,
     )
+    const parts = rows.map(({ part }) => Number(part))
+    const areThere = await Promise.all(
+      parts.map((part) => bucket.has(keyOf(file.stem, part))),
+    )
+    const lost = parts.filter((_, index) => !areThere[index])
+    if (lost.length > 0) await noteLost(file.stem, lost)
     const held: FileHeld = {
       parts: file.parts,
-      held: rows.map(({ part }) => Number(part)),
+      held: parts.filter((_, index) => areThere[index]),
     }
     return json(held)
+  }
+
+  // Which files a key's scores name that are not there whole, by what is known
+  // of them here.
+  async function lacking(key: string): Promise<Response> {
+    stored()
+    const rows = await database.all(
+      `SELECT DISTINCT named.value AS id
+       FROM library, json_each(library.files) AS named
+       WHERE library.owner = ? AND library.files IS NOT NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM files
+           WHERE files.owner = library.owner AND files.id = named.value
+             AND files.is_dropped = 0 AND ${IS_WHOLE})`,
+      key,
+    )
+    const said: FilesLacking = { lacking: rows.map(({ id }) => String(id)) }
+    return json(said)
   }
 
   async function read(key: string, id: string, url: URL): Promise<Response> {
@@ -330,16 +367,7 @@ export function filesIn(
         headers: { ...HEADERS, 'Content-Type': 'application/octet-stream' },
       })
     }
-    if (file) {
-      // Its bytes are gone from under the place, or have not come yet. A
-      // device that still has the file is then told to send the part again.
-      await database.run(
-        `UPDATE file_parts SET is_held = 0
-         WHERE stem = ? AND part = ? AND is_held = 1`,
-        file.stem,
-        part,
-      )
-    }
+    if (file) await noteLost(file.stem, [part])
     throw noFile()
   }
 
@@ -453,5 +481,5 @@ export function filesIn(
     }
   }
 
-  return { put, describe, read, remove, mark, sweep }
+  return { put, describe, lacking, read, remove, mark, sweep }
 }

@@ -535,6 +535,9 @@ export function createPlace(
     }
 
     if (kind === 'files' && name) return file(request, url, name)
+    if (kind === 'files' && method === 'GET') {
+      return files.lacking(await signer(request, url, await bodyOf(request)))
+    }
     if (kind === 'people' || kind === 'invites') {
       return byAdmin(request, url, kind, name)
     }

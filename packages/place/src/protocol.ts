@@ -17,6 +17,7 @@ export {
   type Changes,
   type Description,
   type FileHeld,
+  type FilesLacking,
   type Invited,
   type People,
   type Person,

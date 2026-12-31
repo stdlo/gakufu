@@ -75,7 +75,6 @@ CREATE TABLE files (
   stem TEXT PRIMARY KEY,
   owner TEXT NOT NULL, id TEXT NOT NULL,
   parts INTEGER NOT NULL,
-  is_whole INTEGER NOT NULL DEFAULT 0,   -- every part is there
   is_dropped INTEGER NOT NULL DEFAULT 0, -- gone, but for its bytes
   due INTEGER);                          -- when to look whether it is named
 CREATE UNIQUE INDEX files_there ON files (owner, id) WHERE is_dropped = 0;

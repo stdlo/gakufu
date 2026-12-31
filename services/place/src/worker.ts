@@ -27,6 +27,7 @@ type R2 = {
   get(
     key: string,
   ): Promise<{ body: ReadableStream<Uint8Array<ArrayBuffer>> } | null>
+  head(key: string): Promise<object | null>
   delete(keys: string[]): Promise<void>
 }
 
@@ -45,6 +46,7 @@ function bucketAt(bucket: R2): FileStore {
       const held = await bucket.get(key)
       return held?.body
     },
+    has: async (key) => (await bucket.head(key)) !== null,
     delete: (keys) => bucket.delete(keys),
   }
 }

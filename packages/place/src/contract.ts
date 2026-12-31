@@ -68,6 +68,10 @@ export type FileHeld = {
   held: number[]
 }
 
+// `GET /v1/files`: the ids of the files that something of the key's names and
+// that the place does not have whole, as after it lost some of its bytes.
+export type FilesLacking = { lacking: string[] }
+
 // `GET /v1/room`: what the key that asks uses of a place.
 export type Room = {
   // The bytes of its scores and its files, and the most it may use.

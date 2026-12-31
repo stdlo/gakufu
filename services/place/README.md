@@ -24,7 +24,8 @@ What has run: the Worker on Cloudflare, but for its files and its admin, and all
 | `DELETE /v1/library/<id>` | yes | The same, for the sealed word that the score was deleted, of 128 bytes at most. What it held before is then dropped. |
 | `PUT /v1/library/<id>?files=<id>,<id>` | yes | The same as without `files`, for a score that names those files, 400 at most. `409` where one of them is not there whole. Without `files` the score goes on naming the files it did. |
 | `PUT /v1/files/<id>?part=<n>&of=<m>&sha256=<hash>` | yes | Stores one sealed part of a file. One that is there already is left as it is. `507` past the room there is, `429` past the parts a day. |
-| `GET /v1/files/<id>` | yes | How many parts the file has, and which are there. `404` for none. |
+| `GET /v1/files` | yes | The ids of the files that something of the key's names and that are not there whole. |
+| `GET /v1/files/<id>` | yes | How many parts the file has, and which are there, by the bucket or the folder itself. `404` for none. |
 | `GET /v1/files/<id>?part=<n>` | yes | One sealed part. |
 | `DELETE /v1/files/<id>` | yes | Takes a file away at once. `409` while a score names it. |
 | `GET /v1/room` | yes | What the key uses and the most it may, in bytes; the same of its scores alone, with how many entries they are; whether the server keeps files; and whether the key is an admin. |
@@ -57,6 +58,8 @@ A row of D1 holds 2 MB, so what is larger is a file: its bytes are in the bucket
 - Its id is made on the device from its bytes and the person's key, so the same file put from two devices, or twice, is one file, and the server can't tell which file it is by comparing it with ones it knows.
 - A part goes through the Worker as it comes, and R2 checks its hash. A Worker on the free plan has 10 ms of its own time for a request, and spends none of it on the part.
 - A part is counted in the person's room before it is stored and until it is gone, so that what is stored is never more than what is counted.
+- A file is whole when each of its parts is there. That is counted from the parts whenever it is asked, and noted nowhere, so a request that breaks off leaves nothing said wrongly.
+- Where bytes are gone from the bucket or the folder, the first request that looks for them notes it. A device asks once each time the app is opened which of the person's files are lacking, and sends again those it has.
 
 **When a file goes.** The server can't read which files a score needs, so the device says it with the score: `?files=`. Such a write is taken only while each of those files is there whole, and the list is stored in the row the write makes, for the score and for each of its last ten versions. A file is deleted only by a statement that checks that no list has it. So whatever score or version the server gives out, the files it names are there.
 
@@ -199,7 +202,7 @@ pnpm exec wrangler d1 time-travel restore gakufu-place --timestamp=<time> && pnp
 
 The same holds for a database whose rows were deleted by hand: the second half of that line, or the same statement on the SQLite file, tells the devices. After either, each device sends every score again, a score that differs from the backup's becomes a second copy, and a score deleted since the backup is in the library again.
 
-Files are not in the backup of the database. At home, put a copy of the folder back that was made after the backup or with it. On Cloudflare the bucket stays as it is: a file that was deleted by hand since is asked for again from whichever device has it, and one that was put since stays in the bucket uncounted, which can be more than `PLACE_ALL_BYTES` says.
+Files are not in the backup of the database. At home, put a copy of the folder back that was made after the backup or with it. On Cloudflare the bucket stays as it is. Since the store has a new id, each device asks which of the files it names are there, and one that is gone is sent again by a device that has what was in it. One that was put since stays in the bucket uncounted, which can be more than `PLACE_ALL_BYTES` says.
 
 Nobody can give a person their scores back without their 24 words: the server has no key to them.
 

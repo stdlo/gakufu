@@ -375,15 +375,55 @@ test('a score that is put back after its file went is refused, and taken once th
   await hers.write('a', bytes(1), 2, false, [id])
 })
 
-test('a part whose bytes are gone from the folder is asked for again, while its score stays as it is', async (t) => {
+test('a file whose bytes are gone from the folder is said to be lacking to a device that asks for it, and is whole again once it is put again', async (t) => {
   const { hers, files, stored, kept } = await heldPlace(t)
   const name = await files.put(fileOf(10))
   await hers.write('a', bytes(1), undefined, false, [name.id])
+  assert.equal(await files.isWhole(name), true)
+  assert.deepEqual(await files.lacking(), [])
   for (const part of await stored()) await rm(join(kept, part))
+
+  assert.equal(await files.isWhole(name), false)
+  assert.deepEqual(await files.lacking(), [name.id])
   assert.equal(await files.read(name), undefined)
-  await hers.write('a', bytes(2), 1, false, [name.id])
+  // The score stays as it is, and is not written anew until the file is there.
+  await assert.rejects(
+    hers.write('a', bytes(2), 1, false, [name.id]),
+    refusedFor('noFile'),
+  )
+  assert.deepEqual((await hers.read('a'))?.body, bytes(1))
+
   await files.put(fileOf(10))
   assert.equal((await files.read(name))?.size, 10)
+  assert.deepEqual(await files.lacking(), [])
+  await hers.write('a', bytes(2), 1, false, [name.id])
+})
+
+test('the names of a score’s files count against the room for scores, with those it held before', async (t) => {
+  const { place, identity, hers, files } = await heldPlace(t)
+  const used = async () => (await roomAt(place.address, identity))?.scores.used
+  const { id } = await files.put(fileOf(10))
+  // A name has 22 letters, and stands in quotes and brackets.
+  await hers.write('a', bytes(1), undefined, false, [id])
+  assert.equal(await used(), 1 + 26)
+  await hers.write('a', bytes(1), 1, false, [id])
+  assert.equal(await used(), 2 * (1 + 26))
+  await hers.write('a', bytes(1), 2, true)
+  assert.equal(await used(), 1)
+})
+
+test('a file is whole once each of its parts is, though the place stopped before it was done with the last', async (t) => {
+  const { place, identity, database, hers } = await heldPlace(t)
+  await sendPart(place, identity, bytes(1), { part: 1, of: 2 })
+  await sendPart(place, identity, bytes(2), { part: 2, of: 2 })
+  // As it stands where the bytes of the last came and nothing after that.
+  database.exec('UPDATE file_parts SET is_held = 0 WHERE part = 2')
+  await assert.rejects(
+    hers.write('a', bytes(1), undefined, false, [ID]),
+    refusedFor('noFile'),
+  )
+  database.exec('UPDATE file_parts SET is_held = 1 WHERE part = 2')
+  await hers.write('a', bytes(1), undefined, false, [ID])
 })
 
 test('a part that comes while its file is taken away is counted until it goes, and leaves nothing behind', async (t) => {

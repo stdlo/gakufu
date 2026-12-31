@@ -3,6 +3,7 @@
 
 import { randomUUID } from 'node:crypto'
 import {
+  access,
   mkdir,
   readdir,
   readFile,
@@ -51,6 +52,15 @@ export async function folderAt(folder: string): Promise<FileStore> {
         return new Blob([await readFile(pathOf(key))]).stream()
       } catch (error) {
         if (isAbsent(error)) return undefined
+        throw error
+      }
+    },
+    async has(key) {
+      try {
+        await access(pathOf(key))
+        return true
+      } catch (error) {
+        if (isAbsent(error)) return false
         throw error
       }
     },
