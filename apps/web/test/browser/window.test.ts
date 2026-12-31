@@ -452,3 +452,15 @@ test('a phone has the fingering at the bottom, by turns with the issues, with no
   assert.equal(await fingering(page).count(), 0)
   assert.deepEqual(errors, [])
 })
+
+test('a score is printed without the fingering window', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Study in A minor')
+  for (const at of ['float', 'bottom'] as const) {
+    await putAt(page, at)
+    await page.emulateMedia({ media: 'print' })
+    assert.equal(await fingering(page).isVisible(), false, at)
+    assert.equal(await page.locator('.page').isVisible(), true, at)
+    await page.emulateMedia({ media: 'screen' })
+  }
+  assert.deepEqual(errors, [])
+})
