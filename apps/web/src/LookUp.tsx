@@ -8,6 +8,8 @@ import { useEditor } from './store.ts'
 import { hear, putIn } from './trying.ts'
 
 export const LOOK_UP = 'look-up'
+// The menu of the fingering window, which has the way to it.
+export const FINGERING_MENU = 'fingering-menu'
 
 function LookedUp({ isOpen }: { isOpen: boolean }) {
   const score = useEditor((editor) => editor.score)
@@ -48,6 +50,7 @@ export function LookUp() {
       id={LOOK_UP}
       title="Look up a chord"
       about="hands"
+      standsUnder={FINGERING_MENU}
       onOpen={() => setOpen(true)}
       onClose={() => setOpen(false)}
     >

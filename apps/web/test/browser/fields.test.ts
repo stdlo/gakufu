@@ -133,7 +133,10 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.getByRole('region', { name: 'Test tones' }).waitFor()
   await look()
   await close()
-  await lookIn('Fingering', 'Look up a chord')
+  await press(page, 'Fingering', 'Dock and settings')
+  await page.getByRole('menuitem', { name: 'Look up a chord' }).tap()
+  await look()
+  await close()
   await press(page, 'Fingering')
   // A note with no word is asked for the verses as text first.
   await change(page)

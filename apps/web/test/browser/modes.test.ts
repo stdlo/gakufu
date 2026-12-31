@@ -30,6 +30,7 @@ import { laidOut } from './laidOut.ts'
 import { keptOf, savedScore } from './savedScore.ts'
 import {
   assertPageShown,
+  chooseInWindow,
   clickAfter,
   firstLine,
   firstVoice,
@@ -45,6 +46,7 @@ import {
   openSample,
   openVersesAsText,
   playAt,
+  showAlso,
   versesBox,
 } from './editorPage.ts'
 
@@ -226,7 +228,7 @@ test('a repeating passage that began in the strip’s earlier measures has its f
   await page.setViewportSize({ width: 390, height: 844 })
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('p')
-  await showAlso(page, 'Piano + Guitar')
+  await showAlso(page, 'guitar')
   await page.locator('.shapes [aria-current]').waitFor()
   // The strip has eight measures at a time, with one shape in each: measure 8
   // ends the first eight, and the passage goes on into measure 9.
@@ -499,7 +501,7 @@ test('a recorder’s other ways for a chord leave out the note that is drawn alr
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('p')
-  await showAlso(page, 'Piano + Recorder')
+  await showAlso(page, 'recorder')
   // The lower staff begins with C, E, and G.
   await page.keyboard.press('j')
   const recorder = page.getByRole('region', { name: 'Recorder' })
@@ -516,7 +518,7 @@ test('a piano staff is shown on a guitar’s neck as the shapes of its measures'
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('p')
-  await showAlso(page, 'Piano + Guitar')
+  await showAlso(page, 'guitar')
   await page.getByRole('list', { name: 'Shapes' }).waitFor()
   const { names, present } = await shapesOver(page)
   assert.equal(present, 'Go to notes, frets x x x x x 0-1-3')
@@ -541,14 +543,6 @@ test('a piano staff is shown on a guitar’s neck as the shapes of its measures'
   assert.deepEqual(errors, [])
 })
 
-// Has the fingering panel show another instrument than the score's own.
-async function showAlso(page: Page, instruments: string): Promise<void> {
-  await page
-    .getByRole('complementary', { name: 'Fingering' })
-    .getByRole('combobox', { name: 'Instruments' })
-    .selectOption(instruments)
-}
-
 test('the fingering panel shows the score’s own instrument, and another only once it is asked for, which that score keeps', async () => {
   const { page, errors } = await openApp()
   const shown = () => page.locator('.hand h2').allTextContents()
@@ -557,7 +551,7 @@ test('the fingering panel shows the score’s own instrument, and another only o
   await page.locator('.hand-keys').waitFor()
   assert.deepEqual(await shown(), ['Right hand'])
   assert.equal(await page.locator('.hand .drawing svg').count(), 1)
-  await showAlso(page, 'Piano + Guitar')
+  await showAlso(page, 'guitar')
   await page.locator('.fretboard').waitFor()
   assert.deepEqual(await shown(), ['Right hand', 'Guitar'])
 
@@ -577,7 +571,7 @@ test('an instrument that another tab takes off a score goes from this one, and i
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('p')
-  await showAlso(page, 'Piano + Guitar')
+  await showAlso(page, 'guitar')
   await page.locator('.fretboard').waitFor()
 
   const other = await page.context().newPage()
@@ -585,14 +579,14 @@ test('an instrument that another tab takes off a score goes from this one, and i
   await other.locator('.systems svg').first().waitFor()
   await other.keyboard.press('p')
   await other.locator('.fretboard').waitFor()
-  await showAlso(other, 'Piano')
+  await showAlso(other)
   await page.locator('.fretboard').waitFor({ state: 'detached' })
 
   // What this tab asks for next is kept beside what the other has stored.
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await openSample(page, 'Jingle Bells')
   await page.keyboard.press('p')
-  await showAlso(page, 'Recorder + Piano')
+  await showAlso(page, 'piano')
   await page.locator('.hand-keys').waitFor()
   await other.reload()
   await other.locator('.systems svg').first().waitFor()
@@ -609,7 +603,8 @@ test('the names of the notes, how they sound, and the other ways to play them ar
   const hand = page.getByRole('region', { name: 'Left hand' })
   await hand.getByText('C', { exact: true }).first().waitFor()
   assert.equal(await hand.getByText('E', { exact: true }).count(), 0)
-  await page.getByRole('button', { name: 'Names' }).click()
+  await chooseInWindow(page, 'Names of the notes')
+  await page.keyboard.press('Escape')
   await hand.getByText('E', { exact: true }).first().waitFor()
 
   await hand.getByRole('button', { name: 'Play this' }).click()
@@ -701,7 +696,7 @@ test('a piano’s chord is on the neck and in the tablature as one hand holds it
   )
   await openWithTablature(page, score)
   await page.keyboard.press('p')
-  await showAlso(page, 'Piano + Guitar')
+  await showAlso(page, 'guitar')
   const strip = page.getByRole('list', { name: 'Shapes' })
   await strip.waitFor()
   const C_MAJOR = 'Go to C, frets x x x 5 5 3'
@@ -1694,7 +1689,7 @@ test('a chord looked up and put in while the words are typed as text keeps them 
   await page.keyboard.press('p')
   await openVersesAsText(page)
   await page.keyboard.type('Ho-ly, ho-ly are you, dear Lord')
-  await page.getByRole('button', { name: 'Look up a chord' }).click()
+  await chooseInWindow(page, 'Look up a chord')
   await page.getByLabel('Name of the chord').fill('G')
   await page
     .locator('#look-up')
@@ -1715,7 +1710,7 @@ test('Escape does one thing: it closes the chord look-up, or an open menu, and t
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'p', 'n']) await page.keyboard.press(key)
   const mode = page.locator('.status .mode')
-  await page.getByRole('button', { name: 'Look up a chord' }).click()
+  await chooseInWindow(page, 'Look up a chord')
   const lookUp = page.getByLabel('Name of the chord')
   await lookUp.fill('Am7')
   await lookUp.press('Escape')
@@ -2906,7 +2901,7 @@ test('a whole measure selected with M is fingered note by note for guitar and re
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('p')
-  await showAlso(page, 'All three')
+  await showAlso(page, 'guitar', 'piano', 'recorder')
   await page.keyboard.press('m')
   await page
     .getByRole('region', { name: 'Guitar' })

@@ -13,7 +13,8 @@
   button:is(
     [aria-pressed='true'],
     [aria-expanded='true'],
-    [aria-selected='true']
+    [aria-selected='true'],
+    [role='menuitemradio'][aria-checked='true']
   ),
   .segmented > label > input:checked + span,
   .palette li[aria-selected='true'] {
@@ -27,7 +28,8 @@
   button:is(
       [aria-pressed='true'],
       [aria-expanded='true'],
-      [aria-selected='true']
+      [aria-selected='true'],
+      [role='menuitemradio'][aria-checked='true']
     ):focus-visible,
   .segmented > label > input:checked:focus-visible + span {
     outline-color: HighlightText !important;

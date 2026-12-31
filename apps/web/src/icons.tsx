@@ -36,6 +36,13 @@ const PATHS = {
   grip: 'M5 9h14M5 15h14',
   dots: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   float: 'M3 9V5h18v14h-6M3 13h8v7H3z',
+  fit: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  check: 'M5 12l5 5 9-10',
+  // A letter, for the name of a note.
+  letter: 'M5 19l7-15 7 15M8 13h8',
+  // A neck with its strings and a fret, and a pipe with its holes.
+  guitar: 'M5 3v18M12 3v18M19 3v18M5 9h14M5 16h14',
+  recorder: 'M9 3h6v18H9zM12 8h.01M12 12h.01M12 16h.01',
   import: 'M12 3v12M7 10l5 5 5-5M4 16v4h16v-4',
   // An open book, seen from the front.
   book: 'M12 6.5C10 5 7 4.5 3 4.5v13c4 0 7 .5 9 2 2-1.5 5-2 9-2v-13c-4 0-7 .5-9 2zM12 6.5v13',

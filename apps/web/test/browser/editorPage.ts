@@ -129,6 +129,35 @@ export async function switchPiano(page: Page): Promise<void> {
   await page.keyboard.press('Escape')
 }
 
+// Chooses something in the menu under the dots of the fingering window.
+export async function chooseInWindow(page: Page, name: string): Promise<void> {
+  const shown = page.getByRole('complementary', { name: 'Fingering' })
+  await shown.getByRole('button', { name: 'Dock and settings' }).click()
+  await shown
+    .getByRole('menu')
+    .locator('[role^=menuitem]', { hasText: name })
+    .click()
+}
+
+// Has the fingering shown on these instruments besides the score's own, and on
+// no other.
+export async function showAlso(
+  page: Page,
+  ...instruments: ('guitar' | 'piano' | 'recorder')[]
+): Promise<void> {
+  const shown = page.getByRole('complementary', { name: 'Fingering' })
+  await shown.getByRole('button', { name: 'Dock and settings' }).click()
+  for (const item of await shown
+    .getByRole('menuitemcheckbox', { name: /^On/ })
+    .all()) {
+    const name = await item.textContent()
+    const isWanted = instruments.some((one) => name === `On ${one} too`)
+    const isOn = (await item.getAttribute('aria-checked')) === 'true'
+    if (isWanted !== isOn) await item.click()
+  }
+  await page.keyboard.press('Escape')
+}
+
 // Opens “This score” with its sounds unfolded, as it keeps them once they
 // have been.
 export async function openSounds(page: Page): Promise<void> {

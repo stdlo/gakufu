@@ -12,19 +12,18 @@ const DRAWING: Record<Instrument, Size> = {
   piano: { width: 252, height: 84 },
   recorder: { width: 260, height: 156 },
 }
-// About how much room everything else takes: the window's title in two rows and
-// in one, the line over a drawing, the shapes over a neck, the words beside a
-// drawing, and what is round and between the hands.
-const TITLE = 76
-const TITLE_IN_ONE = 44
+// About how much room everything else takes: the window's title, the line over a
+// drawing, the shapes over a neck, the words beside a drawing, and what is round
+// and between the hands.
+const TITLE = 44
 const LINE = 40
 const SHAPES = 88
 const WORDS = 148
 const AROUND = 24
 const BETWEEN = 16
-// The least width that the title has one row in, and that a hand has its words
-// in one line in beside another, or beside its drawing.
-const LEAST_FOR_ONE = 500
+// The least width that hands stand side by side in, and that each then has its
+// words in one line in, or beside its drawing.
+const LEAST_FOR_BESIDE = 500
 const LEAST_FOR_HAND = 256
 // How much of the width beside its words a neck has, with the shapes beside it
 // where it is alone.
@@ -49,8 +48,8 @@ function scaleIn(shape: Shape, size: Size, shows: Instrument[]): number {
     return Math.min(high, ...wide)
   }
   const each = (size.width - AROUND - between) / shows.length
-  if (size.width < LEAST_FOR_ONE || each < LEAST_FOR_HAND) return -Infinity
-  const height = size.height - TITLE_IN_ONE
+  if (size.width < LEAST_FOR_BESIDE || each < LEAST_FOR_HAND) return -Infinity
+  const height = size.height - TITLE
   const beside = shows.join() === 'guitar' ? NECK_BESIDE_SHAPES : 1
   return Math.min(
     ...shows.map((one) => {

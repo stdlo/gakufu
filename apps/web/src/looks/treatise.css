@@ -301,7 +301,8 @@
   }
 
   /* What opens over the page has a frame with a heavy left side. */
-  [data-look='treatise'] :is(.palette, .menu [role='menu'], .update) {
+  [data-look='treatise']
+    :is(.palette, .menu [role='menu'], .window-menu, .update) {
     border: 2px solid var(--ink);
     border-left-width: 14px;
   }
@@ -323,7 +324,7 @@
     text-transform: lowercase;
   }
 
-  [data-look='treatise'] .menu [role^='menuitem'] {
+  [data-look='treatise'] :is(.menu, .window-menu) [role^='menuitem'] {
     border-bottom-color: transparent;
   }
 

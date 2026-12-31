@@ -11,6 +11,7 @@ import {
   EMPTY_MEASURE,
   EMPTY_STAVES,
   audioSession,
+  chooseInWindow,
   firstVoice,
   microphoneByTheSpeakers,
   newPianoScore,
@@ -440,7 +441,7 @@ test('during a take nothing else changes the score, and the reason stays in sigh
   await page.getByRole('button', { name: 'Fingering' }).click()
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
-  await page.getByRole('button', { name: 'Look up a chord' }).click()
+  await chooseInWindow(page, 'Look up a chord')
   const lookUp = page.locator('#look-up')
   await lookUp
     .getByRole('combobox', { name: 'Instruments' })

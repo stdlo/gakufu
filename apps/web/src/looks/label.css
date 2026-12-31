@@ -187,7 +187,8 @@
 
   /* What opens over the page has an edge in ink, and its heading stands
      over the rule. */
-  [data-look='label'] :is(.popover, .palette, .menu [role='menu'], .update) {
+  [data-look='label']
+    :is(.popover, .palette, .menu [role='menu'], .window-menu, .update) {
     border-color: var(--ink);
   }
 

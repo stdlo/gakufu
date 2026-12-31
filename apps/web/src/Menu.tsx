@@ -7,6 +7,7 @@ import {
 } from 'react'
 import { Icon } from './icons.tsx'
 import { useLeaving } from './leaving.ts'
+import { goThroughMenu } from './menuKeys.ts'
 
 export type MenuItem = {
   label: string
@@ -66,13 +67,7 @@ export function Menu(props: {
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Tab' && open) closeToTrigger()
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-    event.preventDefault()
-    const items = [...event.currentTarget.querySelectorAll('[role^=menuitem]')]
-    const at = items.findIndex((item) => item === document.activeElement)
-    const step = event.key === 'ArrowDown' ? 1 : -1
-    const next = items[(at + step + items.length) % items.length]
-    if (next instanceof HTMLElement) next.focus()
+    goThroughMenu(event)
   }
 
   return (

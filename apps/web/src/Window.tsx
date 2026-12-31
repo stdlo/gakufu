@@ -25,6 +25,7 @@ import {
   type Size,
 } from './windowBox.ts'
 import { WindowFits } from './windowFits.ts'
+import { WindowMenu, type WindowSetting } from './WindowMenu.tsx'
 import { useWindowMoves } from './windowMoves.ts'
 import {
   useDocked,
@@ -40,11 +41,7 @@ import './window.css'
 // beside it: the drawings are then smaller, and still easy to read.
 const LEAST_OF_FITTING = 0.75
 
-const DOCK_ICON = {
-  left: 'panelLeft',
-  right: 'panel',
-  bottom: 'panelFoot',
-} as const
+const PLACES = ['left', 'bottom', 'right', 'float'] as const
 
 // What the window has to fit: the room it floats in, how high the score's
 // place is with the foot that a bar may lie over, how high the window is with
@@ -145,9 +142,11 @@ function useMeasured(
 // of its own, or floats over the score. It fits what is in it, up to the room
 // there is, until it is made another size by hand, and what is in it then fills
 // that. It is moved by its title and resized from its edges, by a pointer or by
-// the arrow keys on the title.
+// the arrow keys on the title, and put anywhere by the menu there.
 export function Window(props: {
   title: string
+  // The name on the page of the menu on its title.
+  menu: string
   about: HelpEntry
   // The part of the score's place that it floats in.
   room: RefObject<HTMLElement | null>
@@ -157,8 +156,8 @@ export function Window(props: {
   // it would with this docked at an edge.
   desk: Desk
   deskWith: (side: Side) => Desk
-  // What is chosen about what it shows.
-  options: ReactNode
+  // What is chosen about what it shows, in the menu on its title.
+  settings: WindowSetting[]
   // The instruments that it has a drawing for, in order.
   drawn: Instrument[]
   // Names what it shows. While that is the same it holds the height of the
@@ -276,7 +275,11 @@ export function Window(props: {
 
   const docksAt = moves.edge && props.deskWith(moves.edge)
   const docksOn = docksAt?.at.fingering
-  const isDocked = at !== 'float'
+  // Whether it has a size by hand where it stands.
+  const isByHand =
+    at === 'float'
+      ? place.size !== undefined
+      : ownHeight !== undefined || (at !== 'bottom' && !!place.sideWidth)
   return (
     <>
       <aside
@@ -286,7 +289,7 @@ export function Window(props: {
         data-at={at}
         data-under={isUnder || undefined}
         data-shape={isMovable ? shape : undefined}
-        data-sized={isSized || (isDocked && ownHeight) ? '' : undefined}
+        data-sized={isSized || (at !== 'float' && ownHeight) ? '' : undefined}
         data-narrower={(shown && shown.width < width) || undefined}
         data-moving={isMoving || undefined}
         data-resizing={isResizing || undefined}
@@ -298,18 +301,21 @@ export function Window(props: {
             {isMovable && <Icon name="dots" />}
             {title}
           </h2>
-          <div className="window-options">{props.options}</div>
-          {isMovable && (
-            <button
-              className="tool dock"
-              aria-label={isDocked ? 'Float' : 'Dock'}
-              title={isDocked ? 'Float' : 'Dock'}
-              onPointerDown={keepFocus}
-              onClick={moves.dockOrFloat}
-            >
-              <Icon name={isDocked ? 'float' : DOCK_ICON[place.dock]} />
-            </button>
-          )}
+          <WindowMenu
+            id={props.menu}
+            standing={
+              isMovable
+                ? {
+                    at,
+                    offered: PLACES,
+                    isFitting: !isByHand,
+                    putAt: moves.putAt,
+                    fit: moves.fit,
+                  }
+                : undefined
+            }
+            settings={props.settings}
+          />
           <button
             className="tool hide"
             aria-label="Hide"

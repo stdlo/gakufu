@@ -17,8 +17,6 @@ import {
 
 export type Place = {
   at: Side | 'float'
-  // The edge that it docks at by its button: the one it was last docked at.
-  dock: Side
   // Where it floats, from the corner of the score's room, once it was put
   // somewhere.
   spot: { left: number; top: number } | undefined
@@ -65,7 +63,6 @@ export function usualFootHeight(screenHeight: number): number {
 function unmoved(): Place {
   return {
     at: isHandheld() ? 'bottom' : 'float',
-    dock: isHandheld() ? 'bottom' : 'right',
     spot: undefined,
     size: undefined,
     sideWidth: undefined,
@@ -93,11 +90,9 @@ function placeFrom(stored: unknown): Place {
   const size = fieldsOf(stands.size)
   const width = atLeast(LEAST_WIDTH, size.width)
   const height = atLeast(LEAST_HEIGHT, size.height)
-  const dock = SIDES.find((side) => side === stands.dock)
   const at = SIDES.find((side) => side === stands.at)
   return {
     at: at ?? (stands.at === 'float' ? 'float' : usual.at),
-    dock: dock ?? at ?? usual.dock,
     spot: isNumber(left) && isNumber(top) ? { left, top } : undefined,
     size: width && height ? { width, height } : undefined,
     sideWidth: atLeast(LEAST_WIDTH, stands.sideWidth),
@@ -142,7 +137,7 @@ export function putWindow(place: Partial<Place>): void {
 // Docks the window at an edge. The size it was given by hand while it floated
 // goes with that.
 export function dockWindow(side: Side): void {
-  putWindow({ at: side, dock: side, size: undefined })
+  putWindow({ at: side, size: undefined })
 }
 
 // Keeps where it was put for the next time.

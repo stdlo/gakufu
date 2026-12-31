@@ -2,6 +2,7 @@
 .popover,
 .palette,
 .menu [role='menu'],
+.window-menu,
 .update {
   background: var(--paper);
   color: var(--ink);

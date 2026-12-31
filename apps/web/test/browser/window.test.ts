@@ -7,12 +7,14 @@ import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
 import {
   assertPageShown,
+  chooseInWindow,
   minuetPages,
   minuetScore,
   openApp,
   openFrom,
   openInMore,
   openSample,
+  showAlso,
   switchPiano,
 } from './editorPage.ts'
 import {
@@ -77,6 +79,15 @@ async function openWith(size: Size, sample: string) {
 async function showFingering(page: Page): Promise<void> {
   if ((await fingering(page).count()) === 0) await page.keyboard.press('p')
   await fingering(page).locator('.hand svg').first().waitFor()
+}
+
+async function openDots(page: Page): Promise<Locator> {
+  await fingering(page)
+    .getByRole('button', { name: 'Dock and settings' })
+    .click()
+  const menu = page.getByRole('menu', { name: 'Dock and settings' })
+  await menu.waitFor()
+  return menu
 }
 
 async function isAt(page: Page, at: At): Promise<void> {
@@ -156,12 +167,6 @@ function isHidden(page: Page, mark: string): Promise<boolean> {
 }
 
 // Has the window show another instrument besides the score's own.
-async function showAlso(page: Page, instruments: string): Promise<void> {
-  await fingering(page)
-    .getByRole('combobox', { name: 'Instruments' })
-    .selectOption(instruments)
-}
-
 // The pairs of things on the screen that lie one over the other, but for a
 // popover, whose edge is on the bar that has its opener.
 async function overlapping(page: Page): Promise<string[]> {
@@ -280,10 +285,7 @@ test('the look-up of a chord opens beside the fingering window that it is opened
   const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
   for (const at of ['right', 'float'] as const) {
     await putAt(page, at)
-    const lookUp = fingering(page).getByRole('button', {
-      name: 'Look up a chord',
-    })
-    await lookUp.click()
+    await chooseInWindow(page, 'Look up a chord')
     await page.getByLabel('Name of the chord').fill('Am7')
     assert.deepEqual(await overlapping(page), [], at)
     await page.keyboard.press('Escape')
@@ -314,16 +316,16 @@ test('the fingering window grows and shrinks with what is in it, up to the room 
   const { page, errors } = await openWith(WIDE_DESK, 'Ode to Joy')
   const height = async () => (await boxOf(fingering(page))).height
   const ofKeys = await height()
-  await showAlso(page, 'Piano + Guitar')
+  await showAlso(page, 'guitar')
   await page.locator('.fretboard').waitFor()
   const ofBoth = await height()
   assert.ok(ofBoth > ofKeys + 150, `${ofBoth} after ${ofKeys}`)
   assert.equal(await outOfSight(page), 0)
-  await showAlso(page, 'Piano')
+  await showAlso(page)
   await page.locator('.fretboard').waitFor({ state: 'detached' })
   assert.equal(await height(), ofKeys)
 
-  await showAlso(page, 'All three')
+  await showAlso(page, 'guitar', 'piano', 'recorder')
   await page.locator('.now-and-next').waitFor()
   await page.setViewportSize({ width: 1280, height: 520 })
   assert.ok((await outOfSight(page)) > 0)
@@ -352,7 +354,7 @@ async function throughNotes<Found>(
 
 test('nothing in the fingering window moves as the notes go by', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Study in A minor')
-  await showAlso(page, 'All three')
+  await showAlso(page, 'guitar', 'piano', 'recorder')
   await page.locator('.now-and-next').waitFor()
   for (const at of ['float', 'right', 'bottom'] as const) {
     await putAt(page, at)
@@ -360,7 +362,7 @@ test('nothing in the fingering window moves as the notes go by', async () => {
       fingering(page).evaluate((shown) => {
         const { left, top } = shown.getBoundingClientRect()
         const kept =
-          'h2, button:not(.shapes *), .shapes, .drawing, .drawing svg'
+          'h2, button:not(.shapes *, .window-menu *), .shapes, .drawing, .drawing svg'
         const boxes = [...shown.querySelectorAll(kept)]
           .map((one) => one.getBoundingClientRect())
           .map(({ x, y, width, height }) =>
@@ -390,7 +392,7 @@ test('the buttons over a neck stay where they are, however long the name of what
 
 test('on a phone the fingering holds the height of the highest it has been as the notes go by', async () => {
   const { page, errors } = await openWith([390, 844], 'Study in A minor')
-  await showAlso(page, 'All three')
+  await showAlso(page, 'guitar', 'piano', 'recorder')
   await page.locator('.now-and-next').waitFor()
   const height = () =>
     page.locator('.window-body').evaluate((body) => body.scrollHeight)
@@ -535,7 +537,7 @@ test('an edge of the fingering window answers a mouse 8 pixels inside it and out
 
 test('while an edge of the fingering window is drawn along, what is in it keeps its arrangement, its lines, its keys, and its frets, but for one change', async () => {
   const { page, errors } = await openWith([1440, 900], 'Study in A minor')
-  await showAlso(page, 'All three')
+  await showAlso(page, 'guitar', 'piano', 'recorder')
   await page.locator('.hand-keys').waitFor()
   // What is in the window, but for its drawings: how high each is, and how far
   // from the nearer sides of the window.
@@ -619,7 +621,7 @@ test('the size that the fingering window is given by hand is kept for the next t
 
 test('a fingering window that only its width was changed of has all its height again once the screen has room for it', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
-  await showAlso(page, 'All three')
+  await showAlso(page, 'guitar', 'piano', 'recorder')
   await page.locator('.now-and-next').waitFor()
   await page.setViewportSize({ width: 1920, height: 1080 })
   const { height } = await boxOf(fingering(page))
@@ -713,19 +715,55 @@ test('beside the original pages the fingering window is made no wider than leave
   assert.deepEqual(errors, [])
 })
 
-test('one button on its title docks the fingering window where it was last docked, and has it float again where it was', async () => {
+test('the dots on its title dock the fingering window at any edge, have it float where it was, and mark where it is', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
   await putAt(page, 'float')
   const before = await boxOf(fingering(page))
-  await fingering(page).getByRole('button', { name: 'Dock' }).click()
-  await isAt(page, 'right')
-  await fingering(page).getByRole('button', { name: 'Float' }).click()
-  await isAt(page, 'float')
+  for (const [name, at] of [
+    ['Left', 'left'],
+    ['Bottom', 'bottom'],
+    ['Right', 'right'],
+    ['Float', 'float'],
+  ] as const) {
+    await chooseInWindow(page, name)
+    await isAt(page, at)
+    await openDots(page)
+    assert.deepEqual(
+      await page
+        .getByRole('menuitemradio', { checked: true })
+        .allTextContents(),
+      [name],
+    )
+    await page.keyboard.press('Escape')
+  }
   assert.deepEqual(await boxOf(fingering(page)), before)
-  await putAt(page, 'left')
-  await fingering(page).getByRole('button', { name: 'Float' }).click()
-  await fingering(page).getByRole('button', { name: 'Dock' }).click()
-  await isAt(page, 'left')
+  assert.deepEqual(errors, [])
+})
+
+test('the menu of the fingering window fits it to what is in it, is worked by the keys, and stays on the screen at every edge', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  await putAt(page, 'float')
+  const { width, height } = await boxOf(fingering(page))
+  await pull(page, 'nw', [-100, -90])
+  await chooseInWindow(page, 'Fit to what is in it')
+  const fitting = await boxOf(fingering(page))
+  assert.deepEqual([fitting.width, fitting.height], [width, height])
+
+  for (const [key, at] of [
+    ['ArrowLeft', 'right'],
+    ['ArrowLeft', 'bottom'],
+    ['ArrowLeft', 'left'],
+  ] as const) {
+    const menu = await openDots(page)
+    const { x, y, width: wide, height: high } = await boxOf(menu)
+    assert.ok(x >= 0 && y >= 0 && x + wide <= 1280 && y + high <= 720, at)
+    await page.keyboard.press(key)
+    await page.keyboard.press('Enter')
+    await isAt(page, at)
+  }
+  // The keys are the score's again.
+  await page.keyboard.press('e')
+  assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
   assert.deepEqual(errors, [])
 })
 
@@ -741,7 +779,7 @@ test('the fingering window opens about 520 pixels wide where it floats, clear of
 
 test('a high fingering window hides neither the note worked on nor the line at what sounds', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
-  await showAlso(page, 'All three')
+  await showAlso(page, 'guitar', 'piano', 'recorder')
   await page.locator('.now-and-next').waitFor()
   await page.keyboard.press('e')
   for (let step = 0; step < 45; step += 1) {
@@ -815,22 +853,30 @@ test('the arrow keys on its title move, dock, undock, and resize the fingering w
   assert.deepEqual(errors, [])
 })
 
-test('the fingering window has one switch for the names, however many instruments it shows, and nothing that chooses a side', async () => {
+test('the title of the fingering window has two buttons, and its settings, one switch for the names among them, are under the dots', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
-  await showAlso(page, 'Piano + Guitar')
+  await showAlso(page, 'guitar')
   await page.locator('.fretboard').waitFor()
   assert.deepEqual(
     await fingering(page)
-      .locator('header:not(.hand *)')
-      .getByRole('button')
+      .locator('header:not(.hand *) > button')
       .evaluateAll((buttons) =>
-        buttons.map(
-          (button) => button.getAttribute('aria-label') ?? button.textContent,
-        ),
+        buttons.map((button) => button.getAttribute('aria-label')),
       ),
-    ['Names', 'Look up a chord', 'Dock', 'Hide'],
+    ['Dock and settings', 'Hide'],
   )
-  assert.equal(await page.getByRole('button', { name: 'Names' }).count(), 1)
+  const menu = await openDots(page)
+  assert.deepEqual(await menu.locator('[role^=menuitem]').allTextContents(), [
+    'Left',
+    'Bottom',
+    'Right',
+    'Float',
+    'Fit to what is in it',
+    'On recorder too',
+    'On guitar too',
+    'Names of the notes',
+    'Look up a chord',
+  ])
   assert.deepEqual(errors, [])
 })
 
@@ -908,7 +954,7 @@ test(
 
 test('at the bottom every drawing stays in sight beside the other ways to play a note', async () => {
   const { page, errors } = await openWith([1440, 900], 'Study in A minor')
-  await showAlso(page, 'All three')
+  await showAlso(page, 'guitar', 'piano', 'recorder')
   await putAt(page, 'bottom')
   for (const ways of ['Other shapes', 'Inversions', 'Other fingerings']) {
     const button = fingering(page).getByRole('button', { name: ways })

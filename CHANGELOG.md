@@ -263,9 +263,10 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
+- The title of the fingering window has three dots and a cross: the dots dock it left, right, or at the bottom, have it float, fit it to what is in it, and hold its settings.
 - The fingering window follows the pointer from any edge or corner, with the neck, the keys, and the recorder growing and shrinking in it, and keeps that size until it is docked or an edge is pressed twice.
 - Docked at the bottom the fingering window is about a quarter of the screen high, with what is in it side by side, and its top edge makes it higher.
-- A button on the fingering window’s title docks it and has it float again, and a grip, its corners, and a line along its edges show that it is moved and resized.
+- A grip on the fingering window’s title, its corners, and a line along its edges show that it is moved and resized.
 - The fingering window floats at about 520 pixels wide, and nothing in it moves between notes but what changed.
 - The note worked on and the line at what sounds are never behind the fingering window: it is a little lower or goes to the other side where the page has no room to scroll them clear.
 - At the right beside the original pages, the fingering window is made no wider than leaves it there.

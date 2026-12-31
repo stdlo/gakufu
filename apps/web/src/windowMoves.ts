@@ -27,6 +27,7 @@ import {
   putWindow,
   type Place,
 } from './windowPlace.ts'
+import type { At } from './WindowMenu.tsx'
 
 // How far a press on the title goes before it is a drag.
 const WOBBLE = 5
@@ -77,7 +78,7 @@ type Drag = {
 // docked only the width and the height count.
 type Resize = { from: Box; to: Box }
 
-// How a window is moved and resized: what its title, its edges, its button, and
+// How a window is moved and resized: what its title, its edges, its menu, and
 // the keyboard do. A drag to an edge of the screen docks it there, and one off
 // that has it float. Escape takes a drag back.
 export function useWindowMoves(props: {
@@ -91,7 +92,7 @@ export function useWindowMoves(props: {
   wholeHeight: number
   // Where it stands, which a side that is full may have changed, and what else
   // stands there.
-  at: Side | 'float'
+  at: At
   desk: Desk
 }) {
   const { box, room, home, clear, wholeHeight, at, desk } = props
@@ -193,11 +194,11 @@ export function useWindowMoves(props: {
     onPointerCancel: takeBack,
   }
 
-  // The button on the title: it docks where it was last docked, and floats
+  // What the menu on the title does: it docks it at an edge, or has it float
   // where it last floated.
-  function dockOrFloat() {
-    if (at === 'float') dockWindow(getPlace().dock)
-    else putWindow({ at: 'float' })
+  function putAt(to: At) {
+    if (to === 'float') putWindow({ at: to })
+    else dockWindow(to)
     keepWindow()
   }
 
@@ -231,7 +232,7 @@ export function useWindowMoves(props: {
 
   // Puts it at the size it was made. An edge at its side leaves the height it
   // had, which where the room is low is more than is shown.
-  function putAt({ from, to }: Resize) {
+  function giveSize({ from, to }: Resize) {
     const { width, height } = to
     if (at === 'float') {
       const isSame = height === from.height
@@ -249,7 +250,8 @@ export function useWindowMoves(props: {
     keepWindow()
   }
 
-  function putBack() {
+  // Has it fit what is in it again.
+  function fit() {
     if (at === 'float') putWindow({ size: undefined })
     else if (at === 'bottom') putWindow({ footHeight: undefined })
     else putWindow({ underHeight: undefined, sideWidth: undefined })
@@ -279,11 +281,11 @@ export function useWindowMoves(props: {
       setResize({ from, to: resizedBy(from, by, clientX - x, clientY - y) })
     },
     onPointerUp() {
-      if (resize) putAt(resize)
+      if (resize) giveSize(resize)
       end()
     },
     onPointerCancel: end,
-    onDoubleClick: putBack,
+    onDoubleClick: fit,
   })
 
   // The arrows move it. One more at an edge docks it there, and the arrow away
@@ -305,12 +307,12 @@ export function useWindowMoves(props: {
           const width = Math.max(LEAST_WIDTH, from.width + x)
           const height = Math.max(LEAST_HEIGHT, from.height + y)
           const larger = { ...from, width, height }
-          putAt({ from, to: fitIn(sizeOf(room.current), larger) })
+          giveSize({ from, to: fitIn(sizeOf(room.current), larger) })
           return
         }
         const by = y !== 0 || at === 'bottom' ? 'n' : INNER_EDGE[at]
         if (edges().includes(by)) {
-          putAt({ from, to: resizedBy(from, by, x, y) })
+          giveSize({ from, to: resizedBy(from, by, x, y) })
         }
         return
       }
@@ -338,6 +340,7 @@ export function useWindowMoves(props: {
     keys,
     edges: edges(),
     resizes,
-    dockOrFloat,
+    putAt,
+    fit,
   }
 }

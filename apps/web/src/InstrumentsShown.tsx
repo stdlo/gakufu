@@ -3,6 +3,7 @@ import { setAlsoOn, useAlsoOn } from './alsoOn.ts'
 import { INSTRUMENT_NAMES, INSTRUMENTS } from './instrument.ts'
 import { ownInstruments } from './shownOn.ts'
 import { useEditor } from './store.ts'
+import type { WindowSetting } from './WindowMenu.tsx'
 
 // Every choice of some instruments from a few, none first and all last.
 function choicesOf(instruments: Instrument[]): Instrument[][] {
@@ -20,18 +21,40 @@ function namesOf(instruments: Instrument[]): string {
     : instruments.map((instrument) => INSTRUMENT_NAMES[instrument]).join(' + ')
 }
 
-// What the fingering is shown on: the score's own instruments, and with them
-// any others that are asked for, which is kept with the score on this device.
-// A score for all of them has nothing to choose.
-export function InstrumentsShown() {
+// The open score's own instruments, the others, and which of those are asked for,
+// which is kept with the score on this device.
+function useInstruments() {
   const id = useEditor((editor) => editor.score.id)
   const own = useEditor((editor) => ownInstruments(editor.score).join())
   const alsoOn = useAlsoOn(id)
   const ownOnes = INSTRUMENTS.filter((one) => own.split(',').includes(one))
   const others = INSTRUMENTS.filter((one) => !ownOnes.includes(one))
+  const asked = others.filter((one) => alsoOn.includes(one))
+  return { id, ownOnes, others, asked }
+}
+
+// Each instrument that the score is not for, to be shown or not, as the menu of
+// the fingering window has it.
+export function useOtherInstruments(): WindowSetting[] {
+  const { id, others, asked } = useInstruments()
+  return others.map((one) => ({
+    label: `On ${one} too`,
+    icon: one,
+    isOn: asked.includes(one),
+    run: () =>
+      setAlsoOn(
+        id,
+        others.filter((other) => (other === one) !== asked.includes(other)),
+      ),
+  }))
+}
+
+// What a chord is looked up on: the score's own instruments, and with them any
+// others that are asked for. A score for all of them has nothing to choose.
+export function InstrumentsShown() {
+  const { id, ownOnes, others, asked } = useInstruments()
   if (others.length === 0) return null
   const choices = choicesOf(others)
-  const asked = others.filter((one) => alsoOn.includes(one))
   return (
     <select
       className="instruments-shown"

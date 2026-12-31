@@ -3,17 +3,16 @@ import type { Desk, Side } from './desk.ts'
 import { Hand } from './Hand.tsx'
 import type { Looking } from './hands.ts'
 import './hands.css'
-import { Icon } from './icons.tsx'
-import { InstrumentsShown } from './InstrumentsShown.tsx'
-import { LOOK_UP } from './LookUp.tsx'
-import { NamesSwitch } from './NamesSwitch.tsx'
+import { useOtherInstruments } from './InstrumentsShown.tsx'
+import { FINGERING_MENU, LOOK_UP } from './LookUp.tsx'
 import { useNotesShown } from './notesShown.ts'
 import { usePlaying } from './playback.ts'
-import { Opener } from './Popover.tsx'
+import { chooseSetting, useSettings } from './settings.ts'
 import { useShownOn, type ShownOn } from './shownOn.ts'
 import { useLastHeard } from './sounding.ts'
 import { useEditor } from './store.ts'
 import { Window } from './Window.tsx'
+import type { WindowSetting } from './WindowMenu.tsx'
 import type { Covered } from './windowBox.ts'
 
 // The window that shows how to play what is selected: the hand there and where
@@ -71,10 +70,24 @@ export function Fingering(props: {
       shown.includes(id) ? shown.filter((one) => one !== id) : [...shown, id],
     )
   const hasNames = hands.some(({ instrument }) => instrument !== 'recorder')
+  const showsNames = useSettings().panelNames === 'shown'
+  const names: WindowSetting = {
+    label: 'Names of the notes',
+    icon: 'letter',
+    isOn: showsNames,
+    run: () => chooseSetting('panelNames', showsNames ? 'hidden' : 'shown'),
+  }
+  const lookUp: WindowSetting = {
+    label: 'Look up a chord',
+    icon: 'search',
+    run: () => document.getElementById(LOOK_UP)?.showPopover(),
+  }
+  const others = useOtherInstruments()
   const isPassage = !isSounding && groups.length > 1
   return (
     <Window
       title="Fingering"
+      menu={FINGERING_MENU}
       about="hands"
       room={props.room}
       isMovable={props.isMovable}
@@ -89,20 +102,7 @@ export function Fingering(props: {
         isPassage,
         isEditing,
       ].join()}
-      options={
-        <>
-          <InstrumentsShown />
-          {hasNames && <NamesSwitch />}
-          <Opener
-            popover={LOOK_UP}
-            label="Look up a chord"
-            title="Look up a chord"
-          >
-            <Icon name="search" />
-            <span>Chord</span>
-          </Opener>
-        </>
-      }
+      settings={[...others, ...(hasNames ? [names] : []), lookUp]}
     >
       <div className="each-hand">
         {hands.map(({ id, ...on }) => (
