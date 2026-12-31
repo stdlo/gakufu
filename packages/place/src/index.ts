@@ -41,6 +41,7 @@ export {
 export { identityOf, newSecret, type Identity } from './identity.ts'
 export { inviteOf } from './invite.ts'
 export { PhraseError, phraseOf, secretOf } from './phrase.ts'
+export { Refusals } from './refusals.ts'
 export {
   nothingFound,
   sync,
@@ -49,7 +50,6 @@ export {
   type LocalLibrary,
   type NoteReached,
   type Reached,
-  type Refusal,
   type Sending,
   type Synced,
 } from './sync.ts'

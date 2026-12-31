@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { handOver, type ShownCode } from './handingOver.ts'
-import { whyNot } from './panelParts.tsx'
+import { whyNot } from './standingWords.ts'
 
 // Shows a code for a new device to scan or be told, until one has.
 export function AddDevice() {

@@ -10,6 +10,7 @@ export type Standing =
   | 'asking'
   | 'kept'
   | 'behind'
+  | 'pagesWait'
   | 'waiting'
   | 'down'
   | 'copied'
@@ -80,16 +81,19 @@ export function standingNow(): Standing | undefined {
 
 export function setStanding(standing: Standing, says: string): void {
   // That a second copy was made stays said until the page is opened again.
-  const isOver = ['kept', 'asking', 'behind', 'noWords'].includes(standing)
+  const isOver = ['kept', 'asking', 'behind', 'pagesWait', 'noWords'].includes(
+    standing,
+  )
   if (state.standing === 'copied' && isOver) return
   set({ address: state.address, standing, says })
 }
 
-// What is wrong with syncing, in words, and nothing while all is well: each
-// score's mark then says it.
+// What is wrong with syncing, in words, and nothing while all is well, or only
+// some pages wait: each score's row then says it.
 export function useSyncProblem(): string | undefined {
   const { standing, says } = usePlace()
-  return standing === 'kept' || standing === 'asking' ? undefined : says
+  const isWell = ['kept', 'asking', 'pagesWait'].includes(standing ?? 'kept')
+  return isWell ? undefined : says
 }
 
 export function onSynced(listener: () => void): () => void {

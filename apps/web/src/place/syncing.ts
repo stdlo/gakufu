@@ -14,9 +14,6 @@
 import {
   identityOf,
   nothingFound,
-  OtherProtocol,
-  PlaceError,
-  PlaceLies,
   placeOf,
   sync,
   type Found,
@@ -57,7 +54,8 @@ import {
   type Kept,
 } from './identity.ts'
 import { localOfBeside, withBesides } from './besideRecords.ts'
-import { wordsOf, wrongFor } from './standingWords.ts'
+import { refusals } from './refusals.ts'
+import { standingOf, wordsOf, wrongFor } from './standingWords.ts'
 import { inTurn, takeTurn, TURN_LASTS } from './turns.ts'
 import {
   added,
@@ -162,7 +160,13 @@ async function withEditorsAside<T>(
 }
 
 // Where syncing stands once a sync has got through with nothing left out.
-const GOT_THROUGH: Standing[] = ['kept', 'behind', 'asking', 'noWords']
+const GOT_THROUGH: Standing[] = [
+  'kept',
+  'behind',
+  'asking',
+  'pagesWait',
+  'noWords',
+]
 
 // Whether two are the same person at the same place.
 function isSame(one: Kept | undefined, other: Kept | undefined): boolean {
@@ -319,21 +323,6 @@ function placeWhile(place: Place, goOn: () => Promise<void>): Place {
   }
 }
 
-function standingOf(error: unknown): Standing {
-  if (error instanceof OtherProtocol) return error.isLater ? 'newer' : 'older'
-  if (error instanceof PlaceLies) return 'wrong'
-  if (!(error instanceof PlaceError)) {
-    // Not the place's doing: the browser refused to store something, or the
-    // fault is ours.
-    console.error(error)
-    return 'failed'
-  }
-  if (error.status === undefined) return 'waiting'
-  // A fault of the place's own is not its refusal.
-  if (error.status >= 500) return 'down'
-  return error.reason ?? 'refused'
-}
-
 // Says where syncing stands, in this tab and in the others.
 function say(standing: Standing, says = wordsOf(standing)): void {
   setStanding(standing, says)
@@ -344,19 +333,20 @@ function say(standing: Standing, says = wordsOf(standing)): void {
 async function sayHow(synced: Synced, kept: Kept): Promise<void> {
   const [wrongId] = synced.wrong
   if (synced.copies > 0) say('copied')
-  if (synced.refused) say(synced.refused)
+  if (synced.refused) say(standingOf(synced.refused))
   else if (wrongId !== undefined) {
     const scores = await listScores()
     say('wrong', wrongFor(scores.find(({ id }) => id === wrongId)?.title))
   } else if (synced.newer.length > 0) say('newer')
   else if (synced.waiting > 0) say('behind')
   else if (synced.unsent > 0) say('asking')
+  else if (synced.held > 0) say('pagesWait')
   else say(kept.hasPasskey ? 'noWords' : 'kept')
 }
 
 // Syncs once with the place this browser has, as storage has it now. With
 // `isAsking` it sends nothing, and tries nothing again that the last sync
-// found the place to refuse, or that can't be opened here.
+// found that it can't open here.
 async function syncOnce(
   stop: AbortController,
   isAsking: boolean,
@@ -387,6 +377,7 @@ async function syncOnce(
       kept,
       note,
       found,
+      refusals,
       isAsking,
     )
     last = { kept, found: { ...found, copies: 0 }, isCutShort: false }
@@ -521,6 +512,7 @@ export async function joinPlace(
   const identity = await identityOf(secret)
   if (invite !== undefined) await placeOf(address, identity).makeKnown(invite)
   await inTurn(async () => {
+    refusals.clear()
     await forgetNoted()
     const reached = { since: 0, store: undefined }
     await saveKept({ address, secret, ...identity, ...reached })
