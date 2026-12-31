@@ -10,6 +10,8 @@ import {
   type Pace,
 } from '@gakufu/tools'
 import { useSyncExternalStore } from 'react'
+import type { PlayedTo } from './record/recording.ts'
+import type { Played } from './record/takes.ts'
 
 export type ToolSettings = Pace & {
   // The tool that was last used, by its address.
@@ -20,6 +22,9 @@ export type ToolSettings = Pace & {
   // What A over middle C is, in hertz.
   a: number
   clickSound: ClickSound
+  // What is recorded, and to what beat.
+  played: Played
+  playedTo: PlayedTo
 }
 
 export const DEFAULTS: ToolSettings = {
@@ -31,6 +36,8 @@ export const DEFAULTS: ToolSettings = {
   beats: 4,
   between: 1,
   clickSound: 'click',
+  played: 'voice',
+  playedTo: 'none',
 }
 
 export const BEATS_RANGE = { min: 1, max: 12 }
@@ -39,6 +46,20 @@ export const CLICK_SOUNDS: Record<ClickSound, string> = {
   click: 'Click',
   wood: 'Wood',
   beep: 'Beep',
+}
+
+export const PLAYED: Record<Played, string> = {
+  voice: 'Whistle or sing',
+  recorder: 'Recorder',
+  guitar: 'Guitar',
+  piano: 'Piano',
+  midi: 'MIDI keyboard',
+}
+
+export const PLAYED_TO: Record<PlayedTo, string> = {
+  none: 'None',
+  click: 'Click',
+  light: 'Lights',
 }
 
 export const BETWEEN: Record<Between, string> = {
@@ -71,6 +92,7 @@ function numberIn(range: Range, value: unknown, otherwise: number): number {
 // longer a choice.
 function validated(kept: Record<string, unknown>): ToolSettings {
   const { tool, tunes, tuning, a, tempo, beats, between, clickSound } = kept
+  const { played, playedTo } = kept
   const known = DEFAULTS
   return {
     tool: typeof tool === 'string' ? tool : known.tool,
@@ -81,6 +103,8 @@ function validated(kept: Record<string, unknown>): ToolSettings {
     beats: Math.round(numberIn(BEATS_RANGE, beats, known.beats)),
     between: between === 2 || between === 3 || between === 4 ? between : 1,
     clickSound: isKeyOf(CLICK_SOUNDS, clickSound) ? clickSound : 'click',
+    played: isKeyOf(PLAYED, played) ? played : known.played,
+    playedTo: isKeyOf(PLAYED_TO, playedTo) ? playedTo : known.playedTo,
   }
 }
 

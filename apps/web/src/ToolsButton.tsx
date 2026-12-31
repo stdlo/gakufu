@@ -8,7 +8,7 @@ export function ToolsButton({ hasIcon = false }: { hasIcon?: boolean }) {
     <button
       type="button"
       className={hasIcon ? 'tools-opener' : 'tool'}
-      title="Tuner and metronome"
+      title="Tuner, metronome, and Record"
       onClick={() => {
         location.hash = TOOLS
       }}

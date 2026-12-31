@@ -5757,7 +5757,7 @@ test('Help finds each thing by what a newcomer calls it', () => {
 
   // How things work is found by any word of an entry.
   for (const [text, topics] of [
-    ['headphones', ['playIn']],
+    ['headphones', ['playIn', 'record']],
     ['audiveris', ['pdf']],
     ['ultimate guitar', ['tab']],
     ['safari', ['keeping', 'playIn', 'reading']],

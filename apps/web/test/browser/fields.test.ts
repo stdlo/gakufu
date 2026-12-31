@@ -10,6 +10,7 @@ import { address } from './app.ts'
 import { chooseFiles } from './keptBook.ts'
 import { printedPdf } from './madeBook.ts'
 import { change, newSong, openApp, openSample, press } from './phonePage.ts'
+import { soundFile } from './soundFile.ts'
 
 const SOURCE = fileURLToPath(new URL('../../src/', import.meta.url))
 const TONES = fileURLToPath(
@@ -64,6 +65,8 @@ const FIELDS: Record<string, string> = {
   'song/ThisSong.tsx': '[data-help=song] #options',
   'tools/Metronome.tsx': '.tempo',
   'tools/NumberField.tsx': '.tempo > .field',
+  'tools/record/ScoreStep.tsx': '.take-written',
+  'tools/record/TakeStep.tsx': '.take-pace',
   'tools/Tuner.tsx': '.tools-over #options .part:not([data-off])',
 }
 
@@ -215,6 +218,18 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await look()
   await press(page, 'Tuner')
   await lookIn('Options')
+  await press(page, 'Record')
+  const record = page.getByRole('main')
+  await record.getByText('Click', { exact: true }).tap()
+  await look()
+  await page
+    .getByLabel('Import sound')
+    .setInputFiles(soundFile([[72, 0.5, 0.95]], 1.5))
+  await page.locator('.timeline').waitFor()
+  const steps = record.getByRole('navigation', { name: 'Steps' })
+  await steps.getByText('Score').tap()
+  await page.locator('.take-written').waitFor()
+  await look()
 }
 
 test('no field on a phone, in any look, has letters that Safari would zoom into', async () => {

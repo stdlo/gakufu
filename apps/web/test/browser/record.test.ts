@@ -1,0 +1,410 @@
+// Record: a tune played in or from a file, put right over its wave, given a
+// beat, and made a score or a MIDI file of.
+
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+import { importMidi, type Score } from '@gakufu/core'
+import type { Page } from 'playwright'
+import { address } from './app.ts'
+import { firstVoice, microphoneByTheSpeakers, openApp } from './editorPage.ts'
+import { midiKeyboard } from './midiKeyboard.ts'
+import { fingerOn, openApp as openOnPhone } from './phonePage.ts'
+import { savedScore } from './savedScore.ts'
+import { button } from './songPage.ts'
+import { soundFile, type Tone } from './soundFile.ts'
+
+// Three quarters and a half, twice, at 120 a minute, from half a second in: C D
+// E, G, and then F E D, C.
+const TUNE: Tone[] = [
+  [72, 0.5, 0.95],
+  [74, 1, 1.45],
+  [76, 1.5, 1.9],
+  [79, 2, 2.95],
+  [77, 3.5, 3.95],
+  [76, 4, 4.45],
+  [74, 4.5, 4.95],
+  [72, 5, 5.95],
+]
+
+async function goToRecord(page: Page): Promise<void> {
+  await page.goto(`${address}#/tools/record`)
+  await button(page, 'Import sound').waitFor()
+}
+
+const status = (page: Page) => page.getByRole('status')
+
+async function says(page: Page, words: string): Promise<void> {
+  await status(page).getByText(words, { exact: true }).waitFor()
+}
+
+async function goToStep(page: Page, step: string): Promise<void> {
+  await page.getByRole('navigation', { name: 'Steps' }).getByText(step).click()
+}
+
+// The app at the notes heard in a sound file.
+async function openTune(page: Page, tones = TUNE, seconds = 6.5) {
+  await goToRecord(page)
+  await page.getByLabel('Import sound').setInputFiles(soundFile(tones, seconds))
+  await page.locator('.timeline').waitFor()
+}
+
+async function pressAll(page: Page, ...keys: string[]): Promise<void> {
+  for (const key of keys) await page.keyboard.press(key)
+}
+
+// The first voice of a score, measure by measure, as "C5 quarter".
+function written(score: Score): string[][] {
+  return score.measures.map((_, measure) =>
+    (firstVoice(score, measure) ?? []).map(({ notes, duration }) => {
+      const names = notes.map(({ step, octave }) => `${step}${octave}`)
+      const dots = '.'.repeat(duration.dots)
+      return `${names.join('+') || 'rest'} ${duration.base}${dots}`
+    }),
+  )
+}
+
+async function makeScore(page: Page): Promise<Score> {
+  await goToStep(page, 'Score')
+  await button(page, 'Make a score').click()
+  await page.locator('.sheet .systems svg').first().waitFor()
+  return savedScore(page, 'My tune')
+}
+
+test('what is played into the microphone is heard, and is there to put right', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await goToRecord(page)
+  await page.getByRole('main').getByText('Record', { exact: true }).click()
+  await page.getByText('Allow the microphone.').waitFor()
+  await page.evaluate(() => window.standIn.allow())
+  await page.getByRole('timer').getByText('0:00').waitFor()
+  await page.evaluate(() => {
+    const { audio, play } = window.standIn
+    const now = (audio?.currentTime ?? 0) + 0.2
+    for (const [index, hertz] of [523.25, 659.25, 783.99].entries()) {
+      play(hertz, now + index * 0.5, now + index * 0.5 + 0.4)
+    }
+  })
+  await page.getByRole('timer').getByText('0:02').waitFor()
+  await button(page, 'Stop').click()
+  await says(page, '3 notes')
+  await page.keyboard.press('ArrowRight')
+  await status(page).getByText('C5,').waitFor()
+  await page.keyboard.press('ArrowRight')
+  await status(page).getByText('E5,').waitFor()
+  // The microphone was let go.
+  assert.deepEqual(
+    await page.evaluate(() =>
+      window.standIn.tracks.map(({ readyState }) => readyState),
+    ),
+    ['ended'],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('a microphone that is refused says so, and Record can be pressed again', async () => {
+  const { page, errors } = await openApp(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      value: () => Promise.reject(new DOMException('No', 'NotAllowedError')),
+    })
+  })
+  await goToRecord(page)
+  await page.keyboard.press('Space')
+  await page
+    .getByRole('alert')
+    .getByText('The browser didn’t allow it. Allow it in its settings.')
+    .waitFor()
+  assert.equal(await button(page, 'Import sound').isVisible(), true)
+  assert.deepEqual(errors, [])
+})
+
+// The time of the first click after the count of four, once it is given to the
+// audio clock.
+async function firstBeat(page: Page): Promise<number> {
+  await page.waitForFunction(() => window.standIn.clicks.length > 4)
+  return page.evaluate(() => window.standIn.clicks[4]?.time ?? 0)
+}
+
+test('a take that is played to the click has its beats, and no click is heard as a note', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await goToRecord(page)
+  await button(page, 'Click').click()
+  await page.evaluate(() => window.standIn.allow())
+  await page.keyboard.press('Space')
+  const downbeat = await firstBeat(page)
+  // At 100 beats a minute one lasts six tenths of a second.
+  await page.evaluate((from) => {
+    for (const [index, hertz] of [523.25, 587.33, 659.25, 783.99].entries()) {
+      window.standIn.play(hertz, from + index * 0.6, from + index * 0.6 + 0.5)
+    }
+  }, downbeat)
+  await page.getByRole('timer').getByText('0:03').waitFor()
+  await page.keyboard.press('Space')
+  await says(page, '4 notes')
+  await goToStep(page, 'Score')
+  await page.getByLabel('Title').fill('My tune')
+  const score = await makeScore(page)
+  assert.deepEqual(written(score)[0], [
+    'C5 quarter',
+    'D5 quarter',
+    'E5 quarter',
+    'G5 quarter',
+  ])
+  assert.equal(score.measures[0]?.tempo, 100)
+  assert.deepEqual(errors, [])
+})
+
+test('the keys of a MIDI keyboard are a take with no recording, there after a reload', async () => {
+  const { page, errors } = await openApp(midiKeyboard)
+  await goToRecord(page)
+  await button(page, 'MIDI keyboard').click()
+  await button(page, 'Click').click()
+  await page.keyboard.press('Space')
+  const downbeat = await firstBeat(page)
+  await page.evaluate((from) => {
+    const { send } = window.standIn
+    send([0x90, 60, 90], from)
+    send([0x90, 64, 90], from + 0.01)
+    send([0x80, 60, 0], from + 0.6)
+    send([0x80, 64, 0], from + 0.6)
+  }, downbeat)
+  await page.getByRole('timer').getByText('0:01').waitFor()
+  await page.reload()
+  await page.getByText('Untitled').click()
+  await says(page, '2 notes')
+  assert.equal(await button(page, 'Recording').count(), 0)
+  await goToStep(page, 'Score')
+  await page.getByLabel('Title').fill('My tune')
+  assert.deepEqual(written(await makeScore(page))[0]?.[0], 'C4+E4 quarter')
+  assert.deepEqual(errors, [])
+})
+
+test('a take that is put right is written as its notes', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  // The second goes a step down and is joined with the third, the last is
+  // deleted, and the fourth is split at its middle.
+  await pressAll(page, 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown')
+  await status(page).getByText('C5,').waitFor()
+  await page.keyboard.press('j')
+  await status(page).getByText('C5, 0.9').waitFor()
+  await page.keyboard.press('ArrowRight')
+  await status(page).getByText('G5,').waitFor()
+  await page.keyboard.press('s')
+  await pressAll(page, ...Array.from({ length: 5 }, () => 'ArrowRight'))
+  await status(page)
+    .getByText(/^C5, (0\.9|1\.0)/)
+    .waitFor()
+  await page.keyboard.press('Delete')
+  await page.keyboard.press('Escape')
+  await says(page, '7 notes')
+
+  assert.deepEqual(written(await makeScore(page)), [
+    ['C5 quarter', 'C5 half', 'G5 quarter'],
+    ['G5 quarter', 'rest quarter', 'F5 quarter', 'E5 quarter'],
+    ['D5 quarter', 'rest quarter', 'rest half'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('a mouse moves a note one way at a time, draws a box round several, and undo goes back over both', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  const box = await page.locator('.timeline').boundingBox()
+  assert.ok(box)
+  // The whole take is in sight, so a second is this wide.
+  const second = box.width / 6.5
+  // Goes down the time line until the cursor is over a note.
+  const over = async (time: number) => {
+    const x = box.x + time * second
+    for (let y = box.y + 34; y < box.y + box.height; y += 5) {
+      await page.mouse.move(x, y)
+      const cursor = await page
+        .locator('.timeline')
+        .evaluate(({ style }) => style.cursor)
+      if (cursor === 'grab') return { x, y }
+    }
+    throw new Error(`No note at ${time} seconds`)
+  }
+  const first = await over(0.72)
+  await page.mouse.down()
+  await page.mouse.move(first.x + 40, first.y + 3, { steps: 4 })
+  await page.mouse.up()
+  await status(page).getByText('C5, 0.5').waitFor()
+  const now = await over(0.72 + 40 / second)
+  assert.ok(Math.abs(now.y - first.y) < 10)
+
+  await page.mouse.move(box.x + 4, box.y + 40)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 3.2 * second, box.y + box.height - 4, {
+    steps: 3,
+  })
+  await page.mouse.up()
+  await says(page, '4 notes selected')
+  await page.keyboard.press('Delete')
+  await says(page, '4 notes')
+  await page.keyboard.press('u')
+  await says(page, '8 notes')
+  await page.keyboard.press('u')
+  assert.ok(await over(0.72))
+  assert.equal(await button(page, 'Undo').isDisabled(), true)
+  await page.keyboard.press('Shift+U')
+  await page.keyboard.press('Shift+U')
+  await says(page, '4 notes')
+  assert.deepEqual(errors, [])
+})
+
+test('the beat is set after the notes, by dragging the first one, and then the time signature', async () => {
+  const { page, errors } = await openApp()
+  // A waltz that starts with a pickup of one beat.
+  const waltz: Tone[] = [
+    [67, 0.5, 0.95],
+    [72, 1, 1.45],
+    [76, 1.5, 1.95],
+    [79, 2, 2.45],
+    [77, 2.5, 3.45],
+    [74, 3.5, 3.95],
+  ]
+  await openTune(page, waltz, 5)
+  await button(page, 'Next').click()
+  await status(page).getByText('beats a minute').waitFor()
+  const box = await page.locator('.timeline').boundingBox()
+  assert.ok(box)
+  const second = box.width / 5
+  // The flag of the first beat goes from the pickup to the note after it.
+  await page.mouse.move(box.x + 0.5 * second, box.y + 14)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 1.02 * second, box.y + 14, { steps: 5 })
+  await page.mouse.up()
+  await button(page, 'Next').click()
+  await page.getByLabel('Time signature').selectOption('3/4')
+  const score = await makeScore(page)
+  // A recorder has no G4, so all of it is an octave up.
+  assert.deepEqual(written(score), [
+    ['G5 quarter'],
+    ['C6 quarter', 'E6 quarter', 'G6 quarter'],
+    ['F6 half', 'D6 quarter'],
+  ])
+  assert.deepEqual(score.measures[0]?.time, { beats: 3, beatType: 4 })
+  assert.deepEqual(errors, [])
+})
+
+test('a beat that is tapped along to the take is the beat it has', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  await button(page, 'Next').click()
+  await button(page, 'Tap along').click()
+  const tap = button(page, 'Tap each beat')
+  await tap.waitFor()
+  // Tapped at half the notes, a tap is a half note.
+  await page.waitForTimeout(400)
+  for (let beat = 0; beat < 5; beat += 1) {
+    await page.keyboard.press('t')
+    await page.waitForTimeout(980)
+  }
+  await page.keyboard.press('Space')
+  await status(page).getByText('beats a minute').waitFor()
+  const said = (await status(page).textContent()) ?? ''
+  const tempo = Number.parseInt(said, 10)
+  assert.ok(tempo > 54 && tempo < 66, said)
+  assert.deepEqual(errors, [])
+})
+
+test('a take is there after a reload as it was left, and one that is deleted can be put back', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  await pressAll(page, 'ArrowRight', 'Delete')
+  await says(page, '7 notes')
+  await page.reload()
+  await page.getByText('1 take uses 1 MB on this device.').waitFor()
+  await button(page, 'Delete My tune').click()
+  await page.getByText('Deleted').waitFor()
+  await page.getByRole('main').getByText('Undo').click()
+  await page.getByText('My tune').click()
+  await says(page, '7 notes')
+  await goToStep(page, 'Take')
+  await button(page, 'Delete My tune').click()
+  await page.reload()
+  await button(page, 'Import sound').waitFor()
+  assert.equal(await page.getByText('My tune').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a page that is closed while it records keeps what was played', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await goToRecord(page)
+  await page.evaluate(() => window.standIn.allow())
+  await page.keyboard.press('Space')
+  await page.getByRole('timer').getByText('0:00').waitFor()
+  await page.evaluate(() => {
+    const { audio, play } = window.standIn
+    const now = audio?.currentTime ?? 0
+    play(880, now + 0.2, now + 0.8)
+  })
+  await page.getByRole('timer').getByText('0:03').waitFor()
+  await page.reload()
+  await page.getByText('Untitled').click()
+  await says(page, '1 note')
+  assert.deepEqual(errors, [])
+})
+
+test('a take is saved as a MIDI file with every note where it was played', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  await goToStep(page, 'Score')
+  const [saved] = await Promise.all([
+    page.waitForEvent('download'),
+    button(page, 'Save MIDI').click(),
+  ])
+  assert.equal(saved.suggestedFilename(), 'My tune.mid')
+  const { score } = importMidi(await readFile(await saved.path()), 'midi')
+  assert.deepEqual(written(score), [
+    ['C5 quarter', 'D5 quarter', 'E5 quarter', 'G5 quarter'],
+    ['G5 quarter', 'rest quarter', 'F5 quarter', 'E5 quarter'],
+    ['D5 quarter', 'C5 half', 'rest quarter'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('two taps add a note, a finger on it moves the note, and one on nothing the time line', async () => {
+  const { page, errors } = await openOnPhone()
+  await openTune(page, [[72, 0.5, 0.95]], 6)
+  const box = await page.locator('.timeline').boundingBox()
+  assert.ok(box)
+  const finger = await fingerOn(page)
+  const place = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const tap = async () => {
+    await finger.down(place)
+    await finger.up()
+  }
+  await tap()
+  await tap()
+  await status(page).getByText('0.40 s').waitFor()
+  const pitch = async () => (await status(page).textContent())?.split(',')[0]
+  const added = await pitch()
+
+  // It goes up with the finger, and nothing is scrolled or moved in time.
+  await finger.down({ x: place.x + 8, y: place.y })
+  await finger.by(3, -60)
+  await finger.up()
+  assert.notEqual(await pitch(), added)
+  await status(page).getByText('0.40 s').waitFor()
+  assert.equal(await page.evaluate(() => scrollY), 0)
+
+  const strip = () =>
+    page
+      .locator('.overview')
+      .evaluate((canvas) =>
+        canvas instanceof HTMLCanvasElement ? canvas.toDataURL() : '',
+      )
+  await button(page, 'Zoom in').tap()
+  await page.waitForTimeout(100)
+  const before = await strip()
+  await finger.down({ x: box.x + box.width - 30, y: box.y + box.height - 20 })
+  await finger.by(-150, 0)
+  await finger.up()
+  await page.waitForTimeout(100)
+  assert.notEqual(await strip(), before)
+  await status(page).getByText('0.40 s').waitFor()
+  assert.deepEqual(errors, [])
+})

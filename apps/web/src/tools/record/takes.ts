@@ -1,0 +1,159 @@
+// The takes that were recorded, kept in this browser until they are deleted.
+// They have a database of their own, since a recording is large, is of no use
+// to the library, and never leaves the device.
+
+import type {
+  Instrument,
+  KeySignature,
+  TakeGrid,
+  TimeSignature,
+} from '@gakufu/core'
+import type { BeatMap, TakeNote } from '@gakufu/tools'
+
+// What was played, by which it is heard: a voice and a recorder one note at a
+// time, a guitar and a piano in chords, and a MIDI keyboard by its keys.
+export type Played = 'voice' | 'recorder' | 'guitar' | 'piano' | 'midi'
+
+// What is worked on in a take, all of which undo goes back over.
+export type Worked = {
+  title: string
+  notes: TakeNote[]
+  // Nothing while nobody has said where the beats are.
+  beats?: BeatMap
+  time: TimeSignature
+  // Nothing while the key is what the notes say.
+  key?: KeySignature
+  grid: TakeGrid
+  instrument: Instrument
+}
+
+export type Take = {
+  id: string
+  // When it was made, in milliseconds.
+  made: number
+  played: Played
+  // Samples a second of what was recorded, and how long it is.
+  rate: number
+  seconds: number
+  // Whether its notes were heard, or are still to be: the page may be closed
+  // while it records.
+  isHeard: boolean
+  // It is gone from the list, and for good once the list is opened again.
+  isDeleted?: true
+  worked: Worked
+}
+
+const DATABASE = 'gakufu.takes'
+const TAKES = 'takes'
+// The sound of a take in the lots it came in, each under the take's id and its
+// number.
+const SOUNDS = 'sounds'
+const BYTES_A_SAMPLE = 2
+
+let opened: Promise<IDBDatabase> | undefined
+
+function settled<Result>(request: IDBRequest<Result>): Promise<Result> {
+  return new Promise((resolve, reject) => {
+    request.addEventListener('success', () => resolve(request.result))
+    request.addEventListener('error', () => reject(request.error))
+  })
+}
+
+function open(): Promise<IDBDatabase> {
+  if (opened) return opened
+  const request = indexedDB.open(DATABASE, 1)
+  request.addEventListener('upgradeneeded', () => {
+    request.result.createObjectStore(TAKES, { keyPath: 'id' })
+    request.result.createObjectStore(SOUNDS)
+  })
+  opened = settled(request)
+  // One that is refused now may be given later.
+  opened.catch(() => {
+    opened = undefined
+  })
+  return opened
+}
+
+// Does something with the two stores, and settles once it is on the device.
+async function write(
+  act: (takes: IDBObjectStore, sounds: IDBObjectStore) => void,
+): Promise<void> {
+  const database = await open()
+  const transaction = database.transaction([TAKES, SOUNDS], 'readwrite')
+  act(transaction.objectStore(TAKES), transaction.objectStore(SOUNDS))
+  // Without this it waits for the page once more, which may be closed by then.
+  transaction.commit()
+  await new Promise<void>((resolve, reject) => {
+    transaction.addEventListener('complete', () => resolve())
+    transaction.addEventListener('abort', () => reject(transaction.error))
+  })
+}
+
+// Every lot of a take's sound.
+function soundOf(id: string): IDBKeyRange {
+  return IDBKeyRange.bound([id], [id, Infinity])
+}
+
+export function keepTake(take: Take): Promise<void> {
+  return write((takes) => takes.put(take))
+}
+
+// Keeps the next lot of a take's sound, with the take as it is by then.
+export function keepSound(
+  take: Take,
+  lot: number,
+  samples: Int16Array<ArrayBuffer>,
+): Promise<void> {
+  return write((takes, sounds) => {
+    takes.put(take)
+    sounds.put(samples, [take.id, lot])
+  })
+}
+
+// Every take, the newest first.
+export async function keptTakes(): Promise<Take[]> {
+  const database = await open()
+  const all: Take[] = await settled(
+    database.transaction(TAKES).objectStore(TAKES).getAll(),
+  )
+  return all.toSorted((a, b) => b.made - a.made)
+}
+
+// What was recorded of a take, from -1 to 1.
+export async function soundOfTake(
+  id: string,
+): Promise<Float32Array<ArrayBuffer>> {
+  const database = await open()
+  const lots: Int16Array[] = await settled(
+    database.transaction(SOUNDS).objectStore(SOUNDS).getAll(soundOf(id)),
+  )
+  const samples = new Float32Array(
+    lots.reduce((length, lot) => length + lot.length, 0),
+  )
+  let filled = 0
+  for (const lot of lots) {
+    for (const [index, sample] of lot.entries()) {
+      samples[filled + index] = sample / 32767
+    }
+    filled += lot.length
+  }
+  return samples
+}
+
+export function deleteForGood(ids: string[]): Promise<void> {
+  return write((takes, sounds) => {
+    for (const id of ids) {
+      takes.delete(id)
+      sounds.delete(soundOf(id))
+    }
+  })
+}
+
+// The room that takes use, in bytes, as far as their sound goes. Their notes
+// are nothing beside it.
+export function roomOf(takes: Take[]): number {
+  return takes.reduce(
+    (sum, { rate, seconds }) => sum + rate * seconds * BYTES_A_SAMPLE,
+    0,
+  )
+}

@@ -33,6 +33,9 @@ const READER_WORKERS = ['readPages.worker', 'drawPages.worker']
 // brings its own with it, so that the book still opens with no network.
 const PAGES = `${LATER}pages/`
 const PAGES_WORKERS = ['pages.worker', 'pdf.worker']
+// The worker that hears a tune whistled into Record is small, and is there with
+// no network as the tools themselves are.
+const TOOLS_WORKER = 'hear.worker'
 
 function isOfReader(asset: string): boolean {
   return asset.startsWith('ort-') || asset.endsWith('.py')
@@ -49,6 +52,7 @@ const ICONS = 'icons/'
 
 function folderOfWorker(name: string): string {
   if (PAGES_WORKERS.includes(name)) return PAGES
+  if (name === TOOLS_WORKER) return 'assets/'
   return READER_WORKERS.includes(name) ? READER : LATER
 }
 

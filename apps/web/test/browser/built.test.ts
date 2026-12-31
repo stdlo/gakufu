@@ -48,6 +48,7 @@ import { laidOut } from './laidOut.ts'
 import { printedPdf } from './madeBook.ts'
 import { fingerOn } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
+import { soundFile } from './soundFile.ts'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -235,13 +236,18 @@ test('the built app opens again with no network, and opens a score', async () =>
   await page.context().close()
 })
 
-test('the tuner and the metronome open with no network, though neither was open before', async () => {
+test('the tools open with no network, though none was open before, and hear a tune in a file', async () => {
   const page = await openControlled()
   await page.context().setOffline(true)
   await page.goto(`${address}#/tools/metronome`)
   await page.getByRole('button', { name: 'Tap' }).waitFor()
   await page.getByRole('button', { name: 'Tuner' }).click()
   await page.getByText('Press Start, then play a string.').waitFor()
+  await page.getByRole('button', { name: 'Record' }).click()
+  await page
+    .getByLabel('Import sound')
+    .setInputFiles(soundFile([[72, 0.5, 0.95]], 1.5))
+  await page.getByRole('status').getByText('1 note', { exact: true }).waitFor()
   await page.context().close()
 })
 

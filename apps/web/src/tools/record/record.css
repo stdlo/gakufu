@@ -1,0 +1,382 @@
+/* Record: a tune played in, put right over its wave, and written down. The time
+   line has all the room that what is under it leaves. */
+.tools-screen > .record {
+  justify-content: flex-start;
+  gap: var(--space-12);
+  max-width: 76rem;
+  padding-block: var(--space-12) max(var(--space-12), var(--inset-bottom));
+}
+
+.record > .take-steps {
+  width: 100%;
+  max-width: 34rem;
+}
+
+.take-steps > button {
+  flex: 1 1 0;
+  min-height: max(44px, 2.8rem);
+  padding: 0 var(--space-4);
+}
+
+.take-steps > [aria-pressed='true'] {
+  font-weight: 700;
+}
+
+.take-steps .detail {
+  color: inherit;
+}
+
+/* The first step: a column of choices, and the takes kept under them. */
+.take-choices {
+  flex: 1 1 auto;
+  display: grid;
+  align-content: start;
+  gap: var(--space-24);
+  width: 100%;
+  max-width: 40rem;
+  min-height: 0;
+  padding-block: var(--space-8);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--space-8);
+}
+
+.choices > button {
+  min-height: max(52px, 3.6rem);
+  font-size: 1.1rem;
+}
+
+.take-choices .segmented {
+  width: 100%;
+}
+
+.take-choices .segmented > button {
+  flex: 1 1 0;
+  min-height: max(44px, 2.8rem);
+}
+
+.take-pace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-12);
+}
+
+.take-pace > p {
+  grid-column: 1 / -1;
+}
+
+.take-pace input {
+  width: 100%;
+  min-height: max(44px, 2.8rem);
+  text-align: center;
+}
+
+.kept-takes > ul {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0 0 var(--space-8);
+  padding: 0;
+  list-style: none;
+}
+
+.kept-takes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-height: max(52px, 3.4rem);
+}
+
+.kept-takes .kept-take {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-12);
+  min-width: 0;
+  min-height: inherit;
+  align-content: center;
+  text-align: start;
+}
+
+.kept-take > :last-child,
+.kept-takes > p {
+  color: var(--soft);
+  font-size: var(--text-small);
+}
+
+.kept-takes li > button:last-child {
+  min-width: max(44px, 2.8rem);
+  min-height: max(44px, 2.8rem);
+}
+
+/* While it records there is nothing to choose, only what is heard. */
+.recording {
+  flex: 1 1 auto;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-24);
+  width: 100%;
+  max-width: 40rem;
+}
+
+.recording > .lights {
+  width: 100%;
+}
+
+.live-wave {
+  width: 100%;
+  height: 7rem;
+  color: var(--accent);
+}
+
+.recorded {
+  font: 400 2.6rem / 1.2 var(--title-font);
+}
+
+.recording > progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+/* The button that goes on is last, and the widest. */
+.take-go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: 48rem;
+}
+
+.take-go > button {
+  flex: 1 1 8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: max(52px, 3.6rem);
+}
+
+.take-go > button:not(.primary) {
+  font-size: 1.1rem;
+}
+
+.take-go > .primary {
+  flex-grow: 2;
+}
+
+.take-go > .segmented {
+  flex: 2 1 18rem;
+}
+
+.take-go > .segmented > button {
+  flex: 1 1 0;
+  min-height: max(44px, 3.4rem);
+}
+
+/* The time line and its strip. A finger on them scrolls and zooms nothing
+   else. Their own styles carry the colours they are drawn in, which
+   `drawTimeline.ts` reads. */
+.timeline,
+.overview {
+  display: block;
+  width: 100%;
+  border: var(--line) solid var(--edge);
+  border-radius: var(--round-small);
+  background-color: var(--paper);
+  color: var(--ink);
+  caret-color: var(--accent);
+  column-rule-color: var(--soft);
+  font-family: system-ui, sans-serif;
+  touch-action: none;
+}
+
+.timeline {
+  flex: 1 1 0;
+  min-height: 9rem;
+}
+
+.overview {
+  flex: none;
+  height: max(36px, 2.6rem);
+  cursor: pointer;
+}
+
+.take-said {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: var(--control);
+}
+
+.take-said > p {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.take-said button {
+  min-height: max(40px, 2.4rem);
+}
+
+.take-said > .segmented > button {
+  min-width: max(44px, 2.8rem);
+}
+
+.take-edits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-6);
+  width: 100%;
+}
+
+.take-edits > button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  min-height: max(52px, 3.6rem);
+  padding: 0;
+  font-size: min(var(--text-small), 3vw);
+  letter-spacing: 0;
+}
+
+.beat-first {
+  height: max(18px, 1.2rem);
+  font-weight: 700;
+}
+
+.record > .take-tap {
+  width: 100%;
+  min-height: 9rem;
+}
+
+/* What is chosen for the music stands over it. */
+.take-written {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-12);
+  width: 100%;
+}
+
+.take-written > .field {
+  flex: 1 1 8rem;
+}
+
+.take-written > .take-title {
+  flex: 3 1 14rem;
+}
+
+.take-written > .field:last-child {
+  flex: 2 1 18rem;
+}
+
+.take-written :is(input, select, .segmented) {
+  width: 100%;
+  min-height: max(44px, 2.4rem);
+}
+
+.take-written .segmented > button {
+  flex: 1 1 0;
+}
+
+.take-music {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 9rem;
+  border: var(--line) solid var(--edge);
+  border-radius: var(--round-small);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.take-music > .page {
+  max-width: none;
+  min-height: 100%;
+  margin: 0;
+  padding: var(--space-12);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.take-rounded {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-16);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--soft);
+  list-style: none;
+}
+
+/* On a phone the choices stand three to a line. */
+@media (max-width: 560px) {
+  .take-written {
+    gap: var(--space-8);
+  }
+
+  .take-written > .field {
+    flex: 1 1 5rem;
+    min-width: 0;
+  }
+
+  .take-written select {
+    padding: 0 var(--space-4);
+  }
+
+  .take-written > .field:last-child,
+  .take-written > .take-title {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-height: 620px) {
+  .take-music {
+    min-height: 7rem;
+  }
+}
+
+/* A phone on its side: the time line beside what is pressed. */
+@media (max-height: 560px) and (min-width: 560px) {
+  .tools-screen > .record {
+    display: flex;
+    gap: var(--space-6);
+    padding-block: var(--space-6);
+  }
+
+  .record > .overview {
+    display: none;
+  }
+
+  .record .take-edits > button {
+    grid-auto-flow: column;
+    gap: var(--space-6);
+    min-height: 40px;
+  }
+
+  .record .take-go > button {
+    min-height: 40px;
+  }
+}
+
+/* With the system's few colours the time line is drawn in those, by name. */
+@media (forced-colors: active) {
+  .timeline,
+  .overview {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+    caret-color: Highlight;
+    column-rule-color: GrayText;
+  }
+}

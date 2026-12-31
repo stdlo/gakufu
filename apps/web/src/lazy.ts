@@ -249,7 +249,7 @@ export function loadWhatChanged(): Promise<typeof import('./WhatChanged.tsx')> {
   )
 }
 
-// The tuner and the metronome, which most visits need neither of.
+// The tuner, the metronome, and Record, which most visits need none of.
 export function loadTools(): Promise<typeof import('./tools/showing.ts')> {
   return fetched(
     () => import('./tools/showing.ts'),

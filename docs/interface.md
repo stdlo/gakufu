@@ -165,6 +165,9 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 - The button that starts and stops a tool is the last on it, as wide as it is, and Space is its key. The microphone is asked for by that press alone.
 - What a tool shows is never said by colour alone: a string is told to be tightened in a word and with an arrow, the one that is heard has a bar under it, and the first beat of a measure is square.
 - A tool stops when another is opened or it is left, so that nothing listens or sounds that is not in sight.
+- What takes several steps has them side by side at its top, numbered, each with one thing to do, and “Next” is the last button of each until what is made at the end. Any step can be gone back to, and nothing done in one is lost in another.
+- A time line has the time over it, where a press puts the line that plays, and the whole of it in a strip under it. A finger on nothing moves it, two make it larger, and a finger on a note moves the note alone: up and down or along, whichever way it set out, never both. A drag changes what it holds once, as it is let go.
+- A note that was heard and may be wrong is dashed and has a question mark, and a button goes from one to the next. Its doubt is over once it is changed or kept.
 
 ## Writing on a page
 

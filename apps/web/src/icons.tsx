@@ -62,6 +62,9 @@ const PATHS = {
   slur: 'M3 15c4-9 14-9 18 0',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   paste: 'M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6M9 16h6',
+  // A note cut in two, and two made one.
+  split: 'M3 9h6v6H3zM15 9h6v6h-6zM12 4v16',
+  join: 'M3 9h18v6H3zM8 4l4 3 4-3',
   measure: 'M4 6v12M20 6v12M4 9h16M4 12h16M4 15h16',
 } as const
 

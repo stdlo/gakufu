@@ -12,6 +12,7 @@ import { Options, OptionsOpener } from '../Options.tsx'
 import { Opener } from '../Popover.tsx'
 import { TOOLS } from './address.ts'
 import { Metronome, MetronomeSettings } from './Metronome.tsx'
+import { Record } from './record/Record.tsx'
 import { chooseForTools, getToolSettings } from './toolSettings.ts'
 import { Tuner, TunerSettings } from './Tuner.tsx'
 
@@ -38,6 +39,13 @@ const ALL: ToolShown[] = [
     path: 'metronome',
     name: 'Metronome',
     Screen: Metronome,
+    Settings: MetronomeSettings,
+  },
+  {
+    path: 'record',
+    name: 'Record',
+    Screen: Record,
+    // Its click is the metronome's.
     Settings: MetronomeSettings,
   },
 ]
