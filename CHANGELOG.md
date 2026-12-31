@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- By touch a swipe over the notes or the beats of a take moves the view and changes nothing: a tap chooses a note or a beat, and only what is chosen is dragged.
 - In Record a drag or a key that changes nothing is no step for Undo, and leaves what can be redone.
 - A take that is recorded up to its five minutes no longer has its last second twice.
 - A note held while others are played keeps its length, in a second voice, in a score made by “Record” or “Play in” for a piano or a guitar, and in one made of a MIDI file that was played. Where it can't, the screen says how many notes are written shorter.

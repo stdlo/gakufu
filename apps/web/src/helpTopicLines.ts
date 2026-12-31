@@ -360,6 +360,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Notes: drag one up or down to change its pitch, or along to move it. Drag its ends to stretch it.',
     'Notes with dashed edges may be wrong. “Unsure” goes from one to the next, and “Keep” says one is right.',
     'Two taps on an empty place add a note. Drag a box with the mouse, or press “Select”, for several.',
+    'By touch, tap a note or a beat first, and then drag it. Any other drag moves the view, or on the ruler the line.',
     'Two fingers move the time line and zoom it, and so do the strip under it, the wheel, and + and −.',
     'Keys: ← and → go from note to note, ↑ and ↓ change the pitch, and Alt with ← or → moves it in time.',
     'S splits at the line, J joins, N adds, Delete deletes, U undoes, Shift+U redoes, and Space plays.',

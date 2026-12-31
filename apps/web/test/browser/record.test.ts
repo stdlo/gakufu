@@ -408,3 +408,104 @@ test('two taps add a note, a finger on it moves the note, and one on nothing the
   await status(page).getByText('0.40 s').waitFor()
   assert.deepEqual(errors, [])
 })
+
+// A take that is longer than a phone shows at once.
+const LONG_SECONDS = 12
+
+// The time line on a phone, with a finger on it.
+async function timelineOn(page: Page) {
+  const box = await page.locator('.timeline').boundingBox()
+  assert.ok(box)
+  const finger = await fingerOn(page)
+  const picture = () =>
+    page
+      .locator('.timeline')
+      .evaluate((canvas) =>
+        canvas instanceof HTMLCanvasElement ? canvas.toDataURL() : '',
+      )
+  // Waits until a swipe has changed what is drawn.
+  const swipe = async (from: { x: number; y: number }, across: number) => {
+    const before = await picture()
+    await finger.down({ x: box.x + from.x, y: box.y + from.y })
+    await finger.by(across, 0)
+    await finger.up()
+    await page.waitForFunction((was) => {
+      const canvas = document.querySelector('.timeline')
+      return canvas instanceof HTMLCanvasElement && canvas.toDataURL() !== was
+    }, before)
+  }
+  const tap = async (x: number, y: number) => {
+    await finger.down({ x: box.x + x, y: box.y + y })
+    await finger.up()
+  }
+  return { box, finger, swipe, tap }
+}
+
+test('by touch a swipe over the beats moves the view or the line, and only a beat that was tapped is dragged', async () => {
+  const { page, errors } = await openOnPhone()
+  const steady = Array.from({ length: 22 }, (_, index): Tone => {
+    const start = 0.5 + index / 2
+    return [72 + (index % 3), start, start + 0.45]
+  })
+  await openTune(page, steady, LONG_SECONDS)
+  await goToStep(page, 'Beat')
+  await status(page).getByText('120 beats a minute').waitFor()
+  const { box, finger, swipe, tap } = await timelineOn(page)
+  const undo = button(page, 'Undo')
+  for (const x of [120, 131, 142, 153]) {
+    await swipe({ x, y: 160 }, -40)
+    await swipe({ x, y: 15 }, 30)
+  }
+  assert.equal(await undo.isDisabled(), true)
+  await says(page, '120 beats a minute')
+
+  await tap(200, 160)
+  await status(page)
+    .getByText(/, beat \d+ chosen$/)
+    .waitFor()
+  assert.equal(await undo.isDisabled(), true)
+  await finger.down({ x: box.x + 200, y: box.y + 160 })
+  await finger.by(14, 0)
+  await finger.up()
+  await page.getByRole('button', { name: 'Undo', disabled: false }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('by touch a swipe that starts on a note or beside it moves the view, and a pencil drags the note', async () => {
+  const { page, errors } = await openOnPhone()
+  await openTune(page, [[72, 2.5, 3.5]], LONG_SECONDS)
+  const { box, swipe, tap } = await timelineOn(page)
+  // Eight seconds are in sight, and the only pitch is in the middle of what is
+  // under the ruler.
+  const x = (3 * box.width) / 8
+  const y = 30 + (box.height - 30) / 2
+  const undo = button(page, 'Undo')
+  for (const beside of [0, 16]) {
+    await swipe({ x, y: y + beside }, -60)
+    await swipe({ x: x - 60, y: y + beside }, 90)
+  }
+  await says(page, '1 note')
+  assert.equal(await undo.isDisabled(), true)
+
+  const session = await page.context().newCDPSession(page)
+  const pencil = (type: 'Pressed' | 'Moved' | 'Released', across: number) =>
+    session.send('Input.dispatchMouseEvent', {
+      type: `mouse${type}`,
+      x: box.x + x + across,
+      y: box.y + y,
+      button: 'left',
+      buttons: type === 'Released' ? 0 : 1,
+      clickCount: 1,
+      pointerType: 'pen',
+    })
+  await pencil('Pressed', 0)
+  await pencil('Moved', 20)
+  await pencil('Moved', 40)
+  await pencil('Released', 40)
+  await status(page).getByText('C5,').waitFor()
+  assert.equal(await undo.isEnabled(), true)
+  await undo.tap()
+  await tap(x, y)
+  await status(page).getByText('C5,').waitFor()
+  assert.deepEqual(errors, [])
+})

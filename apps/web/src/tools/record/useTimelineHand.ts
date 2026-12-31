@@ -1,5 +1,7 @@
 // What a mouse, a finger, or a pencil does on the time line. A drag shows what
-// it will do as it goes and changes the take once, as it is let go.
+// it will do as it goes and changes the take once, as it is let go. A mouse and
+// a pencil drag what they come down on, and a finger only what a tap has chosen,
+// as on the page of a score: a finger is for moving about.
 
 import {
   moved,
@@ -46,7 +48,14 @@ export type Held = {
   line?: number
 }
 
-type Hold = { from: Place; hasMoved: boolean } & (
+type Hold = {
+  from: Place
+  hasMoved: boolean
+  // What a tap there chooses, and whether beside what is selected.
+  note?: TakeNote | undefined
+  beat?: number | undefined
+  isAdding: boolean
+} & (
   | { kind: 'line' | 'pan' | 'first' | 'box' }
   | { kind: 'beat'; beat: number }
   | {
@@ -56,7 +65,6 @@ type Hold = { from: Place; hasMoved: boolean } & (
       // A drag goes one way: a note is moved in pitch or in time, so that
       // putting one right never spoils the other.
       way: 'pitch' | 'time' | 'start' | 'end' | undefined
-      isAdding: boolean
     }
 )
 
@@ -101,23 +109,27 @@ export function useTimelineHand(
     const takeHold = (event: PointerEvent, from: Place): Hold => {
       const now = latest.current
       const touch = reachOf(event)
-      const begun = { from, hasMoved: false }
-      const beat = beatNear(now, from, REACH[touch])
-      if (beat) return { ...begun, ...beat }
-      if (from.y < RULER) return { ...begun, kind: 'line' }
-      if (now.beats?.isSet) return { ...begun, kind: 'pan' }
-      const grip = touch === 'coarse' ? gripAt(now, from) : undefined
-      const note = grip ?? noteAt(now, from, REACH[touch])
-      if (!note) {
-        const draws = touch === 'fine' || now.isPicking
-        return { ...begun, kind: draws ? 'box' : 'pan' }
-      }
+      const isFinger = touch === 'coarse'
       const isAdding = now.isPicking || event.shiftKey || event.metaKey
-      const isIn = now.selected.has(note.id)
+      const begun = { from, hasMoved: false, isAdding }
+      const near = beatNear(now, from, REACH[touch])
+      const beat = near?.beat
+      if (near && (!isFinger || beat === now.beats?.chosen)) {
+        return { ...begun, ...near }
+      }
+      if (from.y < RULER) return { ...begun, kind: 'line', beat }
+      if (now.beats?.isSet) return { ...begun, kind: 'pan', beat }
+      const grip = isFinger ? gripAt(now, from) : undefined
+      const note = grip ?? noteAt(now, from, REACH[touch])
+      const isIn = note !== undefined && now.selected.has(note.id)
+      if (!note || (isFinger && !isIn)) {
+        const draws = !isFinger || now.isPicking
+        return { ...begun, kind: draws ? 'box' : 'pan', note }
+      }
       const ids = isIn ? now.selected : new Set([note.id])
       const way = endAt(now, note, from, touch)
       sounded = note.midi
-      return { ...begun, kind: 'note', note, ids, way, isAdding }
+      return { ...begun, kind: 'note', note, ids, way }
     }
 
     const dragNotes = (
@@ -198,7 +210,8 @@ export function useTimelineHand(
       }
       hold = takeHold(event, place)
       if (hold.kind === 'beat') latest.current.onBeatChosen(hold.beat)
-      if (hold.kind === 'line') dragLine(place)
+      const choosesBeat = hold.beat !== undefined
+      if (hold.kind === 'line' && !choosesBeat) dragLine(place)
     }
 
     const pinch = (id: number, place: Place) => {
@@ -250,18 +263,20 @@ export function useTimelineHand(
     const tap = (tapped: Hold, event: PointerEvent) => {
       const { view, selected, isPicking, beats, onSelect, onAdd } =
         latest.current
-      const { from } = tapped
-      if (tapped.kind === 'note') {
-        const ids = new Set(tapped.isAdding ? selected : [])
-        if (tapped.isAdding && selected.has(tapped.note.id)) {
-          ids.delete(tapped.note.id)
+      const { from, note, isAdding, beat } = tapped
+      if (note) {
+        const ids = new Set(isAdding ? selected : [])
+        if (isAdding && selected.has(note.id)) {
+          ids.delete(note.id)
         } else {
-          ids.add(tapped.note.id)
-          latest.current.onPitch(tapped.note.midi)
+          ids.add(note.id)
+          latest.current.onPitch(note.midi)
         }
         onSelect(ids)
         return
       }
+      const isOnView = tapped.kind === 'pan' || tapped.kind === 'line'
+      if (isOnView && beat !== undefined) latest.current.onBeatChosen(beat)
       if (beats?.isSet || (tapped.kind !== 'pan' && tapped.kind !== 'box'))
         return
       const isSecond =
