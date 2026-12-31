@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  midiNumber,
   newScore,
   scoreFromFile,
   scoreToFile,
@@ -280,6 +281,15 @@ test('a riff on a few strings is a score of those by their names, and one that n
     riffNotes('Am', 'B|--1-----|', 'G|-----2--|', '', 'G|--0--4--|'),
     ['2/1', '3/2', '3/0', '3/4'],
   )
+  // Alone, four and five strings are read as a bass's.
+  assert.deepEqual(
+    riffNotes('e|---0---|', 'B|---1---|', 'G|---2---|', 'D|---3---|'),
+    ['4/3', '3/2', '2/1', '1/0'],
+  )
+  assert.deepEqual(
+    riffNotes('B|--0--|', 'G|--0--|', 'D|--0--|', 'A|--0--|', 'E|--3--|'),
+    ['6/3', '5/0', '4/0', '3/0', '2/0'],
+  )
   assert.deepEqual(riffNotes('E|--0--3--|'), ['6/0', '6/3'])
   assert.deepEqual(riffNotes('e|--0--3--|'), ['1/0', '1/3'])
   assert.throws(
@@ -287,6 +297,26 @@ test('a riff on a few strings is a score of those by their names, and one that n
     new SongError(
       'This riff has too few strings, and no names that say which.',
     ),
+  )
+})
+
+test('a riff on four strings sounds where the song’s own strings do, by names with sharps or flats', () => {
+  const song = songOf(
+    [
+      'Tuning: Eb Ab Db Gb Bb Eb',
+      '',
+      '[Intro]',
+      'Eb|--0--|',
+      'Bb|--0--|',
+      'F#|--0--|',
+      'C#|--0--|',
+    ].join('\n'),
+  )
+  const { score } = scoreFromRiff(song, { section: 0, line: 0 }, 'riff')
+  assert.deepEqual(score.parts[0]?.tuning, [39, 44, 49, 54, 58, 63])
+  assert.deepEqual(
+    eventsAt(score, 0).flatMap(({ notes }) => notes.map(midiNumber)),
+    [49, 54, 58, 63],
   )
 })
 
