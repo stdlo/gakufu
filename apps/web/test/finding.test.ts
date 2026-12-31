@@ -3,15 +3,17 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { newScore, odeToJoy, type EventRef } from '@gakufu/core'
+import { newScore, odeToJoy, writeEvents, type EventRef } from '@gakufu/core'
 import {
   answersFound,
   choicesFound,
   choicesOf,
   isOn,
   isQuestion,
+  pressed,
   typedName,
   type Choice,
+  type Deed,
   type Question,
 } from '../src/choices.ts'
 import { COMMANDS } from '../src/commands.ts'
@@ -144,6 +146,60 @@ test('a mark that is on what is selected is shown as on, and only then', () => {
     assert.ok(all.includes(typed), typed)
   }
   assert.ok(!on(done(done(plain, 'trill'), 'trill')).includes('trill'))
+})
+
+// "A" on a guitar's third string, with the note after it on the same one.
+function onAString(): Editor {
+  const { score } = writeEvents(
+    newScore({
+      id: 'riff',
+      title: 'Riff',
+      instrument: 'guitar',
+      key: { fifths: 0, mode: 'major' },
+      time: { beats: 4, beatType: 4 },
+      measures: 2,
+    }),
+    { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
+    [2, 4].map((fret) => ({
+      duration: { base: 'half', dots: 0 },
+      notes: [
+        { step: fret === 2 ? 'A' : 'B', alter: 0, octave: 3, string: 3, fret },
+      ],
+    })),
+  )
+  return select(setEditing(openScore(score), true), eventOf(0, 0))
+}
+
+test('a press on a picture that is on takes it off, in every menu, but for what a score always has', () => {
+  const always = ['Clef from here', 'Key from here', 'Time from here']
+  const pressedOn = (editor: Editor, deed: Deed) => {
+    const { command, answer } = pressed(deed, editor)
+    return command.edit?.(editor, answer) ?? editor
+  }
+  const tried: string[] = []
+  const staying: string[] = []
+  for (const editor of [ode(), onAString()]) {
+    for (const menu of ['marks', 'measure'] as const) {
+      const choices = choicesOf(commandsIn(menu, whereOf(editor)), editor)
+      for (const choice of choices) {
+        if (always.includes(choice.title)) continue
+        for (const deed of isQuestion(choice) ? choice.answers : [choice]) {
+          const on = pressedOn(editor, deed)
+          if (isOn(deed, editor) || !isOn(deed, on)) continue
+          tried.push(deed.typed)
+          if (isOn(deed, pressedOn(on, deed))) staying.push(deed.typed)
+        }
+      }
+    }
+  }
+  assert.deepEqual(staying, [])
+  for (const typed of [
+    ...['staccato', 'mf', 'slashes', 'grace d4', 'tremolo 1', 'finger 5'],
+    ...['text pizz.', 'expression dolce', 'bend full', 'bend full release'],
+    ...['bend pre full', 'hammer', 'tempo Allegro'],
+  ]) {
+    assert.ok(tried.includes(typed), `${typed} of ${tried.join(', ')}`)
+  }
 })
 
 test('grace notes are chosen from those that are common, in the key of the measure, or typed', () => {

@@ -138,6 +138,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Marks and fingers
 
+- A press on an answer that is lit in a menu of pictures, as a tremolo's strokes, a bend, or grace notes, takes the mark off, and a whole-tone bend is lit too.
 - A finger pressed for a chord goes on one note, the picked one or else the lowest that has none, and takes none off the others.
 - Marks is a menu of pictures in groups, the common ones first, with hairpins, the pedal, and octave lines among them. A press puts a mark on or takes it off, and one that is on looks pressed.
 - The box at the top of Marks, Measure, and “More” finds anything by a word you may have for it, such as “short”, “louder”, or “hold”, and shows its key and what to type for it.

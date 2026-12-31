@@ -6846,6 +6846,9 @@ test('a bend is typed by how far it goes, with a release or before its note, sho
   )
   const bent = typedLine(note, 'bend pre half release')
   assert.equal(bendTyped(bent), 'pre 1/2 release')
+  for (const amount of ['1/4', '1/2', 'full', '1 1/2', '2']) {
+    assert.equal(bendTyped(typedLine(note, `bend ${amount}`)), amount)
+  }
   assert.equal(bendOf(typedLine(bent, 'bend')), undefined)
   const said = (editor: Editor, text: string) => readLine(text, editor).says
   assert.equal(said(note, 'bend up'), 'A bend is “full”, “1/2”, or “1/4”.')
