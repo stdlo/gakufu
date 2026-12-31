@@ -3378,23 +3378,87 @@ test('what fails unforeseen is said, in the panel and by syncing, and a score th
   await typeAsked(desk, await bringCode(desk, await place.invite()))
   await desk
     .getByRole('alert')
-    .getByText('It failed: QuotaExceededError.')
+    .getByText('This device is full. Empty the trash or remove a book from it.')
     .waitFor()
 
   await desk.reload()
   await startKeeping(desk)
-  await desk.evaluate(() => {
+  await makeScore(desk, 'Bourrée')
+  await toLibrary(desk)
+  await kept(desk, 'Bourrée')
+  const { id } = await storedScore(desk, 'Bourrée')
+  await desk.evaluate((other) => {
     const { put } = IDBObjectStore.prototype
     IDBObjectStore.prototype.put = function (value, key) {
-      if (this.name === 'noted') {
+      if (this.name === 'noted' && value.id !== other) {
+        throw new DOMException('Not stored', 'UnknownError')
+      }
+      return put.call(this, value, key)
+    }
+  }, id)
+  await openScore(desk, 'Bourrée')
+  await writeFirstNote(desk, 'g')
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await desk.getByText('Not synced: “Aria”. Reload the page.').waitFor()
+  // One that the browser fails at holds up no other.
+  await kept(desk, 'Bourrée')
+  const mark = row(desk, 'Aria').getByRole('img', { name: 'Synced' })
+  assert.equal(await mark.count(), 0)
+})
+
+test('a score there is no room for on a device is named there while the others come, and comes once the trash is emptied', async () => {
+  const desk = await device()
+  const words = await startKeeping(desk)
+  await makeScore(desk, 'Bourrée')
+  await toLibrary(desk)
+  await kept(desk, 'Bourrée')
+  const phone = await device()
+  await getBack(phone, words)
+  await kept(phone, 'Bourrée')
+  await phone.evaluate(() => {
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'scores' && value.title === 'Aria') {
         throw new DOMException('No room', 'QuotaExceededError')
       }
       return put.call(this, value, key)
     }
+    window.addEventListener('room is made', () => {
+      IDBObjectStore.prototype.put = put
+    })
   })
-  await makeScore(desk, 'Aria')
-  await toLibrary(desk)
-  await desk.getByText('Syncing failed. Reload the page.').waitFor()
+  for (const title of ['Aria', 'Courante']) {
+    await makeScore(desk, title)
+    await toLibrary(desk)
+    await kept(desk, title)
+  }
+
+  await askNow(phone)
+  await kept(phone, 'Courante')
+  const isFull = footSays(
+    phone,
+    'No room for “Aria”. This device is full. Empty the trash or remove a book from it.',
+  )
+  await isFull.waitFor()
+
+  await deleteScore(phone, 'Bourrée')
+  await until(async () => {
+    const { changes } = await placeOf(
+      place.address,
+      await personOf(words),
+    ).changes(0)
+    return changes.some(({ deleted }) => deleted)
+  })
+  await turnsOver(phone)
+  // It is tried again once the deletion is sent, and there is still no room.
+  await askNow(phone)
+  await turnsOver(phone)
+  await isFull.waitFor()
+  await phone.evaluate(() => window.dispatchEvent(new Event('room is made')))
+  await emptyTrash(phone)
+  await kept(phone, 'Aria')
+  await isFull.waitFor({ state: 'detached' })
 })
 
 test('a place that fails is said to be down and is tried again, and is not said to have refused', async () => {

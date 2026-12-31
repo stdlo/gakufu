@@ -26,12 +26,14 @@ import {
   type Score,
 } from '@gakufu/core'
 import {
+  DeviceError,
   nothingFound,
   PlaceError,
   PlaceLies,
   placeOf,
   sync,
   type Found,
+  type Held,
   type Identity,
   type LocalLibrary,
   type NoteReached,
@@ -96,10 +98,13 @@ function device(
   const stored = new Map<string, Kept>()
   const noted = new Map<string, Noted>()
   const open = new Set<string>()
+  // The titles of the scores there is no room to store here.
+  const tooLong = new Set<string>()
   let reached: Reached = { since: 0, store: undefined }
   // What a sync that was cut short had found, for the one after it.
   let unfinished: Found | undefined
   const refusals = new Refusals()
+  const unstored = new Map<string, Held>()
   const entry = (id: string): Entry => ({
     stored: stored.get(id),
     noted: noted.get(id),
@@ -108,6 +113,9 @@ function device(
   // it gives, and nothing where it gives none.
   function write(id: string, change: (now: Entry) => Left | undefined) {
     const left = change(entry(id))
+    if (left?.stored && tooLong.has(left.stored.title)) {
+      throw new DOMException('No room', 'QuotaExceededError')
+    }
     if (left?.stored) stored.set(left.stored.id, left.stored)
     if (left?.noted) noted.set(id, left.noted)
     return left !== undefined
@@ -152,6 +160,7 @@ function device(
   }
   return {
     open,
+    tooLong,
     scoreOf(id: string): Score | undefined {
       const one = stored.get(id)
       return one && 'score' in one ? one.score : undefined
@@ -198,7 +207,7 @@ function device(
       const found = unfinished ?? nothingFound()
       unfinished = found
       const { sealing } = identity
-      const did = await sync(
+      const did = await sync({
         place,
         library,
         sealing,
@@ -206,8 +215,10 @@ function device(
         note,
         found,
         refusals,
+        unstored,
         isAsking,
-      )
+        stopped: new AbortController().signal,
+      })
       unfinished = undefined
       return { since: reached.since, ...did }
     },
@@ -255,6 +266,9 @@ const QUIET = {
 }
 // Why a place takes nothing of a score that is too large for it.
 const TOO_LARGE = new PlaceError('Too large for this place', 413)
+// Why a device with no room stores nothing of a score with that title.
+const noRoomFor = (title: string | undefined) =>
+  new DeviceError(new DOMException('No room', 'QuotaExceededError'), title)
 
 async function twoDevices() {
   const identity = await someoneAt(running)
@@ -425,7 +439,7 @@ test('a place with no room for a score leaves the library as it is and says why'
   assert.deepEqual(await phone.sync(), {
     ...QUIET,
     since: 0,
-    refused: TOO_LARGE,
+    refused: { id: 'a', why: TOO_LARGE },
   })
   assert.deepEqual(phone.scores(), ['Aria @undefined'])
 })
@@ -931,7 +945,7 @@ test('a sync cut short goes on past the scores a place refused: each is asked fo
   assert.deepEqual(await phone.sync(), {
     ...QUIET,
     since: 0,
-    refused: TOO_LARGE,
+    refused: { id: 'a', why: TOO_LARGE },
   })
   assert.deepEqual(asked, [0, 'b', 'c', 'd', 'c'])
 })
@@ -978,7 +992,7 @@ test('no refusal makes a loop: whatever a place refuses a score with, it is sent
     // After 0, 1, 3, 7, 15, and 31 minutes.
     assert.equal(sent.length, 6, why.message)
     const { refused } = await phone.sync()
-    assert.equal(refused, why)
+    assert.equal(refused?.why, why)
 
     refuse(undefined)
     phone.save(score('a', 'Aria, edited'))
@@ -1003,7 +1017,7 @@ test('a score that a place fails on holds up no other for longer than one sync',
   for (const id of ['a', 'b', 'c']) phone.save(score(id, `Study ${id}`))
   await assert.rejects(phone.sync(), PlaceError)
   const { refused, unsent } = await phone.sync()
-  assert.equal(refused?.message, 'Failed')
+  assert.equal(refused?.why.message, 'Failed')
   assert.equal(unsent, 0)
   assert.deepEqual(phone.scores(), [
     'Study a @undefined',
@@ -1031,11 +1045,178 @@ test('a score that a place can’t give is asked for again only after a wait, an
   await assert.rejects(phone.sync(), PlaceError)
   for (let time = 0; time < 5; time += 1) {
     const { refused, waiting } = await phone.sync(true)
-    assert.equal(refused?.message, 'Failed')
+    assert.equal(refused?.why.message, 'Failed')
     assert.equal(waiting, 1)
   }
   assert.deepEqual(read, ['a', 'b'])
   assert.deepEqual(phone.scores(), ['Study b @1'])
+})
+
+// A place that counts how often each score is read from it.
+function countingPlace(identity: Identity) {
+  const reads: string[] = []
+  const place = otherwise(identity, (honest) => ({
+    read(...asked) {
+      reads.push(asked[0])
+      return honest.read(...asked)
+    },
+  }))
+  return { place, reads }
+}
+
+test('a score there is no room for on this device holds up no other, either way, is read once, and is stored once there is room', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const identity = await someoneAt(running)
+  const desk = device(identity)
+  const { place, reads } = countingPlace(identity)
+  const phone = device(identity, place)
+  desk.save(score('long', 'A long score'))
+  desk.save(score('short', 'A short score'))
+  await desk.sync()
+  phone.tooLong.add('A long score')
+  phone.save(score('own', 'Written on the phone'))
+
+  const without = {
+    ...QUIET,
+    since: 0,
+    waiting: 1,
+    refused: { id: 'long', why: noRoomFor('A long score') },
+  }
+  for (let minute = 0; minute < 10; minute += 1) {
+    assert.deepEqual(await phone.sync(), without)
+    t.mock.timers.tick(60_000)
+  }
+  assert.deepEqual(phone.scores(), [
+    'A short score @1',
+    'Written on the phone @1',
+  ])
+  assert.equal(await held(identity, 'own'), 'Written on the phone @1')
+  assert.deepEqual(reads, ['long', 'short'])
+
+  phone.tooLong.clear()
+  t.mock.timers.tick(60 * 60_000)
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 3 })
+  assert.equal(phone.scoreOf('long')?.title, 'A long score')
+  assert.deepEqual(reads, ['long', 'short'])
+})
+
+test('a change to a score, two edits of one, and two of a piece that there is no room for leave what is here, unsaid to be kept, and the others synced', async () => {
+  const { phone, desk, identity } = await twoDevices()
+  const piece = { id: 'piece', title: 'Study', composer: '', book: 'b' }
+  desk.save(score('taken', 'Aria'))
+  desk.save(score('apart', 'Bourrée'))
+  desk.savePiece(piece)
+  await desk.sync()
+  await phone.sync()
+
+  desk.save(score('taken', 'Aria in G'))
+  desk.save(score('apart', 'Bourrée, at the desk'))
+  desk.savePiece({ ...piece, title: 'Study in C' })
+  desk.save(score('last', 'Courante'))
+  await desk.sync()
+  phone.save(score('apart', 'Bourrée, on the phone'))
+  phone.savePiece({ ...piece, composer: 'Sor' })
+  // The second score that the desk's version becomes, and what the two make of
+  // the piece.
+  const second = 'Bourrée, at the desk (from another device)'
+  for (const title of ['Aria in G', second, 'Study in C']) {
+    phone.tooLong.add(title)
+  }
+  const { waiting, refused } = await phone.sync()
+  assert.equal(waiting, 3)
+  assert.deepEqual(refused, { id: 'taken', why: noRoomFor('Aria in G') })
+  assert.deepEqual(phone.scores(), [
+    'Aria @1',
+    'Bourrée, on the phone @1*',
+    'Courante @1',
+    'Study @1*',
+  ])
+  assert.equal(phone.isKept('taken'), false)
+  assert.equal(phone.pieceOf('piece')?.composer, 'Sor')
+  assert.equal(await held(identity, 'apart'), 'Bourrée, at the desk @2')
+
+  // Another change of the desk's is another score to find room for.
+  desk.save(score('taken', 'Aria'))
+  await desk.sync()
+  await phone.sync()
+  assert.equal(phone.isKept('taken'), true)
+})
+
+test('a piece deleted and put back on two devices is one, with what each did to it', async () => {
+  const { phone, desk } = await twoDevices()
+  const piece = { id: 'p', title: 'Study', composer: '', book: 'b' }
+  desk.savePiece(piece)
+  await desk.sync()
+  await phone.sync()
+  desk.delete('p')
+  await desk.sync()
+  await phone.sync()
+  desk.putBack('p')
+  await desk.sync()
+
+  phone.putBack('p')
+  phone.savePiece({ ...piece, title: 'Study in C' })
+  assert.deepEqual(await phone.sync(), { ...QUIET, since: 3 })
+  await desk.sync()
+  assert.deepEqual(phone.scores(), ['Study in C @4'])
+  assert.deepEqual(desk.scores(), ['Study in C @4'])
+})
+
+test('a piece is joined with no earlier version where the place gives out what is none, as a deletion that an older place kept', async () => {
+  const identity = await someoneAt(running)
+  const desk = device(identity)
+  let word: Held | undefined
+  const phone = device(
+    identity,
+    otherwise(identity, ({ read }) => ({
+      read: async (id, rev) =>
+        rev === undefined ? read(id) : word && { ...word, isDeleted: false },
+    })),
+  )
+  const piece = { id: 'p', title: 'Study', composer: '', book: 'b' }
+  desk.savePiece(piece)
+  await desk.sync()
+  desk.delete('p')
+  await desk.sync()
+  word = await placeOf(running.address, identity).read('p')
+  assert.equal(word?.isDeleted, true)
+  phone.savePiece(piece)
+  await phone.sync()
+  desk.putBack('p')
+  desk.savePiece({ ...piece, composer: 'Sor' })
+  await desk.sync()
+
+  phone.savePiece({ ...piece, title: 'Study in C' })
+  const { wrong } = await phone.sync()
+  assert.deepEqual(wrong, [])
+  assert.equal(phone.pieceOf('p')?.title, 'Study in C')
+})
+
+test('what can’t be opened here is read once, however often the place is asked, and again once it has changed', async () => {
+  const identity = await someoneAt(running)
+  for (const id of ['x', 'y']) {
+    const newer = score(id, `Study ${id}`)
+    await writeAsVersion(identity, newer, SCHEMA_VERSION + 1, undefined)
+  }
+  const honest = placeOf(running.address, identity)
+  await honest.write('z', new Uint8Array(100), undefined, false)
+  const { place, reads } = countingPlace(identity)
+  const phone = device(identity, place)
+  phone.save(score('a', 'Aria'))
+  for (const isAsking of [false, true, true, false]) {
+    const { newer, wrong } = await phone.sync(isAsking)
+    assert.deepEqual([newer, wrong], [['x', 'y'], ['z']])
+  }
+  assert.deepEqual(reads, ['x', 'y', 'z'])
+  // Deleting something makes room, which is no help to these.
+  phone.delete('a')
+  await phone.sync()
+  assert.deepEqual(reads, ['x', 'y', 'z'])
+
+  await writeAsVersion(identity, score('x', 'Study in C'), SCHEMA_VERSION, 1)
+  assert.deepEqual((await phone.sync()).newer, ['y'])
+  assert.deepEqual(reads, ['x', 'y', 'z', 'x'])
+  assert.deepEqual(phone.scores(), ['Study in C @2'])
 })
 
 test('what there was no room for is sent once something was deleted', async () => {

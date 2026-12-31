@@ -20,6 +20,7 @@ import { addressIn, factsOf, signOf, type Face } from './LibraryRow.tsx'
 import { ListRow } from './Lists.tsx'
 import { keepOpen, openBooks } from './openBooks.ts'
 import { openedTimes } from './opened.ts'
+import { syncIntoRoom } from './place.ts'
 import type { useAtPlace } from './Place.tsx'
 import { ScoreRow } from './ScoreRow.tsx'
 import { useSettings } from './settings.ts'
@@ -141,7 +142,10 @@ export function Shelf(props: {
   async function forGood(things: Deleted[]) {
     const gone = things.flatMap(({ scores }) => scores)
     try {
-      if (gone.length > 0) await deleteForGood(gone)
+      if (gone.length > 0) {
+        await deleteForGood(gone)
+        syncIntoRoom()
+      }
       for (const { list } of things) if (list) forgetDeletedList(list.id)
       const left = await showTaken()
       const kept = left.scores.find(({ id }) =>

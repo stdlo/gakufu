@@ -47,6 +47,7 @@ export { inviteOf } from './invite.ts'
 export { PhraseError, phraseOf, secretOf } from './phrase.ts'
 export { Refusals } from './refusals.ts'
 export {
+  DeviceError,
   nothingFound,
   sync,
   type Found,

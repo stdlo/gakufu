@@ -3,6 +3,8 @@
 import {
   AddressError,
   CodeError,
+  DeviceError,
+  NewerContent,
   OtherProtocol,
   PhraseError,
   PlaceError,
@@ -20,6 +22,7 @@ const STANDING_WORDS: Record<Standing, string> = {
   down: 'Not synced yet. The server is down. Trying again.',
   copied: 'Changed on two devices. Both are kept: delete one.',
   full: 'Not synced. Your room is full: delete some scores.',
+  deviceFull: 'This device is full. Empty the trash or remove a book from it.',
   tooLarge: 'Not synced. A score is too large: split it in two.',
   clock: 'Not synced. Set this device’s clock.',
   noNewKeys: 'The server doesn’t know you. Start again with a new invite code.',
@@ -45,10 +48,16 @@ export function wordsOf(standing: Standing): string {
   return STANDING_WORDS[standing]
 }
 
+const isNoRoom = (error: unknown) =>
+  error instanceof DOMException && error.name === 'QuotaExceededError'
+
 // Where something stands that went wrong, whatever was asked of the server.
 export function standingOf(error: unknown): Standing {
   if (error instanceof OtherProtocol) return error.isLater ? 'newer' : 'older'
   if (error instanceof PlaceLies) return 'wrong'
+  if (error instanceof NewerContent) return 'newer'
+  if (error instanceof DeviceError) return standingOf(error.cause)
+  if (isNoRoom(error)) return 'deviceFull'
   if (!(error instanceof PlaceError)) {
     // Not the server's doing: the browser refused to store something, or the
     // fault is ours.
@@ -92,10 +101,21 @@ export function whyNot(error: unknown): string {
   }
 }
 
-// The same of a wrong answer, with the title of the score it was for, when
-// that has one here.
-export function wrongFor(title: string | undefined): string {
-  return title === undefined
-    ? wordsOf('wrong')
-    : `Not synced: “${title}”. The server gave a wrong answer.`
+// How syncing stands with one score that it could not bring into step while the
+// others are, with its title where that is known.
+export function wordsFor(standing: Standing, title?: string): string {
+  if (title === undefined) return wordsOf(standing)
+  const named = `Not synced: “${title}”.`
+  switch (standing) {
+    case 'wrong':
+      return `${named} The server gave a wrong answer. Ask who runs it.`
+    case 'down':
+      return `${named} The server fails at it. Trying again.`
+    case 'failed':
+      return `${named} Reload the page.`
+    case 'deviceFull':
+      return `No room for “${title}”. ${wordsOf(standing)}`
+    default:
+      return wordsOf(standing)
+  }
 }

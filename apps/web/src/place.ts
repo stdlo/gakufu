@@ -15,6 +15,7 @@ export type Standing =
   | 'down'
   | 'copied'
   | 'full'
+  | 'deviceFull'
   | 'tooLarge'
   | 'refused'
   | 'wrong'
@@ -241,6 +242,13 @@ export function startPlace(): void {
   import('./place/syncing.ts')
     .then(({ startSyncing }) => startSyncing())
     .catch(() => setStanding('waiting', WAITING))
+}
+
+// Tries again at once what there was no room for, after something was taken off
+// this device.
+export function syncIntoRoom(): void {
+  if (state.address === undefined) return
+  void import('./place/syncing.ts').then(({ syncIntoRoom }) => syncIntoRoom())
 }
 
 // Syncs now where a place is chosen, and resolves once that is over, however it

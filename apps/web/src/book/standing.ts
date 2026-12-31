@@ -5,6 +5,7 @@
 
 import type { Beside, Held } from '../besides.ts'
 import { BOOKS, listEntries, loadSource, run, type StoredBook } from '../db.ts'
+import { syncIntoRoom } from '../place.ts'
 import {
   isBesideKept,
   isKeptAtPlace,
@@ -233,4 +234,5 @@ export async function removeAllHere(ids: string[]): Promise<void> {
     const pages = await pagesOf(id)
     if (pages) await removeHere(pages.book, pages.numbers)
   }
+  syncIntoRoom()
 }
