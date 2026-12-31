@@ -22,7 +22,10 @@ import {
   openInMore,
   openSample,
   openSounds,
+  recordingsReady,
+  switchPiano,
   settled,
+  soundStateSays,
   stopClockIn,
 } from './editorPage.ts'
 
@@ -210,11 +213,11 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   assert.equal(await chosenSound(page), 'Flute, Loads 1.8 MB')
   await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
-  assert.equal(
-    await page.locator('.status .notice').textContent(),
-    '“Flute” didn’t load. Check the network, then try again.',
-  )
-  assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
+  await page
+    .locator('.status .notice')
+    .getByText('“Flute” didn’t load. The app’s own plays.')
+    .waitFor()
+  await page.waitForFunction(() => (window.started?.made ?? 0) > 0)
   assert.deepEqual(errors, [])
 })
 
@@ -361,6 +364,49 @@ test("a soundfont that is removed leaves its name on the part, which plays in th
   await play.click()
   await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
   assert.equal(await notice.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+declare global {
+  interface Window {
+    idle: { isWaitedFor: () => boolean; comes: () => void }
+  }
+}
+
+test('a soundfont that is removed while it is read ahead of Play goes at once and is not heard', async () => {
+  const { page, errors } = await openApp(() => {
+    // The page is idle only when the test says so.
+    const waiting: IdleRequestCallback[] = []
+    const idle = { didTimeout: false, timeRemaining: () => 1 }
+    const comes = () => {
+      for (const callback of waiting.splice(0)) callback(idle)
+    }
+    window.requestIdleCallback = (callback) => {
+      waiting.push(callback)
+      return 0
+    }
+    window.idle = { isWaitedFor: () => waiting.length > 0, comes }
+  })
+  await page.evaluate(notesCounted)
+  await openSample(page, 'Ode to Joy')
+  await importFile(page, TONES)
+  const font = page.getByRole('region', { name: 'Test tones' })
+  await page.evaluate(() => window.idle.comes())
+  await font.getByRole('button', { name: 'Pluck', exact: true }).click()
+  // Once for the notes of the score, and then for the first recording.
+  await page.waitForFunction(() => window.idle.isWaitedFor())
+  await page.evaluate(() => window.idle.comes())
+  await page.waitForFunction(() => window.idle.isWaitedFor())
+  await font.getByRole('button', { name: 'Remove', exact: true }).click()
+  await page
+    .getByRole('button', { name: 'Pluck, Not in this browser' })
+    .waitFor()
+  await page.getByRole('button', { name: 'Hear Pluck' }).click()
+  await page.waitForFunction(() => {
+    const { recorded = 0, made = 0 } = window.started ?? {}
+    return recorded + made > 0
+  })
+  assert.equal(await page.evaluate(() => window.started?.recorded), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -620,7 +666,7 @@ const HELD_UP: [string, (page: Page) => Promise<() => Promise<void>>][] = [
 ]
 
 for (const [how, holdUp] of HELD_UP) {
-  test(`a score whose recordings ${how} plays at once in the sound made here, and the next Play after they are given up asks afresh`, async () => {
+  test(`a score whose recordings ${how} waits five seconds for them and then plays in the sound made here, and the next Play after they are given up asks afresh`, async () => {
     const { page, errors } = await openApp(notesCounted)
     await page.clock.install()
     await openSample(page, 'Ode to Joy')
@@ -629,6 +675,12 @@ for (const [how, holdUp] of HELD_UP) {
     await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
     await page.getByRole('button', { name: 'Close' }).click()
     await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await page.getByRole('button', { name: 'Loading' }).waitFor()
+    assert.equal(await page.evaluate(() => window.started?.made), 0)
+    await page.clock.fastForward(5000)
+    await page
+      .getByText('“Flute” isn’t ready yet. The app’s own plays.')
+      .waitFor()
     await lineMoves(page)
     assert.ok((await page.evaluate(() => window.started?.made ?? 0)) > 0)
     await page.getByRole('button', { name: 'Pause' }).click()
@@ -645,43 +697,168 @@ for (const [how, holdUp] of HELD_UP) {
   })
 }
 
-// Opens Help at the state of the sound until the recordings it holds are
-// those of this sound alone, or until it says something else.
-function recordingsReady(page: Page, sound: string): Promise<void> {
-  return soundStateSays(page, `recordings: ${sound}`)
-}
-
-async function soundStateSays(page: Page, said: string): Promise<void> {
-  await openFrom(page, 'Help')
-  const entry = page.locator('#help-silence')
-  const line = entry.getByText(`${said}\n`)
-  for (let isSaid = false; !isSaid;) {
-    await entry.locator('summary').click()
-    await entry.locator('.sound-state').waitFor()
-    isSaid = (await line.count()) > 0
-    await entry.locator('summary').click()
-  }
-  await page.keyboard.press('Escape')
-}
-
-test('a score changes over to its recordings as it plays, once they are here', async () => {
-  const { page, errors } = await openApp(notesCounted)
+// Holds the recordings back from the page until they are let through, but for
+// the first few.
+async function holdBack(page: Page, butFor = 0): Promise<() => void> {
   const { promise: isLetThrough, resolve: letThrough } =
     Promise.withResolvers<void>()
+  let asked = 0
   await page.route('**/later/sounds/**', async (route) => {
-    await isLetThrough
+    asked += 1
+    if (asked > butFor) await isLetThrough
     await route.continue()
   })
+  return letThrough
+}
+
+// Opens the piano sample and chooses the grand piano for it.
+async function openInGrandPiano(page: Page): Promise<void> {
   await openSample(page, 'Ode to Joy')
   await openSounds(page)
   await page.getByRole('button', { name: 'Grand piano, Loads 2.0 MB' }).click()
   await page.getByRole('button', { name: 'Close' }).click()
+}
+
+const startedNow = (page: Page) =>
+  page.evaluate(() => ({ recorded: 0, made: 0, ...window.started }))
+
+test('Play says how much of a sound has come, starts in it once it is here, and plays no note in another', async () => {
+  const { page, errors } = await openApp(notesCounted)
+  const letThrough = await holdBack(page, 3)
+  await openInGrandPiano(page)
   await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.getByRole('button', { name: 'Loading' }).waitFor()
+  await page
+    .locator('.status .notice')
+    .getByText(/^“Grand piano” is loading\. 0\.[1-9] of 2\.0 MB\.$/)
+    .waitFor()
+  assert.deepEqual(await startedNow(page), { recorded: 0, made: 0 })
+  letThrough()
+  await page.getByRole('button', { name: 'Pause' }).waitFor()
   await lineMoves(page)
-  assert.equal(await page.evaluate(() => window.started?.recorded), 0)
+  await page.locator('.status .notice').waitFor({ state: 'detached' })
+  const { recorded, made } = await startedNow(page)
+  assert.ok(recorded > 0)
+  assert.equal(made, 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a sound that comes while the score plays in the one made here is heard from the next Play', async () => {
+  const { page, errors } = await openApp(notesCounted)
+  await page.clock.install()
+  const letThrough = await holdBack(page)
+  await openInGrandPiano(page)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.getByRole('button', { name: 'Loading' }).waitFor()
+  await page.clock.fastForward(5000)
+  await lineMoves(page)
+  const before = await startedNow(page)
+  letThrough()
+  await recordingsReady(page, 'grand-piano')
+  // Notes are given to the clock ahead, so some are given after that.
+  await page.waitForFunction(
+    (made) => (window.started?.made ?? 0) > made + 4,
+    before.made,
+  )
+  assert.equal((await startedNow(page)).recorded, 0)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  const { made } = await startedNow(page)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
+  assert.equal((await startedNow(page)).made, made)
+  assert.deepEqual(errors, [])
+})
+
+test('the press that waits for a sound is what turns the sound on, as an iPhone asks', async () => {
+  const { page, errors } = await openApp(() => {
+    // An output starts only while a press is being answered, and not later.
+    let isPressed = false
+    window.addEventListener(
+      'click',
+      () => {
+        isPressed = true
+        setTimeout(() => {
+          isPressed = false
+        })
+      },
+      true,
+    )
+    const resume = AudioContext.prototype.resume
+    AudioContext.prototype.resume = function resumeIfPressed() {
+      return isPressed || this.state === 'running'
+        ? resume.call(this)
+        : Promise.reject(new DOMException('No press', 'NotAllowedError'))
+    }
+  })
+  const letThrough = await holdBack(page)
+  await openInGrandPiano(page)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.getByRole('button', { name: 'Loading' }).waitFor()
+  await settled(page)
+  letThrough()
+  await lineMoves(page)
+  assert.deepEqual(errors, [])
+})
+
+test('a press on Play while it waits for a sound calls it off', async () => {
+  const { page, errors } = await openApp(notesCounted)
+  const letThrough = await holdBack(page)
+  await openInGrandPiano(page)
+  const play = page.getByRole('button', { name: 'Play', exact: true })
+  const loading = page.getByRole('button', { name: 'Loading' })
+  await play.click()
+  await loading.click()
+  await play.waitFor()
+  await page.keyboard.press('Space')
+  await loading.waitFor()
+  await page.keyboard.press('Escape')
+  await play.waitFor()
+  assert.equal(await page.locator('.status .notice').count(), 0)
+  letThrough()
+  await recordingsReady(page, 'grand-piano')
+  assert.deepEqual(await startedNow(page), { recorded: 0, made: 0 })
+  assert.deepEqual(errors, [])
+})
+
+test('a key of the piano waits for its sound, and only the last one pressed meanwhile is heard, in it alone', async () => {
+  const { page, errors } = await openApp(notesCounted)
+  const letThrough = await holdBack(page)
+  await openInGrandPiano(page)
+  await switchPiano(page)
+  for (const key of ['C4', 'E4', 'G4']) {
+    await page.getByRole('button', { name: key, exact: true }).click()
+  }
+  await page.getByText('“Grand piano” is loading.').waitFor()
   letThrough()
   await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
-  await page.getByRole('button', { name: 'Pause' }).waitFor()
+  assert.deepEqual(await startedNow(page), { recorded: 1, made: 0 })
+  assert.deepEqual(errors, [])
+})
+
+test('the sound of a score that was closed is there for the next one that has it, with nothing fetched', async () => {
+  const { page, errors } = await openApp(notesCounted)
+  await openInGrandPiano(page)
+  await recordingsReady(page, 'grand-piano')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  const asked = recordingsAsked(page)
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForFunction(() => (window.started?.recorded ?? 0) > 0)
+  assert.equal((await startedNow(page)).made, 0)
+  assert.deepEqual(asked, [])
+  assert.deepEqual(errors, [])
+})
+
+test('“Sound” says which instrument it is chosen for, and that it holds for the whole score', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await openSounds(page)
+  const panel = page.locator('.sounds')
+  assert.match(
+    (await panel.locator('summary').textContent()) ?? '',
+    /^Sound of the piano/,
+  )
+  await panel.getByText('For the whole score').waitFor()
   assert.deepEqual(errors, [])
 })
 

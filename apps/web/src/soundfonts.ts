@@ -8,6 +8,7 @@ import {
   bringLayers,
   forgetFont,
   nameOf,
+  Pace,
   type Wanted,
 } from '@gakufu/playback/imported'
 import {
@@ -70,8 +71,16 @@ export async function keep({ id, name, file }: Soundfont): Promise<void> {
 // and play in it again once the same file is imported.
 export async function remove(id: string): Promise<void> {
   await deleteSoundfont(id)
-  opened.delete(id)
-  forgetFont(id)
+  const letGo = () => {
+    opened.delete(id)
+    forgetFont(id)
+  }
+  letGo()
+  // What was being read of it meanwhile, ahead of when it is played, is let go
+  // of too.
+  hurry()
+  await Promise.allSettled(bringing.keys())
+  letGo()
 }
 
 type Imported = { sound: ImportedSound; notes: Sounded[] }
@@ -105,8 +114,31 @@ export async function keysOf(sound: ImportedSound): Promise<Range | undefined> {
 // one that is not here.
 export type Refusal = { why: string; isMissing?: true }
 
+// The readings that are not over, each with its pace.
+const bringing = new Map<Promise<Refusal | undefined>, Pace>()
+
+function hurry(): void {
+  for (const pace of bringing.values()) pace.hurry()
+}
+
 // Reads what these notes are played from, and says why where some can't be.
-export async function bring(notes: Sounded[]): Promise<Refusal | undefined> {
+// Ahead of when they are played, that is done while the page is idle, until
+// something is wanted at once.
+export function bring(
+  notes: Sounded[],
+  isAhead: boolean,
+): Promise<Refusal | undefined> {
+  if (!isAhead) hurry()
+  const pace = new Pace(isAhead)
+  const reading = read(notes, pace)
+  bringing.set(reading, pace)
+  return reading.finally(() => bringing.delete(reading))
+}
+
+async function read(
+  notes: Sounded[],
+  pace: Pace,
+): Promise<Refusal | undefined> {
   const wanted: Wanted[] = []
   let refusal: Refusal | undefined
   for (const { sound, notes: played } of bySound(notes)) {
@@ -115,7 +147,7 @@ export async function bring(notes: Sounded[]): Promise<Refusal | undefined> {
     else refusal = { why: MISSING, isMissing: true }
   }
   try {
-    await bringLayers(wanted)
+    await bringLayers(wanted, pace)
   } catch (error) {
     if (!(error instanceof SoundfontError)) throw error
     refusal = { why: error.message }

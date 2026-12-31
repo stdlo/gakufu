@@ -20,6 +20,16 @@ export const INSTRUMENT_NAMES: Record<Instrument, string> = {
   guitar: 'Guitar',
 }
 
+// What a part is called inside a sentence: its instrument, and which one where
+// the score has several, counted from the top.
+export function partInWords(parts: Part[], index: number): string {
+  const isAlike = ({ instrument }: Part) =>
+    instrument === parts[index]?.instrument
+  const name = parts[index]?.instrument ?? ''
+  if (parts.filter(isAlike).length < 2) return name
+  return `${name} ${parts.slice(0, index + 1).filter(isAlike).length}`
+}
+
 // How many notes struck together, by voice, a part's recorder or guitar cannot
 // play: those past its ends, and those a guitar has no string left for.
 export function struckOutOfRange(

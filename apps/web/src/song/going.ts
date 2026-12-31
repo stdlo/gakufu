@@ -17,6 +17,8 @@ import { chordId, inSight, openRepeats } from './useSheet.ts'
 
 export type Going = {
   does: 'nothing' | 'scrolling' | 'playing'
+  // Whether what is to be played waits for its sound.
+  isWaiting: boolean
   // How fast it is played, against its own tempo, and whether a measure is
   // counted in. Both are as they were each time a song is opened.
   speed: number
@@ -78,7 +80,12 @@ export function createGoer(
   say: (notice: string | undefined) => void,
 ): Goer {
   let shown = first
-  let going: Going = { does: 'nothing', speed: 1, countsIn: false }
+  let going: Going = {
+    does: 'nothing',
+    isWaiting: false,
+    speed: 1,
+    countsIn: false,
+  }
   const listeners = new Set<() => void>()
   let stopScrolling: (() => void) | undefined
   // How long the song takes, while it scrolls.
@@ -120,7 +127,7 @@ export function createGoer(
     if (playing) restAt(playing.now.chordNow())
     playing?.now.stop()
     playing = undefined
-    if (going.does !== 'nothing') set({ does: 'nothing' })
+    if (going.does !== 'nothing') set({ does: 'nothing', isWaiting: false })
   }
 
   function playFrom(
@@ -128,8 +135,9 @@ export function createGoer(
     played: PlayedSong,
     sheet: HTMLElement,
     beats: ClickBeat[],
+    timbre = shown.timbre,
   ): void {
-    const { song, timbre } = shown
+    const { song } = shown
     const now = startPlaying({
       sheet,
       song,
@@ -139,6 +147,7 @@ export function createGoer(
       speed: going.speed,
       timbre,
       say,
+      onWaiting: (isWaiting) => set({ isWaiting }),
       onOver(next) {
         playing = undefined
         restAt(next)
@@ -175,7 +184,10 @@ export function createGoer(
         return
       }
       playing.now.stop()
-      playFrom(from, played, sheet, [])
+      // It goes on in the sound it was heard in, unless another was chosen.
+      const isSameSound = next.timbre.sound === timbre.sound
+      const sound = isSameSound ? playing.now.heardIn() : next.timbre.sound
+      playFrom(from, played, sheet, [], { ...next.timbre, sound })
     },
 
     toggleScrolling() {

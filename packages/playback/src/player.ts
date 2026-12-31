@@ -5,7 +5,14 @@ import {
   type PerformedNote,
 } from '@gakufu/core'
 import { startTick, tickOf } from './click.ts'
-import { audioOutput, turnOn, whenStill, type Output } from './output.ts'
+import {
+  audioOutput,
+  notReady,
+  soundName,
+  turnOn,
+  whenStill,
+  type Output,
+} from './output.ts'
 import {
   bentBy,
   firstSound,
@@ -20,7 +27,7 @@ import {
   type Round,
 } from './schedule.ts'
 import { layersFor, startLayers } from './layers.ts'
-import { isImported } from './sounds.ts'
+import { isImported, isSampled, OWN_SOUND } from './sounds.ts'
 import type { Voice } from './voice.ts'
 import { breathOf, startVoice } from './voices.ts'
 
@@ -62,7 +69,9 @@ type Run = {
 
 // Plays a performance once, or a passage's round and round. Positions are
 // seconds into the performance as it was loaded, whatever the tempo scale, so
-// they compare directly with the times of its notes and measures.
+// they compare directly with the times of its notes and measures. What sound is
+// not ready when it starts, or when a round of a passage is laid, is heard in
+// the app's own to the end of that.
 export class Player {
   // What is loaded, or in a passage that was paused, the round it was in.
   #performance = NOTHING
@@ -108,7 +117,7 @@ export class Player {
     const position = positionNow(run)
     const sounding = roundAt(run.rounds, position)
     if (!sounding) this.#performance = performance
-    run.rounds = [sounding ?? { performance, start: 0 }]
+    run.rounds = [sounding ?? roundOf(performance, 0)]
     takeBack(run, position)
     this.#tick(run)
   }
@@ -202,7 +211,7 @@ export class Player {
         time: context.currentTime + START_DELAY,
         tempoScale: this.#tempoScale,
       },
-      rounds: [{ performance: this.#performance, start: 0 }],
+      rounds: [roundOf(this.#performance, 0)],
       countIn,
       scheduledTo: position,
       given: [],
@@ -210,8 +219,10 @@ export class Player {
       over: new AbortController(),
     }
     this.#setRun(run)
-    for (const note of notesUnderWay(this.#performance, opening)) {
-      sound(run, note, 0)
+    for (const round of run.rounds) {
+      for (const note of notesUnderWay(round.performance, opening)) {
+        sound(run, note, round)
+      }
     }
     this.#tick(run)
     return run
@@ -264,10 +275,11 @@ export class Player {
     run.given = run.given.filter(({ end }) => end > position)
     const to = positionAt(run.anchor, now + LOOK_AHEAD)
     this.#layRounds(run, position, to)
-    for (const { performance, start } of run.rounds) {
+    for (const round of run.rounds) {
+      const { performance, start } = round
       const from = run.scheduledTo - start
       for (const note of notesStarting(performance, from, to - start)) {
-        sound(run, note, start)
+        sound(run, note, round)
       }
     }
     for (const beat of run.countIn) {
@@ -284,7 +296,7 @@ export class Player {
     if (!performance) return
     let last = run.rounds.at(-1)
     while (last && roundEnd(last) + firstSound(performance) < to) {
-      last = { performance, start: roundEnd(last) }
+      last = roundOf(performance, roundEnd(last))
       run.rounds.push(last)
     }
     run.rounds = run.rounds.filter((round) => roundEnd(round) > position)
@@ -319,6 +331,10 @@ export class Player {
   }
 }
 
+function roundOf(performance: Performance, start: number): Round {
+  return { performance, start, inOwn: notReady(performance.notes) }
+}
+
 // How loud a note is beside one struck as hard as music with no dynamic
 // is: the square of how hard it is struck, which is how MIDI instruments
 // commonly answer a key's velocity.
@@ -340,26 +356,28 @@ function takeBack(run: Run, position: number): void {
   run.scheduledTo = position
 }
 
-// Gives a note of the round that starts at a position to the audio clock, to
-// sound until its key is let go or the pedal that holds it lifts. One that
-// should have started already starts now, for what is left of it.
-function sound(run: Run, note: PerformedNote, roundStart: number): void {
+// Gives a note of a round to the audio clock, to sound until its key is let go
+// or the pedal that holds it lifts. One that should have started already starts
+// now, for what is left of it.
+function sound(run: Run, note: PerformedNote, round: Round): void {
   const { context } = run.output
+  const { start: roundStart } = round
   const position = roundStart + note.start
   const letGoAt = roundStart + soundingEnd(note)
   const earliest = Math.max(context.currentTime, run.anchor.time)
   const start = Math.max(timeAt(run.anchor, position), earliest)
   const end = timeAt(run.anchor, letGoAt)
   if (end <= start) return
-  const voice = started(run, note, roundStart, start, end)
+  const voice = started(run, note, round, start, end)
   run.given.push({ start: position, end: letGoAt, voice, note })
 }
 
-// Starts a note in the sound of its part.
+// Starts a note in the sound of its part, or in the app's own where that one
+// was not ready as the round was laid.
 function started(
   { output, mix, anchor }: Run,
   note: PerformedNote,
-  roundStart: number,
+  { start: roundStart, inOwn }: Round,
   start: number,
   end: number,
 ): Voice {
@@ -372,17 +390,18 @@ function started(
     ...(slur ? { slur } : {}),
     ...(moves ? { bends: bentBy(note, anchor, roundStart) } : {}),
   }
+  const isInOwn = inOwn.has(soundName(chosen))
   if (!isImported(chosen)) {
-    return startVoice(output.context, mix, { ...played, sound: chosen })
+    const heard = isInOwn && isSampled(chosen) ? OWN_SOUND[chosen] : chosen
+    return startVoice(output.context, mix, { ...played, sound: heard })
   }
-  const layers = layersFor(chosen, note)
+  const layers = isInOwn ? undefined : layersFor(chosen, note)
   if (layers) {
     return startLayers(output.context, mix, layers, {
       ...played,
       breathSeconds: breathOf(instrument),
     })
   }
-  // Without its soundfont it is heard in its instrument's own sound.
   return startVoice(output.context, mix, { ...played, sound: instrument })
 }
 

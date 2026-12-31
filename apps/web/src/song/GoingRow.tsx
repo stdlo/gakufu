@@ -28,8 +28,9 @@ export function GoingRow(props: {
   onDuration: (duration: number) => void
 }) {
   const { song, isReading, onSpeed, onDuration } = props
-  const { does, speed } = props.going
+  const { does, isWaiting, speed } = props.going
   const isScrolling = does === 'scrolling'
+  const ends = isScrolling ? 'Stop' : 'Pause'
   const duration = useMemo(() => secondsToPlay(song), [song])
   const steps: Steps = isScrolling
     ? {
@@ -57,7 +58,7 @@ export function GoingRow(props: {
     >
       {isReading && (
         <button className="tool primary" onClick={props.onStop}>
-          {isScrolling ? 'Stop' : 'Pause'}
+          {isWaiting ? 'Loading' : ends}
         </button>
       )}
       <button disabled={!steps.slower} onClick={steps.slower}>

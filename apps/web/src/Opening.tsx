@@ -150,6 +150,7 @@ function OpeningSong(props: { title: string; song: Song } & OfLink) {
     <SongTools
       semitones={transposedBy(song)}
       does="nothing"
+      isWaiting={false}
       onTranspose={() => undefined}
       onPlay={() => undefined}
       onScroll={() => undefined}

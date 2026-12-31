@@ -1,5 +1,6 @@
 import { MenuOpener } from '../CommandMenu.tsx'
-import { DoneTool, HearTool, UndoTool } from '../Kit.tsx'
+import { DoneTool, UndoTool } from '../Kit.tsx'
+import { PlayTool } from '../PlayTool.tsx'
 import { Tool, type Run } from '../Tool.tsx'
 
 // What stays at the foot while notes or measures are changed by the circle: the
@@ -17,7 +18,7 @@ export function ChangeBar(props: { run: Run; mode: 'normal' | 'measures' }) {
       ) : (
         <MenuOpener place="measure">Measure</MenuOpener>
       )}
-      <HearTool run={run} />
+      <PlayTool run={run} fromHere />
       <DoneTool run={run} />
     </div>
   )

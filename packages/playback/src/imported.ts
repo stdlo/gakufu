@@ -22,6 +22,7 @@ import {
   type Recording,
   type Struck,
 } from './layers.ts'
+import { Pace } from './pace.ts'
 import { fadeEnd, HELD_LEVEL, LONGEST_SECONDS, loudness } from './shape.ts'
 
 // The most that recordings may take while the page is open, in bytes. Reading
@@ -162,14 +163,15 @@ function makeRoom(needed: Set<Recording>): void {
   if (bytes > MOST_BYTES) throw new SoundfontError(TOO_LARGE)
 }
 
-// Reads those of these recordings that have not been read.
-async function readAll(
+// Reads a recording, unless it has been read.
+async function readOne(
   font: Soundfont,
-  recordings: Set<Recording>,
+  recording: Recording,
+  pace: Pace,
 ): Promise<void> {
-  for (const recording of recordings) {
-    recording.buffer ??= await bufferOf(font, recording)
-  }
+  if (recording.buffer) return
+  await pace.step()
+  recording.buffer = await bufferOf(font, recording)
 }
 
 // The recordings that a note sounds.
@@ -187,6 +189,7 @@ function recordingsFor(layers: PlayedLayer[], note: Struck): Recording[] {
 async function levelOf(
   font: Soundfont,
   layers: PlayedLayer[],
+  pace: Pace,
 ): Promise<number> {
   const [first] = layers.toSorted(
     (a, b) =>
@@ -200,7 +203,7 @@ async function levelOf(
   }
   const recordings = new Set(recordingsFor(layers, note))
   makeRoom(recordings)
-  await readAll(font, recordings)
+  for (const recording of recordings) await readOne(font, recording, pace)
   const powers = struckBy(layers, note).map(({ recording, from, gain }) => {
     const { buffer } = recording
     if (!buffer) return 0
@@ -217,6 +220,7 @@ async function levelOf(
 async function layersToPlay(
   font: Soundfont,
   sound: ImportedSound,
+  pace: Pace,
 ): Promise<PlayedLayer[]> {
   const layers = withRecordings(layersOfSound(font, sound) ?? []).map(
     (layer) => ({
@@ -224,34 +228,58 @@ async function layersToPlay(
       gain: gainOf(layer.attenuation * ATTENUATION_SHARE),
     }),
   )
-  const level = await levelOf(font, layers)
+  const level = await levelOf(font, layers, pace)
   return layers.map((layer) => ({ ...layer, gain: layer.gain * level }))
 }
 
 export { nameOf } from './layers.ts'
+export { Pace } from './pace.ts'
 
 // A sound, the soundfont it is of, and the notes that will be played in it.
 export type Wanted = { sound: ImportedSound; font: Soundfont; notes: Struck[] }
 
-// Reads what these notes are played from, but for what has been read before.
-// Rejects with a `SoundfontError` when some can't be.
-export async function bringLayers(wanted: Wanted[]): Promise<void> {
-  const needed = new Map<Soundfont, Set<Recording>>()
+async function readFor(wanted: Wanted[], pace: Pace): Promise<void> {
+  const needed: {
+    name: string
+    font: Soundfont
+    recordings: Set<Recording>
+  }[] = []
   for (const { sound, font, notes } of wanted) {
     const name = nameOf(sound)
-    const layers = loaded.get(name) ?? (await layersToPlay(font, sound))
+    const layers = loaded.get(name) ?? (await layersToPlay(font, sound, pace))
     loaded.delete(name)
     loaded.set(name, layers)
-    const recordings = needed.get(font) ?? new Set()
-    needed.set(font, recordings)
-    for (const note of notes) {
-      for (const recording of recordingsFor(layers, note)) {
-        recordings.add(recording)
-      }
+    const recordings = notes.flatMap((note) => recordingsFor(layers, note))
+    needed.push({ name, font, recordings: new Set(recordings) })
+  }
+  makeRoom(new Set(needed.flatMap(({ recordings }) => [...recordings])))
+  for (const { name, font, recordings } of needed) {
+    for (const recording of recordings) {
+      // A sound that was let go of meanwhile is wanted by nobody.
+      if (loaded.has(name)) await readOne(font, recording, pace)
     }
   }
-  makeRoom(new Set([...needed.values()].flatMap((some) => [...some])))
-  for (const [font, recordings] of needed) await readAll(font, recordings)
+}
+
+// The readings that are not over.
+const readings = new Set<Promise<void>>()
+
+// Reads what these notes are played from, but for what has been read before,
+// after what was asked for earlier, so that no recording is read twice. It is
+// read at the pace given, and otherwise at once. Rejects with a
+// `SoundfontError` when some can't be read.
+export async function bringLayers(
+  wanted: Wanted[],
+  pace = new Pace(false),
+): Promise<void> {
+  const earlier = Promise.allSettled(readings)
+  const reading = earlier.then(() => readFor(wanted, pace))
+  readings.add(reading)
+  try {
+    await reading
+  } finally {
+    readings.delete(reading)
+  }
 }
 
 // Lets go of every sound of a soundfont that was removed.

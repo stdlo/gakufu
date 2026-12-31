@@ -16,6 +16,7 @@ import { HelpOpener } from './Help.tsx'
 import { IssueCount } from './Issues.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { OptionsOpener } from './Options.tsx'
+import { PlayTool } from './PlayTool.tsx'
 import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
@@ -89,12 +90,7 @@ export function TopBar(props: {
       <div className="read">
         <Tool id="read" run={run} icon="stand" text="Read" />
       </div>
-      <Tool
-        id="play"
-        run={run}
-        icon={props.playing ? 'pause' : 'play'}
-        label={props.playing ? 'Pause' : 'Play'}
-      />
+      <PlayTool run={run} />
       <Tool
         id="repeat"
         run={run}

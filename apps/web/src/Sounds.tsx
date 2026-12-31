@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { listSoundfonts, type KeptSoundfont } from './db.ts'
 import { partAtSelection } from './editor.ts'
 import { ImportedSounds } from './ImportedSounds.tsx'
+import { partInWords } from './instrument.ts'
 import { commandById } from './lookup.ts'
 import { hearSound } from './playback.ts'
 import { SoundRow } from './SoundRow.tsx'
@@ -11,12 +12,16 @@ import { detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 import { useEditor } from './store.ts'
 import type { Run } from './Tool.tsx'
 
-// The sound of the part the selection is in, folded: each of the app's, with a button
-// that chooses it and one that plays a few notes in it first, and those of the
-// soundfonts the user has imported. It is one of the score's own settings.
+// The sound of the part the selection is in, by its instrument, folded: that it
+// holds for all of the score, and each of the app's, with a button that chooses
+// it and one that plays a few notes in it first, and those of the soundfonts
+// the user has imported. It is one of the score's own settings.
 export function Sounds(props: { run: Run }) {
   const part = useEditor((editor) =>
     partAt(editor.score, partAtSelection(editor)),
+  )
+  const player = useEditor((editor) =>
+    partInWords(editor.score.parts, partAtSelection(editor)),
   )
   // Not known until the browser has said.
   const [kept, setKept] = useState<KeptSoundfont[]>()
@@ -30,11 +35,12 @@ export function Sounds(props: { run: Run }) {
   return (
     <details className="sounds" data-setting="sound">
       <summary>
-        Sound
+        Sound of the {player}
         <span className="detail">
           {isImported(sound) ? sound.name : SOUND_NAMES[sound]}
         </span>
       </summary>
+      <p className="detail">For the whole score</p>
       {imported && (
         <SoundRow
           name={imported.name}

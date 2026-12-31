@@ -2,13 +2,19 @@
 // sounds on its sheet.
 
 import type { ClickBeat, Sound } from '@gakufu/core'
-import { fetchSounds, keepSamples, Player } from '@gakufu/playback'
+import {
+  areFetched,
+  expectSound,
+  isSampled,
+  OWN_SOUND,
+  Player,
+} from '@gakufu/playback'
 import type { PlayedChord, PlayedSong } from '@gakufu/song/play'
 import type { Song } from '@gakufu/song'
 import { startFollowing } from '../following.ts'
 import { inWords } from '../pointer.ts'
 import { SLOW, STOPPED, whyNoSound } from '../soundNotices.ts'
-import { notLoadedNotice } from '../sounds.ts'
+import { waitFor } from '../soundsReady.ts'
 import type { ChordShown } from './chordShapes.ts'
 import { performedSong } from './performance.ts'
 import { chordId, heightAt, inSight } from './useSheet.ts'
@@ -45,6 +51,9 @@ export type Timbre = { on: ChordShown['on']; sound: Sound }
 export type Playing = {
   // The number of the chord that sounds.
   chordNow: () => number
+  // The sound it is heard in, to its end: the app's own where the one asked for
+  // was not ready in time.
+  heardIn: () => Sound
   setSpeed: (speed: number) => void
   stop: () => void
 }
@@ -127,6 +136,8 @@ export function startPlaying(on: {
   speed: number
   timbre: Timbre
   say: (notice: string | undefined) => void
+  // Called as it starts to wait for its sound, and once it no longer does.
+  onWaiting: (isWaiting: boolean) => void
   // Called once it is over by itself, with the chord to go on from.
   onOver: (next: number) => void
 }): Playing {
@@ -134,6 +145,7 @@ export function startPlaying(on: {
   const { chords } = played
   const start = chords[from]?.start ?? 0
   const player = new Player(() => on.say(STOPPED))
+  let heardIn = timbre.sound
   player.load(performedSong(on.song, played, from, timbre))
   player.setTempoScale(on.speed)
   const chordNow = () => {
@@ -156,19 +168,34 @@ export function startPlaying(on: {
       on.onOver(player.position > 0 ? chordNow() : 0)
     })
   })
-  // With no sound the next press starts where this one did.
-  void sound(player, on.countIn, on.say).then((hasSound) => {
-    if (!hasSound) on.onOver(from)
-  })
-  // Until its recordings are here, the instrument's own sound stands in.
-  keepSamples(new Set([timbre.sound]))
-  void fetchSounds([timbre.sound]).then((unfetched) => {
-    if (!isOver && unfetched.length > 0) on.say(notLoadedNotice(unfetched))
-  })
+  const over = new AbortController()
+  async function begin(): Promise<void> {
+    if (!areFetched([heardIn])) {
+      // The press that asked for it is over by the time it is.
+      expectSound()
+      on.onWaiting(true)
+      const wanted = {
+        sounds: [heardIn],
+        notes: player.heard.performance.notes,
+      }
+      const notice = await waitFor(wanted, on.say, over.signal)
+      if (over.signal.aborted) return
+      on.onWaiting(false)
+      on.say(notice)
+      if (!areFetched([heardIn]) && isSampled(heardIn)) {
+        heardIn = OWN_SOUND[heardIn]
+      }
+    }
+    // With no sound the next press starts where this one did.
+    if (!(await sound(player, on.countIn, on.say))) on.onOver(from)
+  }
+  void begin()
   return {
     chordNow,
+    heardIn: () => heardIn,
     setSpeed: (speed) => player.setTempoScale(speed),
     stop() {
+      over.abort()
       end()
       player.stop()
     },

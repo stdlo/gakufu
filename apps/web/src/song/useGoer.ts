@@ -1,4 +1,3 @@
-import { keepSamples } from '@gakufu/playback'
 import {
   useEffect,
   useState,
@@ -6,6 +5,7 @@ import {
   type RefObject,
 } from 'react'
 import { useSettings } from '../settings.ts'
+import { letGoSoon, readyAhead } from '../soundsReady.ts'
 import { instrumentFor } from './chordShapes.ts'
 import { createGoer, type Goer, type Going, type Shown } from './going.ts'
 import type { Timbre } from './playing.ts'
@@ -36,9 +36,10 @@ export function useGoer(
   useEffect(
     () => () => {
       goer.stop()
-      keepSamples(new Set())
+      letGoSoon()
     },
     [goer],
   )
+  useEffect(() => void readyAhead([sound]), [sound])
   return { goer, going }
 }

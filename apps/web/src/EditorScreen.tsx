@@ -495,7 +495,6 @@ export function EditorScreen(props: {
   const onBar = {
     run,
     back: wayBack(props.list),
-    playing,
     sidePanel: isFingeringOn,
     issues: hasIssues,
   }
@@ -521,7 +520,9 @@ export function EditorScreen(props: {
       data-help={isByTouch ? 'touch' : mode}
       data-reading={reading || undefined}
     >
-      {!isByTouch && <TopBar {...onBar} listing={palette !== undefined} />}
+      {!isByTouch && (
+        <TopBar {...onBar} playing={playing} listing={palette !== undefined} />
+      )}
       {!isByTouch && <EditBar run={run} />}
       {unsaved && (
         <div className="report" role="alert">

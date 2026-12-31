@@ -166,6 +166,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Playing
 
+- A score or a song is heard in one sound from its first note to its last. The sound is made ready as the score is opened, and Play waits a few seconds for one that is not, with an hourglass and how much of it has come. If it takes longer, the app's own sound plays to the end.
+- A note you press or move, and a chord of a song, is heard in the sound that is chosen, fetched if it has to be, where the app's own stood in until something else had fetched it.
+- “Sound” in “This score” names the instrument it is chosen for, and says that it holds for the whole score.
 - The line that moves with the sound reaches across every staff and a guitar's tablature, where it had crossed only the first.
 - While a score plays the page keeps still and turns once a screenful, with every staff of the line that sounds in sight, where it shook sideways at the end of each line and showed only the top staff at the foot of the screen; and it leaves the page alone when you scroll away, until what sounds is on the screen again.
 - How fast a score is played is set in “This score”, beside a field for the tempo it opens at, and no longer on the top bar.
@@ -173,7 +176,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - “Repeat”, beside Play, on a note you tap, and first in “+”, or `%`, plays the selected notes or measures round and round in time, at the speed you choose, with a measure counted in first if you like; the passage is marked on the page, and its ends are dragged along the music as it plays.
 - Play waits two seconds for a sound that is slow to start, such as in headphones without a wire, where it was opened again after less than one and could be said not to have started; a take from the microphone waits as long.
 - Play no longer needs the app to be started again: where the device has left the page's sound dead, as an iPhone may once Gakufu has been in the background or another app has played, the press opens the sound afresh and plays on from where the score was paused.
-- A score plays at once in the app's own sound while its recordings load, and changes over to them as it plays, where Play waited for them without a word. Recordings that come slowly are waited for, and each is kept as it comes; when nothing more comes for 40 seconds the score says so, and the next Play asks for the rest.
+- Recordings that come slowly are waited for, and each is kept as it comes; when nothing more comes for 40 seconds the score says so, and the next Play asks for the rest.
 - When the sound fails or stops, the status line says why, with a “?” to Help, which shows the state of the sound as text to copy.
 - The recordings of a sound that no part has any more are let go from memory.
 - A sound is fetched afresh the next time it is asked for when one of its recordings stalled on its way, where it stayed stuck even after a reload.

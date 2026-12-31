@@ -137,6 +137,26 @@ export async function openSounds(page: Page): Promise<void> {
   if (await folded.isVisible()) await folded.click()
 }
 
+// Opens Help at the state of the sound until the recordings it holds are
+// those of this sound alone.
+export function recordingsReady(page: Page, sound: string): Promise<void> {
+  return soundStateSays(page, `recordings: ${sound}`)
+}
+
+// Opens Help at the state of the sound until that has a line.
+export async function soundStateSays(page: Page, said: string): Promise<void> {
+  await openFrom(page, 'Help')
+  const entry = page.locator('#help-silence')
+  const line = entry.getByText(`${said}\n`)
+  for (let isSaid = false; !isSaid;) {
+    await entry.locator('summary').click()
+    await entry.locator('.sound-state').waitFor()
+    isSaid = (await line.count()) > 0
+    await entry.locator('summary').click()
+  }
+  await page.keyboard.press('Escape')
+}
+
 // Sets how fast the open score is played, in “This score”.
 export async function playAt(page: Page, speed: string): Promise<void> {
   await openFrom(page, 'Options')

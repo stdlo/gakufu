@@ -10,6 +10,7 @@ import {
   openApp,
   openOptions,
   openSample,
+  openSounds,
   pianoNoted,
   pianoNotes,
 } from './editorPage.ts'
@@ -236,6 +237,49 @@ test('“Count-in” counts one measure before the first round and none before t
   assert.equal(await repeat.getAttribute('aria-pressed'), 'true')
   await repeat.click()
   await repeats(page).waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})
+
+test('a passage goes on in the sound made here while its own is on its way, and takes that at the start of a round', async () => {
+  const { page, errors } = await openApp(() => {
+    const started = { recorded: 0, made: 0 }
+    window.started = started
+    const play = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function startCounted(...when) {
+      started.recorded += 1
+      play.apply(this, when)
+    }
+    const sound = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function startCounted(when) {
+      started.made += 1
+      sound.call(this, when)
+    }
+  })
+  await page.clock.install()
+  const { promise: isLetThrough, resolve: letThrough } =
+    Promise.withResolvers<void>()
+  await page.route('**/later/sounds/**', async (route) => {
+    await isLetThrough
+    await route.continue()
+  })
+  await openSample(page, 'Ode to Joy')
+  await openSounds(page)
+  await page.getByRole('button', { name: 'Grand piano, Loads 2.0 MB' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Repeat', exact: true }).click()
+  await page.getByRole('button', { name: 'Loading' }).waitFor()
+  await page.clock.fastForward(5000)
+  await page.waitForFunction(() => (window.started?.made ?? 0) > 0)
+  letThrough()
+  const started = await page.waitForFunction(
+    () => (window.started?.recorded ?? 0) > 0 && { ...window.started },
+  )
+  // Each of the seven notes of a round is made of two waves, and no round was
+  // begun in one sound and ended in the other.
+  const { made = 0 } = (await started.jsonValue()) || {}
+  assert.equal(made % (7 * 2), 0)
+  await page.waitForFunction(() => (window.started?.recorded ?? 0) > 7)
+  assert.equal(await page.evaluate(() => window.started?.made), made)
   assert.deepEqual(errors, [])
 })
 

@@ -11,7 +11,7 @@ import { setReading } from './modes.ts'
 import { keepInStep } from './newer.ts'
 import type { Held } from './place.ts'
 import { OPEN_SCORE } from './openScore.ts'
-import { closePlayback } from './playback.ts'
+import { closePlayback, openPlayback } from './playback.ts'
 import { closeSource, openSource } from './source.ts'
 import { openEditor, setEditor, setUnkeptEditor } from './store.ts'
 import { issuesOf } from './issues.ts'
@@ -38,6 +38,7 @@ export async function edit(
   await openSource(stored.id, issuesOf(stored.score).length > 0)
   if (closing.aborted) return
   openEditor(setReading(openScore(stored.score), isRead))
+  openPlayback()
   const stopSaving = keepInStep(stored.id, held, OPEN_SCORE)
   closing.addEventListener('abort', () => {
     closePlayback()
@@ -53,6 +54,7 @@ export async function view(score: Score, closing: AbortSignal): Promise<void> {
   await loadFonts()
   if (closing.aborted) return
   setUnkeptEditor(openScore(score))
+  openPlayback()
   closing.addEventListener('abort', () => {
     closePlayback()
     setEditor(undefined)
