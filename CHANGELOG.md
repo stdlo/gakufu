@@ -42,6 +42,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A new score with no notes opens in Notes, ready to be written.
 - Measures says on the status line that a change goes to the whole measure.
 - By touch, the cross on the piano closes it and ends writing notes, as “Done” does, where it said that the piano stays.
 - “Tempo” in “This score” takes a number or a word that has a speed, such as Allegro, which then takes the number’s place. Any other word is refused, where the field used to go on showing it.

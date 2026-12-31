@@ -524,7 +524,6 @@ test('a score made on one device is on the other, one edited on both while apart
   const sent = requestsOf(desk.context())
   const words = await startKeeping(desk)
   await makeScore(desk, 'Aria')
-  await desk.keyboard.press('n')
   await desk.keyboard.press('c')
   await toLibrary(desk)
   await kept(desk, 'Aria')
@@ -602,7 +601,7 @@ test('a score played in an imported sound has the sound’s name on another devi
   const desk = await device()
   const words = await startKeeping(desk)
   await makeScore(desk, 'Aria')
-  for (const key of ['n', 'c']) await desk.keyboard.press(key)
+  await desk.keyboard.press('c')
   const sent = requestsOf(desk.context())
   await openSounds(desk)
   await desk.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
@@ -635,7 +634,6 @@ test('with a place chosen, a note typed is kept by a reload right after it, and 
   const desk = await device()
   const words = await startKeeping(desk)
   await makeScore(desk, 'Aria')
-  await desk.keyboard.press('n')
   await desk.keyboard.press('c')
   await toLibrary(desk)
   await kept(desk, 'Aria')
@@ -726,7 +724,6 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   const words = await startKeeping(desk)
   for (const title of ['Aria', 'Bourrée']) {
     await makeScore(desk, title)
-    await desk.keyboard.press('n')
     await desk.keyboard.press('c')
     await toLibrary(desk)
     await kept(desk, title)
@@ -2179,7 +2176,6 @@ async function twoWith(title: string): Promise<{ desk: Page; phone: Page }> {
   const desk = await device()
   const words = await startKeeping(desk)
   await makeScore(desk, title)
-  await desk.keyboard.press('n')
   await desk.keyboard.press('c')
   await toLibrary(desk)
   await kept(desk, title)
@@ -2511,7 +2507,6 @@ test('a score deleted while it is being sent is deleted at the place too, so ano
   const words = await startKeeping(desk)
   const sends = await holdSends(desk.context())
   await makeScore(desk, 'Aria')
-  await desk.keyboard.press('n')
   await desk.keyboard.press('c')
   await toLibrary(desk)
   await sends.held
@@ -2815,7 +2810,6 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
   const made = requestsOf(desk.context())
   for (const title of ['Aria', 'Bourrée']) {
     await makeScore(second, title)
-    await second.keyboard.press('n')
     await second.keyboard.press('c')
     await toLibrary(second)
   }
@@ -2835,7 +2829,6 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
   await writeFirstNote(second, 'g')
   await closePanel(desk)
   await makeScore(desk, 'Courante')
-  await desk.keyboard.press('n')
   await desk.keyboard.press('c')
   await toLibrary(desk)
   // The sync each change would have brought on is due, and each tab's has
@@ -2887,7 +2880,6 @@ test('a tab that changes a score while another tab syncs sends it afterwards, an
   const first = await device()
   await startKeeping(first)
   await makeScore(first, 'Aria')
-  await first.keyboard.press('n')
   await first.keyboard.press('c')
   await toLibrary(first)
   await kept(first, 'Aria')
@@ -3414,7 +3406,6 @@ test('a place that fails is said to be down and is tried again, and is not said 
     }),
   )
   await makeScore(desk, 'Aria')
-  await desk.keyboard.press('n')
   await desk.keyboard.press('c')
   await toLibrary(desk)
   await desk.clock.fastForward(4000)
@@ -3469,7 +3460,6 @@ test('leaving does not wait for a tab that never ends its sync, and a place can 
   const desk = await device()
   await startKeeping(desk)
   await makeScore(desk, 'Aria')
-  await desk.keyboard.press('n')
   await desk.keyboard.press('c')
   await toLibrary(desk)
   await kept(desk, 'Aria')
@@ -3504,7 +3494,6 @@ test('a sync that has kept its turn too long ends there, and goes on in a turn o
   const made = requestsOf(desk.context())
   for (const title of ['Aria', 'Bourrée']) {
     await makeScore(desk, title)
-    await desk.keyboard.press('n')
     await desk.keyboard.press('c')
     await toLibrary(desk)
   }
@@ -3679,7 +3668,6 @@ test('a score opened straight from another is still held once the first is let g
   await makeScore(page, 'Bourrée')
   // The first score's last save is still being stored when the next is
   // held.
-  await page.keyboard.press('n')
   await page.keyboard.press('c')
   await page.evaluate((hash) => {
     location.hash = hash
@@ -3740,7 +3728,6 @@ test('a score that a suspended tab’s sync has kept to replace opens all the sa
   const desk = await device()
   const words = await startKeeping(desk)
   await makeScore(desk, 'Aria')
-  await desk.keyboard.press('n')
   await desk.keyboard.press('c')
   await toLibrary(desk)
   await kept(desk, 'Aria')

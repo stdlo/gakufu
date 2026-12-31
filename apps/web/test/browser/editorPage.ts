@@ -30,11 +30,12 @@ export async function openApp(
 export async function newRecorderScore(
   page: Page,
   title: string,
+  measures = 2,
 ): Promise<void> {
   await page.getByRole('button', { name: 'New score' }).click()
   await page.getByLabel('Title').fill(title)
   await page.getByLabel('Instrument').selectOption('recorder')
-  await page.getByLabel('Measures').fill('2')
+  await page.getByLabel('Measures').fill(String(measures))
   await page.getByRole('button', { name: 'Make a score' }).click()
   await page.locator('.systems svg').first().waitFor()
 }
@@ -387,7 +388,8 @@ declare global {
 }
 
 export async function openPlayIn(page: Page): Promise<void> {
-  await page.keyboard.press('e')
+  const mode = await page.locator('.editor').getAttribute('data-mode')
+  if (mode === 'view') await page.keyboard.press('e')
   await openPanel(page, 'Play in')
   await page.getByRole('heading', { name: 'Play in' }).waitFor()
 }

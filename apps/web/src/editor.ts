@@ -38,7 +38,7 @@ import { withoutStalePasses } from './findings.ts'
 import { hasNotes } from './hasNotes.ts'
 import { legatosGone } from './legatoWords.ts'
 import { brokenJump } from './jumps.ts'
-import { inWords, pressedBy, type Told } from './pointer.ts'
+import { inWords, type Told } from './pointer.ts'
 
 // A run of events in one voice. `head` is the end that moves when the
 // selection grows; a single event has both ends on it. While a chord is
@@ -117,6 +117,7 @@ export const MODE_WORD: Record<ModeName, string> = {
 export const VIEW: Mode = { name: 'view' }
 export const READING: Mode = { name: 'view', reading: true }
 export const NORMAL: EditingMode = { name: 'normal' }
+export const NOTES: EditingMode = { name: 'notes', stacking: false }
 
 // Copied events that follow one another in a voice, the staff and the voice
 // they were in, and the octave lines their staff had over them.
@@ -130,7 +131,6 @@ export type CopiedLine = {
 export type CutPassage = { score: Score; passage: Passage; left: Passage }
 
 export type Editor = Snapshot & {
-  leftOff: Cursor[]
   mode: Mode
   // The length the next typed note gets.
   duration: Duration
@@ -172,18 +172,13 @@ export function firstEvent(score: Score): EventRef | undefined {
   return has ? first : nextEvent(score, first)
 }
 
-function modeToStart(): EditingMode {
-  return pressedBy() === 'touch' ? { name: 'notes', stacking: false } : NORMAL
-}
-
 // A score opens for viewing, so a stray key can't change it. One with no
-// notes yet opens for editing, since that is all there is to do with it, and
-// for a finger with the piano up, since there is nothing yet to touch.
+// notes yet opens in Notes, since writing them is all there is to do with it.
 export function openScore(score: Score): Editor {
   const first = firstEvent(score)
   return {
     score,
-    mode: hasNotes(score) ? VIEW : modeToStart(),
+    mode: hasNotes(score) ? VIEW : NOTES,
     selection: first && { anchor: first, head: first },
     cursor: { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 },
     leftOff: [],

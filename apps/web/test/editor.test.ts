@@ -218,12 +218,17 @@ function sopranoScore(measures: number): Score {
   })
 }
 
-// An alto recorder score: one staff in a plain treble clef, so a typed
-// note is stored at the pitch its place on the staff reads.
+// A score with no notes yet, in Normal in place of Notes, which it opens in.
+function normalOn(score: Score): Editor {
+  return toNormal(openScore(score))
+}
+
+// An alto recorder score in Normal: one staff in a plain treble clef, so a
+// typed note is stored at the pitch its place on the staff reads.
 function blank(measures = 2): Editor {
   const alto = setRecorderSize(sopranoScore(measures), 0, 'alto')
   assert.ok(alto)
-  return openScore(alto)
+  return normalOn(alto)
 }
 
 // The first voice of a measure as 'G4:quarter' or 'r:half', chords
@@ -744,7 +749,7 @@ test('in Lyrics and Chords the moves go from note to note and skip rests', () =>
 })
 
 test('the staff keys go to what is on the same beat of the other staff', () => {
-  const piano = openScore(
+  const piano = normalOn(
     newScore({
       id: 'test',
       title: 'Test',
@@ -1486,7 +1491,7 @@ test('paste in Notes writes at the cursor', () => {
 })
 
 test('a note typed after selecting another staff starts near its middle', () => {
-  const piano = openScore(
+  const piano = normalOn(
     newScore({
       id: 'test',
       title: 'Test',
@@ -1697,7 +1702,7 @@ test('a chord from the chord panel goes in at the selected note', () => {
 })
 
 test('a selected note that an edit removes leaves the selection on a real one', () => {
-  const waltz = openScore(
+  const waltz = normalOn(
     newScore({
       id: 'test',
       title: 'Test',
@@ -1792,11 +1797,14 @@ test('a score with notes opens for viewing, and viewing changes nothing', () => 
   assert.equal(pressed.notice, 'Viewing. E to edit.')
 })
 
-test('a score with no notes opens for editing, and for a finger with the piano up', (t) => {
-  assert.equal(openScore(sopranoScore(1)).mode.name, 'normal')
-  t.after(() => (mainPointer = 'fine'))
-  mainPointer = 'coarse'
-  assert.equal(openScore(sopranoScore(1)).mode.name, 'notes')
+test('a score with no notes opens in Notes, where the first letter is its first note', () => {
+  const editor = openScore(sopranoScore(1))
+  assert.equal(editor.mode.name, 'notes')
+  assert.deepEqual(written(keyed(editor, 'g').score, 0), [
+    'G5:quarter',
+    'r:quarter',
+    'r:half',
+  ])
 })
 
 test('editing is turned on and off again, and the selection stays', () => {
@@ -1822,7 +1830,7 @@ test('reading is a way of viewing, which editing ends', () => {
 })
 
 test('a part changed to an alto in Notes takes the next note beside the moved one', () => {
-  let editor = type(toggleNotes(openScore(sopranoScore(1))), 'G')
+  let editor = type(openScore(sopranoScore(1)), 'G')
   assert.deepEqual(written(editor.score, 0), [
     'G5:quarter',
     'r:quarter',
@@ -1842,7 +1850,7 @@ test('a part changed to an alto in Notes takes the next note beside the moved on
 })
 
 test('a fingering system chosen while viewing moves no note and keeps undo whole', () => {
-  let editor = type(toggleNotes(openScore(sopranoScore(1))), 'G')
+  let editor = type(openScore(sopranoScore(1)), 'G')
   editor = changeRecorderSize(editor, 'alto')
   editor = showRecorderSystem(setEditing(editor, false), 'german')
   assert.deepEqual(editor.score.parts[0]?.recorder, {
@@ -2570,7 +2578,7 @@ test('a piano part made a recorder part reads the same, and undo brings the pian
     time: { beats: 4, beatType: 4 },
     measures: 2,
   })
-  let editor = copy(type(toggleNotes(openScore(piano)), 'G'))
+  let editor = copy(type(openScore(piano), 'G'))
   // The selection and the cursor are on the lower staff, which goes.
   editor = select(editor, { part: 0, staff: 1, measure: 1, voice: 0, event: 0 })
   editor = changeInstrument(editor, 'recorder')
@@ -2604,7 +2612,7 @@ test('a part made a recorder part says how many notes the recorder cannot play',
     time: { beats: 4, beatType: 4 },
     measures: 1,
   })
-  let editor = pitchOctave(type(toggleNotes(openScore(piano)), 'A'), -1)
+  let editor = pitchOctave(type(openScore(piano), 'A'), -1)
   editor = changeInstrument(type(editor, 'C'), 'recorder')
   assert.deepEqual(written(editor.score, 0), [
     'A4:quarter',
@@ -2741,7 +2749,7 @@ const D4_ON_SECOND = {
 } as const
 
 function scoreOf(instrument: Instrument, measures: number): Editor {
-  return openScore(
+  return normalOn(
     newScore({
       id: 'test',
       title: 'Test',
@@ -2932,7 +2940,7 @@ test('copied notes are pasted with their fingers and fermatas on the same instru
   const guitarPart = guitar().score.parts[0]
   assert.ok(guitarPart)
   const both = piano().score
-  let editor = openScore({ ...both, parts: [...both.parts, guitarPart] })
+  let editor = normalOn({ ...both, parts: [...both.parts, guitarPart] })
   editor = toggleNotes(type(toggleNotes(editor), 'C'))
   editor = hold(finger(select(editor, eventOf(0, 0)), '2'))
   const copied = copy(editor)

@@ -1101,7 +1101,6 @@ test('a typed line says what Enter will do, does it, and Escape cancels one, eac
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Typed line')
   const mode = page.locator('.status .mode')
-  await page.keyboard.press('n')
   await page.keyboard.press(':')
   const line = page.getByRole('combobox', { name: 'Typed line' })
   await line.waitFor()
@@ -1206,7 +1205,6 @@ test('the typed line completes as a shell does: Tab takes what fits best, the ar
 test('when the page cannot be drawn, it says so and the score is saved as it was left', async () => {
   const { page } = await openApp()
   await newRecorderScore(page, 'Stopped')
-  await page.keyboard.press('n')
   await page.keyboard.press('g')
   // The browser itself fails while the typed line is drawn.
   await page.evaluate(() => {
@@ -2619,7 +2617,6 @@ test('what another tab saves of a deleted score is kept, whether or not it is pu
   await other.getByRole('button', { name: 'More for Shared' }).click()
   await other.getByRole('menuitem', { name: 'Delete' }).click()
   await other.getByText('Deleted “Shared”.').waitFor()
-  await page.keyboard.press('n')
   await page.keyboard.press('g')
   const saved = await savedScore(page, 'Shared')
   assert.equal(firstVoice(saved, 0)?.[0]?.notes[0]?.step, 'G')
@@ -2756,7 +2753,6 @@ test('the browser is asked to keep the library once it has a score of its own', 
   assert.equal(await asked(), null)
 
   await newRecorderScore(page, 'Mine')
-  await page.keyboard.press('n')
   await page.keyboard.press('g')
   await savedScore(page, 'Mine')
   assert.equal(await asked(), '1')

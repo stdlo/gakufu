@@ -133,7 +133,6 @@ test('closing the panel ends what was started from it', async () => {
   await page.getByRole('button', { name: 'Start' }).waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
   // The score is its own again: a typed note is written.
-  await page.keyboard.press('n')
   await page.keyboard.press('g')
   assert.deepEqual(namesAndLengths(await savedScore(page, 'Closed'), 0), [
     ['G5', 'quarter'],
@@ -204,7 +203,7 @@ test('a take played to the click on a MIDI instrument is written into its measur
   )
   await page.locator('.playhead').waitFor()
   // A typed note is refused while the take runs.
-  await page.keyboard.press('n')
+  await page.keyboard.press('g')
   await page.getByText('Playing in. Stop or Esc').waitFor()
 
   // G a little late, A a little early, and B held for two beats.
@@ -417,7 +416,6 @@ test('opening another popover does not end a take, and Escape then does', async 
 test('a take leaves the playback at the speed its slider shows', async () => {
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Slow')
-  await page.keyboard.press('n')
   for (const key of ['g', 'a', 'b', 'a']) await page.keyboard.press(key)
   await page.keyboard.press('Escape')
   await playAt(page, '0.5')
@@ -546,7 +544,6 @@ test('with measures selected on both staves, a take goes to both unless told oth
 test('what a take writes over is shown before it is written, and is there again with one Undo', async () => {
   const { page, errors } = await openApp(midiKeyboard)
   await newRecorderScore(page, 'Over')
-  await page.keyboard.press('n')
   for (const key of ['g', 'a', 'b', 'a']) await page.keyboard.press(key)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Home')
@@ -640,7 +637,6 @@ test('a browser with no Web MIDI says so in words, and the score is still edited
     .getByText('No Web MIDI here. Use Chrome or Edge, or the microphone.')
     .waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
-  await page.keyboard.press('n')
   await page.keyboard.press('g')
   assert.deepEqual(namesAndLengths(await savedScore(page, 'No MIDI'), 0), [
     ['G5', 'quarter'],

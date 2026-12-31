@@ -129,7 +129,6 @@ test("on paper, the look's grain and tinted ground are gone", async () => {
 test('a score saved as a Gakufu file opens again as a second score', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Kept')
-  await page.keyboard.press('n')
   for (const key of ['g', 'a']) await page.keyboard.press(key)
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -174,7 +173,6 @@ function titles(page: Page): Promise<string[]> {
 test('a score shared as a link opens in a browser that never had Gakufu, and is in its library once it is kept', async () => {
   const sender = await openApp()
   await newRecorderScore(sender.page, 'Shared')
-  await sender.page.keyboard.press('n')
   for (const key of ['g', 'a']) await sender.page.keyboard.press(key)
   const link = await copiedLink(sender.page, 438)
   const sent = await savedScore(sender.page, 'Shared')
@@ -543,7 +541,6 @@ test('a score exported as MIDI, from the library or the editor, opens again as a
   assert.equal(fromLibrary.suggestedFilename(), 'Study in A minor.mid')
 
   await newRecorderScore(page, 'Whistled')
-  await page.keyboard.press('n')
   for (const key of ['g', 'a', '6', 'b']) await page.keyboard.press(key)
   await page.keyboard.press('Control+k')
   await page.keyboard.type('Export MIDI')
@@ -1002,7 +999,6 @@ test('undone back to what is stored, a score is not said to be unsaved', async (
 test('the save key saves a copy while a lyric is being typed', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Sung twice')
-  await page.keyboard.press('n')
   await page.keyboard.press('g')
   await page.keyboard.press('Escape')
   await page.keyboard.press('w')

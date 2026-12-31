@@ -161,7 +161,6 @@ test('Shift+M makes one voice of two, from the command list too, a deleted rest 
 test('the piano keys are shown for a mouse when they are asked for, and a click writes a note', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Clicked')
-  await page.keyboard.press('n')
   const piano = page.getByRole('group', { name: 'Piano keys' })
   assert.equal(await piano.count(), 0)
   await switchPiano(page)

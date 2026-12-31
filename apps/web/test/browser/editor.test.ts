@@ -24,7 +24,6 @@ import {
 test('a melody typed on the keyboard is drawn and saved', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Typed')
-  await page.keyboard.press('n')
   for (const key of ['g', 'a', '6', 'b']) await page.keyboard.press(key)
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Control+z')
@@ -49,7 +48,6 @@ test('a change is saved by itself within a second, with the page still open', as
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Kept')
   await page.clock.install()
-  await page.keyboard.press('n')
   await page.keyboard.press('g')
   await page.clock.fastForward(1000)
   const score = await storedScore(page, 'Kept')
@@ -71,7 +69,6 @@ function firstNotes(score: Score): string[] | undefined {
 test('a note typed is kept by a reload right after it', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Reloaded')
-  await page.keyboard.press('n')
   await page.keyboard.press('g')
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
@@ -82,7 +79,6 @@ test('a note typed is kept by a reload right after it', async () => {
 test('a note typed is stored at once when the page is hidden, as when another app comes in front of it', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Hidden')
-  await page.keyboard.press('n')
   await page.keyboard.press('g')
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden' })
@@ -110,7 +106,6 @@ function spacesUnderStaff(page: Page): Promise<number> {
 test("a soprano recorder's low C is drawn under the staff and fingered as its lowest note", async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Low C')
-  await page.keyboard.press('n')
   await page.keyboard.press('c')
   await page.keyboard.press('Control+ArrowDown')
   assert.equal(await spacesUnderStaff(page), 1)
@@ -135,7 +130,6 @@ test("a soprano recorder's low C is drawn under the staff and fingered as its lo
 test('lyrics typed under a melody move from note to note', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Sung')
-  await page.keyboard.press('n')
   for (const key of ['g', 'a', 'b']) await page.keyboard.press(key)
   await page.keyboard.press('Escape')
   await page.keyboard.press('ArrowLeft')
@@ -160,7 +154,6 @@ test('lyrics typed under a melody move from note to note', async () => {
 test('a command run from the palette transposes the score', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Moved')
-  await page.keyboard.press('n')
   await page.keyboard.press('c')
   await page.keyboard.press('Control+k')
   await page
