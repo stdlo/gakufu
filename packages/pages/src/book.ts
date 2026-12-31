@@ -31,6 +31,8 @@ export type BookPage = PrintedPage & {
   isPicture?: boolean
   // It is shown as it was before it was cleaned.
   asItWas?: boolean
+  // Which cleaned picture it has, for one that was cleaned again.
+  version?: string
 }
 
 export type Cleaning = Straightening & {

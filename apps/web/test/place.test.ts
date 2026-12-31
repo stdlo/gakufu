@@ -37,8 +37,10 @@ import {
   type NoteReached,
   type Place,
   type Reached,
+  Refusals,
   type Synced,
 } from '@gakufu/place'
+import type { PagesPiece } from '@gakufu/pages'
 import { readSong, withFields, type Song } from '@gakufu/song'
 import {
   someoneAt,
@@ -49,6 +51,7 @@ import { seal, unseal } from '../../../packages/place/src/sealing.ts'
 import {
   added,
   isSample,
+  joined,
   localGone,
   localOf,
   readAsSeen,
@@ -66,12 +69,13 @@ import {
   listingOf,
   putBack,
   storedNew,
+  storedPiece,
   storedSong,
   type Entry,
   type Gone,
+  type Kept,
   type Left,
   type Noted,
-  type StoredContent,
 } from '../src/stored.ts'
 
 let running: TestPlace
@@ -89,12 +93,13 @@ function device(
   identity: Identity,
   place: Place = placeOf(running.address, identity),
 ) {
-  const stored = new Map<string, StoredContent>()
+  const stored = new Map<string, Kept>()
   const noted = new Map<string, Noted>()
   const open = new Set<string>()
   let reached: Reached = { since: 0, store: undefined }
   // What a sync that was cut short had found, for the one after it.
   let unfinished: Found | undefined
+  const refusals = new Refusals()
   const entry = (id: string): Entry => ({
     stored: stored.get(id),
     noted: noted.get(id),
@@ -108,10 +113,7 @@ function device(
     return left !== undefined
   }
   // Changes a record as its owner does, which leaves what is noted of it.
-  function change(
-    id: string,
-    changed: (now: StoredContent) => StoredContent,
-  ): void {
+  function change(id: string, changed: (now: Kept) => Kept): void {
     const now = stored.get(id)
     if (now) stored.set(id, changed(now))
   }
@@ -143,6 +145,9 @@ function device(
     async add(id, kept) {
       write(id, (now) => added(now, id, kept, `${id} again`))
     },
+    join: async (seen, theirs, base, rev) =>
+      write(seen.id, (now) => joined(now, seen, theirs, base, rev)),
+    noteFilesLacking: async () => assert.fail('No score names a file'),
     forget: async () => noted.clear(),
   }
   return {
@@ -155,11 +160,17 @@ function device(
       const one = stored.get(id)
       return one && 'song' in one ? one.song : undefined
     },
+    pieceOf(id: string): PagesPiece | undefined {
+      const one = stored.get(id)
+      return one && 'piece' in one ? one.piece : undefined
+    },
     idOf: (title: string) =>
       [...stored.values()].find((one) => one.title === title)?.id ?? '',
     isToBeTold: (id: string) => isToBeTold(entry(id)),
     isKept: (id: string) => isKeptAtPlace(entry(id)),
     save: (saved: Score) => stored.set(saved.id, storedNew(saved)),
+    savePiece: (saved: PagesPiece) =>
+      stored.set(saved.id, storedPiece(saved, 1)),
     saveSong: (saved: Song) => stored.set(saved.id, storedSong(saved)),
     delete: (id: string) => change(id, deletedNow),
     putBack: (id: string) => change(id, putBack),
@@ -194,6 +205,7 @@ function device(
         reached,
         note,
         found,
+        refusals,
         isAsking,
       )
       unfinished = undefined
@@ -233,7 +245,16 @@ async function held(
 }
 
 // What a sync that had nothing to say of resolves with, but for `since`.
-const QUIET = { copies: 0, waiting: 0, unsent: 0, wrong: [], newer: [] }
+const QUIET = {
+  copies: 0,
+  waiting: 0,
+  unsent: 0,
+  held: 0,
+  wrong: [],
+  newer: [],
+}
+// Why a place takes nothing of a score that is too large for it.
+const TOO_LARGE = new PlaceError('Too large for this place', 413)
 
 async function twoDevices() {
   const identity = await someoneAt(running)
@@ -404,7 +425,7 @@ test('a place with no room for a score leaves the library as it is and says why'
   assert.deepEqual(await phone.sync(), {
     ...QUIET,
     since: 0,
-    refused: 'tooLarge',
+    refused: TOO_LARGE,
   })
   assert.deepEqual(phone.scores(), ['Aria @undefined'])
 })
@@ -910,9 +931,149 @@ test('a sync cut short goes on past the scores a place refused: each is asked fo
   assert.deepEqual(await phone.sync(), {
     ...QUIET,
     since: 0,
-    refused: 'tooLarge',
+    refused: TOO_LARGE,
   })
   assert.deepEqual(asked, [0, 'b', 'c', 'd', 'c'])
+})
+
+// A place that refuses every write, as whatever is given last to `refuse`, and
+// counts them.
+function refusingPlace(identity: Identity) {
+  const sent: string[] = []
+  let why: PlaceError | undefined
+  const place = otherwise(identity, ({ write }) => ({
+    async write(...written) {
+      sent.push(written[0])
+      if (why) throw why
+      await write(...written)
+    },
+  }))
+  return {
+    place,
+    sent,
+    refuse(error: PlaceError | undefined) {
+      why = error
+    },
+  }
+}
+
+test('no refusal makes a loop: whatever a place refuses a score with, it is sent once a minute, then less and less often, and at once when it was changed', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 })
+  for (const why of [
+    new PlaceError('Failed', 500),
+    new PlaceError('Never heard of it', 400),
+    TOO_LARGE,
+    new PlaceError('No room', 507),
+  ]) {
+    const identity = await someoneAt(running)
+    const { place, sent, refuse } = refusingPlace(identity)
+    const phone = device(identity, place)
+    phone.save(score('a', 'Aria'))
+    refuse(why)
+    // Every second of an hour, as if something always asked for a sync.
+    for (let second = 0; second < 3600; second += 10) {
+      await phone.sync().catch(() => undefined)
+      t.mock.timers.tick(10_000)
+    }
+    // After 0, 1, 3, 7, 15, and 31 minutes.
+    assert.equal(sent.length, 6, why.message)
+    const { refused } = await phone.sync()
+    assert.equal(refused, why)
+
+    refuse(undefined)
+    phone.save(score('a', 'Aria, edited'))
+    t.mock.timers.tick(1000)
+    await phone.sync()
+    await phone.sync()
+    assert.deepEqual(phone.scores(), ['Aria, edited @1'])
+  }
+})
+
+test('a score that a place fails on holds up no other for longer than one sync', async () => {
+  const identity = await someoneAt(running)
+  const phone = device(
+    identity,
+    otherwise(identity, ({ write }) => ({
+      async write(id, ...sent) {
+        if (id === 'a') throw new PlaceError('Failed', 500)
+        await write(id, ...sent)
+      },
+    })),
+  )
+  for (const id of ['a', 'b', 'c']) phone.save(score(id, `Study ${id}`))
+  await assert.rejects(phone.sync(), PlaceError)
+  const { refused, unsent } = await phone.sync()
+  assert.equal(refused?.message, 'Failed')
+  assert.equal(unsent, 0)
+  assert.deepEqual(phone.scores(), [
+    'Study a @undefined',
+    'Study b @1',
+    'Study c @1',
+  ])
+})
+
+test('a score that a place can’t give is asked for again only after a wait, and the others come', async () => {
+  const identity = await someoneAt(running)
+  const desk = device(identity)
+  for (const id of ['a', 'b']) desk.save(score(id, `Study ${id}`))
+  await desk.sync()
+  const read: string[] = []
+  const phone = device(
+    identity,
+    otherwise(identity, (honest) => ({
+      read(id) {
+        read.push(id)
+        if (id === 'a') throw new PlaceError('Failed', 500)
+        return honest.read(id)
+      },
+    })),
+  )
+  await assert.rejects(phone.sync(), PlaceError)
+  for (let time = 0; time < 5; time += 1) {
+    const { refused, waiting } = await phone.sync(true)
+    assert.equal(refused?.message, 'Failed')
+    assert.equal(waiting, 1)
+  }
+  assert.deepEqual(read, ['a', 'b'])
+  assert.deepEqual(phone.scores(), ['Study b @1'])
+})
+
+test('what there was no room for is sent once something was deleted', async () => {
+  const identity = await someoneAt(running)
+  const { place, refuse } = refusingPlace(identity)
+  const phone = device(identity, place)
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  refuse(new PlaceError('No room', 507))
+  phone.save(score('b', 'Bourrée'))
+  await phone.sync()
+  refuse(undefined)
+  await phone.sync()
+  assert.deepEqual(phone.scores(), ['Aria @1', 'Bourrée @undefined'])
+  phone.delete('a')
+  await phone.sync()
+  assert.deepEqual(phone.scores(), ['Bourrée @1'])
+})
+
+test('a score of pages that two devices changed while apart is one on both, and nothing is sent of it from then on', async () => {
+  const { phone, desk } = await twoDevices()
+  const piece = { id: 'p', title: 'Study', composer: '', book: 'b' }
+  desk.savePiece(piece)
+  await desk.sync()
+  await phone.sync()
+  const both = { ...piece, title: 'Study in C', composer: 'Sor' }
+  desk.savePiece({ ...piece, composer: 'Sor' })
+  phone.savePiece({ ...piece, title: 'Study in C' })
+  for (const one of [desk, phone, desk]) await one.sync()
+  assert.deepEqual(desk.pieceOf('p'), both)
+  assert.deepEqual(phone.pieceOf('p'), both)
+  assert.equal((await phone.sync()).since, 3)
+
+  // What one of them has already is not sent once more by the other.
+  desk.savePiece({ ...both, composer: 'Fernando Sor', title: 'Study' })
+  phone.savePiece({ ...both, title: 'Study' })
+  for (const one of [desk, phone, desk, phone]) await one.sync()
+  assert.equal((await phone.sync()).since, 4)
 })
 
 test('a sync cut short goes on past the scores a newer Gakufu sealed, and comes to the others', async () => {

@@ -89,6 +89,15 @@ export function loadPages(): Promise<typeof import('./book/showing.ts')> {
   )
 }
 
+// What tells how pages stand with the server and this device, and fetches them or
+// takes them off it. It is for who syncs and has books.
+export function loadStanding(): Promise<typeof import('./book/standing.ts')> {
+  return fetched(
+    () => import('./book/standing.ts'),
+    'It didn’t load. Check the network, then try again.',
+  )
+}
+
 // The page a list is changed on. Most visits change none.
 export async function loadListPage(): Promise<ComponentType<{ id: string }>> {
   const { ListPage } = await fetched(
@@ -96,6 +105,15 @@ export async function loadListPage(): Promise<ComponentType<{ id: string }>> {
     'The list didn’t load. Check the network, then open it.',
   )
   return ListPage
+}
+
+// The steps to have a tab's own page hand it to Gakufu. Most visits read none.
+export async function loadBringTabSteps(): Promise<ComponentType> {
+  const { BringTabSteps } = await fetched(
+    () => import('./BringTabSteps.tsx'),
+    'The steps didn’t load. Check the network, then open them.',
+  )
+  return BringTabSteps
 }
 
 // What asks which part of a score a new one is made of. Most visits make none.
@@ -232,4 +250,31 @@ export async function loadPlacePanel(): Promise<ComponentType> {
     'It didn’t load. Check the network.',
   )
   return PlacePanel
+}
+
+// The list of who uses the server, which only its admin opens.
+export async function loadPeoplePanel(): Promise<ComponentType> {
+  const { PeoplePanel } = await fetched(
+    () => import('./place/PeoplePanel.tsx'),
+    'It didn’t load. Check the network.',
+  )
+  return PeoplePanel
+}
+
+// Whom the features being tried are on for, which only an admin opens.
+export async function loadFeaturesPanel(): Promise<ComponentType> {
+  const { FeaturesPanel } = await fetched(
+    () => import('./place/FeaturesPanel.tsx'),
+    'It didn’t load. Check the network.',
+  )
+  return FeaturesPanel
+}
+
+// What reads a code with the camera. Only a device that is being added to
+// others scans one.
+export function loadCamera(): Promise<typeof import('./place/camera.ts')> {
+  return fetched(
+    () => import('./place/camera.ts'),
+    'The scanner didn’t load. Type the code.',
+  )
 }

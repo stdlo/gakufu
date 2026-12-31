@@ -33,8 +33,9 @@ import {
 import { askToKeep } from '../keeping.ts'
 import type { ScoreList } from '../lists.ts'
 import { deletedNow, storedPiece, type StoredPiece } from '../stored.ts'
+import { wholeOf, withPieces } from './bookList.ts'
 import { loadPiece } from './books.ts'
-import { wholeOf } from './gathering.ts'
+import { BOOK_AND_BESIDE, putBook } from './putBook.ts'
 
 // Runs one change in one transaction, and resolves once it is stored. The
 // commit is not asked for, since some of what is written waits for a read.
@@ -62,8 +63,8 @@ export async function beginBook(book: Book): Promise<void> {
 export async function keepBook(book: Book, composer: string): Promise<string> {
   const { id, name: title } = book
   const piece = { id: newId(), title, composer, book: id }
-  await change([...PIECE, BOOKS], (transaction) => {
-    transaction.objectStore(BOOKS).put(book)
+  await change([...PIECE, ...BOOK_AND_BESIDE], (transaction) => {
+    putBook(transaction, book)
     putRecord(transaction, storedPiece(piece, pagesUnder(partsOf(piece, book))))
   })
   tellOfChange()
@@ -84,15 +85,17 @@ export async function changeBook(
   made: (book: StoredBook) => StoredBook,
 ): Promise<StoredBook | undefined> {
   let changed: StoredBook | undefined
-  await change([BOOKS], (transaction) => {
-    const store = transaction.objectStore(BOOKS)
-    const read: IDBRequest<StoredBook | undefined> = store.get(id)
+  await change([...BOOK_AND_BESIDE], (transaction) => {
+    const read: IDBRequest<StoredBook | undefined> = transaction
+      .objectStore(BOOKS)
+      .get(id)
     read.onsuccess = () => {
       if (!read.result) return
       changed = made(read.result)
-      store.put(changed)
+      if (changed !== read.result) putBook(transaction, changed)
     }
   })
+  tellOfChange()
   return changed
 }
 
@@ -107,7 +110,8 @@ export async function keepTurned(
 ): Promise<StoredBook | undefined> {
   let changed: StoredBook | undefined
   const whole = { page: index, top: 0, bottom: page.height }
-  await change([...PIECE, BOOKS], (transaction) => {
+  const turned = { ...page, version: newId() }
+  await change([...PIECE, ...BOOK_AND_BESIDE], (transaction) => {
     const books = transaction.objectStore(BOOKS)
     const read: IDBRequest<StoredBook | undefined> = books.get(id)
     const all: IDBRequest<StoredPiece[]> = transaction
@@ -116,8 +120,11 @@ export async function keepTurned(
     all.onsuccess = () => {
       if (!read.result) return
       const { pages, from } = read.result
-      changed = { ...read.result, pages: framed(pages.with(index, page), from) }
-      books.put(changed)
+      changed = {
+        ...read.result,
+        pages: framed(pages.with(index, turned), from),
+      }
+      putBook(transaction, changed)
       for (const record of all.result) {
         const { piece } = record
         const at = (piece.parts ?? []).findIndex((part) => part.page === index)
@@ -127,6 +134,7 @@ export async function keepTurned(
       }
     }
   })
+  tellOfChange()
   return changed
 }
 
@@ -209,26 +217,6 @@ export async function saveCutting(
   if (isElsewhere) throw new CutElsewhere()
 }
 
-// The scores of a book's list with those of its pieces that are added to it,
-// each after that of the nearest piece before it. The others stay as they were
-// put there.
-function withPieces(
-  listed: string[],
-  ofPieces: string[],
-  isAdded: (score: string) => boolean,
-): string[] {
-  const scores = [...listed]
-  for (const [index, score] of ofPieces.entries()) {
-    if (scores.includes(score) || !isAdded(score)) continue
-    const before = ofPieces
-      .slice(0, index)
-      .findLast((one) => scores.includes(one))
-    const at = before === undefined ? 0 : scores.indexOf(before) + 1
-    scores.splice(at, 0, score)
-  }
-  return scores
-}
-
 // Stores that a score of notes was read of a piece, in one step with its place
 // in the book as the library shows it, which is a list under the book's id. It
 // takes the place of one that was read of the piece before.
@@ -237,7 +225,7 @@ export async function keepRead(
   { piece, score }: { piece: string; score: string },
   isInList: boolean,
 ): Promise<void> {
-  await change([BOOKS, LISTS], (transaction) => {
+  await change([...BOOK_AND_BESIDE, LISTS], (transaction) => {
     const books = transaction.objectStore(BOOKS)
     const lists = transaction.objectStore(LISTS)
     const read: IDBRequest<StoredBook | undefined> = books.get(id)
@@ -247,7 +235,7 @@ export async function keepRead(
       if (!read.result || !cutting) return
       const earlier = cutting.pieces.find((one) => one.id === piece)?.score
       const pieces = withScore(cutting.pieces, piece, score)
-      books.put(asCut(read.result, { ...cutting, pieces }))
+      putBook(transaction, asCut(read.result, { ...cutting, pieces }))
       if (!isInList) return
       const { name, scores = [] } = kept.result ?? { name: cutting.name }
       const listed = scores.map((one) => (one === earlier ? score : one))
@@ -291,10 +279,10 @@ export async function keepPieces(
   const wanted = pieces.flatMap(({ isTicked, score }) =>
     isTicked && score !== undefined ? [score] : [],
   )
-  await change([...PIECE, BOOKS, LISTS], (transaction) => {
+  await change([...PIECE, ...BOOK_AND_BESIDE, LISTS], (transaction) => {
     const books = transaction.objectStore(BOOKS)
     const lists = transaction.objectStore(LISTS)
-    const read: IDBRequest<Book | undefined> = books.get(id)
+    const read: IDBRequest<StoredBook | undefined> = books.get(id)
     const all: IDBRequest<StoredPiece[]> = transaction
       .objectStore('pieces')
       .getAll()
@@ -307,7 +295,7 @@ export async function keepPieces(
       }
       const ofBook = all.result.filter(({ piece }) => piece.book === id)
       const now = Date.now()
-      books.put({ ...book, name, cutting: { ...cutting, pieces } })
+      putBook(transaction, { ...book, name, cutting: { ...cutting, pieces } })
       for (const record of ofBook) {
         const { piece, deleted } = record
         const isDropped = piece.cut && !wanted.includes(piece.id)

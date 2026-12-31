@@ -2,11 +2,21 @@ import { linesThatBegin, sizeOf, type Book } from '@gakufu/pages'
 import { textThatFits } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
 import { keepAwake } from '../awake.ts'
+import { hasPlace } from '../place.ts'
 import { bookAddress } from './address.ts'
 import { dropBook, keepBook } from './changeBooks.ts'
 import { PagesFailed } from './drawing.ts'
 import { pagesInWords, sizeInWords } from './inWords.ts'
+import { takesToSend } from './packs.ts'
 import { takeBook } from './takeBook.ts'
+
+// How much of the person's room syncing a book takes, and whether it fits.
+function syncingTakes(takes: number, left: number): string {
+  const said = `Syncing it takes ${sizeInWords(takes)} of the ${sizeInWords(left)} you have left.`
+  return takes > left
+    ? `${said} It is kept on this device only until there is room.`
+    : said
+}
 
 const NOT_STORED = 'The browser refused to store the pages.'
 
@@ -23,6 +33,7 @@ export function KeepPages(props: {
   const { files, pages } = props
   const [progress, setProgress] = useState<{ page: number; of: number }>()
   const [taken, setTaken] = useState<Book>()
+  const [left, setLeft] = useState<number>()
   const isKept = useRef(false)
   const onLeft = useRef(props.onLeft)
   useEffect(() => {
@@ -58,6 +69,15 @@ export function KeepPages(props: {
   // A long book takes longer than a tablet that nobody touches stays on.
   const isTaking = taken === undefined
   useEffect(() => (isTaking ? keepAwake() : undefined), [isTaking])
+
+  // What syncing it takes is said beside how much room there is for that. A
+  // server that can't be asked now is asked again once the book is kept.
+  useEffect(() => {
+    if (!taken || !hasPlace()) return
+    import('../place/roomLeft.ts')
+      .then(({ roomLeft }) => roomLeft())
+      .then(setLeft, () => undefined)
+  }, [taken])
 
   async function keep(book: Book, form: FormData) {
     const typed = (field: string) => String(form.get(field) ?? '').trim()
@@ -101,6 +121,7 @@ export function KeepPages(props: {
       <p role="status">
         {pagesInWords(taken.pages.length)}, {sizeInWords(sizeOf(taken))}
       </p>
+      {left !== undefined && <p>{syncingTakes(takesToSend(taken), left)}</p>}
       <label className="field">
         <span>Title</span>
         <input name="title" defaultValue={taken.name} autoComplete="off" />

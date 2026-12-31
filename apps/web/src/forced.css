@@ -60,6 +60,11 @@
     border: 2px solid CanvasText;
   }
 
+  .room-bar > span {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
   /* A picture of a colour, a paper, or a look is of its own colours. */
   .pictures > label > .name + * {
     forced-color-adjust: none;
@@ -79,8 +84,9 @@
 
   /* The score is ink on its own paper, with the cursors in their colours, as
      it is printed, and the piano's keys are black and white, with the one at
-     the cursor in its colour. */
+     the cursor in its colour. A code is black on white for a camera. */
   .page,
+  .shown-code,
   .entry-piano,
   .source-page,
   :is(.side, .chord-look-up) svg {

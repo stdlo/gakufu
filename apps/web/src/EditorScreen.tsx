@@ -12,6 +12,7 @@ import { keepAwake } from './awake.ts'
 import { ChangeBar } from './circle/ChangeBar.tsx'
 import type { Held } from './circle/circles.ts'
 import { CircleButton, CircleTools } from './circle/CircleTools.tsx'
+import { useCircle } from './circle/hasCircle.ts'
 import { NOTHING } from './clearOfWork.ts'
 import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
@@ -263,8 +264,9 @@ export function EditorScreen(props: {
   const isFingeringOn = hasFingering && !(isPhone && hasIssues)
   const showsFingering = isFingeringOn && !reading
   // By touch the circle of choices takes the place of the rows of tools for
-  // notes and measures, by a setting. What is held has it open.
-  const hasCircle = isByTouch && settings.circle === 'on'
+  // notes and measures. What is held has it open.
+  const usesCircle = useCircle()
+  const hasCircle = isByTouch && usesCircle
   const [held, setHeld] = useState<Held>()
   const staysForFinger =
     isByTouch && mode === 'notes' && !(hasFingering && instrument === 'guitar')

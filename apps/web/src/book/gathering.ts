@@ -1,20 +1,10 @@
 // Which scores of the library are a book's, for a book from before the library
 // showed each as one row.
 
-import type { Book } from '@gakufu/pages'
 import type { StoredBook } from '../db.ts'
 import { nameIn, type ScoreList } from '../lists.ts'
 import type { Listed, StoredPiece } from '../stored.ts'
-
-// The score that is all the pages of a book, among the scores that are pages
-// of it: the one with the book's name, where it was duplicated.
-export function wholeOf(
-  ofBook: StoredPiece[],
-  { name }: Book,
-): StoredPiece | undefined {
-  const uncut = ofBook.filter(({ piece }) => !piece.parts)
-  return uncut.find(({ title }) => title === name) ?? uncut[0]
-}
+import { wholeOf } from './bookList.ts'
 
 export type ToGather = {
   lists: ScoreList[]

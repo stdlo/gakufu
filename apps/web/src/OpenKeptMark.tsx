@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { loadEntry } from './db.ts'
 import { KeptMark, readAsKept } from './Place.tsx'
 import { usePlace } from './place.ts'
-import { isKeptAtPlace } from './stored.ts'
+import { isBesideKept, isKeptAtPlace } from './stored.ts'
 
 // The mark of a score that the place has, for the open one. That score alone
 // is read for it, since it is stored after nearly every edit.
@@ -15,8 +15,11 @@ export function OpenKeptMark(props: { id: string }) {
     return readAsKept(
       () =>
         void loadEntry(id).then(
-          ({ listed, noted }) =>
-            setMarked(isKeptAtPlace({ stored: listed, noted })),
+          ({ listed, noted, scan }) =>
+            setMarked(
+              isKeptAtPlace({ stored: listed, noted }) &&
+                (!scan || isBesideKept(scan)),
+            ),
           () => undefined,
         ),
     )

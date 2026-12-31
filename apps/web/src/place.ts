@@ -10,6 +10,7 @@ export type Standing =
   | 'asking'
   | 'kept'
   | 'behind'
+  | 'pagesWait'
   | 'waiting'
   | 'down'
   | 'copied'
@@ -64,6 +65,14 @@ export function usePlace(): State {
   return useSyncExternalStore(subscribe, () => state)
 }
 
+export function addressNow(): string | undefined {
+  return state.address
+}
+
+// Tells of a place that is chosen or left, of how syncing stands, and of each
+// score that is let go.
+export const onPlaceChange = subscribe
+
 export function hasPlace(): boolean {
   return state.address !== undefined
 }
@@ -80,16 +89,19 @@ export function standingNow(): Standing | undefined {
 
 export function setStanding(standing: Standing, says: string): void {
   // That a second copy was made stays said until the page is opened again.
-  const isOver = ['kept', 'asking', 'behind', 'noWords'].includes(standing)
+  const isOver = ['kept', 'asking', 'behind', 'pagesWait', 'noWords'].includes(
+    standing,
+  )
   if (state.standing === 'copied' && isOver) return
   set({ address: state.address, standing, says })
 }
 
-// What is wrong with syncing, in words, and nothing while all is well: each
-// score's mark then says it.
+// What is wrong with syncing, in words, and nothing while all is well, or only
+// some pages wait: each score's row then says it.
 export function useSyncProblem(): string | undefined {
   const { standing, says } = usePlace()
-  return standing === 'kept' || standing === 'asking' ? undefined : says
+  const isWell = ['kept', 'asking', 'pagesWait'].includes(standing ?? 'kept')
+  return isWell ? undefined : says
 }
 
 export function onSynced(listener: () => void): () => void {
@@ -174,6 +186,10 @@ async function heldForEditor(name: string): Promise<() => void> {
 // the next is opened while the last is still being stored.
 let heldOpen = 0
 
+export function isAnyHeld(): boolean {
+  return heldOpen > 0
+}
+
 // A score that is held open. `letGo` ends that. `renew` lets it go and holds
 // it again, after a sync that waits to replace it has.
 export type Held = { letGo: () => void; renew: () => Promise<void> }
@@ -193,6 +209,7 @@ export async function holdOpen(id: string): Promise<Held> {
     letGo() {
       heldOpen -= 1
       letLockGo()
+      for (const listener of listeners) listener()
       syncSoon()
     },
     async renew() {

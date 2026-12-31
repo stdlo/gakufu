@@ -2,7 +2,8 @@ import { loadPages } from '../lazy.ts'
 import { PlainRow, useRowActions, type RowProps } from '../PlainRow.tsx'
 import { bookAddress } from './address.ts'
 import { loadBook, loadPiece } from './books.ts'
-import { ON_THIS_DEVICE, pagesInWords } from './inWords.ts'
+import { pagesInWords } from './inWords.ts'
+import { useHere } from './useHere.tsx'
 import { usePdfExport } from './usePdfExport.tsx'
 
 const GONE = 'It is no longer in the library.'
@@ -13,10 +14,12 @@ async function duplicate(id: string): Promise<string> {
 }
 
 // One score of the library that is pages.
-export function PagesRow(props: RowProps) {
-  const { listed, face, hasPlace } = props
+// In its book's row, that says why the book's pages are not synced.
+export function PagesRow(props: RowProps & { isInBook: boolean }) {
+  const { listed, face, isInBook } = props
   const { run, duplicating, deleting, said } = useRowActions(props, duplicate)
   const pdf = usePdfExport(run, read)
+  const here = useHere([listed.id], run)
 
   async function read() {
     const stored = await loadPiece(listed.id)
@@ -29,7 +32,11 @@ export function PagesRow(props: RowProps) {
     <PlainRow
       face={face}
       sign="sheet"
-      facts={[pagesInWords(listed.pages ?? 0), hasPlace && ON_THIS_DEVICE]}
+      facts={[
+        pagesInWords(listed.pages ?? 0),
+        isInBook && here.held ? undefined : here.where,
+      ]}
+      isKept={here.isSynced}
       items={[
         {
           label: 'Cut into pieces',
@@ -40,10 +47,13 @@ export function PagesRow(props: RowProps) {
         },
         duplicating,
         { label: 'Export PDF', run: () => void run(pdf.start) },
+        ...here.keeping,
+        ...here.removing,
         deleting,
       ]}
     >
       {said}
+      {!isInBook && here.said}
       {pdf.said && (
         <p className="row-note" role="status">
           {pdf.said}

@@ -9,3 +9,9 @@ database_name = "gakufu-place"
 # The id `wrangler d1 create gakufu-place` prints goes here.
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
+
+# Where people's files are. `wrangler r2 bucket create gakufu-place-files`
+# makes it. Without these lines the place keeps scores and no files.
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "gakufu-place-files"

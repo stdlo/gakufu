@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
+import { useTried } from './features.ts'
 import { Fold } from './Fold.tsx'
 import { loadEveryLook, LOOKS } from './looks.ts'
 import { Measure } from './Measure.tsx'
@@ -80,7 +81,7 @@ const OF_THE_KEYS = [
   },
 ] as const
 
-// How a finger changes the score.
+// How a finger changes the score, for whoever is offered the circle.
 const OF_TOUCH = [
   { key: 'circle', on: 'on', off: 'off', label: 'Circle menu' },
   {
@@ -269,6 +270,7 @@ function Switches(props: {
 // that waits until they are in sight.
 export function AppOptions({ isInSight }: { isInSight: boolean }) {
   const settings = useSettings()
+  const isCircleOffered = useTried('circleMenu')
   const [hasLooks, setHasLooks] = useState(false)
   useEffect(() => {
     if (!isInSight) return
@@ -349,9 +351,11 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
         <Fold name="Keys" className="for-keys">
           <Switches settings={settings} of={OF_THE_KEYS} />
         </Fold>
-        <Fold name="Touch" className="for-touch">
-          <Switches settings={settings} of={OF_TOUCH} />
-        </Fold>
+        {isCircleOffered && (
+          <Fold name="Touch" className="for-touch">
+            <Switches settings={settings} of={OF_TOUCH} />
+          </Fold>
+        )}
       </div>
     </>
   )

@@ -29,8 +29,8 @@ export const INK_COLOURS: Record<Ink, { light: string; dark: string }> = {
 
 // One line, from where the pencil touched the page to where it was lifted.
 export type Stroke = {
-  // When it was written, in milliseconds. No two on a page have the same, and
-  // a later one lies over the ones before it.
+  // When it was written, in milliseconds and a random part of one. No two on a
+  // page have the same, and a later one lies over the ones before it.
   id: number
   ink: Ink
   // How thick it is and the places it goes through, each across and then down:

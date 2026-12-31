@@ -89,9 +89,13 @@ async function stored<Cleaned extends { picture: Gray }>(
   const picture = { width, height, data: new Uint8Array(width * height) }
   const row = new Uint8Array(long)
   for (let y = 0; y < height; y += 1) {
-    // Each row says what differs from the one above it.
+    // Each row says first whether it is as it is, or what differs from the byte
+    // before, 1, or from the row above, 2.
+    const start = y * (long + 1)
+    const way = rows[start]
     for (let at = 0; at < long; at += 1) {
-      row[at] = (row[at] ?? 0) + (rows[y * (long + 1) + 1 + at] ?? 0)
+      const before = [0, row[at - 1] ?? 0, row[at] ?? 0][way ?? 0] ?? 0
+      row[at] = before + (rows[start + 1 + at] ?? 0)
     }
     for (let x = 0; x < width; x += 1) {
       const two = row[Math.floor(x / 2)] ?? 0

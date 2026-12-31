@@ -22,6 +22,7 @@ import {
   type StoredPiece,
 } from '../stored.ts'
 import { change } from './changeBooks.ts'
+import { BOOK_AND_BESIDE, putBook } from './putBook.ts'
 import {
   booksToGather,
   booksToGatherAgain,
@@ -80,10 +81,12 @@ function readOwn(
 // Calls a book something else, with every score in it that has the book's name
 // in its own, those included that are deleted and can be put back.
 export async function renameBook(id: string, name: string): Promise<void> {
-  await change([...PIECE, 'scores', BOOKS, LISTS], (transaction) => {
+  const stores = [...PIECE, 'scores', ...BOOK_AND_BESIDE, LISTS]
+  await change(stores, (transaction) => {
     const lists = transaction.objectStore(LISTS)
-    const books = transaction.objectStore(BOOKS)
-    const ofPages: IDBRequest<StoredBook | undefined> = books.get(id)
+    const ofPages: IDBRequest<StoredBook | undefined> = transaction
+      .objectStore(BOOKS)
+      .get(id)
     const kept: IDBRequest<ScoreList | undefined> = lists.get(id)
     kept.onsuccess = () => {
       const list = kept.result
@@ -101,7 +104,7 @@ export async function renameBook(id: string, name: string): Promise<void> {
       const pages = ofPages.result
       if (pages) {
         const { cutting } = pages
-        books.put({
+        putBook(transaction, {
           ...pages,
           name: renamed(pages.name),
           ...(cutting && {

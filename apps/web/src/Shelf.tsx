@@ -203,14 +203,16 @@ export function Shelf(props: {
     setOpen(openBooks())
   }
 
-  function scoreRow(shown: ScoreShown, face: Face, saysPlace: boolean) {
+  const isKeptAtPlace = (listed: Listed) =>
+    atPlace.kept.get(listed.id) === markOf(listed)
+
+  function scoreRow(shown: ScoreShown, face: Face, isInBook = false) {
     const { listed } = shown
-    const isKept = atPlace.kept.get(listed.id) === markOf(listed)
+    const isKept = isKeptAtPlace(listed)
     if (!isOfNotes(listed)) {
       const row = {
         listed,
         face,
-        hasPlace: saysPlace,
         isKept,
         onChanged: listAll,
         onDeleted: listDeleted,
@@ -218,7 +220,7 @@ export function Shelf(props: {
       return listed.song ? (
         <SongRow key={listed.id} {...row} onImported={props.onImported} />
       ) : (
-        <PagesRow key={listed.id} {...row} />
+        <PagesRow key={listed.id} {...row} isInBook={isInBook} />
       )
     }
     return (
@@ -238,16 +240,13 @@ export function Shelf(props: {
 
   function bookRow(book: BookShown, time: number | undefined) {
     const { list, own } = book
-    // Pages are kept here alone, which a book of nothing else says once.
-    const isOnlyHere =
-      atPlace.isUsed && own.every(({ pages }) => pages !== undefined)
     return (
       <BookRow
         key={list.id}
         book={book}
         time={time}
         canCut={bookIds.includes(list.id)}
-        isOnlyHere={isOnlyHere}
+        isKept={own.every(isKeptAtPlace)}
         onOpen={(isOpen) => openBook(list.id, isOpen)}
         onChanged={listAll}
         onDeleted={listDeleted}
@@ -257,11 +256,7 @@ export function Shelf(props: {
         {book.rows.map((row) =>
           row.kind === 'deleted'
             ? deletedRow(row, true)
-            : scoreRow(
-                row,
-                { name: row.name, address: addressIn(row) },
-                atPlace.isUsed && !isOnlyHere,
-              ),
+            : scoreRow(row, { name: row.name, address: addressIn(row) }, true),
         )}
       </BookRow>
     )
@@ -273,11 +268,7 @@ export function Shelf(props: {
     if (shown.kind === 'score') {
       const { name, book, time } = shown
       const address = addressIn(shown)
-      return scoreRow(
-        shown,
-        { name, address, book: book?.name, time },
-        atPlace.isUsed,
-      )
+      return scoreRow(shown, { name, address, book: book?.name, time })
     }
     const { list, time } = shown
     const deleted = deletedList(list)

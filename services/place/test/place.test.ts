@@ -16,16 +16,13 @@ import {
   newSecret,
   PlaceError,
   placeOf,
+  roomAt,
   type Identity,
 } from '@gakufu/place'
+import type { Asked, Reason } from '@gakufu/place/protocol'
+import { MovedOn, takeHandover } from '../../../packages/place/src/client.ts'
 import {
-  authorization,
-  conditionOf,
-  type Asked,
-  type Reason,
-} from '@gakufu/place/protocol'
-import { MovedOn } from '../../../packages/place/src/client.ts'
-import {
+  askSigned,
   madeInvites,
   someoneAt,
   startOldOnNode,
@@ -103,40 +100,12 @@ for (const [runtime, start, addressHeader] of [
     after(() => place.stop())
     const someone = () => someoneAt(place)
 
-    // A request signed as `identity`, as written here and not as the
-    // client would write it: a new score's, unless `sent` gives other
-    // headers. `signedAs` changes what is signed from what is sent.
-    async function signed(
+    const signed = (
       identity: Identity,
       method: string,
       path: string,
-      options: {
-        body?: Uint8Array<ArrayBuffer>
-        sent?: Record<string, string>
-        signedAs?: Partial<Asked>
-        at?: number
-      } = {},
-    ): Promise<Response> {
-      const { body = new Uint8Array() } = options
-      const sent = options.sent ?? { 'If-None-Match': '*' }
-      const asked = {
-        address: place.address,
-        method,
-        path,
-        condition: conditionOf(new Headers(sent)),
-        body,
-        ...options.signedAs,
-      }
-      const at = options.at ?? Math.floor(Date.now() / 1000)
-      return fetch(place.address + path, {
-        method,
-        headers: {
-          ...sent,
-          Authorization: await authorization(identity, asked, at),
-        },
-        body: method === 'GET' ? undefined : body,
-      })
-    }
+      options?: Parameters<typeof askSigned>[4],
+    ) => askSigned(place, identity, method, path, options)
 
     test('says what it is and what it takes to a page of any site', async () => {
       const asked = await fetch(`${place.address}/v1/place`)
@@ -170,6 +139,7 @@ for (const [runtime, start, addressHeader] of [
         seq: 1,
         store,
         known: true,
+        features: {},
       })
 
       const other = placeOf(place.address, await stranger())
@@ -213,6 +183,7 @@ for (const [runtime, start, addressHeader] of [
         seq: 2,
         store,
         known: true,
+        features: {},
       })
       await hers.write('a', bytes(5), 2, false)
       assert.deepEqual(await hers.read('a'), {
@@ -234,6 +205,18 @@ for (const [runtime, start, addressHeader] of [
         body: bytes(2),
       })
       assert.equal(await hers.read('a', 1), undefined)
+    })
+
+    test('keeps nothing of what was written on a page before its last write, however often that was', async () => {
+      const identity = await someone()
+      const hers = placeOf(place.address, identity)
+      await hers.write('marks.b.1', new Uint8Array(100), undefined, false)
+      for (let rev = 1; rev <= 20; rev += 1) {
+        await hers.write('marks.b.1', new Uint8Array(100), rev, false)
+      }
+      assert.equal(await hers.read('marks.b.1', 20), undefined)
+      const room = await roomAt(place.address, identity)
+      assert.equal(room?.scores.used, 100)
     })
 
     test('refuses a request signed for another path, another place, another condition, or another body, and stores nothing', async () => {
@@ -421,6 +404,73 @@ for (const [runtime, start, addressHeader] of [
       assert.equal(await tryCode(place.address, code, elsewhere), undefined)
     })
 
+    test('gives out what one device left for another once, and tells the device that left it when it is taken', async () => {
+      const hers = placeOf(place.address, await someone())
+      await hers.leaveHandover('once', bytes(1, 2, 3))
+      assert.equal(await hers.isHandoverTaken('once'), false)
+      assert.deepEqual(
+        await takeHandover(place.address, 'once'),
+        bytes(1, 2, 3),
+      )
+      assert.equal(await hers.isHandoverTaken('once'), true)
+
+      const isNone = refusedFor('noHandover')
+      await assert.rejects(takeHandover(place.address, 'once'), isNone)
+      await assert.rejects(takeHandover(place.address, 'never left'), isNone)
+      const other = placeOf(place.address, await someone())
+      await assert.rejects(other.isHandoverTaken('once'), isNone)
+    })
+
+    test('gives out nothing that the device that left it took back, and forgets by that of none that was taken', async () => {
+      const hers = placeOf(place.address, await someone())
+      const other = placeOf(place.address, await someone())
+      await hers.leaveHandover('taken back', bytes(1))
+      await other.takeBackHandover('taken back')
+      assert.equal(await hers.isHandoverTaken('taken back'), false)
+      await hers.takeBackHandover('taken back')
+      await assert.rejects(
+        takeHandover(place.address, 'taken back'),
+        refusedFor('noHandover'),
+      )
+      await hers.leaveHandover('taken', bytes(1))
+      await takeHandover(place.address, 'taken')
+      await hers.takeBackHandover('taken')
+      assert.equal(await hers.isHandoverTaken('taken'), true)
+    })
+
+    test('of two devices that ask at once for what was left, one is given it', async () => {
+      const hers = placeOf(place.address, await someone())
+      await hers.leaveHandover('raced for', bytes(1))
+      const asked = await Promise.allSettled(
+        [1, 2].map(() => takeHandover(place.address, 'raced for')),
+      )
+      assert.deepEqual(asked.map(({ status }) => status).toSorted(), [
+        'fulfilled',
+        'rejected',
+      ])
+    })
+
+    test('keeps the last thing one key left for a device, of the size of a sealed secret at most, and nothing from a key it does not know', async () => {
+      const hers = placeOf(place.address, await someone())
+      const isNone = refusedFor('noHandover')
+      await hers.leaveHandover('first', bytes(1))
+      await hers.leaveHandover('second', bytes(2))
+      await assert.rejects(takeHandover(place.address, 'first'), isNone)
+      await assert.rejects(hers.isHandoverTaken('first'), isNone)
+      await assert.rejects(
+        hers.leaveHandover('third', new Uint8Array(129)),
+        (error) => error instanceof PlaceError && error.status === 413,
+      )
+      assert.deepEqual(await takeHandover(place.address, 'second'), bytes(2))
+
+      const theirs = placeOf(place.address, await stranger())
+      await assert.rejects(
+        theirs.leaveHandover('fourth', bytes(1)),
+        refusedFor('noNewKeys'),
+      )
+      await assert.rejects(takeHandover(place.address, 'fourth'), isNone)
+    })
+
     // Last, since for the rest of the minute the place then takes no code
     // from a sender whose address it isn't told.
     test('whoever is in goes on where too many wrong invite codes were tried', async () => {
@@ -513,6 +563,39 @@ test('who tried a code is held as a hash, and forgotten when another tries one i
   assert.equal(senders().includes(first), false)
 })
 
+test('what is left for another device can be taken for five minutes, and is not kept after that, nor once it is taken', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'gakufu-place-'))
+  t.after(() => rm(folder, { recursive: true }))
+  const file = join(folder, 'place.sqlite')
+  const place = await startOnNode({}, file)
+  t.after(() => place.stop())
+  const database = new DatabaseSync(file)
+  t.after(() => database.close())
+  const held = () =>
+    database.prepare('SELECT name, sealed FROM handovers').all()
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 })
+  const hers = placeOf(place.address, await someoneAt(place))
+
+  await hers.leaveHandover('in time', bytes(1))
+  t.mock.timers.tick(299_000)
+  assert.deepEqual(await takeHandover(place.address, 'in time'), bytes(1))
+  assert.deepEqual(
+    held().map((row) => ({ ...row })),
+    [{ name: 'in time', sealed: null }],
+  )
+  // Whoever left it asks a moment later, and is told so for a minute more.
+  t.mock.timers.tick(30_000)
+  assert.equal(await hers.isHandoverTaken('in time'), true)
+
+  await hers.leaveHandover('too late', bytes(1))
+  t.mock.timers.tick(300_000)
+  await assert.rejects(
+    takeHandover(place.address, 'too late'),
+    refusedFor('noHandover'),
+  )
+  assert.deepEqual(held(), [])
+})
+
 test('the command that makes invite codes shows each once, and the place holds none of them, but only what tells a right one', async (t) => {
   const folder = await mkdtemp(join(tmpdir(), 'gakufu-place-'))
   t.after(() => rm(folder, { recursive: true }))
@@ -544,6 +627,8 @@ for (const runtime of ['Node with SQLite', 'a Worker with D1']) {
     t.after(() => place.stop())
     const hers = placeOf(place.address, identity)
     assert.deepEqual((await hers.read('a'))?.body, bytes(7))
+    // What was there before the place counted it is counted.
+    assert.equal((await roomAt(place.address, identity))?.used, 1)
     await hers.write('a', bytes(8), 1, false)
     await assert.rejects(
       placeOf(place.address, await stranger()).makeKnown(''),
@@ -565,9 +650,17 @@ test('what a place held of passkeys is gone once it is brought up to date', asyn
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
     .all()
   assert.deepEqual(tables.map(({ name }) => name).toSorted(), [
+    'changes_asked',
+    'features',
+    'file_parts',
+    'file_puts',
+    'files',
+    'handovers',
     'invites',
     'library',
+    'library_version_files',
     'library_versions',
+    'migrations',
     'owners',
     'store',
     'tries',

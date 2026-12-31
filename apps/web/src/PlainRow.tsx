@@ -12,9 +12,7 @@ type Changes = {
 export type RowProps = Changes & {
   listed: Listed
   face: Face
-  // How it stands with a place: whether one keeps the library's other scores,
-  // and that is to be said, and whether it has this one as it is here.
-  hasPlace: boolean
+  // Whether a place has it as it is here.
   isKept: boolean
 }
 
@@ -101,9 +99,9 @@ export function useRowActions(
 export function PlainRow(props: {
   face: Face
   sign: IconName
-  facts: (string | false)[]
+  facts: (string | undefined)[]
   // Whether a place has it as it is here.
-  isKept?: boolean
+  isKept?: boolean | undefined
   items: MenuItem[]
   // The menu was opened, which some of its items make ready for.
   onOpen?: () => void

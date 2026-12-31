@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { bookAddress } from './book/address.ts'
-import { ON_THIS_DEVICE } from './book/inWords.ts'
+import { useHere } from './book/useHere.tsx'
 import { loadPages } from './lazy.ts'
 import { addressIn, RowText } from './LibraryRow.tsx'
 import { Icon } from './icons.tsx'
@@ -17,8 +17,8 @@ export function BookRow(props: {
   time: number | undefined
   // Whether its pages are here, to be cut otherwise.
   canCut: boolean
-  // Whether a place keeps the library's scores, and none of this book's.
-  isOnlyHere: boolean
+  // Whether a place has the record of each of its scores as it is here.
+  isKept: boolean
   onOpen: (isOpen: boolean) => void
   onChanged: () => Promise<void>
   onDeleted: (ids: string[]) => Promise<void>
@@ -32,7 +32,7 @@ export function BookRow(props: {
   const { list, isOpen, count, own, last } = book
   const { id, name } = list
   const pieces = own.filter((one) => one.id !== list.book?.whole).length
-  const { duplicating, deleting, said } = useActionsOn(
+  const { run, duplicating, deleting, said } = useActionsOn(
     own.map((one) => one.id),
     props,
     async () => {
@@ -40,6 +40,11 @@ export function BookRow(props: {
       const second = await duplicateBook(id)
       return () => deleteSecondBook(second)
     },
+  )
+  const ofPages = own.filter((one) => one.pages !== undefined)
+  const here = useHere(
+    ofPages.map((one) => one.id),
+    run,
   )
 
   return (
@@ -58,9 +63,10 @@ export function BookRow(props: {
             facts={[
               `${count} pieces`,
               !isOpen && last && `at ${last.name}`,
-              props.isOnlyHere && ON_THIS_DEVICE,
+              here.where,
             ]}
             time={props.time}
+            isKept={props.isKept && (ofPages.length === 0 || here.isSynced)}
           />
           <Icon name="fold" />
         </summary>
@@ -92,6 +98,8 @@ export function BookRow(props: {
               ]
             : []),
           duplicating,
+          ...here.keeping,
+          ...here.removing,
           list.book?.isGuessed
             ? deletingList(id, {
                 onDeleted: props.onListDeleted,
@@ -102,6 +110,7 @@ export function BookRow(props: {
         onOpen={() => undefined}
       />
       {said}
+      {here.said}
     </li>
   )
 }

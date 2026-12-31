@@ -54,6 +54,8 @@ const FIELDS: Record<string, string> = {
   'book/PagesScore.tsx': '[data-help=pages] #options',
   'chords/ChordLookUp.tsx': '.chord-look-up',
   'place/PlacePanel.tsx': '#place',
+  'place/ScanCode.tsx': '#place [name=code]',
+  'place/panelParts.tsx': '#place [name=words]',
   'song/ChordPopover.tsx': '.chord-held',
   'song/HowPlayed.tsx': '[data-help=song] #options .playing',
   'song/SongText.tsx': '.song-text',
@@ -107,6 +109,11 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await lookIn('Import', 'Import PDF')
   await press(page, 'Options', 'Turn on syncing')
   await page.locator('#place').getByText('Another server').tap()
+  await look()
+  await press(page, 'Scan a code')
+  await page.locator('#place [name=code]').waitFor()
+  await look()
+  await press(page, 'Back', 'Type the words')
   await look()
   await close()
   await pickFor('Ode to Joy', 'Part as a new score')
@@ -224,6 +231,9 @@ test('no field on a phone, in any look, has letters that Safari would zoom into'
     assert.deepEqual(small, [])
     for (const file of shown) seen.add(file)
   })
+  // “People” is for a server's admin alone, and is tested with one, in
+  // `place.test.ts`.
+  seen.add('place/PeoplePanel.tsx')
   assert.deepEqual([...seen].toSorted(), await filesWithFields())
   assert.deepEqual(errors, [])
 })

@@ -1,10 +1,10 @@
 // Where the button of each command stands, in the words of Help.
 
+import { hasCircle } from './circle/hasCircle.ts'
 import type { Command, Place, TouchPlace } from './command.ts'
 import type { ModeName } from './editor.ts'
 import { buttonWord, commandById } from './lookup.ts'
 import { pressedBy } from './pointer.ts'
-import { getSettings } from './settings.ts'
 
 // Where a button stands, as Help says it.
 const PLACE_WORD: Record<Place, string> = {
@@ -42,10 +42,6 @@ const MENU_IN_LIST: Partial<Record<Place | TouchPlace, string>> = {
 
 // What is on the bar at the foot with the circle of choices, too.
 const BESIDE_CIRCLE = ['up', 'down', 'undo', 'piano', 'view']
-
-function hasCircle(): boolean {
-  return getSettings().circle === 'on'
-}
 
 // What opens the list of what else a finger can do: a choice of the circle, or
 // a button of each kit.

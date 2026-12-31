@@ -11,7 +11,8 @@ import {
   type PDFPageProxy,
 } from '@gakufu/reader/pdf'
 import type { Word } from '@gakufu/reader/words'
-import { loadBytes, PDF_PIECE } from './bookBytes.ts'
+import { PDF_PIECE, type Kind } from './bookBytes.ts'
+import { neededBytes } from './neededBytes.ts'
 
 // The six numbers of a flat change of place, as a canvas takes them.
 export type Change = [number, number, number, number, number, number]
@@ -34,7 +35,10 @@ export type CameAs = {
 }
 
 // Which book, and what of it is needed to open it.
-export type BookKey = Pick<Book, 'id' | 'from' | 'original'>
+export type BookKey = Pick<Book, 'id' | 'from' | 'original'> & {
+  // What came is on another device, and here only pictures of its pages.
+  isPictured?: boolean
+}
 
 // No page is cleaned with more pixels than this, which is a sheet of A4 at 300
 // dots an inch: it takes ten times as many bytes for a moment.
@@ -127,9 +131,11 @@ class StoredPdf extends PDFDataRangeTransport {
   }
 
   override requestDataRange(begin: number, end: number): void {
-    void this.#read(begin, end)
+    this.#read(begin, end).catch(() => undefined)
   }
 
+  // A part that is not here and can't be fetched is told to whoever asked for
+  // the page.
   async #read(begin: number, end: number): Promise<void> {
     const first = Math.floor(begin / PDF_PIECE)
     const last = Math.floor((end - 1) / PDF_PIECE)
@@ -138,7 +144,7 @@ class StoredPdf extends PDFDataRangeTransport {
       (_, index) => first + index,
     )
     const pieces = await Promise.all(
-      numbers.map((number) => loadBytes(this.#book, 'pdf', number)),
+      numbers.map((number) => neededBytes(this.#book, 'pdf', number)),
     )
     const start = first * PDF_PIECE
     const wanted = new Blob(pieces).slice(begin - start, end - start)
@@ -208,9 +214,9 @@ function pagesOfPdf(pdf: Awaited<ReturnType<typeof openStoredPdf>>): CameAs {
   }
 }
 
-function photosOf(book: string): CameAs {
+function photosOf(book: string, kind: Kind): CameAs {
   const photo = async (number: number) =>
-    createImageBitmap(await loadBytes(book, 'photo', number))
+    createImageBitmap(await neededBytes(book, kind, number))
   return {
     async look(number) {
       const picture = await photo(number)
@@ -237,7 +243,8 @@ function photosOf(book: string): CameAs {
 }
 
 export async function openCameAs(book: BookKey, base: string): Promise<CameAs> {
+  if (book.isPictured) return photosOf(book.id, 'picture')
   return book.from === 'pdf'
     ? pagesOfPdf(await openStoredPdf(book, base))
-    : photosOf(book.id)
+    : photosOf(book.id, 'photo')
 }

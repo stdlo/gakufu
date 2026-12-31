@@ -1,3 +1,4 @@
+import { useHere } from './book/useHere.tsx'
 import { deleteList, newId, saveList } from './db.ts'
 import { RowLink } from './LibraryRow.tsx'
 import { listAddress, newList } from './lists.ts'
@@ -91,12 +92,22 @@ export function ListRow(props: {
   const { shown, time } = props
   const { list, scores } = shown
   const { id, name } = list
+  const here = useHere(
+    scores.map((one) => one.id),
+    async (work) => {
+      try {
+        await work()
+      } catch (error) {
+        props.onRefused(error instanceof Error ? error.message : String(error))
+      }
+    },
+  )
   return (
     <li>
       <RowLink
         face={{ name, address: listAddress(id, scores[0]?.id), time }}
         sign="list"
-        facts={[countInWords(scores)]}
+        facts={[countInWords(scores), here.where]}
       />
       <Menu
         label={`More for ${name}`}
@@ -107,10 +118,13 @@ export function ListRow(props: {
               location.hash = listAddress(id)
             },
           },
+          ...here.keeping,
+          ...here.removing,
           deletingList(id, props),
         ]}
         onOpen={() => undefined}
       />
+      {here.said}
     </li>
   )
 }

@@ -47,6 +47,13 @@ type Held = {
 // The id of the last line that was written, so that none has the same.
 let lastId = 0
 
+// An id for a line that is written now. Its fraction is random, so that lines
+// written at one moment on two devices are two.
+function newLineId(): number {
+  lastId = Math.max(Date.now() + Math.random(), lastId + 1)
+  return lastId
+}
+
 // The pencil on the pages: it writes or erases as soon as it touches one, and
 // so does a finger or the mouse where `isByHand` says so, or the eraser is out
 // and it touches a line. A hand that rests beside the pencil does nothing.
@@ -151,13 +158,12 @@ export function useWriting(props: {
       const { gone } = now
       return gone.length > 0 ? { page, come: [], gone } : undefined
     }
-    lastId = Math.max(Date.now(), lastId + 1)
     const points = now.points.flatMap((point) => {
       const { x, y } = places.taken(point.x, point.y)
       return [x, y]
     })
     const { ink, width } = now
-    const come = [{ id: lastId, ink, width: width / places.width, points }]
+    const come = [{ id: newLineId(), ink, width: width / places.width, points }]
     return { page, come, gone: [] }
   }
 

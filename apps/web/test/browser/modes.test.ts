@@ -2455,6 +2455,7 @@ test('a score is deleted for good once that is confirmed in its row, a double cl
   await sure.waitFor({ state: 'detached' })
   await leaveInFullStorage(page, id)
   assert.deepEqual(await keptOf(page, id), [
+    'besides',
     `gakufu.leaving.${id}`,
     'gakufu.opened',
     'gakufu.pagesHidden',

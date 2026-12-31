@@ -225,6 +225,9 @@ export function Popover(props: {
   staysOpen?: boolean
   // Work goes on in it, which opening another does not end.
   isHeld?: boolean
+  // What is in it is made anew each time it opens, and nothing of it is there
+  // while it is closed.
+  isFresh?: boolean
   // The popover that has its opener where the page has no room for one: a
   // command then opens this one where that one stands.
   standsUnder?: string
@@ -236,7 +239,7 @@ export function Popover(props: {
   onClose?: () => void
   children: ReactNode
 }) {
-  const { staysOpen = false, isHeld = false } = props
+  const { staysOpen = false, isHeld = false, isFresh = false } = props
   const outer = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   // The score's place may change while it stays open, as when a window is
@@ -252,9 +255,9 @@ export function Popover(props: {
     observer.observe(place)
     return () => observer.disconnect()
   }, [staysOpen])
-  // What is in it is made when it is first opened, and kept, so that what
-  // was typed in it is there the next time.
-  const [wasOpened, setWasOpened] = useState(false)
+  // What is in it is made when it is first opened, and kept unless it is to
+  // be fresh, so that what was typed in it is there the next time.
+  const [isMade, setMade] = useState(false)
 
   function onBeforeToggle(event: React.ToggleEvent<HTMLDivElement>) {
     const box = event.currentTarget
@@ -272,7 +275,7 @@ export function Popover(props: {
       if (opening.opener) placeUnder(box, opening.opener)
       // The browser gives the focus to what is marked for it as it opens the
       // popover, before the next key, so it has to be there by then.
-      flushSync(() => setWasOpened(true))
+      flushSync(() => setMade(true))
       const first = isWithScore
         ? undefined
         : body.current?.querySelector(FIRST_CONTROL)
@@ -304,8 +307,12 @@ export function Popover(props: {
       onToggle={(event) => {
         // React hands on what folds and unfolds inside it as well.
         if (event.target !== event.currentTarget) return
-        if (event.newState === 'open') props.onOpen?.()
-        else props.onClose?.()
+        if (event.newState === 'open') {
+          props.onOpen?.()
+          return
+        }
+        if (isFresh) setMade(false)
+        props.onClose?.()
       }}
     >
       <header className="popover-heading">
@@ -320,7 +327,7 @@ export function Popover(props: {
       </header>
       {props.refusal}
       <div className="popover-body" ref={body}>
-        {wasOpened && props.children}
+        {isMade && props.children}
       </div>
     </div>
   )

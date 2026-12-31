@@ -314,6 +314,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- “Beta features”, beside “People” for whoever runs the server, has what is being tried off, on for them alone, or on for everyone who syncs with it: first the circle menu.
 - “Look for a newer one” in “What changed” looks for a newer build at once and says what it found: none, one that is ready with “Reload” and what it brings, or no network.
 - “New since” over “What changed” shows what came since any day, or any build that was live, and “Everything” has the whole list by day.
 - “What changed” opens on what is new since the build you had before, and on a first visit on what came that day, with nothing else under it.
@@ -327,6 +328,20 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A book you cut into pieces is one row in the library, which says how many pieces it has and which you opened last. A press opens it in place, “Continue at” goes on where you were, and its menu duplicates or deletes all of it at once.
 - A list from before that looks like a book's, by the names and numbers of its scores, is shown as a book too, and deleting it leaves its scores in the library.
 - On a phone the top of the library is one line, with the search behind a button, and `/` goes to the search on any screen. A search finds the pieces of a book by the book’s name and their own, whatever accents are typed.
+- What the server refuses is asked again after a minute, then after twice as long each time, up to an hour, and sooner only once you change it.
+- A page of a book that can’t be fetched says why in its place, and comes by itself once it can.
+- A code of “Add a device” is good for nothing once it is no longer shown, and a device with scores of its own says where they will be before it uses one.
+- “Syncing” says when your scores use most of the room there is for scores alone.
+- Books kept as pages are synced, sealed as scores are: another device shows them at once and fetches the pages when they are opened, the one in sight first, and has them from then on with no network.
+- What is written on a page is synced line by line: lines that two devices wrote on one page while apart are on both, and an erased line stays erased.
+- The scan beside an imported score is synced with it, and the score’s row says when there is no room for it.
+- “Keep on this device” fetches the pages of a book, or of all in a list, ahead of a lesson, and “Remove from this device” makes room on one device and leaves the book on the others.
+- The library says of a book whether it is synced, how much of it is on this device, and why it waits: for Wi-Fi, for room, or for tomorrow.
+- “Keep as pages” says how much of your room on the server a book will take, and how much is left.
+- A cleaned page of a book takes a sixth less room, and is the same page.
+- Whoever runs the server can name someone who is in already, in “People”.
+- “People”, under “Syncing” for whoever runs the server: who syncs with it, how much each uses, how much they may, “Block”, and “Invite someone”, which makes a code to copy or share.
+- “Syncing” says how much of your room on the server you use.
 - “What changed” starts with what is new since the build you had before, and has the rest by day. “New” beside the build’s name says that there is something, until you open the list, and the build’s date stands beside its name.
 - A deleted score can be deleted for good without waiting for its two days: “Delete for good”, beside Undo, asks once, and where there are several, one row does all.
 - An Apple Pencil writes on the pages of a book as soon as it touches them, with nothing to open first, while a finger turns the page as before. Once it was used in a score, a hand that rests on the screen does nothing. What is written is saved at once and stays beside its notes, whether the page is cleaned or as it was, and in each piece cut from it.
@@ -340,6 +355,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Help opens at what is on the screen: the popover, the panel, or the mode, or the library. The “?” beside headings and controls is gone.
 - The round label keeps its colour under the pointer, where its print could not be read.
 - Buttons have one size, the smaller of the two there were, and Options has one choice less. Under a finger they are as large as before.
+- Another device is added with no words to type: “Add a device”, in “Syncing”, shows a code, and the new device scans it, or it is typed there. It is good once, for five minutes.
+- “Show the words”, in “Syncing”, shows your 24 words again. A device that synced before this asks for them once first, and so it does to add a device.
 - Syncing starts with an invite code from whoever runs the server, whose address is filled in, and says “Synced”, “Syncing”, or what is wrong and what to do; under the library only what is wrong is said.
 - Passkeys no longer bring synced scores back: the 24 words alone do. A device that used one goes on syncing, and asks for the words until they are typed in once.
 - Scores synced on all your devices: “Turn on syncing”, in Options. There is no account. 24 words bring the scores back to another device or a cleared browser, and the server cannot read them. A change made on one device shows on the others within a minute, in a score that is open too. Lists stay on the device they were made on.

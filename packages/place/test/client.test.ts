@@ -8,12 +8,15 @@ import { test, type TestContext } from 'node:test'
 import {
   AddressError,
   checkPlace,
+  filesOf,
   identityOf,
   newSecret,
   OtherProtocol,
   PlaceError,
   PlaceLies,
   placeOf,
+  roomAt,
+  secretLeft,
 } from '../src/index.ts'
 
 // A server that answers every request with `answer`, until the test ends.
@@ -96,6 +99,19 @@ test('a place that answers what is not a list of changes, or gives a score no re
   }
 })
 
+test('a place from before any feature was tried says nothing of them, and one that says it in another shape is found out', async (t) => {
+  const listed = { changes: [], seq: 0, store: 'one', known: true }
+  let features: unknown
+  const place = await answering(t, (response) =>
+    json(response, 200, { ...listed, features }),
+  )
+  const hers = placeOf(place.address, await identityOf(newSecret()))
+  assert.deepEqual(await hers.changes(0), listed)
+  for (features of [null, 'circle', { circle: 'everyone' }]) {
+    await assert.rejects(hers.changes(0), PlaceLies)
+  }
+})
+
 test('a place that speaks another version of the protocol is told from one that is no place, in its description and in a refusal', async (t) => {
   const described = (protocol: number) => (response: ServerResponse) =>
     json(response, 200, { protocol })
@@ -133,4 +149,43 @@ test('a place that takes itself to be at another address than the one asked is n
     }),
   )
   await assert.rejects(checkPlace(place.address), AddressError)
+})
+
+test('a place from before it kept files says nothing of a person’s room, and a file for it is refused for that reason', async (t) => {
+  const place = await answering(t, (response) =>
+    response.writeHead(404).end('Not found'),
+  )
+  const person = await identityOf(newSecret())
+  assert.equal(await roomAt(place.address, person), undefined)
+  await assert.rejects(
+    filesOf(place.address, person).put(new Blob(['a page'])),
+    (error) => error instanceof PlaceError && error.reason === 'noFiles',
+  )
+})
+
+// What a device leaves for the code 7K2MQ9XD4TRB, and under what name, made
+// with Node's own cryptography from what `handover.ts` says.
+const LEFT_AS = 'm-KkkUnNz_yrlwn3p93yb1Ywq3PVSBCzzrmksAbRPHo'
+const LEFT =
+  '050505050505050505050505a58b7c26e1d90a48d59d2008db0a2780d747b01d6f21f2d4918db64a346a23a9578d9c142cd38862d3787f81c87ba488'
+
+test('a code brings back the secret that was left for it, and the place is asked for its name and told neither the code nor who asks', async (t) => {
+  const asked: unknown[] = []
+  const place = await answering(t, (response) => {
+    const { method, url, headers } = response.req
+    asked.push([method, url, headers.authorization])
+    response.end(Buffer.from(LEFT, 'hex'))
+  })
+  assert.deepEqual(
+    await secretLeft(place.address, '7K2MQ9XD4TRB'),
+    new Uint8Array(32).fill(7),
+  )
+  assert.deepEqual(asked, [['POST', `/v1/handover/${LEFT_AS}`, undefined]])
+})
+
+test('a place that gives out what was not left for the code is found out', async (t) => {
+  const place = await answering(t, (response) =>
+    response.end(Buffer.from(LEFT, 'hex')),
+  )
+  await assert.rejects(secretLeft(place.address, '7K2MQ9XD4TRC'), PlaceLies)
 })

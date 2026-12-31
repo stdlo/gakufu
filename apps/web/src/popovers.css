@@ -284,11 +284,13 @@
 
 /* What is folded: a line as tall as a button, with what is chosen in it at
    the other end. */
-:is(.popover-body, .part, .done-with, .folds) > details {
+:is(.popover-body, .part, .done-with, .folds, .people > li) > details {
   display: grid;
 }
 
-:is(.popover-body, .part, .done-with, .folds) > details > summary {
+:is(.popover-body, .part, .done-with, .folds, .people > li)
+  > details
+  > summary {
   min-height: var(--control);
   align-content: center;
   cursor: pointer;

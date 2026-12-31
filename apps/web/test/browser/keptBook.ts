@@ -90,7 +90,8 @@ export async function openMenu(page: Page): Promise<Locator> {
   return menu
 }
 
-// How many records each store has that a book is kept in.
+// How many records each store has that a book is kept in, but for those that say
+// that a line was erased.
 export function stored(page: Page): Promise<Record<string, number>> {
   return page.evaluate(async () => {
     const names = ['books', 'bookBytes', 'marks', 'pieces']
@@ -103,8 +104,11 @@ export function stored(page: Page): Promise<Record<string, number>> {
       names.map(
         (name) =>
           new Promise<[string, number]>((resolve) => {
-            const request = transaction.objectStore(name).count()
-            request.onsuccess = () => resolve([name, request.result])
+            const request = transaction.objectStore(name).getAll()
+            request.onsuccess = () => {
+              const kept = request.result.filter((one) => !('erased' in one))
+              resolve([name, kept.length])
+            }
           }),
       ),
     )

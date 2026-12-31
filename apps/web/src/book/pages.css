@@ -12,6 +12,7 @@
 }
 
 .pages {
+  grid-area: 1 / 1;
   box-shadow:
     calc(0px - var(--inset-left)) 0 var(--paper),
     var(--inset-right) 0 var(--paper);
@@ -25,6 +26,16 @@
   -webkit-touch-callout: none;
   touch-action: none;
   isolation: isolate;
+}
+
+/* Over a page that is still on its way from another device. */
+.coming {
+  place-self: center;
+  grid-area: 1 / 1;
+  z-index: 1;
+  margin: 0;
+  color: var(--soft);
+  pointer-events: none;
 }
 
 /* One that was made larger, here or by the browser with the whole page, is

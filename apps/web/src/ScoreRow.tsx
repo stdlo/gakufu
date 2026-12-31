@@ -11,6 +11,7 @@ import {
 } from './db.ts'
 import { INSTRUMENT_NAMES, rangeNotice } from './instrument.ts'
 import { saveCopy } from './download.ts'
+import { useHere } from './book/useHere.tsx'
 import { loadSongs } from './lazy.ts'
 import { RowLink, type Face } from './LibraryRow.tsx'
 import { Menu, type MenuItem } from './Menu.tsx'
@@ -192,6 +193,9 @@ export function ScoreRow(props: {
     }
   })
 
+  // The scan it was read from may be on this device only, or not on it.
+  const here = useHere([id], run)
+
   return (
     <li>
       <RowLink
@@ -200,12 +204,13 @@ export function ScoreRow(props: {
         facts={[
           instruments.map((name) => INSTRUMENT_NAMES[name]).join(', '),
           `${measures} ${measures === 1 ? 'measure' : 'measures'}`,
+          here.where,
         ]}
         isKept={props.isKept}
       />
       <Menu
         label={`More for ${face.name}`}
-        items={items}
+        items={[...here.keeping, ...items]}
         // When the score can't be read, the menu is for it as the row lists
         // it, and a choice that needs it says that it could not be read.
         onOpen={() => {
@@ -213,6 +218,7 @@ export function ScoreRow(props: {
           void readAgain().catch(() => undefined)
         }}
       />
+      {here.said}
       {note && (
         <p
           className={note.isProblem ? 'row-note problem' : 'row-note'}

@@ -20,15 +20,15 @@ export function useMarks(book: string, onFailed: () => void) {
   // As it is now, which may be later than what was last drawn.
   const now = useRef(writing)
 
-  function keep(changed: Changed | undefined) {
+  function keep(changed: Changed | undefined, isNew = false) {
     if (!changed) return
     now.current = changed.writing
     setWriting(changed.writing)
-    saveStep(book, changed.step).catch(onFailed)
+    saveStep(book, changed.step, isNew).catch(onFailed)
   }
 
   function add(step: Step) {
-    keep({ writing: stepped(now.current, step), step })
+    keep({ writing: stepped(now.current, step), step }, true)
   }
 
   return {
@@ -39,6 +39,16 @@ export function useMarks(book: string, onFailed: () => void) {
       now.current = { ...NOTHING_WRITTEN, strokes }
       setWriting(now.current)
       return strokes
+    },
+    // Reads them again, for lines that came from another device. What was done
+    // here can still be taken back.
+    async refresh() {
+      const before = now.current
+      const strokes = await loadMarks(book)
+      // A line written here meanwhile may not be stored yet.
+      if (now.current !== before) return
+      now.current = { ...before, strokes }
+      setWriting(now.current)
     },
     add,
     // The last thing done on one of the pages in sight, and taken back there.

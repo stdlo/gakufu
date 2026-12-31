@@ -3,7 +3,8 @@
 // replaces, so of two devices that changed one score while apart only the first
 // is taken. The second then keeps both: its own stays the score, and the other
 // device's becomes a second score beside it. Nothing is merged, and nothing is
-// lost.
+// lost. What is of a book's pages has parts that can be told apart, as the lines
+// written on a page, so there the library makes one of the two.
 //
 // A place is not trusted: what it hands out must open with the person's own
 // key as the score, the revision, and the kind it is said to be, and a
@@ -25,10 +26,13 @@ import {
   NewerContent,
   sealedText,
   written,
+  type AnyContent,
   type Content,
   type KeptContent,
+  type OfPages,
 } from './content.ts'
 import { MOST_CHANGES, type Changes } from './contract.ts'
+import type { Refusals } from './refusals.ts'
 import { seal, SealError, unseal } from './sealing.ts'
 
 // A write to the place whose answer has not come: the revision it makes,
@@ -53,6 +57,10 @@ export type Local = {
   // whether it has been written since.
   written: string
   sending: Sending | undefined
+  // The files it names at the place, by their ids, where it is known of any.
+  files?: string[]
+  // It is not sent yet: files it names are still to be stored.
+  isHeld?: boolean
 }
 
 // The browser's library, as syncing reads and writes it. Each write is made
@@ -62,7 +70,7 @@ export type LocalLibrary = {
   list(): Promise<Local[]>
   // The music of a score, or none where the score has been written since it
   // was as `seen` has it, or is deleted.
-  read(seen: Local): Promise<Content | undefined>
+  read(seen: Local): Promise<AnyContent | undefined>
   // Stores what the place has as revision `rev`: a score, or none for one
   // that was deleted, where `seen` is the score it replaces, if there is
   // one. A score that is open in an editor, which saves over what is
@@ -72,6 +80,15 @@ export type LocalLibrary = {
     kept: KeptContent | undefined,
     rev: number,
     seen: Local | undefined,
+  ): Promise<boolean>
+  // Makes one of what is here and what the place has as revision `rev`, where
+  // both were changed since `base`, if that is still known. It stands on that
+  // revision then, and is still to be sent where the place lacks some of it.
+  join(
+    seen: Local,
+    theirs: KeptContent & { pages: OfPages },
+    base: AnyContent | undefined,
+    rev: number,
   ): Promise<boolean>
   // Notes that a score stands on the place's revision `rev`: in step with
   // it when `isSent`, or still to be sent in its place. No write to the
@@ -83,16 +100,15 @@ export type LocalLibrary = {
   // Notes that the place has a newer revision of a score, `rev`, that could
   // not be taken yet.
   noteWaiting(id: string, rev: number): Promise<void>
+  // Notes that the place lacks files that something here names, which are then
+  // to be stored there again before it is sent.
+  noteFilesLacking(seen: Local): Promise<void>
   // Adds a score that is to be sent as a new one, unless its id is there.
-  add(id: string, kept: KeptContent): Promise<void>
+  add(id: string, kept: Content & { updated: number }): Promise<void>
   // Unties every score from the place's revisions, so that each is met
   // anew.
   forget(): Promise<void>
 }
-
-// Why a place took nothing of a score, of those it may refuse one for:
-// the score is too large for it, or the person's room there is full.
-export type Refusal = 'tooLarge' | 'full'
 
 // How far syncing with a place has come: the change number to ask it from,
 // and the id of its store, once it has been asked.
@@ -116,21 +132,13 @@ export type Found = {
   // wrote that this one can't open, by id. Each is left as it is here.
   wrong: Set<string>
   newer: Set<string>
-  // The scores the place refused, by id, each with the mark its record had
-  // then: one written since is worth sending again.
-  refused: Map<string, string>
-  // Why the place refused the first of them.
-  refusal: Refusal | undefined
+  // Those whose write the place refused, by id. While they are as they were
+  // then, they wait for the next sync, however long this one takes.
+  refused: Set<string>
 }
 
 export function nothingFound(): Found {
-  return {
-    copies: 0,
-    wrong: new Set(),
-    newer: new Set(),
-    refused: new Map(),
-    refusal: undefined,
-  }
+  return { copies: 0, wrong: new Set(), newer: new Set(), refused: new Set() }
 }
 
 export type Synced = {
@@ -141,12 +149,26 @@ export type Synced = {
   // each was changed here, or by another device, while the sync ran, or
   // the sync only asked.
   unsent: number
+  // How many more wait for the files they name, which no sync sends.
+  held: number
   wrong: string[]
   newer: string[]
-  refused?: Refusal
+  // Why the place refused the first of those it refused, as they are.
+  refused?: Error
 }
 
-const REFUSALS: Record<number, Refusal> = { 413: 'tooLarge', 507: 'full' }
+// Whether the place answered, and said no: one that was not reached did not.
+const isRefusal = (error: unknown): error is PlaceError =>
+  error instanceof PlaceError && error.status !== undefined
+
+// Whether a refusal is of the one score alone, so that the others are sent all
+// the same: it is too large, or there is no room for it.
+const isOfOne = ({ status }: PlaceError) => status === 413 || status === 507
+
+// What a score is as its owner has it: another text once they changed it, and
+// the same however often its record is written anew by syncing itself.
+const asOwned = ({ isDeleted, updated }: Local) =>
+  isDeleted ? 'deleted' : String(updated)
 
 async function hashOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return toBase64Url(await sha256(bytes))
@@ -155,13 +177,14 @@ async function hashOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 // The id of the second score that another device's version of a score
 // becomes: the same for the same version, so that making it twice makes
 // one, and another for any other, at whichever place it was met.
-async function copyId(id: string, theirs: Content): Promise<string> {
+async function copyId(id: string, theirs: AnyContent): Promise<string> {
   const hash = await hashOf(utf8(`${id}\n${written(theirs, id)}`))
   return hash.slice(0, 24)
 }
 
 // Brings the two into step. With `isAsking` it takes what the place has and
-// sends nothing: what is unsent is then only counted.
+// sends nothing: what is unsent is then only counted. `refusals` holds what the
+// place refused, from one sync to the next.
 export async function sync(
   place: Place,
   library: LocalLibrary,
@@ -169,9 +192,10 @@ export async function sync(
   reached: Reached,
   note: NoteReached,
   found: Found,
+  refusals: Refusals,
   isAsking: boolean,
 ): Promise<Synced> {
-  const { wrong, newer, refused } = found
+  const { wrong, newer } = found
   const isLeft = (id: string) => wrong.has(id) || newer.has(id)
 
   // The score a place holds, or none for one that was deleted.
@@ -187,6 +211,15 @@ export async function sync(
       if (error instanceof SealError) throw new PlaceLies(error.message)
       throw error
     }
+  }
+
+  // What a score was at an earlier revision, where the place still has that.
+  async function earlier(
+    id: string,
+    rev: number | undefined,
+  ): Promise<AnyContent | undefined> {
+    const held = rev === undefined ? undefined : await place.read(id, rev)
+    return held && opened(id, held)
   }
 
   // A score as it stands once its write whose answer never came is
@@ -258,6 +291,10 @@ export async function sync(
     if (written(theirs, id) === written(ours, id)) {
       return library.standOn(local, held.rev, true)
     }
+    if ('pages' in theirs) {
+      const base = await earlier(id, local.rev)
+      return library.join(local, theirs, base, held.rev)
+    }
     await library.add(await copyId(id, theirs), fromAnotherDevice(theirs))
     found.copies += 1
     return library.standOn(local, held.rev, false)
@@ -299,18 +336,26 @@ export async function sync(
     const sending = { rev, hash: await hashOf(body), written: local.written }
     if (!(await library.noteSending(local, sending))) return false
     try {
-      await place.write(local.id, body, local.rev, local.isDeleted)
+      const { files } = local
+      await place.write(local.id, body, local.rev, local.isDeleted, files)
     } catch (error) {
       // Another device was first: it is sent again once the two have met.
       if (error instanceof MovedOn) return meet(local.id, local)
-      const reason = error instanceof PlaceError && REFUSALS[error.status ?? 0]
-      if (!reason) throw error
-      refused.set(local.id, local.written)
-      found.refusal ??= reason
+      if (!isRefusal(error)) throw error
+      refusals.note(local.id, asOwned(local), error)
+      found.refused.add(local.id)
+      if (error.reason === 'noFile') {
+        await library.noteFilesLacking(local)
+        return false
+      }
+      if (!isOfOne(error)) throw error
       // The place took nothing, so no write is under way.
       await library.noteSending(local, undefined)
       return false
     }
+    refusals.forget(local.id)
+    // What was deleted makes room for what there was none for.
+    if (local.isDeleted) refusals.clear()
     return library.standOn(local, rev, true)
   }
 
@@ -352,6 +397,8 @@ export async function sync(
 
   const locals = new Map((await library.list()).map((one) => [one.id, one]))
   let isMetSoFar = true
+  // Why the place refused to give the first of those it would not give.
+  let ungiven: Error | undefined
   // The scores whose change could not be taken, each with its revision.
   const waiting = new Map<string, number>()
   for (;;) {
@@ -361,15 +408,26 @@ export async function sync(
       // is not here, are met without asking.
       let isMet = local ? local.rev === change.rev : change.deleted
       if (!isMet && !isLeft(change.id)) {
-        isMet = await unlessWrong(change.id, async () => {
-          if (local?.rev !== undefined && change.rev < local.rev) {
-            throw new PlaceLies('The place went back to an earlier revision')
-          }
-          return meet(change.id, local)
-        })
+        const [asked, as] = [`${change.id} read`, String(change.rev)]
+        if (!refusals.isWaiting(asked, as)) {
+          isMet = await unlessWrong(change.id, async () => {
+            if (local?.rev !== undefined && change.rev < local.rev) {
+              throw new PlaceLies('The place went back to an earlier revision')
+            }
+            try {
+              return await meet(change.id, local)
+            } catch (error) {
+              if (isRefusal(error)) refusals.note(asked, as, error)
+              throw error
+            }
+          })
+        }
         // Noted as it is met, so that a sync cut short goes on from here.
         if (isMet && isMetSoFar) await note({ since: change.seq, store })
-        if (!isMet && !isLeft(change.id)) waiting.set(change.id, change.rev)
+        if (!isMet && !isLeft(change.id)) {
+          waiting.set(change.id, change.rev)
+          ungiven ??= refusals.whyOf(asked, as)
+        }
       }
       isMetSoFar &&= isMet
       if (isMetSoFar) since = change.seq
@@ -380,13 +438,26 @@ export async function sync(
   }
   await note({ since, store })
 
-  // The scores that are still to be sent, but for those that are left and
-  // those the place has refused as they are.
+  // Why the place refused the first of the scores that are still to be sent, of
+  // those it refused as they are.
+  let refused: Error | undefined
+  // How many wait for the files they name to be stored.
+  let held = 0
+
+  // The scores that are still to be sent, but for those that are left, those
+  // that wait for their files, and those the place refused in this sync or a
+  // while ago.
   async function toSend(): Promise<Local[]> {
-    return (await library.list()).filter(
-      ({ id, isChanged, written }) =>
-        isChanged && !isLeft(id) && refused.get(id) !== written,
+    const changed = (await library.list()).filter(
+      ({ id, isChanged }) => isChanged && !isLeft(id),
     )
+    const whyOf = (one: Local) => refusals.whyOf(one.id, asOwned(one))
+    const waits = (one: Local) =>
+      refusals.isWaiting(one.id, asOwned(one)) ||
+      (found.refused.has(one.id) && whyOf(one) !== undefined)
+    refused = changed.map(whyOf).find((why) => why !== undefined)
+    held = changed.filter(({ isHeld }) => isHeld).length
+    return changed.filter((one) => !one.isHeld && !waits(one))
   }
 
   // What met another device's change in the first round is sent in the
@@ -406,8 +477,9 @@ export async function sync(
     copies: found.copies,
     waiting: waiting.size,
     unsent: unsent.length,
+    held,
     wrong: [...wrong],
     newer: [...newer],
-    ...(found.refusal && { refused: found.refusal }),
+    ...((refused ?? ungiven) && { refused: refused ?? ungiven }),
   }
 }

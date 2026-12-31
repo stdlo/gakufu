@@ -187,6 +187,72 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Who syncs with the server: each a line with how much they use at its other
+   end and under it as a bar, and folded what there is to say and do. */
+:is(.people, .codes) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+:is(.whole-room, .people summary) > .detail {
+  float: inline-end;
+  line-height: 1lh;
+}
+
+.people .form {
+  padding-block: var(--space-8);
+}
+
+.room-bar {
+  display: block;
+  height: var(--space-8);
+  margin-top: var(--space-4);
+  border: var(--line) solid var(--field-edge);
+}
+
+.room-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.codes > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+/* The code that adds a device, as a picture and as letters. The picture is
+   black on white in every look, since a camera reads no other as surely. */
+.shown-code {
+  justify-self: center;
+  width: min(100%, 16rem);
+  background: var(--scan);
+}
+
+.popover-body :is(p.invite-code, p.shown-letters) {
+  color: var(--ink);
+  font-family: ui-monospace, monospace;
+  font-size: 1.25rem;
+  text-align: center;
+  user-select: all;
+}
+
+/* What the camera sees, square, as what it is held to is. */
+.scanner:not([hidden]) {
+  display: block;
+  justify-self: center;
+  width: min(100%, 16rem);
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
 /* The mark of a score that a place has kept. */
 .kept-mark {
   margin-left: var(--space-4);

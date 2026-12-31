@@ -19,7 +19,7 @@ export function newSecret(): Uint8Array<ArrayBuffer> {
 }
 
 // A key made from another for one purpose, by HKDF.
-async function derive(
+export async function derive(
   from: Uint8Array<ArrayBuffer>,
   purpose: string,
 ): Promise<Uint8Array<ArrayBuffer>> {
@@ -56,8 +56,7 @@ function importSigning(seed: Uint8Array, isReadable: boolean) {
   )
 }
 
-// The keys are made so that no script can read them out again: the browser
-// stores them and signs and seals with them, and that is all.
+// The browser signs and seals with the keys and reads neither out again.
 export async function identityOf(
   secret: Uint8Array<ArrayBuffer>,
 ): Promise<Identity> {

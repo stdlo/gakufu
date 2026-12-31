@@ -3,6 +3,7 @@
 
 import './pages.css'
 
+export { isWrittenOn } from '@gakufu/pages'
 export { duplicatePiece } from './changeBooks.ts'
 export { CutScreen } from './CutScreen.tsx'
 export { openCutting } from './cutting.ts'

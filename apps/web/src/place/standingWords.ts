@@ -1,22 +1,38 @@
 // Where syncing stands, in words: what is wrong, and what to do.
 
+import {
+  AddressError,
+  CodeError,
+  OtherProtocol,
+  PhraseError,
+  PlaceError,
+  PlaceLies,
+} from '@gakufu/place'
+import { NotFetched } from '../lazy.ts'
 import { WAITING, type Standing } from '../place.ts'
 
 const STANDING_WORDS: Record<Standing, string> = {
   asking: 'Syncing.',
   kept: 'Synced.',
   behind: 'Not synced yet. A change waits for the open score.',
+  pagesWait: 'Some pages aren’t synced yet. Their row says why.',
   waiting: WAITING,
   down: 'Not synced yet. The server is down. Trying again.',
   copied: 'Changed on two devices. Both are kept: delete one.',
   full: 'Not synced. Your room is full: delete some scores.',
   tooLarge: 'Not synced. A score is too large: split it in two.',
   clock: 'Not synced. Set this device’s clock.',
-  noNewKeys: 'The server doesn’t know you. Start again with a new code.',
+  noNewKeys: 'The server doesn’t know you. Start again with a new invite code.',
   blocked: 'The server has blocked you. Ask who runs it.',
+  noFiles: 'The server has no room for files.',
+  roomFull: 'Your room is full. Delete a book you don’t need.',
+  serverFull: 'The server is full. Ask who runs it.',
+  manyFiles: 'A lot was sent today. The rest goes tomorrow.',
+  noFile: 'Some pages aren’t on the server yet.',
   wrongInvite: 'No such code. Check each letter.',
   usedInvite: 'This code was used. Used it yourself? Type the words.',
   tooManyTries: 'Too many codes were tried. Wait a minute.',
+  noHandover: 'That code is no good now. Show a new one on your synced device.',
   refused: 'The server refused. Ask who runs it.',
   wrong: 'The server gave a wrong answer. Ask who runs it.',
   newer: 'Not synced. Reload for a newer Gakufu.',
@@ -27,6 +43,53 @@ const STANDING_WORDS: Record<Standing, string> = {
 
 export function wordsOf(standing: Standing): string {
   return STANDING_WORDS[standing]
+}
+
+// Where something stands that went wrong, whatever was asked of the server.
+export function standingOf(error: unknown): Standing {
+  if (error instanceof OtherProtocol) return error.isLater ? 'newer' : 'older'
+  if (error instanceof PlaceLies) return 'wrong'
+  if (!(error instanceof PlaceError)) {
+    // Not the server's doing: the browser refused to store something, or the
+    // fault is ours.
+    console.error(error)
+    return 'failed'
+  }
+  const { status, reason } = error
+  if (status === undefined) return 'waiting'
+  if (reason) return reason
+  if (status === 413) return 'tooLarge'
+  if (status === 507) return 'full'
+  // A fault of the server's own is not its refusal.
+  return status >= 500 ? 'down' : 'refused'
+}
+
+// Why something was not done that a person pressed for, in words.
+export function whyNot(error: unknown): string {
+  if (
+    error instanceof AddressError ||
+    error instanceof CodeError ||
+    error instanceof NotFetched ||
+    error instanceof PhraseError
+  ) {
+    return error.message
+  }
+  const standing = standingOf(error)
+  switch (standing) {
+    case 'waiting':
+      return 'The server wasn’t reached. Check the network.'
+    case 'down':
+      return 'The server is down. Try again later.'
+    case 'failed':
+      return `It failed: ${error instanceof Error ? error.name : 'no reason given'}.`
+    case 'refused': {
+      // A server from before it was asked such a thing knows nothing of it.
+      const isUnknown = error instanceof PlaceError && error.status === 404
+      return wordsOf(isUnknown ? 'older' : 'refused')
+    }
+    default:
+      return wordsOf(standing)
+  }
 }
 
 // The same of a wrong answer, with the title of the score it was for, when

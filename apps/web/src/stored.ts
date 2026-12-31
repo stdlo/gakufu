@@ -6,6 +6,7 @@ import type { Instrument, Score } from '@gakufu/core'
 import type { PagesPiece } from '@gakufu/pages'
 import type { Content } from '@gakufu/place'
 import type { Song } from '@gakufu/song'
+import type { Beside } from './besides.ts'
 
 export type Stored = {
   id: string
@@ -23,7 +24,7 @@ export type Stored = {
 }
 
 // A score that is pages of a book, as the library stores it: which pages, and
-// no notes. It stays on this device.
+// no notes.
 export type StoredPiece = Omit<Stored, 'score'> & {
   piece: PagesPiece
   // How many pages it is on.
@@ -47,8 +48,10 @@ export type Listed = {
   // Each part's instrument, in order.
   instruments: Instrument[]
   measures: number
-  // How many pages it is on, for a score that is pages and has no notes.
+  // How many pages it is on, for a score that is pages and has no notes, and of
+  // which book.
   pages?: number
+  book?: string
   // For a song sheet, which has no notes either: whose song it is.
   song?: { artist?: string }
   // When it was deleted, for one that can still be put back.
@@ -60,9 +63,10 @@ export type Listed = {
 // What the library's list says of what is in a record.
 function heldIn(
   stored: Kept,
-): Pick<Listed, 'instruments' | 'measures' | 'pages' | 'song'> {
+): Pick<Listed, 'instruments' | 'measures' | 'pages' | 'book' | 'song'> {
   if ('piece' in stored) {
-    return { instruments: [], measures: 0, pages: stored.pages }
+    const { piece, pages } = stored
+    return { instruments: [], measures: 0, pages, book: piece.book }
   }
   if ('song' in stored) {
     const { artist } = stored.song
@@ -92,12 +96,8 @@ export function isOfNotes({ pages, song }: Listed): boolean {
   return pages === undefined && song === undefined
 }
 
-// Whether something in the library syncs. A book's pages stay on this device.
-export function isSynced({ pages }: Listed): boolean {
-  return pages === undefined
-}
-
-// What syncing with a place has noted of a score, or of a song, under its id.
+// What syncing with a place has noted of a score, or of whatever else syncs,
+// under its id.
 // It is a record of its own, so that storing a score is one write that reads
 // nothing and leaves this as it is.
 export type Noted = {
@@ -118,19 +118,26 @@ export type Noted = {
   // its record had, and when it was deleted. Once its record is stored
   // again, as by a tab that still has it open, that record's mark counts.
   gone?: { written: string; deleted: number }
+  // The place no longer has it: another device cleared a book, or a score with
+  // a scan. It is sent again where something here still needs it.
+  isAway?: true
+  // The files to take away from the place, once that was told that what named
+  // them is gone.
+  drops?: string[]
 }
 
 // What is noted of a score that is here no longer.
 export type Gone = Noted & Required<Pick<Noted, 'gone'>>
 
-// A score's record and what syncing has noted of it, read at one moment.
+// A score's record, or that of something beside the scores, and what syncing
+// has noted of it, read at one moment.
 export type Entry = {
-  stored: StoredContent | undefined
+  stored: Kept | Beside | undefined
   noted: Noted | undefined
 }
 
 // The records a write of syncing's leaves, of the two a score has.
-export type Left = { stored?: StoredContent; noted?: Noted }
+export type Left = { stored?: Kept; noted?: Noted }
 
 // What has a record's mark: the record, and what the library shows of it.
 type Marked = Pick<Stored, 'written'>
@@ -168,6 +175,15 @@ export function isKeptAtPlace(entry: {
   noted: Noted | undefined
 }): boolean {
   return isInStep(entry) && entry.noted?.waiting === undefined
+}
+
+// The same of what is beside a score, with the files it names.
+export function isBesideKept(one: {
+  beside: Beside
+  noted: Noted | undefined
+}): boolean {
+  const { beside, noted } = one
+  return !beside.held && isKeptAtPlace({ stored: beside, noted })
 }
 
 // Whether a place may still have a deleted score as it was before: it has
@@ -215,7 +231,7 @@ export function goneOf(
 
 // A mark no other write has. It is random, since a write that reads
 // nothing has nothing to count on from.
-function newMark(): string {
+export function newMark(): string {
   return crypto.getRandomValues(new Uint32Array(2)).join('-')
 }
 
