@@ -114,7 +114,7 @@ export function eventsBetween(
   return refs
 }
 
-function samePitches(a: Event, b: Event): boolean {
+export function samePitches(a: Event, b: Event): boolean {
   const pitches = (event: Event) =>
     event.notes.map(midiNumber).toSorted((x, y) => x - y)
   return pitches(a).join() === pitches(b).join()

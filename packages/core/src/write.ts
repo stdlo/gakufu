@@ -349,3 +349,39 @@ export function writeEvents(
   })
   return { score: repaired, cursor }
 }
+
+// Whether an event is a rest that nothing is lost with, printed or not.
+function isOnlyTime({ hidden: _, ...event }: Event): boolean {
+  return isPlainRest(event)
+}
+
+// Writes events before the one that starts at the cursor. That one and what
+// follows it in its measure move on, into the rests that the measure ends with.
+// Throws `WriteRefused`, leaving the score as it was, when those are too short
+// or the cursor is inside a tuplet. A clef or an octave line of the staff stays
+// on its beat.
+export function insertEvents(
+  score: Score,
+  at: Cursor,
+  given: Event[],
+): { score: Score; cursor: Cursor } {
+  const { events = [] } = staffMeasureAt(score, at).voices[at.voice] ?? {}
+  const starts = eventStarts({ events })
+  const first = starts.indexOf(at.tick)
+  const isInTuplet = tupletGroups(events).some(
+    ({ from, to }) => from < first && first < to,
+  )
+  if (first === -1 || isInTuplet) {
+    throw new WriteRefused('Nothing can go in between here')
+  }
+  const end = events.findLastIndex((event) => !isOnlyTime(event)) + 1
+  const moved = events.slice(first, Math.max(first, end))
+  const ticks = (some: Event[]) =>
+    some.reduce((sum, { duration }) => sum + durationTicks(duration), 0)
+  const length = ticks(given)
+  if (at.tick + length + ticks(moved) > (starts.at(-1) ?? 0)) {
+    throw new WriteRefused('The measure has no room for more')
+  }
+  const written = writeEvents(score, at, [...given, ...moved])
+  return { score: written.score, cursor: { ...at, tick: at.tick + length } }
+}
