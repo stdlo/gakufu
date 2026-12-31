@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   deleteEvents,
   eventAt,
+  insertEvents,
   newScore,
   setDuration,
   setPickup,
@@ -645,4 +646,61 @@ test('a rest that is not printed is printed when it is written into the first vo
     { duration: { base: 'half', dots: 0 }, notes: [] },
     note('half', 0, 'G'),
   ])
+})
+
+test('a note put in before others moves them on with their marks, into the rest that ends the measure', () => {
+  const quarters = [note('quarter'), note('quarter'), note('quarter', 0, 'G')]
+  const typed = writeEvents(emptyScore(2), START, [
+    ...quarters,
+    note('half', 0, 'G'),
+  ]).score
+  const at = { ...START, event: 1 }
+  const tied = toggleTie(deleteEvents(typed, [{ ...at, event: 3 }]), {
+    ...at,
+    event: 0,
+  })
+  const slurred = toggleSlur(tied, at, { ...at, event: 2 })
+  const third = { ...START, tick: 6720 }
+  const { score, cursor } = insertEvents(slurred, { ...third, tick: 13440 }, [
+    note('eighth'),
+  ])
+  assert.deepEqual(describe(score, 0), [
+    'C:quarter~',
+    'C:quarter',
+    'C:eighth',
+    'G:quarter',
+    'r:eighth',
+  ])
+  assert.deepEqual(cursor, { ...START, tick: 16800 })
+  assert.equal(eventAt(score, { ...at, event: 3 }).slurEnd, true)
+  assert.deepEqual(describe(score, 1), describe(slurred, 1))
+})
+
+test('a note is put in before a triplet and never into one, nor where the measure is full', () => {
+  const triplet = {
+    base: 'eighth',
+    dots: 0,
+    tuplet: { actual: 3, normal: 2 },
+  } as const
+  const three = [0, 1, 2].map((): Event => ({
+    ...note('eighth'),
+    duration: triplet,
+  }))
+  const { score } = writeEvents(emptyScore(1), START, three)
+  const before = insertEvents(score, START, [note('half', 0, 'G')])
+  assert.deepEqual(describe(before.score, 0), [
+    'G:half',
+    'C:eighth3',
+    'C:eighth3',
+    'C:eighth3',
+    'r:quarter',
+  ])
+  assert.throws(
+    () => insertEvents(score, { ...START, tick: 2240 }, [note('eighth')]),
+    WriteRefused,
+  )
+  assert.throws(
+    () => insertEvents(before.score, START, [note('half')]),
+    WriteRefused,
+  )
 })

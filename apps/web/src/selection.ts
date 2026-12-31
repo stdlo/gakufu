@@ -13,9 +13,11 @@ import {
   voiceAt,
   type Event,
   type EventRef,
+  type Pitch,
 } from '@gakufu/core'
 import { TEXT_BOXES } from './command.ts'
 import {
+  byApp,
   eventAtTick,
   firstEvent,
   hasEvent,
@@ -24,6 +26,7 @@ import {
   isPrinted,
   eventBefore,
   leftOffOn,
+  onHead,
   printedAt,
   refuse,
   sameEvent,
@@ -35,6 +38,7 @@ import {
   type Selection,
 } from './editor.ts'
 import { inWords, type Told } from './pointer.ts'
+import { inFreePlace } from './writingPlace.ts'
 
 // Moves to the event before or after, and takes the selection on to it with
 // `extend` or while selecting is held on. In Notes mode the cursor moves
@@ -59,7 +63,13 @@ export function move(
       const isAtCursor =
         at &&
         (!isPrinted(score, at) || (selection && sameEvent(selection.head, at)))
-      if (!isAtCursor) return { ...editor, selection: single(at) }
+      if (!isAtCursor) {
+        return {
+          ...editor,
+          selection: single(at),
+          lastPitch: at ? pitchGoneTo(editor, at) : editor.lastPitch,
+        }
+      }
       const after = nextEvent(score, at)
       const end = eventStarts(voiceAt(score, at)).at(-1) ?? 0
       return after
@@ -83,8 +93,24 @@ export function move(
   const grows = extend || holdsSelecting(editor)
   return {
     ...editor,
-    selection: grows ? { anchor: selection.anchor, head } : single(head),
+    selection: grows
+      ? { anchor: selection.anchor, head, by: 'person' }
+      : single(head),
+    lastPitch: pitchGoneTo(editor, head),
   }
+}
+
+// The pitch that the next typed note is placed near once a place is gone to:
+// its note, of a chord the lowest, which stacking builds up from. A rest leaves
+// the last one, but on another staff, where the middle is nearer.
+function pitchGoneTo(
+  { score, selection, cursor, lastPitch }: Editor,
+  ref: EventRef,
+): Pitch | undefined {
+  const [lowest] = eventAt(score, ref).notes
+  const from = selection?.head ?? cursor
+  const isOnSameStaff = from.part === ref.part && from.staff === ref.staff
+  return lowest ?? (isOnSameStaff ? lastPitch : undefined)
 }
 
 // The writing cursor at an event of its voice, which is selected when it is
@@ -94,6 +120,7 @@ export function atCursor(editor: Editor, ref: EventRef): Editor {
     ...editor,
     cursor: cursorAt(editor.score, ref),
     selection: isPrinted(editor.score, ref) ? single(ref) : undefined,
+    lastPitch: pitchGoneTo(editor, ref),
   }
 }
 
@@ -107,13 +134,14 @@ function extended(editor: Editor, ref: EventRef): Selection | undefined {
   if (anchor?.part !== ref.part) return undefined
   if (anchor.staff !== ref.staff && !isOnEveryStaff) return undefined
   if (anchor.staff === ref.staff && anchor.voice === ref.voice) {
-    return { anchor, head: ref }
+    return { anchor, head: ref, by: 'person' }
   }
   if (mode.name !== 'measures') return undefined
   const inFirstVoice = { voice: 0, event: 0 }
   return {
     anchor: { ...anchor, staff: ref.staff, ...inFirstVoice },
     head: { ...ref, ...inFirstVoice },
+    by: 'person',
   }
 }
 
@@ -169,10 +197,7 @@ export function select(
     ...(isOtherStaff && !selection && { notice: oneStaff(editor.mode) }),
     selection: selection ?? single(ref),
     cursor: cursorAt(editor.score, ref),
-    // The next typed note is placed near the one selected, or near the
-    // middle of its staff when a rest is. Of a chord that is its lowest, which
-    // stacking builds up from.
-    lastPitch: eventAt(editor.score, ref).notes[0],
+    lastPitch: pitchGoneTo(editor, ref),
   }
 }
 
@@ -269,7 +294,9 @@ export function selectBothStaves(editor: Editor): Editor {
   }
   return {
     ...editor,
-    selection: { anchor, head },
+    selection: sameEvent(head, selection.head)
+      ? { ...onHead(selection), anchor }
+      : { anchor, head, by: 'app' },
     mode: {
       name: 'measures',
       staves: 'part',
@@ -278,23 +305,22 @@ export function selectBothStaves(editor: Editor): Editor {
   }
 }
 
-// Moves to a voice of the staff: its event at the cursor's place, or in
-// Notes mode the same place in a voice that has nothing there yet. While
-// selecting is held on it goes nowhere, since a selection is in one voice.
+// Moves to a voice of the staff: its event at the cursor's place, or in Notes
+// mode the first place from there on that is free in it, which nobody went to a
+// note of. While selecting is held on it goes nowhere, since a selection is in
+// one voice.
 export function setVoice(editor: Editor, voice: number): Editor {
   const { score, cursor, selection } = editor
   const isWriting = editor.mode.name === 'notes'
   const from = isWriting ? cursor : selection && cursorAt(score, selection.head)
   if (!from) return editor
   if (holdsSelecting(editor)) return refuse(editor, ONE_VOICE_GROWS)
+  if (from.voice === voice) return editor
   const measure = staffMeasureAt(score, from)
   const starts = eventStarts(measure.voices[voice] ?? { events: [] })
   const event = starts.slice(0, -1).findLastIndex((start) => start <= from.tick)
   const { part, staff } = from
-  if (isWriting && event !== -1) {
-    const ref = { part, staff, measure: from.measure, voice, event }
-    if (!isPrinted(score, ref)) return atCursor(editor, ref)
-  }
+  const ref = { part, staff, measure: from.measure, voice, event }
   if (event === -1) {
     return isWriting
       ? { ...editor, cursor: { ...from, voice }, selection: undefined }
@@ -307,7 +333,7 @@ export function setVoice(editor: Editor, voice: number): Editor {
           editor.mode.name === 'view' ? 'edit' : 'notes',
         )
   }
-  return select(editor, { part, staff, measure: from.measure, voice, event })
+  return isWriting ? inFreePlace(editor, ref) : byApp(select(editor, ref))
 }
 
 // Goes to a staff of the part, for the hand it is for: to where writing left
@@ -322,12 +348,20 @@ export function goToHand(editor: Editor, staff: number): Editor {
   }
   const next = eventAtCursor(score, cursor)
   const last = eventBefore(score, cursor)
-  // Notes has the note selected that was written last. It begins at what is
-  // selected, so outside it that is what the next note goes over.
+  // Notes has the note selected that was written last, and elsewhere it is what
+  // comes after.
   const at = (editor.mode.name === 'notes' && last) || (next ?? last)
   if (!at) return editor
-  const lastPitch = last && eventAt(score, last).notes[0]
-  return { ...select(editor, at), cursor, lastPitch }
+  const there = select(editor, at)
+  return {
+    ...there,
+    selection:
+      there.selection && at === last
+        ? { ...there.selection, by: 'writing' }
+        : byApp(there).selection,
+    cursor,
+    lastPitch: last && eventAt(score, last).notes[0],
+  }
 }
 
 // Selects the whole measure the selection is in, in its voice.
@@ -384,7 +418,7 @@ export function goToMeasure(
 export function openedAt(editor: Editor, measure: number): Editor {
   const gone = goToMeasure(editor, measure)
   return gone.selection && gone.selection !== editor.selection
-    ? { ...gone, selection: { ...gone.selection, unsought: 'opened' } }
+    ? { ...gone, selection: { ...gone.selection, by: 'opening' } }
     : editor
 }
 

@@ -12,6 +12,7 @@ import {
   endOf,
   fittedLook,
   holds,
+  isSameLook,
   keptSystem,
   lineWidth,
   needsOtherSize,
@@ -167,19 +168,49 @@ export class Column {
   // it was until then, and where there was none, or the page has another
   // width, the score ends under the screen for now.
   //
-  // While notes are written, the line they are written in is kept still.
+  // The line that notes are written in is kept still, and once they are not, for
+  // as long as that line is there: going from mode to mode moves nothing. It is
+  // laid out anew when writing has gone on to another.
   update(score: Score, width: number, look: Look, writing?: Writing): void {
-    const old = this.systems
-    const asked = { width, look, writing }
-    let { measures } = this
-    if (measures?.score !== score) {
-      measures = new Measures(score, lineWidth(asked), measures)
-    }
-    // The music keeps its size while it is written.
-    const isGoingOn =
-      writing !== undefined &&
+    const isDrawnSo =
+      score === this.measures?.score &&
       width === this.asked.width &&
-      look.scale === this.asked.look.scale
+      isSameLook(look, this.asked.look)
+    if (isDrawnSo) {
+      this.asked = { ...this.asked, writing }
+      this.shape = { ...this.shape, writing }
+      return
+    }
+    this.layOut(score, { width, look, writing })
+  }
+
+  // Whether the size of the music stays as it is, since a line is kept still.
+  private keepsSize(): boolean {
+    return (
+      this.asked.writing !== undefined ||
+      this.systems.some(({ isStill }) => isStill)
+    )
+  }
+
+  private needsOtherSize(measures: Measures, made: System[]): boolean {
+    return (
+      !this.keepsSize() &&
+      needsOtherSize(measures, made, this.asked, this.shape.look)
+    )
+  }
+
+  private layOut(score: Score, asked: Shape): void {
+    const old = this.systems
+    const { width, look } = asked
+    const before = this.measures
+    let measures =
+      before?.score === score
+        ? before
+        : new Measures(score, lineWidth(asked), before)
+    const isGoingOn =
+      width === this.asked.width &&
+      look.scale === this.asked.look.scale &&
+      (asked.writing !== undefined || this.keepsSize())
     const shape = {
       ...asked,
       look: isGoingOn ? this.shape.look : fittedLook(measures, asked),
@@ -217,8 +248,8 @@ export class Column {
       while (startOf(old[at]) < first) at += 1
       const here = startOf(old[at]) === first ? old[at] : undefined
       const still =
-        keeps && here?.isChecked
-          ? stillSystem(measures, shape, here)
+        keeps && here?.isChecked && before
+          ? stillSystem(measures, shape, here, before)
           : undefined
       if (still) {
         made.push(still)
@@ -226,31 +257,31 @@ export class Column {
         first = endOf(still)
         continue
       }
-      const before = keeps && here ? this.toKeep(here, total) : undefined
-      if (here && before !== undefined && !here.near) {
+      const held = keeps && here ? this.toKeep(here, total) : undefined
+      if (here && held !== undefined && !here.near) {
         // A line from before, away from the screen, whose measures are as
         // they were and still fit is kept, which takes no measuring and
         // no planning. Any other stays as it was, to be checked when the
         // page is idle or it comes near.
-        const line = { first, count: before.count }
-        const count = countFrom(measures, first, shape, false, before)
+        const line = { first, count: held.count }
+        const count = countFrom(measures, first, shape, false, held)
         const kept =
-          count === before.count
+          count === held.count
             ? keptSystem(measures, line, shape, here)
             : undefined
         if (!kept) here.isChecked = false
         const system = kept ?? here
         made.push(system)
         height += system.height
-        first += before.count
+        first += held.count
         continue
       }
       // With no line to keep here and lines from before further on, the
       // new lines are made until they meet one of those. Past the lines
       // from before, they are made as far as the screen reaches.
-      const meets = keeps && before === undefined && at < old.length
+      const meets = keeps && held === undefined && at < old.length
       if (!here?.near && !meets && !endsShort()) break
-      const count = countFrom(measures, first, shape, true, before)
+      const count = countFrom(measures, first, shape, true, held)
       const system = this.systemFor(measures, { first, count }, here)
       made.push(system)
       height += system.height
@@ -263,8 +294,13 @@ export class Column {
     } else {
       this.replace(0, old.length, made)
     }
-    if (needsOtherSize(measures, made, asked, shape.look)) {
-      this.update(score, width, look, writing)
+    // The size was kept for a line that is no longer still.
+    const isSizeOver =
+      isGoingOn &&
+      !this.keepsSize() &&
+      fittedLook(measures, asked).scale !== shape.look.scale
+    if (isSizeOver || this.needsOtherSize(measures, made)) {
+      this.layOut(score, asked)
       return
     }
     // A system away from the screen keeps its old drawing until it comes
@@ -370,9 +406,8 @@ export class Column {
     let changed =
       !isAdding && this.page.keep(() => this.replace(from, at, made))
     if (!isAdding) this.page.findNear()
-    if (needsOtherSize(measures, made, this.asked, this.shape.look)) {
-      const { width, look, writing } = this.asked
-      this.update(measures.score, width, look, writing)
+    if (this.needsOtherSize(measures, made)) {
+      this.layOut(measures.score, this.asked)
       this.tellPlaced()
       return
     }

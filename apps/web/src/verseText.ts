@@ -17,6 +17,7 @@ import {
   type VerseToken,
 } from '@gakufu/core'
 import {
+  byApp,
   commit,
   refuse,
   sameEvent,
@@ -266,5 +267,5 @@ export function changeVerse(editor: Editor, by: 1 | -1): Editor {
     eventAt(score, ref).lyrics?.some((lyric) => lyric.verse === verse),
   )
   const [first] = worded
-  return isNew && first ? select(next, first) : next
+  return isNew && first ? byApp(select(next, first)) : next
 }

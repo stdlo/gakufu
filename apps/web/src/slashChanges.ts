@@ -59,7 +59,8 @@ function selectedToLastBeat(before: Editor, after: Editor): Editor {
     ...start,
     tick: start.tick + length - 1,
   })
-  return anchor && head ? { ...after, selection: { anchor, head } } : after
+  if (!anchor || !head || !after.selection) return after
+  return { ...after, selection: { ...after.selection, anchor, head } }
 }
 
 const NOT_KNOWN = 'Already slashes. Delete makes rests of them.'

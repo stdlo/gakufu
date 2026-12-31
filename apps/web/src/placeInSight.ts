@@ -2,7 +2,7 @@
 // has been scrolled off the screen.
 
 import { isSelecting } from './selecting.ts'
-import { here, sameEvent, type Editor } from './editor.ts'
+import { byApp, here, type Editor } from './editor.ts'
 import { pressedBy } from './pointer.ts'
 import { select } from './selection.ts'
 
@@ -23,14 +23,13 @@ function isEntered(from: Editor, to: Editor): boolean {
   return name !== 'normal' || from.mode.name === 'view'
 }
 
-// Whether Notes goes on after the note that was selected while editing, which it
-// does wherever that is: at what is in sight it would write over a note.
-function isGoingOn(from: Editor, to: Editor): boolean {
-  if (from.mode.name === 'view' || to.mode.name !== 'notes') return false
+// Whether Notes goes on after the note that was written last while editing,
+// which it does wherever that is.
+function isGoingOn({ mode, selection }: Editor, to: Editor): boolean {
   return (
-    from.selection !== undefined &&
-    to.selection?.unsought === 'written' &&
-    sameEvent(from.selection.head, to.selection.head)
+    mode.name !== 'view' &&
+    to.mode.name === 'notes' &&
+    selection?.by === 'writing'
   )
 }
 
@@ -54,5 +53,5 @@ export function changeInSight(
   const at = here(editor)
   return measure === undefined || !at
     ? changed
-    : change(select(editor, { ...at, measure, voice: 0, event: 0 }))
+    : change(byApp(select(editor, { ...at, measure, voice: 0, event: 0 })))
 }

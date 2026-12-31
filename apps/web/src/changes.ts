@@ -15,6 +15,7 @@ import {
   nextEvent,
   partAt,
   PLUCKING_FINGERS,
+  previousEvent,
   setFinger,
   setPluck,
   shiftSteps,
@@ -72,6 +73,7 @@ import {
 } from './chordNotes.ts'
 import { atCursor } from './selection.ts'
 import type { Told } from './pointer.ts'
+import { pitchUpTo } from './writingPlace.ts'
 
 const OCTAVE: Interval = { steps: 7, semitones: 12 }
 
@@ -88,12 +90,15 @@ function editEvents(
   edit: (score: Score, refs: EventRef[]) => Score,
 ): Editor {
   if (refs.length === 0) return editor
-  const score = edit(editor.score, refs)
+  return commitPitches(editor, edit(editor.score, refs))
+}
+
+// Takes in a score whose notes may have other pitches, with the next note placed
+// near what the last one has become.
+function commitPitches(editor: Editor, score: Score): Editor {
   const head = editor.selection?.head
   const lastPitch = head && nearAfter(editor, eventAt(score, head), head)
-  return commit(editor, score, {
-    lastPitch: lastPitch ?? editor.lastPitch,
-  })
+  return commit(editor, score, { lastPitch: lastPitch ?? editor.lastPitch })
 }
 
 // The note of a changed chord that the next one is placed near: the same as
@@ -215,11 +220,11 @@ export function pitchAlter(editor: Editor, by: 1 | -1): Editor {
 export function transpose(editor: Editor, semitones: number): Editor {
   const refs = selected(editor)
   if (refs.length <= 1 && editor.mode.name !== 'measures') {
-    return commit(editor, transposeScoreBy(editor.score, semitones), {})
+    return commitPitches(editor, transposeScoreBy(editor.score, semitones))
   }
   const key = measureMetaAt(editor.score, refs[0]?.measure ?? 0).key
   const interval = intervalForSemitones(semitones, key)
-  return commit(editor, transposeEvents(editor.score, refs, interval), {})
+  return commitPitches(editor, transposeEvents(editor.score, refs, interval))
 }
 
 export function articulate(editor: Editor, articulation: Articulation): Editor {
@@ -534,9 +539,12 @@ export function remove(editor: Editor): Editor {
     const taken = at && onto && sameEvent(at, onto) ? at : before
     if (!taken) return editor
     const { cursor, selection } = atCursor(editor, taken)
+    const left = previousEvent(editor.score, taken)
+    const ahead = editor.selection?.ahead
     return commit(editor, deleteEvents(editor.score, [taken]), {
       cursor,
-      selection,
+      selection: selection && ahead ? { ...selection, ahead } : selection,
+      lastPitch: left && pitchUpTo(editor.score, left),
       leftOff: leavingOffAt(editor, cursor),
     })
   }
@@ -549,12 +557,13 @@ export function remove(editor: Editor): Editor {
 }
 
 // The editor with the selected notes turned into rests, which the next ones go
-// over, though the last written were among them.
+// over, since a person took the notes away.
 export function emptied(editor: Editor): Editor {
   const gone = editSelected(editor, deleteEvents)
-  if (!gone.selection) return gone
-  const { unsought: _, ...selection } = gone.selection
-  return { ...gone, selection }
+  const { selection } = gone
+  return selection && isRest(eventAt(gone.score, selection.head))
+    ? { ...gone, selection: { ...selection, by: 'person' } }
+    : gone
 }
 
 // Adds an empty measure before the selected ones, or after them. What was
@@ -568,9 +577,9 @@ export function addMeasure(editor: Editor, where: 'before' | 'after'): Editor {
   const moved = (ref: EventRef) => ({ ...ref, measure: ref.measure + 1 })
   return commit(editor, insertMeasures(score, first, 1), {
     selection: selection && {
+      ...selection,
       anchor: moved(selection.anchor),
       head: moved(selection.head),
-      picked: selection.picked,
     },
   })
 }
@@ -590,7 +599,7 @@ export function removeMeasures(editor: Editor): Editor {
   const measure = Math.min(first.measure, score.measures.length - 1)
   const head = { part, staff, measure, voice: 0, event: 0 }
   return commit(editor, score, {
-    selection: single(hasEvent(score, head) ? head : firstEvent(score)),
+    selection: single(hasEvent(score, head) ? head : firstEvent(score), 'app'),
     cursor: { part, staff, measure, voice: 0, tick: 0 },
   })
 }

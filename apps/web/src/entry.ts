@@ -10,6 +10,8 @@ import {
   eventAt,
   eventAtCursor,
   eventStarts,
+  insertEvents,
+  isRest,
   keyAlter,
   measureMetaAt,
   midiNumber,
@@ -54,10 +56,12 @@ import {
   samePlace,
   single,
   type Editor,
+  type Selection,
 } from './editor.ts'
 import { isStacking, toggleNotes } from './modes.ts'
 import type { Told } from './pointer.ts'
 import { soundingAt } from './octaveLineChanges.ts'
+import { isFreeAt } from './writingPlace.ts'
 
 const NOT_ONE_PITCH = 'A tie joins two notes of the same pitch.'
 const SLASHES_TIED = 'Only a slash in a rhythm is tied, to a slash after it.'
@@ -99,28 +103,31 @@ function groupAtCursor(
   return { tuplet: group.tuplet, isStart: group.from === at.event, ticksLeft }
 }
 
+// An event as it goes in where there is no tuplet: one with a tuplet's length
+// as a whole group, the rest of it rests.
+function withWholeGroup(event: Event): Event[] {
+  const { duration } = event
+  const rests = Math.max(0, (duration.tuplet?.actual ?? 1) - 1)
+  const rest: Event = { duration, notes: [] }
+  return [event, ...Array.from({ length: rests }, () => rest)]
+}
+
 // What a typed event becomes where the cursor is. On a note of a tuplet
 // it takes that tuplet's ratio, since only lengths of the tuplet fit
 // there; but a plain length typed on a tuplet's first note that covers
-// the whole group replaces the group. Elsewhere, an event with a
-// tuplet's length goes in as a whole group, the rest of it rests.
+// the whole group replaces the group.
 function eventsToWrite(editor: Editor, event: Event): Event[] {
   const { tuplet } = event.duration
   const under = groupAtCursor(editor)
-  if (under) {
-    const replacesGroup =
-      !tuplet &&
-      under.isStart &&
-      durationTicks(event.duration) >= under.ticksLeft
-    if (replacesGroup) return [event]
-    return [{ ...event, duration: { ...event.duration, tuplet: under.tuplet } }]
-  }
-  if (!tuplet) return [event]
-  const rest: Event = { duration: event.duration, notes: [] }
-  return [event, ...Array.from({ length: tuplet.actual - 1 }, () => rest)]
+  if (!under) return withWholeGroup(event)
+  const replacesGroup =
+    !tuplet && under.isStart && durationTicks(event.duration) >= under.ticksLeft
+  if (replacesGroup) return [event]
+  return [{ ...event, duration: { ...event.duration, tuplet: under.tuplet } }]
 }
 
 export const DOES_NOT_FIT = 'That length doesn’t fit here.'
+const NO_ROOM = 'No room before the next note. Go to it to write over it.'
 
 // The result of a write, or nothing when the score refuses it.
 export function attempt<T>(run: () => T): T | undefined {
@@ -132,18 +139,43 @@ export function attempt<T>(run: () => T): T | undefined {
   }
 }
 
-// Writes an event at the cursor. A write the score refuses, such as a
+// What becomes of the notes that writing on from the cursor comes to. A person
+// who went to the note there has it replaced, and what follows it.
+function aheadOf({ score, cursor, selection }: Editor): Selection['ahead'] {
+  const at = eventAtCursor(score, cursor)
+  const isGoneTo =
+    at !== undefined &&
+    selection?.by === 'person' &&
+    sameEvent(selection.head, at) &&
+    !isRest(eventAt(score, at))
+  return isGoneTo ? 'replaced' : selection?.ahead
+}
+
+// Whether events that are written at the cursor would take a note's place.
+function wouldTakeNote({ score, cursor }: Editor, events: Event[]): boolean {
+  const ticks = events.reduce(
+    (sum, { duration }) => sum + durationTicks(duration),
+    0,
+  )
+  return !isFreeAt(score, cursor, ticks)
+}
+
+// Writes an event at the cursor, over a note only where a person went to it or
+// to one before it that was written on from. A write the score refuses, such as a
 // length that doesn't fit the tuplet under the cursor, changes nothing.
 function write(
   editor: Editor,
   event: Event,
   change: Pick<Partial<Editor>, 'lastPitch'> = {},
 ): Editor {
-  const events = eventsToWrite(editor, event)
-  const written = attempt(() =>
-    writeEvents(editor.score, editor.cursor, events),
-  )
-  if (!written) return refuse(editor, DOES_NOT_FIT)
+  const ahead = aheadOf(editor)
+  const there = eventsToWrite(editor, event)
+  const isInWay = ahead !== 'replaced' && wouldTakeNote(editor, there)
+  if (isInWay && !ahead) return refuse(editor, NO_ROOM)
+  const events = isInWay ? withWholeGroup(event) : there
+  const put = isInWay ? insertEvents : writeEvents
+  const written = attempt(() => put(editor.score, editor.cursor, events))
+  if (!written) return refuse(editor, isInWay ? NO_ROOM : DOES_NOT_FIT)
   const at = writtenAt(written.score, editor.cursor)
   const after = at && nextEvent(written.score, at)
   // After a group, the cursor waits on its second note.
@@ -151,7 +183,8 @@ function write(
     events.length > 1 && after ? cursorAt(written.score, after) : written.cursor
   return commit(editor, written.score, {
     ...change,
-    selection: justWritten(at),
+    isLengthChosen: false,
+    selection: justWritten(at, ahead),
     cursor,
     leftOff: leavingOffAt(editor, cursor),
   })
@@ -331,10 +364,16 @@ export function insertNotes(
     staffMeasureAt(score, there).voices[there.voice] ?? { events: [] },
   )
   const tick = starts.findLast((start) => start <= there.tick) ?? 0
-  return write(goneTo(editor, { ...there, tick }), {
-    duration: editor.duration,
-    notes: notes.map((note) => ({ ...note })),
-  })
+  const at = { ...there, tick }
+  const isWritingOn = mode.name === 'notes' && samePlace(at, cursor)
+  return write(
+    isWritingOn ? editor : goneTo(editor, at),
+    {
+      duration: editor.duration,
+      notes: notes.map((note) => ({ ...note })),
+    },
+    { lastPitch: notes[0] },
+  )
 }
 
 // Puts a note picked on a guitar's neck into the score. In Notes mode
@@ -461,8 +500,14 @@ function addNotesToEvent(
       ),
     editor.score,
   )
+  const { selection } = editor
   return commit(editor, score, {
     lastPitch: editor.lastPitch ?? pitches[0],
+    // A person who puts a note on a rest has gone there.
+    ...(selection &&
+      selection.by !== 'writing' && {
+        selection: { ...selection, by: 'person' },
+      }),
   })
 }
 
@@ -539,8 +584,11 @@ function tieOn(editor: Editor, ref: EventRef): Editor {
     alter,
     octave,
   }))
+  // Tying on from a note that a person went to is writing on from it.
+  const { selection } = editor
+  const ahead = selection?.by === 'person' ? 'replaced' : selection?.ahead
   const written = write(
-    { ...editor, cursor: after },
+    { ...editor, cursor: after, selection: justWritten(head, ahead) },
     { duration: editor.duration, notes },
   )
   if (written.score === editor.score) return written

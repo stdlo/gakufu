@@ -1,24 +1,12 @@
 // Going from one mode to another, and what a mode keeps while it is on.
 
-import {
-  cursorAt,
-  eventAt,
-  isRest,
-  previousEvent,
-  type EventRef,
-  type Score,
-} from '@gakufu/core'
+import { eventAt } from '@gakufu/core'
 import { endComparing } from './comparing.ts'
 import {
-  justWritten,
-  lastEventOf,
   NORMAL,
   NOTES,
-  placeAfter,
   READING,
-  sameEvent,
   selectedSpan,
-  single,
   VIEW,
   withSelection,
   type EditingMode,
@@ -26,6 +14,7 @@ import {
 } from './editor.ts'
 import { pressedBy } from './pointer.ts'
 import { openVerseText, selectedRange } from './verseText.ts'
+import { afterEvent, toWritingPlace, withLengthOf } from './writingPlace.ts'
 
 // Goes between viewing and editing, which starts in the mode for what a
 // finger has touched. The selection stays.
@@ -72,64 +61,24 @@ export function toNormal(editor: Editor): Editor {
     : { ...withSelection(editor), mode: NORMAL }
 }
 
-// The editor with the length of a note as the next one's, so that writing
-// another in its place changes the pitch and nothing after it.
-export function withLengthOf(
-  editor: Editor,
-  ref: EventRef | undefined,
-): Editor {
-  const there = ref && eventAt(editor.score, ref)
-  if (!there || isRest(there)) return editor
-  const { base, dots } = there.duration
-  return { ...editor, duration: { base, dots } }
-}
-
-// Notes mode starts at the selected note or rest, and leaving it keeps the
-// selection. No note is written over that nobody went to: what was written last
-// is gone on after, and so is all that is written on the staff where nothing
-// has been selected since the score opened.
+// Notes mode starts where `toWritingPlace` has it, and leaving it keeps the
+// selection.
 export function toggleNotes(editor: Editor): Editor {
   if (editor.mode.name === 'notes') return toNormal(editor)
-  const { score, selection } = editor
-  const head = selection?.head
-  if (!head) return { ...editor, mode: NOTES }
-  const { unsought } = selection
-  const last = unsought === 'opened' ? lastNoteOn(score, head) : undefined
-  if (last) return writingAfter(editor, last)
-  if (unsought === 'written') return writingAfter(editor, head)
-  return {
-    ...withLengthOf(editor, head),
-    mode: NOTES,
-    cursor: cursorAt(score, head),
-    selection: single(head),
-  }
+  return { ...toWritingPlace(editor), mode: NOTES }
 }
 
-// Notes mode after the selected note or rest, over which nothing is written.
+// Notes mode after the selected note or rest, with what is written going in
+// between it and the next note.
 export function writeAfter(editor: Editor): Editor {
   const head = editor.selection?.head
-  return head ? writingAfter(editor, head) : { ...editor, mode: NOTES }
-}
-
-function writingAfter(editor: Editor, ref: EventRef): Editor {
-  const { score, selection, lastPitch } = editor
-  const isSelected = selection !== undefined && sameEvent(selection.head, ref)
+  if (!head) return { ...editor, mode: NOTES }
+  const { selection, ...after } = afterEvent(withLengthOf(editor, head), head)
   return {
-    ...withLengthOf(editor, ref),
+    ...after,
+    selection: selection && { ...selection, ahead: 'moved' },
     mode: NOTES,
-    cursor: placeAfter(score, ref),
-    selection: justWritten(ref),
-    lastPitch: isSelected ? lastPitch : eventAt(score, ref).notes[0],
   }
-}
-
-// The last note in the voice of a place.
-function lastNoteOn(score: Score, { part, staff, voice }: EventRef) {
-  const measure = score.measures.length - 1
-  const end = { part, staff, measure, voice, tick: 0 }
-  let at = lastEventOf(score, end)
-  while (at && isRest(eventAt(score, at))) at = previousEvent(score, at)
-  return at
 }
 
 export function isStacking({ mode }: Pick<Editor, 'mode'>): boolean {
@@ -177,7 +126,9 @@ export function enterLyrics(editor: Editor): Editor {
   const range = isOfMeasures ? selectedRange(selecting) : undefined
   return {
     ...selecting,
-    ...(range && { selection: { anchor: range.to, head: range.from } }),
+    ...(range && {
+      selection: { anchor: range.to, head: range.from, by: 'app' },
+    }),
     mode: { name: 'lyrics', verse: 1 },
   }
 }

@@ -12,7 +12,7 @@ import {
   type EventRef,
   type Score,
 } from '@gakufu/core'
-import { eventAtTick, single, type Editor } from '../editor.ts'
+import { eventAtTick, sameEvent, type Editor } from '../editor.ts'
 
 // The writing cursor after a note was given another length: past the note where
 // that has come to last over it, so that the next one doesn't take its place.
@@ -36,18 +36,47 @@ function pastNote(score: Score, ref: EventRef, cursor: Cursor): Cursor {
 // Goes on writing as it was in `writing`, after something was done to the note
 // that is selected or nothing was. An undo of that goes back there too.
 export function goOnWriting(editor: Editor, writing: Editor): Editor {
-  const { score, mode, cursor, selection, duration, lastPitch } = writing
-  const goingOn = { ...editor, mode, cursor, selection, duration, lastPitch }
+  const {
+    score,
+    mode,
+    cursor,
+    selection,
+    duration,
+    isLengthChosen,
+    lastPitch,
+  } = writing
+  const goingOn = {
+    ...editor,
+    mode,
+    cursor,
+    selection,
+    duration,
+    isLengthChosen,
+    lastPitch,
+  }
   if (editor.score === score) return goingOn
   const changed = editor.selection?.head
   const last =
     selection && eventAtTick(editor.score, cursorAt(score, selection.head))
+  // A person has gone to the note or rest that writing had begun at by doing
+  // something to it.
+  const isWhereBegun =
+    selection?.by !== 'writing' &&
+    changed !== undefined &&
+    last !== undefined &&
+    sameEvent(changed, last)
   return {
     ...goingOn,
     cursor: changed ? pastNote(editor.score, changed, cursor) : cursor,
-    selection: single(last),
+    selection: selection &&
+      last && {
+        ...selection,
+        anchor: last,
+        head: last,
+        ...(isWhereBegun && { by: 'person' }),
+      },
     past: editor.past.map((step) =>
-      step.score === score ? { ...step, selection, cursor } : step,
+      step.score === score ? { ...step, selection, cursor, lastPitch } : step,
     ),
   }
 }

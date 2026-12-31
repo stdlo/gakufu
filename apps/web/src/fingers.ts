@@ -24,7 +24,14 @@ import {
   type Score,
   type Side,
 } from '@gakufu/core'
-import { commit, here, refuse, single, type Editor } from './editor.ts'
+import {
+  byApp,
+  commit,
+  onHead,
+  refuse,
+  withSelection,
+  type Editor,
+} from './editor.ts'
 import { select } from './selection.ts'
 import { keyInWords } from './keyNames.ts'
 import type { Told } from './pointer.ts'
@@ -38,9 +45,12 @@ export const FINGERS_OF: Record<Instrument, string> = {
 
 // Enters the mode on the selected note.
 export function enterFingers(editor: Editor): Editor {
-  const head = here(editor)
-  const on = head ? select(editor, head) : editor
-  return { ...on, mode: { name: 'fingers', otherSide: false } }
+  const on = withSelection(editor)
+  return {
+    ...on,
+    selection: on.selection && onHead(on.selection),
+    mode: { name: 'fingers', otherSide: false },
+  }
 }
 
 const LAST_IS_DONE: Told = {
@@ -154,10 +164,10 @@ function finger(
   }
   const note = place.note + 1
   const next = note < count ? undefined : nextSounding(editor.score, place.at)
-  if (next) return select(fingered, next)
+  if (next) return byApp(select(fingered, next))
   return {
     ...fingered,
-    selection: { anchor: selection.head, head: selection.head, note },
+    selection: { ...onHead(selection), note },
     notice: note < count ? undefined : 'That was the last note to finger here.',
   }
 }
@@ -208,7 +218,9 @@ export function removeFingers(editor: Editor): Editor {
     editor.score,
   )
   return {
-    ...commit(editor, bare, { selection: single(editor.selection?.head) }),
+    ...commit(editor, bare, {
+      selection: editor.selection && onHead(editor.selection),
+    }),
     mode: { name: 'fingers', otherSide: false },
   }
 }

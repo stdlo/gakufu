@@ -263,13 +263,22 @@ export function asTool(command: Command): Command {
   return command.toolIn ? { ...command, in: command.toolIn } : command
 }
 
+// Whether a command's key runs it while reading. Nothing is selected there or
+// changed, and only Edit ends it for a mode, so that a key pressed by mistake on
+// a stand leaves the page as it is.
+function isForReading({ edit, id }: Command): boolean {
+  return !edit || id === 'edit'
+}
+
 // The command a key runs where the editor is, if it runs one. A lyric or
 // chord box has the keyboard for its text, so only its own keys are
 // commands there, and in musical typing a letter is a note.
 export function commandOn(key: string, where: Where): Command | undefined {
   const offered = COMMANDS.filter(
     (command) =>
-      keysOf(command).includes(key) && isOffered(asTool(command), where),
+      keysOf(command).includes(key) &&
+      isOffered(asTool(command), where) &&
+      (!where.isReading || isForReading(command)),
   )
   if (where.isTyping) {
     const typing = offered.find((command) => command.typing)

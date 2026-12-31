@@ -10,6 +10,7 @@ import {
 } from '@gakufu/core'
 import { TRUE_COPY } from './comparedWords.ts'
 import {
+  byApp,
   measuresCompared,
   refuse,
   selectedSpan,
@@ -58,7 +59,7 @@ export function offerComparing(editor: Editor, isOffered: boolean): Editor {
 export function startComparing(editor: Editor): Editor {
   const { first } = selectedSpan(editor)
   const next = nextToCompare(editor.score, first) ?? first
-  return { ...goneTo(editor, next), comparing: 'on' }
+  return { ...byApp(goneTo(editor, next)), comparing: 'on' }
 }
 
 export function endComparing(editor: Editor): Editor {
@@ -77,7 +78,7 @@ export function tickCompared(editor: Editor): Editor {
   const next = nextToCompare(score, last + 1)
   return next === undefined
     ? refuse(ticked, ALL_COMPARED)
-    : goneTo(ticked, next)
+    : byApp(goneTo(ticked, next))
 }
 
 export function untickCompared(editor: Editor): Editor {

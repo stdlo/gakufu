@@ -1,5 +1,7 @@
-// A line that notes are being written in, kept still: what is written stays
-// where it is on the page, and only what follows makes room.
+// A line that notes are being written in, or were last, kept still: what is
+// written stays where it is on the page, and only what follows makes room.
+
+import type { Part, Score } from '@gakufu/core'
 
 import { justify, sumOf, type Line } from './breakLines.ts'
 import {
@@ -102,24 +104,85 @@ function stillWidths(
   return isTaken || last === undefined ? widths : widths.with(-1, last + left)
 }
 
+function isSame(before: unknown, now: unknown): boolean {
+  return before === now || JSON.stringify(before) === JSON.stringify(now)
+}
+
+// Whether a part is drawn with the same staves and rows under them.
+function hasSameRows(before: Part, now: Part | undefined): boolean {
+  if (!now || before.staves.length !== now.staves.length) return false
+  const { staves: _, ...own } = before
+  const { staves: __, ...others } = now
+  return isSame(own, others)
+}
+
+// Whether a measure of one score is in the next where it was, with its key and
+// its time, whatever notes it now has. What a staff has in a measure that has
+// moved along the score is the same object elsewhere.
+function isSameMeasure(before: Score, now: Score, index: number): boolean {
+  const [was, is] = [before.measures[index], now.measures[index]]
+  const stavesNow = now.parts.flatMap(({ staves }) => staves)
+  const hasMoved = before.parts
+    .flatMap(({ staves }) => staves)
+    .some(({ measures }, staff) => {
+      const others = stavesNow[staff]?.measures ?? []
+      const [old, own] = [measures[index], others[index]]
+      return (
+        old !== own &&
+        old !== undefined &&
+        own !== undefined &&
+        (others.includes(old) || measures.includes(own))
+      )
+    })
+  return !hasMoved && isSame([was?.key, was?.time], [is?.key, is?.time])
+}
+
+// Whether a line of one score is there in the next. It is not once a measure has
+// come into it or gone from it but at the end of the score, once the score says
+// another end of it, or once other rows are shown under a staff.
+function isSameLine(
+  before: Measures,
+  now: Measures,
+  { first, count }: Line,
+): boolean {
+  const end = Math.min(first + count, before.count, now.count)
+  const indexes = Array.from({ length: end - first }, (_, at) => first + at)
+  return (
+    (before.lineEnd(first) === now.lineEnd(first) ||
+      before.count !== now.count) &&
+    indexes.every((index) => isSameMeasure(before.score, now.score, index)) &&
+    before.score.parts.length === now.score.parts.length &&
+    before.score.parts.every((part, index) =>
+      hasSameRows(part, now.score.parts[index]),
+    )
+  )
+}
+
 // The system of a line that notes are being written in, with what is written
 // where it was as far as there is room for the new. Measures that are left with
 // too little at its end go to the next line, but never the one last written in.
-// Undefined where no notes are written in the line, or there is no way to keep
-// it so, and it is laid out as any other is.
+// While none are written, a line that was kept so still is, with all of its
+// measures. Undefined where there is no way to keep it, the line is gone from
+// the score since `before`, or notes are written in another, and it is laid out
+// as any other is.
 export function stillSystem(
   measures: Measures,
   shape: Shape,
   old: System,
+  before: Measures,
 ): System | undefined {
-  const { last, next } = shape.writing ?? {}
+  const { writing } = shape
   const { first, count } = old.plan.line
+  if (!writing && !old.isStill) return undefined
+  if (!isSameLine(before, measures, old.plan.line)) return undefined
   // A line that ends the score goes on with a measure that is added to it.
   const lineEnd = measures.lineEnd(first) ?? measures.count
   const most = old.isLast ? lineEnd - first : Math.min(count, lineEnd - first)
-  const written = [last, next].find(
-    (index) => index !== undefined && index >= first && index < first + most,
-  )
+  const written = writing
+    ? [writing.last, writing.next].find(
+        (index) => index >= first && index < first + most,
+      )
+    : first + Math.min(count, most) - 1
   if (written === undefined) return undefined
   for (let held = most; first + held > written; held -= 1) {
     const system = stillLine(measures, shape, old, held)

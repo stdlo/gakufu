@@ -48,6 +48,7 @@ import { NOTE_CHANGING } from './command.ts'
 import { keyInWords } from './keyNames.ts'
 import { countInWords } from './selection.ts'
 import type { Told } from './pointer.ts'
+import { pitchUpTo } from './writingPlace.ts'
 
 // Copied tuplet notes that are not a whole group, with the rests that
 // make them one, since only a whole group can be written where there is
@@ -84,7 +85,7 @@ function placeToPaste(editor: Editor, isAfter: boolean): Cursor | undefined {
 // with a measure: the next one, where they go after what is there.
 function pasteStart(editor: Editor): Cursor | undefined {
   const { score, mode, clipboard, selection } = editor
-  const isAfter = selection?.unsought === 'written'
+  const isAfter = selection?.by === 'writing'
   const at = placeToPaste(editor, isAfter)
   if (!at || (clipboard.length < 2 && mode.name !== 'measures')) return at
   return isAfter ? nextBarline(score, at) : { ...at, tick: 0 }
@@ -158,7 +159,8 @@ export function paste(editor: Editor): Editor {
   const last = eventBefore(lined, cursor)
   return commit(editor, lined, {
     cursor,
-    selection: justWritten(last),
+    selection: justWritten(last, editor.selection?.ahead),
+    lastPitch: last ? pitchUpTo(lined, last) : editor.lastPitch,
   })
 }
 

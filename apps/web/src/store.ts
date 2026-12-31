@@ -2,18 +2,12 @@
 
 import { useSyncExternalStore } from 'react'
 import type { Score } from '@gakufu/core'
-import {
-  KEEP_FIRST,
-  refuse,
-  replaced,
-  VIEW,
-  VIEW_ONLY,
-  type Editor,
-} from './editor.ts'
+import { KEEP_FIRST, refuse, VIEW, VIEW_ONLY, type Editor } from './editor.ts'
 import { withPassageKept } from './passage.ts'
 import { inWords } from './pointer.ts'
 import { isUnkept, setUnkept } from './unkept.ts'
 import { overText } from './verseText.ts'
+import { replaced } from './writingPlace.ts'
 
 let current: Editor | undefined
 // Why `update` changes nothing now, while a take is played into the score

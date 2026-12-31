@@ -6,15 +6,16 @@ import { eventAt, isRest } from '@gakufu/core'
 import {
   holdsSelecting,
   NORMAL,
+  onHead,
   pickedNote,
   selected,
   selectedSpan,
-  single,
   withSelection,
   type Editor,
   type Mode,
   type ModeName,
 } from './editor.ts'
+import { wholeChord } from './chordNotes.ts'
 import { TEXT_BOXES } from './command.ts'
 import { endComparing } from './comparing.ts'
 import { measuresDetail } from './measures.ts'
@@ -45,10 +46,11 @@ function released(mode: Mode): Mode {
 // Ends selecting, however it was reached, and leaves selected the note or
 // the measure its far end was on.
 export function endSelecting(editor: Editor): Editor {
+  const { mode, selection } = editor
   return {
     ...editor,
-    mode: released(editor.mode),
-    selection: single(editor.selection?.head),
+    mode: released(mode),
+    selection: selection && onHead(selection),
   }
 }
 
@@ -63,7 +65,10 @@ export function toggleSelecting(editor: Editor): Editor {
     ...editor,
     mode: { ...mode, selecting: true },
     // A note picked out of a chord is let go: the whole chord is selected.
-    selection: selection && { anchor: selection.anchor, head: selection.head },
+    selection: selection && {
+      ...onHead(selection),
+      anchor: selection.anchor,
+    },
   }
 }
 
@@ -78,8 +83,7 @@ export function backToNormal(editor: Editor): Editor {
 // Normal, or else from editing to viewing, or else out of comparing the score with
 // its page.
 export function stepBack(editor: Editor): Editor {
-  const picked = pickedNote(editor)
-  if (picked) return { ...editor, selection: single(picked.at) }
+  if (pickedNote(editor)) return wholeChord(editor)
   if (isSelecting(editor)) return endSelecting(editor)
   if (isTyping(editor)) return endTyping(editor)
   if (editor.mode.name === 'view') return endComparing(editor)

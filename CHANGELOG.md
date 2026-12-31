@@ -59,12 +59,19 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- `A` in Normal puts what you write in before the next note, which moves on with what follows it in the measure. Where the measure has no room it says so.
+- A letter never writes over a note you did not go to, whichever modes, voice, paste, or change from another device came between: it goes in at a free place, or says that there is no room.
+- The next letter is near the note you went to by any key, and near the last one left after Undo, Backspace, or a paste.
+- A length you pick stays picked until a note has it, also when you leave Notes and come back.
+- In full screen no letter goes to a mode but `E`, which goes to editing.
+- The keys that `?` and the README list say that `Ctrl+R` redoes only with its switch on in Options.
+- Leaving Notes no longer moves the notes of the line you wrote on. It is laid out anew once you write on another line.
 - A switch in Options has `Ctrl+R` redo. Off, as it is at first, it is the browser’s reload.
 - The letter after a stacked chord is taken nearest the note of the chord typed first, so that a left hand stays where it is.
 - A second paste follows the first, where it went over it.
 - `A` in Normal writes after the selected note, and `N` goes on after the note written last, or after the last note of a score just opened, so that a letter no longer writes over a note you did not go to.
 - The key of a mode, `N`, `#`, `W`, `Q`, or `M`, goes straight to it from viewing, with no `E` first. `M` there now goes to Measures; a double click still selects the notes of a measure.
-- The line you write on holds still: what is written stays where it is, and the line is laid out anew once, in a short slide, when you go on to the next line or leave Notes.
+- The line you write on holds still: what is written stays where it is, and the line is laid out anew once, in a short slide, when you go on to the next line.
 - A new score with no notes opens in Notes, ready to be written.
 - Measures says on the status line that a change goes to the whole measure.
 - By touch, the cross on the piano closes it and ends writing notes, as “Done” does, where it said that the piano stays.

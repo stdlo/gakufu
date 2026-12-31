@@ -10,10 +10,12 @@ import {
   type Passage,
 } from '@gakufu/core'
 import {
+  byApp,
   eventAtTick,
   here,
   sameEvent,
   selectedSpan,
+  single,
   type Editor,
 } from './editor.ts'
 import { isReading } from './modes.ts'
@@ -70,11 +72,7 @@ function withPassageSelected(editor: Editor, moving: PassageEnd): Editor {
     if (opening?.voice !== voice || closing?.voice !== voice) continue
     const [anchor, head] =
       moving === 'end' ? [opening, closing] : [closing, opening]
-    return select(
-      { ...editor, selection: { anchor, head: anchor } },
-      head,
-      true,
-    )
+    return byApp(select({ ...editor, selection: single(anchor) }, head, true))
   }
   return editor
 }
