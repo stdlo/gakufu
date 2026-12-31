@@ -300,7 +300,7 @@ test('Length opens a second circle where the finger rests on it, and the lengths
   await choice(page, 'Whole').waitFor()
   assert.equal(
     await choicesOn(page),
-    'n Whole, ne Half, e Quarter, se Eighth, s 16th, sw 32nd, w Dot, nw Triplet',
+    'n Whole, ne Half, e Quarter, se Eighth, s 16th, sw 32nd, w Dot',
   )
   assert.equal(
     await choice(page, 'Quarter').getAttribute('aria-checked'),

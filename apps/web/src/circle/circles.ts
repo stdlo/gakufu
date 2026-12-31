@@ -114,12 +114,6 @@ function lengthOf(editor: Editor): Choice {
         isOn: (now?.dots ?? 0) > 0,
         command: commandById('dot'),
       },
-      {
-        way: 'nw',
-        word: 'Triplet',
-        sign: { symbol: '3' },
-        command: commandById('triplet'),
-      },
     ],
   }
 }
