@@ -31,19 +31,16 @@ async function pdfsIn(given: string): Promise<Pdf[]> {
     throw new Error(`${given} is not there`)
   })
   if (!found.isDirectory()) {
-    return [{ name: basename(path, extname(path)), path, bytes: found.size }]
+    return [{ name: basename(path, extname(path)), path }]
   }
   const names = (await readdir(path, { recursive: true }))
     .filter(isPdf)
     .toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-  return Promise.all(
-    names.map(async (inside) => ({
-      // Two books of one name in two folders are told apart by the folders.
-      name: inside.slice(0, -'.pdf'.length).replaceAll(sep, ', '),
-      path: join(path, inside),
-      bytes: (await stat(join(path, inside))).size,
-    })),
-  )
+  return names.map((inside) => ({
+    // Two books of one name in two folders are told apart by the folders.
+    name: inside.slice(0, -'.pdf'.length).replaceAll(sep, ', '),
+    path: join(path, inside),
+  }))
 }
 
 function say(line: string): void {

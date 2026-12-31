@@ -1,6 +1,7 @@
 // Reads the pieces of a book that are left, and writes each as a Gakufu file
 // with its page in it.
 
+import { createHash } from 'node:crypto'
 import { Worker } from 'node:worker_threads'
 import {
   importMusicXml,
@@ -40,10 +41,16 @@ import type { FromReader } from './reading.worker.ts'
 // the longer it goes on, and gives it back only as its worker ends.
 const PIECES_AT_ONCE = 5
 
+// As many as tell any two pieces apart.
+const ID_LETTERS = 32
+
 const NO_MUSIC = 'No staves found.'
 const NO_SCORE = 'What was read couldn’t be made a score.'
 
 type DrawnPiece = {
+  // What its pages look like, in short, which is the piece's id: read again, or
+  // from another copy of the book, it is the same piece.
+  id: string
   pages: PagePicture[]
   // The notes that the signs of a notation program say it has, where one drew
   // it, and else its pages as another picture, for a second reading.
@@ -78,6 +85,7 @@ async function drawPieces(
     const pictures: PagePicture[] = []
     const again: PagePicture[] = []
     const signs: Signs[] = []
+    const id = createHash('sha256')
     for (const part of parts) {
       const number = part.page + 1
       if (last?.number !== number) {
@@ -85,6 +93,7 @@ async function drawPieces(
       }
       const { picture, words, engraved } = last.page
       const own = partOf(picture, part)
+      id.update(`${own.width} by ${own.height} `).update(own.data)
       pictures.push({
         ...(await pictureOf(own)),
         words: wordsIn(words, part),
@@ -98,6 +107,7 @@ async function drawPieces(
     const engraved = engravedMeasures(signs)
     const isEngraved = engraved.some(({ staves }) => staves.flat().length > 0)
     drawn.push({
+      id: id.digest('hex').slice(0, ID_LETTERS),
       pages: pictures,
       check: isEngraved ? { engraved } : { again },
     })
@@ -114,24 +124,24 @@ function everyMeasure(score: Score): MeasureRef[] {
 }
 
 // The score that homr wrote, unless it is one that can't be opened.
-function scoreIn({ musicXml }: ReadPages) {
+function scoreIn({ musicXml }: ReadPages, id: string) {
   try {
-    return importMusicXml(musicXml, crypto.randomUUID())
+    return importMusicXml(musicXml, id)
   } catch {
     return undefined
   }
 }
 
-// Gives a score that was read its title, and marks every measure in doubt:
+// Gives a score that was read its id and its title, and marks every measure in doubt:
 // those that homr was unsure of, those that don't add up, those with more
 // voices than a score has room for, and those that a second look at the pages
 // has otherwise.
 export async function scoreOf(
   read: ReadPages,
-  title: string,
+  { id, title }: { id: string; title: string },
   look: SecondLook,
 ): Promise<{ score: Score; original: Original } | undefined> {
-  const made = scoreIn(read)
+  const made = scoreIn(read, id)
   if (!made) return undefined
   const { pages } = read
   const score = { ...made.score, title }
@@ -215,11 +225,11 @@ async function lookAgain(
     'again' in check ? [check.again] : [],
   )
   const second = (await readAll({ pieces: again, oneStaffPart })).values()
-  return drawn.map(({ check }) => {
+  return drawn.map(({ id, check }) => {
     if ('engraved' in check) return check
     const read = second.next().value
     if (!read || read === 'stopped') return 'stopped'
-    const made = 'musicXml' in read ? scoreIn(read) : undefined
+    const made = 'musicXml' in read ? scoreIn(read, id) : undefined
     return { again: made?.score }
   })
 }
@@ -256,14 +266,17 @@ export async function readBook(
       const read = readings[at]
       const look = looks[at]
       const index = now[at]
-      if (!read || !look || index === undefined) continue
+      const id = drawn[at]?.id
+      if (!read || !look || index === undefined || id === undefined) continue
       if (read === 'stopped' || look === 'stopped') {
         stopped.add(index)
         onStopped(index)
         continue
       }
       const made =
-        'unread' in read ? undefined : await scoreOf(read, piece.title, look)
+        'unread' in read
+          ? undefined
+          : await scoreOf(read, { id, title: piece.title }, look)
       if (made) {
         const { score, original } = made
         await writeWhole(fileOfPiece(book, index), pieceToFile(score, original))

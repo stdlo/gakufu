@@ -3,8 +3,8 @@
 // there.
 
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
 import { textThatFits } from '@gakufu/core'
 import {
   namesIn,
@@ -13,10 +13,11 @@ import {
   titleIn,
   type Part,
 } from '@gakufu/pages'
+import { sha256Of } from '@gakufu/reader/wholeFile'
 import { linesOf, openBookPages, type BookPages } from './bookPages.ts'
 
 // A PDF that is to be read, and what its book is called.
-export type Pdf = { name: string; path: string; bytes: number }
+export type Pdf = { name: string; path: string }
 
 export type Piece = {
   title: string
@@ -31,8 +32,8 @@ export type Book = {
   name: string
   // Where its pieces are written.
   folder: string
-  // How large its PDF is, by which a file put in its place is told from it.
-  bytes: number
+  // The SHA-256 of its PDF, by which another put in its place is told from it.
+  sha256: string
   // What plays its lines of one staff, by the name MusicXML gives that. The
   // pages don't say it.
   oneStaffPart: string
@@ -94,11 +95,23 @@ async function cutBook(name: string, pages: BookPages): Promise<Piece[]> {
   }))
 }
 
+// Removes the files of a book's pieces, whose names may be others once it is cut
+// again, and nothing else that is in its folder.
+async function removePieces(book: Book): Promise<void> {
+  for (const index of book.pieces.keys()) {
+    const path = fileOfPiece(book, index)
+    if (dirname(path) !== resolve(book.folder)) {
+      throw new Error(`${path} is not in the book's folder`)
+    }
+    await rm(path, { force: true })
+  }
+}
+
 // Opens a book as it was left in its folder in `to`, or cuts it into its pieces.
 // `oneStaffPart` is what the music on one staff was said to be for, if it was. A
 // book that was begun is read on for what it was begun for.
 export async function openBook(
-  { name, path, bytes }: Pdf,
+  { name, path }: Pdf,
   to: string,
   {
     oneStaffPart,
@@ -106,8 +119,9 @@ export async function openBook(
   }: { oneStaffPart: string | undefined; say: (line: string) => void },
 ): Promise<Book> {
   const folder = join(to, name)
+  const sha256 = await sha256Of(path)
   const known = await loadBook(folder)
-  if (known?.bytes === bytes) {
+  if (known?.sha256 === sha256) {
     const begunFor = known.oneStaffPart
     if (oneStaffPart !== undefined && oneStaffPart !== begunFor) {
       say(
@@ -126,10 +140,11 @@ export async function openBook(
   const book = {
     name,
     folder,
-    bytes,
+    sha256,
     oneStaffPart: oneStaffPart ?? 'Piano',
     pieces,
   }
+  if (known) await removePieces(known)
   await mkdir(folder, { recursive: true })
   await saveBook(book)
   return book

@@ -23,7 +23,7 @@ function bookIn(folder: string): Book {
   return {
     name: 'Études & <airs>',
     folder,
-    bytes: 1000,
+    sha256: 'of its PDF',
     oneStaffPart: 'Piano',
     pieces: [
       {
@@ -70,13 +70,15 @@ const readPages = (measuresFound?: number) =>
     measuresFound,
   )
 
+const STUDY = { id: 'study', title: 'Study' }
+
 // The same line as the signs on its page have it.
 const signs = (notes: string[]) => ({
   engraved: notes.map((note) => ({ staves: [[`${note}5 1`]] })),
 })
 
 async function issuesIn(read: ReadPages, look: SecondLook) {
-  const made = await scoreOf(read, 'Study', look)
+  const made = await scoreOf(read, STUDY, look)
   assert.ok(made)
   return issuesOf(made.score).map(({ says }) => says)
 }
@@ -108,7 +110,7 @@ test('a measure with more voices than a score has room for is an issue', async (
 
 test('where the measures can’t be matched to the page, every one is an issue', async () => {
   const look = signs(['c', 'd', 'e'])
-  const made = await scoreOf(readPages(2), 'Study', look)
+  const made = await scoreOf(readPages(2), STUDY, look)
   assert.ok(made)
   assert.equal(issuesOf(made.score).length, 3)
   assert.deepEqual(made.original, {

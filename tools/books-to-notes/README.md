@@ -34,7 +34,7 @@ It then reads one book after another, and says of each piece how many issues it 
 - a folder for each book, with a `.gakufu` file for each piece;
 - `pieces.html`, which lists every piece with the pages it is on and how many issues it had when it was read.
 
-Stop it with `Ctrl+C` whenever you like. The same command goes on with the pieces that are left, and with any the reader stopped at, as it does when the memory runs out. It reads again a piece whose file you deleted. To have a whole book read again, delete its folder.
+Stop it with `Ctrl+C` whenever you like. The same command goes on with the pieces that are left, and with any the reader stopped at, as it does when the memory runs out. It reads again a piece whose file you deleted. To have a whole book read again, delete its folder; a book whose PDF is changed is read again by itself, and the files of its earlier pieces go. A piece is the same one to Gakufu as long as its pages are the same, so one you brought in stays as you left it.
 
 It reads with one processor core and lets everything else on the computer go first. A Mac that sleeps stops it; `caffeinate -i pnpm books ~/Books` keeps the Mac awake until it is done.
 
