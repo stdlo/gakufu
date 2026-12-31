@@ -1102,7 +1102,7 @@ test('a typed line says what Enter will do, does it, and Escape cancels one, eac
   const mode = page.locator('.status .mode')
   await page.keyboard.press('n')
   await page.keyboard.press(':')
-  const line = page.getByRole('textbox', { name: 'Typed line' })
+  const line = page.getByRole('combobox', { name: 'Typed line' })
   await line.waitFor()
   const says = page.locator('.typed-line output')
   await page.keyboard.type('time 7')
@@ -1145,6 +1145,60 @@ test('a typed line says what Enter will do, does it, and Escape cancels one, eac
     ['G', undefined, undefined],
   )
   assert.equal(firstVoice(score, 0)?.[0]?.dynamic, 'mf')
+  assert.deepEqual(errors, [])
+})
+
+test('the typed line completes as a shell does: Tab takes what fits best, the arrows choose, and Enter does it with no note moving', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
+  const places = () =>
+    page
+      .locator('.systems .vf-notehead')
+      .evaluateAll((heads) =>
+        heads.map((head) => head.getBoundingClientRect().top),
+      )
+  const before = await places()
+  await page.keyboard.press(':')
+  const line = page.getByRole('combobox', { name: 'Typed line' })
+  const offers = page.locator('.typed-line [role=option]')
+  const chosen = page.locator('.typed-line [aria-selected=true] .title')
+  // With nothing typed it shows a few things that it takes.
+  assert.equal(await offers.first().locator('.title').textContent(), 'Staccato')
+
+  await page.keyboard.type('stac')
+  assert.equal(await chosen.textContent(), 'Staccato')
+  await page.keyboard.press('Tab')
+  assert.equal(await line.inputValue(), 'staccato')
+  assert.deepEqual(await places(), before)
+  await page.keyboard.press('Enter')
+  const first = async () =>
+    firstVoice(await savedScore(page, 'Ode to Joy'), 0)?.[0]
+  assert.deepEqual((await first())?.articulations, ['staccato'])
+  assert.deepEqual(await places(), before)
+
+  // What was used is first now, and what asks takes its answer after its name.
+  await page.keyboard.press(':')
+  assert.equal(await offers.first().locator('.title').textContent(), 'Staccato')
+  await page.keyboard.type('fing')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Tab')
+  assert.equal(await line.inputValue(), 'finger ')
+  await page.keyboard.type('3')
+  await page.keyboard.press('Enter')
+  assert.equal((await first())?.notes[0]?.finger, 3)
+  assert.equal(await line.count(), 0)
+
+  // Where the note is low on the page the line stands over the page's head.
+  await page.keyboard.press('End')
+  const low = await places()
+  await page.keyboard.press(':')
+  await page.keyboard.type('stac')
+  const mark = await page.locator('.overlay .selected').boundingBox()
+  const box = await page.locator('.typed-line').boundingBox()
+  assert.ok(mark && box && box.y + box.height <= mark.y)
+  assert.deepEqual(await places(), low)
   assert.deepEqual(errors, [])
 })
 

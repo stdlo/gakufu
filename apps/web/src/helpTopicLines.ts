@@ -197,7 +197,8 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     'Headphones need a measurement of their own, when put on and when taken off.',
   ],
   line: [
-    'Anything the app does, by its name: “staccato”.',
+    'Anything the app does, by its name or another word for it: “staccato”, or “short”.',
+    'Tab completes it with the first that fits, the arrows choose, and Enter does it. What was used last comes first.',
     'Some take more after their name: “key G”, “time 3/4”, “tempo 90”, “finger 2”, “title” with the title.',
     '“tab” shows or hides a guitar’s tablature.',
     '“above” or “below” with text: a paragraph over or under the music, as a book has with an exercise.',

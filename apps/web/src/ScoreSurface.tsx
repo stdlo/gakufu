@@ -63,7 +63,7 @@ const PAST_STAFF = 8
 const NOT_REPEATING: PassageLine[] = []
 
 // The mark on what is worked on: the selected measure or note, or the cursor.
-const WORKED_ON = '.measure, .selected, .cursor'
+export const WORKED_ON = '.measure, .selected, .cursor'
 
 // How much of the page is under a window or a bar, at its top and at its foot,
 // for which it has a scroll padding. Where there is none that is `auto`.

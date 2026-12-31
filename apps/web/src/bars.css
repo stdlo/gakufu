@@ -365,6 +365,39 @@
   color: var(--ink);
 }
 
+/* With what the words so far may mean under it, the line lies over the foot of
+   the page or over its head, so that nothing on the page moves as it opens or as
+   the list grows and shrinks. It stands over a floating window. */
+.over-page {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 4;
+  height: min(256px, 45dvh);
+}
+
+.over-page.at-head {
+  inset: 0 0 auto;
+}
+
+.over-page > .typed-line {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  box-sizing: border-box;
+  height: 100%;
+}
+
+.over-page.at-head > .typed-line {
+  border-top: none;
+  border-bottom: var(--line) solid var(--edge);
+}
+
+.typed-line .found {
+  grid-column: 1 / -1;
+  align-self: start;
+  max-width: 760px;
+  max-height: 100%;
+}
+
 .verse-text {
   display: grid;
   gap: var(--space-4);

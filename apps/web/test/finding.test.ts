@@ -17,7 +17,7 @@ import {
 import { COMMANDS } from '../src/commands.ts'
 import { openScore, type Editor } from '../src/editor.ts'
 import { inNextRow } from '../src/gridKeys.ts'
-import { readLine } from '../src/line.ts'
+import { lineOffers, readLine } from '../src/line.ts'
 import { commandById, whereOf } from '../src/lookup.ts'
 import { commandsIn, type MenuName } from '../src/menus.ts'
 import { setEditing } from '../src/modes.ts'
@@ -52,6 +52,13 @@ function inMenu(menu: MenuName, text: string, editor = ode()): string[] {
   return choicesFound(text, editor, where, own).map(({ title }) => title)
 }
 
+// What stands under the typed line, by what completes it.
+function underLine(text: string, editor = ode()): string[] {
+  return lineOffers(text, editor, whereOf(editor)).offers.map(
+    ({ typed }) => typed,
+  )
+}
+
 function asked(typed: string, editor = ode()): Question {
   const question = choicesOf(COMMANDS, editor).find(
     (choice) => choice.typed === typed,
@@ -73,6 +80,11 @@ test('every command is found by its name in the menus’ field, the command list
     assert.ok(has(choicesFound(title, editor, where, own), title), title)
     assert.ok(has(choicesFound(title, editor, where), title), title)
     const typed = typedName(command)
+    const { offers, isWhole } = lineOffers(typed, editor, where)
+    assert.ok(
+      isWhole || offers.some((one) => one.typed === typed) || command.ask,
+      typed,
+    )
     assert.doesNotMatch(readLine(typed, editor).says, /^Nothing is called/)
   }
 })
@@ -169,6 +181,61 @@ test('a repeat, an ending, and a tempo are set from a menu with nothing but a no
   assert.equal(repeated.score.measures[3]?.repeatEnd, true)
   const { score } = done(ode(), 'tempo Allegro')
   assert.equal(score.measures[0]?.tempoWords, 'Allegro')
+})
+
+test('the typed line offers what completes it, the best first', () => {
+  assert.deepEqual(underLine('stacc'), ['staccato', 'staccatissimo'])
+  assert.deepEqual(underLine('time').slice(0, 3), [
+    'time 2/4',
+    'time 3/4',
+    'time 4/4',
+  ])
+  assert.deepEqual(underLine('time 6'), ['time 6/4', 'time 6/8'])
+  assert.equal(underLine('tempo A').includes('tempo Allegro'), true)
+  assert.equal(underLine('f')[0], 'f')
+  // Fingers mode begins with the same letters, and is not what is asked.
+  assert.equal(underLine('finger')[0], 'finger 1')
+  // What is put on the music comes before what goes about in the app.
+  assert.deepEqual(underLine('smooth'), ['slur', 'expression legato'])
+  assert.deepEqual(underLine('xyzzy'), [])
+})
+
+test('an empty line offers a few to start with', () => {
+  assert.deepEqual(underLine(''), [
+    'staccato',
+    'mf',
+    'crescendo',
+    'finger',
+    'key',
+    'time',
+    'tempo',
+  ])
+})
+
+test('a line that says something that cannot be done offers no other in its place', () => {
+  const editor = ode()
+  const isWhole = (text: string) =>
+    lineOffers(text, editor, whereOf(editor)).isWhole
+  assert.equal(isWhole('tempo 0'), true)
+  assert.equal(readLine('tempo 0', editor).run, undefined)
+  assert.equal(isWhole('time 7'), true)
+  assert.equal(underLine('time 7')[0], 'time 2/4')
+  // With no answer yet there is nothing to refuse: the first is offered.
+  assert.equal(isWhole('grace'), false)
+  assert.match(underLine('grace')[0] ?? '', /^grace /)
+})
+
+test('a line with its own answer does that, whatever the usual ones are', () => {
+  const editor = ode()
+  for (const text of [
+    'below Then faster.',
+    'grace d e slur',
+    'text con moto',
+  ]) {
+    const [first] = lineOffers(text, editor, whereOf(editor)).offers
+    assert.ok(first && !isQuestion(first), text)
+    assert.equal(first.typed, text)
+  }
 })
 
 test('what was used last comes first, and then what was used most', () => {

@@ -120,7 +120,7 @@ import { getEditor, update, useEditor } from './store.ts'
 import { isUnkept } from './unkept.ts'
 import { pressedBy, useHasKeyboard, usePointer } from './pointer.ts'
 import { TouchBar } from './TouchBar.tsx'
-import { bothCovered } from './windowBox.ts'
+import { bothCovered, type Covered } from './windowBox.ts'
 import { opensClear, useSideWidth } from './usualSizes.ts'
 import { isPhoneSized } from './screenSizes.ts'
 import { useStandsAt } from './windowPlace.ts'
@@ -617,6 +617,7 @@ export function EditorScreen(props: {
     () => bothCovered(underFingering, underPiano),
     [underFingering, underPiano],
   )
+  const [lineCovers, setLineCovers] = useState<Covered>()
 
   return (
     <div
@@ -690,7 +691,7 @@ export function EditorScreen(props: {
               goTo(issue)
             }}
             keepsPlace={props.list !== undefined}
-            covered={covered}
+            covered={lineCovers ?? covered}
             onHold={hasCircle ? setHeld : undefined}
             onTurn={shell.turnPage}
             onFullScreen={shell.toggleFullScreen}
@@ -739,6 +740,18 @@ export function EditorScreen(props: {
             onClose={shell.togglePiano}
           />
         )}
+        {typedLine && (
+          <TypedLine
+            where={whereNow()}
+            room={room}
+            onCovers={setLineCovers}
+            onRun={run}
+            onRefused={(why, offer) =>
+              update((editor) => refuse(editor, why, offer))
+            }
+            onClose={() => setTypedLine(false)}
+          />
+        )}
       </div>
       <div className="foot">
         {isTextOpen && <VerseText />}
@@ -757,13 +770,6 @@ export function EditorScreen(props: {
           <CircleTools run={run} held={held} onHold={setHeld} />
         )}
         {props.list && !hasKit && <ListBar title={title} list={props.list} />}
-        {typedLine && (
-          <TypedLine
-            onRun={run}
-            onRefused={(why) => update((editor) => refuse(editor, why))}
-            onClose={() => setTypedLine(false)}
-          />
-        )}
         {!reading && (!isByTouch || hasKeyboard) && (
           <StatusLine
             hints={settings.hints === 'shown'}

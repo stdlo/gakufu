@@ -1998,7 +1998,7 @@ async function drawnAnew(page: Page, title: string): Promise<string[]> {
 
 async function typeLine(page: Page, line: string): Promise<void> {
   await page.keyboard.press(':')
-  await page.getByRole('textbox', { name: 'Typed line' }).waitFor()
+  await page.getByRole('combobox', { name: 'Typed line' }).waitFor()
   await page.keyboard.type(line)
   await page.keyboard.press('Enter')
 }
