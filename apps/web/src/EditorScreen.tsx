@@ -9,6 +9,9 @@ import type { Told } from '@gakufu/song'
 import { useEffect, useRef, useState } from 'react'
 import { useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
+import { ChangeBar } from './circle/ChangeBar.tsx'
+import type { Held } from './circle/circles.ts'
+import { CircleButton, CircleTools } from './circle/CircleTools.tsx'
 import { CommandMenu } from './CommandMenu.tsx'
 import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
@@ -245,12 +248,17 @@ export function EditorScreen(props: {
   // finger has them besides whenever notes are written, but where the
   // guitar's neck, which writes them too, is open.
   const [piano, setPiano] = useState(false)
+  const settings = useSettings()
   const isByTouch = usePointer() === 'touch'
   const isAtMouse = useAtMouse(mode !== 'view')
   const hasKeyboard = useHasKeyboard()
   const showsPages = source?.shown === true && !reading
   const showsIssues = hasIssues && !reading
   const showsFingering = hasFingering && !reading && !(isPhone && hasIssues)
+  // By touch the circle of choices takes the place of the rows of tools for
+  // notes and measures, by a setting. What is held has it open.
+  const hasCircle = isByTouch && settings.circle === 'on'
+  const [held, setHeld] = useState<Held>()
   const staysForFinger =
     isByTouch && mode === 'notes' && !(hasFingering && instrument === 'guitar')
   const showsPiano = piano || staysForFinger
@@ -258,7 +266,6 @@ export function EditorScreen(props: {
   // The import report is a way in to the list until the list is open.
   const isWayIn = !hasIssues && issueCount > 0
   const unsaved = useUnsaved()
-  const settings = useSettings()
   const print = usePrint(sayRefused)
   // What came of the last “Share a link”, until something else is done.
   const [sharedAs, setSharedAs] = useState<SharedAs>()
@@ -562,6 +569,7 @@ export function EditorScreen(props: {
             }}
             keepsPlace={props.list !== undefined}
             covered={covered}
+            onHold={hasCircle ? setHeld : undefined}
             onTurn={shell.turnPage}
             onSwipe={(direction) => {
               if (props.list) openNeighbour(direction)
@@ -570,6 +578,11 @@ export function EditorScreen(props: {
           <div className="window-room" ref={room} />
           {isAtMouse && !isByTouch && !isTextOpen && <UnderBar run={run} />}
           {isByTouch && !hasKeyboard && <Saying run={run} />}
+          {hasCircle &&
+            !reading &&
+            !isTextOpen &&
+            mode !== 'lyrics' &&
+            mode !== 'chords' && <CircleButton onHold={setHeld} />}
         </div>
         {showsIssues && (
           <IssuesPanel
@@ -597,9 +610,20 @@ export function EditorScreen(props: {
         {!reading && !isTextOpen && (
           <div className="under-score">
             {!hasKit && pianoKeys}
-            {hasKit && <Kit run={run} mode={mode} piano={pianoKeys} />}
+            {hasKit &&
+              (hasCircle && (mode === 'normal' || mode === 'measures') ? (
+                <>
+                  {pianoKeys}
+                  <ChangeBar run={run} mode={mode} />
+                </>
+              ) : (
+                <Kit run={run} mode={mode} piano={pianoKeys} />
+              ))}
             {isByTouch && mode === 'view' && <TouchBar {...onBar} />}
           </div>
+        )}
+        {hasCircle && !reading && !isTextOpen && (
+          <CircleTools run={run} held={held} onHold={setHeld} />
         )}
         {props.list && !hasKit && (
           <ListBar title={title} list={props.list} onOpen={openNeighbour} />

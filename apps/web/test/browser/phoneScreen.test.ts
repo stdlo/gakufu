@@ -710,7 +710,7 @@ for (const width of [390, 320]) {
       const page = await context.newPage()
       await page.addInitScript(
         (chosen) => localStorage.setItem('gakufu.settings', chosen),
-        JSON.stringify({ look }),
+        JSON.stringify({ look, circle: 'off' }),
       )
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
@@ -1413,7 +1413,7 @@ for (const [width, height] of UPRIGHT) {
       await press(page, 'This score', 'Options')
       const folded = page.locator('#options details:not([open]) > summary')
       if (await folded.isVisible()) await folded.tap()
-      const shown = await page.getByText('Keys being tried').isVisible()
+      const shown = await page.getByText('J K through a chord').isVisible()
       await press(page, 'Close')
       await press(page, 'This score', 'Commands')
       const line = await page.getByText('Type a line').isVisible()

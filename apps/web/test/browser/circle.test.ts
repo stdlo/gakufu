@@ -1,0 +1,362 @@
+// Changing the score by a finger that holds a note: the circle of choices round
+// it, and the button that opens it.
+// What a slide means is tested by itself, in `test/circle.test.ts`.
+
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Page } from 'playwright'
+import {
+  assertUsable,
+  coverEdges,
+  fingerOn,
+  modeNow,
+  notehead,
+  openApp as openPhone,
+  openSample,
+  press,
+  scrolled,
+  stored,
+  type Point,
+} from './phonePage.ts'
+import { savedScore } from './savedScore.ts'
+
+const ODE = 'Ode to Joy'
+// Clear of the music, on a phone held upright.
+const ASIDE = { x: 330, y: 600 }
+
+// The app with the circle on and a score open.
+async function openApp(width?: number, height?: number) {
+  const opened = await openPhone(width, height, 'on')
+  await openSample(opened.page, ODE)
+  return { ...opened, finger: await holderOn(opened.page) }
+}
+
+// A finger that holds what it is on, and chooses from the circle that opens.
+async function holderOn(page: Page) {
+  const finger = await fingerOn(page)
+  // Comes down and rests until the circle is open, and for as long as it takes
+  // to read it, so that a slide goes by where it is on the circle.
+  const hold = async (point: Point) => {
+    await finger.down(point)
+    await opened(page)
+    await page.waitForTimeout(600)
+  }
+  return {
+    ...finger,
+    hold,
+    choose: async (point: Point, name: string) => {
+      await hold(point)
+      await finger.goTo(await placeOf(page, name))
+      await finger.up()
+      await circleOn(page).waitFor({ state: 'detached' })
+    },
+  }
+}
+
+function circleOn(page: Page) {
+  return page.getByRole('menu')
+}
+
+// Waits for a circle, and for it to be as large as it gets.
+async function opened(page: Page): Promise<void> {
+  await circleOn(page).waitFor()
+  await circleOn(page).evaluate((circle) =>
+    Promise.all(
+      circle.getAnimations({ subtree: true }).map(({ finished }) => finished),
+    ),
+  )
+}
+
+function choice(page: Page, name: string) {
+  return circleOn(page).getByLabel(name, { exact: true })
+}
+
+async function placeOf(page: Page, name: string): Promise<Point> {
+  const box = await choice(page, name).boundingBox()
+  assert.ok(box)
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+// What is on the open circle, each choice after its place.
+function choicesOn(page: Page): Promise<string> {
+  return page
+    .locator('.circle > button')
+    .evaluateAll((all) =>
+      all
+        .map(
+          (one) =>
+            `${one.getAttribute('data-way')} ${one.getAttribute('aria-label')}`,
+        )
+        .join(', '),
+    )
+}
+
+async function pressButton(page: Page): Promise<void> {
+  await press(page, 'What to do')
+  await opened(page)
+}
+
+// The middle of a word, a chord name, or a finger's number on the page.
+async function written(page: Page, text: string): Promise<Point> {
+  const box = await page
+    .locator('.systems text')
+    .getByText(text, { exact: true })
+    .first()
+    .boundingBox()
+  assert.ok(box)
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+// How far the first staff's notes in the first measure are raised.
+async function raised(page: Page): Promise<number[]> {
+  const { parts } = await savedScore(page, ODE)
+  const events = parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
+  return events.map(({ notes }) => notes[0]?.alter ?? 0)
+}
+
+test('a finger that rests on a note opens the circle round it, a slide lights a choice, and letting go does it', async () => {
+  const { page, errors, finger } = await openApp()
+  const note = await notehead(page, 1)
+  await finger.hold(note)
+  await finger.by(0, -70)
+  assert.equal(await page.locator('[data-lit]').textContent(), 'Sharp')
+  assert.deepEqual(await raised(page), [0, 0, 0, 0])
+  await finger.up()
+  await circleOn(page).waitFor({ state: 'detached' })
+  assert.deepEqual(await raised(page), [0, 1, 0, 0])
+  assert.equal(await scrolled(page), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('back in the middle, with a second finger down, or by a tap beside it, the circle closes with nothing done', async () => {
+  const { page, finger } = await openApp()
+  const before = await stored(page, ODE)
+  const note = await notehead(page, 1)
+  const closed = async (how: string) => {
+    await circleOn(page).waitFor({ state: 'detached' })
+    assert.deepEqual(await stored(page, ODE), before, how)
+    assert.equal(await modeNow(page), 'view', how)
+  }
+  await finger.hold(note)
+  await finger.by(-70, 0)
+  await finger.by(68, 0)
+  await finger.up()
+  await closed('the middle')
+
+  await finger.hold(note)
+  await finger.by(-70, 0)
+  await finger.second(ASIDE)
+  await finger.up()
+  await closed('a second finger')
+
+  await finger.hold(note)
+  await finger.up()
+  // It stays open for whoever reads it first.
+  assert.equal(await choice(page, 'Sharp').isVisible(), true)
+  await page.touchscreen.tap(ASIDE.x, ASIDE.y)
+  await closed('a tap beside it')
+})
+
+test('Length opens a second circle where the finger rests on it, and the lengths are in the order of the clock', async () => {
+  const { page, errors, finger } = await openApp()
+  await finger.hold(await notehead(page, 1))
+  await finger.by(76, 0)
+  await choice(page, 'Whole').waitFor()
+  assert.equal(
+    await choicesOn(page),
+    'n Whole, ne Half, e Quarter, se Eighth, s 16th, sw 32nd, w Dot, nw Triplet',
+  )
+  assert.equal(
+    await choice(page, 'Quarter').getAttribute('aria-checked'),
+    'true',
+  )
+  await finger.by(55, 55)
+  await finger.up()
+  await circleOn(page).waitFor({ state: 'detached' })
+  assert.equal((await stored(page, ODE))[1], 'E4 eighth')
+  assert.deepEqual(errors, [])
+})
+
+test('each kind of thing has a circle of its own, with what they share in the same places', async () => {
+  const { page, errors, finger } = await openApp()
+  // What is written over a line moves it down.
+  const note = () => notehead(page, 1)
+  const held = async (point: Point) => {
+    await finger.hold(point)
+    await finger.up()
+    const all = await choicesOn(page)
+    await page.keyboard.press('Escape')
+    await circleOn(page).waitFor({ state: 'detached' })
+    return all
+  }
+  assert.equal(
+    await held(await note()),
+    'n Sharp, ne Slur, e Length, se Word, s Flat, sw More, w Delete, nw Finger',
+  )
+  const { x, y } = await note()
+  assert.equal(
+    await held({ x, y: y + 36 }),
+    'n Copy, ne Repeats, e Add, se Both staves, s Paste, sw More, w Delete',
+  )
+
+  await finger.choose(await note(), 'Word')
+  await page.locator('textarea').fill('one two')
+  await press(page, 'Keep', 'Done')
+  assert.equal(
+    await held(await written(page, 'one')),
+    'se Change, w Delete, sw More',
+  )
+
+  await finger.choose(await note(), 'More')
+  await press(page, 'Chord name')
+  await page.keyboard.type('Am')
+  await press(page, 'Done')
+  assert.equal(
+    await held(await written(page, 'Am')),
+    'se Change, w Delete, sw More',
+  )
+
+  // Finger opens the fingers of the instrument, clockwise from the top.
+  await finger.hold(await note())
+  await finger.up()
+  await choice(page, 'Finger').tap()
+  await choice(page, 'Finger 1').waitFor()
+  assert.equal(
+    await choicesOn(page),
+    'n Finger 1, ne Finger 2, e Finger 3, se Finger 4, s Finger 5',
+  )
+  await choice(page, 'Finger 4').tap()
+  assert.equal(
+    await held(await written(page, '4')),
+    'sw More, w Delete, nw Finger',
+  )
+
+  await finger.choose(await note(), 'Delete')
+  assert.equal(await held(await note()), 'n Note, e Length, sw More, w Delete')
+  assert.deepEqual(errors, [])
+})
+
+test('the round button does all of it by taps alone, a second circle and the list of the rest too', async () => {
+  const { page, errors } = await openApp()
+  const { x, y } = await notehead(page, 1)
+  await page.touchscreen.tap(x, y)
+  await pressButton(page)
+  await assertUsable(page, 'the circle')
+  await choice(page, 'Flat').tap()
+  assert.deepEqual(await raised(page), [0, -1, 0, 0])
+  await pressButton(page)
+  await choice(page, 'Length').tap()
+  await choice(page, 'Eighth').tap()
+  assert.equal((await stored(page, ODE))[1], 'E4 eighth')
+  await pressButton(page)
+  await choice(page, 'More').tap()
+  const more = page.getByRole('dialog', { name: 'More' })
+  await more.getByRole('button', { name: 'Marks' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a keyboard goes round the circle with its arrows and out of it with Escape', async () => {
+  const { page, errors } = await openApp()
+  const { x, y } = await notehead(page, 1)
+  await page.touchscreen.tap(x, y)
+  const button = page.getByRole('button', { name: 'What to do' })
+  await button.press('Enter')
+  await circleOn(page).waitFor()
+  const focused = () =>
+    page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
+  assert.equal(await focused(), 'What to do with the note')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await focused(), 'Sharp')
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await focused(), 'Finger')
+  await page.keyboard.press('Enter')
+  await choice(page, 'Finger 1').waitFor()
+  // Back a circle, and then to the page.
+  await page.keyboard.press('Escape')
+  await choice(page, 'Sharp').waitFor()
+  await page.keyboard.press('Escape')
+  await circleOn(page).waitFor({ state: 'detached' })
+  assert.equal(await focused(), 'What to do')
+  assert.deepEqual(errors, [])
+})
+
+for (const [screen, width, height, insets] of [
+  ['a phone upright', 390, 844, { bottom: 34 }],
+  ['a phone on its side', 844, 390, { left: 59, right: 59, bottom: 21 }],
+  ['a tablet', 820, 1180, { bottom: 20 }],
+] as const) {
+  test(`on ${screen} the circle and its button are whole, clear of the round corners, in either corner`, async () => {
+    const { page, errors, finger } = await openApp(width, height)
+    await coverEdges(page, insets)
+    const { left = 0, right = 0, bottom } = { left: 0, right: 0, ...insets }
+    const beyond = (what: string) =>
+      page.locator(what).evaluateAll(
+        (all, seen) =>
+          all
+            .map((one) => ({
+              text: one.textContent,
+              box: one.getBoundingClientRect(),
+            }))
+            .filter(
+              ({ box }) =>
+                box.width > 0 &&
+                (box.left < seen.left ||
+                  box.top < 0 ||
+                  box.right > seen.right ||
+                  box.bottom > seen.bottom),
+            )
+            .map(({ text }) => text),
+        { left, right: width - right, bottom: height - bottom },
+      )
+    // The last head in sight is near an edge.
+    for (const index of [0, 7]) {
+      await finger.hold(await notehead(page, index))
+      await finger.up()
+      assert.deepEqual(await beyond('.circle > button, .circle .word'), [])
+      await page.keyboard.press('Escape')
+      await circleOn(page).waitFor({ state: 'detached' })
+    }
+    assert.deepEqual(await beyond('.circle-button'), [])
+    const middle = async () => {
+      const box = await page.locator('.circle-button').boundingBox()
+      assert.ok(box)
+      return box.x + box.width / 2
+    }
+    assert.ok((await middle()) > width / 2)
+    await press(page, 'This score', 'Options')
+    await page.locator('#options summary').tap()
+    await page.getByLabel('Its button on the left').tap()
+    await press(page, 'Close')
+    assert.ok((await middle()) < width / 2)
+    assert.deepEqual(await beyond('.circle-button'), [])
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('with the circle off in Options the row of tools is back, a finger that rests opens nothing, and one drawn up a note scrolls', async () => {
+  const { page, errors, finger } = await openApp()
+  await press(page, 'This score', 'Options')
+  await page.locator('#options summary').tap()
+  await page.getByLabel('Circle menu').tap()
+  await press(page, 'Close')
+  const before = await stored(page, ODE)
+  const note = await notehead(page, 20)
+  await page.touchscreen.tap(note.x, note.y)
+  await press(page, 'Change')
+  const kit = page.getByRole('toolbar', { name: 'Changing the score' })
+  await kit.getByRole('button', { name: 'Sharpen' }).waitFor()
+  assert.equal(
+    await page.getByRole('button', { name: 'What to do' }).count(),
+    0,
+  )
+  await finger.down(note)
+  await page.waitForTimeout(500)
+  assert.equal(await circleOn(page).count(), 0)
+  await finger.up()
+  await finger.down(note)
+  await finger.by(0, -120)
+  await finger.up()
+  assert.ok((await scrolled(page)) > 0)
+  assert.deepEqual(await stored(page, ODE), before)
+  assert.deepEqual(errors, [])
+})

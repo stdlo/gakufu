@@ -1,0 +1,224 @@
+/* The circle of choices round a finger, and the round button that opens it. */
+
+/* All of the screen, so that a press beside the circle closes it and does
+   nothing else. Its padding is what the circle keeps clear of. */
+.circle-layer {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  padding: var(--inset-top) var(--inset-right) var(--inset-bottom)
+    var(--inset-left);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  outline: none;
+}
+
+/* A point, with everything of the circle placed from it. */
+.circle {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* The plate the choices lie on, which the music shows round and not through. */
+.circle::before {
+  content: '';
+  position: absolute;
+  inset: -106px;
+  border: var(--line) solid var(--edge);
+  border-radius: 50%;
+  background: var(--chrome);
+  box-shadow: 0 4px 20px var(--shadow-over);
+}
+
+.circle > * {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  translate: -50% -50%;
+}
+
+/* What letting go does now. A slide goes away from it, so it is in sight where
+   the finger covers the choice itself. */
+.circle-middle {
+  inset: -38px;
+  color: var(--soft);
+  font-size: 1.05rem;
+  line-height: 1.1;
+  text-align: center;
+  translate: none;
+
+  .circle:has([data-lit]) > & {
+    color: var(--ink);
+    font-weight: 600;
+  }
+}
+
+.circle > button {
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  overflow: visible;
+  color: var(--ink);
+
+  &[aria-checked='true'] {
+    border: 2px solid var(--ink);
+  }
+
+  &:focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+.circle > button[data-lit] {
+  z-index: 1;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  scale: 1.2;
+}
+
+.circle-layer .symbol,
+.circle-button .symbol {
+  font-size: 1.3rem;
+  font-weight: 500;
+  line-height: 1;
+  text-transform: none;
+}
+
+/* A note stands on its line of text, so it is moved down to the middle. */
+:is(.circle, .circle-button) .glyph {
+  font-family: Bravura, system-ui;
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: 0;
+
+  &.note {
+    margin-top: var(--space-16);
+  }
+
+  &.small {
+    margin-top: var(--space-6);
+    font-size: 48px;
+  }
+
+  &.tall {
+    margin-top: var(--space-16);
+    font-size: 17px;
+  }
+}
+
+.circle .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* Outside the ring, where a finger on the choice does not cover it. */
+.circle .word {
+  position: absolute;
+  padding: 0 var(--space-4);
+  border-radius: var(--round-small);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--small-font);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.circle > [data-way='n'] > .word {
+  bottom: calc(100% + 8px);
+}
+
+.circle > [data-way='s'] > .word {
+  top: calc(100% + 8px);
+}
+
+.circle > :is([data-way='ne'], [data-way='e'], [data-way='se']) > .word {
+  left: calc(100% + 1px);
+}
+
+.circle > :is([data-way='nw'], [data-way='w'], [data-way='sw']) > .word {
+  right: calc(100% + 1px);
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .circle {
+    animation: open-circle 100ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+
+  .circle > button {
+    transition: scale 80ms cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+}
+
+@keyframes open-circle {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+/* In the corner of the page, over the bars at the foot, and clear of a panel
+   that stands there. Last in order it lies over the page wherever the panel has
+   that, and under a notice. */
+.circle-button {
+  position: absolute;
+  order: 3;
+  bottom: var(--space-12);
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 3px dotted var(--accent);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 4px 20px var(--shadow-over);
+  color: var(--ink);
+  touch-action: none;
+
+  &[data-thumb='right'] {
+    right: max(var(--space-12), var(--inset-right));
+  }
+
+  &[data-thumb='left'] {
+    left: max(var(--space-12), var(--inset-left));
+  }
+
+  > .icon {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+@media screen {
+  .work:has(> .hands[data-side='bottom']) > .circle-button {
+    bottom: calc(var(--hands-most) + var(--space-12));
+  }
+
+  .work:has(> .hands[data-side='right']) > .circle-button[data-thumb='right'] {
+    right: calc(var(--side) + 2 * var(--space-24));
+  }
+
+  .work:has(> .hands[data-side='left']) > .circle-button[data-thumb='left'] {
+    left: calc(var(--side) + 2 * var(--space-24));
+  }
+}
+
+/* The system's own colours leave a fill out, so what is lit has theirs. */
+@media (forced-colors: active) {
+  .circle > button[data-lit] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+}

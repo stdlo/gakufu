@@ -2,26 +2,40 @@
 // the app open on it, tapped and never clicked or typed on but for text.
 
 import assert from 'node:assert/strict'
-import type { Page } from 'playwright'
+import type { BrowserContext, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
 
-// The app on a phone, in pixels as wide as most iPhones unless said.
+// The app on a phone, in pixels as wide as most iPhones unless said. It has the
+// rows of tools and no circle of choices, which `circle.test.ts` has.
 export async function openApp(
   width = 390,
   height = 844,
+  circle: 'on' | 'off' = 'off',
 ): Promise<{ page: Page; errors: string[] }> {
   const context = await newContext({
     viewport: { width, height },
     hasTouch: true,
     isMobile: true,
   })
+  await keepCircle(context, circle)
   const page = await context.newPage()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   return { page, errors }
+}
+
+// Has the circle of choices on or off for every page of a new browser profile,
+// until Options says otherwise.
+export async function keepCircle(
+  context: BrowserContext,
+  circle: 'on' | 'off',
+): Promise<void> {
+  await context.addInitScript((chosen) => {
+    localStorage['gakufu.settings'] ??= JSON.stringify({ circle: chosen })
+  }, circle)
 }
 
 // A phone and a tablet, each held upright.

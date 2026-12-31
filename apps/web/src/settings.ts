@@ -35,6 +35,12 @@ const OFFERED = {
   // What the arrow keys do: what they do in other notation programs, or
   // what H, J, K, and L do. This too is there to be tried.
   arrows: ['notation', 'letters'],
+  // Whether a finger changes the score by the circle of choices that opens
+  // round it, or by the rows of tools at the foot. This is there to be tried
+  // as well.
+  circle: ['on', 'off'],
+  // The lower corner that the circle's own button stands in.
+  thumb: ['right', 'left'],
   // Where the notes of a MIDI take go on a piano part: one staff, or both.
   hands: ['staff', 'hands'],
   // Whether the fingering says the names of the notes on the neck and the keys.
@@ -82,6 +88,8 @@ const DEFAULTS: Settings = {
   hints: 'shown',
   chordKeys: 'own',
   arrows: 'notation',
+  circle: 'on',
+  thumb: 'right',
   wordmark: 'Gakufu',
   hands: 'staff',
   panelNames: 'hidden',

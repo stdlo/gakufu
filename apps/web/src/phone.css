@@ -189,7 +189,9 @@
   }
 }
 
-/* What names keys, and the options about them, wait for a keyboard. */
-:root:not([data-keys]) :is(kbd, code.typed, .for-keys) {
+/* What names keys, and the options about them, wait for a keyboard, and the
+   options about a finger, where there is one, for a finger. */
+:root:not([data-keys]) :is(kbd, code.typed, .for-keys),
+:root[data-keys]:not([data-pointer='touch']) .for-touch {
   display: none;
 }

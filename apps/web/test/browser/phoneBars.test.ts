@@ -19,6 +19,7 @@ import {
   openApp,
   openSample,
   change,
+  keepCircle,
   modeNow,
   press,
   selectedCount,
@@ -625,6 +626,7 @@ test('a laptop with a touch screen has the bars of whichever was used last, with
     viewport: { width: 1440, height: 900 },
     hasTouch: true,
   })
+  await keepCircle(context, 'off')
   const page = await context.newPage()
   await page.goto(address)
   await openByClick(page, 'Ode to Joy')

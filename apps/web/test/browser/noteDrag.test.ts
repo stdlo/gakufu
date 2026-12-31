@@ -16,9 +16,10 @@ import { savedScore } from './savedScore.ts'
 
 const ODE = 'Ode to Joy'
 
-// The app with a score open.
+// The app with a score open, and the circle of choices, which a finger moves a
+// note beside.
 async function openApp() {
-  const opened = await openPhone()
+  const opened = await openPhone(390, 844, 'on')
   await openSample(opened.page, ODE)
   return { ...opened, finger: await fingerOn(opened.page) }
 }

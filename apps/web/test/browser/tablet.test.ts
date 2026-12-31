@@ -16,6 +16,7 @@ import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { drawings, laidOut } from './laidOut.ts'
+import { keepCircle } from './phonePage.ts'
 import { countScreenLocks, holds, screenLocks } from './screenLocks.ts'
 
 const UPRIGHT = { width: 1024, height: 1366 }
@@ -34,6 +35,7 @@ async function openApp(
     isMobile: true,
     serviceWorkers,
   })
+  await keepCircle(context, 'off')
   const page = await context.newPage()
   await page.addInitScript(countScreenLocks)
   const errors: string[] = []

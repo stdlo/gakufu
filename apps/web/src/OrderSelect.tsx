@@ -27,7 +27,7 @@ export function OrderSelect() {
           </option>
         ))}
       </select>
-      <Icon name="unfold" />
+      <Icon name="fold" />
     </span>
   )
 }

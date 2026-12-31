@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
 } from 'react'
+import type { Held } from './circle/circles.ts'
 import { EVENT_PLACE } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
 import { isReading, setReading, toNormal } from './modes.ts'
@@ -76,6 +77,9 @@ export function ScoreSurface(props: {
   keepsPlace: boolean
   // How much of the page's height is under a window that floats over it.
   covered: Covered | undefined
+  // Given while a finger that rests on the music opens the circle of choices
+  // for what it is on. A finger then moves the note that is selected, too.
+  onHold: ((held: Held) => void) | undefined
   // A tap on a side of the page while reading: a turn on, or back.
   onTurn: (direction: 1 | -1) => void
   // A finger drawn sideways across the page while reading: on to the next
@@ -156,10 +160,10 @@ export function ScoreSurface(props: {
   )
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
-  const { ghost, passing, handlers } = useScorePointer({
-    view,
-    systems,
-  })
+  const { ghost, passing, handlers } = useScorePointer(
+    { view, systems },
+    props.onHold,
+  )
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
   const [textBox, setTextBox] = useState<Box>()

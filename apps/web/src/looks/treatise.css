@@ -4,6 +4,7 @@
    foot of the editor is two empty staves, and the one colour is kept for
    what a pencil would mark: the cursor, the mode, and a notice. */
 @import './treatise/library.css';
+@import './treatise/circle.css';
 
 @font-face {
   font-family: Jost;

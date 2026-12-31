@@ -7,7 +7,6 @@ const PATHS = {
   right: 'M4 12h16M14 6l6 6-6 6',
   up: 'M12 20V4M6 10l6-6 6 6',
   down: 'M12 4v16M6 14l6 6 6-6',
-  unfold: 'M6 9l6 6 6-6',
   erase: 'M8 5h13v14H8l-6-7zM11 9l6 6M17 9l-6 6',
   eraser: 'M9 19l-5-5 9-9 7 7-7 7zM9 9l7 7M4 20h16',
   speaker: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
@@ -38,6 +37,10 @@ const PATHS = {
   fold: 'M6 9l6 6 6-6',
   // The names of chords over the words that are sung to them.
   song: 'M5 5h4M14 5h4M4 10h16M5 15h4M4 20h12',
+  slur: 'M3 15c4-9 14-9 18 0',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  paste: 'M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6M9 16h6',
+  measure: 'M4 6v12M20 6v12M4 9h16M4 12h16M4 15h16',
 } as const
 
 export type IconName = keyof typeof PATHS

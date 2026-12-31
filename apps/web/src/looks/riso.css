@@ -7,6 +7,7 @@
    simpler print is in register: no screen, no ink slipped to the side, and
    one disc for a round label. */
 @import './riso/library.css';
+@import './riso/circle.css';
 
 @font-face {
   font-family: 'Bricolage Grotesque';

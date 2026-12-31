@@ -25,6 +25,10 @@ export const FINGER_REACH = 12
 // How far from a note or a staff a finger is still on it while viewing, where
 // a tap on the empty page puts the bars away.
 const PAGE_REACH = 14
+// How far from a measure's staff a finger that rests is still on the measure:
+// to the middle between two staves.
+export const MEASURE_REACH = 32
+
 // The mode that changes what is written at a note besides its pitch.
 export function modeOf({ kind, verse = 1 }: Written): EditingMode {
   if (kind === 'word') return { name: 'lyrics', verse }
@@ -135,7 +139,7 @@ export function lookUnder({ view, systems }: Drawn) {
   }
 
   // Whether a finger is on a note or a staff, and not on the page round them.
-  function isOnMusic(point: Point): boolean {
+  function isOnMusic(point: Point, reach = PAGE_REACH): boolean {
     const at = pointIn(point)
     const hit = hitAt(point)
     const ref = hit && refAt(hit, undefined)
@@ -147,10 +151,10 @@ export function lookUnder({ view, systems }: Drawn) {
     return boxes.some(
       (box) =>
         box !== undefined &&
-        at.x >= box.left - PAGE_REACH &&
-        at.x <= box.left + box.width + PAGE_REACH &&
-        at.y >= box.top - PAGE_REACH &&
-        at.y <= box.top + box.height + PAGE_REACH,
+        at.x >= box.left - reach &&
+        at.x <= box.left + box.width + reach &&
+        at.y >= box.top - reach &&
+        at.y <= box.top + box.height + reach,
     )
   }
 

@@ -6,6 +6,8 @@ import { cursorAt } from '@gakufu/core'
 import { expectSound } from '@gakufu/playback'
 import type { Hit } from '@gakufu/render'
 import { useEffect, useRef } from 'react'
+import type { Held } from './circle/circles.ts'
+import { HOLD_MS, takeHold } from './circle/holding.ts'
 import {
   goToWrite,
   headAt,
@@ -54,6 +56,8 @@ type Contact = {
   isSelecting: boolean
   note?: NoteDrag
   isMoving: boolean
+  // What waits for the finger to have rested.
+  resting?: ReturnType<typeof setTimeout>
 }
 
 // A mouse that is down on the music: where it went down, and what its drag
@@ -97,7 +101,12 @@ function extendTo(hit: Hit | undefined): void {
 
 // The handlers for the element that holds the music, the element that marks
 // the note a click would write, and the one that names the note a finger moves.
-export function useScorePointer(drawn: Drawn) {
+export function useScorePointer(
+  drawn: Drawn,
+  // Given while a finger that rests opens the circle of choices for what it is
+  // on. A finger then moves the note that is selected, too.
+  onHold: ((held: Held) => void) | undefined,
+) {
   const { view } = drawn
   const under = lookUnder(drawn)
   const { hitAt, headUnder, stepHeightAt, isOnHead, isOnMusic, writtenAt } =
@@ -281,6 +290,19 @@ export function useScorePointer(drawn: Drawn) {
     if (passing.current) namePassing(passing.current, event)
   }
 
+  // Opens the circle for what a finger has rested on, which then belongs to
+  // the circle.
+  function hold(from: Contact, target: EventTarget) {
+    if (!onHold || contact.current !== from || from.hasMoved) return
+    const held = takeHold(under, { clientX: from.x, clientY: from.y })
+    if (!held) return
+    contact.current = undefined
+    keepPageStill(target)
+    takeFinger()
+    const { x, y, pointerId, isPen } = from
+    onHold({ ...held, at: { x, y }, by: { pointerId, isPen } })
+  }
+
   function onPointerDown(event: React.PointerEvent) {
     contact.current = undefined
     mouseDrag.current = undefined
@@ -303,9 +325,11 @@ export function useScorePointer(drawn: Drawn) {
     // A finger or a pen that comes down may be about to scroll, so it does
     // nothing until the browser calls it a click, or until it is lifted
     // where it rested. On what is selected it scrolls nothing.
-    const note = isOnMovable(under, event) ? takeSelected() : undefined
-    if (note) keepPageStill(event.target)
-    contact.current = {
+    const { target } = event
+    const note =
+      onHold && isOnMovable(under, event) ? takeSelected() : undefined
+    if (note) keepPageStill(target)
+    const from: Contact = {
       pointerId: event.pointerId,
       isPen: event.pointerType === 'pen',
       x: event.clientX,
@@ -316,6 +340,8 @@ export function useScorePointer(drawn: Drawn) {
       ...(note && { note }),
       isMoving: false,
     }
+    contact.current = from
+    if (onHold) from.resting = setTimeout(() => hold(from, target), HOLD_MS)
   }
 
   // A run drawn while viewing is offered what a tapped note is, once the
@@ -332,6 +358,7 @@ export function useScorePointer(drawn: Drawn) {
   function onPointerUp(event: React.PointerEvent) {
     const from = contact.current
     if (from?.pointerId !== event.pointerId) return
+    clearTimeout(from.resting)
     if (from.isMoving) {
       // The browser lets only the end of a touch turn the sound on, for the
       // next note that is moved where this one was not heard.
@@ -416,7 +443,7 @@ export function useScorePointer(drawn: Drawn) {
     // A mouse has already pressed, and a drag has selected or moved a note.
     if (!contact.current || contact.current.isSelecting) return
     // The next drag may sound a note, and only a tap may turn the sound on.
-    expectSound()
+    if (onHold) expectSound()
     if (getEditor().mode.name === 'view') {
       const written = writtenAt(event)
       if (written) {

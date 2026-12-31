@@ -1448,7 +1448,7 @@ test('the menu of an open score offers what its menu in the library does, but De
     'Paper',
     'Score when dark',
     'Shown',
-    'Keys being tried',
+    'Being tried',
   ])
   assert.deepEqual(errors, [])
 })

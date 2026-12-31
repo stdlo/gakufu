@@ -58,15 +58,32 @@ const SHOWN = [
 ] as const
 
 // Ways of working that are being tried, each a switch between two: what it
-// does on, and what the keys do with it off.
+// does on, and what is done with it off. One is for the keys or for a finger,
+// and waits for that.
 const TRIED = [
   {
+    of: 'for-touch',
+    key: 'circle',
+    on: 'on',
+    off: 'off',
+    label: 'Circle menu',
+  },
+  {
+    of: 'for-touch',
+    key: 'thumb',
+    on: 'left',
+    off: 'right',
+    label: 'Its button on the left',
+  },
+  {
+    of: 'for-keys',
     key: 'chordKeys',
     on: 'staff',
     off: 'own',
     label: 'J K through a chord',
   },
   {
+    of: 'for-keys',
     key: 'arrows',
     on: 'letters',
     off: 'notation',
@@ -262,14 +279,15 @@ function SetOnce({ settings }: OfSettings) {
             ))}
           </div>
         </fieldset>
-        <fieldset className="for-keys">
-          <legend>Keys being tried</legend>
+        <fieldset>
+          <legend>Being tried</legend>
           <div className="checks">
-            {TRIED.map(({ key, on, off, label }) => (
-              <label key={key} className="check" data-setting={key}>
+            {TRIED.map(({ of, key, on, off, label }) => (
+              <label key={key} className={`check ${of}`} data-setting={key}>
                 <input
                   type="checkbox"
                   checked={settings[key] === on}
+                  disabled={key === 'thumb' && settings.circle === 'off'}
                   onChange={(event) =>
                     chooseSetting(key, event.target.checked ? on : off)
                   }

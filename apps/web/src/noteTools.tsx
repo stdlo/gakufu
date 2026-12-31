@@ -1,12 +1,12 @@
-// The lengths, the dot, and the signs of the music font that both the bars
-// for a mouse and the kits for a finger have.
+// The lengths, the dot, and the signs of the music font that the bars for a
+// mouse, the kits for a finger, and the circle have.
 
 import { eventAt, type Duration, type DurationBase } from '@gakufu/core'
 import { useEditor } from './store.ts'
 import { Tool, type Run } from './Tool.tsx'
 
 // Each length's note in the music font.
-const LENGTH_GLYPH: Record<DurationBase, string> = {
+export const LENGTH_GLYPH: Record<DurationBase, string> = {
   '64th': '\uE1DD',
   '32nd': '\uE1DB',
   '16th': '\uE1D9',
@@ -16,7 +16,7 @@ const LENGTH_GLYPH: Record<DurationBase, string> = {
   whole: '\uE1D2',
 }
 
-const DOT = '\uE1E7'
+export const DOT = '\uE1E7'
 export const SHARP = '\uE262'
 export const FLAT = '\uE260'
 export const REST = '\uE4E5'
