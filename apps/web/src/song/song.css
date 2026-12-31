@@ -55,6 +55,7 @@
   visibility: visible;
   position: absolute;
   inset: auto 0 0;
+  padding-bottom: max(var(--space-6), var(--inset-bottom));
 }
 
 @media not (pointer: coarse) {

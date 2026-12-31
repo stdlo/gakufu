@@ -404,6 +404,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- “Stop”, “Slower”, and “Faster” are clear of the bar at the foot of an iPhone while a song is read.
 - A note dragged with a finger or a mouse no longer runs ahead of it on music that two fingers made larger.
 - While a score, a song, or pages are opened every bar stands where it stays: no bar shows at the top first and then at the foot, on a tablet and a computer too.
 - The circle opens out of the finger, the choice under it leans to it, and the one that is made falls into the note.
