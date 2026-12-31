@@ -1,4 +1,3 @@
-export type { Attack } from './attacks.ts'
 export {
   takeBars,
   takeClick,
@@ -11,9 +10,7 @@ export { clickDelay, LONGEST_DELAY_SECONDS } from './delay.ts'
 export { withoutGaps, type SampleListener } from './samples.ts'
 export { newTakeScore, octavesInto, type WrittenTake } from './newTake.ts'
 export {
-  attackOf,
   editingRange,
-  hearingRange,
   instrumentRange,
   mostAtOnce,
   type Range,

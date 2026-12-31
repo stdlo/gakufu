@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
-  attackOf,
   clickDelay,
   withoutGaps,
-  hearingRange,
+  instrumentRange,
   LineTracker,
   type HeardNote,
   type Hearing,
@@ -56,27 +55,12 @@ function sound(seconds: number, tones: Tone[]): Float32Array {
   return samples
 }
 
-const SOPRANO: Hearing = {
-  sampleRate: RATE,
-  lowest: 72,
-  highest: 98,
-  attack: 'blown',
-}
-const GUITAR: Hearing = {
-  sampleRate: RATE,
-  lowest: 40,
-  highest: 88,
-  attack: 'struck',
-}
+const SOPRANO: Hearing = { sampleRate: RATE, lowest: 72, highest: 98 }
 
-// What is heard in a sound, by default by the range of a soprano recorder,
-// with times to a hundredth of a second.
-function heard(
-  samples: Float32Array,
-  piece = samples.length,
-  hearing = SOPRANO,
-): HeardNote[] {
-  const tracker = new LineTracker(hearing)
+// What is heard in a sound by the range of a soprano recorder, with times to a
+// hundredth of a second.
+function heard(samples: Float32Array, piece = samples.length): HeardNote[] {
+  const tracker = new LineTracker(SOPRANO)
   for (let at = 0; at < samples.length; at += piece) {
     tracker.hear(samples.subarray(at, at + piece))
   }
@@ -285,22 +269,6 @@ describe('the same pitch sounded again is another note', () => {
     })
   }
 
-  test('when plucked while the string still rings', () => {
-    const A3 = 57
-    const plucked = fourTimes(
-      {
-        midi: A3,
-        harmonics: [1, 0.6, 0.5, 0.3, 0.2],
-        loudness: (seconds) => Math.exp(-seconds / 0.6),
-      },
-      0,
-    )
-    assert.deepEqual(
-      heard(plucked, plucked.length, GUITAR).map(({ midi }) => midi),
-      [A3, A3, A3, A3],
-    )
-  })
-
   test('but not when it is held and swells slowly', () => {
     const swell = sound(4, [
       {
@@ -412,8 +380,8 @@ describe('the delay between the speakers and the microphone', () => {
   })
 })
 
-describe('the notes a microphone listens for', () => {
-  test("are those of the part's instrument", () => {
+describe('the notes an instrument has', () => {
+  test('go by its size, its strings, and its capo', () => {
     const recorder: Part = { instrument: 'recorder', staves: [] }
     const alto: Part = {
       ...recorder,
@@ -421,16 +389,13 @@ describe('the notes a microphone listens for', () => {
     }
     const guitar: Part = { instrument: 'guitar', staves: [] }
     const piano: Part = { instrument: 'piano', staves: [] }
-    assert.deepEqual(hearingRange(recorder), { lowest: 72, highest: 98 })
-    assert.deepEqual(hearingRange(alto), { lowest: 65, highest: 91 })
-    assert.deepEqual(hearingRange(guitar), { lowest: 40, highest: 88 })
-    assert.deepEqual(hearingRange({ ...guitar, capo: 2 }), {
+    assert.deepEqual(instrumentRange(recorder), { lowest: 72, highest: 98 })
+    assert.deepEqual(instrumentRange(alto), { lowest: 65, highest: 91 })
+    assert.deepEqual(instrumentRange(guitar), { lowest: 40, highest: 88 })
+    assert.deepEqual(instrumentRange({ ...guitar, capo: 2 }), {
       lowest: 42,
       highest: 88,
     })
-    assert.deepEqual(hearingRange(piano), { lowest: 36, highest: 96 })
-    assert.equal(attackOf(recorder), 'blown')
-    assert.equal(attackOf(guitar), 'struck')
-    assert.equal(attackOf(piano), 'struck')
+    assert.deepEqual(instrumentRange(piano), { lowest: 21, highest: 108 })
   })
 })

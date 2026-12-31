@@ -70,7 +70,7 @@ export function hearLine(
   sampleRate: number,
   range: Range,
 ): PlayedNote[] {
-  const tracker = new LineTracker({ sampleRate, ...range, attack: 'blown' })
+  const tracker = new LineTracker({ sampleRate, ...range })
   tracker.hear(samples)
   const loud = loudness(samples, sampleRate)
   return tracker.notes

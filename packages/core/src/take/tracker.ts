@@ -3,7 +3,7 @@
 // moves to another semitone, stops, or is attacked again. It knows one
 // note at a time, and nothing of chords.
 
-import { AttackFinder, type Attack } from './attacks.ts'
+import { AttackFinder } from './attacks.ts'
 
 export type Hearing = {
   // Samples a second.
@@ -11,7 +11,6 @@ export type Hearing = {
   // The lowest and the highest note listened for, as MIDI numbers.
   lowest: number
   highest: number
-  attack: Attack
 }
 
 // A note as it was heard. Its times are seconds from the first sample.
@@ -136,7 +135,7 @@ export class LineTracker {
   readonly #attacked: number[] = []
   readonly #notes: HeardNote[] = []
 
-  constructor({ sampleRate, lowest, highest, attack }: Hearing) {
+  constructor({ sampleRate, lowest, highest }: Hearing) {
     this.#thinning = Math.max(1, Math.floor(sampleRate / WORKING_RATE))
     this.#sampleRate = sampleRate / this.#thinning
     this.#hop = Math.round(this.#sampleRate * FRAME_SECONDS)
@@ -153,7 +152,7 @@ export class LineTracker {
     )
     this.#pending = new Float32Array(this.#window + this.#maxLag + 2)
     this.#difference = new Float32Array(this.#maxLag + 2)
-    this.#attacks = new AttackFinder(attack, this.#sampleRate, this.#maxLag)
+    this.#attacks = new AttackFinder(this.#sampleRate)
   }
 
   // Takes in the next samples of the sound.
