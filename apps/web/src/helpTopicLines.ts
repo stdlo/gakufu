@@ -261,7 +261,7 @@ export const TOPIC_LINES: Record<Topic, string[]> = {
     '“Not one shape” stands under notes that one hand can’t hold together, which then have no fingers.',
     'The fingers are a suggestion, but for those the score gives.',
     'On a piano the shape is the five keys under the hand. On a recorder, arrows point at the holes that change.',
-    'The list in the window adds another instrument, for this score alone. “Inversions”, “Other shapes”, or “Other fingerings” has other ways to play the notes.',
+    'The list in the window adds another instrument, for this score alone. The button beside the speaker shows other ways to play the notes.',
     'Drag the window by its title. At the left, the right, or the bottom it docks, and dragged off it floats.',
     'Its edges and corners resize it. Where you put it is kept on this device.',
     'With the keyboard on its title the arrows move it, one more at an edge docks it, and Shift with them resizes it.',
