@@ -821,7 +821,7 @@ test('while writing, the score has at least half of a phone 390 by 664, and the 
     assert.deepEqual(errors, [])
   }
 })
-test('on a phone the piano keys are asked for from the command list, and stay while notes are written', async () => {
+test('on a phone the piano keys are asked for from the command list, are there while notes are written, and end that as they are closed', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const keys = page.locator('.entry-piano button')
@@ -842,6 +842,12 @@ test('on a phone the piano keys are asked for from the command list, and stay wh
 
   await change(page, 'Piano keys')
   assert.notEqual(await keys.count(), 0)
+  await page
+    .getByRole('complementary', { name: 'Piano' })
+    .getByRole('button', { name: 'Hide', exact: true })
+    .tap()
+  assert.equal(await keys.count(), 0)
+  assert.equal(await modeNow(page), 'view')
   assert.deepEqual(errors, [])
 })
 

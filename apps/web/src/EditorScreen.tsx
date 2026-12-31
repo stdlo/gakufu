@@ -191,8 +191,6 @@ function ifKept(make: () => void): void {
   else make()
 }
 
-const ALWAYS_PIANO = 'The piano stays while notes are written.'
-
 // Whether a key press belongs to the control that has the focus: text
 // in a field, a choice in a menu, or Space and Enter on a button or link.
 function belongsToControl(event: KeyboardEvent): boolean {
@@ -415,9 +413,10 @@ export function EditorScreen(props: {
       if (!hasIssues && issueCount > 0) showSourceBeside()
       show('issues', !hasIssues)
     },
+    // A finger writes notes with the piano alone, so closing it is “Done”.
     togglePiano: () => {
-      if (staysForFinger) update((editor) => refuse(editor, ALWAYS_PIANO))
-      else show('piano', !hasPiano)
+      if (staysForFinger) run(commandById('view'))
+      show('piano', !hasPiano && !staysForFinger)
     },
     showPiano: () => show('piano', true),
     hearSelected,

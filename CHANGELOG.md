@@ -36,6 +36,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- By touch, the cross on the piano closes it and ends writing notes, as “Done” does, where it said that the piano stays.
 - “Tempo” in “This score” takes a number or a word that has a speed, such as Allegro, which then takes the number’s place. Any other word is refused, where the field used to go on showing it.
 - The inversions that Fingering offers for a chord that is written are its own notes, turned, and a wider voicing has none that isn’t in it: C, E, and A♯ no longer gain a G or become B♭. One that lies wide has “Close together”.
 - In musical typing the two keys under the piano’s go an octave by their place, on a German and a French keyboard too.
