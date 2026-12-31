@@ -65,6 +65,10 @@ export function usePlace(): State {
   return useSyncExternalStore(subscribe, () => state)
 }
 
+export function placeNow(): State {
+  return state
+}
+
 export function addressNow(): string | undefined {
   return state.address
 }
@@ -237,6 +241,18 @@ export function startPlace(): void {
   import('./place/syncing.ts')
     .then(({ startSyncing }) => startSyncing())
     .catch(() => setStanding('waiting', WAITING))
+}
+
+// Syncs now where a place is chosen, and resolves once that is over, however it
+// ended.
+export async function syncThrough(): Promise<void> {
+  if (state.address === undefined) return
+  try {
+    const syncing = await import('./place/syncing.ts')
+    await syncing.syncThrough()
+  } catch {
+    setStanding('waiting', WAITING)
+  }
 }
 
 // A place chosen or left in another tab is this tab's too: they share one

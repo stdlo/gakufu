@@ -291,16 +291,19 @@
   flex: 1 1 calc(8 * var(--options-line));
 }
 
-/* The button for syncing and how that stands are in a row, with the round label
-   at the end where there is one. */
-#options :is(.last-line, .sync-line) {
+/* The buttons for syncing and for bringing the app up to date are each in a row
+   with how that stands, and the round label is at the end where there is one. */
+#options :is(.last-line, .sync-line, .refresh-line) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-16);
 }
 
-#options .sync-line {
+/* One under the other they are about as high as the label. */
+#options .up-to-date {
+  display: grid;
+  gap: var(--space-4);
   flex: 1 1 0;
   min-width: min-content;
 }

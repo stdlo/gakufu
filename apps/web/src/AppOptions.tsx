@@ -5,6 +5,7 @@ import { Fold } from './Fold.tsx'
 import { loadEveryLook, LOOKS } from './looks.ts'
 import { Measure } from './Measure.tsx'
 import { SyncLine } from './Place.tsx'
+import { RefreshLine } from './RefreshLine.tsx'
 import { RoundLabel } from './RoundLabel.tsx'
 import {
   CHOICES,
@@ -265,7 +266,7 @@ function Switches(props: {
 
 // How Gakufu looks and works on this device, whatever is open: each choice of
 // a look is a picture of what it gives, then what is drawn on every score,
-// syncing in one line, and the few things about the keys and a finger, folded,
+// syncing and bringing up to date, each in one line, and the few things about the keys and a finger, folded,
 // each for whoever has those. The pictures of the looks have every look's stylesheet fetched, so
 // that waits until they are in sight.
 export function AppOptions({ isInSight }: { isInSight: boolean }) {
@@ -344,7 +345,10 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
       </div>
       <Switches settings={settings} of={ON_THE_SCORE} />
       <div className="last-line">
-        <SyncLine />
+        <div className="up-to-date">
+          <SyncLine />
+          <RefreshLine />
+        </div>
         <RoundLabel />
       </div>
       <div className="folds">

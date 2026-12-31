@@ -332,6 +332,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - `Esc` in a list goes back to the list once the bars are there.
 - “Full screen”, on every top bar at every width, takes the place of “Read”.
 - The title at the foot of a list opens the whole list, to go to any piece of it.
+- “Refresh” in Options syncs at once and looks for a newer build, and says how that ended.
 - “Beta features”, beside “People” for whoever runs the server, has what is being tried off, on for them alone, or on for everyone who syncs with it: first the circle menu.
 - “Look for a newer one” in “What changed” looks for a newer build at once and says what it found: none, one that is ready with “Reload” and what it brings, or no network.
 - “New since” over “What changed” shows what came since any day, or any build that was live, and “Everything” has the whole list by day.

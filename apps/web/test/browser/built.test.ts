@@ -1503,6 +1503,21 @@ test(
   },
 )
 
+test('Refresh in Options does by a key all that brings the app up to date', async (t) => {
+  firstBuildAfter(t)
+  const page = await openControlled()
+  await page.getByRole('button', { name: 'Options' }).click()
+  const refresh = page.getByRole('button', { name: 'Refresh' })
+  const said = page.locator('.refresh-line').getByRole('status')
+  await refresh.press('Enter')
+  await said.getByText('Up to date.').waitFor()
+  served = newer
+  await refresh.press('Enter')
+  await said.getByText('A newer Gakufu is ready.').waitFor()
+  assert.equal(await focusedName(page), 'Refresh')
+  await page.context().close()
+})
+
 test('a newer build is taken though a recording that was kept can’t be brought up to it', async () => {
   const page = await openControlled()
   await page.getByRole('link', { name: /Ode to Joy/ }).click()

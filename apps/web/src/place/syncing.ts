@@ -458,6 +458,14 @@ export function askPlace(): Promise<void> {
   return running ?? start(true)
 }
 
+// Syncs now for a person who asked for it, and waits until all of it is done.
+// One that was under way may have asked the place before that, so another
+// follows it.
+export async function syncThrough(): Promise<void> {
+  await startSyncing()
+  while (running) await running
+}
+
 export function syncSoon(after = AFTER_A_CHANGE): void {
   window.clearTimeout(timer)
   timer = window.setTimeout(() => void syncNow(), after)
