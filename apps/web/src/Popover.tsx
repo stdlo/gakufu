@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
+import { isPhoneSized } from './desk.ts'
 import type { HelpEntry } from './helpOn.ts'
 
 // What the keyboard starts on in a popover: its first control, and of a
@@ -120,12 +121,13 @@ type Place = { left: number; right: number; top: number; bottom: number }
 
 // Where a popover can stand clear of what is docked beside the score and under
 // it: the score's place, and the wider side there of a window that floats, as
-// wide as it is once that window has gone to the edge. Outside the editor it is
-// the whole page.
+// wide as it is once that window has gone to the edge. Outside the editor, and
+// on a phone, which has no room to spare, it is the whole page.
 function clearPlace(floating: Element | null): Place {
   const stage = document.querySelector('.stage')?.getBoundingClientRect()
-  if (!stage) {
-    const { innerWidth: right, innerHeight: bottom } = window
+  const page = window
+  if (!stage || isPhoneSized(page.innerWidth, page.innerHeight)) {
+    const { innerWidth: right, innerHeight: bottom } = page
     return { left: 0, right, top: 0, bottom }
   }
   const { left, right, top, bottom, width } = stage

@@ -481,6 +481,19 @@ test('once the browser is too narrow for the fingering beside the issues, its bu
   assert.deepEqual(errors, [])
 })
 
+test('a menu on a phone has the whole screen, with the original pages open too', async () => {
+  const { page, errors } = await openByTouch(390, 844)
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  await assertPageShown(page)
+  await press(page, 'Options')
+  const menu = await boxOf(page.getByRole('dialog', { name: 'Options' }))
+  assert.ok(menu.y < 60, `from ${menu.y}`)
+  assert.ok(menu.height > 700, `${menu.height} high`)
+  assert.deepEqual(errors, [])
+})
+
 test('a score is printed without the fingering window', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Study in A minor')
   for (const at of ['float', 'bottom'] as const) {

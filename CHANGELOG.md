@@ -260,6 +260,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
+- On a phone, a menu has the whole screen again while the original pages are open.
 - “Fingering” is no longer marked as on once the browser is too narrow for the window beside Issues.
 - A chord looked up for the piano gives no hand more notes than it has fingers, and its inversions and suspended chords have fingers that fit where their notes lie.
 - A piano’s suggested fingers are chosen over the whole phrase: chords, scales, and broken chords have the fingers a teacher gives them, each goes on easily to the next and from the fingers in the score, and what one hand can’t reach has none.
