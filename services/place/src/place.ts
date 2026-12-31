@@ -134,10 +134,18 @@ export function createPlace(
     if (owner?.blocked) {
       throw new Refusal(403, 'This key is blocked here', { reason: 'blocked' })
     }
-    if (owner && Number(owner.seen) <= now() - SEEN_TO) {
-      await database.run('UPDATE owners SET seen = ? WHERE key = ?', now(), key)
-    }
+    if (owner && Number(owner.seen) <= now() - SEEN_TO) await noteSeen(key)
     return signer
+  }
+
+  // Only an admin's list shows it, so where it can't be written, as once a
+  // day's writes are used up, what was asked is answered all the same.
+  async function noteSeen(key: string): Promise<void> {
+    try {
+      await database.run('UPDATE owners SET seen = ? WHERE key = ?', now(), key)
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error))
+    }
   }
 
   const signer = async (...asked: Parameters<typeof signed>) =>

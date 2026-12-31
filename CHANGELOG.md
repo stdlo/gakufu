@@ -376,6 +376,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- While you write, a score is synced once a minute and when you leave it, and where a server did all it can in a day the app says when it goes on.
 - A song or a score that a newer Gakufu wrote, or that can’t be opened, is fetched once and not each minute.
 - Another device’s version of a score is kept though you deleted the copy that was made of it before: it comes back out of the trash.
 - Deleted scores no longer count toward the most scores the server takes from you, so deleting always makes room.

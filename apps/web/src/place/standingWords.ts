@@ -13,13 +13,23 @@ import {
 import { NotFetched } from '../lazy.ts'
 import { WAITING, type Standing } from '../place.ts'
 
-const STANDING_WORDS: Record<Standing, string> = {
+// When a free server's day ends, midnight UTC, by this device's clock.
+function dayEnds(): string {
+  const midnight = new Date()
+  midnight.setUTCHours(24, 0, 0, 0)
+  return midnight.toLocaleTimeString([], { timeStyle: 'short' })
+}
+
+const STANDING_WORDS: Record<Standing, string | (() => string)> = {
   asking: 'Syncing.',
   kept: 'Synced.',
   behind: 'Not synced yet. A change waits for the open score.',
   pagesWait: 'Some pages aren’t synced yet. Their row says why.',
   waiting: WAITING,
   down: 'Not synced yet. The server is down. Trying again.',
+  noAnswer: () => `The server takes nothing now. It may go on at ${dayEnds()}.`,
+  dayOver: () =>
+    `The rest is synced at ${dayEnds()}. The server did all it can today.`,
   copied: 'Changed on two devices. Both are kept: delete one.',
   full: 'Not synced. Your room is full: delete some scores.',
   deviceFull: 'This device is full. Empty the trash or remove a book from it.',
@@ -45,7 +55,8 @@ const STANDING_WORDS: Record<Standing, string> = {
 }
 
 export function wordsOf(standing: Standing): string {
-  return STANDING_WORDS[standing]
+  const words = STANDING_WORDS[standing]
+  return typeof words === 'string' ? words : words()
 }
 
 const isNoRoom = (error: unknown) =>

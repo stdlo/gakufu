@@ -982,6 +982,13 @@ function everyKeyOf(page: Page, store: string): Promise<unknown[][]> {
   )
 }
 
+// Has all that is written on pages here sent, which on an open page waits up to
+// a minute by itself, and waits until the place has it.
+async function sendAll(page: Page): Promise<void> {
+  await askNow(page)
+  await sentAll(page)
+}
+
 // Waits until the place has all that is written on pages here.
 async function sentAll(page: Page): Promise<void> {
   await until(async () => {
@@ -1012,7 +1019,8 @@ test('lines that two devices wrote on one page while apart are all on both, one 
     await page.keyboard.press('w')
   }
   await writeLine(desk, 0.3)
-  await sentAll(desk)
+  await linesWhen(desk, 1)
+  await sendAll(desk)
   await askNow(phone)
   const [first = 0] = await linesWhen(phone, 1)
 
@@ -1027,12 +1035,12 @@ test('lines that two devices wrote on one page while apart are all on both, one 
   await linesWhen(desk, 1)
   await desk.keyboard.press('Control+z')
   await linesWhen(desk, 0)
-  await sentAll(desk)
+  await sendAll(desk)
   await desk.keyboard.press('Control+Shift+z')
   assert.deepEqual(await linesWhen(desk, 1), [first])
   await writeLine(desk, 0.8)
   const ofDesk = await linesWhen(desk, 2)
-  await sentAll(desk)
+  await sendAll(desk)
 
   await phone.context().setOffline(false)
   const both = [...new Set([...ofPhone, ...ofDesk])].toSorted((a, b) => a - b)
@@ -3459,6 +3467,83 @@ test('a score there is no room for on a device is named there while the others c
   await emptyTrash(phone)
   await kept(phone, 'Aria')
   await isFull.waitFor({ state: 'detached' })
+})
+
+test('a server that did all it can in a day is said to go on when the next one begins, by what it says itself and where its host answers for it', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await desk.clock.setFixedTime(new Date())
+  const ends = await desk.evaluate(() => {
+    const midnight = new Date(new Date().toISOString().slice(0, 10))
+    midnight.setUTCDate(midnight.getUTCDate() + 1)
+    return midnight.toLocaleTimeString([], { timeStyle: 'short' })
+  })
+  const isOfServer = ({ origin }: URL) => origin === place.address
+  const sent: string[] = []
+  await desk.route(isOfServer, (route) => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    sent.push(route.request().url())
+    return route.fulfill({
+      status: 503,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: { error: 'No more today', protocol: 1, reason: 'dayOver' },
+    })
+  })
+  for (const title of ['Aria', 'Bourrée']) {
+    await makeScore(desk, title)
+    await toLibrary(desk)
+  }
+  await footSays(
+    desk,
+    `The rest is synced at ${ends}. The server did all it can today.`,
+  ).waitFor()
+  await askNow(desk)
+  await turnsOver(desk)
+  assert.equal(sent.length, 1)
+
+  // Over its day of requests Cloudflare answers with a page of its own, which
+  // no other page may read.
+  await desk.unroute(isOfServer)
+  await desk.route(isOfServer, (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { 'Access-Control-Allow-Origin': 'https://another.example' },
+      body: 'Error 1027',
+    }),
+  )
+  await askNow(desk)
+  await footSays(
+    desk,
+    `The server takes nothing now. It may go on at ${ends}.`,
+  ).waitFor()
+})
+
+test('writing in an open score is sent once a minute at most, however often it is paused, and the rest once the score is left', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  await desk.clock.install()
+  await openScore(desk, 'Aria')
+  await turnsOver(desk)
+  const made = requestsOf(desk.context())
+  const sent = () => made.filter(({ method }) => method === 'PUT').length
+  await desk.keyboard.press('e')
+  for (let pause = 0; pause < 12; pause += 1) {
+    const letter = pause % 2 ? 'c' : 'd'
+    for (const key of ['Escape', 'Home', 'n', letter]) {
+      await desk.keyboard.press(key)
+    }
+    await desk.clock.runFor(10_000)
+    await turnsOver(desk)
+  }
+  assert.ok(sent() >= 1 && sent() <= 2, `${sent()} were sent in two minutes`)
+
+  await desk.keyboard.press('g')
+  await toLibrary(desk)
+  await desk.clock.runFor(4000)
+  await kept(desk, 'Aria')
 })
 
 test('a place that fails is said to be down and is tried again, and is not said to have refused', async () => {

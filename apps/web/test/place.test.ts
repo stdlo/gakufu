@@ -1247,6 +1247,35 @@ test('another device’s version whose second score is in the trash has it out a
   }
 })
 
+test('once the place has done all it may in a day, little is sent until midnight UTC, and then everything', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2027, 0, 1, 20) })
+  const identity = await someoneAt(running)
+  const { place, sent, refuse } = refusingPlace(identity)
+  const phone = device(identity, place)
+  const why = new PlaceError('All of today', 503, 'dayOver')
+  refuse(why)
+  for (const id of ['a', 'b', 'c']) phone.save(score(id, `Study ${id}`))
+  for (let minute = 20 * 60; minute < 24 * 60; minute += 1) {
+    if (minute % 10 === 0) phone.save(score('d', `Written at ${minute}`))
+    await phone.sync().catch((error: unknown) => assert.equal(error, why))
+    t.mock.timers.tick(60_000)
+  }
+  // After 0, 1, 3, 7, 15, and 31 minutes, and then each hour.
+  assert.equal(sent.length, 9)
+  assert.equal(phone.scores().length, 4)
+
+  refuse(undefined)
+  const { refused, unsent } = await phone.sync()
+  assert.equal(refused, undefined)
+  assert.equal(unsent, 0)
+  assert.deepEqual(phone.scores(), [
+    'Study a @1',
+    'Study b @1',
+    'Study c @1',
+    'Written at 1430 @1',
+  ])
+})
+
 test('what there was no room for is sent once something was deleted', async () => {
   const identity = await someoneAt(running)
   const { place, refuse } = refusingPlace(identity)

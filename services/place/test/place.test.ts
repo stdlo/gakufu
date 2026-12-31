@@ -21,8 +21,10 @@ import {
 } from '@gakufu/place'
 import type { Asked, Reason } from '@gakufu/place/protocol'
 import { MovedOn, takeHandover } from '../../../packages/place/src/client.ts'
+import type { Value } from '../src/database.ts'
 import { createPlace } from '../src/place.ts'
 import { readSettings } from '../src/settings.ts'
+import worker from '../src/worker.ts'
 import {
   askSigned,
   madeInvites,
@@ -758,6 +760,52 @@ test('an edit writes as many rows once a score has all its earlier versions as b
     // The score, what it held before, and the bytes of its owner for each.
     assert.equal(written() - before, 4)
   }
+})
+
+test('once D1 has done all it may in a day, a page is told that this is why, and what D1 still answers is given out', async (t) => {
+  const { database, hers } = await inMemory(t)
+  // As D1's documentation has it.
+  const whyNot = (kind: 'read' | 'write') =>
+    new Error(
+      `D1_ERROR: Your account has exceeded D1's free tier daily row ${kind} limit.`,
+    )
+  let isRead = false
+  let isWritten = false
+  const DB = {
+    prepare: (sql: string) => ({
+      bind: (...values: Value[]) => ({
+        async all() {
+          if (isRead) throw whyNot('read')
+          return { results: database.prepare(sql).all(...values) }
+        },
+        async run() {
+          if (isWritten) throw whyNot('write')
+          const { changes } = database.prepare(sql).run(...values)
+          return { meta: { changes: Number(changes) } }
+        },
+      }),
+    }),
+  }
+  answering(t, (request) => worker.fetch(request, { DB }))
+  const said = t.mock.method(console, 'error', () => {})
+  await hers.write('a', bytes(1), undefined, false)
+
+  isWritten = true
+  database.exec('UPDATE owners SET seen = 0')
+  await assert.rejects(hers.write('a', bytes(2), 1, false), (error) => {
+    assert.ok(error instanceof PlaceError)
+    assert.deepEqual([error.status, error.reason], [503, 'dayOver'])
+    return true
+  })
+  assert.deepEqual((await hers.read('a'))?.body, bytes(1))
+  assert.equal(said.mock.callCount(), 2)
+
+  isRead = true
+  await assert.rejects(hers.read('a'), refusedFor('dayOver'))
+
+  isRead = false
+  isWritten = false
+  await hers.write('a', bytes(2), 1, false)
 })
 
 test('a backup put back on Node is a store with the same scores and a new id, and is written over no file that is there', async (t) => {

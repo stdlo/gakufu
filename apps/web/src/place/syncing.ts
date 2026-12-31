@@ -34,8 +34,10 @@ import {
   writeEntry,
 } from '../db.ts'
 import {
+  addressNow,
   choosePlace,
   hasPlace,
+  isAnyHeld,
   openLock,
   REPLACING_LASTS,
   setStanding,
@@ -76,6 +78,11 @@ import {
 // A place is written to a few seconds after the last change, not at every
 // one: a free place takes only so many writes a day.
 const AFTER_A_CHANGE = 3000
+// How far apart at least the syncs are that writing in an open score brings.
+// One after each pause would use several times as many of the writes that a free
+// place takes in a day. What is open is synced at once when it is closed, or
+// when the page is put away.
+const WHILE_WRITING = 60_000
 // How long until a place that was not reached, or is down, is tried again.
 const TRY_AGAIN = 30_000
 // How often a page in view asks the place what another device changed. With
@@ -106,8 +113,9 @@ let stopping = new AbortController()
 // What the last sync here had found, and as whose, where its turn ended first,
 // for the one that goes on with it.
 let cutShort: { kept: Kept; found: Found } | undefined
-// When the last sync here began.
+// When the last sync here began, and the last that sent something or would have.
 let lastBegan = 0
+let lastSent = 0
 
 // Does `then`, told whether a score is open in no tab's editor. That is
 // asked by taking the lock an editor holds, as `options` ask for it, and
@@ -354,9 +362,22 @@ async function sayHow(synced: Synced, kept: Kept): Promise<void> {
   else say(kept.hasPasskey ? 'noWords' : 'kept')
 }
 
+// Whether something answers at the place's address that the app can't read. A
+// Worker whose day of requests is used up is answered for by Cloudflare, with a
+// page that no app may read, and to an app that is as if the network were gone.
+async function isAnsweredByAnother(): Promise<boolean> {
+  const address = addressNow()
+  if (address === undefined || !navigator.onLine) return false
+  const isAnswered = (mode: RequestMode) =>
+    fetch(`${address}/v1/place`, { mode }).then(
+      () => true,
+      () => false,
+    )
+  return (await isAnswered('no-cors')) && !(await isAnswered('cors'))
+}
+
 // Syncs once with the place this browser has, as storage has it now. With
-// `isAsking` it sends nothing, and tries nothing again that the last sync
-// found that it can't open here.
+// `isAsking` it sends nothing.
 async function syncOnce(
   stop: AbortController,
   isAsking: boolean,
@@ -399,6 +420,10 @@ async function syncOnce(
     // nothing to say of it.
     if (stopped.aborted) return
     const standing = standingOf(error)
+    // The next question of the minute finds out whether that is over.
+    if (standing === 'waiting' && (await isAnsweredByAnother())) {
+      return say('noAnswer')
+    }
     say(standing)
     if (standing === 'waiting' || standing === 'down') syncSoon(TRY_AGAIN)
   } finally {
@@ -424,6 +449,7 @@ function start(isAsking: boolean): Promise<void> {
   const stop = new AbortController()
   stopping = stop
   lastBegan = Date.now()
+  if (!isAsking) lastSent = lastBegan
   running = inTurn((taken) => {
     // Another tab took this one for gone: it syncs in this one's place.
     taken.addEventListener('abort', () => stop.abort())
@@ -475,6 +501,17 @@ export function syncSoon(after = AFTER_A_CHANGE): void {
   timer = window.setTimeout(() => void syncNow(), after)
 }
 
+// Syncs a few seconds after a change here, or, for as long as a score is open
+// and the last sync is less than a while ago, looks again after as long.
+function syncAfterChange(): void {
+  window.clearTimeout(timer)
+  timer = window.setTimeout(() => {
+    const isTooSoon = Date.now() - lastSent < WHILE_WRITING
+    if (isTooSoon && isAnyHeld()) syncAfterChange()
+    else void syncNow()
+  }, AFTER_A_CHANGE)
+}
+
 // Starts syncing with the place this browser has chosen, if it still has
 // its keys.
 export async function startSyncing(): Promise<void> {
@@ -487,7 +524,7 @@ export async function startSyncing(): Promise<void> {
     const isInView = () => document.visibilityState === 'visible'
     // A page that is put away may never run again, so what is unsent then is
     // not left for later, nor is what its last save stores.
-    onLibraryChange(() => (isInView() ? syncSoon() : void syncNow()))
+    onLibraryChange(() => (isInView() ? syncAfterChange() : void syncNow()))
     window.addEventListener('online', () => void syncNow())
     document.addEventListener('visibilitychange', () => {
       if (isInView() || timer !== undefined) void syncNow()

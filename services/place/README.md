@@ -49,7 +49,7 @@ A signed request has `Authorization: Gakufu <public key>.<seconds>.<signature>`.
 
 The server checks them against the request as it arrived and against its own address, and takes a signature for five minutes either side of its own clock. So a request made for one server is refused by another, and a write is taken once: it is taken only while the score is at the revision it names, which the write itself ends. A change an admin asks for is taken once as well: its signature is kept, in `changes_asked`, for as long as it is good. A read can be asked again within the five minutes, which gives out only what is there. `signedLines` in `packages/place/src/signing.ts` builds the lines for both sides.
 
-The protocol's version is `protocol` in the description and in every refusal, and the app uses no server that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`, `noFiles`, `roomFull`, `serverFull`, `manyFiles`, `noFile`, `wrongInvite`, `usedInvite`, `tooManyTries`, `noHandover`); and `rev`, the revision a score is at when a write named another.
+The protocol's version is `protocol` in the description and in every refusal, and the app uses no server that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`, `noFiles`, `roomFull`, `serverFull`, `manyFiles`, `noFile`, `wrongInvite`, `usedInvite`, `tooManyTries`, `noHandover`, `dayOver`); and `rev`, the revision a score is at when a write named another.
 
 A key that is not known is refused every write. A deleted score's entry is kept for good, so that a device that was away for months still learns of it. It counts toward no number of scores, and in the key's bytes with the 30 it holds: a key that did nothing but make and delete scores would fill its 20 MB with some 700,000 of them.
 
@@ -119,7 +119,9 @@ In the app, “Turn on syncing” in Options takes the code, and “Another serv
 
 A page in view asks the server once a minute, and when its window gets the focus or a score is opened. Asking is one request while nothing has changed, and now and then one more, by which the browser checks that it may ask. So a device in view for eight hours costs about 500 requests, and one in view day and night about 1,500. A change costs each device a few more. A hidden page asks nothing. While a code for a new device is on the screen, its device asks every three seconds whether it was used, 100 requests at most.
 
-Workers and D1 are never billed on the free plan. Past a day's limits (100,000 requests, 100,000 rows written) requests fail until midnight UTC, and the app waits and tries again.
+Workers and D1 are never billed on the free plan. Past a day's limits nothing is answered until midnight UTC: 100,000 requests for Workers, and 100,000 rows written and 5,000,000 read for D1. The Worker answers `dayOver` once D1 says so, and past the requests Cloudflare answers in its place, with an error no page may read. The app says that the server goes on at that hour, by the device's clock, asks a little until then, and goes on by itself.
+
+An edit writes 6 rows and reads 18, and a new score writes 5, however large the library. While something is written in an open score, it is sent once a minute at most, which makes 360 rows and some 300 requests an hour with what the page asks. So a class of 30 that writes without a pause through an hour uses 10,800 rows, a ninth of the day's, and 9,000 requests, a tenth, and a day carries about 270 such hours of one person's writing. Everyone on the server shares the one day.
 
 R2 is billed past what is free each month, so the server stays under it by itself, as long as nothing else on the account uses R2:
 

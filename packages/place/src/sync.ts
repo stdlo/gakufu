@@ -174,6 +174,11 @@ export type Synced = {
 const isRefusal = (error: unknown): error is PlaceError =>
   error instanceof PlaceError && error.status !== undefined
 
+// What the rule for refusals knows a place by that has done all it may in a day,
+// and the day, which ends at midnight UTC: the next one is another.
+const ALL_WRITES = 'all writes'
+const today = () => String(Math.floor(Date.now() / (24 * 60 * 60 * 1000)))
+
 function titleOf(content: AnyContent): string | undefined {
   if ('pages' in content) return undefined
   return 'song' in content ? content.song.title : content.score.title
@@ -410,7 +415,8 @@ export async function sync({
         return false
       }
       if (!isRefusal(error)) throw error
-      refusals.note(what, as, error)
+      if (error.reason === 'dayOver') refusals.note(ALL_WRITES, today(), error)
+      else refusals.note(what, as, error)
       if (error.isOfOne) return false
       throw error
     }
@@ -453,6 +459,7 @@ export async function sync({
       throw error
     }
     refusals.forget(local.id)
+    refusals.forget(ALL_WRITES)
     // What was deleted makes room for what there was none for.
     if (local.isDeleted) refusals.endWaits()
     return library.standOn(local, rev, true)
@@ -568,12 +575,14 @@ export async function sync({
 
   // The scores that are still to be sent, but for those that are stuck, those
   // that wait for their files, and those that could not be sent in this sync or
-  // a while ago.
+  // a while ago. Once the place has done all it may for a day, that is all.
   async function toSend(): Promise<Local[]> {
     const changed = (await library.list()).filter(
       ({ id, isChanged }) => isChanged && !stuck.has(id),
     )
-    const whyOf = ({ id, ...one }: Local) => refusals.whyOf(id, asOwned(one))
+    const dayOver = refusals.whyOf(ALL_WRITES, today())
+    const whyOf = ({ id, ...one }: Local) =>
+      dayOver ?? refusals.whyOf(id, asOwned(one))
     const waits = (one: Local) =>
       refusals.isWaiting(one.id, asOwned(one)) ||
       (found.refused.has(one.id) && whyOf(one) !== undefined)
@@ -581,6 +590,7 @@ export async function sync({
     const why = first && whyOf(first)
     unsendable = why && { id: first.id, why }
     held = changed.filter(({ isHeld }) => isHeld).length
+    if (refusals.isWaiting(ALL_WRITES, today())) return []
     return changed.filter((one) => !one.isHeld && !waits(one))
   }
 

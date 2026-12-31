@@ -165,6 +165,8 @@ export const REASONS = [
   'serverFull',
   // As many parts of files were sent as the place takes in a day.
   'manyFiles',
+  // Everyone together has used up what the place's free database does in a day.
+  'dayOver',
   // The place does not have a file that was asked for, or does not have one
   // whole that a score names.
   'noFile',

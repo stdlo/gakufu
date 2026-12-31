@@ -13,6 +13,7 @@ export type Standing =
   | 'pagesWait'
   | 'waiting'
   | 'down'
+  | 'noAnswer'
   | 'copied'
   | 'full'
   | 'deviceFull'
@@ -132,7 +133,9 @@ const ASK_WITHIN = 1000
 // waited for.
 export async function askFirst(): Promise<void> {
   const { address, standing } = state
-  const isAway = standing === 'waiting' || standing === 'down'
+  const isAway = ['waiting', 'down', 'noAnswer', 'dayOver'].includes(
+    standing ?? '',
+  )
   if (address === undefined || isAway || !navigator.onLine) return
   await Promise.race([
     import('./place/syncing.ts').then(({ askPlace }) => askPlace()),
