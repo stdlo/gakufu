@@ -4,7 +4,7 @@ import { watchPulls, type Pull } from './pulling.ts'
 import { REFRESHING, useCanRefresh } from './refreshing.ts'
 
 // What shows between the library's row and its list while a finger pulls the
-// list down: an arrow down in a ring that closes as it is pulled, and turns up
+// list down, where that brings the app up to date: an arrow down in a ring that closes as it is pulled, and turns up
 // once letting go will do it, then a ring that goes round, and then in words
 // how it ended. The list is what comes after it on the page.
 export function PullSign() {
@@ -15,8 +15,8 @@ export function PullSign() {
   const [isGoingBack, setGoingBack] = useState(false)
   useEffect(() => {
     const library = sign.current?.parentElement
-    if (!canRefresh || !library) return
-    return watchPulls(library, (next) => {
+    if (!library) return
+    return watchPulls(library, canRefresh, (next) => {
       setGoingBack(next?.at === 'back')
       if (next?.at !== 'back') setPull(next)
     })

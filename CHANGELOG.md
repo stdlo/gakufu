@@ -540,6 +540,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - Length and Finger open their circle only at a rest or a tap, and that circle says whose it is and has “Back”.
 - “More”, and “+”, has its name, “Close”, and fewer things in named groups, and is drawn down by a finger; the rest is in “Search” there.
 - Two fingers tapped undo and three redo, in a score, a song, and on a book's pages, and a word says what was undone.
+- The library's list gives at its top and its foot under a finger, however short it is, and a pull goes on from a scroll without a stop.
 - On the narrowest phone the way back over a score, a song, or a book is its arrow alone, in place of a letter or two.
 - On the circle, Delete has moved to the upper left, changed places with Finger, and waits until your finger rests on it. “Deleted” is then said where your finger was, with Undo beside it.
 - The circle opens after half a second, as a hold does elsewhere on a phone, so that a finger that pauses still scrolls, and while you view a slide goes by where your finger is on it.

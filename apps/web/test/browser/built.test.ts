@@ -1577,7 +1577,7 @@ async function pullIsOver(page: Page): Promise<void> {
   await page.locator('.pull:not([data-at])').waitFor({ state: 'attached' })
 }
 
-async function pullIs(page: Page, at: 'pulled' | 'far' | 'busy') {
+async function pullIs(page: Page, at: 'pulled' | 'far' | 'busy' | 'given') {
   await page.locator(`.pull[data-at='${at}']`).waitFor({ state: 'attached' })
 }
 
@@ -1620,7 +1620,53 @@ test(
 )
 
 test(
-  'a finger that came down on a list already scrolled, on the row at the top, or going sideways pulls nothing',
+  'a list that a finger scrolls to its top or its foot gives from there in the same motion and comes back, and a short one gives too',
+  chromiumOnly('only Chromium is told of a finger that is held'),
+  async () => {
+    const page = await openOnPhone()
+    const finger = await fingerOn(page)
+    const before = await rowAndList(page)
+    // All of it is in sight, and it gives upward under the row that stays.
+    await finger.down({ x: 195, y: 500 })
+    await finger.by(0, -200)
+    await pullIs(page, 'given')
+    const given = await rowAndList(page)
+    assert.equal(given.row, before.row)
+    assert.equal(Math.round(given.list - before.list), -80)
+    await finger.up()
+    await pullIsOver(page)
+    assert.deepEqual(await rowAndList(page), before)
+
+    await page.setViewportSize({ width: 390, height: 220 })
+    await page.evaluate(() => document.body.scrollTo(0, 30))
+    await finger.down({ x: 195, y: 90 })
+    await finger.by(0, 120)
+    await pullIs(page, 'pulled')
+    assert.equal(await page.evaluate(() => document.body.scrollTop), 0)
+    assert.ok((await rowAndList(page)).list > before.list)
+    await finger.up()
+    await pullIsOver(page)
+    assert.deepEqual(await rowAndList(page), before)
+
+    const foot = await page.evaluate(() => {
+      document.body.scrollTo(0, document.body.scrollHeight)
+      return document.body.scrollTop
+    })
+    const atFoot = await rowAndList(page)
+    await finger.down({ x: 195, y: 150 })
+    await finger.by(0, -60)
+    await pullIs(page, 'given')
+    assert.ok((await rowAndList(page)).list < atFoot.list)
+    await finger.up()
+    await pullIsOver(page)
+    assert.deepEqual(await rowAndList(page), atFoot)
+    assert.equal(await page.evaluate(() => document.body.scrollTop), foot)
+    await page.context().close()
+  },
+)
+
+test(
+  'a finger that came down on the row at the top, or goes sideways, pulls nothing',
   chromiumOnly('only Chromium is told of a finger that is held'),
   async () => {
     const page = await openOnPhone()
@@ -1628,13 +1674,6 @@ test(
     const finger = await fingerOn(page)
     const isPulled = () => page.locator('.pull[data-at]').count()
     const before = await rowAndList(page)
-    await page.evaluate(() => document.body.scrollTo(0, 30))
-    await finger.down({ x: 195, y: 90 })
-    await finger.by(0, 120)
-    await page.waitForFunction(() => document.body.scrollTop === 0)
-    await finger.by(0, 5)
-    assert.equal(await isPulled(), 0)
-    await finger.up()
     for (const [from, x, y] of [
       [{ x: 50, y: 25 }, 0, 150],
       [{ x: 100, y: 90 }, 150, 60],

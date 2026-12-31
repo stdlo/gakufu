@@ -1,5 +1,6 @@
-/* The library pulled down past its top by a finger: the list goes down under the
-   row that stays, and a sign shows between them. `pulling.ts` says how far. */
+/* The library's list drawn past its top or its foot by a finger: it goes with
+   the finger under the row that stays, and pulled down a sign shows between
+   them. `pulling.ts` says how far. */
 
 /* How far down the list is, in pixels. Not inherited but by what moves, so that
    no row is styled again at each move of the finger. */
@@ -47,7 +48,7 @@
   text-align: center;
 }
 
-.pull:not([data-at]) > .pull-sign {
+.pull:is(:not([data-at]), [data-at='given']) > .pull-sign {
   display: none;
 }
 
