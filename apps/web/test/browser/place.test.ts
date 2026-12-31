@@ -103,10 +103,10 @@ const syncLine = (page: Page, words: RegExp) =>
 const footSays = (page: Page, words: string) =>
   page.locator('footer').getByText(words)
 
-// Waits until Options says that everything is synced.
+// Has the device sync until Options says that everything is synced.
 async function synced(page: Page): Promise<void> {
   await options(page).click()
-  await syncLine(page, /Synced\./).waitFor()
+  await syncedUntil(page, () => syncLine(page, /Synced\./).isVisible())
   await page.keyboard.press('Escape')
 }
 
@@ -192,9 +192,11 @@ const row = (page: Page, title: string) =>
     }),
   })
 
-// Waits until the place has the score or the song as the device has it.
+// Has the device sync until the place has the score or the song as the
+// device has it.
 async function kept(page: Page, title: string): Promise<void> {
-  await row(page, title).getByRole('img', { name: 'Synced' }).waitFor()
+  const mark = row(page, title).getByRole('img', { name: 'Synced' })
+  await syncedUntil(page, () => mark.isVisible())
 }
 
 // The first note of an event of the first measure, the first unless another
@@ -323,6 +325,29 @@ async function until(isSo: () => Promise<boolean>): Promise<void> {
   while (!(await isSo())) await new Promise((next) => setTimeout(next, 20))
 }
 
+// Has a device sync until something is so. By itself the app syncs three
+// seconds after a change, and a minute after one while a score is open:
+// no test but those of that timing waits it out. The device is told that
+// its network is back, which syncs at once, and again for a change that
+// was still being stored the first time.
+async function syncedUntil(
+  page: Page,
+  isSo: () => Promise<boolean>,
+): Promise<void> {
+  await until(async () => {
+    if (await isSo()) return true
+    await askNow(page)
+    await turnsOver(page)
+    return isSo()
+  })
+}
+
+// Has a device sync until it has noted a revision of the place's for a
+// score.
+async function atRev(page: Page, title: string, rev: number): Promise<void> {
+  await syncedUntil(page, async () => (await stored(page, title)).rev === rev)
+}
+
 // Waits until syncing has noted as many scores as `count`, at the place's
 // revision `rev` where one is given.
 async function notedCount(
@@ -347,7 +372,7 @@ async function notedCount(
           }
         }),
     )
-  await until(async () => {
+  await syncedUntil(page, async () => {
     const noted = await revs()
     return (
       noted.filter((one) => rev === undefined || one === rev).length === count
@@ -371,6 +396,11 @@ function locks(page: Page): Promise<{ held: string[]; pending: string[] }> {
 // one that an open score has.
 const TURN = 'gakufu-place'
 const OPEN = 'gakufu-open-'
+
+// Tells the device that its network is back, which has it sync at once.
+function askNow(page: Page): Promise<boolean> {
+  return page.evaluate(() => window.dispatchEvent(new Event('online')))
+}
 
 // Brings on the sync that is due a few seconds after a change, by the
 // page's own clock, which the test has installed.
@@ -565,9 +595,10 @@ test('a score made on one device is on the other, one edited on both while apart
   assert.equal(await firstNote(phone, 'Aria'), 'A5')
 
   await phone.context().setOffline(false)
-  await phone
-    .getByText('Changed on two devices. Both are kept: delete one.')
-    .waitFor({ timeout: 60_000 })
+  const both = phone.getByText(
+    'Changed on two devices. Both are kept: delete one.',
+  )
+  await syncedUntil(phone, () => both.isVisible())
   await kept(phone, 'Aria')
   await kept(phone, 'Aria \\(from another device\\)')
   assert.equal(await firstNote(phone, 'Aria'), 'A5')
@@ -756,7 +787,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   const deleteAria = async () => {
     const { rev = 0 } = await stored(phone, 'Aria')
     await deleteScore(phone, 'Aria')
-    await until(async () => (await stored(phone, 'Aria')).rev === rev + 1)
+    await atRev(phone, 'Aria', rev + 1)
   }
 
   // Its page shows what comes and goes while it is open.
@@ -1597,8 +1628,10 @@ test('the scan beside a score is beside it on the other device, and is gone from
   await phone.keyboard.press('Enter')
   await until(async () => (await everyOf(phone, 'sources')).length === 0)
   await askNow(phone)
-  await askNow(desk)
-  await until(async () => (await everyOf(desk, 'sources')).length === 0)
+  await syncedUntil(
+    desk,
+    async () => (await everyOf(desk, 'sources')).length === 0,
+  )
 })
 
 test('a score whose scan there is no room for is not said to be synced, and says why, and one whose scan is elsewhere has it fetched', async (t) => {
@@ -1721,11 +1754,14 @@ test('a song is on the other device with its mark, and open there it takes a cha
   const phone = await device()
   await getBack(phone, words)
   await kept(phone, 'Paper Kites')
+  await phone.clock.install()
   await phone.getByRole('link', { name: /^Paper Kites/ }).click()
   await phone.locator('.song .words').getByText('Paper kites').waitFor()
   await phone.locator('.song .chord').getByText('G').click()
   const pressed = phone.getByRole('dialog', { name: 'Chord' })
   await pressed.waitFor()
+  // A change waits for a second after a press, which is over here.
+  await phone.clock.fastForward(1000)
 
   await desk.getByRole('link', { name: /^Paper Kites/ }).click()
   await desk.getByRole('button', { name: 'Up a semitone' }).click()
@@ -1980,7 +2016,7 @@ test('the question whether to empty the trash closes when another device deletes
   await trash.getByText('2 things will be gone.').waitFor()
   const { rev = 0 } = await stored(phone, 'Bourrée')
   await deleteScore(phone, 'Bourrée')
-  await until(async () => (await stored(phone, 'Bourrée')).rev === rev + 1)
+  await atRev(phone, 'Bourrée', rev + 1)
 
   await askNow(desk)
   await trash.getByText('3 things', { exact: true }).waitFor()
@@ -1995,14 +2031,14 @@ test('a score that one device put back while another emptied its trash without k
   const { desk, phone } = await twoWith('Aria')
   const { rev = 0 } = await stored(desk, 'Aria')
   await deleteScore(desk, 'Aria')
-  await until(async () => (await stored(desk, 'Aria')).rev === rev + 1)
+  await atRev(desk, 'Aria', rev + 1)
   await askNow(phone)
   await openTrash(phone)
 
   const isOfPlace = ({ origin }: URL) => origin === place.address
   await desk.context().route(isOfPlace, (route) => route.abort())
   await inTrash(phone, 'Aria').getByRole('button', { name: 'Put back' }).click()
-  await until(async () => (await stored(phone, 'Aria')).rev === rev + 2)
+  await atRev(phone, 'Aria', rev + 2)
   await emptyTrash(desk)
   await inTrash(desk).waitFor({ state: 'detached' })
 
@@ -2221,9 +2257,6 @@ async function changeFirstNote(
   await kept(page, title)
 }
 
-const askNow = (page: Page) =>
-  page.evaluate(() => window.dispatchEvent(new Event('online')))
-
 // Waits until the first note a device has stored for a score is `note`.
 function untilFirstNote(
   page: Page,
@@ -2244,9 +2277,9 @@ test('a score that is open and was not edited there takes another device’s cha
   for (const key of ['Escape', 'ArrowLeft', 'ArrowRight']) {
     await desk.keyboard.press(key)
   }
-  await until(async () => (await stored(desk, 'Aria')).rev === 2)
+  await atRev(desk, 'Aria', 2)
   await askNow(phone)
-  await until(async () => (await stored(phone, 'Aria')).rev === 2)
+  await atRev(phone, 'Aria', 2)
   await turnsOver(desk)
   const drawn = () => desk.locator('.systems').innerHTML()
   const before = await drawn()
@@ -2270,7 +2303,7 @@ test('a score that is open and was not edited there takes another device’s cha
   const { rev } = await stored(desk, 'Aria')
   assert.equal(rev, 4)
   await askNow(phone)
-  await until(async () => (await stored(phone, 'Aria')).rev === rev)
+  await atRev(phone, 'Aria', rev)
   assert.deepEqual(await copiesOf(phone, 'Aria'), ['Aria'])
   for (const page of [desk, phone]) {
     const score = await storedScore(page, 'Aria')
@@ -2286,7 +2319,7 @@ test('a score edited on two devices while each has it open and they are apart be
   for (const key of ['e', 'Home', 'n', 'a']) await desk.keyboard.press(key)
   await untilFirstNote(desk, 'Aria', 'A5')
   await desk.context().setOffline(false)
-  await until(async () => (await stored(desk, 'Aria')).rev === 3)
+  await atRev(desk, 'Aria', 3)
   await toLibrary(desk)
   await desk
     .getByText('Changed on two devices. Both are kept: delete one.')
@@ -2462,7 +2495,7 @@ test('a duplicate and a part made a new score are new at the place, and a duplic
   assert.equal(await firstNote(phone, 'Copy of Aria'), 'G5')
 
   await row(desk, 'Aria').getByRole('button', { name: 'Undo' }).click()
-  await until(async () => (await stored(desk, 'Copy of Aria')).rev === 2)
+  await atRev(desk, 'Copy of Aria', 2)
   await askNow(phone)
   await openTrash(phone)
   await inTrash(phone, 'Copy of Aria').waitFor()
@@ -2473,7 +2506,7 @@ test('a duplicate and a part made a new score are new at the place, and a duplic
   await form.getByLabel('Instrument').selectOption('Piano')
   await form.getByRole('button', { name: 'Make a score' }).click()
   await desk.locator('.score-name h1').getByText('Aria (piano)').waitFor()
-  await until(async () => (await stored(desk, 'Aria (piano)')).rev === 1)
+  await atRev(desk, 'Aria (piano)', 1)
   assert.equal((await stored(desk, 'Aria')).rev, rev)
   await assertListed(desk)
   await askNow(phone)
@@ -2881,6 +2914,7 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
     await second.keyboard.press('c')
     await toLibrary(second)
   }
+  await syncDue(second)
   await sends.held
   await openPanel(desk)
   await stopSyncing(desk)
@@ -3102,7 +3136,7 @@ test('a device that began with an earlier Gakufu goes on syncing: one with the w
   await writeFirstNote(phone, 'g')
   await kept(phone, 'Aria')
   await askNow(desk)
-  await until(async () => (await stored(desk, 'Aria')).rev === 2)
+  await atRev(desk, 'Aria', 2)
 
   await openPanel(phone)
   await inPanel(phone, 'Synced.').waitFor()
