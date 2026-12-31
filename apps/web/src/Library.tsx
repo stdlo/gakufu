@@ -204,11 +204,10 @@ export function Library(props: {
       )
     : []
 
-  const hasLists = held?.lists.some((list) => !list.book)
-
   return (
     <main className="library" data-help="library">
       <LibraryHeader
+        hasOrder={(held?.scores.length ?? 0) > 1}
         search={search}
         onSearch={(text) => {
           forgetProblem()
@@ -312,7 +311,7 @@ export function Library(props: {
             {syncProblem}
           </p>
         )}
-        {held && held.scores.length > 0 && !hasLists && <NewListOpener />}
+        {held && held.scores.length > 0 && <NewListOpener />}
       </footer>
     </main>
   )

@@ -54,14 +54,18 @@ test('a score that is opened comes first, though nothing of it changed, and the 
   await openAndLeave(page, new RegExp(`^${last}`))
   assert.equal((await rows(page))[0], last)
 
-  const order = page.getByRole('combobox', { name: 'Order' })
-  await order.selectOption('A to Z')
+  const order = page.getByRole('button', { name: /^Order: / })
+  const choose = async (name: string) => {
+    await order.click()
+    await page.getByRole('menuitemradio', { name }).click()
+  }
+  await choose('A to Z')
   const inOrder = ['Jingle Bells', 'Ode to Joy', 'Study in A minor']
   assert.deepEqual(await rows(page), inOrder)
   await page.reload()
   await order.waitFor()
   assert.deepEqual(await rows(page), inOrder)
-  await order.selectOption('Last added')
+  await choose('Last added')
   assert.equal((await rows(page))[2], last)
   assert.deepEqual(errors, [])
 })

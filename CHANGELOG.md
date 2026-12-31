@@ -292,7 +292,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
-- The order of the library is chosen from a button that looks like the others beside it, in every look.
+- The order of the library stands at the end of the search and opens a menu like the app's others, “New list” is at the foot, and so the list has no row over it.
+- The search takes the room that the app's name leaves in kanji.
 - The library is one list, in the order you choose over it: last opened, last added, or A to Z, where “No. 2” comes before “No. 10”. A sign before each name says whether it is a score, a song, a book, or a list of your own.
 - A book you cut into pieces is one row in the library, which says how many pieces it has and which you opened last. A press opens it in place, “Continue at” goes on where you were, and its menu duplicates or deletes all of it at once.
 - A list from before that looks like a book's, by the names and numbers of its scores, is shown as a book too, and deleting it leaves its scores in the library.

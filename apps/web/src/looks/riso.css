@@ -186,7 +186,7 @@
         .issue-mark,
         .cut,
         .menu > *,
-        [role='menuitem'],
+        [role^='menuitem'],
         .sticker *,
         .entry-piano *,
         .segmented > *,
@@ -213,7 +213,7 @@
   }
 
   /* The box that is typed in on the page has the mode's edge. */
-  [data-look='riso'] :is(input, select, textarea):not(.text-entry, .button) {
+  [data-look='riso'] :is(input, select, textarea):not(.text-entry) {
     border: 2px solid var(--ink);
   }
 
@@ -239,7 +239,7 @@
   /* A button that is a drawing, as of a chord's shape, keeps the corners of
      a card. */
   [data-look='riso'] :is(.side, .chord-look-up) button:has(svg:not(.icon)),
-  [data-look='riso'] .menu [role='menuitem'] {
+  [data-look='riso'] .menu [role^='menuitem'] {
     border-radius: var(--round);
   }
 

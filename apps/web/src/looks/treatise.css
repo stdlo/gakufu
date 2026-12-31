@@ -105,8 +105,7 @@
     text-transform: var(--small-case);
   }
 
-  [data-look='treatise']
-    :is(input, select, textarea):not(.text-entry, .button) {
+  [data-look='treatise'] :is(input, select, textarea):not(.text-entry) {
     border: none;
     border-bottom: var(--treatise-rule) solid var(--ink);
     background: none;
@@ -324,7 +323,7 @@
     text-transform: lowercase;
   }
 
-  [data-look='treatise'] .menu [role='menuitem'] {
+  [data-look='treatise'] .menu [role^='menuitem'] {
     border-bottom-color: transparent;
   }
 

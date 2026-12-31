@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from './icons.tsx'
+import { OrderMenu } from './OrderMenu.tsx'
 import { Opener } from './Popover.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
 import { useWholeRow } from './wholeRow.ts'
@@ -44,8 +45,6 @@ function Wordmark() {
         title={isKanji ? 'Gakufu, in Latin letters' : 'Gakufu, in Japanese'}
         onClick={() => chooseSetting('wordmark', isKanji ? 'Gakufu' : '楽譜')}
       >
-        {/* Both forms take their room, so that the name is as wide in one as
-            in the other and nothing beside it moves. */}
         <span aria-hidden={isKanji}>Gakufu</span>
         <svg
           viewBox={KANJI_BOX}
@@ -60,12 +59,14 @@ function Wordmark() {
   )
 }
 
-// The top of the library: the app's name, the search, and the ways to
-// everything else, in one row. On a phone the search is a button that opens its
+// The top of the library: the app's name, the search with the order of what is
+// under it, and the ways to everything else, in one row. On a phone the search is a button that opens its
 // box under the row.
 export function LibraryHeader(props: {
   search: string
   onSearch: (search: string) => void
+  // Whether there is more than one thing to put in an order.
+  hasOrder: boolean
 }) {
   const { search, onSearch } = props
   // Whether the box is open under the row, where the row has no room for it. It
@@ -121,6 +122,7 @@ export function LibraryHeader(props: {
             if (event.key === 'Escape') close()
           }}
         />
+        {props.hasOrder && <OrderMenu />}
         <button aria-label="Close search" onClick={close}>
           <Icon name="close" />
         </button>

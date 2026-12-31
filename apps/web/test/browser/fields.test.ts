@@ -37,7 +37,6 @@ const FIELDS: Record<string, string> = {
   'Lists.tsx': '[aria-label="Name of a new list"]',
   'NewScore.tsx': '#new-score',
   'Options.tsx': '#options',
-  'OrderSelect.tsx': '.library [aria-label=Order]',
   'PartForm.tsx': '#part-as-score',
   'PasteTab.tsx': '#paste-tab',
   'PlayIn.tsx': '#play-in',

@@ -42,6 +42,12 @@
     clip-path: inset(calc(0px - var(--over)) -100vmax -4px);
   }
 
+  /* The ground would lie over a menu that opens under the row. */
+  .library > header:has([role='menu']) {
+    box-shadow: none;
+    clip-path: none;
+  }
+
   /* What the keyboard goes to is scrolled to under it, not behind it. */
   body:has(> * > .library:not(.cut-page)) {
     --row-height: 9rem;
@@ -59,10 +65,9 @@
 
 /* The app's name, which a click turns between Latin letters and kanji.
    The kanji are a drawing, as tall as the letters' capitals and a little
-   more. Both forms stand in one place, the one that is not shown unseen, so
-   that the name is as wide in one as in the other. */
+   more, and the search takes the room that they leave. */
 .wordmark {
-  display: grid;
+  display: flex;
   align-items: center;
   padding: 0;
   font-family: var(--title-font);
@@ -72,16 +77,15 @@
   border: none;
 }
 
-.wordmark > * {
-  grid-area: 1 / 1;
-}
-
 .wordmark > [aria-hidden='true'] {
-  visibility: hidden;
+  display: none;
 }
 
 .wordmark svg {
   height: 1.45rem;
+  /* Its own shape, or a row with little room would leave it none. */
+  aspect-ratio: 1898 / 926;
+  max-width: none;
   fill: currentColor;
 }
 
@@ -96,13 +100,57 @@
 .library > header > .search {
   flex: 1 1 12ch;
   min-width: 12ch;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: var(--space-4);
 }
 
 .library > header > .search > input {
-  flex: 1;
+  grid-area: 1 / 1;
   min-width: 0;
+}
+
+/* The order of what is found stands at the end of the box, quieter than what is
+   typed in it. */
+.library > header > .search > .menu {
+  grid-area: 1 / 1;
+  justify-self: end;
+  width: var(--order-width);
+
+  > button {
+    display: flex;
+    align-items: center;
+    justify-content: end;
+    gap: var(--space-4);
+    width: 100%;
+    padding: 0 var(--space-8);
+    color: var(--soft);
+    white-space: nowrap;
+  }
+
+  /* It is in the box, so it has no ground of its own in any look, open or not. */
+  :root & > button[aria-expanded] {
+    background: none;
+    box-shadow: none;
+  }
+
+  :root & > button[aria-expanded='true'] {
+    color: var(--ink);
+  }
+
+  > button > .icon {
+    width: 14px;
+    stroke-width: 2;
+  }
+}
+
+.library > header > .search:has(> .menu) {
+  --order-width: 7.5rem;
+  min-width: 18rem;
+
+  > input {
+    padding-right: var(--order-width);
+  }
 }
 
 .library > header > .search > button,
@@ -152,9 +200,12 @@
     padding: 0 var(--space-4);
   }
 
-  .library > header > .search {
+  .library > header > .search,
+  .library > header > .search:has(> .menu) {
     grid-row: 2;
     grid-column: 1 / -1;
+    grid-template-columns: 1fr max-content;
+    min-width: 0;
   }
 
   .library > header > .search:not(.is-open) {
@@ -167,7 +218,7 @@
   }
 
   .library > header > .search > button {
-    flex: none;
+    grid-area: 1 / 2;
     display: grid;
     place-items: center;
     min-width: var(--control);
@@ -324,18 +375,6 @@
   padding: var(--space-4) var(--space-16) var(--space-12);
 }
 
-/* Over the list, how it is ordered, and once there is a list of a person's own
-   the way to another. */
-.library > .order {
-  display: flex;
-  align-items: center;
-  margin-top: var(--space-8);
-}
-
-.library > .order > .pick {
-  margin-left: auto;
-}
-
 /* One list of all there is. A score, a book, and a list are each a row, told
    apart by the sign at its start. */
 .library :is(.rows, .in-book) {
@@ -346,7 +385,7 @@
 
 .library .rows {
   --row: max(52px, 3.4rem);
-  margin: var(--space-8) 0 var(--space-16);
+  margin: var(--space-12) 0 var(--space-16);
   display: grid;
   gap: var(--space-6);
 }
@@ -573,10 +612,15 @@
   padding: var(--space-4);
 }
 
-.menu [role='menuitem'] {
+.menu [role^='menuitem'] {
   text-align: left;
   border: none;
   border-radius: var(--round-small);
+
+  &[aria-checked='true'] {
+    background: color-mix(in srgb, var(--ink) 12%, var(--paper));
+    font-weight: 600;
+  }
 }
 
 /* What a choice from the menu did, under the score it was made on, or

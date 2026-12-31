@@ -892,7 +892,7 @@ function fitted(page: Page): Promise<void> {
   )
 }
 
-test('the top of the library is one row, on a phone with a button in place of the search, nothing in it touches, and it stays put when the name is turned to kanji, in every look', async () => {
+test('the top of the library is one row, on a phone with a button in place of the search, nothing in it touches, and the search alone takes the room that the name leaves in kanji, in every look', async () => {
   const wide = [['Gakufu', 'Search', 'New score', 'Import', 'Options', 'Help']]
   const phone = [['Gakufu', 'New score', 'Import', 'Search', 'Options', 'Help']]
   for (const look of LOOKS) {
@@ -911,8 +911,24 @@ test('the top of the library is one row, on a phone with a button in place of th
         worn,
       )
       await page.getByRole('button', { name: 'Gakufu' }).click()
+      await fitted(page)
       const kanji = await headerRows(page)
-      assert.deepEqual(kanji.places, latin.places, worn)
+      const searchEnds = ({ places, rows }: typeof latin) => {
+        const [left = 0, , across = 0] =
+          places[rows.flat().indexOf('Search')] ?? []
+        return { left: Math.round(left), right: Math.round(left + across) }
+      }
+      const [before, after] = [searchEnds(latin), searchEnds(kanji)]
+      assert.deepEqual(
+        { touching: kanji.touching, slides: kanji.slides },
+        { touching: false, slides: false },
+        worn,
+      )
+      // On a narrow one a button may have room for its word again.
+      if (width >= 821) {
+        assert.equal(after.right, before.right, worn)
+        assert.ok(after.left < before.left, worn)
+      }
       await page.getByRole('button', { name: '楽譜' }).click()
     }
     assert.deepEqual(errors, [])

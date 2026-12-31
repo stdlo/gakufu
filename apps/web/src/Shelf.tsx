@@ -19,11 +19,10 @@ import {
 } from './DeletedRow.tsx'
 import { readHeld, withRead, type Held } from './held.ts'
 import { addressIn, type Face } from './LibraryRow.tsx'
-import { ListRow, NewListOpener, notStored } from './Lists.tsx'
+import { ListRow, notStored } from './Lists.tsx'
 import type { ScoreList } from './lists.ts'
 import { keepOpen, openBooks } from './openBooks.ts'
 import { openedTimes } from './opened.ts'
-import { OrderSelect } from './OrderSelect.tsx'
 import type { useAtPlace } from './Place.tsx'
 import { ScoreRow } from './ScoreRow.tsx'
 import { useSettings } from './settings.ts'
@@ -303,16 +302,8 @@ export function Shelf(props: {
     )
   }
 
-  const hasLists = lists.some((list) => !list.book)
-
   return (
     <>
-      {(scores.length > 1 || hasLists) && (
-        <div className="order">
-          {hasLists && <NewListOpener />}
-          {scores.length > 1 && <OrderSelect />}
-        </div>
-      )}
       <ul className="rows" ref={rows} tabIndex={-1}>
         {shown.map(row)}
       </ul>
