@@ -8,6 +8,7 @@ import {
   type EventRef,
   type Score,
 } from '@gakufu/core'
+import { endComparing } from './comparing.ts'
 import {
   justWritten,
   lastEventOf,
@@ -54,12 +55,14 @@ export function isReading({ mode }: Pick<Editor, 'mode'>): boolean {
 }
 
 // Starts or stops reading, which is a way of viewing: while editing it
-// changes nothing.
+// changes nothing. A score that is read is no longer compared with its page.
 export function setReading(editor: Editor, reading: boolean): Editor {
   if (editor.mode.name !== 'view' || isReading(editor) === reading) {
     return editor
   }
-  return { ...editor, mode: reading ? READING : VIEW }
+  return reading
+    ? { ...endComparing(editor), mode: READING }
+    : { ...editor, mode: VIEW }
 }
 
 // Leaves a mode for Normal. Viewing stays viewing.

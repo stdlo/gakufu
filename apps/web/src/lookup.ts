@@ -89,7 +89,8 @@ export type KeyPress = Pick<
 // the note has several words already, as those of a chord sheet do, how
 // Options has one note of a chord reached, the arrow keys read, and the
 // browser's key to load the page again used, whether the score is being
-// read, and whether the letters are a piano's keys.
+// read, whether the letters are a piano's keys, and whether the score is
+// compared with its original page, for one that can be.
 export type Where = {
   mode: ModeName
   instrument: Instrument
@@ -99,6 +100,7 @@ export type Where = {
   redoKey?: 'own' | 'reload'
   isReading?: boolean
   isTyping?: boolean
+  comparing?: Editor['comparing']
 }
 
 // Whether a key is a letter, or a sign on the row of the piano's white keys,
@@ -141,17 +143,16 @@ export function keyAt(event: KeyPress, where: Where): string {
 }
 
 export function whereOf(editor: Editor): Where {
-  const { score, mode, selection } = editor
+  const { score, mode, selection, comparing } = editor
   const { instrument } = partAt(score, partAtSelection(editor))
-  if (isReading(editor)) return { mode: mode.name, instrument, isReading: true }
-  if (isTyping(editor)) return { mode: mode.name, instrument, isTyping: true }
-  if (mode.name !== 'lyrics' || !selection) {
-    return { mode: mode.name, instrument }
-  }
+  const where = { mode: mode.name, instrument, ...(comparing && { comparing }) }
+  if (isReading(editor)) return { ...where, isReading: true }
+  if (isTyping(editor)) return { ...where, isTyping: true }
+  if (mode.name !== 'lyrics' || !selection) return where
   const { lyrics } = eventAt(score, selection.head)
   const lyric = lyrics?.find(({ verse }) => verse === mode.verse)
   const hasSeveralWords = lyric?.text.includes(' ') === true
-  return { mode: mode.name, instrument, hasSeveralWords }
+  return { ...where, hasSeveralWords }
 }
 
 // Whether a command is a mode's own, and not one of every mode.
@@ -226,12 +227,17 @@ export function refuseUnoffered(command: Command, editor: Editor): Editor {
   )
 }
 
+// Whether a command is there at all: one for comparing is not where the score is
+// compared, or not compared, otherwise.
+export function isThere({ comparing }: Command, where: Where): boolean {
+  return !comparing || comparing === where.comparing
+}
+
 // Whether a command's key is one that Options has on, or is no choice there.
-export function isChosen(
-  { chordKeys, redoKey }: Command,
-  where: Where,
-): boolean {
+export function isChosen(command: Command, where: Where): boolean {
+  const { chordKeys, redoKey } = command
   return (
+    isThere(command, where) &&
     (!chordKeys || chordKeys === where.chordKeys) &&
     (!redoKey || redoKey === where.redoKey)
   )

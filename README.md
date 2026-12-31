@@ -426,6 +426,18 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | --- | --- |
 | `Shift+P` | Pedal |
 
+#### Comparing with the page
+
+| Key | What it does |
+| --- | --- |
+| `=` | Compare with the page |
+| `=` | Same as page |
+| `⌫` | Take the tick off |
+| `←` or `H` | Measure before |
+| `→` or `L` | Measure after |
+| `Shift+←` | Compare one measure fewer |
+| `Shift+→` | Compare one measure more |
+
 ## Layout
 
 - `packages/core` is the score: its model, tick arithmetic, every edit as a function from a score to a new score, MusicXML and MIDI import and export, MuseScore, text tab, and chord sheet import, the notes a score sounds, what was played to a click written as notes, the pitch tracker that hears one line in sound, the rules that make a take of what a transcriber heard, and sample scores. It is pure TypeScript with no DOM and imports nothing from the other packages, so everything in it runs under Node's test runner. `src/markTable.ts` is the one table of the marks an event or a note carries: a new kind of mark is a row there, which says what a file may hold of it, which piece of a note cut by a barline keeps it, and what an edit or another instrument's part does with it, and besides that row it has only its own reading, writing, drawing, playing, and command.

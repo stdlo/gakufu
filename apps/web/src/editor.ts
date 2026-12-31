@@ -6,6 +6,7 @@
 
 import {
   cursorAt,
+  dropStaleCompared,
   dropStaleMarks,
   durationTicks,
   eventAt,
@@ -22,6 +23,7 @@ import {
   settleOctaveLines,
   staffMeasureAt,
   tiedChain,
+  withComparedOf,
   type CopiedOctaveLine,
   type Cursor,
   type Duration,
@@ -154,6 +156,9 @@ export type Editor = Snapshot & {
   // The issue that was last gone to, by its key. It is the one
   // looked at for as long as the selection stays in its measures.
   issue: string | undefined
+  // Whether the measures at the selection are being compared with the original
+  // page. A score with no such page, or where that is not offered, has neither.
+  comparing?: 'on' | 'off' | undefined
   // What plays round and round while it does. It is no part of the score, and
   // undo leaves it be.
   passage?: Passage | undefined
@@ -442,11 +447,18 @@ export function eventBefore(
 }
 
 // A changed score without what the change left stale or joined to nothing,
-// and what went that has to be told.
-function settle(changed: Score) {
+// and what went that has to be told. The measures in `comparing` stay ticked.
+function settle(changed: Score, comparing: number[]) {
   const { score, lost } = settleLegatos(changed)
   const lined = settleOctaveLines(withoutStalePasses(dropStaleMarks(score)))
-  return { ...lined, lost }
+  return { ...lined, score: dropStaleCompared(lined.score, comparing), lost }
+}
+
+// The measures that are being compared with the original page.
+export function measuresCompared(editor: Editor): number[] {
+  if (editor.comparing !== 'on') return []
+  const { first, last } = selectedSpan(editor)
+  return Array.from({ length: last - first + 1 }, (_, index) => first + index)
 }
 
 // Takes a new score into the editor and remembers the old one for undo.
@@ -454,7 +466,9 @@ function settle(changed: Score) {
 // change how many events a measure has, so the selection is moved onto
 // events the new score has. A measure that was unsure is no longer marked
 // once its notes are changed, and what was passed as right is passed only
-// while it stays as it was. An octave line is held to the notes
+// while it stays as it was. One that was compared with its page has its tick
+// only while it stays so too, or is mended as it is compared. An octave line is
+// held to the notes
 // that are left under it, and goes when none is, and a guitar's hammer-on,
 // pull-off, or slide goes when it has no note to lead to. An edit that leaves
 // a jump that cannot be followed, such as by deleting its coda, says so, and
@@ -468,7 +482,7 @@ export function commit(
   const settled =
     changed === editor.score
       ? { score: changed, removed: 0, lost: [] }
-      : settle(changed)
+      : settle(changed, measuresCompared(editor))
   const { score } = settled
   const next = {
     ...editor,
@@ -552,13 +566,15 @@ export function undo(editor: Editor): Editor {
   return restored({
     ...editor,
     ...snapshot,
+    score: withComparedOf(snapshot.score, editor.score),
     past: editor.past.slice(0, -1),
     future: [...editor.future, snapshotOf(editor)],
   })
 }
 
 // An earlier or later state, which may be from Notes with nothing selected
-// and be brought back in another mode.
+// and be brought back in another mode. Ticking a measure is no edit, so undo
+// takes back no tick but on what it changes.
 function restored(editor: Editor): Editor {
   return editor.mode.name === 'notes' ? editor : withSelection(editor)
 }
@@ -570,6 +586,7 @@ export function redo(editor: Editor): Editor {
   return restored({
     ...editor,
     ...snapshot,
+    score: withComparedOf(snapshot.score, editor.score),
     past: [...editor.past, snapshotOf(editor)],
     future: editor.future.slice(0, -1),
   })

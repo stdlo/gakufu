@@ -15,7 +15,7 @@ import {
 import { COMMANDS } from './commands.ts'
 import type { Editor } from './editor.ts'
 import { plain } from './finding.ts'
-import { isOffered, whereOf, type Where } from './lookup.ts'
+import { isOffered, isThere, whereOf, type Where } from './lookup.ts'
 import { tryOut } from './tryOut.ts'
 import { usedFirst } from './used.ts'
 
@@ -92,7 +92,9 @@ function valuesOf({ typed, answers }: Question): string {
 // no difference.
 export function readLine(text: string, editor: Editor): Line {
   if (plain(text) === '') return { says: ASKS }
-  const choices = choicesOf(COMMANDS, editor)
+  const where = whereOf(editor)
+  const there = COMMANDS.filter((command) => isThere(command, where))
+  const choices = choicesOf(there, editor)
   const run = deedIn(text, choices, editor)
   if (run) {
     const { says, isDone, offer } = tryOut(run, editor)

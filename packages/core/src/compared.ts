@@ -63,17 +63,27 @@ function fingerprint(score: Score, measure: number, meta: MeasureMeta): number {
   return hashOf(plainText([printedMeta(score, measure, meta), staves]))
 }
 
-export function isCompared(score: Score, measure: number): boolean {
-  const meta = score.measures[measure]
-  return (
-    meta?.compared !== undefined &&
-    meta.compared === fingerprint(score, measure, meta)
+// Which measures of a score are ticked, which the screen asks at every key.
+const ticks = new WeakMap<Score, boolean[]>()
+
+function ticksOf(score: Score): boolean[] {
+  const found = ticks.get(score)
+  if (found) return found
+  const read = score.measures.map(
+    (meta, measure) =>
+      meta.compared !== undefined &&
+      meta.compared === fingerprint(score, measure, meta),
   )
+  ticks.set(score, read)
+  return read
+}
+
+export function isCompared(score: Score, measure: number): boolean {
+  return ticksOf(score)[measure] === true
 }
 
 export function comparedCount(score: Score): number {
-  return score.measures.filter((_, measure) => isCompared(score, measure))
-    .length
+  return ticksOf(score).filter(Boolean).length
 }
 
 // The score with these measures ticked as they are now, or with their ticks

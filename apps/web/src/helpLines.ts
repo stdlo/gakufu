@@ -38,11 +38,12 @@ function titleOf(commands: Command[]): string {
   return `${first.title}${join}${last.title}`
 }
 
-// Every line, in the order Help has the kinds.
+// Every line, in the order Help has the kinds. What is for comparing a score with
+// its page is told in its own entry, for whoever is offered that.
 function allLines(): Line[] {
   const groups: { commands: Command[]; also: Command[] }[] = []
   const sorted = KINDS.flatMap((kind) =>
-    COMMANDS.filter((command) => command.kind === kind),
+    COMMANDS.filter((one) => one.kind === kind && !one.comparing),
   )
   for (const command of sorted) {
     const last = groups.at(-1)?.commands

@@ -20,6 +20,7 @@ const INTRO =
 // Commands that work in the same modes, on the same instruments' staves,
 // share a table under this heading.
 function headingOf(command: Command): string {
+  if (command.comparing) return 'Comparing with the page'
   if (command.in === 'any') return 'In every mode'
   if (command.reading) return 'While reading'
   if (command.in === undefined) return 'While editing, in every mode but View'

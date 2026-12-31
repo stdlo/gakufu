@@ -70,13 +70,14 @@ function asked(typed: string, editor = ode()): Question {
 }
 
 test('every command is found by its name in the menus’ field, the command list, and the typed line', () => {
-  const editor = ode()
-  const where = whereOf(editor)
-  const own = choicesOf(commandsIn('marks', where), editor)
   const has = (choices: Choice[], title: string) =>
     choices.some(({ command }) => command?.title === title)
   for (const command of COMMANDS) {
-    const { title } = command
+    const { title, comparing } = command
+    // What is for comparing with a page is there only as it is for that.
+    const editor = { ...ode(), comparing }
+    const where = whereOf(editor)
+    const own = choicesOf(commandsIn('marks', where), editor)
     // The command list finds as the field of a menu does, with no menu's own
     // things first.
     assert.ok(has(choicesFound(title, editor, where, own), title), title)

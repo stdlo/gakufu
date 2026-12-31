@@ -6,7 +6,7 @@ import type { Command } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import type { Editor } from './editor.ts'
 import { found, plain, type Findable } from './finding.ts'
-import { isOffered, type Where } from './lookup.ts'
+import { isOffered, isThere, type Where } from './lookup.ts'
 import { ERASE_PICTURE, type Picture } from './pictures.ts'
 import { tryOut } from './tryOut.ts'
 import { usedFirst } from './used.ts'
@@ -186,7 +186,8 @@ export function choicesFound(
   ofMenu: Choice[] = [],
 ): Choice[] {
   const isAll = plain(text) === ''
-  const choices = choicesOf(COMMANDS, editor)
+  const there = COMMANDS.filter((command) => isThere(command, where))
+  const choices = choicesOf(there, editor)
   const all = isAll ? choices : withAnswers(choices)
   const names = new Set(withAnswers(ofMenu).map(({ typed }) => typed))
   const near = found(likelyFirst(all, where), text)

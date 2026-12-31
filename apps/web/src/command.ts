@@ -94,6 +94,7 @@ export type Place =
   | 'marks'
   | 'rests'
   | 'transpose'
+  | 'compare'
   | 'help'
 
 // What a command stands with in a menu of pictures. `menus.ts` says which
@@ -166,6 +167,9 @@ export type Command = {
   // It is offered only while reading, where the keys a page-turning pedal
   // sends turn the page.
   reading?: true
+  // It is offered only while the score is compared with its original page, or
+  // only while it is not and can be. Any other score has no sign of it.
+  comparing?: 'on' | 'off'
   // It is offered only in musical typing, where the letters are notes and no
   // other command has one.
   typing?: true

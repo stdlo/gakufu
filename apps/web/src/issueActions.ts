@@ -28,8 +28,13 @@ export const NO_ISSUES = 'No issues.'
 // What is said after which issue is gone to. A finger has the list's button.
 const PASSES: Told = { keys: ' Enter: fine as written.', touch: '' }
 
-function measureOf({ mode, cursor, selection }: Editor): number | undefined {
-  return mode.name === 'notes' ? cursor.measure : selection?.head.measure
+// While measures are compared with their page, the issues looked at are theirs,
+// though the cursor in Notes has gone on.
+function measureOf(editor: Editor): number | undefined {
+  const { mode, cursor, selection, comparing } = editor
+  return mode.name === 'notes' && comparing !== 'on'
+    ? cursor.measure
+    : selection?.head.measure
 }
 
 // The issue being looked at: the one last gone to while the selection is
@@ -85,10 +90,16 @@ export function stepIssue(editor: Editor, direction: 1 | -1): Editor {
 
 // Passes the issue being looked at as fine as it is written, which takes it off
 // the list, and goes to the next. With no issue where the selection is, it only
-// goes to the next.
+// goes to the next. While the score is compared with its page it stays at the
+// measure that is.
 export function passIssue(editor: Editor): Editor {
   const issue = currentIssue(editor)
-  if (!issue) return stepIssue(editor, 1)
+  const isComparing = editor.comparing === 'on'
+  if (!issue) {
+    return isComparing
+      ? refuse(editor, 'No issue in this measure.')
+      : stepIssue(editor, 1)
+  }
   const passed = isUnsureKind(issue.kind)
     ? clearUnsure(editor.score, issue.at)
     : passAsRight(editor.score, issue.passes)
@@ -96,7 +107,7 @@ export function passIssue(editor: Editor): Editor {
   if (done.score === editor.score) return done
   const left = issuesOf(done.score)
   const next = left.find(({ first }) => first >= issue.first) ?? left[0]
-  const there = next ? goToIssue(done, next) : done
+  const there = next && !isComparing ? goToIssue(done, next) : done
   return { ...there, notice: leftWords(done.score) }
 }
 

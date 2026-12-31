@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { mock, test } from 'node:test'
+import { describe, mock, test } from 'node:test'
 import {
   addNote,
   eventAt,
+  isCompared,
   markUnsure,
   newScore,
   odeToJoy,
+  setCompared,
   parsePitchClass,
   partAt,
   performScore,
@@ -89,6 +91,7 @@ import {
 } from '../src/modes.ts'
 import { selectingInWords, toggleSelecting } from '../src/selecting.ts'
 import {
+  goToMeasure,
   goToHand,
   move,
   moveMeasure,
@@ -138,6 +141,7 @@ import {
   asTool,
   commandById,
   commandFor,
+  commandOn,
   refuseUnoffered,
   whereOf,
   isOffered,
@@ -175,6 +179,8 @@ import {
 } from '../src/issueActions.ts'
 import { wrongLength } from '../src/findings.ts'
 import { issuesOf } from '../src/issues.ts'
+import { choicesFound } from '../src/choices.ts'
+import { comparedInWords, startComparing } from '../src/comparing.ts'
 import { tiedToPages, withUnsureOfPages } from '@gakufu/reader/pages'
 import {
   caretAt,
@@ -7211,4 +7217,121 @@ test('a part is called by its instrument, and by its number too where another ha
   assert.equal(partInWords(parts, 0), 'piano 1')
   assert.equal(partInWords(parts, 1), 'recorder')
   assert.equal(partInWords(parts, 2), 'piano 2')
+})
+
+describe('comparing a score with its page', () => {
+  // Ode to Joy with pages to compare it with, viewed.
+  const read = (): Editor => ({ ...openScore(odeToJoy()), comparing: 'off' })
+  const press = (editor: Editor, key: string): Editor => {
+    const command = commandOn(key, whereOf(editor))
+    assert.ok(command?.edit, `${key} runs nothing`)
+    return command.edit(editor, '')
+  }
+  const at = ({ selection }: Editor) => selection?.head.measure
+  const ticked = ({ score }: Editor): number[] =>
+    score.measures.flatMap((_, measure) =>
+      isCompared(score, measure) ? [measure] : [],
+    )
+
+  test('one key ticks the measure and goes to the next that is not ticked, round to those passed over', () => {
+    let editor = press(read(), '=')
+    assert.equal(at(editor), 0)
+    editor = press(press(editor, '='), 'L')
+    assert.deepEqual([ticked(editor), at(editor)], [[0], 2])
+    for (let measure = 2; measure < 16; measure += 1)
+      editor = press(editor, '=')
+    assert.equal(at(editor), 1)
+    assert.equal(comparedInWords(editor.score), '15 of 16 compared')
+  })
+
+  test('once every measure is ticked it is a true copy, one press more takes nothing back, and a tick taken off ends it', () => {
+    let editor = press(read(), '=')
+    for (let measure = 0; measure < 17; measure += 1)
+      editor = press(editor, '=')
+    assert.equal(comparedInWords(editor.score), 'True copy')
+    assert.equal(editor.notice, 'Every measure is compared.')
+    editor = press(press(editor, 'H'), 'Backspace')
+    assert.deepEqual([ticked(editor).includes(14), at(editor)], [false, 14])
+    assert.equal(comparedInWords(editor.score), '15 of 16 compared')
+    assert.equal(press(editor, 'Backspace').notice, 'There is no tick here.')
+  })
+
+  test('it goes on at the first measure not ticked from the one that is selected', () => {
+    const compared = {
+      ...read(),
+      score: setCompared(odeToJoy(), [0, 1, 4, 5], true),
+    }
+    assert.equal(at(startComparing(compared)), 2)
+    assert.equal(at(startComparing(goToMeasure(compared, 4))), 6)
+  })
+
+  test('several measures are ticked at once, and lose their ticks at once', () => {
+    let editor = press(read(), '=')
+    for (const key of ['Shift+ArrowRight', 'Shift+ArrowRight', '=']) {
+      editor = press(editor, key)
+    }
+    assert.deepEqual([ticked(editor), at(editor)], [[0, 1, 2], 3])
+    const back = goToMeasure(goToMeasure(editor, 1), 2, true)
+    assert.deepEqual(ticked(press(back, 'Backspace')), [0])
+  })
+
+  test('a note mended in the measure being compared leaves its tick, and is ticked as it now is from any mode', () => {
+    let editor = press(press(press(read(), '='), '='), 'H')
+    editor = toggleNotes(setEditing(editor, true))
+    // The last note leaves the cursor in the next measure.
+    editor = type(editor, 'E', 'F', 'G', 'A')
+    assert.equal(editor.cursor.measure, 1)
+    assert.deepEqual(ticked(editor), [0])
+    const next = press(editor, '=')
+    assert.deepEqual([ticked(next), at(next)], [[0], 1])
+    assert.equal(next.mode.name, 'view')
+  })
+
+  test('a measure edited while another is compared, or none is, loses its tick', () => {
+    const compared = { ...read(), score: setCompared(odeToJoy(), [2, 3], true) }
+    const edited = pitchSteps(setEditing(goToMeasure(compared, 3), true), 1)
+    assert.deepEqual(ticked(edited), [2])
+  })
+
+  test('undo takes back what was mended with its tick, and no other tick', () => {
+    let editor = setEditing(press(press(read(), '='), 'L'), true)
+    editor = press(pitchSteps(editor, 1), '=')
+    editor = press(editor, '=')
+    assert.deepEqual(ticked(editor), [1, 2])
+    const undone = undo(setEditing(editor, true))
+    assert.deepEqual(ticked(undone), [2])
+    assert.deepEqual(ticked(redo(undone)), [1, 2])
+  })
+
+  test('a tick settles no issue, and an issue passed in the measure ticks nothing and stays there', () => {
+    const place = { part: 0, staff: 0, measure: 2 }
+    const doubted = markUnsure(odeToJoy(), [place], 'page')
+    const comparing = goToMeasure(
+      startComparing({ ...read(), score: doubted }),
+      2,
+    )
+    const issue = currentIssue(comparing)
+    assert.ok(issue)
+    const passed = passIssue(setEditing(comparing, true))
+    assert.deepEqual([ticked(passed), at(passed)], [[], 2])
+    assert.equal(issuesOf(passed.score).length, 0)
+    assert.equal(passIssue(passed).notice, 'No issue in this measure.')
+    assert.equal(issuesOf(press(comparing, '=').score).length, 1)
+  })
+
+  test('Escape ends it from viewing, and so does reading', () => {
+    const editor = press(read(), '=')
+    assert.equal(press(editor, 'Escape').comparing, 'off')
+    assert.equal(setReading(editor, true).comparing, 'off')
+  })
+
+  test('a score with no page to compare with, or where it is not offered, has no sign of it', () => {
+    const editor = openScore(odeToJoy())
+    const where = whereOf(editor)
+    assert.equal(commandOn('=', where), undefined)
+    assert.deepEqual(choicesFound('compare', editor, where), [])
+    assert.equal(readLine('compare', editor).run, undefined)
+    assert.deepEqual(linesFound('true copy'), [])
+    assert.equal(readLine('compare', read()).says, 'Compare with the page')
+  })
 })

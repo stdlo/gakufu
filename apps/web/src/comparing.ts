@@ -1,0 +1,94 @@
+// Going through the measures of a score beside its original page, and ticking
+// each as compared with it. A tick is a person's word that the measure is as the
+// page has it. It is no edit, so it is made while viewing, and undo leaves it be.
+
+import {
+  comparedCount,
+  isCompared,
+  setCompared,
+  type Score,
+} from '@gakufu/core'
+import {
+  measuresCompared,
+  refuse,
+  selectedSpan,
+  VIEW,
+  withSelection,
+  type Editor,
+} from './editor.ts'
+import { select } from './selection.ts'
+
+export const TRUE_COPY = 'True copy'
+
+export function isTrueCopy(score: Score): boolean {
+  return comparedCount(score) === score.measures.length
+}
+
+// How far comparing a score has come: '12 of 40 compared'.
+export function comparedInWords(score: Score): string {
+  return isTrueCopy(score)
+    ? TRUE_COPY
+    : `${comparedCount(score)} of ${score.measures.length} compared`
+}
+
+// The first measure that is not ticked from a place on, round from the end to
+// the start, or nothing where every one is.
+function nextToCompare(score: Score, from: number): number | undefined {
+  const left = score.measures.flatMap((_, measure) =>
+    isCompared(score, measure) ? [] : [measure],
+  )
+  return left.find((measure) => measure >= from) ?? left[0]
+}
+
+// The editor at a measure, viewing, on the staff it was on.
+function goneTo(editor: Editor, measure: number): Editor {
+  const { part, staff } = editor.selection?.head ?? editor.cursor
+  const viewing = { ...editor, mode: VIEW }
+  return select(viewing, { part, staff, measure, voice: 0, event: 0 })
+}
+
+// Begins at the first measure that is not ticked, from what is selected on.
+export function startComparing(editor: Editor): Editor {
+  const { first } = selectedSpan(editor)
+  const next = nextToCompare(editor.score, first) ?? first
+  return { ...goneTo(editor, next), comparing: 'on' }
+}
+
+export function endComparing(editor: Editor): Editor {
+  return editor.comparing === 'on' ? { ...editor, comparing: 'off' } : editor
+}
+
+const ALL_COMPARED = 'Every measure is compared.'
+
+// Ticks the measures that are compared, and goes on to the next that is not
+// ticked. One that is ticked stays so, so that a press too many takes nothing
+// back.
+export function tickCompared(editor: Editor): Editor {
+  const { last } = selectedSpan(editor)
+  const score = setCompared(editor.score, measuresCompared(editor), true)
+  const ticked = { ...withSelection(editor), mode: VIEW, score }
+  const next = nextToCompare(score, last + 1)
+  return next === undefined
+    ? refuse(ticked, ALL_COMPARED)
+    : goneTo(ticked, next)
+}
+
+export function untickCompared(editor: Editor): Editor {
+  const { score } = editor
+  const measures = measuresCompared(editor)
+  if (!measures.some((measure) => isCompared(score, measure))) {
+    return refuse(editor, 'There is no tick here.')
+  }
+  return { ...editor, score: setCompared(score, measures, false) }
+}
+
+// Goes to the measure after those that are compared, or before them, ticked or
+// not.
+export function stepCompared(editor: Editor, by: 1 | -1): Editor {
+  const { first, last } = selectedSpan(editor)
+  const measure = by === 1 ? last + 1 : first - 1
+  if (measure < 0) return refuse(editor, 'This is the first measure.')
+  return measure < editor.score.measures.length
+    ? goneTo(editor, measure)
+    : refuse(editor, 'This is the last measure.')
+}

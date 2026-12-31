@@ -18,6 +18,7 @@ const PLACE_WORD: Record<Place, string> = {
   marks: '“Marks” on the editing bar',
   rests: '“Rests” on the bar that a click on the music opens',
   transpose: '“Transpose” in “This score”',
+  compare: 'under the score while it is compared',
   help: 'Help',
 }
 
@@ -27,6 +28,7 @@ const PLACE_BY_TOUCH: Partial<Record<Place | TouchPlace, string>> = {
   touched: 'on a note you tap',
   score: '“This score” in Options',
   options: 'the foot of Options',
+  compare: 'under the score while it is compared',
   help: 'Help',
   piano: 'title of the piano',
 }
