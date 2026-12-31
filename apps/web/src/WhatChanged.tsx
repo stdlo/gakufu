@@ -1,15 +1,17 @@
-// The lists of “What changed”, fetched when it is first opened.
+// The lists of “What changed”, fetched when it is first opened: what is new in
+// this build, or since another, and what a newer build that is ready brings.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { dayAndTimeOf, dayOf } from './buildName.ts'
 import {
+  changesSince,
   sortedByDay,
   startsOf,
   type Changelog,
   type Kind,
   type Start,
 } from './changelog.ts'
-import { fetchChangelog } from './fetchChangelog.ts'
+import { fetchChangelog, fetchNewerChangelog } from './fetchChangelog.ts'
 import { newSince, seen } from './news.ts'
 
 // A change's words, with what stands between backticks in the file, a key
@@ -141,5 +143,32 @@ export function WhatIsNew(props: { isOpen: boolean; timesClosed: number }) {
         The list didn’t load. Check the network.
       </p>
     )
+  )
+}
+
+// As many changes as are shown unfolded. More would push what is new in the
+// build that runs out of sight.
+const FEW = 10
+
+// What the newer build changes, from its own list, or nothing where that can't
+// be had: a reload shows it all the same.
+export function WhatItBrings() {
+  const [kinds, setKinds] = useState<Kind[]>([])
+  useEffect(() => {
+    if (__LAST_CHANGE__ === null) return
+    const lastChange = __LAST_CHANGE__
+    fetchNewerChangelog()
+      .then((list) => changesSince(list, lastChange))
+      .then(setKinds, () => undefined)
+  }, [])
+  const count = kinds.flatMap(({ changes }) => changes).length
+  if (count === 0) return null
+  return (
+    <details open={count <= FEW}>
+      <summary>
+        What it brings <span className="detail">{count}</span>
+      </summary>
+      <ChangedKinds kinds={kinds} heading="h3" />
+    </details>
   )
 }

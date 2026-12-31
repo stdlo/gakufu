@@ -21,7 +21,9 @@ export type Bringer = { name: string; at: number; after: number[] }
 // A build that was live and brought a change, by its commit's name.
 export type LiveBuild = Build & { name: string }
 
-// The list as the build writes it for the app, the newest build first.
+// The list as the build writes it for the app, the newest build first. A page
+// of an earlier build reads a newer one's too, asking its service worker for
+// it as 'changelog': a list of another shape needs another word there.
 export type Changelog = {
   releases: Release[]
   bringers: Bringer[]

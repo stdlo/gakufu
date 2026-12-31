@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react'
 import { BUILD_NAME } from './buildName.ts'
 import { loadWhatChanged } from './lazy.ts'
+import { NewerBuild } from './NewerBuild.tsx'
 import { Popover } from './Popover.tsx'
-import { useUpdate } from './UpdateNotice.tsx'
 
-// Which build is running, the reload that shows a newer one when one is
-// ready, and what changed.
+// Which build is running, the way to a newer one, and what changed. What a look
+// for a newer build found is not kept from one opening to the next.
 function Changes(props: { isOpen: boolean; timesClosed: number }) {
   const { isOpen, timesClosed } = props
   const [lists, setLists] = useState<typeof import('./WhatChanged.tsx')>()
   const [problem, setProblem] = useState<string>()
-  const update = useUpdate()
 
   // They are asked for again each time it is opened after a failure.
   useEffect(() => {
@@ -23,14 +22,7 @@ function Changes(props: { isOpen: boolean; timesClosed: number }) {
   return (
     <>
       <p className="detail">This is build {BUILD_NAME}.</p>
-      {update.isReady && (
-        <p className="newer" role="status">
-          {update.isRefused
-            ? 'Not reloaded: the score could not be saved.'
-            : 'A newer Gakufu is ready.'}{' '}
-          <button onClick={update.reload}>Reload</button>
-        </p>
-      )}
+      <NewerBuild key={timesClosed} brings={lists && <lists.WhatItBrings />} />
       {lists ? (
         <lists.WhatIsNew isOpen={isOpen} timesClosed={timesClosed} />
       ) : (

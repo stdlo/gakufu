@@ -246,6 +246,15 @@ async function page(event) {
   return (await version.match('./')) ?? fetch(event.request)
 }
 
+// Tells a page of an earlier build where the list of what changed is in this
+// one, so that it can say what a reload brings. The name of the file is made
+// from what is in it, so only this build knows it.
+const CHANGELOG = LATER.find((file) => file.startsWith('later/changelog/'))
+
+self.addEventListener('message', ({ data, ports: [answer] }) => {
+  if (data === 'changelog') answer.postMessage(addressOf(CHANGELOG))
+})
+
 // The app's own files come from the cache; everything else, the import
 // service included, goes to the network untouched.
 self.addEventListener('fetch', (event) => {

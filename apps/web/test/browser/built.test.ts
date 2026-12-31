@@ -3,7 +3,14 @@
 
 import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, normalize } from 'node:path'
@@ -28,8 +35,10 @@ import {
 } from '@gakufu/test-browser'
 import type { Browser, CDPSession, Locator, Page } from 'playwright'
 import { build } from 'vite'
+import type { Changelog } from '../../src/changelog.ts'
 import { builtApp, builtPackages } from './builtApp.ts'
 import {
+  focusedName,
   openInMore,
   openOptions,
   openSounds,
@@ -87,6 +96,25 @@ let server: Server
 let browser: Browser
 let address: string
 
+// Adds a change to the list of a build, as a commit after its last would,
+// under another name, as a list with other words in it has.
+async function bringChange(folder: string, text: string): Promise<void> {
+  const lists = join(folder, 'later/changelog')
+  const [name = ''] = await readdir(lists)
+  const list: Changelog = JSON.parse(await readFile(join(lists, name), 'utf8'))
+  const { bringers, releases } = list
+  bringers.push({ name: 'brought', at: 0, after: [bringers.length - 1] })
+  releases[0]?.kinds[0]?.changes.unshift({
+    text,
+    broughtBy: bringers.length - 1,
+  })
+  await writeFile(join(lists, name), JSON.stringify(list))
+  await rename(join(lists, name), join(lists, `newer-${name}`))
+  const worker = join(folder, 'sw.js')
+  const code = await readFile(worker, 'utf8')
+  await writeFile(worker, code.replaceAll(name, `newer-${name}`))
+}
+
 before(async () => {
   newer = await mkdtemp(join(tmpdir(), 'gakufu-newer-'))
   // The build names itself after the commit GitHub gives it.
@@ -108,6 +136,7 @@ before(async () => {
     },
   })
   delete process.env.GITHUB_SHA
+  await bringChange(newer, 'A change of the newer build.')
   served = dist
   server = createServer((request, response) => {
     const { pathname } = new URL(request.url ?? '/', 'http://localhost')
@@ -1385,15 +1414,76 @@ test('a tab is told when a newer build is published, and reloads into it', async
   await page.getByText('Pressing dev').waitFor()
   await publishNewer(page)
   await page.getByText('A newer Gakufu is ready.').waitFor()
-  // What changed says so too, with the same reload.
+  // What changed says so too, with what the newer build brings and the same
+  // reload.
   await page.getByRole('button', { name: 'Pressing dev' }).click()
   const changes = page.getByRole('dialog', { name: 'What changed' })
   await changes.getByText('A newer Gakufu is ready.').waitFor()
+  const brought = changes.getByRole('group').getByRole('listitem')
+  await brought.first().waitFor()
+  assert.deepEqual(await brought.allTextContents(), [
+    'A change of the newer build.',
+  ])
   await changes.getByRole('button', { name: 'Reload' }).click()
   await page.getByText('Pressing newer00').waitFor()
   served = dist
   await page.context().close()
 })
+
+test('a newer build is looked for from what changed, which says what was found', async () => {
+  const page = await openControlled()
+  await page.setViewportSize({ width: 1400, height: 800 })
+  await page.getByRole('button', { name: 'Pressing dev' }).click()
+  const changes = page.getByRole('dialog', { name: 'What changed' })
+  const look = changes.getByRole('button', { name: 'Look for a newer one' })
+  await look.click()
+  await changes.getByText('This is the newest.').waitFor()
+  // It may not hold the next time.
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Pressing dev' }).click()
+  await changes.getByText('This is the newest.').waitFor({ state: 'detached' })
+
+  // The server gives no answer that is a build.
+  refused = 'sw.js'
+  await look.click()
+  await changes.getByText('No answer. Check the network.').waitFor()
+  refused = undefined
+
+  // A newer one that can't be fetched whole is not taken.
+  served = newer
+  refused = 'manifest.webmanifest'
+  await look.click()
+  await changes
+    .getByText('The newer one didn’t load. Check the network.')
+    .waitFor()
+  refused = undefined
+
+  // The keyboard goes from the look to the reload.
+  await look.press('Enter')
+  await changes.getByText('A newer Gakufu is ready.').waitFor()
+  assert.equal(await focusedName(page), 'Reload')
+  await page.keyboard.press('Enter')
+  await page.getByText('Pressing newer00').waitFor()
+  served = dist
+  await page.context().close()
+})
+
+test(
+  'a look for a newer build says that there is no network',
+  skippedIn(
+    ['firefox'],
+    'Playwright takes the network from a page of Firefox and not from its service worker, which fetches for the page',
+  ),
+  async () => {
+    const page = await openControlled()
+    await page.setViewportSize({ width: 1400, height: 800 })
+    await page.getByRole('button', { name: 'Pressing dev' }).click()
+    await page.context().setOffline(true)
+    await page.getByRole('button', { name: 'Look for a newer one' }).click()
+    await page.getByText('No network.', { exact: true }).waitFor()
+    await page.context().close()
+  },
+)
 
 test('a newer build is taken though a recording that was kept can’t be brought up to it', async () => {
   const page = await openControlled()

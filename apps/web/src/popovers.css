@@ -245,8 +245,8 @@
   white-space: nowrap;
 }
 
-/* What the changes are counted from, and a newer build that is ready with its
-   reload, each in one row. */
+/* The look for a newer build with what it found, and what the changes are
+   counted from, each in one row. */
 #changelog :is(.newer, .since) {
   display: flex;
   flex-wrap: wrap;
@@ -254,9 +254,8 @@
   gap: var(--space-8);
 }
 
-#changelog .newer {
+#changelog .ready {
   color: var(--accent);
-  font-size: 1rem;
 }
 
 /* Two folds side by side while they are folded, the second as wide as the first

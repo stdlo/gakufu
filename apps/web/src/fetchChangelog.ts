@@ -3,6 +3,7 @@
 
 import address from 'virtual:changelog'
 import type { Changelog } from './changelog.ts'
+import { newerChangelog } from './updates.ts'
 
 async function fetchFrom(address: string): Promise<Changelog> {
   const response = await fetch(address)
@@ -20,4 +21,9 @@ export function fetchChangelog(): Promise<Changelog> {
     throw error
   })
   return fetching
+}
+
+// The list of the newer build that is ready.
+export async function fetchNewerChangelog(): Promise<Changelog> {
+  return fetchFrom(await newerChangelog())
 }
