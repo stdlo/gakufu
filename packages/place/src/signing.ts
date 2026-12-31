@@ -45,9 +45,10 @@ export function conditionOf(headers: Headers): string {
 //
 // The address makes a request for one place worth nothing at another. The
 // condition makes a write worth nothing twice: it is taken only while the
-// score is at the revision it names, which the write itself ends. A read
-// can be asked again within `SIGNED_FOR`, which gives out only what is
-// there, and so can the key's own making known, which changes nothing.
+// score is at the revision it names, which the write itself ends. An
+// admin's change is taken once by its signature. A read can be asked again
+// within `SIGNED_FOR`, which gives out only what is there, and so can the
+// key's own making known, which changes nothing.
 async function signedLines(
   asked: Asked,
   seconds: string,
@@ -80,8 +81,11 @@ export async function authorization(
   return `${SCHEME} ${identity.key}.${seconds}.${signed}`
 }
 
-// Who signed a request, or why its signature is not taken.
-export type Signer = { key: string } | { refused: 'unsigned' | 'clock' }
+// Who signed a request, with the signature, which is one text for one request,
+// or why it is not taken.
+export type Signer =
+  | { key: string; signature: string }
+  | { refused: 'unsigned' | 'clock' }
 
 // Checks a request's header against what `signedLines` says of the request
 // as the place received it: the place's own address, and the method, path,
@@ -98,7 +102,9 @@ export async function signerOf(
     return { refused: 'unsigned' }
   }
   if (!/^\d+$/.test(seconds)) return { refused: 'unsigned' }
+  let made: Uint8Array<ArrayBuffer>
   try {
+    made = fromBase64Url(signature)
     const signedBy = await crypto.subtle.importKey(
       'raw',
       fromBase64Url(key),
@@ -109,7 +115,7 @@ export async function signerOf(
     const isGood = await crypto.subtle.verify(
       'Ed25519',
       signedBy,
-      fromBase64Url(signature),
+      made,
       await signedLines(asked, seconds),
     )
     if (!isGood) return { refused: 'unsigned' }
@@ -118,5 +124,5 @@ export async function signerOf(
     return { refused: 'unsigned' }
   }
   if (Math.abs(now - Number(seconds)) > SIGNED_FOR) return { refused: 'clock' }
-  return { key }
+  return { key, signature: toBase64Url(made) }
 }

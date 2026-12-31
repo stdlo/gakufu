@@ -628,6 +628,7 @@ test('what a place held of passkeys is gone once it is brought up to date', asyn
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
     .all()
   assert.deepEqual(tables.map(({ name }) => name).toSorted(), [
+    'changes_asked',
     'file_parts',
     'file_puts',
     'files',

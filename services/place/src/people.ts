@@ -5,6 +5,7 @@
 import {
   fromBase64Url,
   BESIDE_KINDS,
+  SIGNED_FOR,
   toBase64Url,
   type Invited,
   type People,
@@ -102,6 +103,20 @@ export function peopleIn(
       key,
     )
     if (admins.length === 0) throw new Refusal(403, 'Only for an admin')
+  }
+
+  // Takes a change once, by its signature, which is good for `SIGNED_FOR`
+  // either side of the clock: seen by somebody on its way and sent again, it
+  // would undo what an admin did since.
+  async function takeOnce(signature: string): Promise<void> {
+    await database.run('DELETE FROM changes_asked WHERE until < ?', now())
+    const taken = await database.run(
+      `INSERT INTO changes_asked (signature, until) VALUES (?, ?)
+       ON CONFLICT DO NOTHING`,
+      signature,
+      now() + 2 * SIGNED_FOR,
+    )
+    if (taken === 0) throw new Refusal(409, 'This change was taken before')
   }
 
   async function list(): Promise<Response> {
@@ -223,5 +238,5 @@ export function peopleIn(
     return bytes(new Uint8Array())
   }
 
-  return { refuseOthers, list, change, invite, cancel }
+  return { refuseOthers, takeOnce, list, change, invite, cancel }
 }

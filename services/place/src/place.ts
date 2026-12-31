@@ -101,14 +101,14 @@ export function createPlace(
     return Number(row?.count ?? 0)
   }
 
-  // The key that signed a request, which is who asks. The request is
-  // checked as it arrived, and as made to this place's own address.
-  async function signer(
+  // The key that signed a request, which is who asks, with the signature. The
+  // request is checked as it arrived, and as made to this place's own address.
+  async function signed(
     request: Request,
     url: URL,
     body: Asked['body'],
-  ): Promise<string> {
-    const signed = await signerOf(
+  ): Promise<{ key: string; signature: string }> {
+    const signer = await signerOf(
       request.headers.get('Authorization'),
       {
         address: settings.address ?? url.origin,
@@ -119,14 +119,14 @@ export function createPlace(
       },
       now(),
     )
-    if ('refused' in signed) {
+    if ('refused' in signer) {
       throw new Refusal(
         401,
         'Not signed for this request, here and now',
-        signed.refused === 'clock' ? { reason: 'clock' } : {},
+        signer.refused === 'clock' ? { reason: 'clock' } : {},
       )
     }
-    const { key } = signed
+    const { key } = signer
     const [owner] = await database.all(
       'SELECT blocked, seen FROM owners WHERE key = ?',
       key,
@@ -137,8 +137,11 @@ export function createPlace(
     if (owner && Number(owner.seen) <= now() - SEEN_TO) {
       await database.run('UPDATE owners SET seen = ? WHERE key = ?', now(), key)
     }
-    return key
+    return signer
   }
+
+  const signer = async (...asked: Parameters<typeof signed>) =>
+    (await signed(...asked)).key
 
   // The id the store made for itself when it was made.
   async function store(): Promise<string> {
@@ -491,8 +494,9 @@ export function createPlace(
   ): Promise<Response> {
     const { method } = request
     const body = await bodyOf(request)
-    const key = await signer(request, url, body)
+    const { key, signature } = await signed(request, url, body)
     await people.refuseOthers(key)
+    if (method !== 'GET') await people.takeOnce(signature)
     if (kind === 'people') {
       if (!name && method === 'GET') return people.list()
       if (name && method === 'PUT') return people.change(key, name, body)

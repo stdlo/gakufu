@@ -8,3 +8,9 @@ ALTER TABLE owners ADD COLUMN seen INTEGER;
 -- Whom a code is for, sealed by the admin who made it. It stands for the
 -- account that the code let in.
 ALTER TABLE invites ADD COLUMN name BLOB;
+
+-- The signatures of the changes an admin asked for, for as long as each is
+-- good, so that one that was overheard and sent again is not done again.
+CREATE TABLE changes_asked (
+  signature TEXT PRIMARY KEY,
+  until INTEGER NOT NULL) WITHOUT ROWID;

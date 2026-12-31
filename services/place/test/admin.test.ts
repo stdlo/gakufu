@@ -197,6 +197,24 @@ for (const [runtime, start] of [
       assert.equal(scoreRoom?.count, 4)
     })
 
+    test('has a change taken once: sent again as it was, it undoes nothing that was done since', async () => {
+      const { key } = await someone()
+      const at = Math.floor(Date.now() / 1000)
+      const change = (isBlocked: boolean) =>
+        askSigned(place, place.admin, 'PUT', `/v1/people/${key}`, {
+          body: json({ isBlocked }),
+          sent: {},
+          at,
+        })
+      const isBlocked = async () =>
+        (await admin().people()).people.find((one) => one.key === key)
+          ?.isBlocked
+      assert.equal((await change(true)).status, 200)
+      assert.equal((await change(false)).status, 200)
+      assert.equal((await change(true)).status, 409)
+      assert.equal(await isBlocked(), false)
+    })
+
     test('can’t block their own key, nor change one that is not there', async () => {
       await assert.rejects(
         admin().setBlocked(place.admin.key, true),

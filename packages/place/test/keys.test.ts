@@ -135,7 +135,9 @@ test('a signature is good for its key, its place, its request, its condition, an
     body: Uint8Array.from([1, 2, 3]),
   }
   const header = await authorization(identity, asked, 1000)
-  assert.deepEqual(await signerOf(header, asked, 1300), { key: identity.key })
+  const [, signature = ''] = /\.([\w-]+)$/.exec(header) ?? []
+  const signer = { key: identity.key, signature }
+  assert.deepEqual(await signerOf(header, asked, 1300), signer)
   assert.deepEqual(await signerOf(header, asked, 1301), { refused: 'clock' })
   assert.deepEqual(await signerOf(header, asked, 699), { refused: 'clock' })
   const others: Partial<Asked>[] = [
