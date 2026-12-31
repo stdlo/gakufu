@@ -6,7 +6,6 @@ import { hasNotes } from './hasNotes.ts'
 import { issuesOf } from './issues.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, wayBack, type ReadIn } from './ListBar.tsx'
-import { listAddress } from './lists.ts'
 import { useHasKeyboard, usePointer } from './pointer.ts'
 import { PIANO_FOOT, useStandsAt, usePlace } from './windowPlace.ts'
 import { isPhoneSized } from './screenSizes.ts'
@@ -68,9 +67,7 @@ function OpeningToRead({ coming }: { coming: Coming }) {
       way={<BackLink back={wayBack(list)} />}
     />
   )
-  const bar = list && (
-    <ListBar title={title} list={list} onOpen={(to) => openBeside(list, to)} />
-  )
+  const bar = list && <ListBar title={title} list={list} />
   return (
     <div className="editor opening">
       {'score' in coming ? (
@@ -88,11 +85,6 @@ function OpeningToRead({ coming }: { coming: Coming }) {
       )}
     </div>
   )
-}
-
-function openBeside({ id, place }: ReadIn, direction: 1 | -1): void {
-  const beside = direction === 1 ? place.next : place.previous
-  if (beside) location.replace(listAddress(id, beside.id))
 }
 
 type OfLink = { linked: Linked | undefined }
@@ -130,13 +122,7 @@ function OpeningScore(
             {isEmpty ? <div className="cells" /> : <TouchRow score={score} />}
           </div>
         )}
-        {list && !isEmpty && (
-          <ListBar
-            title={title}
-            list={list}
-            onOpen={(to) => openBeside(list, to)}
-          />
-        )}
+        {list && !isEmpty && <ListBar title={title} list={list} />}
         {hasKeyboard && (
           <footer className="status" role="status">
             {SCORE}

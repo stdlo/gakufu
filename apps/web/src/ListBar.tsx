@@ -2,7 +2,8 @@ import type { Named } from './db.ts'
 import { Icon } from './icons.tsx'
 import type { Back } from './BackLink.tsx'
 import { keepFocus } from './keepFocus.ts'
-import { listAddress, type Place } from './lists.ts'
+import { listAddress, nameIn, type Place } from './lists.ts'
+import { Opener, Popover } from './Popover.tsx'
 
 // The list a score is read in, and where the score is in it.
 export type ReadIn = {
@@ -11,6 +12,8 @@ export type ReadIn = {
   // Whether it is a book, whose pieces stand in the library under it.
   isBook: boolean
   place: Place<Named>
+  // All that is in it, in its order.
+  pieces: Named[]
 }
 
 export function wayBack(list: ReadIn | undefined): Back {
@@ -19,15 +22,40 @@ export function wayBack(list: ReadIn | undefined): Back {
     : undefined
 }
 
+// Opens a score of the list in the place of the one that is open, so that going
+// back in the browser leaves the list.
+function openPiece(list: ReadIn, { id }: Named): void {
+  location.replace(listAddress(list.id, id))
+}
+
+// Opens the score after the open one in its list, or the one before. False
+// where there is none.
+export function openNeighbour(
+  list: ReadIn | undefined,
+  direction: 1 | -1,
+): boolean {
+  const neighbour = direction === 1 ? list?.place.next : list?.place.previous
+  if (!list || !neighbour) return false
+  openPiece(list, neighbour)
+  return true
+}
+
+const PIECES = 'pieces'
+
+// The piece that is open is in sight in a long list.
+function showOpenPiece(): void {
+  document
+    .querySelector(`#${PIECES} [aria-current]`)
+    ?.scrollIntoView({ block: 'nearest' })
+}
+
 // What a score read in a list has under it: which score it is and where in
-// the list, between the ways to the one before and the next, each in a
-// corner where a thumb is. It stays while the other bars are away.
-export function ListBar(props: {
-  title: string
-  list: ReadIn
-  onOpen: (direction: 1 | -1) => void
-}) {
-  const { name, place } = props.list
+// the list, which opens the list, between the ways to the one before and the
+// next, each in a corner where a thumb is. It stays while the other bars are
+// away.
+export function ListBar(props: { title: string; list: ReadIn }) {
+  const { list } = props
+  const { name, place } = list
   const { previous, next } = place
   return (
     <nav className="list-bar" aria-label={name}>
@@ -37,26 +65,51 @@ export function ListBar(props: {
         title={previous?.title}
         disabled={!previous}
         onPointerDown={keepFocus}
-        onClick={() => props.onOpen(-1)}
+        onClick={() => openNeighbour(list, -1)}
       >
         <Icon name="left" />
       </button>
-      <p>
+      <Opener
+        popover={PIECES}
+        className="tool pieces-opener"
+        title={name}
+        onPointerDown={keepFocus}
+      >
+        <Icon name="list" />
         <strong>{props.title}</strong>
         <span>
           {place.number} of {place.count}
         </span>
-      </p>
+      </Opener>
       <button
         className="tool"
         aria-label="Next score"
         title={next?.title}
         disabled={!next}
         onPointerDown={keepFocus}
-        onClick={() => props.onOpen(1)}
+        onClick={() => openNeighbour(list, 1)}
       >
         <Icon name="right" />
       </button>
+      <Popover id={PIECES} title={name} onOpen={showOpenPiece}>
+        <ol className="pieces">
+          {list.pieces.map((piece, index) => (
+            <li key={piece.id}>
+              <button
+                className="tool"
+                aria-current={index + 1 === place.number || undefined}
+                onClick={() => {
+                  document.getElementById(PIECES)?.hidePopover()
+                  if (index + 1 !== place.number) openPiece(list, piece)
+                }}
+              >
+                <span>{index + 1}</span>
+                {list.isBook ? nameIn(name, piece.title) : piece.title}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </Popover>
     </nav>
   )
 }

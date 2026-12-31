@@ -571,21 +571,11 @@
   flex: none;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-8);
   padding: var(--space-4) var(--space-12);
   background: var(--chrome);
   border-top: var(--line) solid var(--edge);
-}
-
-.list-bar > p {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  justify-content: center;
-  align-items: baseline;
-  gap: var(--space-8);
-  margin: 0;
-  white-space: nowrap;
 }
 
 .list-bar strong {
@@ -593,15 +583,59 @@
   text-overflow: ellipsis;
 }
 
-.list-bar span {
+.pieces-opener > span {
+  flex: none;
   color: var(--soft);
   font-size: var(--text-small);
 }
 
 .list-bar > .tool {
-  display: grid;
-  place-items: center;
   min-width: max(44px, var(--control));
   min-height: max(44px, var(--control));
   padding: 0;
+}
+
+/* On the ground it has while the list is open. */
+.pieces-opener[aria-expanded='true'] > span {
+  color: inherit;
+}
+
+/* As wide as the list it opens. */
+.list-bar > .pieces-opener {
+  flex: 0 1 380px;
+  min-width: 0;
+  padding: 0 var(--space-8);
+  gap: var(--space-8);
+  white-space: nowrap;
+}
+
+/* All that is in the list, one press each, with the one that is open marked. */
+.pieces {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pieces .tool {
+  justify-content: start;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: max(44px, var(--control));
+  padding: 0 var(--space-8);
+  text-align: start;
+}
+
+.pieces span {
+  flex: none;
+  min-width: 2ch;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.pieces [aria-current],
+.pieces [aria-current] > span {
+  color: var(--accent);
+  font-weight: 600;
 }

@@ -314,6 +314,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- The title at the foot of a list opens the whole list, to go to any piece of it.
 - “Beta features”, beside “People” for whoever runs the server, has what is being tried off, on for them alone, or on for everyone who syncs with it: first the circle menu.
 - “Look for a newer one” in “What changed” looks for a newer build at once and says what it found: none, one that is ready with “Reload” and what it brings, or no network.
 - “New since” over “What changed” shows what came since any day, or any build that was live, and “Everything” has the whole list by day.

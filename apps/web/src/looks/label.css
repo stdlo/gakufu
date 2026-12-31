@@ -106,7 +106,7 @@
       .menu > *,
       :is(.bar.under, .cells, .entry-piano, .sticker, .names, .shapes, .actions)
         *,
-      .popover-body .choices *,
+      .popover-body :is(.choices, .pieces) *,
       .plus-sheet *
     ),
   [data-look='label'] :is(.bar.under, .cells) .tool:has(> span),

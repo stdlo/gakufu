@@ -37,9 +37,12 @@ export async function readIn(
   score: string,
 ): Promise<ReadIn | undefined> {
   const [stored, library] = await Promise.all([loadList(list), listScores()])
-  const place = stored && placeOf(scoresOf(stored, library), score)
+  if (!stored) return undefined
+  const pieces = scoresOf(stored, library)
+  const place = placeOf(pieces, score)
   if (!place) return undefined
-  return { id: list, name: stored.name, isBook: Boolean(stored.book), place }
+  const { name, book } = stored
+  return { id: list, name, isBook: book !== undefined, place, pieces }
 }
 
 // Nothing for a score that is not there, or can't be read, which opening it

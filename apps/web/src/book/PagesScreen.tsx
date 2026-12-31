@@ -20,8 +20,7 @@ import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
 import { enlargeWithFingers } from '../larger.ts'
 import { isCovered } from '../leaving.ts'
-import { ListBar, wayBack, type ReadIn } from '../ListBar.tsx'
-import { listAddress } from '../lists.ts'
+import { ListBar, openNeighbour, wayBack, type ReadIn } from '../ListBar.tsx'
 import { Options } from '../Options.tsx'
 import { onSynced } from '../place.ts'
 import { keepPlace, leftAt } from '../places.ts'
@@ -148,15 +147,6 @@ export function PagesScreen(props: {
   useEffect(() => keepAwake(), [])
   useEffect(() => keepPlace(id, place.part || undefined), [id, place.part])
 
-  // Opens the score before or after this one in its list, in this one's place,
-  // so that going back leaves the list.
-  function openNeighbour(direction: 1 | -1) {
-    const neighbour = direction === 1 ? list?.place.next : list?.place.previous
-    if (list && neighbour) {
-      location.replace(listAddress(list.id, neighbour.id))
-    }
-  }
-
   function goTo(to: PlaceIn) {
     writing.putAway()
     setLaidFor(writing.strokesNow())
@@ -167,7 +157,7 @@ export function PagesScreen(props: {
   function turn(direction: 1 | -1) {
     const first = screens[now + direction]?.[0]
     if (first) goTo({ part: first.part, from: first.from })
-    else if (screens.length > 0) openNeighbour(direction)
+    else if (screens.length > 0) openNeighbour(list, direction)
   }
 
   const { isHeld, ignore, handlers } = useTouch({
@@ -260,7 +250,8 @@ export function PagesScreen(props: {
       const direction = key === ' ' && isOnButton ? undefined : TURNS[key]
       if (direction) {
         event.preventDefault()
-        if (event.shiftKey && key.startsWith('Page')) openNeighbour(direction)
+        if (event.shiftKey && key.startsWith('Page'))
+          openNeighbour(list, direction)
         else turn(direction)
       } else if (letter === 'r') setReading((reading) => !reading)
       else if (letter === 'w') {
@@ -434,9 +425,7 @@ export function PagesScreen(props: {
           </p>
         )}
       </div>
-      {list && (
-        <ListBar title={piece.title} list={list} onOpen={openNeighbour} />
-      )}
+      {list && <ListBar title={piece.title} list={list} />}
       <Help Entries={HelpEntries} />
       {book && parts ? (
         <PagesScore

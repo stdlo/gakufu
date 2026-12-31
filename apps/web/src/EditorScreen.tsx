@@ -53,8 +53,7 @@ import { isCovered, staysOver } from './leaving.ts'
 import { LookUp, LOOK_UP } from './LookUp.tsx'
 import { loadSongs } from './lazy.ts'
 import { LinkedBar } from './LinkedBar.tsx'
-import { ListBar, wayBack, type ReadIn } from './ListBar.tsx'
-import { listAddress } from './lists.ts'
+import { ListBar, openNeighbour, wayBack, type ReadIn } from './ListBar.tsx'
 import { endTyping, isReading, isTyping, setEditing, touch } from './modes.ts'
 import { duplicate } from './newScores.ts'
 import { Palette, type Listed } from './Palette.tsx'
@@ -295,15 +294,11 @@ export function EditorScreen(props: {
   const staysAwake = reading || (props.list !== undefined && mode === 'view')
   useEffect(() => (staysAwake ? keepAwake() : undefined), [staysAwake])
 
-  // Opens the score before or after this one in its list, in this one's
-  // place, so that going back leaves the list. With none, it says so.
-  function openNeighbour(direction: 1 | -1) {
+  // Opens the score after this one in its list, or the one before. With none,
+  // it says so.
+  function goToNeighbour(direction: 1 | -1) {
     const { list } = props
-    const neighbour = direction === 1 ? list?.place.next : list?.place.previous
-    if (list && neighbour) {
-      location.replace(listAddress(list.id, neighbour.id))
-      return
-    }
+    if (openNeighbour(list, direction)) return
     const end = direction === 1 ? 'The last of the list.' : 'The first of it.'
     update((editor) => refuse(editor, list ? end : 'Not read in a list.'))
   }
@@ -387,9 +382,9 @@ export function EditorScreen(props: {
       // While a list is read, the page after a score's last is the next
       // score's first. A score that is being edited is not left by a turn.
       if (turnPage(direction) || !props.list) return
-      if (getEditor().mode.name === 'view') openNeighbour(direction)
+      if (getEditor().mode.name === 'view') goToNeighbour(direction)
     },
-    openNeighbour,
+    openNeighbour: goToNeighbour,
     openHelp: () => document.getElementById('help')?.showPopover(),
   }
 
@@ -608,7 +603,7 @@ export function EditorScreen(props: {
             onHold={hasCircle ? setHeld : undefined}
             onTurn={shell.turnPage}
             onSwipe={(direction) => {
-              if (props.list) openNeighbour(direction)
+              if (props.list) goToNeighbour(direction)
             }}
           />
           <div className="window-room" ref={room} />
@@ -669,9 +664,7 @@ export function EditorScreen(props: {
         {hasCircle && !reading && !isTextOpen && (
           <CircleTools run={run} held={held} onHold={setHeld} />
         )}
-        {props.list && !hasKit && (
-          <ListBar title={title} list={props.list} onOpen={openNeighbour} />
-        )}
+        {props.list && !hasKit && <ListBar title={title} list={props.list} />}
         {typedLine && (
           <TypedLine
             onRun={run}

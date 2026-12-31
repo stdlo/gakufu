@@ -16,8 +16,7 @@ import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
 import { LineBox } from '../LineBox.tsx'
 import { LinkedBar } from '../LinkedBar.tsx'
-import { ListBar, wayBack, type ReadIn } from '../ListBar.tsx'
-import { listAddress } from '../lists.ts'
+import { ListBar, openNeighbour, wayBack, type ReadIn } from '../ListBar.tsx'
 import { OPTIONS } from '../Options.tsx'
 import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
 import { takePrintRequest, usePrint } from '../print.ts'
@@ -228,12 +227,8 @@ export function SongScreen(props: {
 
   // Opens what is before or after this song in its list, in this one's place,
   // so that going back leaves the list. With none, it says so.
-  function openNeighbour(direction: 1 | -1) {
-    const neighbour = direction === 1 ? list?.place.next : list?.place.previous
-    if (list && neighbour) {
-      location.replace(listAddress(list.id, neighbour.id))
-      return
-    }
+  function goToNeighbour(direction: 1 | -1) {
+    if (openNeighbour(list, direction)) return
     const end = direction === 1 ? 'The last of the list.' : 'The first of it.'
     setNotice(list ? end : 'Not read in a list.')
   }
@@ -242,7 +237,7 @@ export function SongScreen(props: {
   // A song that is being typed is not left by a turn.
   function turn(direction: 1 | -1) {
     const hasTurned = sheet.current && turnSheet(sheet.current, direction)
-    if (!hasTurned && list && !text) openNeighbour(direction)
+    if (!hasTurned && list && !text) goToNeighbour(direction)
   }
 
   // Gives the song away as it is now. What came of it is said over the sheet,
@@ -293,7 +288,7 @@ export function SongScreen(props: {
     undo,
     redo,
     toggleText,
-    openNeighbour,
+    openNeighbour: goToNeighbour,
     togglePlaying: goer.togglePlaying,
     toggleScrolling: goer.toggleScrolling,
     openLine() {
@@ -351,7 +346,7 @@ export function SongScreen(props: {
     else turn(third < 1 ? -1 : 1)
   }
   const swipe = useSwipe((direction) => {
-    if (list) openNeighbour(direction)
+    if (list) goToNeighbour(direction)
   })
 
   const size: CSSProperties & Record<'--size', string> = { '--size': songSize }
@@ -490,9 +485,7 @@ export function SongScreen(props: {
           />
         )}
       </div>
-      {list && !text && (
-        <ListBar title={song.title} list={list} onOpen={openNeighbour} />
-      )}
+      {list && !text && <ListBar title={song.title} list={list} />}
       {typing === 'commands' && (
         <CommandList
           name="Commands"
