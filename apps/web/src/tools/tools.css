@@ -15,6 +15,11 @@
   outline: none;
 }
 
+/* Options is at the end of every bar. */
+.tools-screen > .bar > .options-opener {
+  margin-left: auto;
+}
+
 .tools-screen > main {
   flex: 1;
   display: flex;

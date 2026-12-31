@@ -117,6 +117,22 @@ test('“Tools” on the library’s top line opens them, and Back is the librar
   assert.deepEqual(errors, [])
 })
 
+test('Options stands at the end of the bar of every tool', async () => {
+  const { page, errors } = await openApp()
+  for (const width of [1280, 820, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const tool of ['tuner', 'metronome', 'record']) {
+      await goTo(page, `#/tools/${tool}`)
+      const box = await button(page, 'Options')
+        .filter({ visible: true })
+        .boundingBox()
+      const left = width - (box ? box.x + box.width : 0)
+      assert.ok(left < 24, `${tool} at ${width}: ${left}`)
+    }
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('“Tools” at the foot of a score’s Options opens them, and one press of Back is the score again, with Options closed', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
