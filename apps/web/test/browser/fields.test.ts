@@ -47,6 +47,7 @@ const FIELDS: Record<string, string> = {
   'ThisScore.tsx': '.editor[data-mode] #options',
   'TypedField.tsx': '#options .fields',
   'VerseText.tsx': '.verse-text',
+  'WhatChanged.tsx': '.since',
   'book/CutHead.tsx': '[aria-label="Name of the book"]',
   'book/CutPiece.tsx': '[aria-label="Number or name"]',
   'book/KeepPages.tsx': '#import-pdf [name=composer]',
@@ -103,6 +104,14 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
 
   await fetchLooks(page)
   await lookIn('Options')
+  await press(page, 'Options')
+  await page
+    .locator('#options .sticker')
+    .getByRole('button', { name: /^Pressing/ })
+    .tap()
+  await page.locator('.since select').waitFor()
+  await look()
+  await close()
   await lookIn('Help')
   await lookIn('New score')
   await lookIn('Import', 'Paste a tab')
@@ -231,9 +240,9 @@ test('no field on a phone, in any look, has letters that Safari would zoom into'
     assert.deepEqual(small, [])
     for (const file of shown) seen.add(file)
   })
-  // “People” is for a server's admin alone, and is tested with one, in
-  // `place.test.ts`.
-  seen.add('place/PeoplePanel.tsx')
+  // “People” and “Beta features” are for a server's admin alone, and are
+  // tested with one, in `place.test.ts`.
+  seen.add('place/PeoplePanel.tsx').add('place/FeaturesPanel.tsx')
   assert.deepEqual([...seen].toSorted(), await filesWithFields())
   assert.deepEqual(errors, [])
 })

@@ -2611,23 +2611,34 @@ test('an admin makes a code for someone, which is shown once, copied, and lets t
   assert.equal(await people(page).locator('.codes li').count(), 0)
 })
 
-test('no field of “People” on a phone has letters that Safari would zoom into', async (t) => {
+test('no field of “People” or “Beta features” on a phone has letters that Safari would zoom into', async (t) => {
   const phone = {
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
   }
   const { page } = await adminsDevice(t, {}, phone)
+  const sizes = () =>
+    page
+      .locator('.popover:popover-open')
+      .locator('input, select')
+      .evaluateAll((all) =>
+        all.map((one) => Number.parseFloat(getComputedStyle(one).fontSize)),
+      )
   await openPeople(page)
   await people(page).locator('.people summary').first().click()
   await people(page).getByText('Invite someone').click()
-  const sizes = await people(page)
-    .locator('input:visible, select:visible')
-    .evaluateAll((all) =>
-      all.map((one) => Number.parseFloat(getComputedStyle(one).fontSize)),
-    )
-  assert.ok(sizes.length >= 3)
-  assert.ok(Math.min(...sizes) >= 16, String(sizes))
+  const ofPeople = await sizes()
+  assert.ok(ofPeople.length >= 3)
+  assert.ok(Math.min(...ofPeople) >= 16, String(ofPeople))
+  await people(page).getByRole('button', { name: 'Close' }).click()
+
+  await openPanel(page)
+  await page.getByRole('button', { name: 'Beta features' }).click()
+  await page.getByRole('radio', { name: 'Only me' }).first().waitFor()
+  const ofFeatures = await sizes()
+  assert.ok(ofFeatures.length >= 3)
+  assert.ok(Math.min(...ofFeatures) >= 16, String(ofFeatures))
 })
 
 test('a code that an admin cancels lets nobody in', async (t) => {
