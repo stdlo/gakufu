@@ -133,6 +133,11 @@ export function written(content: AnyContent, id: string): string {
   return fileOf(contentOf(fileOf(content), id))
 }
 
+// Whether two are the same music, whatever is left of how each was made.
+export function isSameContent(one: Content, other: Content): boolean {
+  return written(one, '') === written(other, '')
+}
+
 // What another device changed while this one did, under a title that says so.
 export function fromAnotherDevice(
   content: Content & { updated: number },

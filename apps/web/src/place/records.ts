@@ -7,6 +7,7 @@
 import { sampleScores, scoreToFile, type Score } from '@gakufu/core'
 import {
   isAlike,
+  isSameContent,
   NewerContent,
   type AnyContent,
   type Content,
@@ -20,6 +21,7 @@ import {
   isToBeTold,
   markHere,
   markOf,
+  putBack,
   storedContent,
   storedPiece,
   type Entry,
@@ -209,16 +211,24 @@ export function waitingNoted({ noted }: Entry, rev: number): Left | undefined {
   return { noted: { ...noted, waiting: rev } }
 }
 
-// What is left once a score is added under `id`, to be sent as a new one,
-// where that id is not there yet. Where the score that had it was deleted for
-// good, it is added under `spareId`, so that it is no edit of that one.
+// What is left once a score is added under `id`, to be sent as a new one. Where
+// it is there already nothing is, but that it comes back out of the trash. Where
+// what has that id was changed since, or was deleted for good, it is added under
+// `spareId`, so that it is no edit of that one.
 export function added(
   { stored, noted }: Entry,
   id: string,
   kept: Content & { updated: number },
   spareId: string,
 ): Left | undefined {
-  if (stored) return undefined
-  const free = noted?.gone ? spareId : id
+  if (stored && ('score' in stored || 'song' in stored)) {
+    if (isSameContent(stored, kept)) {
+      return stored.deleted === undefined
+        ? undefined
+        : { stored: putBack(stored) }
+    }
+  }
+  const isFree = !stored && !noted?.gone
+  const free = isFree ? id : spareId
   return { stored: { ...storedContent(kept, free), updated: kept.updated } }
 }

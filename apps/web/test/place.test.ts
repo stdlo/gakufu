@@ -1219,6 +1219,34 @@ test('what can’t be opened here is read once, however often the place is asked
   assert.deepEqual(phone.scores(), ['Study in C @2'])
 })
 
+test('another device’s version whose second score is in the trash has it out again, and where that was changed, a second score of its own', async () => {
+  for (const isChanged of [false, true]) {
+    const { phone, desk } = await twoDevices()
+    phone.save(score('a', 'Aria'))
+    await phone.sync()
+    await desk.sync()
+    const editApart = async (ofPhone: string) => {
+      desk.save(score('a', 'Aria in G'))
+      phone.save(score('a', ofPhone))
+      for (const one of [desk, phone]) await one.sync()
+    }
+    const second = 'Aria in G (from another device)'
+    await editApart('Aria in D')
+    const id = phone.idOf(second)
+    if (isChanged) phone.save(score(id, 'Mine now'))
+    phone.delete(id)
+    await phone.sync()
+    await desk.sync()
+
+    await editApart('Aria in F')
+    assert.deepEqual(phone.deleted(), isChanged ? ['Mine now'] : [])
+    const rev = isChanged ? 1 : 3
+    assert.deepEqual(phone.scores(), ['Aria in F @5', `${second} @${rev}`])
+    await desk.sync()
+    assert.deepEqual(desk.scores(), phone.scores())
+  }
+})
+
 test('what there was no room for is sent once something was deleted', async () => {
   const identity = await someoneAt(running)
   const { place, refuse } = refusingPlace(identity)

@@ -14,6 +14,7 @@ export {
 export { CodeError } from './codes.ts'
 export {
   isAlike,
+  isSameContent,
   NewerContent,
   type AnyContent,
   type Content,
