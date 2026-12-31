@@ -26,6 +26,7 @@ const LOOKS = ['label', 'plain', 'treatise', 'riso']
 // that gets its first field gets a line here, and `walk` a way to it.
 const FIELDS: Record<string, string> = {
   'AppOptions.tsx': '#options [data-setting]',
+  'ChoosingRows.tsx': '.rows [type=checkbox]',
   'CommandList.tsx': '.palette > input',
   'CommandMenu.tsx': '.popover .kind',
   'HelpPopover.tsx': '#help',
@@ -132,6 +133,9 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await press(page, 'Back', 'Type the words')
   await look()
   await close()
+  await pickFor('Ode to Joy', 'Select')
+  await look()
+  await press(page, 'Cancel')
   await pickFor('Ode to Joy', 'Part as a new score')
   await look()
   await close()
