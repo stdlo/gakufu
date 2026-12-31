@@ -1180,7 +1180,7 @@ test('a first visit fetches the script it starts with once, and the page again f
   const times = (name: RegExp) => asked.filter((file) => name.test(file)).length
   // The service worker keeps the copy the browser already has of a file
   // that is named after its content.
-  assert.equal(times(/^assets\/index-.*\.js$/), 1)
+  assert.equal(times(/^assets\/start-.*\.js$/), 1)
   // The page has one name whatever it holds, so it is fetched afresh.
   assert.equal(times(/^index\.html$/), 2)
   await page.context().close()

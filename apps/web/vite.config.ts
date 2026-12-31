@@ -196,6 +196,9 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
+        // What every visit starts with is one file, which is smaller to fetch
+        // than the same split by which later part shares what of it.
+        codeSplitting: { groups: [{ name: 'start', tags: ['$initial'] }] },
         // A chunk that only hands on what another holds has no modules of
         // its own, and is told by the module it stands for.
         chunkFileNames: ({ name, facadeModuleId, moduleIds }) => {
