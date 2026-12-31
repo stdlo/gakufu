@@ -17,7 +17,7 @@ import {
 } from './editor.ts'
 import { TEXT_BOXES } from './command.ts'
 import { measuresDetail } from './measures.ts'
-import { toNormal } from './modes.ts'
+import { setEditing, toNormal } from './modes.ts'
 import { countInWords } from './selection.ts'
 import type { By } from './pointer.ts'
 
@@ -73,11 +73,15 @@ export function backToNormal(editor: Editor): Editor {
 }
 
 // Goes back one step: from one note of a chord to the whole chord, or else
-// out of selecting, or else from a mode to Normal.
+// out of selecting, or else from a mode to Normal, or else from editing to
+// viewing, where it stays.
 export function stepBack(editor: Editor): Editor {
   const picked = pickedNote(editor)
   if (picked) return { ...editor, selection: single(picked.at) }
-  return isSelecting(editor) ? endSelecting(editor) : toNormal(editor)
+  if (isSelecting(editor)) return endSelecting(editor)
+  return editor.mode.name === 'normal'
+    ? setEditing(editor, false)
+    : toNormal(editor)
 }
 
 const CHANGES_NOTES = 'length, hold, pitch, Copy, Delete'
@@ -103,8 +107,8 @@ export function selectingInWords(
 ): { count: string; does: string; ends: string } | undefined {
   if (!isSelecting(editor)) return undefined
   const { name } = editor.mode
-  // Escape leaves a text box, and does nothing while viewing.
-  const isLeftByMoving = name === 'view' || TEXT_BOXES.includes(name)
+  // Escape leaves a text box.
+  const isLeftByMoving = TEXT_BOXES.includes(name)
   const plainEnds = isLeftByMoving ? MOVE_ENDS[by] : ENDS[by]
   const ends = holdsSelecting(editor) ? HELD_ENDS[by] : plainEnds
   const does = (changes: string) => `To all: ${changes}.`

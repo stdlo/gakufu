@@ -305,7 +305,7 @@ export function HelpEntries(props: HelpEntriesProps) {
                 <li>
                   <span>
                     Esc goes back a step: from one note to its chord, out of
-                    selecting, then to Normal.
+                    selecting, then to Normal, and then to View.
                   </span>
                 </li>
                 <li>

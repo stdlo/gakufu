@@ -1597,14 +1597,13 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1200, height: 800 })
   await openSample(page, 'Ode to Joy')
-  await page.keyboard.press('e')
   const bar = page.locator('.bar.edit')
   const lengths = page.getByRole('button', {
     name: /^Length: /,
     disabled: false,
   })
   const shown: [string | null, number, number][] = []
-  for (const key of ['Escape', 'n', '#', 'm', 'w', 'Escape', 'q']) {
+  for (const key of ['e', 'n', '#', 'm', 'w', 'Escape', 'q']) {
     await page.keyboard.press(key)
     shown.push([
       await page.locator('.status .mode').textContent(),

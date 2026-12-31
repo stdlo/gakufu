@@ -458,13 +458,11 @@ export function EditorScreen(props: {
       const where = whereNow()
       const command = commandFor(event, where)
       if (!command) {
-        // A key that does nothing here says so. Escape, which runs nothing
-        // while viewing, still clears what was said before it.
+        // A key that does nothing here says so.
         const notice = unboundNotice(event, where)
         const offer = unboundOffer(event, where)
         if (isShortcutElsewhere(event, where)) event.preventDefault()
         if (notice) update((editor) => refuse(editor, notice, offer))
-        else if (event.key === 'Escape') update((editor) => editor)
         return
       }
       event.preventDefault()

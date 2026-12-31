@@ -37,7 +37,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - In Lyrics the bar that a click on the music opens has keys for the hyphen, the verses, moving a verse’s words, and the verses as text, which a phone's keyboard has none for.
 - A key of the lyric box chosen from the command list is done, where it was refused.
 - Selecting has a key and a name: `V`, or “Select” on the bar that a click on the music opens, holds it on, where `H`, `L`, the arrows, and a click take more or fewer notes, or measures in Measures, until `V` or `Esc`. The status line says Select and how many while several are selected, however they were, and a change leaves them selected. `Shift` with `H` or `L` no longer selects, and View is on `Z`.
-- `Esc` goes back a step: out of selecting first, and then from a mode to Normal.
+- `Esc` goes back a step: out of selecting first, then from a mode to Normal, and then from Normal to View, so that pressing it a few times always ends in View.
 - One note of a chord is picked with `;` going up and `,` going down, in Notes as well as Normal, or with “One note” on the bar that a click on the music opens; the status line names it, and `Esc` takes the whole chord again. A switch in Options has `J` and `K` go through a chord’s notes before the next staff.
 - A switch in Options has the arrow keys do what `H`, `J`, `K`, and `L` do, and every list of keys and tooltip then says so. `Ctrl+Shift+K` and `Ctrl+Shift+J` move a note an octave, for a keyboard with no arrow keys.
 - Guitar tablature is shown and hidden by `tab` on the typed line and from “This score”; `Shift+T` no longer does it, so that Shift with a letter always changes the music.

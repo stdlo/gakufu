@@ -34,7 +34,7 @@ A new library opens with a score for each instrument: Beethoven's “Ode to Joy�
 
 A score opens in View mode: nothing you press or click changes it. `E`, or the Edit button, turns editing on, and `Z`, or the View button, goes back to View.
 
-Editing is done in modes, as in a modal text editor: Normal, where keys move, select, and change what is selected; Notes, where letters write notes; Fingers, where digits finger them; Lyrics and Chords, where words and chord symbols are typed; and Measures, where whole measures are selected. Each is entered with its key or its button, and `Esc` goes back a step, keeps what was written, and stops at Normal: from one note of a chord to the chord, or else out of selecting, or else from a mode to Normal. A mode changes only the keys it needs: every other key does what it does in Normal, but that no key changes or deletes a note in Fingers, Lyrics, or Chords, and one that does nothing in a mode says so. No click changes the mode.
+Editing is done in modes, as in a modal text editor: Normal, where keys move, select, and change what is selected; Notes, where letters write notes; Fingers, where digits finger them; Lyrics and Chords, where words and chord symbols are typed; and Measures, where whole measures are selected. Each is entered with its key or its button, and `Esc` goes back a step and keeps what was written: from one note of a chord to the chord, or else out of selecting, or else from a mode to Normal, or else from Normal to View, where it stops. So pressing it a few times always ends in View. A mode changes only the keys it needs: every other key does what it does in Normal, but that no key changes or deletes a note in Fingers, Lyrics, or Chords, and one that does nothing in a mode says so. No click changes the mode.
 
 The mode is always shown twice. Its word stands at the start of the status line in a block of its colour, whether or not the key hints are shown, and the cursor on the page has the same colour and a shape of its own: an outline while viewing, a tint over the selected notes in Normal, a bar where the next note goes in Notes, a box for the next finger in Fingers, the text box in Lyrics and Chords, and a box round each selected measure in Measures. The colours are made from the theme and the colour chosen in Options.
 
@@ -162,6 +162,7 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | Key | What it does |
 | --- | --- |
 | `?` | Every key of this mode |
+| `Esc` | Back a step |
 | `Z` | View mode |
 | `←` or `H` | Previous note |
 | `→` or `L` | Next note |
@@ -204,7 +205,6 @@ Every key, by the modes it works in; `?` lists those of the mode you are in. Whe
 | `W` | Lyrics mode |
 | `Q` | Chords mode |
 | `M` | Measures mode |
-| `Esc` | Back a step |
 | `S` | Slur |
 | `Shift+S` | Staccato |
 | `Shift+V` | Accent |
