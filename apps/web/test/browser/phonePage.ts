@@ -335,6 +335,43 @@ export function places(page: Page): Promise<Record<string, number>> {
   })
 }
 
+// Notes from now on, at each frame with something open in it, where every bar
+// stands and how large it is, and the way back that is on one, where that is
+// not as at the frame before.
+export async function noteBars(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const noted: string[][] = []
+    window.barsNoted = noted
+    const bars =
+      '.bar, .report, .cells, .list-bar, .status, :is(.bar, .cells) > a'
+    requestAnimationFrame(function note() {
+      requestAnimationFrame(note)
+      const open = document.querySelector('.editor')
+      if (!open) return
+      const now = [...open.querySelectorAll(bars)]
+        .filter((bar) => bar.checkVisibility({ visibilityProperty: true }))
+        .map((bar) => {
+          const { x, y, width, height } = bar.getBoundingClientRect()
+          const at = [x, y, width, height].map((side) => Math.round(side))
+          return `${bar.className}: ${at.join(' ')}`
+        })
+      if (noted.at(-1)?.join() !== now.join()) noted.push(now)
+    })
+  })
+}
+
+// What was noted, up to a frame that begins now.
+export function barsNoted(page: Page): Promise<string[][]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[][]>((resolve) => {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => resolve(window.barsNoted ?? [])),
+        )
+      }),
+  )
+}
+
 // What has moved between one time and another.
 export function moved(
   before: Record<string, number>,
@@ -343,4 +380,11 @@ export function moved(
   return Object.keys({ ...before, ...after }).filter(
     (name) => before[name] !== after[name],
   )
+}
+
+declare global {
+  interface Window {
+    // Where the bars stood, each time that changed, where a test notes it.
+    barsNoted?: string[][]
+  }
 }

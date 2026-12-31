@@ -288,9 +288,27 @@
 }
 
 /* While a score is opened there is no mode yet, and the status line's
-   words have the room the mode's word has. */
+   words start where the mode's word does. */
 .opening .status {
-  padding: var(--space-4) var(--space-12);
+  padding-left: var(--space-12);
+}
+
+/* What is said on the empty page where no bar says it, and only of what takes
+   more than a moment. */
+.opening-says {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  height: 100%;
+  color: var(--soft);
+  animation: come-late 0s 400ms backwards;
+}
+
+@keyframes come-late {
+  from {
+    visibility: hidden;
+  }
 }
 
 /* The typed line, over the status line: what is typed, and what Enter

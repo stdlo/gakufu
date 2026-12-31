@@ -103,10 +103,13 @@ async function readLesson(page: Page): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
 }
 
-// Resolves once the bar under a score read in a list has the score's number
-// in the list, as '2 of 3'.
+// Resolves once a score read in a list is there, and not only its bar, which
+// has the score's number in the list, as '2 of 3'.
 async function numbered(page: Page, number: string): Promise<void> {
-  await page.locator('.list-bar').getByText(number).waitFor()
+  await page
+    .locator('.editor:not(.opening) .list-bar')
+    .getByText(number)
+    .waitFor()
 }
 
 // What the bar under a score read in a list says: 'First · 1 of 3'.

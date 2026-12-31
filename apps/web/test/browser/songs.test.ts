@@ -639,7 +639,7 @@ test('in a list a song opens with the bars away, turns by a tap on a side, goes 
   const { page, errors } = await openApp(PHONE)
   await paste(page, LONG)
   await readList(page, ['Long Song', 'Ode to Joy'])
-  const bar = page.locator('.list-bar')
+  const bar = page.locator('.editor:not(.opening) .list-bar')
   await bar.getByText('1 of 2').waitFor()
   assert.equal(await tools(page).isVisible(), false)
   const from = () =>
@@ -669,7 +669,7 @@ test('in a list a song is turned by the keys a pedal sends and left by Shift wit
   const { page, errors } = await openApp()
   await paste(page, LONG)
   await readList(page, ['Ode to Joy', 'Long Song'])
-  const bar = page.locator('.list-bar')
+  const bar = page.locator('.editor:not(.opening) .list-bar')
   await bar.getByText('1 of 2').waitFor()
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('Shift+PageDown')

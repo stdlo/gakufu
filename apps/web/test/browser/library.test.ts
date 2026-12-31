@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BrowserContextOptions, Page } from 'playwright'
 import { address, newContext } from './app.ts'
+import { putBook } from './savedScore.ts'
 
 const PHONE = {
   viewport: { width: 390, height: 844 },
@@ -23,54 +24,6 @@ async function openLibrary(
   await page.goto(address)
   await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
   return { page, errors }
-}
-
-// Puts a book in the library: a list of scores that were read of its pages, each
-// named after it. One from before the app showed a book as a row says of none of
-// them that it is the book's.
-async function putBook(
-  page: Page,
-  name: string,
-  count: number,
-  isFromBefore = false,
-): Promise<void> {
-  await page.evaluate(
-    async ({ name, count, isFromBefore }) => {
-      const database = await new Promise<IDBDatabase>((resolve) => {
-        const request = indexedDB.open('gakufu')
-        request.onsuccess = () => resolve(request.result)
-      })
-      const stores = ['scores', 'listed', 'sources', 'lists']
-      const transaction = database.transaction(stores, 'readwrite')
-      const store = (of: string) => transaction.objectStore(of)
-      const [samples, rows] = [store('scores'), store('listed')].map((of) =>
-        of.getAll(),
-      )
-      const ids = Array.from({ length: count }, (_, at) => `piece-${at + 1}`)
-      if (rows) {
-        rows.onsuccess = () => {
-          const [sample] = samples?.result ?? []
-          const [row] = rows.result
-          for (const [at, id] of ids.entries()) {
-            const as = { id, title: `${name}, No. ${at + 1}`, updated: 1 }
-            const score = { ...sample.score, id, title: as.title }
-            store('scores').put({ ...sample, ...as, score })
-            store('listed').put({ ...row, ...as })
-            store('sources').put({ id, pages: [], layout: { pages: [] } })
-          }
-          const book = isFromBefore ? {} : { book: { pieces: ids } }
-          store('lists').put({ id: 'book', name, scores: ids, ...book })
-        }
-      }
-      await new Promise((resolve) => {
-        transaction.oncomplete = resolve
-      })
-      database.close()
-    },
-    { name, count, isFromBefore },
-  )
-  await page.reload()
-  await page.getByText(name, { exact: true }).waitFor()
 }
 
 // The names of the rows that stand in the library, in their order.

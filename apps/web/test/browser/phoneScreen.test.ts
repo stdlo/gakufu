@@ -9,17 +9,21 @@ import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { minuetPages, minuetScore } from './editorPage.ts'
 import { FOUR_ISSUES } from './fourIssues.ts'
+import { keepPages, toLibrary } from './keptBook.ts'
 import { drawnAtWidth } from './laidOut.ts'
-import { savedScore } from './savedScore.ts'
+import { printedPdf } from './madeBook.ts'
+import { putBook, savedScore } from './savedScore.ts'
 import {
   type Point,
   UPRIGHT,
   assertUsable,
+  barsNoted,
   coverEdges,
   moved,
   newScore,
   newSong,
   notehead,
+  noteBars,
   openApp,
   openSample,
   places,
@@ -1451,6 +1455,82 @@ for (const [width, height] of UPRIGHT) {
     await press(page, 'Close', 'Done')
     await page.keyboard.press('ArrowRight')
     assert.deepEqual(await aboutKeys(), { shown: true, line: true })
+    assert.deepEqual(errors, [])
+  })
+}
+
+const namedBar = (bar: string) => bar.replace(/:.*/, '')
+
+// Opens what a row names with what shows it held back until the page that
+// stands in for it is there, and says where the bars stood on the way.
+async function barsOnTheWay(
+  page: Page,
+  name: RegExp,
+  from = address,
+): Promise<string[][]> {
+  let letGo = () => {}
+  const held = new Promise<void>((resolve) => {
+    letGo = resolve
+  })
+  await page.route(/assets\/(editing|showing)-.*\.js$/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto(from)
+  await page.reload()
+  const row = page.getByRole('link', { name })
+  await row.waitFor()
+  await noteBars(page)
+  await row.tap()
+  await page.getByText(/^Opening the/).waitFor()
+  letGo()
+  await page
+    .locator('.systems svg, .song section, canvas[data-drawn]')
+    .first()
+    .waitFor()
+  await page.unroute(/assets\/(editing|showing)-.*\.js$/)
+  return await barsNoted(page)
+}
+
+for (const [width, height] of UPRIGHT) {
+  test(`whatever is opened, its bars stand from the first frame where they stay, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await toLibrary(page)
+    await putBook(page, 'Studies', 2)
+    await page.getByText('Studies', { exact: true }).tap()
+    await newScore(page, 'No notes yet')
+    await toLibrary(page)
+    await newSong(page)
+    await toLibrary(page)
+    await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
+    await page.locator('.systems svg').first().waitFor()
+    await page.getByRole('button', { name: 'Close' }).tap()
+    await toLibrary(page)
+    await keepPages(page, printedPdf(1), 'Etude')
+    await toLibrary(page)
+    await press(page, 'New list')
+    await page.getByLabel('Name of a new list').fill('Evening')
+    await press(page, 'Make', 'Add Ode to Joy')
+    const list = page.url()
+    // It is read as it is stored.
+    await press(page, 'Read')
+    await page.locator('.list-bar').getByText('1 of 1').waitFor()
+
+    for (const [name, bars] of [
+      [/^Ode to Joy/, ['cells', 'tool']],
+      [/^Four issues/, ['cells', 'tool']],
+      [/^No. 1/, ['cells', 'tool', 'list-bar']],
+      [/^No notes yet/, ['cells', 'cells']],
+      [/^Paper Kites/, ['bar top', 'tool', 'bar song-tools']],
+      [/^Etude/, []],
+    ] as const) {
+      const [first, ...others] = await barsOnTheWay(page, name)
+      assert.deepEqual(first?.map(namedBar), bars, String(name))
+      assert.deepEqual(others, [], String(name))
+    }
+    const [first, ...others] = await barsOnTheWay(page, /^Ode to Joy/, list)
+    assert.deepEqual(first?.map(namedBar), ['list-bar'])
+    assert.deepEqual(others, [])
     assert.deepEqual(errors, [])
   })
 }

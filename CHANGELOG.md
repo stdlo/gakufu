@@ -383,6 +383,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- While a score, a song, or pages are opened every bar stands where it stays: no bar shows at the top first and then at the foot, on a tablet and a computer too.
 - No button is cut by an iPhone's round corners or lies under the bar at its foot, held upright or on its side, and the bars go on to the edge.
 - The library's row stays at the top while the scores scroll under it, no bar moves with a finger, at the end of a page or with the keyboard up, and a field that the keyboard would cover is scrolled into sight.
 - Two fingers make only the music larger, or a book's pages, the original pages, or the words of a song, and the bars stay as they are and where they are.
