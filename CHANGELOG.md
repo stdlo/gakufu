@@ -239,6 +239,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- “Open a folder”, under “Import”, takes in all the Gakufu files of a folder at once, as a book named for it, and again once there is more in it.
 - A Gakufu file made from a book's page opens with that page as its original.
 - A line with only the names of the strings, as `E A D G B E`, or one that starts with “Tune”, is the tuning of a pasted tab, where it was read as chords.
 - “Send to Gakufu” brings a tab’s strum patterns and their tempo along with it, which nothing in the app shows yet; a tab sent by an older script still opens. A script manager brings the new script by itself; a bookmark or a shortcut made before is to be made again.

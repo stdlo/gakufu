@@ -12,6 +12,7 @@ import { LibraryHeader } from './LibraryHeader.tsx'
 import { NewList, NewListOpener } from './Lists.tsx'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
+import { bringInFolder } from './openedFolder.ts'
 import { useAtPlace } from './Place.tsx'
 import { onSynced, useSyncProblem } from './place.ts'
 import { Options } from './Options.tsx'
@@ -141,6 +142,13 @@ export function Library(props: {
     if (isListed) loadEditingWhenIdle()
   }, [isListed])
 
+  function choose(what: 'files' | 'folder') {
+    const picker = filePicker.current
+    if (!picker) return
+    picker.webkitdirectory = what === 'folder'
+    picker.click()
+  }
+
   // Opens one score. An .mxl file may come with the .omr file made with it.
   async function openFiles(files: File[]) {
     if (files.length === 0) return
@@ -164,6 +172,22 @@ export function Library(props: {
           (error instanceof Error ? error.message : String(error)),
       )
     }
+  }
+
+  async function openFolder(files: File[]) {
+    if (files.length === 0) return
+    setProblem(undefined)
+    try {
+      const refused = await bringInFolder(files)
+      if (refused.length > 0) refuse(refused.join(' '))
+      else document.getElementById('import')?.hidePopover()
+    } catch (error) {
+      refuse(
+        'The folder could not be opened. ' +
+          (error instanceof Error ? error.message : String(error)),
+      )
+    }
+    await listAll()
   }
 
   // Files may be dropped anywhere on the page, where the browser would
@@ -214,9 +238,10 @@ export function Library(props: {
         type="file"
         multiple
         hidden
-        onChange={(event) => {
-          void openFiles([...(event.target.files ?? [])])
-          event.target.value = ''
+        onChange={({ target }) => {
+          const files = [...(target.files ?? [])]
+          void (target.webkitdirectory ? openFolder(files) : openFiles(files))
+          target.value = ''
         }}
       />
       <RoundLabel>
@@ -226,7 +251,8 @@ export function Library(props: {
         <NewScore samples={lacking} onMade={openScore} />
       </Popover>
       <Popover id="import" title="Import" {...refusing('import')}>
-        <button onClick={() => filePicker.current?.click()}>Open a file</button>
+        <button onClick={() => choose('files')}>Open a file</button>
+        <button onClick={() => choose('folder')}>Open a folder</button>
         <Opener popover="import-pdf">Import PDF</Opener>
         <Opener popover="paste-tab">Paste a tab</Opener>
       </Popover>
@@ -248,7 +274,7 @@ export function Library(props: {
       >
         <ImportPdf
           onImported={props.onImported}
-          onChooseFiles={() => filePicker.current?.click()}
+          onChooseFiles={() => choose('files')}
         />
       </Popover>
       <Popover
