@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- The arrow of the tools goes back to the score, song, or book they were opened over after a reload too, and never out of the app.
 - The metronome’s next click is always the next beat, whatever is changed while it goes, and with fewer beats in a measure the first one.
 - More of the notes in strummed guitar chords are heard.
 - “Tools”, on the library's top line and at the foot of a score's, a song's, or a book's Options, opens a tuner, a metronome, and Record over what is open. In the library on a phone, Help is now at the foot of Options.

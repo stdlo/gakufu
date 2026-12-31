@@ -5,6 +5,7 @@ import {
   useSyncExternalStore,
   type ComponentType,
 } from 'react'
+import { goBack, pageBefore } from '../goingBack.ts'
 import { Help, useHelpEntries } from '../HelpPopover.tsx'
 import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
@@ -87,8 +88,8 @@ function leaveFocus(event: React.PointerEvent): void {
 }
 
 // The tools, one at a time, over whatever was open, which is there again as it
-// was once they are left. `from` is where that is, or nothing where the page
-// was opened at a tool.
+// was once they are left. `from` is where that is, for a browser that doesn't
+// tell, or nothing where the page was opened at a tool.
 export function ToolsScreen({ from }: { from: string | undefined }) {
   const tool = useSyncExternalStore(subscribe, toolShown)
   const [playedIn] = useState(() =>
@@ -127,14 +128,10 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
       <header className="bar top">
         <a
           className="tool"
-          href={from ?? '#/'}
+          href={pageBefore() ?? from ?? '#/'}
           aria-label="Back"
           title="Back"
-          onClick={(event) => {
-            if (from === undefined) return
-            event.preventDefault()
-            history.back()
-          }}
+          onClick={goBack}
         >
           <Icon name="back" />
         </a>
