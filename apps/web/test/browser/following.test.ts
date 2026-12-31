@@ -291,33 +291,18 @@ test(
 )
 
 test(
-  'a page that is laid out anew while a finger scrolls it away from what sounds stays where the finger leaves it',
+  'a page that is laid out anew while a finger throws it away from what sounds stays where it comes to rest',
   chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
   async () => {
     const { page, errors } = await openApp()
     await openPiece(page)
     await play(page)
+    // On a line that is under the screen once the page is back at its top.
     await page.waitForFunction(
-      () => (document.querySelector('.sheet')?.scrollTop ?? 0) > 0,
+      () => (document.querySelector('.sheet')?.scrollTop ?? 0) > 800,
     )
-    const session = await page.context().newCDPSession(page)
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
-      session.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: y === undefined ? [] : [{ x: 195, y }],
-      })
-    // It comes down clear of the bar at the head of the page.
-    await touch('touchStart', 130)
-    for (let y = 150; y <= 830; y += 20) await touch('touchMove', y)
-    const height = () =>
-      page.locator('.sheet').evaluate(({ clientHeight }) => clientHeight)
-    const before = await height()
+    await swipe(page, { from: { x: 195, y: 130 }, to: { x: 195, y: 730 } })
     await page.setViewportSize({ width: 390, height: 600 })
-    await page.waitForFunction(
-      (was) => document.querySelector('.sheet')?.clientHeight !== was,
-      before,
-    )
-    await touch('touchEnd')
     // What the finger threw goes on until it comes to rest.
     const left = await page.locator('.sheet').evaluate(
       (sheet) =>
