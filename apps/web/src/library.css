@@ -1061,30 +1061,69 @@
     display: none;
   }
 
-  .library[data-help='library'] > header > [popovertarget='options'],
-  .library[data-help='library'] > header > .search {
+  .library[data-help='library'] > header > [popovertarget='options'] {
     position: fixed;
     top: max(var(--space-8), var(--inset-top));
-  }
-
-  .library[data-help='library'] > header > [popovertarget='options'] {
     right: max(var(--space-12), var(--inset-right));
     width: 44px;
     height: 44px;
   }
 
+  /* The search opens where its button is: the row turns into its box, with
+     the way out at its end, and turns back. Its order is chosen over it. */
   .library[data-help='library'] > header > .search,
   .library[data-help='library'] > header > .search:has(> .menu) {
-    right: calc(max(var(--space-12), var(--inset-right)) + 44px);
-    left: max(var(--space-12), var(--inset-left));
+    position: absolute;
+    z-index: 1;
+    inset: var(--space-6);
     display: grid;
     grid-template-columns: 1fr max-content;
+    gap: var(--space-6);
     min-width: 0;
-    margin: 0 var(--space-8) 0 0;
+    margin: 0;
+    /* The middle of its button, the second from the end of the row. */
+    transform-origin: calc(100% - 66px - var(--space-6)) 50%;
   }
 
   .library[data-help='library'] > header > .search:not(.is-open) {
     display: none;
+  }
+
+  .library[data-help='library']
+    > header:has(> .search.is-open)
+    > button:not([popovertarget='options']) {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  /* Clear of the row, which the box is inside the edge of. */
+  .library[data-help='library'] > header > .search > .menu [role='menu'] {
+    top: auto;
+    bottom: calc(100% + var(--space-6) + var(--space-8));
+  }
+
+  /* A keyboard covers the foot of the screen, and the box stands on it. */
+  :root[data-keyboard]
+    .library[data-help='library']
+    > header:has(> .search.is-open) {
+    bottom: calc(100dvh - var(--seen-bottom) + var(--space-8));
+  }
+
+  /* The box grows out of its button as the row's buttons go clear under it,
+     and are out of reach once they are gone. What closes is gone at once, so
+     the row is back as the box goes. */
+  @media (prefers-reduced-motion: no-preference) {
+    .library[data-help='library'] > header > .search {
+      animation: come var(--motion) var(--motion-spring);
+    }
+
+    .library[data-help='library']
+      > header:has(> .search.is-open)
+      > button:not([popovertarget='options']) {
+      transition:
+        opacity var(--motion) ease-out,
+        visibility 0s var(--motion);
+    }
   }
 
   .library[data-help='library'] > header input::-webkit-search-cancel-button {

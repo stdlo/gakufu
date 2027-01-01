@@ -1,0 +1,20 @@
+/* How things move. A motion shows where a thing came from or where it went,
+   is over in under a fifth of a second, and is never waited for: what was
+   pressed is done in the first frame, and the motion only follows it. Only
+   `opacity` and the transforms move, which the browser does by itself however
+   busy the page is, and nothing moves for who asked the system for less. The
+   music, and what a key does to it, is there at once. */
+:root {
+  --motion: 140ms;
+  /* A little too far and back, as the circle of choices goes. */
+  --motion-spring: cubic-bezier(0.25, 1.5, 0.5, 1);
+}
+
+/* What opens comes out of what opened it, which its `transform-origin` says
+   the place of: a little smaller, and clear. */
+@keyframes come {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BrowserContextOptions, Page } from 'playwright'
 import { address, newContext } from './app.ts'
+import { showKeyboard } from './phonePage.ts'
 import { putBook } from './savedScore.ts'
 import { emptyTrash, inTrash, openTrash, trashOf } from './trash.ts'
 
@@ -404,22 +405,27 @@ test('a song comes first once it is opened, and goes in a list but not in a book
   assert.deepEqual(errors, [])
 })
 
-test('on a phone the search opens under the buttons with the keyboard in it, and each way to close it clears it', async () => {
+test('on a phone the search opens where its button is: the row at the foot turns into its box, which has the keyboard and stands on it once it is up, and each way out clears it and brings the row back', async () => {
   const { page, errors } = await openLibrary(PHONE)
   const box = page.getByRole('searchbox', { name: 'Search the library' })
   const search = page.getByRole('button', { name: 'Search', exact: true })
   const close = page.getByRole('button', { name: 'Close search' })
+  const row = page.locator('.library > header')
   const isInBox = () =>
     box.evaluate((input) => input === document.activeElement)
   assert.equal(await box.isVisible(), false)
-  const ways = [
-    () => search.tap(),
-    () => page.keyboard.press('Escape'),
-    () => close.tap(),
-  ]
+  const rowAtFoot = await row.boundingBox()
+  assert.ok(rowAtFoot)
+  const ways = [() => page.keyboard.press('Escape'), () => close.tap()]
   for (const way of ways) {
     await search.tap()
     assert.equal(await isInBox(), true)
+    // In the row's own place, with the row's buttons gone from under it.
+    const field = await box.boundingBox()
+    assert.ok(field)
+    assert.ok(field.y > rowAtFoot.y, `${field.y}`)
+    assert.ok(field.y + field.height < rowAtFoot.y + rowAtFoot.height)
+    await search.waitFor({ state: 'hidden' })
     await page.keyboard.type('ode')
     assert.deepEqual(await rows(page), ['Ode to Joy'])
     // It stays while something is typed in it, wherever else is pressed.
@@ -429,10 +435,27 @@ test('on a phone the search opens under the buttons with the keyboard in it, and
     await box.tap()
     await way()
     assert.equal(await box.isVisible(), false)
+    await search.waitFor()
+    assert.equal(
+      await search.evaluate((button) => button === document.activeElement),
+      true,
+    )
     assert.equal((await rows(page)).length, 3)
   }
   await search.tap()
   assert.equal(await box.inputValue(), '')
+  // A keyboard 300 pixels high leaves 544, and the row stands on it.
+  await showKeyboard(page, 544, 0)
+  const onKeyboard = await row.boundingBox()
+  assert.ok(onKeyboard)
+  assert.equal(onKeyboard.y + onKeyboard.height, 538)
+  await showKeyboard(page, 844, 0)
+  assert.deepEqual(await row.boundingBox(), rowAtFoot)
+  // The order is chosen over the box, on the screen.
+  await page.getByRole('button', { name: /^Order/ }).tap()
+  const orders = await page.getByRole('menu').boundingBox()
+  assert.ok(orders)
+  assert.ok(orders.y > 0 && orders.y + orders.height < rowAtFoot.y)
   assert.deepEqual(errors, [])
 })
 
@@ -447,7 +470,7 @@ test('a phone that is turned upright keeps the search that its rows are found by
   await page.setViewportSize(PHONE.viewport)
   assert.deepEqual(await rows(page), ['Ode to Joy'])
   assert.equal(await box.isVisible(), true)
-  await page.getByRole('button', { name: 'Search', exact: true }).tap()
+  await page.getByRole('button', { name: 'Close search' }).tap()
   assert.equal(await box.isVisible(), false)
   assert.equal((await rows(page)).length, 3)
   assert.deepEqual(errors, [])

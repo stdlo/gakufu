@@ -69,7 +69,7 @@ function Wordmark() {
 
 // The top of the library: the app's name, the search with the order of what is
 // under it, and the ways to everything else, in one row. On a phone the search
-// is a button that opens its box under the row, and Help is in Options.
+// is a button that opens its box where the button is, and Help is in Options.
 export function LibraryHeader(props: {
   search: string
   onSearch: (search: string) => void
@@ -93,9 +93,10 @@ export function LibraryHeader(props: {
   }
 
   // Where the box has room in the row it stays there, and so does the keyboard,
-  // as a button that is not shown takes no focus.
+  // as a button that is not shown takes no focus. Where the box stood in the
+  // button's place, the button is back by then to take it.
   function close() {
-    setOpen(false)
+    flushSync(() => setOpen(false))
     onSearch('')
     toggle.current?.focus()
   }
