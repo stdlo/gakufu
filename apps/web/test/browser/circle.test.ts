@@ -820,6 +820,23 @@ test('a circle closes as the screen changes its size, and the round button is th
   assert.deepEqual(errors, [])
 })
 
+test('the circle of speeds, whose middle alone is the way back, has it by name and by key', async () => {
+  const { page, errors } = await openApp()
+  await pressButton(page)
+  await choice(page, 'Speed').tap()
+  await opened(page)
+  const back = choice(page, 'Back')
+  assert.equal(await back.count(), 1)
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(
+    await back.evaluate((middle) => middle === document.activeElement),
+    true,
+  )
+  await page.keyboard.press('Enter')
+  await choice(page, 'Write').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('a keyboard goes round the circle with its arrows and out of it with Escape', async () => {
   const { page, errors } = await openApp()
   const { x, y } = await notehead(page, 1)

@@ -238,6 +238,9 @@ export function CircleMenu(props: {
   // What the circle comes out of, from its middle.
   const from = ring && between(ring.middle, ring.opens ?? ring.origin)
   const litChoice = ring?.choices.find(({ way }) => way === lit)
+  // Where no choice is the way back, the middle alone is, and says so.
+  const isWayBack =
+    ring?.from !== undefined && !ring.choices.some(({ goesBack }) => goesBack)
   return (
     <div
       className="circle-layer"
@@ -262,21 +265,7 @@ export function CircleMenu(props: {
           }}
         >
           <div className="circle-plate" data-lies-over="opened" />
-          <div className="circle-middle" ref={middleBox} aria-hidden="true">
-            {rest?.way === 'middle' && (
-              <span className="circle-rest" key={rest.count} />
-            )}
-            {litChoice ? (
-              nameOf(litChoice)
-            ) : ring.from ? (
-              <>
-                <Icon name="back" />
-                {nameOf(ring.from)}
-              </>
-            ) : (
-              <Icon name="close" />
-            )}
-          </div>
+
           {ring.choices.map((choice) => {
             const { x, y } = placeOf(choice.way)
             return (
@@ -306,6 +295,33 @@ export function CircleMenu(props: {
               </button>
             )
           })}
+          <div
+            className="circle-middle"
+            ref={middleBox}
+            {...(isWayBack
+              ? { role: 'menuitem', 'aria-label': 'Back', tabIndex: -1 }
+              : { 'aria-hidden': true })}
+            onClick={({ detail }) => {
+              if (detail === 0) back()
+            }}
+            onKeyDown={({ key }) => {
+              if (key === 'Enter' || key === ' ') back()
+            }}
+          >
+            {rest?.way === 'middle' && (
+              <span className="circle-rest" key={rest.count} />
+            )}
+            {litChoice ? (
+              nameOf(litChoice)
+            ) : ring.from ? (
+              <>
+                <Icon name="back" />
+                {nameOf(ring.from)}
+              </>
+            ) : (
+              <Icon name="close" />
+            )}
+          </div>
         </div>
       )}
     </div>
