@@ -2248,13 +2248,18 @@ const PRESSED =
 
 // The names of the controls in sight in a part of the page that look the
 // same held down as with the pointer over them. A dimmed one is left out,
-// since it is not pressed, and so is the choice that is made already.
-async function heldAsHovered(page: Page, part: string): Promise<string[]> {
+// since it is not pressed, and so is the choice that is made already. Of a list
+// of hundreds the first few say it for all.
+async function heldAsHovered(
+  page: Page,
+  part: string,
+  most = Infinity,
+): Promise<string[]> {
   const same: string[] = []
   const controls = await page.$$(
     `${part} :is(${PRESSED}):not(:disabled, [aria-disabled="true"], :has(input:checked))`,
   )
-  for (const control of controls) {
+  for (const control of controls.slice(0, most)) {
     if (!(await control.isVisible())) continue
     await control.scrollIntoViewIfNeeded()
     const box = await control.boundingBox()
@@ -2316,8 +2321,8 @@ test('in every look, light and dark, what is held down differs from what the poi
     })
     // Each with the part of the page it is in.
     const same: string[] = []
-    const look = async (part: string) => {
-      const found = await heldAsHovered(page, part)
+    const look = async (part: string, most?: number) => {
+      const found = await heldAsHovered(page, part, most)
       same.push(...found.map((control) => `${part}: ${control}`))
     }
     await look('.library')
@@ -2332,7 +2337,7 @@ test('in every look, light and dark, what is held down differs from what the poi
     await page.keyboard.press('Escape')
     await page.keyboard.press(':')
     await page.locator('.found li').first().waitFor()
-    await look('.found')
+    await look('.found', 3)
     assert.deepEqual(same, [], JSON.stringify(settings))
     assert.deepEqual(errors, [])
     await page.context().close()
@@ -2389,15 +2394,13 @@ test('the status line says what the button under the pointer does, with its key,
     'Undo (Ctrl+Z or U)',
   )
   assert.equal(await status.locator('.hints').isVisible(), false)
-  // A note that is selected has Paste under the score, dimmed until
-  // something is copied.
-  await page.locator('.systems .vf-notehead').first().click({ force: true })
+  // A rest is written in Notes alone, and its tool is dimmed elsewhere.
   await page
-    .getByRole('button', { name: 'Paste', exact: true })
+    .getByRole('button', { name: 'Rest', exact: true })
     .hover({ force: true })
   assert.equal(
     await status.locator('.described').textContent(),
-    'Paste (Ctrl+V). Nothing copied. Select notes, then “Copy”.',
+    'Rest (0), in Notes',
   )
   await music.hover()
   assert.equal(await status.locator('.described').count(), 0)

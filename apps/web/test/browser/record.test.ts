@@ -145,7 +145,14 @@ test('a take that is recorded can only be stopped or left, and is the one that i
     .locator('.tools-screen :is(button:enabled, a[href], input:enabled)')
     .filter({ visible: true })
     .evaluateAll((controls) => controls.map((control) => control.textContent))
-  assert.deepEqual(enabled, ['', 'Tuner', 'Metronome', 'Record', 'Stop'])
+  assert.deepEqual(enabled, [
+    '',
+    'Tuner',
+    'Metronome',
+    'Chords',
+    'Record',
+    'Stop',
+  ])
   assert.equal(await page.getByRole('link', { name: 'Back' }).isVisible(), true)
   const help = page.getByRole('dialog', { name: 'Help' })
   await page.keyboard.press('F1')
