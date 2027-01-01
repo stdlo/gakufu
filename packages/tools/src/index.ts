@@ -3,6 +3,7 @@ export {
   paced,
   Taps,
   TEMPO_RANGE,
+  tempoWord,
   ticksIn,
   type BeatNow,
   type Between,

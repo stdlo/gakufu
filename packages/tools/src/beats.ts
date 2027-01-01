@@ -8,6 +8,23 @@ import type { ClickBeat } from '@gakufu/core'
 // fastest that can be told apart.
 export const TEMPO_RANGE = { min: 30, max: 300 }
 
+// The word a metronome has beside each tempo, by the first tempo that is past
+// it, as the dials of mechanical ones have them.
+const TEMPO_WORDS: [under: number, word: string][] = [
+  [60, 'Largo'],
+  [66, 'Larghetto'],
+  [76, 'Adagio'],
+  [108, 'Andante'],
+  [120, 'Moderato'],
+  [168, 'Allegro'],
+  [200, 'Presto'],
+]
+
+export function tempoWord(tempo: number): string {
+  const [, word] = TEMPO_WORDS.find(([under]) => tempo < under) ?? []
+  return word ?? 'Prestissimo'
+}
+
 // Into how many parts each beat is divided.
 export type Between = 1 | 2 | 3 | 4
 

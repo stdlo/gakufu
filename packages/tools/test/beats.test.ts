@@ -4,6 +4,7 @@ import {
   beatAt,
   paced,
   Taps,
+  tempoWord,
   ticksIn,
   type Counting,
   type Tick,
@@ -132,4 +133,15 @@ test('taps faster than any beat say the fastest tempo', () => {
   taps.tap(0)
   assert.equal(taps.tap(0.1), 300)
   assert.equal(new Taps().tap(0), undefined)
+})
+
+test('a tempo has the word of a metronome’s dial, which changes at the first tempo of the next', () => {
+  assert.deepEqual(
+    [30, 59, 60, 66, 76, 100, 108, 120, 167, 168, 200, 300].map(tempoWord),
+    [
+      ...['Largo', 'Largo', 'Larghetto', 'Adagio', 'Andante', 'Andante'],
+      ...['Moderato', 'Allegro', 'Allegro', 'Presto'],
+      ...['Prestissimo', 'Prestissimo'],
+    ],
+  )
 })
