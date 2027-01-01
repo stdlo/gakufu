@@ -25,6 +25,23 @@ let pointer: Pointer | undefined
 let last: By | undefined
 let isKeyPressed = false
 
+// Two taps within this many milliseconds are a double tap, and a press within so
+// many of the last one, and no more than so many CSS pixels from it, is the same
+// finger tapping again.
+export const DOUBLE_TAP_MS = 350
+export const AGAIN_REACH = 24
+
+// Where the last press was lifted, and when.
+let lifted = { x: 0, y: 0, time: -Infinity }
+
+// Whether a press that comes down is the last one again: at its place, and a
+// moment after it. It was made for what was there before that one, and not for
+// what that one opened.
+export function isPressAgain(event: PointerEvent): boolean {
+  const away = Math.hypot(event.clientX - lifted.x, event.clientY - lifted.y)
+  return event.timeStamp - lifted.time < DOUBLE_TAP_MS && away <= AGAIN_REACH
+}
+
 function currentPointer(): Pointer {
   return pointer ?? (isHandheld() ? 'touch' : 'mouse')
 }
@@ -108,6 +125,13 @@ export function followPointer(): void {
     ({ pointerType }) => {
       pressing = pointerType === 'mouse' ? 'mouse' : 'touch'
       last = pressing === 'mouse' ? 'keys' : 'touch'
+    },
+    { capture: true },
+  )
+  window.addEventListener(
+    'pointerup',
+    ({ clientX: x, clientY: y, timeStamp: time }) => {
+      lifted = { x, y, time }
     },
     { capture: true },
   )

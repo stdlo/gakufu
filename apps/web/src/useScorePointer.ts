@@ -39,6 +39,7 @@ import {
   selectMeasureTowards,
   selectTowards,
 } from './selection.ts'
+import { AGAIN_REACH, DOUBLE_TAP_MS } from './pointer.ts'
 import { isFingerTaken, keepPageStill, takeFinger } from './stillPage.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import {
@@ -48,6 +49,7 @@ import {
   selectWritten,
   type Drawn,
   type Point,
+  type Tap,
 } from './underPointer.ts'
 import { useHand } from './useHand.ts'
 import { openText } from './verseText.ts'
@@ -91,8 +93,6 @@ const PITCH_DRAG_START = 8
 // How long, in milliseconds, a finger rests on a note to select on to it, as
 // a click with Shift does.
 const REST_MS = 500
-// Two taps on one note within this many milliseconds are a double tap.
-const DOUBLE_TAP_MS = 350
 
 // Selects from what is selected to what the pointer has been drawn to. While
 // selecting is held on, what is selected stays wherever the pointer goes.
@@ -120,7 +120,7 @@ export function useScorePointer(
   // the note that is selected, too.
   onHold: ((held: Held | undefined) => void) | undefined,
 ) {
-  const { view } = drawn
+  const { view, systems } = drawn
   const under = lookUnder(drawn)
   const { hitAt, headUnder, stepOnScreenAt, isOnHead, isOnMusic, writtenAt } =
     under
@@ -131,10 +131,17 @@ export function useScorePointer(
   // Undefined while a mouse is used, and once two fingers are down.
   const contact = useRef<Contact>(undefined)
   const mouseDrag = useRef<MouseDrag>(undefined)
-  const lastTap = useRef<{ on: string | undefined; time: number }>({
-    on: undefined,
-    time: -Infinity,
-  })
+  // The last tap: what it was on, when and where it was, where the top of the
+  // music was then, and how far that had gone since the first of several quick
+  // taps.
+  const lastTap = useRef<{
+    on: string | undefined
+    time: number
+    x: number
+    y: number
+    top: number
+    gone: number
+  }>({ on: undefined, time: -Infinity, x: 0, y: 0, top: 0, gone: 0 })
 
   // A ghost note is for Notes, which a key may leave with the pointer still
   // over the staff.
@@ -208,7 +215,7 @@ export function useScorePointer(
   // Selects the note at a click or a tap. In Notes mode a click writes one
   // where there is no head under it, which the ghost note has shown. A tap,
   // which nothing shows the place of, only says where the piano's keys write.
-  function press(event: React.MouseEvent) {
+  function press(event: Tap) {
     const hit = hitAt(event)
     const editor = getEditor()
     const typing = document.activeElement
@@ -256,7 +263,7 @@ export function useScorePointer(
 
   // Selects the whole measure of the note at a double click or tap, or while
   // selecting is held on, goes on to all of it.
-  function pressTwice(event: React.MouseEvent) {
+  function pressTwice(event: Point) {
     const hit = hitAt(event)
     const ref = hit && refAt(hit, undefined)
     if (!ref || getEditor().mode.name === 'notes') return
@@ -446,7 +453,7 @@ export function useScorePointer(
   // What a tap is on, so that two taps are known to be on one thing: the
   // note or rest, and which head of a chord. Two quick taps on two heads
   // of one chord pick one and then the other.
-  function tappedOn(event: React.MouseEvent): string | undefined {
+  function tappedOn(event: Point): string | undefined {
     const hit = hitAt(event)
     const ref = hit && refAt(hit, undefined)
     if (!hit || !ref) return undefined
@@ -454,17 +461,22 @@ export function useScorePointer(
     return JSON.stringify([ref, head])
   }
 
-  // Whether a tap is the second of two on one thing. It is found here and not
-  // left to a double click, since a phone's browser may keep double taps for
-  // zooming.
-  function isSecondTap(event: React.MouseEvent): boolean {
-    const { timeStamp: time } = event
-    const on = tappedOn(event)
+  // A tap with what it is on, and whether it is the second of two on one thing.
+  // That is found here and not left to a double click, since a phone's browser
+  // may keep double taps for zooming. The first may have had the page scrolled,
+  // so that what it was on is clear of the circle: the second is then where the
+  // finger has it, and not on what has come under it.
+  function tapAgain(event: Tap): { tap: Tap; isTwice: boolean } {
+    const { clientX: x, clientY: y, timeStamp: time, shiftKey } = event
+    const top = systems.current?.getBoundingClientRect().top ?? 0
     const last = lastTap.current
-    lastTap.current = { on, time }
-    return (
-      on !== undefined && on === last.on && time - last.time < DOUBLE_TAP_MS
-    )
+    const isSoon = time - last.time < DOUBLE_TAP_MS
+    const isThere = Math.hypot(x - last.x, y - last.y) <= AGAIN_REACH
+    const gone = isSoon && isThere ? last.gone + top - last.top : 0
+    const tap = { clientX: x, clientY: y + gone, timeStamp: time, shiftKey }
+    const on = tappedOn(tap)
+    lastTap.current = { on, time, x, y, top, gone }
+    return { tap, isTwice: isSoon && on !== undefined && on === last.on }
   }
 
   // Goes on to change something else with a finger, with what is typed kept
@@ -480,7 +492,7 @@ export function useScorePointer(
   // stays with what is being changed while notes are written, while selecting
   // is held on, and while the verses are typed as text, where a tap finds a
   // note's place in it. Says whether it went on.
-  function goesOn(event: React.MouseEvent): boolean {
+  function goesOn(event: Point): boolean {
     const editor = getEditor()
     const { name } = editor.mode
     const stays =
@@ -514,9 +526,9 @@ export function useScorePointer(
     if (!isOnMusic(event)) return
     // What the page round the music does at a tap is not done as well.
     event.stopPropagation()
-    const isTwice = isSecondTap(event)
-    if (isTwice) pressTwice(event)
-    else press(event)
+    const { tap, isTwice } = tapAgain(event)
+    if (isTwice) pressTwice(tap)
+    else press(tap)
     update((editor) =>
       touch(
         editor,
@@ -525,14 +537,25 @@ export function useScorePointer(
     )
   }
 
-  // A tap while the score is changed selects, and says whether it was the
-  // second of two on one thing.
-  function tapWhileChanging(event: React.MouseEvent): boolean {
-    const isTwice = isSecondTap(event)
-    if (goesOn(event)) return isTwice
-    if (isTwice && getEditor().mode.name !== 'notes') pressTwice(event)
-    else press(event)
-    return isTwice
+  // A tap while the score is changed selects. The circle goes to the note or
+  // rest it is on, or to the measure at a second tap, and closes at a tap on
+  // anything else. The circle may lie over what was tapped, and then hears the
+  // second tap.
+  function tapWhileChanging(event: Tap) {
+    const { tap, isTwice } = tapAgain(event)
+    if (!goesOn(tap)) {
+      if (isTwice && getEditor().mode.name !== 'notes') pressTwice(tap)
+      else press(tap)
+    }
+    const held = tapped(under, tap, isTwice)
+    onHold?.(
+      held && {
+        ...held,
+        at: usualPlace(),
+        place: 'usual',
+        onTapAgain: tapWhileChanging,
+      },
+    )
   }
 
   function onClick(event: React.MouseEvent) {
@@ -545,11 +568,7 @@ export function useScorePointer(
       onHold?.(undefined)
       return
     }
-    const isTwice = tapWhileChanging(event)
-    // The circle goes to the note or rest a tap is on, and closes at a tap on
-    // anything else.
-    const held = tapped(under, event, isTwice)
-    onHold?.(held && { ...held, at: usualPlace(), place: 'usual' })
+    tapWhileChanging(event)
   }
 
   function onDoubleClick(event: React.MouseEvent) {

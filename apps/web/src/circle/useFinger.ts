@@ -2,6 +2,7 @@
 // is lifted.
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { isPressAgain } from '../pointer.ts'
 import { keepPageStill, takeFinger } from '../stillPage.ts'
 import { getEditor } from '../store.ts'
 import type { Choice, Held } from './circles.ts'
@@ -74,7 +75,8 @@ function slideFrom(at: Point, middle: Point): Slide {
 // to rest. `slide` is that of the finger that opened the circle, and one without
 // came down on a circle that was open, and taps. `on` is the choice it is on,
 // or the one a tap came down on, `isOnWayBack` whether it is where a rest goes
-// back to the circle before, and `lit` the choice that lifting it does.
+// back to the circle before, and `lit` the choice that lifting it does. One that
+// `isAgain` the last press was not made for the circle, and chooses nothing.
 type Finger = {
   pointerId: number
   from: Point
@@ -84,6 +86,7 @@ type Finger = {
   on?: Choice | undefined
   isOnWayBack?: boolean
   lit?: Choice | undefined
+  isAgain?: boolean
 }
 
 // The choice a finger has to rest on before it does anything, or the middle
@@ -183,13 +186,12 @@ export function useFinger(props: {
     if (isBeside && !isOnLayer) return
     keepPageStill(event.target)
     takeFinger()
-    finger.current = {
-      pointerId: event.pointerId,
-      from: at,
-      at,
-      rested: at,
-      on,
+    const down = { pointerId: event.pointerId, from: at, at, rested: at }
+    if (isPressAgain(event)) {
+      finger.current = { ...down, isAgain: true }
+      return
     }
+    finger.current = { ...down, on }
     props.onLean(between(ring.middle, at))
     light(finger.current, on)
   }
@@ -199,6 +201,7 @@ export function useFinger(props: {
     if (!on || !ring || event.pointerId !== on.pointerId) return
     const at = { x: event.clientX, y: event.clientY }
     on.at = at
+    if (on.isAgain) return
     props.onLean(between(ring.middle, at))
     if (on.slide) onSlide(on, slideOn(on.slide, at, performance.now()), ring)
     else light(on, awayFrom(on.from, at) <= TAP_SLIP ? on.on : undefined)
@@ -257,6 +260,10 @@ export function useFinger(props: {
     finger.current = undefined
     setLit(undefined)
     setRest(undefined)
+    if (on.isAgain) {
+      if (awayFrom(on.from, on.at) <= TAP_SLIP) held.onTapAgain?.(event)
+      return
+    }
     if (on.lit) props.onChoose(on.lit)
     // Let go where it opened, the circle stays open for a tap, and so it does
     // where a finger was on what takes music away and had not come to rest.

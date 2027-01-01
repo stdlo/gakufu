@@ -558,6 +558,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- Two quick taps on a note select its whole measure wherever the note stands, also where the circle has opened over it, and never choose from the circle.
 - The library's search opens at the foot, where its button is: the row turns into the box, which stands on the keyboard, and turns back.
 - A score read by touch starts under its round buttons, with a margin, and ends over Play and the circle's button, which stand clear of the phone's own bar: none lies on the title, or on a phone on a note, until the page is scrolled. Options no longer shows them through it.
 - The circle grows out of its round button and folds back into it, and no strip comes up at the foot of the page as it opens.

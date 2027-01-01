@@ -37,6 +37,7 @@ import {
 } from '../playback.ts'
 import { select } from '../selection.ts'
 import { FASTEST, percentOf, SLOWEST } from '../Speed.tsx'
+import type { Tap } from '../underPointer.ts'
 import type { Point, Way } from './ring.ts'
 
 export type CircleKind =
@@ -79,6 +80,9 @@ export type Held = {
   place: 'finger' | 'usual'
   // The finger or the pencil that is down on it.
   by?: { pointerId: number }
+  // What a second tap does, soon after the one that opened the circle and at
+  // its place, where the circle now lies over the music.
+  onTapAgain?: (tap: Tap) => void
   // The editor as it was before, where notes were being written, for that to go
   // on where it was.
   writing?: Editor

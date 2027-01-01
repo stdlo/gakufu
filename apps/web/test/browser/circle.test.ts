@@ -15,6 +15,7 @@ import {
   openApp as openPhone,
   press,
   scrolled,
+  selectedCount,
   stored,
   type Point,
 } from './phonePage.ts'
@@ -341,6 +342,8 @@ test('a finger that passes over Length falls into no second circle, and the one 
   await choice(page, 'Whole').waitFor()
   const box = await middle.boundingBox()
   assert.ok(box)
+  // A tap sooner after the finger was lifted there would be the same again.
+  await page.waitForTimeout(400)
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
   await choice(page, 'Sharp').waitFor()
   assert.equal(await choice(page, 'Whole').count(), 0)
@@ -696,6 +699,44 @@ test('while the score is changed a tap on a note opens its circle at the place i
   await tap({ x: 60, y: 480 })
   await circleOn(page).waitFor({ state: 'detached' })
   assert.equal(await modeNow(page), 'normal')
+  assert.deepEqual(errors, [])
+})
+
+test('a second tap soon after the first, on a note that the circle has opened over, selects the measure and makes no choice, and a choice elsewhere on the circle is made at once', async () => {
+  const { page, errors } = await openApp()
+  const before = await savedScore(page, ODE)
+  const first = await notehead(page, 1)
+  await page.touchscreen.tap(first.x, first.y)
+  await press(page, 'Change')
+  await opened(page)
+  const middle = await middleOf(page)
+  // A note of the melody, and chords that are all their measure has.
+  for (const [index, events] of [
+    [34, 4],
+    [24, 1],
+    [40, 1],
+  ] as const) {
+    await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
+    // Longer after the last tap than a second one comes.
+    await page.waitForTimeout(400)
+    const { x, y } = await notehead(page, index)
+    assert.ok(Math.hypot(x - middle.x, y - middle.y) < 138)
+    await page.keyboard.press('Escape')
+    await page.touchscreen.tap(x, y)
+    await page
+      .getByRole('menu', { name: 'What to do with the note', exact: true })
+      .waitFor()
+    await page.touchscreen.tap(x, y)
+    assert.equal(await selectedCount(page), events)
+    assert.deepEqual(await savedScore(page, ODE), before)
+  }
+
+  await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
+  await page.waitForTimeout(400)
+  await page.touchscreen.tap(first.x, first.y)
+  await circleOn(page).waitFor()
+  await choice(page, 'Sharp').tap()
+  assert.deepEqual(await raised(page), [0, 1, 0, 0])
   assert.deepEqual(errors, [])
 })
 

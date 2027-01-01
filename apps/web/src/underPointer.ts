@@ -19,6 +19,9 @@ export type Drawn = {
 // A place on the screen, as a mouse or pointer event gives it.
 export type Point = { clientX: number; clientY: number }
 
+// A tap or a click there, as its event gives it.
+export type Tap = Point & { shiftKey: boolean; timeStamp: number }
+
 // How far beside a note's drawing a press is still on its head.
 const HEAD_REACH = 3
 // How far from a note's head a finger is still on it while writing.
