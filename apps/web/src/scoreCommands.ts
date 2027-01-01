@@ -9,6 +9,7 @@ import {
   showRecorderSystem,
 } from './partChanges.ts'
 import { passIssue, stepIssue } from './issueActions.ts'
+import { setEditing } from './modes.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import {
   apply,
@@ -257,13 +258,18 @@ export const SCORE_COMMANDS: Command[] = [
     once: true,
     edit: removeMeasures,
   },
+  // A score is put in another key to be read as often as to be written, so
+  // transposing one that is viewed turns editing on first, which puts Undo in
+  // sight.
   ...[...DISTANCES].flatMap(([semitones, distance]) =>
     [1, -1].map((direction) => ({
       kind: 'score' as const,
       button: 'transpose' as const,
       id: `transpose${direction > 0 ? '+' : '-'}${semitones}`,
+      in: 'any' as const,
       title: `Transpose ${direction > 0 ? 'up' : 'down'} ${distance}`,
-      edit: (editor: Editor) => transpose(editor, semitones * direction),
+      edit: (editor: Editor) =>
+        transpose(setEditing(editor, true), semitones * direction),
     })),
   ),
   ...SIGNATURE_COMMANDS,

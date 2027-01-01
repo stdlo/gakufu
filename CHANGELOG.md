@@ -64,6 +64,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - The side of a hand that comes down narrow and widens no longer undoes the last line written on a page.
 - On a page whose marks are hidden, two or three fingers tapped say that they showed the marks, and no longer that something was undone or redone.
+- Transpose works while a score is viewed: a press turns editing on and transposes, with Undo in sight.
 - The editing bar's tools stand in joined groups, with the rest and “Chord” among them. A second press on a mode's button leaves the mode: “Normal” has no button, and the status line says Edit there.
 - The bar that a click on the music opened is gone, and its Rests menu with it: what it held is listed by name in “Note”, and the repeats and endings are in “Measure”. The hyphen, the verses, and a verse's words moved a note are keys of the lyric box, with no button for a mouse.
 - A note typed, pasted, or played in over rests or other notes leaves the chord names, the words, the dynamics, and the ends of slurs and hairpins that are there. What finds no place on the new notes is said.
