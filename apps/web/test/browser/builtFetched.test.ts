@@ -902,18 +902,18 @@ test(
   },
 )
 
-test('Refresh in Options does by a key what pulling the library down does', async (t) => {
+test('Sync now in Options does by a key what pulling the library down does', async (t) => {
   firstBuildAfter(t)
   const page = await openControlled()
   await page.getByRole('button', { name: 'Options' }).click()
-  const refresh = page.getByRole('button', { name: 'Refresh' })
+  const refresh = page.getByRole('button', { name: 'Sync now' })
   const said = page.locator('.refresh-line').getByRole('status')
   await refresh.press('Enter')
   await said.getByText('Up to date.').waitFor()
   site.served = await newerBuild()
   await refresh.press('Enter')
   await said.getByText('A newer Gakufu is ready.').waitFor()
-  assert.equal(await focusedName(page), 'Refresh')
+  assert.equal(await focusedName(page), 'Sync now')
   await page.context().close()
 })
 

@@ -101,13 +101,15 @@
   }
 
   /* The words on a button are small print. A menu's commands are read as a
-     list, an issue's line as a sentence, and a note's letter, a
-     chord's name, and a finger's are music: those keep their own letters. */
+     list, an issue's line and a word of the library's warning as a sentence,
+     and a note's letter, a chord's name, and a finger's are music: those keep
+     their own letters. */
   [data-look='label']
     :is(button, .button, .tool):not(
       .glyph,
       .play,
       .issue-line,
+      .at-risk > *,
       [role^='menuitem'],
       .menu > *,
       :is(.cells, .entry-piano, .sticker, .names, .shapes, .actions) *,

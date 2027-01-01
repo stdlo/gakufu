@@ -902,7 +902,7 @@ test('a library the browser refuses to store says the browser’s reason', async
   assert.deepEqual(errors, [])
 })
 
-test('the browser is asked to keep the library once it has a score of its own', async () => {
+test('the browser is asked to keep the library once it has a score of its own, and the warning until then has the way to syncing', async () => {
   const context = await newContext()
   // Stands in for a browser that agrees, and counts how often it is asked.
   await context.addInitScript(() => {
@@ -920,6 +920,9 @@ test('the browser is asked to keep the library once it has a score of its own', 
   const warning = page.getByText(/^Only in this browser/)
   await warning.waitFor()
   assert.equal(await asked(), null)
+  await warning.getByRole('button', { name: 'Sync' }).click()
+  await page.getByRole('dialog', { name: 'Syncing' }).waitFor()
+  await page.keyboard.press('Escape')
 
   await newRecorderScore(page, 'Mine')
   await page.keyboard.press('g')

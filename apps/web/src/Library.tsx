@@ -27,7 +27,6 @@ import {
 import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
-import { SourceLink } from './SourceLink.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
 import { PullSign } from './PullSign.tsx'
 import { chooseSetting, getSettings } from './settings.ts'
@@ -228,9 +227,7 @@ export function Library(props: {
           target.value = ''
         }}
       />
-      <RoundLabel>
-        <SourceLink />
-      </RoundLabel>
+      <RoundLabel />
       <Popover id="new-score" title="New" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={openScore} />
       </Popover>
@@ -307,7 +304,10 @@ export function Library(props: {
       )}
       <footer>
         {isAtRisk && !atPlace.isUsed && (
-          <p className="at-risk">Only in this browser. Save a copy.</p>
+          <p className="at-risk">
+            Only in this browser. <Opener popover="place">Sync</Opener> or save
+            a copy.
+          </p>
         )}
         {syncProblem && (
           <p className="at-risk" role="status">

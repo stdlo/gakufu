@@ -464,8 +464,7 @@ function storedList(page: Page, name: string): Promise<string[]> {
 test('a list is made from New and takes no room in the library until there is one, and then it is a row among the scores', async () => {
   const { page, errors } = await openApp(UPRIGHT)
   await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
-  const footer = page.locator('.library > footer')
-  assert.equal(await footer.getByRole('button').count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'New list' }).count(), 0)
 
   await makeList(page, 'Lesson', ['Ode to Joy'])
   await page.getByRole('link', { name: 'Back to the library' }).tap()
@@ -473,7 +472,7 @@ test('a list is made from New and takes no room in the library until there is on
     .getByRole('listitem')
     .getByRole('link', { name: /^Lesson/ })
     .waitFor()
-  assert.equal(await footer.getByRole('button').count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'New list' }).count(), 0)
   assert.deepEqual(errors, [])
 })
 
