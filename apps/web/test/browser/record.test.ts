@@ -86,7 +86,7 @@ async function makeScore(page: Page): Promise<Score> {
 test('what is played into the microphone is heard, and is there to put right', async () => {
   const { page, errors } = await openApp(microphoneByTheSpeakers)
   await goToRecord(page)
-  await page.getByRole('main').getByText('Record', { exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Record' }).click()
   await page.getByText('Allow the microphone.').waitFor()
   await page.evaluate(() => window.standIn.allow())
   await page.getByRole('timer').getByText('0:00').waitFor()
@@ -111,6 +111,22 @@ test('what is played into the microphone is heard, and is there to put right', a
     ),
     ['ended'],
   )
+  assert.deepEqual(errors, [])
+})
+
+test('a take names the note it hears while it is recorded, and none in a silence', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await goToRecord(page)
+  await page.evaluate(() => window.standIn.allow())
+  await page.keyboard.press('Space')
+  await page.getByRole('timer').waitFor()
+  await page.evaluate(() => {
+    const { audio, play } = window.standIn
+    const now = audio?.currentTime ?? 0
+    play(440, now, now + 1)
+  })
+  await says(page, 'Hears A4')
+  await page.locator('.take-heard:empty').waitFor({ state: 'attached' })
   assert.deepEqual(errors, [])
 })
 
@@ -144,9 +160,11 @@ test('a take that is recorded can only be stopped or left, and is the one that i
   const enabled = await page
     .locator('.tools-screen :is(button:enabled, a[href], input:enabled)')
     .filter({ visible: true })
-    .evaluateAll((controls) => controls.map((control) => control.textContent))
+    .evaluateAll((controls) =>
+      controls.map((control) => control.ariaLabel ?? control.textContent),
+    )
   assert.deepEqual(enabled, [
-    '',
+    'Back',
     'Tuner',
     'Metronome',
     'Chords',
@@ -169,6 +187,62 @@ test('a take that is recorded can only be stopped or left, and is the one that i
   assert.equal(await button(page, 'Help').isEnabled(), true)
   await page.keyboard.press('?')
   await help.waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('nothing of a tool stands behind the top bar: each face, and each step of Record, starts under it in every look, on a phone, an iPad, and a computer', async () => {
+  const { page, errors } = await openApp()
+  await openTune(page)
+  const behind: string[] = []
+  // What a tool shows that starts above the foot of the bar over it.
+  const look = async (where: string) => {
+    const above = await page.evaluate(() => {
+      const bar = document.querySelector('.tools-screen > .bar')
+      const foot = bar?.getBoundingClientRect().bottom ?? Infinity
+      const shown = '.tools-screen > main, .tools-screen > main *'
+      return [...document.querySelectorAll(shown)]
+        .filter(
+          (part) =>
+            part.checkVisibility() &&
+            part.getBoundingClientRect().top < foot - 0.5,
+        )
+        .map(({ localName, classList }) => `${localName}.${classList}`)
+    })
+    behind.push(...above.map((part) => `${where}: ${part}`))
+  }
+  for (const settings of [
+    { look: 'label' },
+    { look: 'riso' },
+    { look: 'sheer', sheer: 'vellum' },
+    { look: 'sheer', sheer: 'glass' },
+  ]) {
+    await page.evaluate(
+      (chosen) => localStorage.setItem('gakufu.settings', chosen),
+      JSON.stringify(settings),
+    )
+    for (const [width, height] of [
+      [390, 844],
+      [820, 1180],
+      [1280, 800],
+    ] as const) {
+      const where = `${settings.sheer ?? settings.look} at ${width}`
+      await page.setViewportSize({ width, height })
+      for (const tool of ['tuner', 'metronome', 'record']) {
+        await page.goto(`${address}#/tools/${tool}`)
+        await page.reload()
+        await page.locator(`:root[data-look=${settings.look}]`).waitFor()
+        await page.locator(`main.${tool} .tool-face`).waitFor()
+        await look(`${tool} ${where}`)
+      }
+      await page.getByText('My tune').click()
+      await page.locator('.timeline').waitFor()
+      for (const step of ['Notes', 'Beat', 'Score']) {
+        await goToStep(page, step)
+        await look(`${step} ${where}`)
+      }
+    }
+  }
+  assert.deepEqual(behind, [])
   assert.deepEqual(errors, [])
 })
 
@@ -202,7 +276,7 @@ async function firstBeat(page: Page): Promise<number> {
 test('a take that is played to the click has its beats, and no click is heard as a note', async () => {
   const { page, errors } = await openApp(microphoneByTheSpeakers)
   await goToRecord(page)
-  await button(page, 'Click').click()
+  await page.getByLabel('Beat to play to').selectOption({ label: 'To a click' })
   await page.evaluate(() => window.standIn.allow())
   await page.keyboard.press('Space')
   const downbeat = await firstBeat(page)
@@ -231,8 +305,10 @@ test('a take that is played to the click has its beats, and no click is heard as
 test('the keys of a MIDI keyboard are a take with no recording, there after a reload', async () => {
   const { page, errors } = await openApp(midiKeyboard)
   await goToRecord(page)
-  await button(page, 'MIDI keyboard').click()
-  await button(page, 'Click').click()
+  await page
+    .getByLabel('What do you play?')
+    .selectOption({ label: 'MIDI keyboard' })
+  await page.getByLabel('Beat to play to').selectOption({ label: 'To a click' })
   await page.keyboard.press('Space')
   const downbeat = await firstBeat(page)
   await page.evaluate((from) => {

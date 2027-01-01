@@ -1,8 +1,9 @@
 import { TEMPO_RANGE } from '@gakufu/tools'
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { hasMidi } from '../../midiInput.ts'
-import { Lights } from '../Lights.tsx'
-import { NumberField } from '../NumberField.tsx'
+import { Beats } from '../Beats.tsx'
+import { nameOf } from '../noteName.ts'
+import { Stepper } from '../Stepper.tsx'
 import {
   BEATS_RANGE,
   chooseForTools,
@@ -20,10 +21,100 @@ import type { Take } from './takes.ts'
 const ADVICE = {
   none: undefined,
   click: 'Wear headphones, so the click isn’t recorded.',
-  light: 'Watch the lights. Nothing clicks.',
+  light: 'Watch the beat. Nothing clicks.',
 }
 
-// How a take is made: what plays it, and to what beat.
+// What is said under the wave while a take is made: what it waits for, or
+// the note it hears.
+function said({ phase, seconds, sounding }: Recorder) {
+  if (phase === 'reading') return 'Reading the file…'
+  if (phase === 'asking') return 'Allow the microphone.'
+  if (phase === 'off') return undefined
+  if (seconds < 0) return 'Get ready…'
+  if (sounding === undefined) return undefined
+  const { letter, octave } = nameOf(sounding)
+  return (
+    <>
+      Hears{' '}
+      <strong>
+        {letter}
+        {octave}
+      </strong>
+    </>
+  )
+}
+
+// What a take is made with, each in a menu of the system's: what plays it,
+// and to what beat.
+function TakeChoices() {
+  const { played, playedTo, tempo, beats } = useToolSettings()
+  return (
+    <>
+      <div className="tool-line">
+        <select
+          aria-label="What do you play?"
+          value={played}
+          onChange={({ target: { value } }) => {
+            if (isKeyOf(PLAYED, value)) chooseForTools({ played: value })
+          }}
+        >
+          {Object.entries(PLAYED)
+            .filter(([choice]) => choice !== 'midi' || hasMidi())
+            .map(([choice, name]) => (
+              <option key={choice} value={choice}>
+                {name}
+              </option>
+            ))}
+        </select>
+        <select
+          aria-label="Beat to play to"
+          value={playedTo}
+          onChange={({ target: { value } }) => {
+            if (isKeyOf(PLAYED_TO, value)) chooseForTools({ playedTo: value })
+          }}
+        >
+          {Object.entries(PLAYED_TO).map(([choice, name]) => (
+            <option key={choice} value={choice}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {playedTo !== 'none' && (
+        <>
+          <div className="tool-line whole">
+            <Stepper
+              label="Beats a minute"
+              value={tempo}
+              range={TEMPO_RANGE}
+              less="Slower"
+              more="Faster"
+              after="a minute"
+              onNumber={(number) =>
+                chooseForTools({ tempo: Math.round(number) })
+              }
+            />
+            <Stepper
+              label="Beats in a measure"
+              value={beats}
+              range={BEATS_RANGE}
+              less="One beat fewer"
+              more="One beat more"
+              after={beats === 1 ? 'beat' : 'beats'}
+              onNumber={(number) =>
+                chooseForTools({ beats: Math.round(number) })
+              }
+            />
+          </div>
+          <p className="detail">{ADVICE[playedTo]}</p>
+        </>
+      )}
+    </>
+  )
+}
+
+// How a take is made: a clock, the wave as it grows, and one round button.
+// What plays it, and to what beat, is chosen under them.
 export function TakeStep(props: {
   recorder: Recorder
   // One of those that are kept is to be opened.
@@ -36,8 +127,9 @@ export function TakeStep(props: {
   const wave = useLiveWave(recorder.recording, phase === 'on')
   const file = useRef<HTMLInputElement>(null)
   const go = useRef<HTMLButtonElement>(null)
-  const id = useId()
   const isGoing = phase !== 'off'
+  // The clock is a timer only while it counts a take's seconds.
+  const isTimed = (phase === 'on' || phase === 'ending') && seconds >= 0
 
   const toggle = () => {
     if (phase === 'reading' || phase === 'ending') return
@@ -52,126 +144,61 @@ export function TakeStep(props: {
 
   return (
     <>
-      {isGoing ? (
-        <div className="recording">
-          {playedTo !== 'none' && <Lights beats={beats} lit={lit} />}
-          <canvas
-            className="live-wave"
-            ref={wave}
-            width={PEAKS_SHOWN}
-            height={96}
-            aria-hidden="true"
-          />
-          <p className="recorded" role="timer">
-            {phase === 'reading' && 'Reading the file…'}
-            {phase === 'asking' && 'Allow the microphone.'}
-            {(phase === 'on' || phase === 'ending') &&
-              (seconds < 0 ? 'Get ready…' : clock(seconds))}
-          </p>
-        </div>
-      ) : (
-        <div className="take-choices">
-          <div className="field">
-            <span id={`${id}-played`}>What do you play?</span>
-            <div
-              className="choices"
-              role="group"
-              aria-labelledby={`${id}-played`}
-            >
-              {Object.entries(PLAYED)
-                .filter(([choice]) => choice !== 'midi' || hasMidi())
-                .map(([choice, name]) => (
-                  <button
-                    key={choice}
-                    aria-pressed={choice === played}
-                    onClick={() => {
-                      if (isKeyOf(PLAYED, choice)) {
-                        chooseForTools({ played: choice })
-                      }
-                    }}
-                  >
-                    {name}
-                  </button>
-                ))}
-            </div>
+      <div className="tool-face take-face">
+        {isGoing && playedTo !== 'none' && <Beats beats={beats} lit={lit} />}
+        <p className="take-clock" role={isTimed ? 'timer' : undefined}>
+          {clock(isTimed ? seconds : 0)}
+        </p>
+        <canvas
+          className="live-wave"
+          ref={wave}
+          width={PEAKS_SHOWN}
+          height={96}
+          aria-hidden="true"
+        />
+        <p className="take-heard" role="status">
+          {said(recorder)}
+        </p>
+        {!isGoing && (
+          <div className="take-kept">
+            <KeptTakes onOpen={props.onOpen} onDelete={props.onDelete} />
           </div>
-          <div className="field">
-            <span id={`${id}-to`}>Beat to play to</span>
-            <div
-              className="segmented"
-              role="group"
-              aria-labelledby={`${id}-to`}
-            >
-              {Object.entries(PLAYED_TO).map(([choice, name]) => (
-                <button
-                  key={choice}
-                  aria-pressed={choice === playedTo}
-                  onClick={() => {
-                    if (isKeyOf(PLAYED_TO, choice)) {
-                      chooseForTools({ playedTo: choice })
-                    }
-                  }}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          </div>
-          {playedTo !== 'none' && (
-            <div className="take-pace">
-              <NumberField
-                label="Beats a minute"
-                value={tempo}
-                range={TEMPO_RANGE}
-                onNumber={(number) =>
-                  chooseForTools({ tempo: Math.round(number) })
-                }
-              />
-              <NumberField
-                label="Beats in a measure"
-                value={beats}
-                range={BEATS_RANGE}
-                onNumber={(number) =>
-                  chooseForTools({ beats: Math.round(number) })
-                }
-              />
-              <p>{ADVICE[playedTo]}</p>
-            </div>
-          )}
-          <KeptTakes onOpen={props.onOpen} onDelete={props.onDelete} />
-        </div>
-      )}
+        )}
+      </div>
       {problem && (
         <p className="problem" role="alert">
           {problem}
         </p>
       )}
-      <div className="take-go">
-        <input
-          ref={file}
-          type="file"
-          accept="audio/*"
-          aria-label="Import sound"
-          hidden
-          onChange={({ currentTarget }) => {
-            const [chosen] = currentTarget.files ?? []
-            currentTarget.value = ''
-            if (!chosen) return
-            recorder.open(chosen, played === 'midi' ? 'piano' : played)
-          }}
-        />
-        {!isGoing && (
-          <button onClick={() => file.current?.click()}>Import sound</button>
-        )}
-        <button
-          ref={go}
-          className="large primary tool-go"
-          aria-keyshortcuts="Space"
-          disabled={phase === 'reading' || phase === 'ending'}
-          onClick={toggle}
-        >
-          {isGoing ? 'Stop' : 'Record'}
-        </button>
+      <div className="tool-work">
+        {!isGoing && <TakeChoices />}
+        <div className="take-foot">
+          <input
+            ref={file}
+            type="file"
+            accept="audio/*"
+            aria-label="Import sound"
+            hidden
+            onChange={({ currentTarget }) => {
+              const [chosen] = currentTarget.files ?? []
+              currentTarget.value = ''
+              if (!chosen) return
+              recorder.open(chosen, played === 'midi' ? 'piano' : played)
+            }}
+          />
+          {!isGoing && (
+            <button onClick={() => file.current?.click()}>Import sound</button>
+          )}
+          <button
+            ref={go}
+            className="take-record"
+            aria-label={isGoing ? 'Stop' : 'Record'}
+            aria-keyshortcuts="Space"
+            data-going={isGoing || undefined}
+            disabled={phase === 'reading' || phase === 'ending'}
+            onClick={toggle}
+          />
+        </div>
       </div>
     </>
   )

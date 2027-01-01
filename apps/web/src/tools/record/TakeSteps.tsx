@@ -38,12 +38,11 @@ export function Steps(props: {
 }) {
   const { names, ready, onStep } = props
   return (
-    <nav className="segmented take-steps" aria-label="Steps">
+    <nav className="take-steps" aria-label="Steps">
       {stepsIn(names).map((step, index) => (
         <button
           key={step}
           aria-current={step === props.step ? 'step' : undefined}
-          aria-pressed={step === props.step}
           disabled={!ready.includes(step)}
           onClick={() => onStep(step)}
         >
@@ -57,8 +56,8 @@ export function Steps(props: {
 
 export function Listening({ progress }: { progress: number }) {
   return (
-    <div className="recording">
-      <p className="recorded" role="status">
+    <div className="tool-face take-face">
+      <p className="take-heard" role="status">
         Listening…
       </p>
       <progress

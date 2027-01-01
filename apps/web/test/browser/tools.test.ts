@@ -594,7 +594,7 @@ test('all of a tool is in sight on the smallest phone and in a small window, in 
       [320, 480],
     ] as const) {
       await page.setViewportSize({ width, height })
-      for (const tool of ['tuner', 'metronome']) {
+      for (const tool of ['tuner', 'metronome', 'record']) {
         await goTo(page, `#/tools/${tool}`)
         const main = page.locator(`main.${tool}`)
         await main.waitFor()

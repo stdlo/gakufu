@@ -33,6 +33,8 @@ export type Recorder = {
   lit: number | undefined
   // Whole seconds so far, below zero while it is counted in.
   seconds: number
+  // The MIDI note that sounds now, where one is told.
+  sounding: number | undefined
   // What goes on now, for drawing its wave.
   recording: () => Recording | undefined
   start: (played: Played, beats: Beats) => void
@@ -49,6 +51,7 @@ export function useRecorder(
   const [problem, setProblem] = useState<string>()
   const [lit, setLit] = useState<number>()
   const [seconds, setSeconds] = useState(0)
+  const [sounding, setSounding] = useState<number>()
   const going = useRef<AbortController>(undefined)
   const run = useRef<Recording>(undefined)
   const counted = useRef<Counting>(undefined)
@@ -63,6 +66,7 @@ export function useRecorder(
     run.current = undefined
     going.current?.abort()
     setLit(undefined)
+    setSounding(undefined)
     if (!recording) {
       setPhase('off')
       return
@@ -134,6 +138,7 @@ export function useRecorder(
     const now = output.context.currentTime
     const since = downbeat ?? recording.start() ?? now
     setSeconds(Math.floor(now - since))
+    setSounding(recording.sounding())
     if (!counted.current || downbeat === undefined) return
     const beat = beatAt(counted.current, now - downbeat)
     setLit(beat && beat.share < LIT_SHARE ? beat.beat : undefined)
@@ -156,6 +161,7 @@ export function useRecorder(
     problem,
     lit,
     seconds,
+    sounding,
     recording: () => run.current,
     start: (played, beats) => void start(played, beats),
     stop: () => void stop(),

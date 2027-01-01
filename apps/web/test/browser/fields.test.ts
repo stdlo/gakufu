@@ -65,11 +65,10 @@ const FIELDS: Record<string, string> = {
   'song/SongText.tsx': '.song-text',
   'song/ThisSong.tsx': '[data-help=song] #options',
   'tools/Metronome.tsx': '.tempo',
-  'tools/NumberField.tsx': '.take-pace',
   'tools/NumberInput.tsx': '.stepper',
   'tools/record/ScoreStep.tsx': '.take-title',
   'tools/record/ShortestNote.tsx': '.take-written',
-  'tools/record/TakeStep.tsx': '.take-pace',
+  'tools/record/TakeStep.tsx': '.record .tool-line',
   'tools/Tuner.tsx': '.tuner .tool-line',
 }
 
@@ -237,7 +236,9 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await lookIn('Options')
   await press(page, 'Record')
   const record = page.getByRole('main')
-  await record.getByText('Click', { exact: true }).tap()
+  await record
+    .getByLabel('Beat to play to')
+    .selectOption({ label: 'To a click' })
   await look()
   await page
     .getByLabel('Import sound')

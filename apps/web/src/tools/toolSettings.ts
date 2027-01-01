@@ -56,10 +56,11 @@ export const PLAYED: Record<Played, string> = {
   midi: 'MIDI keyboard',
 }
 
+// What a take is played to, each named so that it says so by itself in a menu.
 export const PLAYED_TO: Record<PlayedTo, string> = {
-  none: 'None',
-  click: 'Click',
-  light: 'Lights',
+  none: 'No beat',
+  click: 'To a click',
+  light: 'To a silent beat',
 }
 
 export const BETWEEN: Record<Between, string> = {

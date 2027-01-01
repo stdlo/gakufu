@@ -2,7 +2,15 @@
 // is kept as it comes, so a page that is closed meanwhile loses nothing.
 
 import { expectSound, turnOn, whenStill, type Output } from '@gakufu/playback'
-import { named, PEAKS_A_SECOND, steadyBeats, Thinner } from '@gakufu/tools'
+import {
+  named,
+  nearestNote,
+  Needle,
+  PEAKS_A_SECOND,
+  PitchReader,
+  steadyBeats,
+  Thinner,
+} from '@gakufu/tools'
 import { keepAwake } from '../../awake.ts'
 import { newId } from '../../db.ts'
 import { heardAt } from '../../heardAt.ts'
@@ -40,6 +48,8 @@ const NOT_KEPT = 'This device has no room for more.'
 const SHORTEST_SECONDS = 0.3
 // A take starts this long before the first beat, for a note played early.
 const LEAD_SECONDS = 0.5
+// A take's notes are named by this A, in hertz, as what hears them later does.
+const CONCERT_A = 440
 
 // The beats a take is played to.
 export type Lead = {
@@ -78,6 +88,9 @@ export type Recording = {
   start: () => number | undefined
   // How far the wave went in each hundredth of a second so far.
   peaks: number[]
+  // The note that sounds now, as a MIDI note, where one is told. It is shown
+  // and not kept: the take's notes are heard once it is whole.
+  sounding: () => number | undefined
   // Ends it, and settles with the take, or with nothing where nothing was
   // played.
   finish: () => Promise<Take | undefined>
@@ -159,6 +172,15 @@ async function fromMicrophone(
     if (take.seconds >= LONGEST_SECONDS) on.end(LONG_ENOUGH)
   })
   let take = { ...empty, rate: thinner.rate }
+  let sounding: number | undefined
+  // Held still as a tuner's is, so that one stray pitch names no note.
+  const needle = new Needle()
+  const reader = new PitchReader(context.sampleRate, (pitch) => {
+    const shown = needle.show(pitch, context.currentTime)
+    sounding = shown?.isSounding
+      ? nearestNote(shown.hertz, CONCERT_A)
+      : undefined
+  })
   microphone.hearWith((samples, heard) => {
     const time = heard - late
     if (downbeat !== undefined && time < downbeat - LEAD_SECONDS) return
@@ -173,11 +195,13 @@ async function fromMicrophone(
     while (peaks.length <= at) peaks.push(0)
     peaks[at] = Math.max(peaks[at] ?? 0, peak)
     thinner.hear(samples)
+    reader.hear(samples)
   })
   return {
     output,
     downbeat,
     peaks,
+    sounding: () => sounding,
     start: () => start,
     finish: async () => {
       thinner.end()
@@ -248,6 +272,7 @@ async function fromKeys(
     output,
     downbeat,
     peaks: [],
+    sounding: () => struck.findLast(({ end }) => end === undefined)?.midi,
     start: () => start,
     finish: async () => {
       const whole = played()
