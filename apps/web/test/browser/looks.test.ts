@@ -1836,24 +1836,37 @@ test('a score is printed as ink on white paper in every look', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('an open score’s part of Options offers what its menu in the library does, but Select and Delete, and the app’s part has nothing of the score', async () => {
+test('an open score’s part of Options offers what its menu in the library does under its six lines, but Select and Delete, and the app’s part has nothing of the score', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  const inLibrary = await page.getByRole('menuitem').allTextContents()
-  assert.deepEqual(inLibrary, [
-    'Change to recorder',
-    'Change to guitar',
-    'Part as a new score',
-    'Make a song',
-    'Duplicate',
+  const lines = () => page.getByRole('menuitem').allTextContents()
+  const line = (name: string) => page.getByRole('menuitem', { name })
+  // No list has been made, so there is none to add the score to.
+  assert.deepEqual(await lines(), [
     'Share a link',
+    'Export…',
+    'Duplicate',
+    'Turn into…',
+    'Select',
+    'Delete',
+  ])
+  await line('Export…').click()
+  assert.deepEqual(await lines(), [
     'Save a copy',
     'Export MusicXML',
     'Export MIDI',
     'Export PDF',
-    'Select',
-    'Delete',
+    'Back',
+  ])
+  await line('Back').click()
+  await line('Turn into…').click()
+  assert.deepEqual(await lines(), [
+    'Change to recorder',
+    'Change to guitar',
+    'Part as a new score',
+    'Make a song',
+    'Back',
   ])
   await page.keyboard.press('Escape')
   await openSample(page, 'Ode to Joy')

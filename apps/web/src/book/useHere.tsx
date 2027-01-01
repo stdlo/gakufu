@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadStanding } from '../lazy.ts'
-import type { MenuItem } from '../Menu.tsx'
+import type { MenuChoice } from '../Menu.tsx'
 import { readAsKept } from '../Place.tsx'
 import { usePlace } from '../place.ts'
 import type { PagesStanding } from './standing.ts'
@@ -40,11 +40,11 @@ export function useHere(
 
   if (!standing) return { keeping: [], removing: [] }
   const { what, here, of, held, isSynced, where } = standing
-  const keeping: MenuItem[] =
+  const keeping: MenuChoice[] =
     here < of
       ? [{ label: 'Keep on this device', run: () => void run(keep) }]
       : []
-  const removing: MenuItem[] =
+  const removing: MenuChoice[] =
     what === 'pages' && here > 0 && !held
       ? [
           {

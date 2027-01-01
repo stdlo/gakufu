@@ -60,9 +60,13 @@ function titled(page: Page, title: string): Promise<void> {
   return page.locator('.heading h2').getByText(title).waitFor()
 }
 
-async function chooseFor(page: Page, title: string, item: string) {
+// Chooses a line of a score's menu in the library, after the line that holds
+// it where one does.
+async function chooseFor(page: Page, title: string, ...lines: string[]) {
   await page.getByRole('button', { name: `More for ${title}` }).click()
-  await page.getByRole('menuitem', { name: item }).click()
+  for (const line of lines) {
+    await page.getByRole('menuitem', { name: line }).click()
+  }
 }
 
 test('a score duplicated in the library stands beside it, equal and apart, until Undo', async () => {
@@ -163,7 +167,7 @@ test('a new score whose place in the library’s list the browser refuses to sto
   const refusal = page.getByText('The browser refused to store the score.')
   await chooseFor(page, 'Ode to Joy', 'Duplicate')
   await refusal.waitFor()
-  await chooseFor(page, 'Ode to Joy', 'Part as a new score')
+  await chooseFor(page, 'Ode to Joy', 'Turn into…', 'Part as a new score')
   await form(page).getByLabel('Instrument').selectOption('Recorder')
   await form(page).getByRole('button', { name: 'Make a score' }).click()
   await form(page).getByText('The browser refused').waitFor()
@@ -190,7 +194,7 @@ test('both are in Find, and a score from a link is to be kept before either', as
 
 test('a piano score that can’t be changed whole is asked what a recorder takes of it, and is left as it was', async () => {
   const { page, errors } = await openApp()
-  await chooseFor(page, 'Ode to Joy', 'Change to recorder')
+  await chooseFor(page, 'Ode to Joy', 'Turn into…', 'Change to recorder')
   const before = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(await choices(page, 'Take'), ['Right hand', 'Left hand'])
   assert.deepEqual(await choices(page, 'Pitch'), [
@@ -218,7 +222,7 @@ test('a piano score that can’t be changed whole is asked what a recorder takes
 
 test('a pitch chosen in the form goes back to the best once another answer is changed', async () => {
   const { page, errors } = await openApp()
-  await chooseFor(page, 'Ode to Joy', 'Change to recorder')
+  await chooseFor(page, 'Ode to Joy', 'Turn into…', 'Change to recorder')
   const pitch = form(page).getByLabel('Pitch')
   const best = await pitch.inputValue()
   for (const [field, answer, bestThen] of [
@@ -241,6 +245,8 @@ test('the form opened from a row by the keyboard stands at the row, and Escape g
   const { page, errors } = await openApp()
   const more = page.getByRole('button', { name: 'More for Ode to Joy' })
   await more.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('menuitem', { name: 'Turn into…' }).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('menuitem', { name: 'Part as a new score' }).focus()
   await page.keyboard.press('Enter')

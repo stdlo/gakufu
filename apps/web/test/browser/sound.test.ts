@@ -973,6 +973,7 @@ test("Export PDF in a score's menu prints the score with every line drawn", asyn
   })
   await page.setViewportSize({ width: 1280, height: 400 })
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menuitem', { name: 'Export…' }).click()
   await page.getByRole('menuitem', { name: 'Export PDF' }).click()
   await page.locator('body[data-printed="4 lines"]').waitFor()
   assert.deepEqual(errors, [])

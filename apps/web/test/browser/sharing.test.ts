@@ -537,6 +537,7 @@ test('a score exported as MIDI, from the library or the editor, opens again as a
       await page
         .getByRole('button', { name: 'More for Study in A minor' })
         .click()
+      await page.getByRole('menuitem', { name: 'Export…' }).click()
       await page.getByRole('menuitem', { name: 'Export MIDI' }).click()
     })(),
   ])
@@ -643,6 +644,7 @@ test('MusicXML whose writer cannot be fetched is not exported, the score’s row
   const page = await openWithout('export')
   const choose = async () => {
     await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+    await page.getByRole('menuitem', { name: 'Export…' }).click()
     await page.getByRole('menuitem', { name: 'Export MusicXML' }).click()
   }
   await choose()

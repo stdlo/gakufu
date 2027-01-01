@@ -57,21 +57,27 @@ test('nothing offered for a score from a link works on the library', () => {
     'exportMidi',
     'print',
   ])
-  assert.deepEqual(
-    libraryActions(['piano']).map(({ label }) => label),
+})
+
+test('the library offers seven things for a score, the files it is made into under one and what is made of it under another', () => {
+  const lines = libraryActions(['piano']).map((action) =>
+    'holds' in action
+      ? [action.label, ...action.holds.map(({ label }) => label)]
+      : [action.label],
+  )
+  assert.deepEqual(lines, [
+    ['Share a link'],
+    ['Export…', 'Save a copy', 'Export MusicXML', 'Export MIDI', 'Export PDF'],
+    ['Duplicate'],
     [
+      'Turn into…',
       'Change to recorder',
       'Change to guitar',
       'Part as a new score',
       'Make a song',
-      'Duplicate',
-      'Share a link',
-      'Save a copy',
-      'Export MusicXML',
-      'Export MIDI',
-      'Export PDF',
-      'Select',
-      'Delete',
     ],
-  )
+    ['Add to a list…'],
+    ['Select'],
+    ['Delete'],
+  ])
 })

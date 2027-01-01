@@ -9,12 +9,21 @@ import { Icon } from './icons.tsx'
 import { useLeaving } from './leaving.ts'
 import { goThroughMenu } from './menuKeys.ts'
 
-export type MenuItem = {
+// An item that does something once it is chosen.
+export type MenuChoice = {
   label: string
   run: () => void
   // Given for each item of a menu that one is chosen from.
   isChosen?: boolean
 }
+
+// An item of a menu: a choice, or one that holds choices, which take the
+// menu's place once it is chosen. The label of one that holds ends with an
+// ellipsis.
+export type MenuItem = MenuChoice | { label: string; holds: MenuChoice[] }
+
+// Goes from the items an item holds to the menu's own.
+const BACK = 'Back'
 
 // A button, of three dots unless it has other words, and the menu it opens
 // under itself. The menu takes
@@ -28,6 +37,8 @@ export function Menu(props: {
   children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  // The items of the item that was chosen to be looked into.
+  const [held, setHeld] = useState<MenuChoice[]>()
 
   const box = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -41,7 +52,7 @@ export function Menu(props: {
     const chosen = menu?.querySelector<HTMLElement>('[aria-checked=true]')
     const first = menu?.querySelector<HTMLElement>('[role^=menuitem]')
     ;(chosen ?? first)?.focus({ preventScroll: true })
-  }, [open])
+  }, [open, held])
 
   useLeaving(box, open, close, closeToTrigger)
 
@@ -52,6 +63,7 @@ export function Menu(props: {
 
   function close() {
     setOpen(false)
+    setHeld(undefined)
   }
 
   // Closing from inside the menu gives the keyboard back to its button.
@@ -61,6 +73,7 @@ export function Menu(props: {
   }
 
   function choose(item: MenuItem) {
+    if ('holds' in item) return setHeld(item.holds)
     closeToTrigger()
     item.run()
   }
@@ -83,17 +96,30 @@ export function Menu(props: {
       </button>
       {open && (
         <div role="menu" aria-label={props.label} data-lies-over="opened">
-          {props.items.map((item) => (
+          {(held ?? props.items).map((item) => {
+            const isChosen = 'holds' in item ? undefined : item.isChosen
+            return (
+              <button
+                key={item.label}
+                role={isChosen === undefined ? 'menuitem' : 'menuitemradio'}
+                aria-checked={isChosen}
+                aria-haspopup={'holds' in item ? 'menu' : undefined}
+                tabIndex={-1}
+                onClick={() => choose(item)}
+              >
+                {item.label}
+              </button>
+            )
+          })}
+          {held && (
             <button
-              key={item.label}
-              role={item.isChosen === undefined ? 'menuitem' : 'menuitemradio'}
-              aria-checked={item.isChosen}
+              role="menuitem"
               tabIndex={-1}
-              onClick={() => choose(item)}
+              onClick={() => setHeld(undefined)}
             >
-              {item.label}
+              {BACK}
             </button>
-          ))}
+          )}
         </div>
       )}
     </div>

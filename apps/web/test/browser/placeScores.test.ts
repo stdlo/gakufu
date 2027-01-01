@@ -731,6 +731,7 @@ test('a duplicate and a part made a new score are new at the place, and a duplic
   await inTrash(phone, 'Copy of Aria').waitFor()
 
   await desk.getByRole('button', { name: 'More for Aria' }).first().click()
+  await desk.getByRole('menuitem', { name: 'Turn into…' }).click()
   await desk.getByRole('menuitem', { name: 'Part as a new score' }).click()
   const form = desk.getByRole('dialog', { name: 'Part as a new score' })
   await form.getByLabel('Instrument').selectOption('Piano')

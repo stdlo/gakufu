@@ -2,8 +2,10 @@ import { setInstrument, type Instrument, type Score } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
 import { useRef, useState } from 'react'
 import {
+  changeList,
   changeScore,
   deleteScore,
+  listLists,
   loadScore,
   type Change,
   type Listed,
@@ -15,10 +17,11 @@ import { useHere } from './book/useHere.tsx'
 import { loadSongs } from './lazy.ts'
 import { useTried } from './features.ts'
 import { factsOf, RowLink, signOf, type Face } from './LibraryRow.tsx'
-import { Menu, type MenuItem } from './Menu.tsx'
+import { withScore as listWith, type ScoreList } from './lists.ts'
+import { Menu, type MenuChoice, type MenuItem } from './Menu.tsx'
 import { duplicate } from './newScores.ts'
 import { printWhenOpen } from './print.ts'
-import { libraryActions } from './scoreActions.ts'
+import { libraryActions, type ScoreAction } from './scoreActions.ts'
 import { SharedNote } from './SharedNote.tsx'
 import { prepareToShare, shareLink, type SharedAs } from './sharing.ts'
 
@@ -70,6 +73,8 @@ export function ScoreRow(props: {
   const [change, setChange] = useState<Change>()
   // The copy last made of the score, while it can still be taken back.
   const [copy, setCopy] = useState<string>()
+  // The lists there were as the menu last opened, for the score to be added to.
+  const [lists, setLists] = useState<ScoreList[]>([])
 
   // The work starts at once, within the press that asked for it.
   async function run(work: () => void | Promise<void>) {
@@ -157,7 +162,15 @@ export function ScoreRow(props: {
     })
   }
 
-  const items: MenuItem[] = libraryActions(instruments).map((action) => {
+  // Adds the score at the end of a list, which has it once.
+  async function addTo(list: ScoreList) {
+    const changed = await changeList(list.id, (now) => listWith(now, id))
+    if (!changed) throw new Error(`“${list.name}” is no longer there.`)
+    setNote({ text: `In “${list.name}”.` })
+    await onChanged()
+  }
+
+  function itemOf(action: ScoreAction): MenuChoice {
     const { label } = action
     switch (action.does) {
       case 'shareLink':
@@ -184,17 +197,37 @@ export function ScoreRow(props: {
         return { label, run: () => withScore(makeSong) }
       case 'duplicate':
         return { label, run: () => withScore(makeCopy) }
+    }
+  }
+
+  const items = libraryActions(instruments).flatMap((action): MenuItem[] => {
+    const { label } = action
+    if ('holds' in action) return [{ label, holds: action.holds.map(itemOf) }]
+    switch (action.does) {
+      case 'addToList': {
+        // With no list of one's own there is none to add to: New makes one.
+        const own = lists.filter((list) => !list.book)
+        const holds = own.map((list) => ({
+          label: list.name,
+          run: () => run(() => addTo(list)),
+        }))
+        return holds.length > 0 ? [{ label, holds }] : []
+      }
       case 'select':
-        return { label, run: props.onSelect }
+        return [{ label, run: props.onSelect }]
       case 'delete':
-        return {
-          label,
-          run: () =>
-            run(async () => {
-              await deleteScore(id)
-              await onDeleted([id])
-            }),
-        }
+        return [
+          {
+            label,
+            run: () =>
+              run(async () => {
+                await deleteScore(id)
+                await onDeleted([id])
+              }),
+          },
+        ]
+      default:
+        return [itemOf(action)]
     }
   })
 
@@ -217,6 +250,7 @@ export function ScoreRow(props: {
         // it, and a choice that needs it says that it could not be read.
         onOpen={() => {
           prepareToShare()
+          void listLists().then(setLists, () => undefined)
           void readAgain().catch(() => undefined)
         }}
       />

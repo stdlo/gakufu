@@ -412,6 +412,7 @@ test('a pen that scrolls the music selects nothing, and one that taps selects', 
 test('a menu stays open through a tap that gives its item no focus, as in Safari', async () => {
   const { page, errors } = await openApp()
   await press(page, 'More for Study in A minor')
+  await page.getByRole('menuitem', { name: 'Turn into…' }).tap()
   const item = page.getByRole('menuitem', { name: 'Change to piano' })
   // Safari takes the focus from what had it and gives it to nothing.
   await item.evaluate((button) => {
@@ -432,6 +433,7 @@ test('a menu stays open through a tap that gives its item no focus, as in Safari
 test('a saved copy opens again whatever ending the phone gave it, and the picker greys none out', async () => {
   const { page, errors } = await openApp()
   await press(page, 'More for Ode to Joy')
+  await page.getByRole('menuitem', { name: 'Export…' }).tap()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('menuitem', { name: 'Save a copy' }).tap(),
@@ -471,6 +473,7 @@ test("every export in a score's menu saves its file within the tap, and the file
     ['Export MIDI', 'Ode to Joy.mid'],
   ] as const) {
     await press(page, 'More for Ode to Joy')
+    await page.getByRole('menuitem', { name: 'Export…' }).tap()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('menuitem', { name: item }).tap(),
@@ -495,6 +498,7 @@ test("every export in a score's menu saves its file within the tap, and the file
   ])
   // With one more, the oldest is no longer held in memory.
   await press(page, 'More for Ode to Joy')
+  await page.getByRole('menuitem', { name: 'Export…' }).tap()
   await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('menuitem', { name: 'Save a copy' }).tap(),

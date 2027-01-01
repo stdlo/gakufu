@@ -476,6 +476,34 @@ test('a list is made from New and takes no room in the library until there is on
   assert.deepEqual(errors, [])
 })
 
+test('a score is added to a list from its row’s menu, at the list’s end and once', async () => {
+  const { page, errors } = await openApp(UPRIGHT)
+  await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
+  await makeList(page, 'Lesson', ['Ode to Joy'])
+  await page.getByRole('link', { name: 'Back to the library' }).tap()
+  for (const title of ['Jingle Bells', 'Jingle Bells', 'Study in A minor']) {
+    await page.getByRole('button', { name: `More for ${title}` }).tap()
+    await page.getByRole('menuitem', { name: 'Add to a list…' }).tap()
+    await page.getByRole('menuitem', { name: 'Lesson' }).tap()
+    await page.getByText('In “Lesson”.').waitFor()
+  }
+  await page
+    .getByRole('listitem')
+    .getByRole('link', { name: /^Lesson/ })
+    .tap()
+  // A list opens at its first piece, and its page is one step back.
+  await page.getByRole('link', { name: 'Back to the list' }).tap()
+  await page
+    .getByRole('button', { name: 'Move Study in A minor', exact: true })
+    .waitFor()
+  assert.deepEqual(await listed(page), [
+    'Ode to Joy',
+    'Jingle Bells',
+    'Study in A minor',
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('a list is ordered from the keyboard, and a score taken out of it stays in the library', async () => {
   const { page, errors } = await openApp(UPRIGHT)
   await makeList(page, 'Evening', [

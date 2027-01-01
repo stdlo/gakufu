@@ -475,6 +475,7 @@ test("a score's menu in the library changes its instrument, and takes the change
     .filter({ hasText: 'Study in A minor' })
   await study.getByText('guitar · 8 measures').waitFor()
   await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Turn into…' }).click()
   await page.getByRole('menuitem', { name: 'Change to piano' }).click()
   await study.getByText('piano · 8 measures').waitFor()
   const changed = await savedScore(page, 'Study in A minor')
@@ -938,11 +939,13 @@ test("a score's menu is for the score as another tab left it", async () => {
   const other = await page.context().newPage()
   await other.goto(page.url())
   await other.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await other.getByRole('menuitem', { name: 'Turn into…' }).click()
   await other.getByRole('menuitem', { name: 'Change to piano' }).click()
   await other.getByText('piano · 8 measures').waitFor()
 
   await page.getByText('guitar · 8 measures').waitFor()
   await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Turn into…' }).click()
   await page.getByRole('menuitem', { name: 'Change to guitar' }).waitFor()
   await page.getByText('piano · 8 measures').waitFor()
   assert.deepEqual(errors, [])
@@ -952,6 +955,7 @@ test('an export from a menu whose score could not be read says so, and hands ove
   const { page, errors } = await openApp(storageThatFails)
   const row = page.getByRole('listitem').filter({ hasText: 'Study in A minor' })
   await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Turn into…' }).click()
   await page.getByRole('menuitem', { name: 'Change to piano' }).click()
   await page.getByText('piano · 8 measures').waitFor()
   await page.evaluate(() => {
@@ -961,6 +965,7 @@ test('an export from a menu whose score could not be read says so, and hands ove
   const downloads: Download[] = []
   page.on('download', (download) => downloads.push(download))
   await page.getByRole('button', { name: 'More for Study in A minor' }).click()
+  await page.getByRole('menuitem', { name: 'Export…' }).click()
   await page.getByRole('menuitem', { name: 'Export MusicXML' }).click()
   assert.equal(
     await row.getByRole('alert').innerText(),

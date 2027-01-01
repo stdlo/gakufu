@@ -106,9 +106,11 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
     await look()
     await close()
   }
-  const pickFor = async (title: string, item: string) => {
+  const pickFor = async (title: string, ...lines: string[]) => {
     await press(page, `More for ${title}`)
-    await page.getByRole('menuitem', { name: item }).tap()
+    for (const line of lines) {
+      await page.getByRole('menuitem', { name: line }).tap()
+    }
   }
 
   await fetchLooks(page)
@@ -141,7 +143,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await pickFor('Ode to Joy', 'Select')
   await look()
   await press(page, 'Cancel')
-  await pickFor('Ode to Joy', 'Part as a new score')
+  await pickFor('Ode to Joy', 'Turn into…', 'Part as a new score')
   await look()
   await close()
   // A link that can't be copied is shown to be copied by hand.

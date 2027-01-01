@@ -69,6 +69,7 @@ test('the words and the chord names of a score make a song, from its row and fro
 
   await toLibrary(page)
   await more('Ode to Joy').click()
+  await choose('Turn into…')
   await choose('Make a song')
   await page.getByText('This score has no words and no chord names.').waitFor()
   assert.deepEqual(errors, [])

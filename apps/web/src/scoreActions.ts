@@ -26,8 +26,13 @@ export type ScoreAction = {
 // What is done with a score as it is, wherever it is from. A score opened from
 // a link is offered these and no others: its id can be that of one of the
 // visitor's own, which what changes a score of the library would then change.
-export const UNCHANGING_ACTIONS: ScoreAction[] = [
-  { label: 'Share a link', command: 'shareLink', does: 'shareLink' },
+const SHARE_LINK: ScoreAction = {
+  label: 'Share a link',
+  command: 'shareLink',
+  does: 'shareLink',
+}
+// The files a score is made into.
+const EXPORTS: ScoreAction[] = [
   { label: 'Save a copy', command: 'saveCopy', does: 'save', save: saveCopy },
   {
     label: 'Export MusicXML',
@@ -45,6 +50,7 @@ export const UNCHANGING_ACTIONS: ScoreAction[] = [
   },
   { label: 'Export PDF', command: 'print', format: 'PDF', does: 'print' },
 ]
+export const UNCHANGING_ACTIONS: ScoreAction[] = [SHARE_LINK, ...EXPORTS]
 
 // What makes a part that is for one instrument one for each of the others.
 export function instrumentActions(now: Instrument): ScoreAction[] {
@@ -75,21 +81,32 @@ export const DUPLICATE: ScoreAction = {
   does: 'duplicate',
 }
 
-// Everything the library offers for one of its scores, in its order, from the
-// instrument of each of its parts: the library lists a score without reading
-// it. A score of several parts is changed part by part, in its own menu.
-// Selecting is of the library's rows, and deleting is the library's alone, since
-// an open score is not deleted from under its editor.
+// What the library alone does with one of its scores. Selecting is of its
+// rows, a list is one of its own, and deleting is the library's alone, since an
+// open score is not deleted from under its editor.
+type LibraryOnly = { label: string; does: 'addToList' | 'select' | 'delete' }
+
+// Everything the library offers for one of its scores, in the order of use,
+// from the instrument of each of its parts: the library lists a score without
+// reading it. A score of several parts is changed part by part, in its own
+// menu. The files it is made into are one line, and so is what is made of it.
 export function libraryActions(
   instruments: Instrument[],
-): (ScoreAction | { label: string; does: 'select' | 'delete' })[] {
+): (ScoreAction | LibraryOnly | { label: string; holds: ScoreAction[] })[] {
   const [only, ...others] = instruments
   return [
-    ...(only && others.length === 0 ? instrumentActions(only) : []),
-    PART_AS_SCORE,
-    MAKE_SONG,
+    SHARE_LINK,
+    { label: 'Export…', holds: EXPORTS },
     DUPLICATE,
-    ...UNCHANGING_ACTIONS,
+    {
+      label: 'Turn into…',
+      holds: [
+        ...(only && others.length === 0 ? instrumentActions(only) : []),
+        PART_AS_SCORE,
+        MAKE_SONG,
+      ],
+    },
+    { label: 'Add to a list…', does: 'addToList' },
     { label: 'Select', does: 'select' },
     { label: 'Delete', does: 'delete' },
   ]
