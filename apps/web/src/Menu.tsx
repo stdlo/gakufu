@@ -82,7 +82,7 @@ export function Menu(props: {
         {props.children ?? <Icon name="more" />}
       </button>
       {open && (
-        <div role="menu" aria-label={props.label}>
+        <div role="menu" aria-label={props.label} data-lies-over="opened">
           {props.items.map((item) => (
             <button
               key={item.label}

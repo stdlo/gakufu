@@ -88,6 +88,7 @@ export function WindowMenu(props: {
         role="menu"
         aria-label="Dock and settings"
         className="window-menu"
+        data-lies-over="top"
         onBeforeToggle={({ newState, currentTarget }) => {
           const from = button.current?.getBoundingClientRect()
           if (newState === 'open' && from) placeAt(currentTarget, from)

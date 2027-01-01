@@ -1042,14 +1042,6 @@
     clip-path: inset(50%);
   }
 
-  /* What opens over them may be see-through, and shows none of them. */
-  .library[data-help='library']:has(> .popover:popover-open) > header::before,
-  .library[data-help='library']:has(> .popover:popover-open)
-    > header
-    > :not([popovertarget='options'], .search) {
-    opacity: 0;
-  }
-
   .library[data-help='library'] > header > .search-opener {
     display: flex;
   }

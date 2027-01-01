@@ -1471,6 +1471,92 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
   }
 })
 
+// Whether anything besides the page lies under what is open: whether a picture
+// of its place, with it made clear, is another one with the page alone. The
+// paper that the music fades into at the foot of a phone is the page's own.
+async function showsMoreThanPage(page: Page, open: Locator): Promise<boolean> {
+  const box = await open.boundingBox()
+  assert.ok(box)
+  // Inside its round corners, and inside the plate of a circle.
+  const inset = 42
+  const clip = {
+    x: box.x + inset,
+    y: box.y + inset,
+    width: box.width - 2 * inset,
+    height: box.height - 2 * inset,
+  }
+  const without = await page.addStyleTag({
+    content: '[data-lies-over], .circle-layer { opacity: 0 !important }',
+  })
+  const under = await page.screenshot({ clip })
+  const alone = await page.addStyleTag({
+    content: `.editor > :not(.work), .work > :not(.stage),
+      .stage > :not(.sheet, .foot-margin), .library > header {
+        visibility: hidden !important;
+      }`,
+  })
+  const ofPage = await page.screenshot({ clip })
+  for (const style of [alone, without]) {
+    await style.evaluate((tag) => tag.parentNode?.removeChild(tag))
+  }
+  return !under.equals(ofPage)
+}
+
+for (const size of [PHONE.viewport, { width: 1180, height: 820 }]) {
+  test(`in Sheer nothing that stands still is seen through what opens over it, on a screen ${size.width} wide`, async () => {
+    const { page, errors } = await openWith(
+      { look: 'sheer', sheer: 'glass', circle: 'on' },
+      { ...PHONE, viewport: size },
+    )
+    const button = (name: string) =>
+      page.getByRole('button', { name, exact: true }).filter({ visible: true })
+    const dialog = (name: string) => page.getByRole('dialog', { name })
+    const shown: string[] = []
+    const look = async (name: string, open: Locator) => {
+      await open.waitFor()
+      await page.waitForFunction(() => document.getAnimations().length === 0)
+      if (await showsMoreThanPage(page, open)) shown.push(name)
+    }
+    await button('New score').tap()
+    await look('New score', dialog('New score'))
+    await page.keyboard.press('Escape')
+    await button('Import').tap()
+    await look('Import', dialog('Import'))
+    await page.keyboard.press('Escape')
+    await page
+      .locator('.rows')
+      .getByRole('button', { name: /^More for/ })
+      .last()
+      .tap()
+    await look('the menu of a row', page.getByRole('menu'))
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('link', { name: /Ode to Joy/ }).tap()
+    await page.locator('.systems svg').first().waitFor()
+    await button('Options').tap()
+    await look('Options', dialog('Options'))
+    await page.keyboard.press('Escape')
+    await page.locator('.circle-button').tap()
+    const plate = page.locator(
+      '.circle-layer:not(.circle-parting) .circle-plate',
+    )
+    await look('the circle', plate)
+    await page.getByRole('menuitem', { name: 'Write' }).tap()
+    await page.locator('.cells').waitFor()
+    await page.locator('.circle-button').tap()
+    await look('the circle while changing', plate)
+    await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
+    await look('More', dialog('More'))
+    await button('Marks').tap()
+    await look('Marks', dialog('Marks'))
+    await page.keyboard.press('Escape')
+    await button('Options').tap()
+    await look('Options while changing', dialog('Options'))
+    assert.deepEqual(shown, [])
+    assert.deepEqual(errors, [])
+  })
+}
+
 test('settings kept before Riso had a simpler print load with the whole of it', async () => {
   const { page, errors } = await openWith({ look: 'riso', accent: 'teal' })
   await page.locator(':root[data-look=riso]').waitFor()

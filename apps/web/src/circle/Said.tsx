@@ -27,7 +27,13 @@ export function Said(props: { taken: Taken; run: Run; onClose: () => void }) {
     top: isRoomOver ? at.y - AWAY : at.y + AWAY,
   }
   return (
-    <div className="circle-said" role="status" ref={box} style={style}>
+    <div
+      className="circle-said"
+      data-lies-over="said"
+      role="status"
+      ref={box}
+      style={style}
+    >
       {word}
       <Tool id="undo" run={run} text="Undo" />
     </div>

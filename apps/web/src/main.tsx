@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { keepAppKeys } from './appKeys.ts'
+import { cutUnderSheer } from './cutUnder.ts'
 import { Failure } from './Failure.tsx'
 import { keepOffKeyboard } from './keyboardRoom.ts'
 import { closeOnPressOutside } from './leaving.ts'
@@ -42,6 +43,7 @@ await dressed
 if (import.meta.env.PROD && 'serviceWorker' in navigator) watchForUpdates()
 
 closeOnPressOutside()
+cutUnderSheer()
 followPointer()
 keepOffKeyboard()
 keepLinksIn()

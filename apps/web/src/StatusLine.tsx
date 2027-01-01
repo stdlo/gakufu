@@ -79,7 +79,7 @@ export function Saying(props: { run: Run }) {
   const needsStop = useNeedsStop()
   if (!notice && !held && !needsStop) return null
   return (
-    <div className="saying">
+    <div className="saying" data-lies-over="said">
       {notice ? <Notice text={notice} /> : <span>{held ? does : REPEATS}</span>}
       {(held || needsStop) && (
         <Tool id={held ? 'select' : 'repeat'} run={props.run} text="Stop" />

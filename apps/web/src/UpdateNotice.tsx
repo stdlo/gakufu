@@ -6,7 +6,7 @@ export function UpdateNotice() {
   const update = useUpdate()
   if (!update.isReady || update.isPutOff) return null
   return (
-    <p className="update" role="status">
+    <p className="update" data-lies-over="notice" role="status">
       {update.isRefused
         ? 'Not reloaded: the score could not be saved.'
         : NEWER_IS_READY}{' '}

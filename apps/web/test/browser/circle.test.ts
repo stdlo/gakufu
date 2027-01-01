@@ -559,7 +559,7 @@ test('a score read by touch has four round buttons over its page and no bar, the
   assert.deepEqual(errors, [])
 })
 
-test('under a camera cut into the screen the round buttons are under it, and nothing in colour shows through what opens over it', async () => {
+test('under a camera cut into the screen the round buttons are under it', async () => {
   const { page, errors } = await openApp()
   await coverEdges(page, { top: 59 })
   const top = async (selector: string) => {
@@ -571,26 +571,22 @@ test('under a camera cut into the screen the round buttons are under it, and not
   assert.equal(back.y, 59)
   const arrow = await top('.editor .way-back .icon')
   assert.equal(arrow.x + arrow.width / 2, back.x + back.width / 2)
-
-  await pressButton(page)
-  assert.equal(await page.locator('.by-thumb > .plays').isVisible(), false)
-  await page.keyboard.press('Escape')
-  await page.locator('.by-thumb > .plays').waitFor()
-  await press(page, 'Options')
-  assert.equal(await page.locator('.by-thumb').isVisible(), false)
-  await page.keyboard.press('Escape')
-  await page.locator('.by-thumb').waitFor()
-
-  await page.getByRole('link', { name: 'Back to the library' }).tap()
-  await press(page, 'Options')
-  const newScore = page.locator('.library > header > .primary')
-  const shown = () =>
-    newScore.evaluate((button) => getComputedStyle(button).opacity)
-  assert.equal(await shown(), '0')
-  await page.keyboard.press('Escape')
-  await page.locator('#options').waitFor({ state: 'hidden' })
-  assert.equal(await shown(), '1')
   assert.deepEqual(errors, [])
+})
+
+test('beside an open Options the buttons by the thumb stay on an iPad held upright, and on a phone, where it reaches them, they go', async () => {
+  for (const [width, height, isInSight] of [
+    [820, 1180, true],
+    [390, 844, false],
+  ] as const) {
+    const { page, errors } = await openApp(width, height)
+    await press(page, 'Play')
+    await page.locator('.plays[data-going]').waitFor()
+    await press(page, 'Options')
+    const pause = page.locator('.by-thumb').getByRole('button').first()
+    assert.equal(await pause.isVisible(), isInSight, `${width} wide`)
+    assert.deepEqual(errors, [])
+  }
 })
 
 for (const { width, height, top, bottom } of COVERED) {

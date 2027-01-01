@@ -244,7 +244,7 @@ export function CircleMenu(props: {
             transformOrigin: `${from.x}px ${from.y}px`,
           }}
         >
-          <div className="circle-plate" />
+          <div className="circle-plate" data-lies-over="opened" />
           <div className="circle-middle" ref={middleBox} aria-hidden="true">
             {rest?.way === 'middle' && (
               <span className="circle-rest" key={rest.count} />

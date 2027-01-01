@@ -123,6 +123,7 @@ export function PlusSheet(props: {
   return (
     <div
       className="plus-sheet"
+      data-lies-over="opened"
       role="dialog"
       aria-label="More"
       ref={box}

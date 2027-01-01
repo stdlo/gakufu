@@ -9,7 +9,7 @@ export function LookNotice() {
   const [passed, setPassed] = useState<LookName>()
   if (!unfetched || passed === unfetched) return null
   return (
-    <p className="update" role="status">
+    <p className="update" data-lies-over="notice" role="status">
       The {LOOKS[unfetched].name} look didn’t load. Check the network.{' '}
       <button onClick={() => location.reload()}>Reload</button>
       <button onClick={() => setPassed(unfetched)}>Later</button>

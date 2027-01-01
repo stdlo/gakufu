@@ -64,19 +64,10 @@
     --paper: #252423;
   }
 
-  /* What opens over the page, and what stands over it. Words on it have the
-     kind's own ink and small print, which read over whatever lies under. */
-  [data-look='sheer']
-    :is(
-      .popover,
-      .palette,
-      .menu [role='menu'],
-      .window-menu,
-      .update,
-      .plus-sheet,
-      .saying,
-      .circle-said
-    ) {
+  /* What opens over the page, and what stands over it, which says so itself.
+     Words on it have the kind's own ink and small print, which read over
+     whatever lies under. */
+  [data-look='sheer'] [data-lies-over] {
     --ink: var(--sheer-ink);
     --soft: var(--sheer-soft);
     background: var(--sheer-material);
@@ -84,6 +75,12 @@
     border-color: var(--sheer-rim);
     box-shadow: var(--sheer-depth);
     color: var(--ink);
+  }
+
+  /* What stands still is not seen through them: `cutUnder.ts` says what is
+     left of it beside them. */
+  [data-look='sheer'] [data-cut] {
+    clip-path: var(--cut, none);
   }
 
   /* A link is told by its line under it: the colour alone would not read. */
@@ -152,6 +149,16 @@
       background: var(--sheer-clear);
       backdrop-filter: var(--sheer-frost);
       box-shadow: var(--sheer-depth);
+    }
+
+    /* A clip on the bar would keep the page out of the blur of what is in it,
+       so the layer and each button has its own. */
+    [data-look='sheer'] .library[data-help='library'] > header[data-cut] {
+      clip-path: none;
+
+      &::before {
+        clip-path: var(--cut, none);
+      }
     }
 
     [data-look='sheer']

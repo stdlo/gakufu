@@ -77,6 +77,7 @@ export function CommandList<Thing>(props: {
     <div
       ref={box}
       className="palette"
+      data-lies-over="top"
       popover="manual"
       role="dialog"
       aria-label={props.name}

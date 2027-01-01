@@ -322,6 +322,7 @@ export function Popover(props: {
       data-held={isHeld || undefined}
       data-under={props.standsUnder}
       data-help={props.about}
+      data-lies-over="top"
       onKeyDown={staysOpen ? undefined : keepTabInside}
       onBeforeToggle={onBeforeToggle}
       onToggle={(event) => {
