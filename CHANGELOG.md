@@ -561,6 +561,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- A phone that is turned with a circle open closes it, where the circle was left under the screen with no button to be seen.
 - Two fingers tapped beside an open Options or “More” no longer undo the music under it.
 - In Riso no line crosses the page under the two round buttons over a score that is read.
 - On an iPad held upright, Play, or Pause, and the round button stay in sight beside an open Options.

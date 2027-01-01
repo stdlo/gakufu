@@ -810,6 +810,16 @@ test('the round button does all of it by taps alone, a second circle and the lis
   assert.deepEqual(errors, [])
 })
 
+test('a circle closes as the screen changes its size, and the round button is there again', async () => {
+  const { page, errors } = await openApp()
+  await pressButton(page)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await circleOn(page).waitFor({ state: 'detached' })
+  await pressButton(page)
+  await choice(page, 'Write').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('a keyboard goes round the circle with its arrows and out of it with Escape', async () => {
   const { page, errors } = await openApp()
   const { x, y } = await notehead(page, 1)

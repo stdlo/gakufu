@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '../icons.tsx'
 import { useLeaving } from '../leaving.ts'
@@ -103,6 +109,17 @@ export function CircleMenu(props: {
     }
   }, [held, choices, isRoundFinger])
   useLayoutEffect(() => layer.current?.focus({ preventScroll: true }), [ring])
+
+  // Its place is worked out from the size of the screen as it opens, so it goes
+  // once that is another one.
+  const leave = useEffectEvent(() => props.onClose())
+  useEffect(() => {
+    const watching = new AbortController()
+    window.addEventListener('resize', () => leave(), {
+      signal: watching.signal,
+    })
+    return () => watching.abort()
+  }, [])
 
   // A circle left open where a finger held belongs to that place on the page,
   // and goes once the page is scrolled from under it.
