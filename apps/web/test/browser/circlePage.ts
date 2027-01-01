@@ -38,6 +38,12 @@ export async function holderOn(page: Page) {
   return {
     ...finger,
     hold,
+    // Comes down and rests only until the circle is open, for a finger that
+    // comes up where it is, which the time it rested makes no difference to.
+    rest: async (point: Point) => {
+      await finger.down(point)
+      await opened(page)
+    },
     choose: async (point: Point, name: string) => {
       await hold(point)
       await finger.goTo(await placeOf(page, name))

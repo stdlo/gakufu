@@ -49,7 +49,7 @@ for (const look of LOOKS) {
         await choice(page, 'Stop').tap()
         await circleOn(page).waitFor({ state: 'detached' })
         const note = await notehead(page, 1)
-        await finger.hold(note)
+        await finger.rest(note)
         await finger.up()
         assert.deepEqual(await straysOn(page), [], `a note, ${shown}`)
         await choice(page, 'Length').tap()
@@ -57,7 +57,8 @@ for (const look of LOOKS) {
         await opened(page)
         assert.deepEqual(await straysOn(page), [], `Length, ${shown}`)
         await choice(page, 'Back').tap()
-        // The circle it came from is whole again before it is pressed.
+        // Finger is where Back was, and a press there right after another is taken
+        // for the same one again.
         await choice(page, 'Finger').waitFor()
         await page.waitForTimeout(400)
         await choice(page, 'Finger').tap()
@@ -67,12 +68,12 @@ for (const look of LOOKS) {
         await page.keyboard.press('Escape')
         await page.keyboard.press('Escape')
         await circleOn(page).waitFor({ state: 'detached' })
-        await finger.hold({ x: note.x, y: note.y + 36 })
+        await finger.rest({ x: note.x, y: note.y + 36 })
         await finger.up()
         assert.deepEqual(await straysOn(page), [], `a measure, ${shown}`)
         await page.keyboard.press('Escape')
         await circleOn(page).waitFor({ state: 'detached' })
-        await finger.hold(note)
+        await finger.rest(note)
         await finger.up()
         await page.keyboard.press('Escape')
         await circleOn(page).waitFor({ state: 'detached' })

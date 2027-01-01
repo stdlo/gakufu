@@ -54,7 +54,10 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
   await second.goto(address)
   await libraryListed(second)
   for (const page of [desk, second]) await page.clock.install()
+  // A tab behind another draws slowly, so each is in front while it is used.
+  await desk.bringToFront()
   await startKeeping(desk)
+  await second.bringToFront()
   await synced(second)
 
   // The second tab is sending the first of two scores when the first
@@ -68,6 +71,7 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
   }
   await syncDue(second)
   await sends.held
+  await desk.bringToFront()
   await openPanel(desk)
   await stopSyncing(desk)
   const before = made.length
@@ -75,11 +79,13 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
 
   // Left in one tab, the place is left in the other, and a score made or
   // changed in either goes nowhere.
+  await second.bringToFront()
   await second.getByRole('button', { name: 'Options' }).click()
   await second.getByRole('button', { name: 'Turn on syncing' }).waitFor()
   await second.keyboard.press('Escape')
   await openScore(second, 'Aria')
   await writeFirstNote(second, 'g')
+  await desk.bringToFront()
   await closePanel(desk)
   await makeScore(desk, 'Courante')
   await desk.keyboard.press('c')

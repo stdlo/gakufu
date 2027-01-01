@@ -204,8 +204,10 @@ export async function firstNote(page: Page, title: string): Promise<string> {
 }
 
 // Empties everything the browser keeps for the app, as clearing its data
-// does, and opens the app again.
+// does, and opens the app again. The app is left first, as a library that is
+// open in a page isn't deleted until the page lets go of it.
 export async function clearStorage(page: Page): Promise<void> {
+  await page.goto(new URL('icon.svg', address).href)
   await page.evaluate(async () => {
     localStorage.clear()
     for (const { name } of await indexedDB.databases()) {
@@ -215,7 +217,7 @@ export async function clearStorage(page: Page): Promise<void> {
       })
     }
   })
-  await page.reload()
+  await page.goto(address)
   await libraryListed(page)
 }
 

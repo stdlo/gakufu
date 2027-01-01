@@ -379,6 +379,8 @@ test('leaving does not wait for a tab that never ends its sync, and a place can 
       .catch(() => undefined)
   })
 
+  // A tab behind another draws slowly.
+  await desk.bringToFront()
   await openPanel(desk)
   await stopSyncing(desk)
   await desk.waitForFunction(
