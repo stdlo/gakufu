@@ -30,7 +30,6 @@ const FIELDS: Record<string, string> = {
   'CommandList.tsx': '.palette > input',
   'CommandMenu.tsx': '.popover .kind',
   'HelpPopover.tsx': '#help',
-  'ImportPdf.tsx': '[name=endpoint]',
   'ImportedSounds.tsx': '[aria-label="Find a sound"]',
   'InstrumentsShown.tsx': '.instruments-shown',
   'Library.tsx': '.library [type=file]',
@@ -43,6 +42,7 @@ const FIELDS: Record<string, string> = {
   'PasteTab.tsx': '#paste-tab',
   'PictureMenu.tsx': '.picture-menu .finder',
   'PlayIn.tsx': '#play-in',
+  'ReadElsewhere.tsx': '[name=endpoint]',
   'ReadInPage.tsx': '#import-pdf [name=pages]',
   'SharedNote.tsx': '.report [aria-label=Link]',
   'Speed.tsx': '#options .speed',
@@ -124,7 +124,11 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await lookIn('Options', 'Help')
   await lookIn('New score')
   await lookIn('Import', 'Paste a tab')
-  await lookIn('Import', 'Import PDF')
+  await press(page, 'Import', 'Import PDF')
+  await page.getByText('A script, for lyrics too').tap()
+  await page.locator('[name=endpoint]').waitFor({ state: 'attached' })
+  await look()
+  await close()
   await press(page, 'Options', 'Turn on syncing')
   await page.locator('#place').getByText('Another server').tap()
   await look()
