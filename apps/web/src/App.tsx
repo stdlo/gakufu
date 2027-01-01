@@ -154,6 +154,10 @@ export function App() {
       const listed = to ? listedAt(to)?.list : undefined
       if (!listed || listed !== readFrom) setFullScreen(false)
       readFrom = listed
+      // Why the last one was not opened is no longer news as another is asked
+      // for. Once it is open would be late: what was dropped on it meanwhile
+      // may have been refused.
+      if (to) setRefusal(undefined)
       setAddress(to)
       setList(listPage())
       setBook(bookAt(hash))
@@ -207,7 +211,6 @@ export function App() {
         return
       }
       if (closing.signal.aborted) return
-      setRefusal(undefined)
       setOpened({ ...open, Screen: editing.EditorScreen })
     }
 
@@ -223,7 +226,6 @@ export function App() {
       try {
         const part = await loadPart()
         if (closing.signal.aborted) return
-        setRefusal(undefined)
         open(part)
       } catch (error) {
         refuse(error instanceof Error ? error.message : String(error))

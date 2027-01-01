@@ -1136,3 +1136,36 @@ test('a file dropped on an open score is opened in its place, and one that is no
   await page.getByRole('alert').getByText('notes.txt could not be').waitFor()
   assert.deepEqual(errors, [])
 })
+
+test('the library says why a file was refused that was dropped just as a score opened', async () => {
+  const { page, errors } = await openApp()
+  const row = page.getByRole('link', { name: /Ode to Joy/ })
+  // The score is open at a moment of its own each time, so the file comes a
+  // little sooner and later, several times over.
+  for (let time = 0; time < 18; time += 1) {
+    const href = await row.getAttribute('href')
+    await page.evaluate(
+      async ([href, wait]) => {
+        location.hash = href ?? ''
+        while (!document.querySelector('.editor, .opening')) {
+          await new Promise(requestAnimationFrame)
+        }
+        await new Promise((resolve) => setTimeout(resolve, wait))
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File(['Not music'], 'notes.txt'))
+        document.body.dispatchEvent(
+          new DragEvent('drop', {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer,
+          }),
+        )
+      },
+      [href, time % 6] as const,
+    )
+    await libraryListed(page)
+    const said = page.getByRole('alert').getByText('notes.txt could not be')
+    await said.waitFor({ timeout: 3000 })
+  }
+  assert.deepEqual(errors, [])
+})
