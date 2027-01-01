@@ -289,7 +289,7 @@
     :is(
       .status,
       .saying,
-      .typed-line,
+      .find-line,
       .plus-sheet,
       .bar.under,
       .under-score:not(:empty)

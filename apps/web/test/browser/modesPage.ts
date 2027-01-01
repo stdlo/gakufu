@@ -282,7 +282,7 @@ export function topWords(page: Page): Promise<string[]> {
 
 // The words the top bar can do without, the least needed first.
 export const LEAST_NEEDED = [
-  ...['issues', 'Help', 'Commands', 'Full screen', 'Piano'],
+  ...['issues', 'Help', 'Find', 'Full screen', 'Piano'],
   ...['Fingering', 'Options', 'View', 'Edit'],
 ]
 

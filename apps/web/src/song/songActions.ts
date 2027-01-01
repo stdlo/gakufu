@@ -1,12 +1,12 @@
 // What is done with a song as it is, wherever it is from: one list, which its
-// row in the library, its own menu, and the command list all read.
+// row in the library, its own menu, and Find all read.
 
 export type SongAction = {
   does: 'shareLink' | 'saveCopy' | 'makeScore' | 'saveChordPro' | 'print'
   label: string
   // The kind of file it exports to another program, if it does.
   format?: string
-  // Its keys, and what the command list finds it by besides.
+  // Its keys, and what Find finds it by besides.
   keys: string[]
   words: string
 }

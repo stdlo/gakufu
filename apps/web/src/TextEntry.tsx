@@ -192,7 +192,7 @@ export function TextEntry(props: {
     inVerse(input, (editor) => changeVerse(editor, by))
   }
 
-  // A button of the bar, or the command list, asks the box for what one
+  // A button of the bar, or Find, asks the box for what one
   // of its keys does.
   useEffect(() => {
     setOpenBox((action) => {

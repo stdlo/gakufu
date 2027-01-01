@@ -216,7 +216,7 @@ type ThisSongProps = {
   onHear: (sound: Sound) => void
   // Says why nothing was done, or with nothing that this is over.
   onNotice: (notice: string | undefined) => void
-  onCommands: () => void
+  onFind: () => void
 }
 
 // Which song it is, what is done with it, and under that what is set for it. A
@@ -302,8 +302,8 @@ export function ThisSong(props: ThisSongProps) {
       ways={
         <>
           <WaysByTouch>
-            <button className="tool" onClick={props.onCommands}>
-              Commands
+            <button className="tool" onClick={props.onFind}>
+              Find
             </button>
           </WaysByTouch>
           <ToolsButton />

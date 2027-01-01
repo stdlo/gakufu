@@ -318,7 +318,7 @@ export function ThisScore(props: {
       ways={
         <>
           <WaysByTouch>
-            <Tool id="palette" run={leaving} text="Commands" />
+            <Tool id="find" run={leaving} text="Find" />
           </WaysByTouch>
           <ToolsButton />
         </>

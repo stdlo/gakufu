@@ -1,6 +1,6 @@
-// The typed line: what is typed after `:` runs a command by the name the
-// table of commands gives it, so the line is another way to the same commands
-// and no list of its own. It offers what else the words so far may mean.
+// The Find line: what is typed on it runs a command by the name the table of
+// commands gives it, so the line is another way to the same commands and no
+// list of its own. It offers what else the words so far may mean.
 
 import {
   answeredWith,
@@ -29,10 +29,10 @@ export type Line = {
   offer?: string
 }
 
-const ASKS = 'Type a mark, a key, a tempo, or anything the app does.'
+const ASKS = 'A mark, a key, a tempo, or anything else.'
 
-// What is offered on an empty line before anything was ever used: one of each
-// sort, to show what the line takes.
+// What an empty line offers after what was used: one of each sort, to show
+// what the line takes, before everything else there is.
 const TO_START_WITH = [
   'staccato',
   'mf',
@@ -122,9 +122,12 @@ export function lineOffers(
   const line = plain(text)
   if (line === '') {
     const every = new Map(withAnswers(choices).map((one) => [one.typed, one]))
-    const names = [...new Set([...usedFirst(), ...TO_START_WITH])]
-    const offers = names.flatMap((typed) => every.get(typed) ?? [])
-    return { offers, isWhole: false }
+    const names = new Set([...usedFirst(), ...TO_START_WITH])
+    const first = [...names].flatMap((typed) => every.get(typed) ?? [])
+    const others = choicesFound('', editor, where).filter(
+      ({ typed }) => !names.has(typed),
+    )
+    return { offers: [...first, ...others], isWhole: false }
   }
   const deed = deedIn(text, choices, editor)
   const asked = questionIn(text, choices)
@@ -145,8 +148,11 @@ export function lineOffers(
   const isAsking = asked?.answer === '' && answers.length > 0
   const isMistaken =
     !deed && asked !== undefined && !isAsking && near.length === 0
+  // A command named whole stands first though it cannot be done here, so that
+  // its row says where it can be, and its key.
+  const isNamed = deed !== undefined && withAnswers(choices).includes(deed)
   return {
-    offers: isDone ? [deed, ...answers] : answers,
+    offers: deed && (isDone || isNamed) ? [deed, ...answers] : answers,
     isWhole: isMistaken || (deed !== undefined && !isDone && !isAsking),
   }
 }

@@ -148,7 +148,7 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
   assert.deepEqual(errors, [])
 })
 
-// The link that “Share a link” copies, from the command list of the open score.
+// The link that “Share a link” copies, from Find in the open score.
 async function copiedLink(page: Page, length: number): Promise<string> {
   await page.context().grantPermissions(clipboardPermissions)
   await runCommand(page, 'share a link')
@@ -510,7 +510,7 @@ test('where the browser neither shares nor copies, the link is there to be copie
 test('when a score from a link cannot be drawn, it is not said to be saved', async () => {
   const { page } = await openLink(linkTo(odeToJoy()))
   await page.locator('.systems svg').first().waitFor()
-  // The browser itself fails while the command list is drawn.
+  // The browser itself fails while Find is drawn.
   await page.evaluate(() => {
     const { toLowerCase } = String.prototype
     String.prototype.toLowerCase = function () {

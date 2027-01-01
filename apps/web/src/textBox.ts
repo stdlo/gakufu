@@ -1,4 +1,4 @@
-// The lyric or chord box that is open, for a button or the command list to
+// The lyric or chord box that is open, for a button or Find to
 // have it do what one of its keys does.
 
 import type { BoxAction } from './command.ts'

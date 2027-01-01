@@ -294,7 +294,7 @@ export function ScoreSurface(props: {
       selection,
       cursor,
     }
-    // What is only looked at, in a menu or on the typed line, moves no page.
+    // What is only looked at, in a menu or on the Find line, moves no page.
     const isLookedAt = before.score !== score && before.kept === kept
     const isSamePlace =
       before.selection?.head === selection?.head && before.cursor === cursor

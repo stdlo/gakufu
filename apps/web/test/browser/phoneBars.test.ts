@@ -137,7 +137,7 @@ test('“+” says what it is, has only what the kit’s mode offers under plain
   await more.tap()
   assert.equal(await sheet.getByRole('button', { name: 'Tie' }).count(), 0)
   await press(page, 'Search')
-  await page.getByRole('combobox', { name: 'Search commands' }).fill('later')
+  await page.getByRole('combobox', { name: 'Find' }).fill('later')
   await page.getByRole('option', { name: /note later/ }).waitFor()
   assert.deepEqual(errors, [])
 })
@@ -547,9 +547,7 @@ for (const [instrument, title] of [
       assert.deepEqual(await pressed(inBar), named(inKit), mode)
       await press(page, 'More to put on or do')
       assert.deepEqual(
-        (await pressed(plus.locator(inPlus))).filter(
-          (name) => name !== 'Command list',
-        ),
+        (await pressed(plus.locator(inPlus))).filter((name) => name !== 'Find'),
         named(rest),
         `“+” in ${mode}`,
       )
@@ -564,7 +562,7 @@ for (const [instrument, title] of [
 // Does what only the search in “+” has, by its name.
 async function search(page: Page, title: string): Promise<void> {
   await change(page, 'Search')
-  await page.getByRole('combobox', { name: 'Search commands' }).fill(title)
+  await page.getByRole('combobox', { name: 'Find' }).fill(title)
   await page.getByRole('option', { name: title, exact: true }).tap()
 }
 
@@ -900,17 +898,17 @@ for (const [width, height] of [
   })
 }
 
-test('keys are named in the command list once a key has been pressed, and not before', async () => {
+test('keys are named in Find once a key has been pressed, and not before', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Options', 'Commands')
+  await press(page, 'Options', 'Find')
   const key = page
     .getByRole('option', { name: 'Undo' })
     .getByText('Ctrl+Z', { exact: false })
   assert.equal(await key.isVisible(), false)
   await page.keyboard.press('Escape')
   await page.keyboard.press('ArrowRight')
-  await press(page, 'Options', 'Commands')
+  await press(page, 'Options', 'Find')
   assert.equal(await key.isVisible(), true)
   assert.deepEqual(errors, [])
 })

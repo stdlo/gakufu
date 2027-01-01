@@ -1,4 +1,4 @@
-// What was run lately from a menu, the command list, or the typed line on this
+// What was run lately from a menu or from Find on this
 // device, by what is typed for each, so that what is used most is found first.
 
 const KEY = 'gakufu.used'

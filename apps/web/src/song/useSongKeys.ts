@@ -36,15 +36,14 @@ export function useSongKeys(on: {
   leave: () => void
   saveCopy: () => void
   print: () => void
-  openCommands: () => void
-  openLine: () => void
+  openFind: () => void
   openHelp: () => void
 }): void {
   // What a key does together with Ctrl, or with Command on a Mac.
   function withControl({ key, shiftKey }: KeyboardEvent) {
     switch (key.toLowerCase()) {
       case 'k':
-        return on.openCommands
+        return on.openFind
       case 'p':
         return on.print
       case 'z':
@@ -74,7 +73,7 @@ export function useSongKeys(on: {
       case 'r':
         return on.toggleFullScreen
       case ':':
-        return on.openLine
+        return on.openFind
       case 'f1':
       case '?':
         return on.openHelp

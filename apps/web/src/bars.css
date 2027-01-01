@@ -331,9 +331,9 @@
   }
 }
 
-/* The typed line, over the status line: what is typed, and what Enter
+/* The Find line, over the status line: what is typed, and what Enter
    will do with it. */
-.typed-line {
+.find-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -344,24 +344,23 @@
   flex: none;
 }
 
-.typed-line label {
+.find-line label {
   display: flex;
   align-items: center;
   gap: var(--space-6);
+}
+
+.find-line input {
+  width: 24ch;
   font-family: ui-monospace, monospace;
 }
 
-.typed-line input {
-  width: 24ch;
-  font-family: inherit;
-}
-
-.typed-line output {
+.find-line output {
   color: var(--soft);
   font-size: var(--text-small);
 }
 
-.typed-line output.does {
+.find-line output.does {
   color: var(--ink);
 }
 
@@ -379,19 +378,19 @@
   inset: 0 0 auto;
 }
 
-.over-page > .typed-line {
+.over-page > .find-line {
   display: grid;
   grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
   box-sizing: border-box;
   height: 100%;
 }
 
-.over-page.at-head > .typed-line {
+.over-page.at-head > .find-line {
   border-top: none;
   border-bottom: var(--line) solid var(--edge);
 }
 
-.typed-line .found {
+.find-line .found {
   grid-column: 1 / -1;
   align-self: start;
   max-width: 760px;

@@ -1,5 +1,5 @@
-// Finding a thing by typing, which the menus of the editing bar, the command
-// list, and the typed line all do in this one way.
+// Finding a thing by typing, which the menus of the editing bar and Find do in
+// this one way.
 
 // What a thing is found by.
 export type Findable = {
@@ -7,8 +7,10 @@ export type Findable = {
   // A word or two for it on a button, and a finger's.
   name?: string | undefined
   byTouch?: string | undefined
-  // What is typed on the line that `:` opens.
+  // What is typed for it on the Find line.
   typed?: string | undefined
+  // What it was called before.
+  formerly?: string[] | undefined
   // The word it is best known by, where that is not its name.
   knownAs?: string | undefined
   // What else it is called.
@@ -39,7 +41,8 @@ function beginsWords(said: string, words: string[]): boolean {
 export function howFar(one: Findable, text: string): number | undefined {
   const typed = plain(text)
   const words = typed.split(' ')
-  const names = [one.typed, one.title, one.name, one.byTouch]
+  const names = [one.typed, one.title, one.name, one.byTouch, one.formerly]
+    .flat()
     .filter((name) => name !== undefined)
     .map(plain)
   const also = plain(one.words ?? '')

@@ -2721,7 +2721,7 @@ test('an octave line made longer over a line break loses its hook on the line it
     for (const key of [...keys, ':']) await page.keyboard.press(key)
     await page.keyboard.type(line)
     await page.keyboard.press('Enter')
-    await page.locator('.typed-line').waitFor({ state: 'detached' })
+    await page.locator('.find-line').waitFor({ state: 'detached' })
   }
   assert.deepEqual(await drawn(), ['hooked', 'none', 'none'])
   // The first six measures selected, the line goes on into the sixth.

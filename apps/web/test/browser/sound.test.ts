@@ -169,13 +169,13 @@ test('a sound is heard and then chosen in “This score”, its recordings fetch
   assert.deepEqual(errors, [])
 })
 
-test("a part's sound is chosen from the command list while viewing, and its instrument's own is no choice", async () => {
+test("a part's sound is chosen from Find while viewing, and its instrument's own is no choice", async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const choose = async (sound: string) => {
     await page.keyboard.press('Control+k')
     await page
-      .getByRole('combobox', { name: 'Search commands' })
+      .getByRole('combobox', { name: 'Find' })
       .fill(`played as ${sound}`)
     await page.keyboard.press('Enter')
     return (await savedScore(page, 'Ode to Joy')).parts[0]
@@ -221,7 +221,7 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   assert.deepEqual(errors, [])
 })
 
-test('a sound chosen from the command list says how much it fetches, is fetched at once, and says so where it cannot be', async () => {
+test('a sound chosen from Find says how much it fetches, is fetched at once, and says so where it cannot be', async () => {
   const { page, errors } = await openApp(notesCounted)
   let isRefused = true
   await page.route('**/later/sounds/**', (route) =>
@@ -231,7 +231,7 @@ test('a sound chosen from the command list says how much it fetches, is fetched 
   const choose = async () => {
     await page.keyboard.press('Control+k')
     await page
-      .getByRole('combobox', { name: 'Search commands' })
+      .getByRole('combobox', { name: 'Find' })
       .fill('played as grand piano')
     await page
       .getByRole('option', {
@@ -446,16 +446,14 @@ test('a file that is no soundfont, a damaged one, and one there is no room for a
   assert.deepEqual(errors, [])
 })
 
-test('“Import a sound” in the command list opens Options and asks for the file', async () => {
+test('“Import a sound” in Find opens Options and asks for the file', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   // The browser hands choosers to the test only from a moment after it is
   // asked to.
   const chooser = page.waitForEvent('filechooser')
   await page.keyboard.press('Control+k')
-  await page
-    .getByRole('combobox', { name: 'Search commands' })
-    .fill('soundfont')
+  await page.getByRole('combobox', { name: 'Find' }).fill('soundfont')
   await page.keyboard.press('Enter')
   await (await chooser).setFiles(TONES)
   await page.getByRole('region', { name: 'Test tones' }).waitFor()

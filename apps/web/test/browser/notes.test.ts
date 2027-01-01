@@ -101,12 +101,12 @@ test('Delete held down takes the selected rest out and nothing after it', async 
   assert.deepEqual(errors, [])
 })
 
-test('Shift+M makes one voice of two, from the command list too, a deleted rest of a second voice is no longer drawn, and Ctrl+A takes Shift+R and Shift+X to the whole score', async () => {
+test('Shift+M makes one voice of two, from Find too, a deleted rest of a second voice is no longer drawn, and Ctrl+A takes Shift+R and Shift+X to the whole score', async () => {
   const { page, errors } = await openApp()
   await openAccompaniment(page)
   await page.keyboard.press('Control+k')
   await page
-    .getByRole('combobox', { name: 'Search commands' })
+    .getByRole('combobox', { name: 'Find' })
     .fill('make this staff one voice')
   await page.keyboard.press('Enter')
   assert.deepEqual(await savedVoices(page, 0, 0), [
@@ -1118,7 +1118,7 @@ test('a tempo that is none is refused with why, the field has the score’s agai
   assert.deepEqual(errors, [])
 })
 
-test('text of several lines is typed in This score and stands over the music, on paper too, and under it from the typed line', async () => {
+test('text of several lines is typed in This score and stands over the music, on paper too, and under it from Find', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
@@ -2227,7 +2227,7 @@ async function drawnAnew(page: Page, title: string): Promise<string[]> {
 
 async function typeLine(page: Page, line: string): Promise<void> {
   await page.keyboard.press(':')
-  await page.getByRole('combobox', { name: 'Typed line' }).waitFor()
+  await page.getByRole('combobox', { name: 'Find' }).waitFor()
   await page.keyboard.type(line)
   await page.keyboard.press('Enter')
 }

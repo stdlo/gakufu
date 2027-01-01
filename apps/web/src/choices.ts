@@ -1,4 +1,4 @@
-// Everything that can be run from a menu, the command list, or the typed line:
+// Everything that can be run from a menu or from Find:
 // each command of the table, each common answer of one that asks, and each
 // choice whose answers are commands of their own.
 
@@ -55,10 +55,20 @@ export function isTypedTold({ typed, group }: Command): boolean {
 }
 
 function saidOf(command: Command): Said {
-  const { title, name, knownAs, words, byTouch, picture } = command
+  const { title, name, formerly, knownAs, words, byTouch, picture } = command
   const typed = typedName(command)
   const label = labelOf(command)
-  return { title, label, name, typed, knownAs, words, byTouch, picture }
+  return {
+    title,
+    label,
+    name,
+    typed,
+    formerly,
+    knownAs,
+    words,
+    byTouch,
+    picture,
+  }
 }
 
 function deedOf(command: Command): Deed {

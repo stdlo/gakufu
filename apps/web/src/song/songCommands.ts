@@ -1,4 +1,4 @@
-// Everything that can be done with an open song, for the command list, with its
+// Everything that can be done with an open song, for Find, with its
 // keys.
 
 import type { Song } from '@gakufu/song'
@@ -14,6 +14,8 @@ export type SongCommand = {
   title: string
   words?: string
   keys: string[]
+  // What is typed before its answer, where it asks for one.
+  typed?: string
   ask?: string
   run: (answer: string) => void
 }
@@ -38,7 +40,6 @@ export function songCommands(on: {
   takeRiff: (riff: RiffPlace) => void
   duplicate: () => void
   openNeighbour: (direction: 1 | -1) => void
-  openLine: () => void
   showOptions: () => void
   openHelp: () => void
 }): SongCommand[] {
@@ -78,10 +79,11 @@ export function songCommands(on: {
     { title: 'Redo', keys: ['Shift+U', 'Ctrl+Shift+z'], run: on.redo },
     move(1),
     move(-1),
-    ...ASKED.map(({ title, words, ask, read }) => ({
+    ...ASKED.map(({ typed, title, words, ask, read }) => ({
       title,
       words,
       keys: [],
+      typed,
       ask,
       run: (answer: string) => {
         const { says, change } = read(answer, song)
@@ -144,12 +146,6 @@ export function songCommands(on: {
       keys: [],
       run: () => chooseSetting('songColumns', columns),
     })),
-    {
-      title: 'Type a command',
-      words: 'line',
-      keys: [':'],
-      run: on.openLine,
-    },
     {
       title: 'Options',
       words: 'title artist strum look dark',

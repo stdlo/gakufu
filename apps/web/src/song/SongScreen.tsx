@@ -18,12 +18,9 @@ import {
 } from 'react'
 import { saveNow, useUnsaved } from '../autosave.ts'
 import { keepAwake } from '../awake.ts'
-import { CommandList } from '../CommandList.tsx'
 import type { Named } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
-import { found } from '../finding.ts'
 import { Help } from '../HelpPopover.tsx'
-import { LineBox } from '../LineBox.tsx'
 import { LinkedBar } from '../LinkedBar.tsx'
 import { setFullScreen, useFullScreen } from '../fullScreen.ts'
 import { goBackTo } from '../goingBack.ts'
@@ -70,9 +67,10 @@ import { GoingRow } from './GoingRow.tsx'
 import type { OpenSong } from './openSong.ts'
 import type { SongAction } from './songActions.ts'
 import { saveChordPro, saveSongCopy, shareSong } from './songFiles.ts'
-import { readSongLine, TRANSPOSE, type Changed } from './songLine.ts'
+import { TRANSPOSE, type Changed } from './songLine.ts'
 import { SongBar } from './SongBar.tsx'
-import { songCommands, type SongCommand } from './songCommands.ts'
+import { songCommands } from './songCommands.ts'
+import { SongFind } from './SongFind.tsx'
 import { SongSheet } from './SongSheet.tsx'
 import { SongText } from './SongText.tsx'
 import { SongTools, transposedBy } from './SongTools.tsx'
@@ -118,7 +116,7 @@ export function SongScreen(props: {
   const isFull = useFullScreen()
   // Whether it is asked if the text is closed all the same.
   const [asksToClose, setAsksToClose] = useState(false)
-  const [typing, setTyping] = useState<'commands' | 'line'>()
+  const [finding, setFinding] = useState(false)
   // What was last said, until the next thing is done.
   const [notice, setNotice] = useState<string>()
   // What came of the last “Share a link”, until something else is done.
@@ -358,10 +356,10 @@ export function SongScreen(props: {
     openNeighbour: (direction: 1 | -1) => goToNeighbour(direction),
     togglePlaying: goer.togglePlaying,
     toggleScrolling: goer.toggleScrolling,
-    openLine() {
+    openFind() {
       // The line stands with the bars.
       setFullScreen(false)
-      setTyping('line')
+      setFinding(true)
     },
     openHelp: () => showPopover('help'),
   }
@@ -389,7 +387,6 @@ export function SongScreen(props: {
     },
     saveCopy: () => saveSongCopy(song),
     print,
-    openCommands: () => setTyping('commands'),
   })
 
   // A tap on either side turns the page, and one in the middle takes the bars
@@ -518,14 +515,13 @@ export function SongScreen(props: {
                 {notice}
               </p>
             )}
-            {typing === 'line' && (
-              <LineBox
-                read={(line) => {
-                  const { says, change: made } = readSongLine(line, song)
-                  return { says, run: made && (() => change(made)) }
-                }}
+            {finding && (
+              <SongFind
+                commands={commands}
+                song={song}
+                onChange={change}
                 onRefused={setNotice}
-                onClose={() => setTyping(undefined)}
+                onClose={() => setFinding(false)}
               />
             )}
             {isByTouch && tools}
@@ -555,23 +551,6 @@ export function SongScreen(props: {
         )}
       </div>
       {list && !text && <ListBar title={song.title} list={list} />}
-      {typing === 'commands' && (
-        <CommandList<SongCommand>
-          name="Commands"
-          search="Search commands"
-          find={(text, asking) =>
-            asking
-              ? []
-              : found(commands, text).map((command) => ({
-                  thing: command,
-                  row: { title: command.title, keys: command.keys },
-                  asks: command.ask,
-                }))
-          }
-          onRun={(command, answer) => command.run(answer)}
-          onClose={() => setTyping(undefined)}
-        />
-      )}
       <ChordPopover
         song={song}
         shapes={songShapes}
@@ -601,7 +580,7 @@ export function SongScreen(props: {
           void hearSound(sound, timbre, setNotice)
         }}
         onNotice={setNotice}
-        onCommands={() => setTyping('commands')}
+        onFind={on.openFind}
       />
       <Help Entries={HelpEntries} />
     </div>

@@ -52,16 +52,6 @@ function fromAnyMode(enter: (editor: Editor) => Editor) {
 
 export const MODE_COMMANDS: Command[] = [
   {
-    kind: 'app',
-    via: 'palette',
-    id: 'line',
-    title: 'Type a line',
-    words: 'key time clef tempo mark name',
-    key: ':',
-    hint: 'a typed line',
-    act: (shell) => shell.openLine(),
-  },
-  {
     kind: 'modes',
     button: 'edit',
     name: 'Notes',

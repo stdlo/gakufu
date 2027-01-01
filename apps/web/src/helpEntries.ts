@@ -41,7 +41,7 @@ type Place =
   | 'playIn'
   | 'issues'
   | 'comparing'
-  | 'line'
+  | 'find'
 
 // What a thing on the screen names with `data-help` for Help to open at.
 export type HelpEntry = Topic | Place
@@ -66,7 +66,7 @@ const ACCIDENTAL: KeyRow = {
   does: 'Sharp, flat',
   runs: [['sharpen'], ['flatten']],
 }
-const ANYTHING: KeyRow = { does: 'Find anything else', runs: [['palette']] }
+const ANYTHING: KeyRow = { does: 'Find anything else', runs: [['find']] }
 const STOP: KeyRow = { does: 'Keep it, and stop', runs: [['keepText']] }
 
 export const ENTRIES: Record<HelpEntry, Entry> = {
@@ -390,8 +390,8 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
       '“Same as page” ticks it and goes on. Mend a wrong note first.',
     ],
   },
-  line: {
-    title: 'The typed line',
+  find: {
+    title: 'Find',
     lines: [
       'Type what you want: a mark, “key G”, “tempo 90”. It says what Enter will do.',
       'Tab finishes a word, and the arrows choose. Esc closes it.',

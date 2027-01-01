@@ -150,14 +150,12 @@ test('lyrics typed under a melody move from note to note', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('a command run from the palette transposes the score', async () => {
+test('a command run from Find transposes the score', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Moved')
   await page.keyboard.press('c')
   await page.keyboard.press('Control+k')
-  await page
-    .getByRole('combobox', { name: 'Search commands' })
-    .fill('transpose up a tone')
+  await page.getByRole('combobox', { name: 'Find' }).fill('transpose up a tone')
   await page.keyboard.press('Enter')
 
   const score = await savedScore(page, 'Moved')
@@ -649,17 +647,17 @@ test('H and L go from note to note, and Shift with J or K changes the note', asy
   assert.deepEqual(errors, [])
 })
 
-test('the command list has every command with its key, whatever the mode', async () => {
+test('Find has every command with its key, whatever the mode', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('Control+k')
-  await page.getByRole('combobox', { name: 'Search commands' }).fill('stack')
+  await page.getByRole('combobox', { name: 'Find' }).fill('stack')
   const stack = page.getByRole('option', { name: /^Stack/ })
   assert.equal(
     await stack.innerText().then((text) => text.replace(/\s+/g, ' ')),
     'Stack in Notes O',
   )
-  await page.getByRole('combobox', { name: 'Search commands' }).fill('note g')
+  await page.getByRole('combobox', { name: 'Find' }).fill('note g')
   const letter = page.getByRole('option', { name: /^Note G/ })
   assert.equal(
     await letter.innerText().then((text) => text.replace(/\s+/g, ' ')),
@@ -690,8 +688,7 @@ test('a press on the music that closes something open over it changes nothing', 
   const { x, y } = await overNote(page, 1)
   const covers: [open: () => Promise<void>, cover: string][] = [
     [() => openOptions(page), '#options:popover-open'],
-    [() => page.keyboard.press('Control+k'), '.palette'],
-    [() => page.keyboard.press(':'), '.typed-line'],
+    [() => page.keyboard.press('Control+k'), '.find-line'],
   ]
   // A tool that would change the score, and that stands first in its bar: how
   // much of the bar Options covers goes by the letters the browser has.
@@ -719,16 +716,13 @@ test('a press on the music that closes something open over it changes nothing', 
   assert.deepEqual(errors, [])
 })
 
-test('no key reaches the score behind the command list or the typed line', async () => {
+test('no key reaches the score behind Find, whichever key opened it', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  for (const [key, name] of [
-    ['Control+k', 'Search commands'],
-    [':', 'Typed line'],
-  ] as const) {
+  for (const key of ['Control+k', ':']) {
     await page.keyboard.press(key)
-    const box = page.getByLabel(name, { exact: true })
+    const box = page.getByRole('combobox', { name: 'Find' })
     await box.waitFor()
     await page.keyboard.press('Tab')
     await page.keyboard.press('n')
@@ -962,7 +956,7 @@ test('the question mark opens Help at the mode it is pressed in, with the keys t
     'Round and round %',
     'Fingering, piano P Y',
     'Edit E',
-    'Find anything else Ctrl+K',
+    'Find anything else :',
   ])
   await page.keyboard.press('Escape')
 
@@ -978,7 +972,7 @@ test('the question mark opens Help at the mode it is pressed in, with the keys t
     'A chord: the next notes stack O',
     'Tie, slur T S',
     'Undo, redo Ctrl+Z Shift+U',
-    'Find anything else Ctrl+K',
+    'Find anything else :',
   ])
   await page.keyboard.press('Escape')
   await help.waitFor({ state: 'hidden' })

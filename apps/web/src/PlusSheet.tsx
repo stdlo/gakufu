@@ -154,7 +154,7 @@ export function PlusSheet(props: {
           {tools(toolsIn('whole'))}
         </div>
       </section>
-      <Tool id="palette" run={run} icon="search" text="Search" />
+      <Tool id="find" run={run} icon="search" text="Search" />
     </div>
   )
 }

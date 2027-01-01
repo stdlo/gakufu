@@ -38,15 +38,15 @@ import {
   pianoKey,
 } from './phoneScreenPage.ts'
 
-test('on a phone the piano keys are asked for from the command list, are there while notes are written, and end that as they are closed', async () => {
+test('on a phone the piano keys are asked for from Find, are there while notes are written, and end that as they are closed', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const keys = page.locator('.entry-piano button')
   const ask = async () => {
-    await page.getByRole('combobox', { name: 'Search commands' }).fill('piano')
+    await page.getByRole('combobox', { name: 'Find' }).fill('piano')
     await page.getByRole('option', { name: 'Piano', exact: true }).tap()
   }
-  await press(page, 'Options', 'Commands')
+  await press(page, 'Options', 'Find')
   await ask()
   await keys.first().waitFor()
   await page.locator('.entry-piano [data-midi="69"]').tap()
@@ -688,7 +688,7 @@ for (const [width, height] of UPRIGHT) {
     assert.deepEqual(errors, [])
   })
 
-  test(`a finger is offered no typed line, no option about keys, and no MIDI its browser can’t hear, until a key is pressed, ${width} wide`, async () => {
+  test(`a finger is told no word to type, no option about keys, and no MIDI its browser can’t hear, until a key is pressed, ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await page.evaluate(() =>
       Reflect.deleteProperty(Navigator.prototype, 'requestMIDIAccess'),
@@ -699,12 +699,12 @@ for (const [width, height] of UPRIGHT) {
       await page.getByRole('tab', { name: 'Gakufu' }).tap()
       const shown = await page.getByText('Keys', { exact: true }).isVisible()
       await press(page, 'Close')
-      await press(page, 'Options', 'Commands')
-      const line = await page.getByText('Type a line').isVisible()
+      await press(page, 'Options', 'Find')
+      const typed = await page.locator('[role=option] code').first().isVisible()
       await page.keyboard.press('Escape')
-      return { shown, line }
+      return { shown, typed }
     }
-    assert.deepEqual(await aboutKeys(), { shown: false, line: false })
+    assert.deepEqual(await aboutKeys(), { shown: false, typed: false })
     await change(page, 'Play in')
     assert.deepEqual(
       await page.getByLabel('From').locator('option').allTextContents(),
@@ -712,7 +712,7 @@ for (const [width, height] of UPRIGHT) {
     )
     await press(page, 'Close', 'Done')
     await page.keyboard.press('ArrowRight')
-    assert.deepEqual(await aboutKeys(), { shown: true, line: true })
+    assert.deepEqual(await aboutKeys(), { shown: true, typed: true })
     assert.deepEqual(errors, [])
   })
 }

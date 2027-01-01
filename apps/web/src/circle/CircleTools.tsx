@@ -150,7 +150,7 @@ export function CircleTools(props: {
     const menu = document.querySelector<HTMLElement>(
       '[popover=auto]:popover-open',
     )
-    if (chosen?.id === 'palette') writing.current = undefined
+    if (chosen?.id === 'find') writing.current = undefined
     else if (menu) {
       menu.addEventListener('toggle', function onToggle({ newState }) {
         if (newState !== 'closed') return

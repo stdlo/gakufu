@@ -66,7 +66,7 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
       before * 0.8,
     withTab,
   )
-  // Its word on the typed line brings the tablature back.
+  // Its word on the Find line brings the tablature back.
   await page.keyboard.press('Escape')
   for (const key of ['e', ':']) await page.keyboard.press(key)
   await page.keyboard.type('tab')

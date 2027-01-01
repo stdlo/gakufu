@@ -173,7 +173,7 @@ test('a new score whose place in the library’s list the browser refuses to sto
   assert.deepEqual(errors, [])
 })
 
-test('both are in the command list, and a score from a link is to be kept before either', async () => {
+test('both are in Find, and a score from a link is to be kept before either', async () => {
   const { page, errors } = await openLink(linkTo(odeToJoy()))
   await page.locator('.systems svg').first().waitFor()
   for (const command of ['Duplicate', 'Part as a new score']) {

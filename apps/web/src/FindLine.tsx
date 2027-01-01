@@ -36,10 +36,10 @@ function isLow(work: HTMLElement, height: number): boolean {
   )
 }
 
-// The line that the editor's commands are typed on. The mode is not changed by
-// what is done with it. It stands at the foot of the page, or at its head where
+// The line that everything in the editor is found on and run from. The mode is
+// not changed by what is done with it. It stands at the foot of the page, or at its head where
 // it would be over what is worked on, so that the music need not move for it.
-export function TypedLine(props: {
+export function FindLine(props: {
   where: Where
   // The page's place, which what is docked under it takes from.
   room: RefObject<HTMLElement | null>

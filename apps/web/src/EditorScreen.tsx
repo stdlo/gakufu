@@ -20,6 +20,7 @@ import { CompareBar } from './CompareBar.tsx'
 import { ComparePane } from './ComparePane.tsx'
 import { endComparing, offerComparing } from './comparing.ts'
 import { useTried } from './features.ts'
+import { FindLine } from './FindLine.tsx'
 import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
 import { setFullScreen, useFullScreen } from './fullScreen.ts'
@@ -126,7 +127,6 @@ import {
   shownScore,
 } from './verseText.ts'
 import { TransposePanel } from './Transpose.tsx'
-import { TypedLine } from './TypedLine.tsx'
 import { goToMeasure } from './selection.ts'
 import { isOfSound } from './soundNotices.ts'
 import { getEditor, setEditor, update, useEditor } from './store.ts'
@@ -261,8 +261,7 @@ export function EditorScreen(props: {
     editor.score.parts.some((part) => part.instrument === 'guitar'),
   )
   const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
-  const [palette, setPalette] = useState(false)
-  const [typedLine, setTypedLine] = useState(false)
+  const [finding, setFinding] = useState(false)
   const playing = usePlaying()
   const waiting = useWaiting()
   const isGoing = playing || waiting
@@ -431,11 +430,10 @@ export function EditorScreen(props: {
       options?.querySelector('.sounds')?.setAttribute('open', '')
       document.getElementById(SOUNDFONT_FILE)?.click()
     },
-    openPalette: () => {
+    openFind: () => {
       prepareToShare()
-      setPalette(true)
+      setFinding(true)
     },
-    openLine: () => setTypedLine(true),
     toggleSidePanel: () => show('fingering', !isFingeringOn),
     toggleIssues: () => {
       if (!isIssuesOn && issueCount > 0) showSourceBeside()
@@ -695,7 +693,7 @@ export function EditorScreen(props: {
           sidePanel={isFingeringOn}
           piano={showsPiano}
           issues={isIssuesOn}
-          listing={palette}
+          finding={finding}
           bare={isBare}
         />
       )}
@@ -812,8 +810,8 @@ export function EditorScreen(props: {
             onClose={shell.togglePiano}
           />
         )}
-        {typedLine && (
-          <TypedLine
+        {finding && hasKeyboard && (
+          <FindLine
             where={whereNow()}
             room={room}
             onCovers={setLineCovers}
@@ -821,7 +819,7 @@ export function EditorScreen(props: {
             onRefused={(why, offer) =>
               update((editor) => refuse(editor, why, offer))
             }
-            onClose={() => setTypedLine(false)}
+            onClose={() => setFinding(false)}
           />
         )}
       </div>
@@ -882,11 +880,11 @@ export function EditorScreen(props: {
         standsUnder={OPTIONS}
         onMade={openStored}
       />
-      {palette && (
+      {finding && !hasKeyboard && (
         <Palette
           where={whereNow()}
           onRun={run}
-          onClose={() => setPalette(false)}
+          onClose={() => setFinding(false)}
         />
       )}
     </div>

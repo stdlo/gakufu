@@ -20,13 +20,13 @@ import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
 // What the top bar has words on, the least needed first: the count is told by
-// its number, and Help, the command list, and the full screen by signs that
+// its number, and Help, Find, and the full screen by signs that
 // every app has. Options, which has what is done to the score, keeps its word
 // longer.
 const leastNeededWords = wordsOf([
   '.issue-count',
   '.help-opener',
-  '.commands',
+  '.find-opener',
   '.full-screen',
   '.piano',
   '.fingering',
@@ -51,8 +51,8 @@ export function TopBar(props: {
   piano: boolean
   // Whether the list of issues is shown.
   issues: boolean
-  // Whether the command list is open.
-  listing: boolean
+  // Whether Find is open.
+  finding: boolean
   // Whether the round button's circle has the tools, so that the bar is only
   // the way back and Options, each a round button over the page.
   bare: boolean
@@ -84,7 +84,7 @@ export function TopBar(props: {
           playing={props.playing}
           sidePanel={sidePanel}
           piano={piano}
-          listing={props.listing}
+          finding={props.finding}
         />
       )}
     </PieceBar>
@@ -144,7 +144,7 @@ function WorkingTools(props: {
   playing: boolean
   sidePanel: boolean
   piano: boolean
-  listing: boolean
+  finding: boolean
 }) {
   const { run } = props
   const viewing = useEditor((editor) => editor.mode.name === 'view')
@@ -180,13 +180,13 @@ function WorkingTools(props: {
       />
       <FingeringTool run={run} sidePanel={props.sidePanel} />
       <PianoTool run={run} piano={props.piano} />
-      <div className="commands">
+      <div className="find-opener">
         <Tool
-          id="palette"
+          id="find"
           run={run}
           icon="search"
-          text="Commands"
-          opened={props.listing}
+          text="Find"
+          opened={props.finding}
         />
       </div>
     </>

@@ -111,7 +111,7 @@ test('a sheet that is the first text of a song tells its capo and shapes as a pa
   assert.deepEqual(undone(pasted).song, newSong('kites'))
 })
 
-test('a typed line says what it does to a song, or why it does nothing', () => {
+test('a line typed in Find says what it does to a song, or why it does nothing', () => {
   const song = { ...newSong('hours'), capo: 2, tempo: 96 }
   const said = (line: string) => readSongLine(line, song).says
   assert.equal(said('transpose 1'), 'Transpose up a semitone')
@@ -120,10 +120,7 @@ test('a typed line says what it does to a song, or why it does nothing', () => {
   assert.equal(said('capo off'), 'No capo, in the same key')
   assert.equal(said('capo 2'), 'That is how it is already.')
   assert.equal(said('tempo'), 'Type beats a minute, up to 400, or 0 for none.')
-  assert.equal(
-    said('lines 4'),
-    'Type transpose, capo, or tempo, and a number. “lines” is none of these.',
-  )
+  assert.equal(said('lines 4'), 'Nothing is called “lines 4”.')
   assert.equal(readSongLine('capo 13', song).change, undefined)
 })
 

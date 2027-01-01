@@ -555,7 +555,7 @@ test('a link goes to the share sheet within the tap, and the one opened from it 
   assert.deepEqual(errors, [])
 })
 
-test('Escape closes a menu and the command list when nothing has the focus', async () => {
+test('Escape closes a menu and Find when nothing has the focus', async () => {
   const { page, errors } = await openApp()
   await press(page, 'More for Ode to Joy')
   // Safari leaves it so after a tap on a button.
@@ -573,17 +573,17 @@ test('Escape closes a menu and the command list when nothing has the focus', asy
   await change(page, 'Search')
   await loseFocus()
   await page.keyboard.press('Escape')
-  assert.equal(await page.getByRole('dialog', { name: 'Commands' }).count(), 0)
+  assert.equal(await page.getByRole('combobox', { name: 'Find' }).count(), 0)
   // It closes the list and no more: the score is still being edited.
   assert.equal(await modeNow(page), 'normal')
   assert.deepEqual(errors, [])
 })
 
-test('the command list outlives the keyboard being put away, and closes at a tap outside it', async () => {
+test('Find outlives the keyboard being put away, and closes at a tap outside it', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await change(page, 'Search')
-  const search = page.getByRole('combobox', { name: 'Search commands' })
+  const search = page.getByRole('combobox', { name: 'Find' })
   await search.fill('add a measure before')
   await search.blur()
   await page.getByRole('option', { name: 'Add a measure before' }).tap()
@@ -591,7 +591,7 @@ test('the command list outlives the keyboard being put away, and closes at a tap
 
   await change(page, 'Search')
   await page.touchscreen.tap(195, 800)
-  assert.equal(await page.getByRole('dialog', { name: 'Commands' }).count(), 0)
+  assert.equal(await page.getByRole('dialog', { name: 'Find' }).count(), 0)
   assert.deepEqual(errors, [])
 })
 

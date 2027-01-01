@@ -182,7 +182,7 @@ test('the top bar is whole at every width with issues or none, and drops only th
       }
       // Every control has its name, seen or not.
       for (const name of [
-        ...['Fingering', 'Piano', 'Commands', 'Help', 'Options'],
+        ...['Fingering', 'Piano', 'Find', 'Help', 'Options'],
       ]) {
         await bar.getByRole('button', { name, exact: true }).waitFor()
       }
@@ -216,11 +216,11 @@ test('the top bar has its buttons in one place whatever the title, and one that 
 
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  await openFrom(page, 'Commands')
-  await page.locator('.palette').waitFor()
+  await openFrom(page, 'Find')
+  await page.locator('.find-line').waitFor()
   // Pressed again, it closes what it opened.
-  await page.getByRole('button', { name: 'Commands', exact: true }).click()
-  await page.locator('.palette').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Find', exact: true }).click()
+  await page.locator('.find-line').waitFor({ state: 'detached' })
   assert.deepEqual(errors, [])
 })
 
@@ -401,13 +401,11 @@ test('an open score asks for no frames until it plays, and then follows the soun
   assert.deepEqual(errors, [])
 })
 
-test('the command list while viewing finds an editing command and says what it needs', async () => {
+test('Find while viewing finds an editing command and says what it needs', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('Control+k')
-  await page
-    .getByRole('combobox', { name: 'Search commands' })
-    .fill('transpose up a tone')
+  await page.getByRole('combobox', { name: 'Find' }).fill('transpose up a tone')
   const option = page.getByRole('option', { name: /Transpose up a tone/ })
   assert.equal(await option.locator('small').textContent(), 'while editing')
   await page.keyboard.press('Enter')

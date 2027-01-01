@@ -1,5 +1,5 @@
-// The changes to a song that are asked for by a number: on the typed line, in
-// the command list, and in “This song” of Options.
+// The changes to a song that are asked for by a number: in Find, and in “This
+// song” of Options.
 
 import {
   HIGHEST_CAPO,
@@ -19,7 +19,7 @@ export type Asked = {
   // The word it is typed by.
   typed: string
   title: string
-  // What the command list calls it besides.
+  // What Find finds it by besides.
   words: string
   ask: string
   read: (answer: string, song: Song) => Read
@@ -113,11 +113,20 @@ export const TEMPO: Asked = {
 
 export const ASKED = [TRANSPOSE, CAPO, TEMPO]
 
-// What Enter would do with a typed line.
-export function readSongLine(text: string, song: Song): Read {
+const ASKS = 'Play, print, “capo 2”, or anything else.'
+
+// What Enter would do with a line typed for a song, and whether the line is a
+// change with something after its word, which no command is then found by.
+export function readSongLine(
+  text: string,
+  song: Song,
+): Read & { isWhole: boolean } {
   const [word = '', ...answer] = text.trim().split(/\s+/)
   const asked = ASKED.find(({ typed }) => typed === word.toLowerCase())
-  if (asked) return asked.read(answer.join(' '), song)
-  const takes = 'Type transpose, capo, or tempo, and a number.'
-  return { says: word ? `${takes} “${word}” is none of these.` : takes }
+  if (asked) {
+    const isWhole = /\s/.test(text.trimStart())
+    return { ...asked.read(answer.join(' '), song), isWhole }
+  }
+  const says = word ? `Nothing is called “${text.trim()}”.` : ASKS
+  return { says, isWhole: false }
 }

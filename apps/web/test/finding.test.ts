@@ -1,5 +1,5 @@
-// Finding what the app does by its name or by another word for it, in a menu,
-// the command list, and the typed line.
+// Finding what the app does by its name or by another word for it, in a menu
+// and in Find.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -54,7 +54,7 @@ function inMenu(menu: MenuName, text: string, editor = ode()): string[] {
   return choicesFound(text, editor, where, own).map(({ title }) => title)
 }
 
-// What stands under the typed line, by what completes it.
+// What stands under the Find line, by what completes it.
 function underLine(text: string, editor = ode()): string[] {
   return lineOffers(text, editor, whereOf(editor)).offers.map(
     ({ typed }) => typed,
@@ -69,7 +69,7 @@ function asked(typed: string, editor = ode()): Question {
   return question
 }
 
-test('every command is found by its name in the menus’ field, the command list, and the typed line', () => {
+test('every command is found by its name and by what it was called, in the menus’ field and in Find, and its typed word says what Enter does', () => {
   const has = (choices: Choice[], title: string) =>
     choices.some(({ command }) => command?.title === title)
   for (const command of COMMANDS) {
@@ -78,10 +78,11 @@ test('every command is found by its name in the menus’ field, the command list
     const editor = { ...ode(), comparing }
     const where = whereOf(editor)
     const own = choicesOf(commandsIn('marks', where), editor)
-    // The command list finds as the field of a menu does, with no menu's own
-    // things first.
+    // Find finds as the field of a menu does, with no menu's own things first.
     assert.ok(has(choicesFound(title, editor, where, own), title), title)
-    assert.ok(has(choicesFound(title, editor, where), title), title)
+    for (const name of [title, ...(command.formerly ?? [])]) {
+      assert.ok(has(choicesFound(name, editor, where), title), name)
+    }
     const typed = typedName(command)
     const { offers, isWhole } = lineOffers(typed, editor, where)
     assert.ok(
@@ -240,7 +241,7 @@ test('a repeat, an ending, and a tempo are set from a menu with nothing but a no
   assert.equal(score.measures[0]?.tempoWords, 'Allegro')
 })
 
-test('the typed line offers what completes it, the best first', () => {
+test('the Find line offers what completes it, the best first', () => {
   assert.deepEqual(underLine('stacc'), ['staccato', 'staccatissimo'])
   assert.deepEqual(underLine('time').slice(0, 3), [
     'time 2/4',
@@ -261,8 +262,9 @@ test('the typed line offers what completes it, the best first', () => {
   assert.deepEqual(underLine('xyzzy'), [])
 })
 
-test('an empty line offers a few to start with', () => {
-  assert.deepEqual(underLine(''), [
+test('an empty line offers a few to start with, and then everything else', () => {
+  const offered = underLine('')
+  assert.deepEqual(offered.slice(0, 7), [
     'staccato',
     'mf',
     'crescendo',
@@ -271,6 +273,9 @@ test('an empty line offers a few to start with', () => {
     'time',
     'tempo',
   ])
+  for (const typed of ['staccato', 'undo', 'slur', 'help']) {
+    assert.equal(offered.filter((one) => one === typed).length, 1, typed)
+  }
 })
 
 test('a line that says something that cannot be done offers no other in its place', () => {
@@ -346,5 +351,5 @@ test('a new score offers its marks before it has a note', () => {
   )
   assert.equal(inMenu('marks', 'staccato', blank)[0], 'Staccato')
   assert.equal(asked('grace', blank).answers.length, 6)
-  assert.equal(commandById('line').key, ':')
+  assert.equal(commandById('find').key, ':')
 })

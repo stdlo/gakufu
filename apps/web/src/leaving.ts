@@ -2,7 +2,7 @@ import { useEffect, type RefObject } from 'react'
 import { noteScreen } from './helpOn.ts'
 
 // What has the keyboard while it is open over the page.
-const COVERS = '[popover=auto]:popover-open, .palette, .typed-line, .plus-sheet'
+const COVERS = '[popover=auto]:popover-open, .palette, .find-line, .plus-sheet'
 // What a press outside it closes: all of those, and a score's menu.
 const CLOSED_FROM_OUTSIDE = `${COVERS}, .menu:has([role=menu])`
 

@@ -74,7 +74,7 @@
 /* A phone on its side. Held upright, nothing is covered at its sides. */
 @media screen and (min-width: 661px) {
   .bar,
-  .typed-line,
+  .find-line,
   .verse-text,
   .report,
   .list-bar,

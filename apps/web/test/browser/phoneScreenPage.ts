@@ -115,8 +115,8 @@ export async function openTwoOctaves(page: Page): Promise<void> {
       buffer: Buffer.from(scoreToFile(score)),
     })
   await page.locator('.systems svg').first().waitFor()
-  await press(page, 'Options', 'Commands')
-  await page.getByRole('combobox', { name: 'Search commands' }).fill('piano')
+  await press(page, 'Options', 'Find')
+  await page.getByRole('combobox', { name: 'Find' }).fill('piano')
   await page.getByRole('option', { name: 'Piano', exact: true }).tap()
   await page.locator('.entry-piano').waitFor()
 }

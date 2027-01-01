@@ -25,8 +25,8 @@ export type LineOffer = {
 // says something in full that cannot be done, none of the offers is chosen.
 type Reading = LineRead & { offers?: LineOffer[]; isWhole?: boolean }
 
-// One line at the foot of the page, opened with `:`. It says what Enter
-// will do as the line is typed, and what the words so far may mean stands
+// The line that everything is found on, at the foot of the page. It says what
+// Enter will do as the line is typed, and what the words so far may mean stands
 // under it: Tab completes the line with the one that is chosen, and the arrows
 // choose. Enter does it, or says why it does nothing, and Escape or a press
 // elsewhere closes the line with nothing done.
@@ -84,8 +84,8 @@ export function LineBox(props: {
   return (
     <form
       ref={box}
-      className="typed-line"
-      data-help="line"
+      className="find-line"
+      data-help="find"
       // Nor does a press elsewhere on it take the keyboard from it.
       onMouseDown={(event) => {
         if (event.target !== input.current) event.preventDefault()
@@ -96,12 +96,11 @@ export function LineBox(props: {
       }}
     >
       <label>
-        <span aria-hidden="true">:</span>
+        Find
         <input
           {...(reading.offers && listing(list, at))}
           ref={input}
           autoFocus
-          aria-label="Typed line"
           autoCapitalize="none"
           autoComplete="off"
           autoCorrect="off"

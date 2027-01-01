@@ -13,8 +13,9 @@ import { useHasKeyboard } from './pointer.ts'
 import { useEditor } from './store.ts'
 import { noteUsed } from './used.ts'
 
-// Every command of the editor. One that the current mode doesn't offer says so,
-// and choosing it explains instead of running.
+// Find where the only keyboard is the screen's: a list over the page of every
+// command of the editor. One that the current mode doesn't offer says so, and
+// choosing it explains instead of running.
 export function Palette(props: {
   where: Where
   onRun: (command: Command, answer: string) => void
@@ -30,16 +31,13 @@ export function Palette(props: {
   })
   return (
     <CommandList<Choice>
-      name="Commands"
-      search="Search commands"
+      name="Find"
+      search="Find"
       find={(text, asking) => {
         const choices =
           asking && isQuestion(asking)
             ? answersFound(asking, text, editor)
-            : // A line to type a command on is for a keyboard alone.
-              choicesFound(text, editor, where).filter(
-                ({ command }) => hasKeyboard || command?.id !== 'line',
-              )
+            : choicesFound(text, editor, where)
         return choices.map(listed)
       }}
       onRun={(choice, typed) => {

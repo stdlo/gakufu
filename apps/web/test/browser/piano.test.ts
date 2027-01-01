@@ -281,7 +281,7 @@ test('a MIDI keyboard that is unplugged lets go of its keys, and what it plays b
   assert.equal((await firstMeasures(page, 'Unplugged'))[0], first)
 
   await page.keyboard.press('Control+k')
-  await page.getByRole('combobox', { name: 'Search commands' }).waitFor()
+  await page.getByRole('combobox', { name: 'Find' }).waitFor()
   await sendMidi(page, 'Travel', [0x90, 64, 90], [0x80, 64, 0])
   await page.keyboard.press('Escape')
   await sendMidi(page, 'Travel', [0x90, 65, 90], [0x80, 65, 0])

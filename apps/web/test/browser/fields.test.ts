@@ -34,7 +34,7 @@ const FIELDS: Record<string, string> = {
   'InstrumentsShown.tsx': '.instruments-shown',
   'Library.tsx': '.library [type=file]',
   'LibraryHeader.tsx': '#search',
-  'LineBox.tsx': '.typed-line',
+  'LineBox.tsx': '.find-line',
   'ListPage.tsx': '.list-page > header > input',
   'Lists.tsx': '[aria-label="Name of a new list"]',
   'NewScore.tsx': '#new-score',
@@ -153,9 +153,14 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await look()
 
   await openSample(page, 'Ode to Joy')
+  // Until a key is pressed, Find is a list over the page.
+  await press(page, 'Options', 'Find')
+  await page.locator('.palette').waitFor()
+  await look()
+  await page.keyboard.press('Escape')
   await page.keyboard.press('e')
   await page.keyboard.press(':')
-  await page.locator('.typed-line').waitFor()
+  await page.locator('.find-line').waitFor()
   await look()
   await page.keyboard.press('Escape')
   await page.keyboard.press('z')
@@ -184,8 +189,6 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await change(page, 'Play in')
   await look()
   await close()
-  await change(page, 'Search')
-  await look()
 
   await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()

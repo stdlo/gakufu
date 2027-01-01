@@ -163,7 +163,7 @@
     .check,
     .palette li,
     .text-entry,
-    .typed-line input,
+    .find-line input,
     summary {
       min-height: var(--control);
     }

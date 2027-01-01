@@ -184,14 +184,14 @@ test('a guitar note with a fretting finger is marked no wider than its head and 
   assert.deepEqual(errors, [])
 })
 
-test('a typed line says what Enter will do, does it, and Escape cancels one, each leaving the mode as it was', async () => {
+test('a line typed in Find says what Enter will do, does it, and Escape cancels one, each leaving the mode as it was', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Typed line')
   const mode = page.locator('.status .mode')
   await page.keyboard.press(':')
-  const line = page.getByRole('combobox', { name: 'Typed line' })
+  const line = page.getByRole('combobox', { name: 'Find' })
   await line.waitFor()
-  const says = page.locator('.typed-line output')
+  const says = page.locator('.find-line output')
   await page.keyboard.type('time 7')
   assert.equal(
     await says.textContent(),
@@ -235,7 +235,7 @@ test('a typed line says what Enter will do, does it, and Escape cancels one, eac
   assert.deepEqual(errors, [])
 })
 
-test('the typed line completes as a shell does: Tab takes what fits best, the arrows choose, and Enter does it with no note moving', async () => {
+test('the Find line completes as a shell does: Tab takes what fits best, the arrows choose, and Enter does it with no note moving', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
@@ -247,9 +247,9 @@ test('the typed line completes as a shell does: Tab takes what fits best, the ar
       )
   const before = await places()
   await page.keyboard.press(':')
-  const line = page.getByRole('combobox', { name: 'Typed line' })
-  const offers = page.locator('.typed-line [role=option]')
-  const chosen = page.locator('.typed-line [aria-selected=true] .title')
+  const line = page.getByRole('combobox', { name: 'Find' })
+  const offers = page.locator('.find-line [role=option]')
+  const chosen = page.locator('.find-line [aria-selected=true] .title')
   // With nothing typed it shows a few things that it takes.
   assert.equal(await offers.first().locator('.title').textContent(), 'Staccato')
 
@@ -283,7 +283,7 @@ test('the typed line completes as a shell does: Tab takes what fits best, the ar
   await page.keyboard.press(':')
   await page.keyboard.type('stac')
   const mark = await page.locator('.overlay .selected').boundingBox()
-  const box = await page.locator('.typed-line').boundingBox()
+  const box = await page.locator('.find-line').boundingBox()
   assert.ok(mark && box && box.y + box.height <= mark.y)
   assert.deepEqual(await places(), low)
   assert.deepEqual(errors, [])
@@ -293,7 +293,7 @@ test('when the page cannot be drawn, it says so and the score is saved as it was
   const { page } = await openApp()
   await newRecorderScore(page, 'Stopped')
   await page.keyboard.press('g')
-  // The browser itself fails while the typed line is drawn.
+  // The browser itself fails while the Find line is drawn.
   await page.evaluate(() => {
     const { trim } = String.prototype
     String.prototype.trim = function () {
@@ -592,8 +592,8 @@ test('Alt with an arrow moves a verse’s words, from the note on, a note later 
     'The note before has a word. Remove it first.',
   )
   assert.equal(await wordsSaved(page), 'Ho- ly, ho- | ly are you | . . . | .')
-  // A key of the box is done from the command list too.
-  await page.getByRole('button', { name: 'Commands' }).click()
+  // A key of the box is done from Find too.
+  await page.getByRole('button', { name: 'Find' }).click()
   await page.keyboard.type('Next verse')
   await page.keyboard.press('Enter')
   await page.getByRole('textbox', { name: 'Lyric, verse 2' }).waitFor()

@@ -25,7 +25,7 @@ export function hint(command: Command, isHere = true): string {
 }
 
 // A button that runs one command. It takes its hint and its key from the
-// command, so the bar and the command list never disagree. Where the mode
+// command, so the bar and Find never disagree. Where the mode
 // does not offer the command the button keeps its place and is dimmed, and
 // a press says where it works.
 export function Tool(props: ToolLook & { id: string }) {

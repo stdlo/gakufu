@@ -16,9 +16,8 @@ export type Shell = {
   fetchSound: (sound: Sound) => void
   // Asks for a soundfont's file, to import a sound from.
   importSound: () => void
-  openPalette: () => void
-  // Opens the line a command is typed on.
-  openLine: () => void
+  // Opens the line that everything is found on.
+  openFind: () => void
   toggleSidePanel: () => void
   // Shows the piano's window, or hides it.
   togglePiano: () => void
@@ -194,7 +193,7 @@ export type Command = {
   // The command whose button does the same for a pointer, when this one
   // has no button of its own.
   via?: string
-  // What is said beside its title in the command list: of a sound, how much
+  // What is said beside its title in Find: of a sound, how much
   // choosing it fetches.
   detail?: () => string
   // A word or two for it on a button, where its title is too long for one.
@@ -204,8 +203,9 @@ export type Command = {
   // The word it is best known by where its title is another, for which it is
   // found before what has that word in its title.
   knownAs?: string
-  // What a newcomer may call it that its title does not, for the search in
-  // Help and in the command list.
+  // What it was called before, which it is still found and typed by.
+  formerly?: string[]
+  // What a newcomer may call it that its title does not, for Find.
   words?: string
   // The choice it is one answer of, as 'Key from here': the answers are
   // shown as one list to choose from.

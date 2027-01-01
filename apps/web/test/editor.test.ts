@@ -3781,7 +3781,7 @@ test('a recorder staff has nothing to enter in Fingers, and its keys say so', ()
     )
   assert.deepEqual(ownKeys('recorder'), [])
   assert.deepEqual(hintsAt(at('fingers', 'recorder')).slice(0, 1), [
-    ': a typed line',
+    'N writes notes',
   ])
   assert.deepEqual(
     ownKeys('piano').map(({ keys }) => keys.join()),
@@ -4095,7 +4095,7 @@ test('text is written over and under the music, taken away by an empty answer, a
   assert.equal(refused?.notice, 'Text too long. At most 5,000 characters.')
 })
 
-test('a typed line runs the command its words name, and says which before Enter', () => {
+test('a line typed in Find runs the command its words name, and says which before Enter', () => {
   assert.equal(readLine('time 3/4', piano()).says, 'Time from here: 3/4')
   assert.equal(
     readLine('  Key   bb ', piano()).says,
@@ -4255,7 +4255,7 @@ test('the tempo a score opens at is a number, or a word that has a speed and tak
   }
 })
 
-test('"tempo" alone removes the number and the words of the tempo here, by the line and by the command list', () => {
+test('"tempo" alone removes the number and the words of the tempo here, by the line and by the list a finger has', () => {
   const numbered = typedLine(select(piano(), eventOf(0, 0)), 'tempo 100')
   const start = typedLine(numbered, 'tempo Moderately')
   assert.equal(start.score.measures[0]?.tempo, 100)
@@ -4461,7 +4461,7 @@ test('a line break put where the printed lines are not shown shows them again, a
 
 test('a line that names nothing says what the line takes', () => {
   assert.deepEqual(readLine('', piano()), {
-    says: 'Type a mark, a key, a tempo, or anything the app does.',
+    says: 'A mark, a key, a tempo, or anything else.',
   })
   assert.deepEqual(readLine('time 7/8', piano()), {
     says: 'After “time” comes one of 2/4, 3/4, 4/4, 5/4, 6/4, 2/2, 3/8, 6/8, 9/8, 12/8.',
@@ -4882,7 +4882,7 @@ test('an edit that leaves no note under an octave line takes the line off and sa
   assert.equal(deleted.notice, 'An octave line left empty was removed.')
 })
 
-test('the typed line takes 8va, 8vb, 15ma, and 15mb, and says which line before Enter', () => {
+test('the Find line takes 8va, 8vb, 15ma, and 15mb, and says which line before Enter', () => {
   const three = keyed(twoHands(), 'Shift+ArrowRight', 'Shift+ArrowRight')
   assert.deepEqual(
     ['8va', '8vb', '15ma', '15mb'].map((said) =>
@@ -4946,7 +4946,7 @@ test('“Fewer ledger lines here” puts no 8vb under a treble staff, and says w
     both.notice,
     `Now under an octave line: 8vb in measure 1. ${unsuited}`,
   )
-  // The typed line still puts any line anywhere.
+  // The Find line still puts any line anywhere.
   assert.deepEqual(octaveLinesOf(typedLine(keyed(low, 'm'), '8vb')), [
     ['8vb 0:0-1:0'],
     [],
@@ -6220,7 +6220,7 @@ test('the keys Help says for a mode are its entry’s, each the key that does it
     'A chord: the next notes stack: O',
     'Tie, slur: T, S',
     'Undo, redo: Ctrl+Z, Shift+U',
-    'Find anything else: Ctrl+K',
+    'Find anything else: :',
   ])
   assert.deepEqual(told('lyrics'), [
     'The next note: Space',
@@ -6238,7 +6238,7 @@ test('the keys Help says for a mode are its entry’s, each the key that does it
   assert.deepEqual(told('fingers', 'recorder'), [
     'From note to note: ←, →',
     'Undo, redo: Ctrl+Z, Shift+U',
-    'Find anything else: Ctrl+K',
+    'Find anything else: :',
   ])
   // With the arrows as the letters are, the keys told are those that work.
   assert.equal(

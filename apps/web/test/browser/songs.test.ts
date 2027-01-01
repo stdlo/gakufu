@@ -347,7 +347,7 @@ test('a song of very many chords has the shapes of the first fifty at its top, a
   assert.deepEqual(errors, [])
 })
 
-test('a song moves by half steps and by a capo from the sheet, the typed line, and the command list, and each change is undone and done again', async () => {
+test('a song moves by half steps and by a capo from the sheet and from Find, and each change is undone and done again', async () => {
   const { page, errors } = await openApp()
   await paste(page)
   const inVerse = async () => (await chords(page)).slice(2, 5)
@@ -365,7 +365,7 @@ test('a song moves by half steps and by a capo from the sheet, the typed line, a
 
   // The song sounds as it did, so its chords are others.
   await page.keyboard.press(':')
-  await page.locator('.typed-line').waitFor()
+  await page.locator('.find-line').waitFor()
   await page.keyboard.type('capo 4')
   await page.getByText('Capo 4, in the same key').waitFor()
   await page.keyboard.press('Enter')
@@ -398,7 +398,7 @@ test('a song moves by half steps and by a capo from the sheet, the typed line, a
   await closed
 
   await page.keyboard.press(':')
-  await page.locator('.typed-line').waitFor()
+  await page.locator('.find-line').waitFor()
   await page.keyboard.type('capo 40')
   await page.keyboard.press('Enter')
   await page

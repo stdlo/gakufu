@@ -648,7 +648,7 @@ test('in Riso a press moves the buttons printed out of register, and no tool of 
   await page.keyboard.press('Escape')
   await openSample(page, 'Ode to Joy')
   assert.equal(await moved(named('View')), false)
-  assert.equal(await moved(named('Commands')), false)
+  assert.equal(await moved(named('Find')), false)
   await openFrom(page, 'Options')
   assert.equal(await moved(named('Share a link')), true)
   // Dimmed while viewing.
