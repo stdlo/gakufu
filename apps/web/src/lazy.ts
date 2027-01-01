@@ -4,6 +4,7 @@
 import type { ComponentType } from 'react'
 import type { HelpEntriesProps } from './HelpPopover.tsx'
 import type { PartFormProps } from './PartAsScore.tsx'
+import type { ReadElsewhereProps } from './ReadElsewhere.tsx'
 
 // Whether the server no longer has the build this page was loaded from: a
 // newer one has been published since. This script is one of the build's
@@ -165,6 +166,17 @@ export function loadImportPages(): Promise<typeof import('./importPages.ts')> {
     () => import('./importPages.ts'),
     'The reader didn’t load. Check the network, then “Read”.',
   )
+}
+
+// What reads a PDF with a script or a service. Most visits use neither.
+export async function loadReadElsewhere(): Promise<
+  ComponentType<ReadElsewhereProps>
+> {
+  const { ReadElsewhere } = await fetched(
+    () => import('./ReadElsewhere.tsx'),
+    'It didn’t load. Check the network, then open it again.',
+  )
+  return ReadElsewhere
 }
 
 // What makes a score of a pasted tab. Most visits paste none. It is asked of its

@@ -1212,14 +1212,16 @@ test(
     const slider = menu.getByRole('slider', { name: 'Speed' })
     const box = await slider.boundingBox()
     assert.ok(box)
-    assert.equal(box.width, 184)
+    // How wide the slider is goes by the font's letters, so a way along it is
+    // given for one of 184 pixels.
+    const scale = box.width / 184
     const finger = await fingerOn(page)
     // On the name over the slider, far to the left of the knob at 100%.
     await finger.down({ x: box.x + 20, y: box.y - 12 })
-    await finger.by(40, 0)
+    await finger.by(40 * scale, 0)
     await menu.getByText('Speed 120%').waitFor()
     // A finger that slips up or down goes on.
-    await finger.by(-80, 3)
+    await finger.by(-80 * scale, 3)
     await menu.getByText('Speed 70%').waitFor()
     await finger.up()
     const middle = box.y + box.height / 2
@@ -1228,7 +1230,7 @@ test(
     await page.touchscreen.tap(box.x + 10, middle)
     await menu.getByText('Speed 70%').waitFor()
     // A tap on the knob, and one on the name, leave it.
-    await page.touchscreen.tap(box.x + 50, middle)
+    await page.touchscreen.tap(box.x + 50 * scale, middle)
     await page.touchscreen.tap(box.x + box.width - 10, box.y - 12)
     await page.touchscreen.tap(box.x + box.width - 10, middle)
     await menu.getByText('Speed 75%').waitFor()
