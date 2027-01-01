@@ -22,6 +22,13 @@ export function usualPlace(): Point {
   }
 }
 
+// The middle of the round button, which a circle at its usual place comes out
+// of and goes back into.
+export function buttonPlace(): Point | undefined {
+  const box = document.querySelector('.circle-button')?.getBoundingClientRect()
+  return box && { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+}
+
 // The circle at its usual place for the note, rest, or measure that is selected
 // while the score is changed, as Change opens it.
 export function heldAtUsualPlace(): Held | undefined {

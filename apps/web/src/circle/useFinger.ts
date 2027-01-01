@@ -32,14 +32,16 @@ const TAP_SLIP = 14
 const WAY_BACK = 30
 
 // The choices that are open, those of what is held, or the ones that one of
-// them has, which `from` then is, with `outer` the middle of the circle it is
-// on, where that stands again on the way back. They come out of `origin`.
+// them has, which `from` then is, with `outer` where the circle it is on
+// stands again on the way back. They come out of `origin` and go back into
+// it, but for a circle that stands again, which comes out of `opens`.
 export type Ring = {
   choices: Choice[]
   middle: Point
   origin: Point
+  opens?: Point
   from?: Choice
-  outer?: Point
+  outer?: { middle: Point; origin: Point }
 }
 
 // The screen less what covers its edges, which the padding of the circle's

@@ -855,25 +855,35 @@ const SCREENS = [
   [820, 1180],
 ] as const
 
-for (const look of ['label', 'riso', 'sheer', 'sheer as glass']) {
+const LOOKS = ['label', 'riso', 'sheer', 'sheer as glass']
+
+// The app in a look, with the circle on and a score open.
+async function openIn(look: string, width = 390, height = 844) {
+  const context = await newContext({
+    viewport: { width, height },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const [name, , kind] = look.split(' ')
+  await context.addInitScript(
+    (settings) => {
+      localStorage['gakufu.settings'] ??= JSON.stringify(settings)
+    },
+    { circle: 'on', look: name, ...(kind && { sheer: kind }) },
+  )
+  const page = await context.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(address)
+  await openSample(page, ODE)
+  return { context, page, errors }
+}
+
+for (const look of LOOKS) {
   test(`every sign and word of a circle lies inside its own round place with room round it, on each screen and with large letters, in ${look}`, async () => {
     for (const [width, height] of SCREENS) {
       for (const letters of ['usual', 'large']) {
-        const context = await newContext({
-          viewport: { width, height },
-          hasTouch: true,
-          isMobile: true,
-        })
-        const [name, , kind] = look.split(' ')
-        await context.addInitScript(
-          (settings) => {
-            localStorage['gakufu.settings'] ??= JSON.stringify(settings)
-          },
-          { circle: 'on', look: name, ...(kind && { sheer: kind }) },
-        )
-        const page = await context.newPage()
-        await page.goto(address)
-        await openSample(page, ODE)
+        const { context, page } = await openIn(look, width, height)
         if (letters === 'large') {
           await page.addStyleTag({
             content: ':root:root { font-size: 175% !important }',
@@ -929,6 +939,110 @@ for (const look of ['label', 'riso', 'sheer', 'sheer as glass']) {
         await context.close()
       }
     }
+  })
+}
+
+// What of the circle moves now, with every motion held at its start: the name
+// of each motion, how long it takes, and for a circle the place on the screen
+// that it grows out of or goes into. Anything but a motion of `opacity` or a
+// transform is named too. All of it is then ended, and the picture of a circle
+// that went is gone before the next one is looked for.
+async function motionsOf(page: Page): Promise<string[]> {
+  const motions = await page.evaluate(() => {
+    const FREE = ['opacity', 'scale', 'rotate', 'translate', 'transform']
+    const found = document.getAnimations().flatMap((motion) => {
+      const { effect } = motion
+      if (!(motion instanceof CSSAnimation)) return []
+      if (!(effect instanceof KeyframeEffect)) return []
+      const moved = effect.target
+      if (!moved?.matches('.circle-layer :is(.circle, .is-chosen > button)')) {
+        return []
+      }
+      const { left, top, transformOrigin } = getComputedStyle(moved)
+      const [x = 0, y = 0] = [left, top].map(Number.parseFloat)
+      const [byX = 0, byY = 0] = transformOrigin
+        .split(' ')
+        .map(Number.parseFloat)
+      const place = moved.matches('.circle')
+        ? `, at ${Math.round(x + byX)} ${Math.round(y + byY)}`
+        : ''
+      const others = effect
+        .getKeyframes()
+        .flatMap((frame) => Object.keys(frame))
+        .filter((name) => !FREE.includes(name))
+        .filter(
+          (name) => !/^(offset|computedOffset|easing|composite)$/.test(name),
+        )
+      const costly = others.length > 0 ? `, moving ${others.join(' ')}` : ''
+      const { duration } = effect.getComputedTiming()
+      return [`${motion.animationName}, ${duration} ms${place}${costly}`]
+    })
+    for (const motion of document.getAnimations()) motion.finish()
+    return found.toSorted()
+  })
+  await page.locator('.circle-parting').waitFor({ state: 'detached' })
+  return motions
+}
+
+const placed = ({ x, y }: Point) => `${Math.round(x)} ${Math.round(y)}`
+
+for (const look of LOOKS) {
+  test(`the circle grows out of its button or the finger and goes back into it, the circle of a choice out of that choice, and a choice that is made flies off, each in under a fifth of a second, in ${look}`, async () => {
+    const { page, errors } = await openIn(look)
+    // A phone whose foot the system's bar covers.
+    await coverEdges(page, { bottom: 34 })
+    const finger = await holderOn(page)
+    await stopMotion(page)
+    const stage = () => page.locator('.stage').boundingBox()
+    const room = await stage()
+    const box = await page.locator('.circle-button').boundingBox()
+    assert.ok(box)
+    const button = placed({
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    })
+
+    await press(page, 'What to do')
+    await circleOn(page).waitFor()
+    assert.deepEqual(await motionsOf(page), [
+      `open-circle, 150 ms, at ${button}`,
+    ])
+    // The page keeps its room, and is not laid out anew under the circle.
+    assert.deepEqual(await stage(), room)
+
+    const speed = placed(await placeOf(page, 'Speed'))
+    await choice(page, 'Speed').tap()
+    await page.locator('.circle-parting').waitFor({ state: 'attached' })
+    assert.deepEqual(await motionsOf(page), [
+      `close-circle, 100 ms, at ${speed}`,
+      `open-circle, 150 ms, at ${speed}`,
+    ])
+    await page.keyboard.press('Escape')
+    await page.locator('.circle-parting').waitFor({ state: 'attached' })
+    assert.deepEqual(await motionsOf(page), [
+      `close-circle, 100 ms, at ${speed}`,
+      `open-circle, 150 ms, at ${speed}`,
+    ])
+    await page.keyboard.press('Escape')
+    await page.locator('.circle-parting').waitFor({ state: 'attached' })
+    assert.deepEqual(await motionsOf(page), [
+      `close-circle, 100 ms, at ${button}`,
+    ])
+
+    const note = await notehead(page, 1)
+    await finger.down(note)
+    await circleOn(page).waitFor()
+    assert.deepEqual(await motionsOf(page), [
+      `open-circle, 150 ms, at ${placed(note)}`,
+    ])
+    await finger.by(0, -70)
+    await finger.up()
+    await page.locator('.circle-parting').waitFor({ state: 'attached' })
+    assert.deepEqual(
+      (await motionsOf(page)).map((motion) => motion.replace(/, at.*/, '')),
+      ['fade-circle, 90 ms', 'land-choice, 170 ms'],
+    )
+    assert.deepEqual(errors, [])
   })
 }
 

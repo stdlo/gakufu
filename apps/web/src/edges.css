@@ -36,8 +36,9 @@
     padding-bottom: max(var(--space-4), var(--inset-bottom));
   }
 
-  /* With nothing at the foot the music has the screen to its end. */
-  .foot:not(:has(> :not(:empty))) {
+  /* With nothing at the foot the music has the screen to its end. The circle
+     and what it says lie over the page and take no room there. */
+  .foot:not(:has(> :not(:empty, .circle-layer, .circle-said))) {
     padding-bottom: 0;
   }
 

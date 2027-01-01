@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '../icons.tsx'
 import { useLeaving } from '../leaving.ts'
-import type { Choice, Held } from './circles.ts'
+import { isOfThePage, type Choice, type Held } from './circles.ts'
 import { part } from './parting.ts'
 import { across, between, placeOf, type Point } from './ring.ts'
 import { SignOf } from './SignOf.tsx'
 import { middleNear, useFinger, type Ring } from './useFinger.ts'
+import { buttonPlace } from './usualPlace.ts'
 
 // What a choice is called, where its sign says it to the eye alone.
 function nameOf({ word, command }: Choice): string {
@@ -87,11 +88,14 @@ export function CircleMenu(props: {
 
   // It is placed before the browser paints, and has the keyboard while it is
   // open, each circle of it anew, since what was pressed goes with its circle.
+  // Round a finger it comes out of the finger, and at its usual place out of
+  // the round button, which it is while it is open.
   const isRoundFinger = held.place === 'finger'
   useLayoutEffect(() => {
     if (!layer.current) return
     const middle = middleNear(layer.current, held.at)
-    setRing({ choices, middle, origin: held.at })
+    const origin = isRoundFinger ? held.at : (buttonPlace() ?? held.at)
+    setRing({ choices, middle, origin })
     if (!isRoundFinger) keepInSight(middle)
     const before = document.activeElement
     return () => {
@@ -129,7 +133,7 @@ export function CircleMenu(props: {
     go(() => origin)
     // At once, so that the finger's next move is not read by the last circle.
     const inner = withWayBack(choice)
-    const outer = ring.middle
+    const outer = { middle: ring.middle, origin: ring.origin }
     flushSync(() =>
       setRing({ choices: inner, middle, origin, from: choice, outer }),
     )
@@ -145,7 +149,11 @@ export function CircleMenu(props: {
       enter(choice, ring.middle)
       return
     }
-    go(() => middleOfSelected() ?? held.at, choice)
+    // What is done to a note falls into it, and what is done for the page
+    // goes back where the circle came from.
+    const { origin } = ring ?? { origin: held.at }
+    const changes = isOfThePage(held.kind) ? undefined : middleOfSelected
+    go(() => changes?.() ?? origin, choice)
     props.onChoose(choice)
   }
 
@@ -163,10 +171,10 @@ export function CircleMenu(props: {
       close()
       return undefined
     }
-    const { origin, outer = ring.middle } = ring
+    const { origin, outer = ring } = ring
     go(() => origin)
-    flushSync(() => setRing({ choices, middle: outer, origin }))
-    return outer
+    flushSync(() => setRing({ ...outer, choices, opens: origin }))
+    return outer.middle
   }
 
   // The middle leans after the finger, and so does the choice that is lit, with
@@ -211,7 +219,7 @@ export function CircleMenu(props: {
   }
 
   // What the circle comes out of, from its middle.
-  const from = ring && between(ring.middle, ring.origin)
+  const from = ring && between(ring.middle, ring.opens ?? ring.origin)
   const litChoice = ring?.choices.find(({ way }) => way === lit)
   return (
     <div
