@@ -336,9 +336,8 @@ test('a copy a page left that the browser has no room for is not tried again and
   await toLibrary(desk)
   await kept(desk, 'Aria')
   await turnsOver(desk)
-  await leaveCopy(desk, 'Aria', 'Aria in G')
   // A full browser gives a write up, and says why to its transaction alone.
-  await desk.addInitScript(() => {
+  const beFull = () => {
     const state = { isFull: true, refused: 0 }
     Object.assign(window, { state })
     const { put } = IDBObjectStore.prototype
@@ -350,7 +349,12 @@ test('a copy a page left that the browser has no room for is not tried again and
       }
       return request
     }
-  })
+  }
+  // The page that is open has no room either: it would store the copy
+  // itself if it read the library before it is gone.
+  await desk.evaluate(beFull)
+  await desk.addInitScript(beFull)
+  await leaveCopy(desk, 'Aria', 'Aria in G')
   await desk.reload()
   await row(desk, 'Aria').waitFor()
   await turnsOver(desk)
@@ -358,12 +362,15 @@ test('a copy a page left that the browser has no room for is not tried again and
     desk.evaluate(
       () => (window as unknown as { state: { refused: number } }).state.refused,
     )
-  // What follows the first sync asks for the library too, a few times.
-  await desk.waitForTimeout(1000)
-  const before = await refused()
-  assert.ok(before > 0)
-  await desk.waitForTimeout(1000)
-  assert.equal(await refused(), before)
+  // What follows the first sync asks for the library too, a few times, and
+  // then a second goes by with no try: one that kept coming would end the
+  // test at its time limit.
+  await until(async () => (await refused()) > 0)
+  await until(async () => {
+    const before = await refused()
+    await desk.waitForTimeout(1000)
+    return (await refused()) === before
+  })
 
   await desk.evaluate(() => {
     const { state } = window as unknown as { state: { isFull: boolean } }
