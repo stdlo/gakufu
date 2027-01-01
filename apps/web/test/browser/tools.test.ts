@@ -256,6 +256,59 @@ test('the tuner finds which string is played, and says to tighten it, to loosen 
   assert.deepEqual(errors, [])
 })
 
+test('the tuning is chosen on the tuner, among groups that show each one’s notes, and its strings are then the ones tuned', async () => {
+  const { page, errors } = await openTool('tuner')
+  const tuning = page.getByLabel('Tuning')
+  assert.deepEqual(
+    await tuning
+      .locator('optgroup')
+      .evaluateAll((groups) =>
+        groups.map((group) => [
+          group.getAttribute('label'),
+          ...[...group.children].map((option) => option.textContent),
+        ]),
+      ),
+    [
+      [
+        'Standard',
+        'Standard · E A D G B E',
+        'Half a step down · E♭ A♭ D♭ G♭ B♭ E♭',
+        'A whole step down · D G C F A D',
+      ],
+      [
+        'Drop',
+        'Drop D · D A D G B E',
+        'Double drop D · D A D G B D',
+        'Drop C♯ · C♯ G♯ C♯ F♯ A♯ D♯',
+        'Drop C · C G C F A D',
+        'Drop B · B F♯ B E G♯ C♯',
+      ],
+      [
+        'Open',
+        'Open D · D A D F♯ A D',
+        'Open E · E B E G♯ B E',
+        'Open G · D G D G B D',
+        'Open A · E A E A C♯ E',
+        'Open C · C G C G C E',
+        'DADGAD · D A D G A D',
+      ],
+    ],
+  )
+  await tuning.selectOption({ label: 'Drop C · C G C F A D' })
+  await startTuner(page)
+  // The lowest string of drop C, in tune, which standard tuning would call
+  // its low E four semitones flat.
+  await play(page, 65.41, 1)
+  await says(page, 'In tune')
+  await page.locator('[data-played][aria-label="String 6, C"]').waitFor()
+  await page.reload()
+  assert.equal(
+    await page.getByLabel('Tuning').locator('option:checked').textContent(),
+    'Drop C · C G C F A D',
+  )
+  assert.deepEqual(errors, [])
+})
+
 test('a string that is pressed sounds its note, which is not taken for the string, and is the one that is tuned', async () => {
   const { page, errors } = await openTool('tuner')
   await startTuner(page)

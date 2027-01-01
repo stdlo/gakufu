@@ -1,5 +1,12 @@
 import { pitchFromMidi } from '@gakufu/core/chordText'
-import { A_RANGE, hertzOf, TUNINGS, type Tuning } from '@gakufu/tools'
+import {
+  A_RANGE,
+  hertzOf,
+  TUNING_GROUPS,
+  TUNINGS,
+  type Tuning,
+  type TuningName,
+} from '@gakufu/tools'
 import { useState } from 'react'
 import { Icon } from '../icons.tsx'
 import { NumberField } from './NumberField.tsx'
@@ -39,21 +46,44 @@ function wayOff({ cents, isInTune }: Reading, isGuitar: boolean) {
     : ({ word: isGuitar ? 'Loosen' : 'Too high', icon: 'down' } as const)
 }
 
-// The six strings, from the lowest. A press picks one and sounds its note.
+// A tuning as it is chosen: its name, then its strings from the lowest.
+function withItsNotes({ name, strings, hasFlats }: Tuning): string {
+  const notes = strings.map((note) => nameOf(note, hasFlats).letter)
+  return `${name} · ${notes.join(' ')}`
+}
+
+// The six strings, from the lowest, under the tuning they are in. A press
+// picks a string and sounds its note.
 function Strings(props: {
-  tuning: Tuning
+  tuningName: TuningName
   picked: number | undefined
   // The one that is heard.
   played: number | undefined
   onPick: (string: number) => void
   onAuto: () => void
 }) {
-  const { tuning, picked, played } = props
-  const { strings, hasFlats } = tuning
+  const { tuningName, picked, played } = props
+  const { strings, hasFlats }: Tuning = TUNINGS[tuningName]
   return (
     <div className="tuner-strings">
       <div>
-        <span>{tuning.name}</span>
+        <select
+          aria-label="Tuning"
+          value={tuningName}
+          onChange={({ target: { value } }) => {
+            if (isKeyOf(TUNINGS, value)) chooseForTools({ tuning: value })
+          }}
+        >
+          {TUNING_GROUPS.map(({ name, tunings }) => (
+            <optgroup key={name} label={name}>
+              {tunings.map((key) => (
+                <option key={key} value={key}>
+                  {withItsNotes(TUNINGS[key])}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
         <button
           aria-pressed={picked === undefined}
           aria-description="Find the string by itself"
@@ -163,7 +193,7 @@ export function Tuner() {
       </div>
       {isGuitar ? (
         <Strings
-          tuning={tuning}
+          tuningName={tuningName}
           picked={picked}
           played={reading?.string}
           onPick={pick}
@@ -191,30 +221,13 @@ export function Tuner() {
 
 // What is set for the tuner once, and not at each use.
 export function TunerSettings() {
-  const { a, tuning } = useToolSettings()
+  const { a } = useToolSettings()
   return (
-    <>
-      <label className="field">
-        <span>Tuning</span>
-        <select
-          value={tuning}
-          onChange={({ target: { value } }) => {
-            if (isKeyOf(TUNINGS, value)) chooseForTools({ tuning: value })
-          }}
-        >
-          {Object.entries(TUNINGS).map(([key, { name }]) => (
-            <option key={key} value={key}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <NumberField
-        label="A in hertz"
-        value={a}
-        range={A_RANGE}
-        onNumber={(hertz) => chooseForTools({ a: hertz })}
-      />
-    </>
+    <NumberField
+      label="A in hertz"
+      value={a}
+      range={A_RANGE}
+      onNumber={(hertz) => chooseForTools({ a: hertz })}
+    />
   )
 }

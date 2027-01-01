@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- The tuner's tuning is chosen on the tuner itself, over the strings, each with its notes: drop C, drop C♯, drop B, double drop D, a whole step down, and open E, A, and C are new.
 - `!` goes to the next unsure note in Record, as it opens Issues in a score, and `?` opens Help there as everywhere else.
 - A title is typed without a wait on a long take in Record.
 - Two presses on “Make a score” in Record make one score, not two.

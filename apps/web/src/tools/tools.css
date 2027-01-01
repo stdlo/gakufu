@@ -134,6 +134,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-8);
+}
+
+/* The tuning is as wide as its name and notes, and gives way on a phone. */
+.tuner-strings select {
+  min-width: 0;
 }
 
 .tuner-strings > :last-child {

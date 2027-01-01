@@ -5,6 +5,7 @@ import {
   hertzOf,
   nearestNote,
   stringPlayed,
+  TUNING_GROUPS,
   TUNINGS,
 } from '../src/tunings.ts'
 
@@ -45,4 +46,11 @@ test('a string between two stays the one it was until it is clearly the other', 
   assert.equal(stringPlayed(strings, 96, 440, 0), 0)
   assert.equal(stringPlayed(strings, 96, 440, 1), 1)
   assert.equal(stringPlayed(strings, 99, 440, 0), 1)
+})
+
+test('every tuning is chosen in one group, and in no other', () => {
+  assert.deepEqual(
+    TUNING_GROUPS.flatMap(({ tunings }) => tunings).toSorted(),
+    Object.keys(TUNINGS).toSorted(),
+  )
 })

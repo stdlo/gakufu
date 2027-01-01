@@ -54,6 +54,8 @@ export {
   hertzOf,
   nearestNote,
   stringPlayed,
+  TUNING_GROUPS,
   TUNINGS,
   type Tuning,
+  type TuningName,
 } from './tunings.ts'

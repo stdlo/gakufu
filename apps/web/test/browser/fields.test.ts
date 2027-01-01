@@ -70,7 +70,7 @@ const FIELDS: Record<string, string> = {
   'tools/record/ScoreStep.tsx': '.take-title',
   'tools/record/ShortestNote.tsx': '.take-written',
   'tools/record/TakeStep.tsx': '.take-pace',
-  'tools/Tuner.tsx': '.tools-over #options .part:not([data-off])',
+  'tools/Tuner.tsx': '.tuner-strings',
 }
 
 async function filesWithFields(): Promise<string[]> {
@@ -230,6 +230,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.locator('.metronome').waitFor()
   await look()
   await press(page, 'Tuner')
+  await look()
   await lookIn('Options')
   await press(page, 'Record')
   const record = page.getByRole('main')
