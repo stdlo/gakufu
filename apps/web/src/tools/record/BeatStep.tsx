@@ -149,7 +149,7 @@ export function BeatStep({ opened, work, player, view }: StepProps) {
           <div className="take-edits" role="group" aria-label="Set the beat">
             <button
               aria-keyshortcuts="U"
-              title="Undo (U)"
+              aria-description="Undo (U)"
               disabled={!work.canUndo}
               onClick={work.undo}
             >
@@ -158,7 +158,7 @@ export function BeatStep({ opened, work, player, view }: StepProps) {
             </button>
             <button
               aria-keyshortcuts="T"
-              title="Tap each beat (T)"
+              aria-description="Tap each beat (T)"
               onClick={follow}
             >
               <Icon name="metronome" />
@@ -166,7 +166,7 @@ export function BeatStep({ opened, work, player, view }: StepProps) {
             </button>
             <button
               aria-keyshortcuts="1"
-              title="Start a measure here (1)"
+              aria-description="Start a measure here (1)"
               disabled={chosen === undefined || chosen === 0}
               onClick={makeFirst}
             >
@@ -174,21 +174,21 @@ export function BeatStep({ opened, work, player, view }: StepProps) {
               <span>Start here</span>
             </button>
             <button
-              title="Half as many beats"
+              aria-description="Half as many beats"
               onClick={() => put(withTimesAsMany(map, 0.5))}
             >
               <span className="beat-first">÷2</span>
               <span>Half</span>
             </button>
             <button
-              title="Twice as many beats"
+              aria-description="Twice as many beats"
               onClick={() => put(withTimesAsMany(map, 2))}
             >
               <span className="beat-first">×2</span>
               <span>Double</span>
             </button>
             <button
-              title="Guess the beat again"
+              aria-description="Guess the beat again"
               onClick={() => {
                 const { beats: _, ...rest } = worked
                 work.replace(rest)

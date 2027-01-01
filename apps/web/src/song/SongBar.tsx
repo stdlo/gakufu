@@ -40,7 +40,7 @@ export function SongBar(props: {
       <button
         className="tool"
         aria-label="Undo"
-        title={`Undo (U or ${keyName('Ctrl+Z')})`}
+        aria-description={`Undo (U or ${keyName('Ctrl+Z')})`}
         disabled={!props.canUndo}
         onPointerDown={keepFocus}
         onClick={props.onUndo}
@@ -50,7 +50,7 @@ export function SongBar(props: {
       <button
         className="tool"
         aria-label="Redo"
-        title={`Redo (Shift+U or ${keyName('Ctrl+Shift+Z')})`}
+        aria-description={`Redo (Shift+U or ${keyName('Ctrl+Shift+Z')})`}
         disabled={!props.canRedo}
         onPointerDown={keepFocus}
         onClick={props.onRedo}
@@ -60,7 +60,7 @@ export function SongBar(props: {
       {props.hasText && (
         <button
           className="tool edit-text"
-          title="Edit the text (E)"
+          aria-description="Edit the text (E)"
           aria-pressed={props.isTextOpen}
           onPointerDown={keepFocus}
           onClick={props.onText}

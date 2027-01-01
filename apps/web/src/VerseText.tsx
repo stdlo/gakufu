@@ -159,7 +159,6 @@ export function VerseText() {
               key={mark}
               type="button"
               aria-label={does}
-              title={does}
               onPointerDown={keepFocus}
               onClick={() => insert(mark)}
             >
@@ -181,7 +180,10 @@ export function VerseText() {
         <button type="button" onClick={() => update(dropVerseText)}>
           Cancel
         </button>
-        <button className="primary" title={`Keep (${keyName(KEEP_TEXT)})`}>
+        <button
+          className="primary"
+          aria-description={`Keep (${keyName(KEEP_TEXT)})`}
+        >
           Keep
         </button>
       </div>

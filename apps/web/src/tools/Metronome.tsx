@@ -105,7 +105,6 @@ export function Metronome() {
             key={parts}
             aria-label={BETWEEN[parts]}
             aria-pressed={between === parts}
-            title={BETWEEN[parts]}
             onClick={() => chooseForTools({ between: parts })}
           >
             <BetweenPicture parts={parts} />
@@ -121,7 +120,7 @@ export function Metronome() {
         <button
           className="large"
           aria-keyshortcuts="T"
-          title="Tap the tempo (T)"
+          aria-description="Tap the tempo (T)"
           onClick={tap}
         >
           Tap

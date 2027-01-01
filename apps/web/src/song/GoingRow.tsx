@@ -64,7 +64,7 @@ export function GoingRow(props: {
       <button disabled={!steps.slower} onClick={steps.slower}>
         Slower
       </button>
-      <output title={isScrolling ? 'The whole song takes' : 'Speed'}>
+      <output aria-label={isScrolling ? 'The whole song takes' : 'Speed'}>
         {steps.value}
       </output>
       <button disabled={!steps.faster} onClick={steps.faster}>

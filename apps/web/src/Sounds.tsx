@@ -57,7 +57,7 @@ export function Sounds(props: { run: Run }) {
             key={choice}
             name={SOUND_NAMES[choice]}
             detail={detailOf(choice)}
-            title={command.title}
+            says={command.title}
             isChosen={choice === sound}
             onChoose={() => props.run(command)}
             onHear={() => void hearSound({ sound: choice, instrument })}

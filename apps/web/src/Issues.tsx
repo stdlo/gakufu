@@ -32,7 +32,7 @@ export function IssueCount(props: {
     <button
       className="tool issue-count"
       aria-pressed={props.pressed}
-      title={hint(command)}
+      aria-description={hint(command)}
       onPointerDown={keepFocus}
       onClick={() => props.run(command)}
     >
@@ -50,7 +50,7 @@ export function IssuesTool(props: { run: Run; pressed: boolean }) {
     <button
       className="tool"
       aria-pressed={props.pressed}
-      title={hint(command)}
+      aria-description={hint(command)}
       onClick={() => props.run(command)}
     >
       <span>Issues</span> <span className="detail">{count || 'None'}</span>

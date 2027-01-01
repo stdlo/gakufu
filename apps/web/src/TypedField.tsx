@@ -18,7 +18,8 @@ function savesCopy({ key, ctrlKey, metaKey }: KeyboardEvent): boolean {
 export function TypedField(props: {
   label: string
   value: string
-  title?: string | undefined
+  // What it asks for, or where it works.
+  says?: string | undefined
   placeholder?: string
   inputMode?: 'numeric'
   // Whether it may run over several lines, where Enter begins another.
@@ -29,7 +30,15 @@ export function TypedField(props: {
   // Says why nothing can be typed in it now, where that is so.
   refuse?: (() => void) | undefined
 }) {
-  const { label, value, isLong = false, onTyped, refuse, ...field } = props
+  const {
+    label,
+    value,
+    isLong = false,
+    onTyped,
+    refuse,
+    says,
+    ...field
+  } = props
   // What is typed and not taken yet.
   const [draft, setDraft] = useState<string>()
   const box = useRef<HTMLLabelElement>(null)
@@ -83,6 +92,7 @@ export function TypedField(props: {
 
   const its = {
     ...field,
+    'aria-description': says,
     value: draft ?? value,
     autoComplete: 'off',
     readOnly: refuse !== undefined,

@@ -36,7 +36,7 @@ export function Playable(props: Props) {
         className="play"
         aria-label={`${putInPlace ? 'Write' : 'Play'} ${drawing}`}
         aria-current={props.isWritten || undefined}
-        title={putInPlace && 'Puts it in the score'}
+        aria-description={putInPlace && 'Puts it in the score'}
         onPointerMove={({ pointerType }) => {
           if (pointerType !== 'mouse' || isPointedAt.current) return
           isPointedAt.current = true

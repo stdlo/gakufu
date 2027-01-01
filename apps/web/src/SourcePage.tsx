@@ -38,7 +38,7 @@ export function SourcePage(props: {
             key={box.measure}
             data-measure={box.measure}
             className={className}
-            title={title}
+            aria-description={title}
             style={{
               left: percent(box.left, page.width),
               top: percent(box.top, page.height),

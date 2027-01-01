@@ -37,13 +37,12 @@ export function HandSection(props: {
     >
       <header>
         <h2>{title}</h2>
-        <strong className="played" aria-live="polite" title={name}>
+        <strong className="played" aria-live="polite">
           {name}
         </strong>
         <div className="tools">
           <button
             aria-label="Play this"
-            title="Play this"
             disabled={!onHear}
             onPointerDown={keepFocus}
             onClick={onHear}

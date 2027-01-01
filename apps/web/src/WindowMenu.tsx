@@ -77,7 +77,6 @@ export function WindowMenu(props: {
         popoverTarget={id}
         aria-haspopup="menu"
         aria-label="Dock and settings"
-        title="Dock and settings"
         onPointerDown={keepFocus}
       >
         <Icon name="more" />
@@ -119,7 +118,9 @@ export function WindowMenu(props: {
               role="menuitem"
               tabIndex={-1}
               aria-disabled={standing.isFitting || undefined}
-              title={standing.isFitting ? 'It fits already' : undefined}
+              aria-description={
+                standing.isFitting ? 'It fits already' : undefined
+              }
               onClick={choose(standing.fit)}
             >
               <Icon name="fit" />

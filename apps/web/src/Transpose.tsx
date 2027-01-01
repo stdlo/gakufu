@@ -5,12 +5,7 @@ import { Tool, type Run } from './Tool.tsx'
 
 export function TransposeOpener() {
   return (
-    <Opener
-      popover="transpose"
-      className="tool"
-      title="Transpose"
-      onPointerDown={keepFocus}
-    >
+    <Opener popover="transpose" className="tool" onPointerDown={keepFocus}>
       Transpose
     </Opener>
   )

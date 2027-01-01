@@ -464,6 +464,13 @@
   font-size: var(--text-small);
 }
 
+/* What the control under the pointer says of itself, in the hints' place. */
+.status .described {
+  flex: none;
+  color: var(--ink);
+  font-size: var(--text-small);
+}
+
 .status .hint[data-short] {
   display: none;
 }
@@ -477,7 +484,7 @@
   white-space: normal;
 }
 
-.status:has(.notice) .hints {
+.status:has(.notice) :is(.hints, .described) {
   display: none;
 }
 

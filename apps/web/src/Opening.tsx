@@ -158,7 +158,7 @@ function TitleBar({ title, list }: OfPiece) {
     <header className="bar top" {...(useFullScreen() && dress)}>
       <BackLink back={wayBack(list)} />
       <div className="score-name">
-        <h1 title={title}>{title}</h1>
+        <h1>{title}</h1>
       </div>
     </header>
   )

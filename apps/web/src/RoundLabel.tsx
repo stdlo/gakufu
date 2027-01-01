@@ -15,7 +15,7 @@ export function RoundLabel({ children }: { children?: ReactNode }) {
       <Opener
         popover="changelog"
         label={`Pressing ${BUILD_NAME}${isUnseen ? ', new' : ''}`}
-        title="What changed"
+        says="What changed"
       >
         <svg viewBox={KANJI_BOX} aria-hidden="true">
           <path d={KANJI_PATH} />

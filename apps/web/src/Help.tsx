@@ -145,7 +145,7 @@ export function HelpOpener() {
     <Opener
       popover="help"
       className="tool help-opener"
-      title={hint(commandById('help'))}
+      says={hint(commandById('help'))}
       onPointerDown={keepFocus}
     >
       <Icon name="help" />

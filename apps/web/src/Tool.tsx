@@ -15,9 +15,9 @@ import { useEditor } from './store.ts'
 // Runs a command, with the answer of one that asks.
 export type Run = (command: Command, answer?: string) => void
 
-// A tool's tooltip: what it does, its key, and where it works when that is
-// not here. It is read as a bar is drawn, which is anew when a setting is
-// changed.
+// What a tool says of itself: what it does, its key, and where it works when
+// that is not here. It is read as a bar is drawn, which is anew when a setting
+// is changed.
 export function hint(command: Command, isHere = true): string {
   const keys = keysText(command, getSettings().arrows)
   const named = keys ? `${command.title} (${keys})` : command.title
@@ -83,7 +83,9 @@ export function CommandTool(props: ToolLook & { command: Command }) {
       aria-expanded={props.opened}
       aria-disabled={offered && !why ? undefined : true}
       disabled={props.disabled}
-      title={[hint(command, offered), why].filter(Boolean).join('. ')}
+      aria-description={[hint(command, offered), why]
+        .filter(Boolean)
+        .join('. ')}
       onPointerDown={keepFocus}
       onClick={() => props.run(command)}
     >

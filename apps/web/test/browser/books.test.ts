@@ -338,7 +338,9 @@ test('what only notes can do is not there on a score that is pages, and its name
   const names = await page
     .locator('.editor > .bar button, #options button')
     .evaluateAll((all) =>
-      all.map((one) => one.getAttribute('title') ?? one.textContent.trim()),
+      all.map(
+        (one) => one.getAttribute('aria-description') ?? one.textContent.trim(),
+      ),
     )
   assert.deepEqual(names.toSorted(), [
     'Close',

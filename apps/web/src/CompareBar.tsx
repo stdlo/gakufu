@@ -19,7 +19,7 @@ export function CompareTool({ run }: { run: Run }) {
     <button
       className="tool compare-tool"
       aria-pressed={isOn}
-      title={hint(command)}
+      aria-description={hint(command)}
       onClick={() => run(command)}
     >
       <span>Compare with the page</span> <span className="detail">{count}</span>

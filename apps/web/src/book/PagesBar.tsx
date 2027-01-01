@@ -35,7 +35,7 @@ export function PagesBar(props: {
     >
       <button
         className="tool write"
-        title="Write (W)"
+        aria-description="Write (W)"
         aria-pressed={props.isWriting}
         onPointerDown={keepFocus}
         onClick={props.onWrite}

@@ -26,12 +26,7 @@ export function CutHead(props: {
   const { name, ticked, of, isBusy, problem } = props
   return (
     <header>
-      <a
-        className="tool"
-        href="#/"
-        aria-label="Back to the library"
-        title="Library"
-      >
+      <a className="tool" href="#/" aria-label="Back to the library">
         <Icon name="back" />
       </a>
       <input

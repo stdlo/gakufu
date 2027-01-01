@@ -133,7 +133,6 @@ export function ListPage(props: { id: string }) {
           className="tool"
           href="#/"
           aria-label="Back to the library"
-          title="Library"
           onClick={goBack}
         >
           <Icon name="back" />
@@ -189,7 +188,7 @@ export function ListPage(props: { id: string }) {
             <button
               className="handle"
               aria-label={`Move ${stored.title}`}
-              title="Drag, or ↑ and ↓"
+              aria-description="Drag, or ↑ and ↓"
               onKeyDown={(event) => step(event, index)}
               onPointerDown={(event) => {
                 rows.current?.setPointerCapture(event.pointerId)

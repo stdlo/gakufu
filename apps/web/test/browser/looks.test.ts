@@ -2224,6 +2224,36 @@ test('the pointer is the arrow on everything that is pressed, and the hand on a 
   assert.deepEqual(errors, [])
 })
 
+test('the status line says what the button under the pointer does, with its key, and why a dimmed one does nothing, and the key hints again once the pointer is off it', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const status = page.locator('.status')
+  const music = page.locator('.systems .system').first()
+  await music.hover()
+  const hints = await status.locator('.hints').textContent()
+  await page.getByRole('button', { name: 'Undo', exact: true }).hover()
+  assert.equal(
+    await status.locator('.described').textContent(),
+    'Undo (Ctrl+Z or U)',
+  )
+  assert.equal(await status.locator('.hints').count(), 0)
+  // A note that is selected has Paste under the score, dimmed until
+  // something is copied.
+  await page.locator('.systems .vf-notehead').first().click({ force: true })
+  await page
+    .getByRole('button', { name: 'Paste', exact: true })
+    .hover({ force: true })
+  assert.equal(
+    await status.locator('.described').textContent(),
+    'Paste (Ctrl+V). Nothing copied. Select notes, then “Copy”.',
+  )
+  await music.hover()
+  assert.equal(await status.locator('.described').count(), 0)
+  assert.equal(await status.locator('.hints').textContent(), hints)
+  assert.deepEqual(errors, [])
+})
+
 test('select all takes nothing of the app for text, and all of what is typed in a field, and Help’s lines can be selected', async () => {
   const { page, errors } = await openApp()
   await page.keyboard.press('Control+A')

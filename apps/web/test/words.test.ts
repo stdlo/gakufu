@@ -54,12 +54,17 @@ test('what a command asks for is no longer than a notice', () => {
   assert.deepEqual(long, [])
 })
 
-test('no label, tooltip, or accessible name is longer than a label', async () => {
+test('no label, accessible name, or what a control says of itself is longer than a label', async () => {
   const { labels } = await shownWords()
   assert.deepEqual(
     longerThan(labels, () => LONGEST.label),
     [],
   )
+})
+
+test('no element is given a tooltip of the browser’s', async () => {
+  const { tooltips } = await shownWords()
+  assert.deepEqual(tooltips, [])
 })
 
 test('no numbered step is longer than an explanation', async () => {

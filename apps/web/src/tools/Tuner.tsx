@@ -56,7 +56,7 @@ function Strings(props: {
         <span>{tuning.name}</span>
         <button
           aria-pressed={picked === undefined}
-          title="Find the string by itself"
+          aria-description="Find the string by itself"
           onClick={props.onAuto}
         >
           Auto
@@ -73,7 +73,7 @@ function Strings(props: {
               aria-label={`String ${number}, ${letter}`}
               aria-pressed={picked === string}
               data-played={played === string || undefined}
-              title="Hear it, and tune it"
+              aria-description="Hear it, and tune it"
               onClick={() => props.onPick(string)}
             >
               <strong>{letter}</strong>

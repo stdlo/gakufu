@@ -20,8 +20,17 @@ function nodesOf(value: unknown): Node[] {
   return (Array.isArray(value) ? value : [value]).filter(isNode)
 }
 
-// The attributes that name a control or say its tooltip.
-const NAMING = ['aria-label', 'title', 'label', 'text', 'legend', 'placeholder']
+// The attributes that name a control or are what it says of itself.
+const NAMING = [
+  'aria-label',
+  'aria-description',
+  'title',
+  'label',
+  'says',
+  'text',
+  'legend',
+  'placeholder',
+]
 
 // The elements whose words are a label.
 const LABELLED = [
@@ -137,6 +146,13 @@ function collect(
       ? node.openingElement
       : undefined
     const element = nameOf(opening?.name)
+    // An element of the page itself, which a `title` gives a tooltip.
+    const hasTooltip =
+      /^[a-z]/.test(element) &&
+      nodesOf(opening?.attributes).some(
+        (attribute) => nameOf(attribute.name) === 'title',
+      )
+    if (hasTooltip) found.tooltips.push({ file, text: element })
     if (element === 'ol') isStep = true
     const words = wordsIn(node)
     if (words && LABELLED.includes(element)) add(found.labels, [words])
@@ -157,16 +173,21 @@ function collect(
   }
 }
 
-type Found = Record<'labels' | 'sentences' | 'steps' | 'reported', Shown[]>
+type Found = Record<
+  'labels' | 'sentences' | 'steps' | 'reported' | 'tooltips',
+  Shown[]
+>
 
 // Every label, sentence, step, and reported line in the source of the app
-// and of what it shows from the packages.
+// and of what it shows from the packages, and every element that is given a
+// tooltip of the browser's.
 export async function shownWords(): Promise<Found> {
   const found: Found = {
     labels: [],
     sentences: [],
     steps: [],
     reported: [],
+    tooltips: [],
   }
   for await (const file of glob('{apps/web,packages/*}/src/**/*.{ts,tsx}', {
     cwd: ROOT,

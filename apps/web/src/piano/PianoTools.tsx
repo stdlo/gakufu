@@ -60,7 +60,7 @@ function Hands() {
         <button
           key={index}
           aria-pressed={index === staff}
-          title={`Staff of the ${handOf(part, index)} hand`}
+          aria-description={`Staff of the ${handOf(part, index)} hand`}
           onPointerDown={keepFocus}
           onClick={() => keepingTyped((editor) => goToHand(editor, index))}
         >
@@ -93,7 +93,6 @@ export function PianoTools(props: {
             key={by}
             className="tool octave"
             aria-label={by === 1 ? 'An octave higher' : 'An octave lower'}
-            title={by === 1 ? 'An octave higher' : 'An octave lower'}
             onPointerDown={keepFocus}
             onClick={() => onOctave(by)}
           >

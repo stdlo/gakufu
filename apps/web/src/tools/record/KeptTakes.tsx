@@ -138,7 +138,6 @@ export function KeptTakes(props: {
                       <button
                         className="tool"
                         aria-label={`Delete ${title}`}
-                        title="Delete"
                         onClick={() => void discard(take)}
                       >
                         <Icon name="erase" />

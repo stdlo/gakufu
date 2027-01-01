@@ -47,7 +47,7 @@ export function PieceBar(props: {
     >
       <BackLink back={props.back} />
       <div className="score-name">
-        <h1 title={title}>{title}</h1>
+        <h1>{title}</h1>
         {by && <span>{by}</span>}
       </div>
       {props.children}
@@ -57,7 +57,7 @@ export function PieceBar(props: {
         <button
           className="tool full-screen"
           aria-label={toggles}
-          title={`${toggles} (R)`}
+          aria-description={`${toggles} (R)`}
           onPointerDown={keepFocus}
           onClick={props.onFull}
         >
@@ -67,7 +67,7 @@ export function PieceBar(props: {
       )}
       <OptionsOpener
         isNamed
-        {...(props.optionsHint && { title: props.optionsHint })}
+        {...(props.optionsHint && { says: props.optionsHint })}
       />
     </header>
   )

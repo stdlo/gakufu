@@ -99,7 +99,6 @@ export function WritingTools(props: {
           key={one}
           className="tool"
           aria-label={NAMES[one]}
-          title={NAMES[one]}
           aria-pressed={!isErasing && ink === one}
           onClick={() => tools.writeWith(one)}
         >
@@ -112,7 +111,6 @@ export function WritingTools(props: {
       <button
         className="tool"
         aria-label="Eraser"
-        title="Eraser"
         aria-pressed={isErasing}
         onClick={tools.erase}
       >
@@ -121,7 +119,7 @@ export function WritingTools(props: {
       <button
         className="tool"
         aria-label="Undo"
-        title="Undo (U)"
+        aria-description="Undo (U)"
         disabled={!props.canUndo}
         onClick={after(props.onUndo)}
       >
@@ -130,7 +128,7 @@ export function WritingTools(props: {
       <button
         className="tool"
         aria-label="Redo"
-        title="Redo (Shift+U)"
+        aria-description="Redo (Shift+U)"
         disabled={!props.canRedo}
         onClick={after(props.onRedo)}
       >
@@ -139,7 +137,6 @@ export function WritingTools(props: {
       <button
         className="tool"
         aria-label={clears ? `Clear ${clears}` : 'Clear'}
-        title={clears ? `Clear ${clears}` : 'Clear'}
         disabled={!clears}
         onClick={after(props.onClear)}
       >

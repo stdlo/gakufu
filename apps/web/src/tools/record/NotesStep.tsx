@@ -205,7 +205,7 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
         {hasUnsure && (
           <button
             aria-keyshortcuts="K"
-            title="This note is right (K)"
+            aria-description="This note is right (K)"
             onClick={acts.keep}
           >
             Keep
@@ -214,7 +214,7 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
         {unsure.length > 0 && (
           <button
             aria-keyshortcuts="!"
-            title="Next unsure note (!)"
+            aria-description="Next unsure note (!)"
             onClick={acts.doubt}
           >
             {unsure.length} unsure
@@ -223,7 +223,7 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
         {IS_TOUCHED && (
           <button
             aria-pressed={isPicking}
-            title="Select several notes"
+            aria-description="Select several notes"
             onClick={() => setPicking(!isPicking)}
           >
             Select
@@ -241,7 +241,7 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
       <div className="take-edits" role="group" aria-label="Correct the notes">
         <button
           aria-keyshortcuts="U"
-          title="Undo (U)"
+          aria-description="Undo (U)"
           disabled={!work.canUndo}
           onClick={work.undo}
         >
@@ -250,7 +250,7 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
         </button>
         <button
           aria-keyshortcuts="Shift+U"
-          title="Redo (Shift+U)"
+          aria-description="Redo (Shift+U)"
           disabled={!work.canRedo}
           onClick={work.redo}
         >
@@ -259,7 +259,7 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
         </button>
         <button
           aria-keyshortcuts="N"
-          title="Add a note (N)"
+          aria-description="Add a note (N)"
           onClick={addAtLine}
         >
           <Icon name="plus" />
@@ -267,7 +267,7 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
         </button>
         <button
           aria-keyshortcuts="S"
-          title="Cut in two (S)"
+          aria-description="Cut in two (S)"
           disabled={isNone}
           onClick={acts.split}
         >
@@ -276,7 +276,7 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
         </button>
         <button
           aria-keyshortcuts="J"
-          title="Make one note (J)"
+          aria-description="Make one note (J)"
           disabled={isNone}
           onClick={acts.join}
         >
@@ -285,7 +285,6 @@ export function NotesStep({ opened, work, player, view }: StepProps) {
         </button>
         <button
           aria-keyshortcuts="Delete"
-          title="Delete"
           disabled={isNone}
           onClick={acts.delete}
         >

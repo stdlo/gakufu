@@ -74,7 +74,7 @@ function CommandField({ command, run }: { command: Command; run: Run }) {
       label={name ?? title}
       value={inForce}
       isLong={isLong}
-      title={isHere ? ask : hint(command, isHere)}
+      says={isHere ? ask : hint(command, isHere)}
       onTyped={(typed) => {
         const { score } = getEditor()
         run(command, typed)
@@ -112,7 +112,7 @@ function CommandChoice(props: { name: string; answers: Command[]; run: Run }) {
             type="button"
             aria-pressed={index === inForce}
             aria-disabled={isHere ? undefined : true}
-            title={hint(answer, isHere)}
+            aria-description={hint(answer, isHere)}
             onClick={() => index !== inForce && run(answer)}
           >
             {answerOf(answer)}

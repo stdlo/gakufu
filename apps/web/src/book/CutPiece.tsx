@@ -63,7 +63,7 @@ function Handle(
       type="button"
       className="handle"
       aria-label={`Move ${props.moves}`}
-      title="Drag, or ↑ and ↓"
+      aria-description="Drag, or ↑ and ↓"
       disabled={props.isBusy}
       onPointerDown={(event) => props.onHold(held, event)}
       onKeyDown={(event) => {
@@ -158,7 +158,7 @@ export const CutPiece = memo(function CutPiece(
               type="button"
               aria-label={`End ${called}`}
               aria-pressed={isEnding}
-              title="End before the next piece"
+              aria-description="End before the next piece"
               disabled={isBusy}
               onClick={() => props.onEnding(id)}
             >
@@ -169,7 +169,7 @@ export const CutPiece = memo(function CutPiece(
             <button
               type="button"
               aria-label={`Join ${called} to the one before`}
-              title="Join to the piece before"
+              aria-description="Join to the piece before"
               disabled={isBusy}
               onClick={() =>
                 onChange(
@@ -223,7 +223,7 @@ export const CutPiece = memo(function CutPiece(
             <button
               type="button"
               aria-label={`Join what follows to ${called}`}
-              title="Join what follows to it"
+              aria-description="Join what follows to it"
               disabled={isBusy}
               onClick={() =>
                 endAt(undefined, `[data-place="${writtenPlace(end)}"]`)

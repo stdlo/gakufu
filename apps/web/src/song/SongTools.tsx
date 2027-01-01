@@ -44,7 +44,6 @@ export function SongTools(props: {
       <div className="sizes" role="group" aria-label="Size">
         <button
           aria-label="Smaller words"
-          title="Smaller words"
           disabled={!sizeFrom(songSize, -1)}
           onClick={() => changeSize(songSize, -1)}
         >
@@ -52,7 +51,6 @@ export function SongTools(props: {
         </button>
         <button
           aria-label="Larger words"
-          title="Larger words"
           disabled={!sizeFrom(songSize, 1)}
           onClick={() => changeSize(songSize, 1)}
         >
@@ -66,13 +64,13 @@ export function SongTools(props: {
       <div className="goes" role="group" aria-label="Playing">
         <button
           aria-label={isWaiting ? 'Loading' : starts}
-          title={`${starts} (Space)`}
+          aria-description={`${starts} (Space)`}
           onClick={props.onPlay}
         >
           <Icon name={isWaiting ? 'loading' : isPlaying ? 'pause' : 'play'} />
         </button>
         <button
-          title="Scroll by itself (S)"
+          aria-description="Scroll by itself (S)"
           aria-pressed={does === 'scrolling'}
           onClick={props.onScroll}
         >

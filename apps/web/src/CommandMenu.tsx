@@ -25,8 +25,8 @@ function nameOf({ name, title }: Command): string {
 
 // A button of a bar that opens the menu of a place, with the menu's name on
 // it. Like a tool, it keeps its place and is dimmed where the mode offers
-// nothing of its menu, and its tooltip says where the menu's commands work;
-// it still opens.
+// nothing of its menu, and says where the menu's commands work; it still
+// opens.
 export function MenuOpener(props: { place: Place; children: string }) {
   const { children: name } = props
   const commands = commandsAt(props.place)
@@ -39,7 +39,7 @@ export function MenuOpener(props: { place: Place; children: string }) {
     <Opener
       popover={menuId(props.place)}
       className="tool"
-      title={where && `${name}, ${where}`}
+      says={where && `${name}, ${where}`}
       dimmed={!offered}
       onPointerDown={keepFocus}
     >

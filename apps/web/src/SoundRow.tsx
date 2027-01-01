@@ -4,8 +4,8 @@
 export function SoundRow(props: {
   name: string
   detail?: string
-  // What choosing it is, as a tooltip.
-  title?: string
+  // What choosing it is.
+  says?: string
   isChosen: boolean
   onChoose: () => void
   onHear: () => void
@@ -17,7 +17,7 @@ export function SoundRow(props: {
         type="button"
         aria-label={detail ? `${name}, ${detail}` : undefined}
         aria-pressed={props.isChosen}
-        title={props.title}
+        aria-description={props.says}
         onClick={props.onChoose}
       >
         <span>{name}</span>

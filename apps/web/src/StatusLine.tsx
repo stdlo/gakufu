@@ -1,5 +1,6 @@
 import { measureNumbers } from '@gakufu/core'
 import { useMemo, useRef } from 'react'
+import { useDescribed } from './described.ts'
 import { currentIssue } from './issueActions.ts'
 import { holdsSelecting } from './editor.ts'
 import { hintsIn } from './keys.ts'
@@ -94,7 +95,8 @@ export function Saying(props: { run: Run }) {
 }
 
 // The line at the bottom: the mode, as many of the hints of what its keys do
-// as there is room for, where the selection
+// as there is room for, or in their place what the control under the pointer
+// says of itself, where the selection
 // is, and anything that needs saying. The mode's word stands in a block of
 // the mode's colour and is no key hint, so hiding the hints leaves it.
 export function StatusLine(props: {
@@ -173,6 +175,7 @@ export function StatusLine(props: {
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   // The issue where the selection is, in the words of its line in the list.
   const issue = useEditor((editor) => currentIssue(editor)?.says)
+  const described = useDescribed()
   const line = useRef<HTMLElement>(null)
   useWholeRow(line, lastHints)
   return (
@@ -183,7 +186,8 @@ export function StatusLine(props: {
         {part && ` · ${part}`}
       </strong>
       {detail && <span className="mode-detail">{detail}</span>}
-      {hints && !said && (
+      {described && <span className="described">{described}</span>}
+      {hints && !said && !described && (
         <span className="hints">
           {hints.map(({ keys, does }, index) => (
             <span key={does} className="hint">

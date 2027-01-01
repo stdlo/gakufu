@@ -77,7 +77,6 @@ export function ShapeStrip(props: Props) {
               <button
                 className="write"
                 aria-label={`Write ${unwritten}`}
-                title={`Write ${unwritten}`}
                 onPointerDown={keepFocus}
                 onClick={() => onWrite(hand, unwritten)}
               >

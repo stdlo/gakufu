@@ -123,7 +123,7 @@ function Pictures<Choice extends string>(props: {
       <legend>{props.label}</legend>
       <div className="pictures">
         {props.choices.map((choice) => (
-          <label key={choice} title={names[choice]}>
+          <label key={choice}>
             <input
               type="radio"
               name={setting}

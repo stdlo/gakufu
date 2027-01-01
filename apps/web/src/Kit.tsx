@@ -186,7 +186,6 @@ export function Kit(props: {
     <button
       className="tool"
       aria-label="More to put on or do"
-      title="More to put on or do"
       aria-expanded={isAdding}
       onPointerDown={keepFocus}
       onClick={() => setAdding(true)}

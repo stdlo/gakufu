@@ -44,7 +44,8 @@ export function Opener(props: {
   className?: string
   // Its name, when it has no words on it.
   label?: string | undefined
-  title?: string
+  // What it says of itself besides its name: its key, or what is in it.
+  says?: string | undefined
   // Whether nothing it opens works where the editor is. It still opens.
   dimmed?: boolean
   // Whether it can't be pressed for now.
@@ -67,7 +68,7 @@ export function Opener(props: {
       aria-label={props.label}
       aria-disabled={props.dimmed ? true : undefined}
       disabled={props.isOff}
-      title={props.title}
+      aria-description={props.says}
       onPointerDown={props.onPointerDown}
       onClick={(event) => {
         pressed = event.currentTarget

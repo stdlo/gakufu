@@ -59,7 +59,6 @@ export function InstrumentsShown() {
     <select
       className="instruments-shown"
       aria-label="Instruments"
-      title="Instruments"
       value={asked.join()}
       onChange={({ currentTarget: list }) => {
         const chosen = choices.find((choice) => choice.join() === list.value)

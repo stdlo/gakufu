@@ -411,7 +411,7 @@ test('notes dragged across are all given the length a button names, and copied b
   const paste = page.getByRole('button', { name: 'Paste', exact: true })
   assert.equal(await paste.getAttribute('aria-disabled'), 'true')
   assert.match(
-    (await paste.getAttribute('title')) ?? '',
+    (await paste.getAttribute('aria-description')) ?? '',
     /Nothing copied\. Select notes/,
   )
   const status = page.locator('.status')
@@ -638,12 +638,12 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   assert.equal(await firstChord(page), 'C3 E3 G3')
   await page.keyboard.press('Shift+ArrowDown')
   assert.equal(await firstChord(page), 'B2 D3 F3')
-  // A button's tooltip and Help name the arrows by what they do now.
+  // What a button says of itself and Help name the arrows by what they do now.
   await page.locator('.systems .vf-notehead').first().click({ force: true })
   assert.equal(
     await page
       .getByRole('button', { name: 'Up a step', exact: true })
-      .getAttribute('title'),
+      .getAttribute('aria-description'),
     'Up a step (Shift+↑ or Shift+K)',
   )
   await openFrom(page, 'Help')
@@ -1238,7 +1238,7 @@ function onTheBars(page: Page) {
     ].filter((tool) => tool.checkVisibility())
     return {
       hints: tools.flatMap((tool) => [
-        tool.title,
+        tool.getAttribute('aria-description') ?? '',
         tool.getAttribute('aria-label') ?? '',
       ]),
       openers: tools
@@ -1258,7 +1258,10 @@ async function inTheMenu(page: Page, name: string): Promise<string[]> {
   const held = await page
     .locator('[popover]:popover-open :is(button, option, label, [role=option])')
     .evaluateAll((all) =>
-      all.map((one) => (one as HTMLElement).title || (one.textContent ?? '')),
+      all.map(
+        (one) =>
+          one.getAttribute('aria-description') || (one.textContent ?? ''),
+      ),
     )
   await page.keyboard.press('Escape')
   return held

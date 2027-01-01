@@ -36,7 +36,7 @@ function idOf(menu: MenuName): string {
 
 // A button of a bar that opens a menu of pictures, with the menu's name on it.
 // Like a tool, it keeps its place and is dimmed where the mode offers nothing of
-// its menu, and its tooltip says where the menu's commands work; it still opens.
+// its menu, and says where the menu's commands work; it still opens.
 export function PictureOpener({ menu }: { menu: MenuName }) {
   const { title } = MENUS[menu]
   const why = useEditor((editor) => {
@@ -50,7 +50,7 @@ export function PictureOpener({ menu }: { menu: MenuName }) {
     <Opener
       popover={idOf(menu)}
       className="tool"
-      title={why && `${title}, ${why}`}
+      says={why && `${title}, ${why}`}
       dimmed={why !== undefined}
       onPointerDown={keepFocus}
     >
@@ -106,7 +106,11 @@ function Tile(props: {
   }
   if (isUnfolder(item)) {
     return (
-      <div {...common} className="tile" title="Those wanted less often">
+      <div
+        {...common}
+        className="tile"
+        aria-description="Those wanted less often"
+      >
         <span className="pictured">
           <Icon name="more" />
         </span>
@@ -121,7 +125,9 @@ function Tile(props: {
       className={isQuestion(item) ? 'tile asks' : 'tile'}
       aria-checked={isPressed}
       aria-disabled={isHere ? undefined : true}
-      title={command?.title === title ? hint(command, isHere) : title}
+      aria-description={
+        command?.title === title ? hint(command, isHere) : title
+      }
     >
       {picture && (
         <span className="pictured">
@@ -294,7 +300,6 @@ function Pictures(props: { menu: MenuName; run: Run }) {
             type="button"
             className="tool"
             aria-label="Back"
-            title="Back"
             onPointerDown={keepFocus}
             onClick={() => start(undefined)}
           >

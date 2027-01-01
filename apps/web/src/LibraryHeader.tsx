@@ -50,7 +50,9 @@ function Wordmark() {
       <button
         className="wordmark"
         lang={isKanji ? 'ja' : undefined}
-        title={isKanji ? 'Gakufu, in Latin letters' : 'Gakufu, in Japanese'}
+        aria-description={
+          isKanji ? 'Gakufu, in Latin letters' : 'Gakufu, in Japanese'
+        }
         onClick={() => chooseSetting('wordmark', isKanji ? 'Gakufu' : '楽譜')}
       >
         <span aria-hidden={isKanji}>Gakufu</span>
@@ -136,11 +138,11 @@ export function LibraryHeader(props: {
           <Icon name="close" />
         </button>
       </div>
-      <Opener popover="new-score" className="primary" title="New score">
+      <Opener popover="new-score" className="primary">
         <Icon name="plus" />
         <span>New score</span>
       </Opener>
-      <Opener popover="import" title="Import">
+      <Opener popover="import">
         <Icon name="import" />
         <span>Import</span>
       </Opener>
@@ -155,11 +157,11 @@ export function LibraryHeader(props: {
         <Icon name="search" />
       </button>
       <ToolsButton hasIcon />
-      <Opener popover="help" title="Help">
+      <Opener popover="help">
         <Icon name="help" />
         <span>Help</span>
       </Opener>
-      <Opener popover="options" title="Options">
+      <Opener popover="options">
         <Icon name="sliders" />
         <span>Options</span>
       </Opener>

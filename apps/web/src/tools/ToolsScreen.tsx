@@ -130,7 +130,6 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
           className="tool"
           href={pageBefore() ?? from ?? '#/'}
           aria-label="Back"
-          title="Back"
           onClick={goBack}
         >
           <Icon name="back" />
@@ -153,7 +152,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
             ))}
           </div>
         )}
-        <Opener popover="help" className="tool" title="Help" isOff={isBusy}>
+        <Opener popover="help" className="tool" isOff={isBusy}>
           <Icon name="help" />
           <span>Help</span>
         </Opener>

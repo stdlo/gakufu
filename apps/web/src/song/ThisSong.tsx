@@ -83,12 +83,12 @@ function Capo({ song, onChange }: { song: Song; onChange: Change }) {
           ))}
         </select>
       </label>
-      <button type="submit" title="Other chords, the same key">
+      <button type="submit" aria-description="Other chords, the same key">
         Same key
       </button>
       <button
         type="button"
-        title="The same chords, another key"
+        aria-description="The same chords, another key"
         onClick={() => onChange((song) => withCapo(song, fret, 'shapes'))}
       >
         Same chords

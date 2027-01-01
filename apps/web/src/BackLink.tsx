@@ -14,7 +14,6 @@ export function BackLink({ back }: { back: Back }) {
       className="tool way-back"
       href={back?.to ?? '#/'}
       aria-label={back ? `Back to the list, ${name}` : 'Back to the library'}
-      title={name}
       onClick={goBack}
     >
       <Icon name="back" />

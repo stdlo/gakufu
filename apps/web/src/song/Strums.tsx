@@ -66,7 +66,7 @@ export function Strums(props: { song: Song; onPlay: PlayPattern }) {
       {strums.map((pattern, index) => (
         <li key={index}>
           <button
-            title="Play the pattern"
+            aria-description="Play the pattern"
             aria-pressed={heard?.index === index}
             onClick={() => press(pattern, index)}
           >

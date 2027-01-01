@@ -20,7 +20,8 @@ export type OwnOptions = { name: string; holds: ReactNode }
 export function OptionsOpener(props: {
   // Whether its name is on it, or only its sign.
   isNamed: boolean
-  title?: string
+  // Its name and its key, where it has one.
+  says?: string
   isOff?: boolean
 }) {
   return (
@@ -29,7 +30,7 @@ export function OptionsOpener(props: {
       popover={OPTIONS}
       className="tool options-opener"
       label={props.isNamed ? undefined : 'Options'}
-      title={props.title ?? 'Options'}
+      says={props.says}
       onPointerDown={keepFocus}
     >
       <Icon name="sliders" />
@@ -135,7 +136,7 @@ export function WaysByTouch({ children }: { children?: ReactNode }) {
   if (usePointer() !== 'touch') return null
   return (
     <>
-      <Opener popover="help" className="tool" title="Help">
+      <Opener popover="help" className="tool">
         Help
       </Opener>
       {children}
@@ -193,7 +194,7 @@ export function Options(props: {
           {ways && <div className="actions ways">{ways}</div>}
           <span className="build">
             Gakufu,{' '}
-            <Opener popover="changelog" title="What changed">
+            <Opener popover="changelog" says="What changed">
               build {BUILD_NAME} <NewsMark />
             </Opener>
           </span>

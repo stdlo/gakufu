@@ -75,7 +75,6 @@ export function Menu(props: {
       <button
         ref={trigger}
         aria-label={props.label}
-        title={props.children ? undefined : 'More'}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close() : openMenu())}

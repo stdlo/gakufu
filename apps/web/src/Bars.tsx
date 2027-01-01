@@ -154,7 +154,7 @@ function WorkingTools(props: {
       <div className="segmented" role="group" aria-label="Viewing or editing">
         <button
           aria-pressed={viewing}
-          title={hint(commandById('view'))}
+          aria-description={hint(commandById('view'))}
           onPointerDown={keepFocus}
           onClick={() => run(commandById('view'))}
         >
@@ -163,7 +163,7 @@ function WorkingTools(props: {
         </button>
         <button
           aria-pressed={!viewing}
-          title={hint(commandById('edit'))}
+          aria-description={hint(commandById('edit'))}
           onPointerDown={keepFocus}
           onClick={() => viewing && run(commandById('edit'))}
         >
@@ -280,7 +280,7 @@ function ShutMenu({ children: name }: { children: string }) {
       type="button"
       className="tool"
       aria-disabled
-      title={`${name}, while editing`}
+      aria-description={`${name}, while editing`}
       onPointerDown={keepFocus}
       onClick={() => update(refuseWhileViewing)}
     >
@@ -302,7 +302,7 @@ export function ListedTool(props: { command: Command; run: Run }) {
     <Opener
       popover="play-in"
       className="tool"
-      title={hint(command)}
+      says={hint(command)}
       onPointerDown={keepFocus}
     >
       {buttonWord(command)}

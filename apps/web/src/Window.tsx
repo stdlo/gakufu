@@ -351,7 +351,6 @@ export function Window(props: {
           <button
             className="tool hide"
             aria-label="Hide"
-            title="Hide"
             onPointerDown={keepFocus}
             onClick={props.onClose}
           >

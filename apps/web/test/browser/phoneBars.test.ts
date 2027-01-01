@@ -489,11 +489,11 @@ test('what was changed is heard from the note’s kit in one tap and stopped the
   assert.deepEqual(errors, [])
 })
 
-// The commands on some buttons, by their tooltips, which begin with what each
-// command is called.
+// The commands on some buttons, by what each says of itself, which begins
+// with what its command is called.
 function commandsOn(buttons: Locator): Promise<string[]> {
   return buttons.evaluateAll((all) =>
-    all.map((one) => (one as HTMLElement).title),
+    all.map((one) => one.getAttribute('aria-description') ?? ''),
   )
 }
 
@@ -535,7 +535,7 @@ for (const [instrument, title] of [
           .filter(({ id }) => instrument === 'piano' || id !== 'staves')
           .map(({ title }) => title)
           .toSorted()
-      // A tooltip goes on with the command's keys.
+      // It goes on with the command's keys.
       const pressed = async (buttons: Locator) =>
         (await commandsOn(buttons))
           .map((hint) => hint.replace(/ \((?=[^(]*\)$).*$/, ''))

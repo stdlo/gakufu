@@ -76,7 +76,7 @@ export function ListBar(props: { title: string; list: ReadIn }) {
       <button
         className="tool"
         aria-label="Previous score"
-        title={previous?.title}
+        aria-description={previous?.title}
         disabled={!previous}
         onPointerDown={keepFocus}
         onClick={() => openNeighbour(list, -1)}
@@ -86,7 +86,6 @@ export function ListBar(props: { title: string; list: ReadIn }) {
       <Opener
         popover={PIECES}
         className="tool pieces-opener"
-        title={name}
         onPointerDown={keepFocus}
       >
         <Icon name="list" />
@@ -98,7 +97,7 @@ export function ListBar(props: { title: string; list: ReadIn }) {
       <button
         className="tool"
         aria-label="Next score"
-        title={next?.title}
+        aria-description={next?.title}
         disabled={!next}
         onPointerDown={keepFocus}
         onClick={() => openNeighbour(list, 1)}
