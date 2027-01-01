@@ -752,6 +752,10 @@
   pointer-events: auto;
 }
 
+.bar.top[data-bare] > .options-opener[aria-expanded='true'] {
+  background: var(--accent-soft);
+}
+
 .bar.top[data-bare] > .score-name,
 .bar.top[data-bare] > :is(.way-back, .options-opener) > span {
   position: absolute;

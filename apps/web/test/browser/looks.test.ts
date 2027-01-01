@@ -2446,6 +2446,43 @@ test('in every look, light and dark, what is held down differs from what the poi
   }
 })
 
+test('on a phone the Options button over a score is a sign that is seen while Options is open, in Label and Riso, light and dark', async () => {
+  for (const [look, theme] of [
+    ['label', 'light'],
+    ['label', 'dark'],
+    ['riso', 'light'],
+  ] as const) {
+    const { page, errors } = await openWith({ look, theme }, PHONE)
+    await openSample(page, 'Ode to Joy')
+    const opener = page.locator('.options-opener')
+    await opener.tap()
+    await page.getByRole('dialog', { name: 'Options' }).waitFor()
+    // How far apart the sign and its ground are, by the measure of the web's
+    // guidelines: 3 to 1 is the least for a sign.
+    const apart = await opener.evaluate((button) => {
+      const { color, backgroundColor } = getComputedStyle(button)
+      const light = (rgb: string) =>
+        (rgb.match(/\d+/g) ?? [])
+          .slice(0, 3)
+          .map((part) => Number(part) / 255)
+          .map((part) =>
+            part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4,
+          )
+          .reduce(
+            (sum, part, at) => sum + part * ([0.2126, 0.7152, 0.0722][at] ?? 0),
+            0.05,
+          )
+      const [more, less] = [light(color), light(backgroundColor)].toSorted(
+        (a, b) => b - a,
+      )
+      return (more ?? 0) / (less ?? 1)
+    })
+    assert.ok(apart >= 3, `${look}, ${theme}: ${apart}`)
+    assert.deepEqual(errors, [])
+    await page.context().close()
+  }
+})
+
 // What on the page has the hand for a pointer and is no link that leaves the
 // app.
 function handed(page: Page): Promise<string[]> {
