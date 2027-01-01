@@ -13,12 +13,13 @@ concurrency:
 
 jobs:
   chromium:
-    name: Chromium, part ${{ matrix.part }} of 8
+    name: Chromium, part ${{ matrix.part }} of ${{ strategy.job-total }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       # Every part runs to its end, so that one run says all that fails.
       fail-fast: false
+      # How many parts there are is told by this list alone.
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
@@ -52,7 +53,7 @@ jobs:
           --test-reporter-destination=stdout
           --test-reporter=./tools/browser-times.ts
           --test-reporter-destination=browser-times-${{ matrix.part }}.json
-          $(node tools/browser-parts.ts ${{ matrix.part }}/8)
+          $(node tools/browser-parts.ts ${{ matrix.part }}/${{ strategy.job-total }})
         env:
           FONTCONFIG_FILE: ${{ github.workspace }}/.github/fonts.conf
       - if: ${{ !cancelled() }}

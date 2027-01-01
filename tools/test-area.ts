@@ -30,7 +30,9 @@ if (!area) {
 const inRoot = (pattern: string): string[] =>
   globSync(pattern, { cwd: ROOT }).toSorted()
 const unitFiles = inRoot('{packages,apps,services,tools}/*/test/*.test.ts')
-const browserFiles = inRoot('{packages,apps}/*/test/browser/*.test.ts')
+const browserFiles = inRoot(
+  '{packages,apps,services,tools}/*/test/browser/*.test.ts',
+)
 const testFiles = [...unitFiles, ...browserFiles]
 
 // Where each import of a workspace package leads: `@gakufu/core/link` to

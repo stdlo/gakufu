@@ -5,9 +5,10 @@
 // How long a file takes is in `tools/browser-times.json`, in seconds, as a
 // run measured it. A file that is not there yet is taken for a middling
 // one, so a new file is in a part from its first push, and nothing fails
-// for a file that is gone. `node tools/browser-parts.ts --measured <folder>`
-// writes the times anew from the `browser-times-*` files that the parts
-// of a run on GitHub leave: `gh run download <run> --dir <folder>`.
+// for a file that is gone; both are told of beside the list.
+// `node tools/browser-parts.ts --measured <folder>` writes the times anew
+// from the `browser-times-*` files that the parts of a run on GitHub leave:
+// `gh run download <run> --dir <folder>`.
 
 import { globSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const TIMES = join(ROOT, 'tools/browser-times.json')
-const FILES = '{packages,apps}/*/test/browser/*.test.ts'
+const FILES = '{packages,apps,services,tools}/*/test/browser/*.test.ts'
 
 type Seconds = Record<string, number>
 
@@ -51,14 +52,30 @@ export function dealt(
   return parts.map((part) => part.files.toSorted())
 }
 
+// The files whose time is not known, and the times whose file is gone: a file
+// that was renamed is one of each.
+export function outOfDate(files: string[], seconds: Seconds): string[] {
+  return [
+    ...files
+      .filter((file) => seconds[file] === undefined)
+      .map((file) => `${file} has no time, and is dealt as a middling file.`),
+    ...Object.keys(seconds)
+      .filter((file) => !files.includes(file))
+      .map((file) => `${file} has a time and is gone.`),
+  ]
+}
+
 // The times of every file that the parts of one run measured.
-function measuredIn(folder: string): Seconds {
+export function measuredIn(folder: string): Seconds {
   const measured: Seconds = {}
   for (const file of globSync('**/browser-times-*.json', { cwd: folder })) {
     Object.assign(
       measured,
       JSON.parse(readFileSync(join(folder, file), 'utf8')),
     )
+  }
+  if (Object.keys(measured).length === 0) {
+    throw new Error(`No part of a run left its times in ${folder}`)
   }
   const sorted = Object.entries(measured).toSorted(([a], [b]) =>
     a.localeCompare(b),
@@ -82,6 +99,8 @@ function main([first = '', folder]: string[]): void {
   }
   const files = globSync(FILES, { cwd: ROOT }).toSorted()
   const seconds: Seconds = JSON.parse(readFileSync(TIMES, 'utf8'))
+  // Said apart from the list, which is read from the standard output.
+  for (const line of outOfDate(files, seconds)) console.error(line)
   console.log((dealt(files, seconds, count)[part - 1] ?? []).join('\n'))
 }
 

@@ -6,7 +6,7 @@
   "apps/web/test/browser/builtReading.test.ts": 60,
   "apps/web/test/browser/chords.test.ts": 8,
   "apps/web/test/browser/circle.test.ts": 83,
-  "apps/web/test/browser/circleSigns.test.ts": 142,
+  "apps/web/test/browser/circleLooks.test.ts": 142,
   "apps/web/test/browser/comparing.test.ts": 9,
   "apps/web/test/browser/conversions.test.ts": 3,
   "apps/web/test/browser/cutting.test.ts": 69,
