@@ -269,8 +269,9 @@
     min-height: calc(var(--control) - 4px);
   }
 
-  /* The bars are bare paper, ruled off with both inks. */
-  [data-look='riso'] .bar,
+  /* The bars are bare paper, ruled off with both inks. A bar that is two round
+     buttons over the page has no edge to rule. */
+  [data-look='riso'] .bar:where(:not([data-bare])),
   [data-look='riso'] .report {
     border-bottom: var(--riso-rule) solid var(--riso-second);
     box-shadow: 0 var(--riso-rule) 0 var(--riso-first);
@@ -278,7 +279,7 @@
 
   /* One under another has the first ink of the one above drawn in it, which
      its own paper would cover. */
-  [data-look='riso'] .bar + :is(.bar.edit, .report),
+  [data-look='riso'] .bar:where(:not([data-bare])) + :is(.bar.edit, .report),
   [data-look='riso'] .report + .report {
     box-shadow:
       inset 0 var(--riso-rule) 0 var(--riso-first),

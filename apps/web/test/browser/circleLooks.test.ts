@@ -145,3 +145,23 @@ for (const look of LOOKS) {
     assert.deepEqual(errors, [])
   })
 }
+
+for (const look of LOOKS) {
+  test(`the two round buttons over a score that is read stand on no bar, and no line is ruled across the page under them, in ${look}`, async () => {
+    const { page, errors } = await openIn(look)
+    const bar = page.locator('.bar[data-bare]')
+    assert.deepEqual(
+      await bar.evaluate((box) => {
+        const { backgroundColor, borderBottomWidth, boxShadow } =
+          getComputedStyle(box)
+        return { backgroundColor, borderBottomWidth, boxShadow }
+      }),
+      {
+        backgroundColor: 'rgba(0, 0, 0, 0)',
+        borderBottomWidth: '0px',
+        boxShadow: 'none',
+      },
+    )
+    assert.deepEqual(errors, [])
+  })
+}
