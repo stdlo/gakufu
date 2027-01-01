@@ -561,6 +561,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- “More” opened by key from the circle has the keyboard, and gives it back as it closes.
 - The circle of speeds has its way back by name for a screen reader, and by the arrows.
 - A phone that is turned with a circle open closes it, where the circle was left under the screen with no button to be seen.
 - Two fingers tapped beside an open Options or “More” no longer undo the music under it.

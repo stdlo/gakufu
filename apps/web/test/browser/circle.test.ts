@@ -863,6 +863,16 @@ test('a keyboard goes round the circle with its arrows and out of it with Escape
   await page.keyboard.press('Escape')
   await circleOn(page).waitFor({ state: 'detached' })
   assert.equal(await focused(), 'What to do')
+  // “More” has it in its sheet, and gives it back.
+  await button.press('Enter')
+  await choice(page, 'More').press('Enter')
+  const more = page.getByRole('dialog', { name: 'More' })
+  await more.waitFor()
+  assert.equal(await focused(), 'More')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await more.waitFor({ state: 'detached' })
+  assert.equal(await focused(), 'What to do')
   assert.deepEqual(errors, [])
 })
 

@@ -199,6 +199,7 @@
   );
   background: var(--chrome);
   border-top: var(--line) solid var(--edge);
+  outline: none;
 }
 
 /* A finger draws it down by its heading, and from anywhere on it where there is

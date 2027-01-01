@@ -40,6 +40,19 @@ export function PlusSheet(props: {
   const body = useRef<HTMLDivElement>(null)
   // Where a finger came down that may draw the sheet down.
   const drawn = useRef<{ pointerId: number; y: number }>(undefined)
+  // It has the keyboard while it is open, and gives it back unless something
+  // that was chosen on it took it.
+  useLayoutEffect(() => {
+    const sheet = box.current
+    const before = document.activeElement
+    sheet?.focus({ preventScroll: true })
+    return () => {
+      const isIn = sheet?.contains(document.activeElement)
+      if (isIn && before instanceof HTMLElement) {
+        before.focus({ preventScroll: true })
+      }
+    }
+  }, [])
   const leave = () => onClose()
   useLeaving(box, true, leave, leave)
   // What one of its buttons opens over the page takes its place, before that
@@ -126,6 +139,7 @@ export function PlusSheet(props: {
       data-lies-over="opened"
       role="dialog"
       aria-label="More"
+      tabIndex={-1}
       ref={box}
       onPointerDown={(event) => {
         const { target } = event
