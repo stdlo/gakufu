@@ -634,6 +634,8 @@ test('a button turned on looks turned on right after the tap', async () => {
   const chord = page.getByRole('button', { name: 'Chord', exact: true })
   assert.notEqual(await ground(chord), await ground(quarter))
   await chord.tap()
+  // A slow browser draws it as held down for a moment after the finger is up.
+  await page.waitForFunction(() => !document.querySelector('button:active'))
   assert.equal(await ground(chord), await ground(quarter))
   assert.deepEqual(errors, [])
 })
