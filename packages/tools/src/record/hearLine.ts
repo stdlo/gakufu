@@ -4,8 +4,8 @@
 // neither, and only its loudness dips. The dip is seen once both its sides are.
 
 import { LineTracker, type PlayedNote, type Range } from '@gakufu/core'
+import { FRAME_SECONDS, loudness } from './loudness.ts'
 
-const FRAME_SECONDS = 0.01
 // Between two notes the sound falls to less than this share of what it is on
 // both sides, within this many frames. In made takes of a whistle and a
 // recorder a vibrato falls less far, and a tongued note further.
@@ -20,25 +20,6 @@ const NOTE_SHARE = 0.35
 const SHORTEST_SECONDS = 0.07
 // A note shorter than this is as often a slip of the voice as a note.
 const DOUBTFUL_SECONDS = 0.12
-
-// How loud each hundredth of a second is. At some rates that is no whole number
-// of samples, and each starts at the sample nearest to its own time, so that a
-// late one is where the note it is part of is.
-function loudness(samples: Float32Array, sampleRate: number): Float32Array {
-  const size = sampleRate * FRAME_SECONDS
-  const loud = new Float32Array(Math.floor(samples.length / size))
-  for (let frame = 0; frame < loud.length; frame += 1) {
-    const from = Math.round(frame * size)
-    const to = Math.round((frame + 1) * size)
-    let energy = 0
-    for (let index = from; index < to; index += 1) {
-      const sample = samples[index] ?? 0
-      energy += sample * sample
-    }
-    loud[frame] = Math.sqrt(energy / (to - from))
-  }
-  return loud
-}
 
 function loudest(loud: Float32Array, from: number, to: number): number {
   return Math.max(...loud.subarray(Math.max(0, from), to))

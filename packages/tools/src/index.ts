@@ -49,6 +49,7 @@ export {
   type TakeNote,
 } from './record/notes.ts'
 export { PEAKS_A_SECOND, peaksOf, Thinner } from './record/sound.ts'
+export { soundsLike, type Likeness } from './record/soundsLike.ts'
 export {
   A_RANGE,
   centsFrom,
