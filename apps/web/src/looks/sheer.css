@@ -142,7 +142,7 @@
      Options, which stands at the top of the screen, is not placed by the
      bar. */
   @media (pointer: coarse) {
-    [data-look='sheer'] .library > header::before {
+    [data-look='sheer'] .library[data-help='library'] > header::before {
       content: '';
       position: absolute;
       inset: 0;
@@ -154,7 +154,10 @@
       box-shadow: var(--sheer-depth);
     }
 
-    [data-look='sheer'] .library > header > button:not(.primary) {
+    [data-look='sheer']
+      .library[data-help='library']
+      > header
+      > button:not(.primary) {
       --ink: var(--sheer-ink);
       background: var(--sheer-material);
       border-color: transparent;
@@ -162,13 +165,19 @@
       color: var(--ink);
     }
 
-    [data-look='sheer'] .library > header > [popovertarget='options'] {
+    [data-look='sheer']
+      .library[data-help='library']
+      > header
+      > [popovertarget='options'] {
       backdrop-filter: var(--sheer-frost);
       border-color: var(--sheer-rim);
       box-shadow: var(--sheer-depth);
     }
 
-    [data-look='sheer'] .library > header > button.primary {
+    [data-look='sheer']
+      .library[data-help='library']
+      > header
+      > button.primary {
       border-radius: var(--round-large);
       box-shadow: none;
       font-weight: 600;

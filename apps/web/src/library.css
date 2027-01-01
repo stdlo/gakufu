@@ -25,12 +25,12 @@
   overflow-clip-margin: var(--space-6);
 }
 
-/* On a computer with a touch screen it stays where it is under a finger, and
-   the scores scroll under it. The ground they go behind is the page's, from
-   side to side of the screen and a little under the row, and is a shadow cut
-   off there, so that it takes no room. A look that prints something on the
-   page's ground prints it on this too. */
-@media screen and (any-pointer: coarse) and (pointer: fine) {
+/* Under a finger it stays where it is, and the scores scroll under it. The
+   ground they go behind is the page's, from side to side of the screen and a
+   little under the row, and is a shadow cut off there, so that it takes no
+   room. A look that prints something on the page's ground prints it on this
+   too. */
+@media screen and (any-pointer: coarse) {
   .library > header {
     --over: max(var(--space-24), var(--inset-top));
     position: sticky;
@@ -975,26 +975,28 @@
 /* On a phone and a tablet the row is at the foot, by the thumb, and stays
    there while the scores scroll under it: New with its word, then Import,
    Search, and Tools as their signs alone. Options is at the top right, where
-   it is on every screen, and the search opens beside it. The name is not
+   it is on every screen, and the search opens beside it. A list's own page and
+   the page a book is cut on keep their row at the top. The name is not
    shown, and a screen reader has its heading. */
 @media screen and (pointer: coarse) {
   /* The list starts under Options and ends over the row at the foot. */
-  .library::before,
-  .library::after {
+  .library[data-help='library']::before,
+  .library[data-help='library']::after {
     content: '';
     flex: none;
     height: calc(44px + var(--space-8));
   }
 
-  .library::after {
+  .library[data-help='library']::after {
     order: 1;
     height: calc(56px + var(--space-12));
   }
 
-  .library > header,
-  .library > header:has(.wordmark) {
+  .library[data-help='library'] > header,
+  .library[data-help='library'] > header:has(.wordmark) {
     position: fixed;
     z-index: 4;
+    top: auto;
     right: max(var(--space-12), var(--inset-right));
     bottom: max(var(--space-12), var(--inset-bottom));
     left: max(var(--space-12), var(--inset-left));
@@ -1005,10 +1007,13 @@
     margin: 0 auto;
     padding: var(--space-6);
     overflow: visible;
+    background: none;
+    box-shadow: none;
+    clip-path: none;
   }
 
   /* The name stays a heading for a screen reader and is not drawn. */
-  .library > header > h1 {
+  .library[data-help='library'] > header > h1 {
     position: absolute;
     top: 0;
     left: 0;
@@ -1018,7 +1023,7 @@
     clip-path: inset(50%);
   }
 
-  .library > header > button {
+  .library[data-help='library'] > header > button {
     width: 44px;
     height: 44px;
     padding: 0;
@@ -1026,13 +1031,13 @@
     box-shadow: 0 2px 8px var(--shadow-near);
   }
 
-  .library > header > button.primary {
+  .library[data-help='library'] > header > button.primary {
     flex: 1;
     gap: var(--space-8);
     border-radius: var(--round);
   }
 
-  .library > header > button:not(.primary) > span {
+  .library[data-help='library'] > header > button:not(.primary) > span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1041,35 +1046,35 @@
   }
 
   /* What opens over them may be see-through, and shows none of them. */
-  .library:has(> .popover:popover-open) > header::before,
-  .library:has(> .popover:popover-open)
+  .library[data-help='library']:has(> .popover:popover-open) > header::before,
+  .library[data-help='library']:has(> .popover:popover-open)
     > header
     > :not([popovertarget='options'], .search) {
     opacity: 0;
   }
 
-  .library > header > .search-opener {
+  .library[data-help='library'] > header > .search-opener {
     display: flex;
   }
 
-  .library > header > [popovertarget='help'] {
+  .library[data-help='library'] > header > [popovertarget='help'] {
     display: none;
   }
 
-  .library > header > [popovertarget='options'],
-  .library > header > .search {
+  .library[data-help='library'] > header > [popovertarget='options'],
+  .library[data-help='library'] > header > .search {
     position: fixed;
     top: max(var(--space-8), var(--inset-top));
   }
 
-  .library > header > [popovertarget='options'] {
+  .library[data-help='library'] > header > [popovertarget='options'] {
     right: max(var(--space-12), var(--inset-right));
     width: 44px;
     height: 44px;
   }
 
-  .library > header > .search,
-  .library > header > .search:has(> .menu) {
+  .library[data-help='library'] > header > .search,
+  .library[data-help='library'] > header > .search:has(> .menu) {
     right: calc(max(var(--space-12), var(--inset-right)) + 44px);
     left: max(var(--space-12), var(--inset-left));
     display: grid;
@@ -1078,19 +1083,19 @@
     margin: 0 var(--space-8) 0 0;
   }
 
-  .library > header > .search:not(.is-open) {
+  .library[data-help='library'] > header > .search:not(.is-open) {
     display: none;
   }
 
-  .library > header input::-webkit-search-cancel-button {
+  .library[data-help='library'] > header input::-webkit-search-cancel-button {
     display: none;
   }
 
-  .library > header > .search > input {
+  .library[data-help='library'] > header > .search > input {
     min-height: 44px;
   }
 
-  .library > header > .search > button {
+  .library[data-help='library'] > header > .search > button {
     grid-area: 1 / 2;
     display: grid;
     place-items: center;

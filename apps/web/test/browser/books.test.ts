@@ -68,6 +68,7 @@ test('a scanned book is told its size before it is kept, and is then a score amo
   await shows(page, 'Page 1')
 
   await toLibrary(page)
+  await button(page, 'Search').tap()
   await page.getByRole('searchbox').fill('five')
   const row = page.getByRole('link', { name: /Five fingers/ })
   assert.match((await row.textContent()) ?? '', /3 pages · /)

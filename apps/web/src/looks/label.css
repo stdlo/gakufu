@@ -83,13 +83,20 @@
     background-image: var(--desk-grain);
   }
 
-  @media (any-pointer: coarse) and (pointer: fine) {
+  @media (any-pointer: coarse) {
     [data-look='label'] .library > header::before {
       content: '';
       position: fixed;
       inset: 0;
       z-index: -1;
       background-image: var(--desk-grain);
+    }
+  }
+
+  /* At the foot of a phone the library's row has no ground. */
+  @media (pointer: coarse) {
+    [data-look='label'] .library[data-help='library'] > header::before {
+      content: none;
     }
   }
 
@@ -234,7 +241,7 @@
   /* At the foot of a phone the buttons are paper stickers: an edge in ink and
      a hard shadow, and New a label printed in the colour. */
   @media (pointer: coarse) {
-    [data-look='label'] .library > header > button {
+    [data-look='label'] .library[data-help='library'] > header > button {
       border-color: var(--ink);
       box-shadow: 3px 3px 0 var(--shadow-over);
     }
