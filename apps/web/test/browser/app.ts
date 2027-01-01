@@ -89,10 +89,18 @@ afterEach(async () => {
 // A fresh browser profile, so a test starts with an empty library. It has
 // no service worker: these tests are of the app as it is while it is open,
 // and `built.test.ts` has the worker's.
-export function newContext(
+export async function newContext(
   options: BrowserContextOptions = {},
 ): Promise<BrowserContext> {
-  return browser.newContext({ serviceWorkers: 'block', ...options })
+  const context = await browser.newContext({
+    serviceWorkers: 'block',
+    ...options,
+  })
+  // A chooser of files is caught only on a page that is listened to for one,
+  // and on a slow machine a listener that is set as the chooser is asked for
+  // comes too late.
+  context.on('page', (page) => page.on('filechooser', () => undefined))
+  return context
 }
 
 // Resolves once the library is on the page with what it holds listed, or
