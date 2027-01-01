@@ -375,10 +375,12 @@ export async function library(): Promise<IDBDatabase> {
 
 // Runs one request and resolves with its result once its transaction has
 // completed, which is when a write is really stored. A request the browser
-// refuses aborts its transaction, which then has the reason. The commit is
-// asked for at once: left to itself it waits for the page to be told of the
-// request's success, which a page that is going away never is, and the write
-// is then dropped.
+// refuses aborts its transaction, which then has the reason. The commit of a
+// write is asked for at once: left to itself it waits for the page to be told of
+// the request's success, which a page that is going away never is, and the write
+// is then dropped. The commit of a read is not asked for: Chromium would then
+// call it complete before its result is there, where that is some megabytes on
+// the disk.
 export async function run<T>(
   name: StoreName,
   mode: IDBTransactionMode,
@@ -388,7 +390,7 @@ export async function run<T>(
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(name, mode)
     const request = action(transaction.objectStore(name))
-    transaction.commit()
+    if (mode === 'readwrite') transaction.commit()
     transaction.oncomplete = () => resolve(request.result)
     transaction.onabort = () => reject(transaction.error)
   })

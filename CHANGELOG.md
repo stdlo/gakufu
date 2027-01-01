@@ -281,6 +281,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - “Compare with the page”, one of the “Beta features”, goes through a score beside its original page: one key or tap ticks a measure as the same and goes to the next, and the library says how many are compared.
 - Whole books of PDFs are read into notes on your own computer with `pnpm books <folder>`: each piece is a Gakufu file with its page, and each place that may be wrong is an issue. `tools/books-to-notes` says how often it is wrong.
 - A measure read from a page that has more than two voices on a staff, whose other notes a score has no room for, is in “Issues”, and the report names each such measure.
+- A score whose original pages are a few megabytes no longer stays at “Opening the score.”, and a book’s large photos are drawn, where the browser has them on the disk.
 - “Open a folder” no longer puts one piece over another that has the same pages, and says how many pieces were the same as one already there.
 - “Open a folder”, under “Import”, takes in all the Gakufu files of a folder at once, as a book named for it, and again once there is more in it: a piece you have, or one in the trash, comes back as you left it.
 - A Gakufu file made from a book's page opens with that page as its original.

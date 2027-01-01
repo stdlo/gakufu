@@ -6,6 +6,7 @@ import {
   firefox,
   webkit,
   type Browser,
+  type BrowserContext,
   type BrowserContextOptions,
 } from 'playwright'
 
@@ -65,6 +66,24 @@ function slowPagesOf(browser: Browser, times: number): void {
   }
 }
 
+// Playwright's own Chromium is else a smaller one with no window, which can't
+// keep the screen on.
+function chosenChromium(): { executablePath: string } | { channel: string } {
+  const executablePath = process.env.CHROMIUM_PATH
+  return executablePath ? { executablePath } : { channel: 'chromium' }
+}
+
+// Starts the browser with its profile in a folder, as a person's own has it.
+// What a page stores is then on the disk, where the profile of a new context
+// has it in memory.
+export function launchIn(folder: string): Promise<BrowserContext> {
+  if (engine === 'chromium') {
+    return chromium.launchPersistentContext(folder, chosenChromium())
+  }
+  const browser = engine === 'firefox' ? firefox : webkit
+  return browser.launchPersistentContext(folder)
+}
+
 // Starts the browser. `CHROMIUM_PATH` names a Chromium other than
 // Playwright's own. With `hasMicrophone`, the browser has its own
 // microphone for tests, given without asking. WebKit always has one, for
@@ -76,11 +95,8 @@ export async function launch(
   const { hasMicrophone = false } = options
   const times = slowdown()
   if (engine === 'chromium') {
-    const executablePath = process.env.CHROMIUM_PATH
     const browser = await chromium.launch({
-      // Playwright's own is else a smaller one with no window, which can't
-      // keep the screen on.
-      ...(executablePath ? { executablePath } : { channel: 'chromium' }),
+      ...chosenChromium(),
       args: hasMicrophone
         ? [
             '--use-fake-device-for-media-stream',

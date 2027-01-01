@@ -8,7 +8,9 @@ import { test, type TestContext } from 'node:test'
 import { odeToJoy, setMeasureMeta } from '@gakufu/core'
 import { tiedToPages, withUnsureOfPages } from '@gakufu/reader/pages'
 import { pieceToFile } from '@gakufu/reader/pieceFile'
+import { launchIn } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
+import { address } from './app.ts'
 import { photosOf } from './bookPages.ts'
 import { openApp, openFrom } from './editorPage.ts'
 import { storedScore } from './savedScore.ts'
@@ -224,4 +226,25 @@ test('a piece with so many pages that its file is over 20 MB opens by itself too
   await (await choosing).setFiles(piece)
   await page.getByRole('complementary', { name: 'Original pages' }).waitFor()
   assert.deepEqual(errors, [])
+})
+
+test('a piece with large pages opens again in a browser whose profile is on the disk', async (context) => {
+  const folder = await bookFolder(context)
+  const piece = await writePiece(folder, 1, 3 * 1024 * 1024)
+  const profile = await mkdtemp(join(tmpdir(), 'gakufu-profile-'))
+  const browser = await launchIn(profile)
+  context.after(async () => {
+    await browser.close()
+    await rm(profile, { recursive: true })
+  })
+  const page = await browser.newPage()
+  await page.goto(address)
+  await openFrom(page, 'Import')
+  const choosing = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open a file' }).click()
+  await (await choosing).setFiles(piece)
+  const pages = page.getByRole('complementary', { name: 'Original pages' })
+  await pages.waitFor()
+  await page.reload()
+  await pages.waitFor()
 })

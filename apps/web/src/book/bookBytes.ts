@@ -36,6 +36,8 @@ function open(): Promise<IDBDatabase> {
   return opened
 }
 
+// Runs one request as `run` of the library does: only a write's commit is asked
+// for, since a read that is committed may complete before it has its result.
 async function run<T>(
   mode: IDBTransactionMode,
   action: (store: IDBObjectStore) => IDBRequest<T>,
@@ -44,7 +46,7 @@ async function run<T>(
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(BOOK_BYTES, mode)
     const request = action(transaction.objectStore(BOOK_BYTES))
-    transaction.commit()
+    if (mode === 'readwrite') transaction.commit()
     transaction.oncomplete = () => resolve(request.result)
     transaction.onabort = () => reject(transaction.error)
   })
