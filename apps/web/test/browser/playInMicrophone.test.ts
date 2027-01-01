@@ -348,6 +348,32 @@ test('closing the panel while a take is recorded goes on to put it right', async
   assert.deepEqual(errors, [])
 })
 
+test('chords played for a piano’s score as a whistle are offered as the piano’s, and heard again as that', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await newPianoScore(page, 'Mistaken')
+  await page.evaluate(() => window.standIn.allow())
+  await openPlayIn(page)
+  await page.getByLabel('From').selectOption('voice')
+  await page.getByText('None', { exact: true }).click()
+  await press(page, 'Start')
+  await page.getByRole('dialog').getByText('Playing in. Stop').waitFor()
+  const from = (await audioTime(page)) + 0.2
+  await page.evaluate((start) => {
+    for (const hertz of [261.63, 329.63, 392]) {
+      window.standIn.strike(hertz, start, start + 0.9)
+      window.standIn.strike(hertz, start + 1, start + 1.9)
+    }
+  }, from)
+  await audioReaches(page, from + 2.1)
+  await press(page, 'Stop')
+  const offer = page.getByRole('group', { name: 'Hear it again' })
+  await offer.waitFor()
+  assert.deepEqual(await offer.getByRole('button').allTextContents(), ['Piano'])
+  await offer.getByRole('button').click()
+  await page.getByRole('status').getByText('6 notes').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('a take in which nothing is heard says so, and has nothing to put in the score', async () => {
   const { page, errors } = await openApp(microphoneByTheSpeakers)
   await newRecorderScore(page, 'Silent')

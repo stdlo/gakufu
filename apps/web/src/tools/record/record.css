@@ -146,6 +146,16 @@
   text-wrap: balance;
 }
 
+/* What a take sounds like instead, over its notes. */
+.hear-again {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4) var(--space-8);
+}
+
 /* The foot of the first step: the one round button in its middle, which
    records and stops, and the way to a sound file beside it. */
 .take-foot {

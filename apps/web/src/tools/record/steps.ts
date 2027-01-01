@@ -1,5 +1,6 @@
 // What every step after the first works with.
 
+import type { Part } from '@gakufu/core'
 import type { History } from '@gakufu/tools'
 import type { Sound } from './hearing.ts'
 import type { Take, Worked } from './takes.ts'
@@ -17,6 +18,8 @@ export type OpenTake = {
   // Nothing for one that was played on a MIDI keyboard.
   sound: Sound | undefined
   peaks: Float32Array
+  // The part of a score that it was played for, if it was.
+  part: Part | undefined
 }
 
 export type Step = 'take' | 'notes' | 'beat' | 'score'

@@ -21,22 +21,23 @@ const FREELY: StepNames = { notes: 'Notes', beat: 'Beat', score: 'Score' }
 export function PlayedIn({ playedIn }: { playedIn: Played }) {
   const { take, why, score, at } = playedIn
   const [goneTo, setStep] = useState<Step>('notes')
-  const { opened, progress, said, say, open, takeOver, revise } = useOpenTake()
+  const opening = useOpenTake()
+  const { opened, progress, said, say, open, takeOver } = opening
   const step = stepShown(goneTo, opened)
   const isFree = take.worked.beats === undefined
   const names = isFree ? FREELY : TO_THE_CLICK
+  const isHearing = progress !== undefined
   const listen = useEffectEvent(() => {
     void open(take, why, partAt(score, at.part))
   })
   useEffect(() => listen(), [])
 
-  const isHearing = progress !== undefined
   return (
     <main className="record" data-help="playIn" data-step={step}>
       <Steps
         names={names}
         step={step}
-        ready={stepsReady(opened)}
+        ready={stepsReady(isHearing ? undefined : opened)}
         onStep={(to) => {
           say(undefined)
           setStep(to)
@@ -50,10 +51,11 @@ export function PlayedIn({ playedIn }: { playedIn: Played }) {
           Try again
         </button>
       )}
-      {opened && (
+      {opened && !isHearing && (
         <OpenedTake
           opened={opened}
-          revise={revise}
+          revise={opening.revise}
+          hearAgain={(as) => void opening.hearAgain(as)}
           names={names}
           step={step}
           onStep={setStep}

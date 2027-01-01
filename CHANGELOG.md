@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- A take in Record or “Play in” that doesn't sound like what was chosen, as a piano taken for a whistle, says so over its notes, and a press hears the same recording again as a guitar, a piano, a whistle, or a recorder.
 - Record names no note while a guitar or a piano is recorded: of a chord it named one that nobody played. Their notes come once it is stopped, as before.
 - What you play is chosen from buttons in sight over Record's round button, not in a menu.
 - A whistle, a voice, or a recorder is heard as well late in a recording as at its start, from a sound file and from a microphone that hands over 44,100 samples a second. Notes were cut in two where nobody played one again, the more the longer the take.

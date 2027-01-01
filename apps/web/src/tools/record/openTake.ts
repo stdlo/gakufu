@@ -2,18 +2,20 @@
 // are heard first where that is still to be done.
 
 import type { Part } from '@gakufu/core'
-import { begun, named, peaksOf, type History } from '@gakufu/tools'
+import { begun, changed, named, peaksOf, type History } from '@gakufu/tools'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { askToKeep } from '../../keeping.ts'
 import { IN_ANOTHER_TAB } from '../../playInRefusal.ts'
-import { hearNotes } from './hearing.ts'
+import { hearNotes, likenessOf } from './hearing.ts'
 import { holdTake, type HeldTake } from './heldTake.ts'
 import { whyNotRecorded } from './recording.ts'
 import type { OpenTake } from './steps.ts'
 import {
+  instrumentFor,
   keepTake,
   soundOfTake,
   takeOf,
+  type Recorded,
   type Take,
   type Worked,
 } from './takes.ts'
@@ -34,6 +36,9 @@ export type Opening = {
   // for or was open. It is closed there.
   takeOver: (() => Promise<boolean>) | undefined
   close: () => void
+  // Hears the recording of the one that is open again, as played on something
+  // else. Undo goes back to the notes there were.
+  hearAgain: (as: Recorded) => Promise<void>
   // Takes a step forward or back in what was done to the one that is open.
   revise: Revise
 }
@@ -109,17 +114,19 @@ export function useOpenTake(): Opening {
         const sound =
           samples.length > 0 ? { samples, rate: take.rate } : undefined
         const { played } = take
-        if (!take.isHeard && sound && played !== 'midi') {
-          const heard = await hearNotes(
-            sound,
-            played,
-            part,
-            setProgress,
-            signal,
-          )
-          const notes = named(heard)
-          take = { ...take, isHeard: true, worked: { ...take.worked, notes } }
-          if (notes.length === 0) say(NOTHING_HEARD)
+        const isKnown = take.isHeard && take.like !== undefined
+        if (!isKnown && sound && played !== 'midi') {
+          const [like, heard] = await Promise.all([
+            // The notes are there without it.
+            take.like ?? likenessOf(sound, signal).catch(() => undefined),
+            take.isHeard
+              ? undefined
+              : hearNotes(sound, played, part, setProgress, signal),
+          ])
+          const notes = heard ? named(heard) : take.worked.notes
+          const worked = { ...take.worked, notes }
+          take = { ...take, isHeard: true, like, worked }
+          if (heard?.length === 0) say(NOTHING_HEARD)
           // With no room left for its notes they can still be worked on.
           await keepTake(take).catch((error) => say(whyNotRecorded(error)))
         }
@@ -128,7 +135,8 @@ export function useOpenTake(): Opening {
           ? peaksOf(sound.samples, sound.rate)
           : new Float32Array()
         const { lost } = held
-        setOpened({ take, history: begun(take.worked), lost, sound, peaks })
+        const history = begun(take.worked)
+        setOpened({ take, history, lost, sound, peaks, part })
         setProgress(undefined)
         void askToKeep()
         return true
@@ -142,6 +150,32 @@ export function useOpenTake(): Opening {
     [close],
   )
 
+  async function hearAgain(as: Recorded) {
+    const signal = opening.current?.signal
+    if (!opened?.sound || !signal) return
+    const { sound, part } = opened
+    say(undefined)
+    setProgress(0)
+    try {
+      const notes = named(await hearNotes(sound, as, part, setProgress, signal))
+      // A score's part keeps its own instrument.
+      const instrument = part ? {} : { instrument: instrumentFor(as) }
+      const heard = { heardAs: as, notes, ...instrument }
+      setOpened(
+        (now) =>
+          now && {
+            ...now,
+            history: changed(now.history, { ...now.history.now, ...heard }),
+          },
+      )
+      if (notes.length === 0) say(NOTHING_HEARD)
+    } catch (error) {
+      if (signal.aborted) return
+      say(whyNotRecorded(error))
+    }
+    setProgress(undefined)
+  }
+
   return {
     opened,
     progress,
@@ -151,6 +185,7 @@ export function useOpenTake(): Opening {
       (kept, why, part) => begin({ kept, why, part }, false),
       [begin],
     ),
+    hearAgain,
     takeOver: elsewhere && (() => begin(elsewhere, true)),
     close,
     revise: useCallback(

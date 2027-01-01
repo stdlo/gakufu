@@ -10,6 +10,7 @@ import type { PlayedIn } from './playedIn.ts'
 import { Problem } from './Problem.tsx'
 import { ShortestNote } from './ShortestNote.tsx'
 import type { StepProps } from './steps.ts'
+import { isOneLine } from './takes.ts'
 import { fitted, WhatChanged } from './WhatChanged.tsx'
 
 const HANDS: Record<PlayedIn['hands'], string> = {
@@ -51,7 +52,7 @@ export function IntoScoreStep(
 ) {
   const { opened, work, player, playedIn, isFree } = props
   const { score, at } = playedIn
-  const { played } = opened.take
+  const played = work.worked.heardAs ?? opened.take.played
   const id = useId()
   const [hands, setHands] = useState(playedIn.hands)
   const [problem, setProblem] = useState<string>()
@@ -72,8 +73,8 @@ export function IntoScoreStep(
     () => written && excerpt(written.score, at.part, first, last),
     [written, at, first, last],
   )
-  const isLine = played === 'voice' || played === 'recorder'
-  const hasHands = !isLine && partAt(score, at.part).staves.length > 1
+  const hasHands =
+    !isOneLine(played) && partAt(score, at.part).staves.length > 1
 
   function put() {
     if (!written) return

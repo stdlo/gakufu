@@ -21,7 +21,7 @@ import {
 } from '@gakufu/core'
 import { inBeats } from '@gakufu/tools'
 import { pickupQuarters, type PlayedIn } from './playedIn.ts'
-import type { Played, Worked } from './takes.ts'
+import { isOneLine, type Played, type Worked } from './takes.ts'
 import { beatsOf, quartersInBeat } from './writing.ts'
 
 const OCTAVE = 12
@@ -47,6 +47,7 @@ export type IntoScore = {
 
 export type ToWrite = Pick<PlayedIn, 'score' | 'at' | 'hands'> & {
   worked: Worked
+  // What its notes were heard as.
   played: Played
   // Whether it was played to no click, so that nothing says which measure its
   // first notes are in.
@@ -89,11 +90,12 @@ export function intoScore(toWrite: ToWrite): IntoScore | undefined {
     end: note.end * quarters,
   }))
   const counting = quartersBefore(toWrite, counted)
-  // Somebody who whistles or sings does so at any height.
-  const octaves =
-    played === 'voice'
-      ? octavesInto(instrumentRange(partAt(score, at.part)), counted)
-      : 0
+  const part = partAt(score, at.part)
+  // Somebody who whistles, sings, or plays another instrument than the part's
+  // does so at any height. The keys of a MIDI keyboard are the notes that are
+  // meant.
+  const isAnyHeight = played !== 'midi' && played !== part.instrument
+  const octaves = isAnyHeight ? octavesInto(instrumentRange(part), counted) : 0
   const take = {
     notes: counted.map((note) => ({
       ...note,
@@ -104,7 +106,8 @@ export function intoScore(toWrite: ToWrite): IntoScore | undefined {
     tempo: QUARTER_A_SECOND,
     grid: worked.grid,
   }
-  const isLine = played === 'voice' || played === 'recorder'
+  const isLine =
+    isOneLine(played) || (isAnyHeight && part.instrument === 'recorder')
   const write = isLine
     ? writeLine
     : hands === 'hands'

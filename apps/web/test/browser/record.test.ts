@@ -62,6 +62,9 @@ async function playTriads(page: Page): Promise<void> {
   await button(page, 'Stop').click()
 }
 
+const hearAgain = (page: Page) =>
+  page.getByRole('group', { name: 'Hear it again' })
+
 async function says(page: Page, words: string): Promise<void> {
   await status(page).getByText(words, { exact: true }).waitFor()
 }
@@ -157,6 +160,52 @@ test('a take names the note it hears while it is recorded, and none in a silence
   assert.deepEqual(errors, [])
 })
 
+test('chords on a piano recorded as a whistle are said to sound otherwise, and are heard again with nothing recorded anew', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await goToRecord(page)
+  const isPressed = (name: string) =>
+    choicePlayed(page, name).getAttribute('aria-pressed')
+  assert.equal(await isPressed('Whistle or sing'), 'true')
+  await playTriads(page)
+  const offer = hearAgain(page)
+  await offer
+    .getByText('This doesn’t sound whistled or sung. Hear it again as')
+    .waitFor()
+  const asWhistled = await page.locator('.take-said > p').textContent()
+  await offer.getByRole('button', { name: 'Piano' }).click()
+  await says(page, '6 notes')
+  assert.equal(await offer.count(), 0)
+  assert.deepEqual(await page.evaluate(() => window.standIn.asked), [
+    'microphone',
+  ])
+
+  // It is one step for Undo, and the offer is there again with the notes.
+  await page.keyboard.press('u')
+  await offer.waitFor()
+  await says(page, asWhistled ?? '')
+  await page.keyboard.press('Shift+U')
+  await says(page, '6 notes')
+  await goToStep(page, 'Take')
+  assert.equal(await isPressed('Piano'), 'true')
+  await page.reload()
+  await page.getByText('Untitled').click()
+  await says(page, '6 notes')
+  assert.equal(await offer.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a tune blown into the microphone for a guitar is offered as a whistle', async () => {
+  const { page, errors } = await openApp()
+  await goToRecord(page)
+  await choicePlayed(page, 'Guitar').click()
+  await page.getByLabel('Import sound').setInputFiles(soundFile(TUNE, 6.5))
+  const offer = hearAgain(page)
+  await offer.getByText('This doesn’t sound like a guitar.').waitFor()
+  await offer.getByRole('button', { name: 'Whistle or sing' }).click()
+  await says(page, '8 notes')
+  assert.deepEqual(errors, [])
+})
+
 test('no note is named while a piano is recorded, since of a chord it would be a wrong one', async () => {
   const { page, errors } = await openApp(microphoneByTheSpeakers)
   await goToRecord(page)
@@ -180,6 +229,7 @@ test('no note is named while a piano is recorded, since of a chord it would be a
     [...new Set(said)].filter((words) => words !== ''),
     ['Allow the microphone.', 'Piano. The notes come once you stop.'],
   )
+  assert.equal(await hearAgain(page).count(), 0)
   assert.deepEqual(errors, [])
 })
 

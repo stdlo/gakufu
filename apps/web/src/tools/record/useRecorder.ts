@@ -12,7 +12,7 @@ import {
   type Recording,
 } from './recording.ts'
 import { soundInFile } from './soundFile.ts'
-import { keepWhole, type Played, type Take } from './takes.ts'
+import { keepWhole, type Played, type Recorded, type Take } from './takes.ts'
 
 const CUT = 'Only its first five minutes were taken.'
 // A light is on for this much of its beat, as a metronome's is.
@@ -39,7 +39,7 @@ export type Recorder = {
   recording: () => Recording | undefined
   start: (played: Played, beats: Beats) => void
   stop: () => void
-  open: (file: File, played: Exclude<Played, 'midi'>) => void
+  open: (file: File, played: Recorded) => void
 }
 
 // Records a take, or takes one from a file, and hands it on with what there is
@@ -109,7 +109,7 @@ export function useRecorder(
     }
   }
 
-  async function open(file: File, played: Exclude<Played, 'midi'>) {
+  async function open(file: File, played: Recorded) {
     setPhase('reading')
     setProblem(undefined)
     try {

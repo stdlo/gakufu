@@ -32,6 +32,7 @@ import {
 import { holdTake } from './heldTake.ts'
 import {
   forgetTake,
+  instrumentFor,
   isOneLine,
   keepSound,
   keepTake,
@@ -115,7 +116,6 @@ export function newTake(
   known: Partial<Worked> = {},
   rate = 0,
 ): Take {
-  const isPiano = played === 'piano' || played === 'midi'
   return {
     id: newId(),
     made: Date.now(),
@@ -128,8 +128,7 @@ export function newTake(
       notes: [],
       time: { beats: 4, beatType: 4 },
       grid: 'eighth',
-      instrument:
-        played === 'guitar' ? 'guitar' : isPiano ? 'piano' : 'recorder',
+      instrument: instrumentFor(played),
       ...known,
     },
   }

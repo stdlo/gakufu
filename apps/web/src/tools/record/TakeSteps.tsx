@@ -4,10 +4,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../icons.tsx'
 import { BeatStep } from './BeatStep.tsx'
+import { HearAgain } from './HearAgain.tsx'
 import { NotesStep } from './NotesStep.tsx'
 import type { Revise } from './openTake.ts'
 import { Problem } from './Problem.tsx'
 import { stepsReady, type OpenTake, type Step } from './steps.ts'
+import type { Recorded } from './takes.ts'
 import { useTakePlayer, type Heard, type TakePlayer } from './useTakePlayer.ts'
 import { useWork, type Work } from './useWork.ts'
 import { Viewport } from './viewport.ts'
@@ -82,6 +84,7 @@ export function OpenHere({ onPress }: { onPress: () => void }) {
 export function OpenedTake(props: {
   opened: OpenTake
   revise: Revise
+  hearAgain: (as: Recorded) => void
   names: StepNames
   step: Step
   onStep: (step: Step) => void
@@ -90,7 +93,7 @@ export function OpenedTake(props: {
 }) {
   const { opened, names, step, onStep } = props
   const work = useWork(opened, props.revise)
-  const { notes, instrument } = work.worked
+  const { notes, instrument, heardAs = opened.take.played } = work.worked
   const [heard, setHeard] = useState<Heard>(opened.sound ? 'both' : 'notes')
   const last = notes.reduce((latest, { end }) => Math.max(latest, end), 0)
   const seconds = Math.max(opened.take.seconds, last)
@@ -119,7 +122,17 @@ export function OpenedTake(props: {
   const next = steps[steps.indexOf(step) + 1]
   return (
     <>
-      {step === 'notes' && <NotesStep {...shared} />}
+      {step === 'notes' && (
+        <>
+          <HearAgain
+            heardAs={heardAs}
+            like={opened.take.like}
+            own={opened.part?.instrument}
+            onHear={props.hearAgain}
+          />
+          <NotesStep {...shared} />
+        </>
+      )}
       {step === 'beat' && <BeatStep {...shared} />}
       {step === 'score' && props.last(work, player)}
       <Problem>{player.problem ?? work.problem}</Problem>

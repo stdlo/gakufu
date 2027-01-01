@@ -8,21 +8,33 @@ import type {
   TakeGrid,
   TimeSignature,
 } from '@gakufu/core'
-import type { BeatMap, TakeNote } from '@gakufu/tools'
+import type { BeatMap, Likeness, TakeNote } from '@gakufu/tools'
 import { PlayInRefused } from '../../playInRefusal.ts'
 
 // What was played, by which it is heard: a voice and a recorder one note at a
 // time, a guitar and a piano in chords, and a MIDI keyboard by its keys.
 export type Played = 'voice' | 'recorder' | 'guitar' | 'piano' | 'midi'
 
+// What a recording is heard as, where a MIDI keyboard needs no hearing.
+export type Recorded = Exclude<Played, 'midi'>
+
 export function isOneLine(played: Played): boolean {
   return played === 'voice' || played === 'recorder'
+}
+
+// The instrument that music is written for which was played so.
+export function instrumentFor(played: Played): Instrument {
+  if (played === 'guitar') return 'guitar'
+  return isOneLine(played) ? 'recorder' : 'piano'
 }
 
 // What is worked on in a take, all of which undo goes back over.
 export type Worked = {
   title: string
   notes: TakeNote[]
+  // What its notes were heard as, where that is not what was chosen before it
+  // was recorded.
+  heardAs?: Recorded
   // Nothing while nobody has said where the beats are.
   beats?: BeatMap
   // The tempo it was meant to be played at, in beats a minute, where that is
@@ -46,6 +58,8 @@ export type Take = {
   // Whether its notes were heard, or are still to be: the page may be closed
   // while it records.
   isHeard: boolean
+  // What its sound is like, once that was looked into.
+  like?: Likeness
   // When it was deleted, for one that is in the trash.
   deleted?: number
   worked: Worked

@@ -120,6 +120,19 @@ test('a take goes under the chord names that are there, and says how many it has
   assert.deepEqual([into.over, into.removed], [[], { 'chord symbol': 1 }])
 })
 
+test('what was played on a guitar goes into a recorder’s part as one line, in the octave a recorder has', () => {
+  const low = [...quarters(1, 55, 57, 59, 60), { midi: 52, start: 1, end: 1.2 }]
+  const into = intoScore(toWrite(low, { played: 'guitar' }))
+  assert.deepEqual(written(into?.score)?.[0], [
+    'G5 quarter',
+    'A5 quarter',
+    'B5 quarter',
+    'C6 quarter',
+  ])
+  assert.equal(into?.octaves, 2)
+  assert.equal(into.missing, 1)
+})
+
 test('a note played before the first beat of a take to the click is left out, and that is said', () => {
   const into = intoScore(toWrite([...quarters(0.5, 84), ...quarters(1, 79)]))
   assert.deepEqual(written(into?.score)?.[0]?.[0], 'G5 quarter')

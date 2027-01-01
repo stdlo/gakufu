@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { chooseForTools } from '../toolSettings.ts'
 import { useOpenTake } from './openTake.ts'
 import { Problem } from './Problem.tsx'
 import { ScoreStep } from './ScoreStep.tsx'
@@ -20,8 +21,8 @@ const NAMES: Record<Step, string> = {
 // it is only stopped or left.
 export function Record({ onBusy }: { onBusy: (isBusy: boolean) => void }) {
   const [goneTo, setStep] = useState<Step>('take')
-  const { opened, progress, said, say, open, takeOver, close, revise } =
-    useOpenTake()
+  const opening = useOpenTake()
+  const { opened, progress, said, say, open, takeOver, close } = opening
   const recorder = useRecorder((take, why) => void show(take, why))
   const step = stepShown(goneTo, opened)
 
@@ -30,6 +31,7 @@ export function Record({ onBusy }: { onBusy: (isBusy: boolean) => void }) {
     if (kept.id === opened?.take.id || (await open(kept, why))) setStep('notes')
   }
 
+  const isHearing = progress !== undefined
   const isRecording = recorder.phase !== 'off'
   const tell = useEffectEvent(onBusy)
   useEffect(() => {
@@ -38,13 +40,12 @@ export function Record({ onBusy }: { onBusy: (isBusy: boolean) => void }) {
     return () => tell(false)
   }, [isRecording])
 
-  const isHearing = progress !== undefined
   return (
     <main className="record" data-help="tools" data-step={step}>
       <Steps
         names={NAMES}
         step={step}
-        ready={isRecording ? [] : stepsReady(opened)}
+        ready={isRecording ? [] : stepsReady(isHearing ? undefined : opened)}
         onStep={(to) => {
           say(undefined)
           setStep(to)
@@ -68,11 +69,16 @@ export function Record({ onBusy }: { onBusy: (isBusy: boolean) => void }) {
           }}
         />
       )}
-      {opened && (
+      {opened && !isHearing && (
         <OpenedTake
           key={opened.take.id}
           opened={opened}
-          revise={revise}
+          revise={opening.revise}
+          hearAgain={(as) => {
+            // The next take is most likely played on the same.
+            chooseForTools({ played: as })
+            void opening.hearAgain(as)
+          }}
           names={NAMES}
           step={step}
           onStep={setStep}
