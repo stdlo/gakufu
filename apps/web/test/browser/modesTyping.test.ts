@@ -598,6 +598,40 @@ test('Alt with an arrow moves a verse’s words, from the note on, a note later 
   assert.deepEqual(errors, [])
 })
 
+test('under a lyric’s box a mouse has the hyphen, the verses, and the words a note earlier or later, and a press leaves the box open', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await openVersesAsText(page)
+  await page.keyboard.type('Ho-ly, ho-ly are you')
+  await page.keyboard.press('Control+Enter')
+  await page.locator('.systems .vf-notehead').nth(2).click({ force: true })
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  const tools = page.getByRole('toolbar', { name: 'Words' })
+  const tool = (name: string) => tools.getByRole('button', { name })
+  assert.equal(await box.inputValue(), 'ho-')
+
+  await tool('Words one note later').click()
+  assert.equal(await box.inputValue(), '')
+  assert.equal(await wordsSaved(page), 'Ho- ly, . | ho- ly are | . . you | .')
+  await tool('Words one note earlier').click()
+  assert.equal(await box.inputValue(), 'ho-')
+  assert.equal(await wordsSaved(page), 'Ho- ly, ho- | ly are you | . . . | .')
+  assert.equal(await focusedName(page), 'Lyric, verse 1')
+
+  // A new verse is begun at its first note.
+  await tool('Next verse').click()
+  const second = page.getByRole('textbox', { name: 'Lyric, verse 2' })
+  await second.waitFor()
+  await page.keyboard.type('Glo')
+  // The hyphen carries the word on, and the box goes to the next note.
+  await tool('Carry word on with a hyphen').click()
+  assert.equal(await second.inputValue(), '')
+  assert.equal(await wordsSaved(page, 2), 'Glo- . . | . . . | . . . | .')
+  await tool('Previous verse').click()
+  await box.waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('in a lyric box Space passes a note tied from the one before, typing takes the place of the word a note has, and Down at a new verse starts under the first word', async () => {
   const { page, errors } = await openApp()
   await openTuneToSing(page)

@@ -12,6 +12,8 @@ import {
 import type { Box } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { BoxAction } from './command.ts'
+import { usePointer } from './pointer.ts'
+import { Tool, type Run } from './Tool.tsx'
 import { apply, byApp, type Editor } from './editor.ts'
 import { select } from './selection.ts'
 import { commandFor, commandOn, whereOf } from './lookup.ts'
@@ -38,7 +40,7 @@ function soundingNeighbour(
 
 // Moves the box in from an edge of the screen that it would stand past. One
 // that is further off than that, as its note is, is left there.
-function bringOnScreen(box: HTMLElement): void {
+function bringOnScreen(box: HTMLElement, place: HTMLElement): void {
   const sheet = box.closest('.sheet')
   if (!sheet) return
   const { top, bottom } = sheet.getBoundingClientRect()
@@ -48,7 +50,21 @@ function bringOnScreen(box: HTMLElement): void {
   const over =
     at.bottom - bottom + (Number.parseFloat(scrollPaddingBottom) || 0)
   const by = Math.max(under, 0) - Math.max(over, 0)
-  if (Math.abs(by) <= 2 * at.height) box.style.marginTop = `${by}px`
+  if (Math.abs(by) <= 2 * at.height) place.style.marginTop = `${by}px`
+}
+
+// A press on a button under the box is not one on the music it stands over.
+function notOnMusic(event: React.SyntheticEvent): void {
+  event.stopPropagation()
+}
+
+// Moves the buttons under the box in from the right edge of the page.
+function bringOntoPage(tools: HTMLElement): void {
+  const page = tools.offsetParent?.parentElement
+  if (!page) return
+  const past =
+    tools.getBoundingClientRect().right - page.getBoundingClientRect().right
+  if (past > 0) tools.style.left = `${-past}px`
 }
 
 // A small box under a note for its lyric, or over it for its chord
@@ -57,7 +73,9 @@ function bringOnScreen(box: HTMLElement): void {
 // under a melody, but is typed where the lyric has several words already,
 // and Down and Up change verse. What a note has already is selected, so
 // that typing puts new text in its place. What was typed is kept however
-// the box is left.
+// the box is left. Under a lyric's box a mouse has buttons for the keys that
+// nothing on the page says: the hyphen, the verses, and the words a note
+// earlier or later. A finger has them in its kit.
 export function TextEntry(props: {
   kind: TextKind
   at: EventRef
@@ -75,6 +93,9 @@ export function TextEntry(props: {
   // afterwards doesn't save it again.
   const settled = useRef(false)
   const input = useRef<HTMLInputElement>(null)
+  const place = useRef<HTMLDivElement>(null)
+  const tools = useRef<HTMLDivElement>(null)
+  const hasTools = usePointer() !== 'touch' && lyrics
   // What the box held before the last key.
   const held = useRef('')
   const event = eventAt(getEditor().score, props.at)
@@ -89,10 +110,14 @@ export function TextEntry(props: {
   const { isStill } = props
   useLayoutEffect(() => {
     const box = input.current
-    if (!box) return
-    if (isStill.current) bringOnScreen(box)
+    if (!box || !place.current) return
+    if (isStill.current) bringOnScreen(box, place.current)
     box.focus({ preventScroll: isStill.current })
   }, [isStill])
+
+  useLayoutEffect(() => {
+    if (tools.current) bringOntoPage(tools.current)
+  }, [hasTools])
 
   // Undone or redone from a button, the note's text is not what the box
   // last kept, nor is it once the verse's words have moved. It is selected
@@ -212,36 +237,72 @@ export function TextEntry(props: {
     actions[action](input)
   }
 
+  // A button under the box does what its command's key does in it.
+  const ask: Run = ({ box }) => {
+    if (box && input.current) actions[box](input.current)
+  }
+
   const above = !lyrics
   return (
-    <input
-      ref={input}
-      className="text-entry"
-      aria-label={above ? 'Chord symbol' : `Lyric, verse ${verse}`}
-      placeholder={above ? 'Am7' : verse > 1 ? `verse ${verse}` : 'lyric'}
-      defaultValue={existing}
-      maxLength={lyrics ? LONGEST_TEXT.lyric : LONGEST_TEXT.chordSymbol}
-      autoCapitalize="none"
-      autoComplete="off"
-      autoCorrect="off"
-      spellCheck={false}
-      enterKeyHint="done"
-      onKeyDown={onKeyDown}
-      onInput={onInput}
-      onFocus={(event) => {
-        held.current = event.currentTarget.value
-        event.currentTarget.select()
-      }}
-      // The mode stays: only its key or its button leaves it.
-      onBlur={(event) => {
-        if (!settled.current) save(event.currentTarget.value, 0)
-      }}
+    <div
+      ref={place}
+      className="text-entry-place"
       style={{
         // Never over the edge of the page, where a phone would slide it.
         left: `min(${props.box.left - 6}px, 100% - 9ch)`,
         top: above ? props.box.top - 10 : props.box.top + props.box.height + 8,
         translate: above ? '0 -100%' : undefined,
       }}
-    />
+    >
+      <input
+        ref={input}
+        className="text-entry"
+        aria-label={above ? 'Chord symbol' : `Lyric, verse ${verse}`}
+        placeholder={above ? 'Am7' : verse > 1 ? `verse ${verse}` : 'lyric'}
+        defaultValue={existing}
+        maxLength={lyrics ? LONGEST_TEXT.lyric : LONGEST_TEXT.chordSymbol}
+        autoCapitalize="none"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="done"
+        onKeyDown={onKeyDown}
+        onInput={onInput}
+        onFocus={(event) => {
+          held.current = event.currentTarget.value
+          event.currentTarget.select()
+        }}
+        // The mode stays: only its key or its button leaves it.
+        onBlur={(event) => {
+          if (!settled.current) save(event.currentTarget.value, 0)
+        }}
+      />
+      {hasTools && (
+        <div
+          ref={tools}
+          className="text-tools"
+          role="toolbar"
+          aria-label="Words"
+          onPointerDown={notOnMusic}
+          onClick={notOnMusic}
+        >
+          <Tool id="carryOn" run={ask} symbol="-" />
+          <Tool id="previousVerse" run={ask} icon="up" />
+          <Tool id="nextVerse" run={ask} icon="down" />
+          <Tool
+            id="wordsEarlier"
+            run={ask}
+            text="Earlier"
+            label="Words one note earlier"
+          />
+          <Tool
+            id="wordsLater"
+            run={ask}
+            text="Later"
+            label="Words one note later"
+          />
+        </div>
+      )}
+    </div>
   )
 }

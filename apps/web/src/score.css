@@ -333,13 +333,34 @@
 }
 
 /* In Lyrics and Chords, the box that is typed in. */
-.text-entry {
+/* The box that a lyric or a chord symbol is typed in, where its note is. */
+.text-entry-place {
   position: absolute;
+  z-index: 2;
+}
+
+.text-entry {
+  display: block;
   width: 9ch;
   min-height: 0;
   padding: var(--space-2) var(--space-4);
-  z-index: 2;
   border-color: var(--mode);
+}
+
+/* A mouse's buttons for the keys of a lyric's box, under it. */
+.text-tools {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  display: flex;
+  gap: var(--space-2);
+  width: max-content;
+}
+
+.text-tools > .tool {
+  background: var(--paper);
+  border-color: var(--edge);
+  font-size: var(--text-small);
 }
 
 .text-entry:focus-visible {
