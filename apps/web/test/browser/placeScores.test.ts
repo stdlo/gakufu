@@ -9,7 +9,13 @@ import { seal } from '../../../../packages/place/src/sealing.ts'
 import { address } from './app.ts'
 import { linkTo, openSample, stopClockIn } from './editorPage.ts'
 import { keptOf, storedScore } from './savedScore.ts'
-import { deleteForGood, emptyTrash, inTrash, openTrash } from './trash.ts'
+import {
+  deleteForGood,
+  emptyTrash,
+  inTrash,
+  openTrash,
+  trashOf,
+} from './trash.ts'
 import {
   askNow,
   assertListed,
@@ -209,8 +215,8 @@ test('a score deleted for good with no network is deleted at the place once ther
   await synced(later)
 
   await askNow(phone)
-  await openTrash(phone)
-  await inTrash(phone, 'Aria').waitFor()
+  await row(phone, 'Aria').waitFor({ state: 'detached' })
+  assert.equal(await trashOf(phone).count(), 0)
   await later.reload()
   await synced(later)
   assert.equal(await row(later, 'Aria').count(), 0)
@@ -223,7 +229,7 @@ test('a score deleted for good with no network is deleted at the place once ther
   assert.deepEqual(await keptOf(later, id), [])
 })
 
-test('a sample or a linked score stored again after it was deleted for good is a score of its own, and the other device can still put the first one back, whether the place was told of the deletion before or not', async () => {
+test('a sample or a linked score stored again after it was deleted for good is a score of its own, and the first one is gone from the other device, whether the place was told of the deletion before or not', async () => {
   const desk = await device()
   const words = await startKeeping(desk)
   await makeScore(desk, 'Aria')
@@ -266,15 +272,33 @@ test('a sample or a linked score stored again after it was deleted for good is a
   for (const title of ['Aria, a draft', 'Aria, a sketch']) {
     await phone.getByRole('link', { name: title }).waitFor()
   }
-  await row(phone, 'Jingle Bells').waitFor()
+  await row(phone, 'Aria').waitFor({ state: 'detached' })
+  assert.equal(await row(phone, 'Jingle Bells').count(), 1)
+  assert.equal(await trashOf(phone).count(), 0)
+})
+
+test('a score deleted for good is gone from the trash of the other device too, as the question says before', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  const { rev = 0 } = await stored(desk, 'Aria')
+  await deleteScore(desk, 'Aria')
+  await atRev(desk, 'Aria', rev + 1)
+  await askNow(phone)
   await openTrash(phone)
-  for (const title of ['Aria', 'Jingle Bells']) {
-    await inTrash(phone, title)
-      .getByRole('button', { name: 'Put back' })
-      .click()
-  }
-  await row(phone, 'Aria').waitFor()
-  await row(phone, 'Jingle Bells').nth(1).waitFor()
+  await inTrash(phone, 'Aria').waitFor()
+
+  await openTrash(desk)
+  const thing = inTrash(desk, 'Aria')
+  await thing.getByRole('button', { name: 'Delete for good' }).click()
+  await thing
+    .getByText('It goes from your other devices too. This can’t be undone.')
+    .waitFor()
+  await thing.getByRole('button', { name: 'Yes, delete' }).click()
+  await thing.waitFor({ state: 'detached' })
+  await synced(desk)
+
+  await askNow(phone)
+  await trashOf(phone).waitFor({ state: 'detached' })
+  assert.equal(await row(phone, 'Aria').count(), 0)
 })
 
 test('the question whether to empty the trash closes when another device deletes one more, and nothing is deleted then', async () => {

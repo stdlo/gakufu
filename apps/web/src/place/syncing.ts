@@ -25,6 +25,7 @@ import {
   type Synced,
 } from '@gakufu/place'
 import {
+  clearDeleted,
   forgetNoted,
   listEntries,
   listScores,
@@ -245,10 +246,12 @@ async function listLocals(): Promise<Local[]> {
 }
 
 // The library as syncing reads and writes it, each write only where the
-// sync may still go on.
+// sync may still go on. `onForGood` is told of what another device deleted for
+// good.
 function libraryWhile(
   goOn: () => Promise<void>,
   stopped: AbortSignal,
+  onForGood: () => void,
 ): LocalLibrary {
   const write: typeof writeEntry = async (id, change) => {
     await goOn()
@@ -265,7 +268,7 @@ function libraryWhile(
         (await loadScore(id)) ?? (await loadSong(id)) ?? (await loadPiece(id))
       return readAsSeen(stored, seen)
     },
-    async take(id, kept, rev, seen, isToBeSent) {
+    async take(id, kept, rev, seen, as) {
       // Asked before the score is closed to editors, so that it is closed
       // for one write and no longer.
       await goOn()
@@ -277,7 +280,9 @@ function libraryWhile(
           // here wakes after an editor has taken the score, and writes
           // nothing over what that editor read.
           if (Date.now() - began > REPLACING_LASTS) return undefined
-          return taken(entry, id, kept, rev, seen, isToBeSent)
+          const left = taken(entry, id, kept, rev, seen, as)
+          if (left?.noted?.isToBeCleared) onForGood()
+          return left
         })
       const isPut = await withClosed(id, async (isClosed) =>
         isClosed ? put() : undefined,
@@ -383,6 +388,7 @@ async function syncOnce(
   isAsking: boolean,
 ): Promise<void> {
   const stopped = stop.signal
+  let isToClear = false
   try {
     const kept = await loadKept()
     if (!kept || stopped.aborted) return
@@ -393,7 +399,9 @@ async function syncOnce(
     const goOn = goingOn(kept, found, stop)
     const { address, sealing } = kept
     const place = placeWhile(address, placeOf(address, kept, stopped), goOn)
-    const library = libraryWhile(goOn, stopped)
+    const library = libraryWhile(goOn, stopped, () => {
+      isToClear = true
+    })
     const note: NoteReached = async (reached) => {
       await goOn()
       await changeKept(address, reached)
@@ -427,7 +435,18 @@ async function syncOnce(
     say(standing)
     if (standing === 'waiting' || standing === 'down') syncSoon(TRY_AGAIN)
   } finally {
+    if (isToClear) await clearForGood()
     tellSynced()
+  }
+}
+
+// Clears what other devices deleted for good. Where that fails, the library
+// clears it once it is next opened.
+async function clearForGood(): Promise<void> {
+  try {
+    await clearDeleted()
+  } catch (error) {
+    console.error(error)
   }
 }
 

@@ -58,4 +58,5 @@ export {
   type Reached,
   type Sending,
   type Synced,
+  type TakenAs,
 } from './sync.ts'

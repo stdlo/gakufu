@@ -20,7 +20,7 @@ import { addressIn, factsOf, signOf, type Face } from './LibraryRow.tsx'
 import { ListRow } from './Lists.tsx'
 import { keepOpen, openBooks } from './openBooks.ts'
 import { openedTimes } from './opened.ts'
-import { syncIntoRoom } from './place.ts'
+import { hasPlace, syncIntoRoom } from './place.ts'
 import type { useAtPlace } from './Place.tsx'
 import { ScoreRow } from './ScoreRow.tsx'
 import { useSettings } from './settings.ts'
@@ -36,6 +36,7 @@ import {
   type Things,
 } from './shelf.ts'
 import { useSlidRows } from './slidRows.ts'
+import { useLostPages } from './useLostPages.ts'
 import { SongRow } from './song/SongRow.tsx'
 import { isOfNotes, markOf } from './stored.ts'
 import { Trash } from './Trash.tsx'
@@ -48,6 +49,10 @@ function named([thing, ...others]: Deleted[]): string {
   const { title, pieces } = thing
   return `“${title}”${pieces ? `, ${pieces} pieces` : ''}`
 }
+
+// What is said of pages that can't be put back, as they are neither here nor on
+// the server.
+const NOWHERE = 'Pages gone'
 
 // What the trash shows of a thing.
 function whatIs({ scores, pieces, list }: Deleted) {
@@ -108,6 +113,8 @@ export function Shelf(props: {
   }
   const { rows: shown, trash } = shelfOf(shelf, libraryOrder, search)
   useSlidRows(rows, search)
+  const arePagesLost = useLostPages(held)
+  const canPutBack = (listed: Listed) => arePagesLost(listed) === false
   const chosenAndDeleted = wereChosen
     ? trash.filter(({ id }) => lastIds.includes(id))
     : []
@@ -351,8 +358,22 @@ export function Shelf(props: {
       {trash.length > 0 && (
         <Trash
           things={trash}
-          whatIs={whatIs}
-          onPutBack={(thing) => putBack([thing])}
+          whatIs={(thing) => {
+            const isNowhere =
+              thing.scores.length > 0 &&
+              thing.scores.every((one) => arePagesLost(one) === true)
+            const is = whatIs(thing)
+            return isNowhere ? { ...is, facts: [...is.facts, NOWHERE] } : is
+          }}
+          canPutBack={({ scores, list }) =>
+            list !== undefined || scores.some(canPutBack)
+          }
+          goElsewhere={(things) =>
+            hasPlace() && things.some(({ scores }) => scores.length > 0)
+          }
+          onPutBack={(thing) =>
+            putBack([{ ...thing, scores: thing.scores.filter(canPutBack) }])
+          }
           onForGood={forGood}
         />
       )}

@@ -1048,7 +1048,7 @@ async function clearThose(
       for (const stored of over) {
         const { id } = stored
         for (const name of STORES) transaction.objectStore(name).delete(id)
-        const gone = goneOf(stored, notedOf.get(id))
+        const gone = goneOf(stored, notedOf.get(id), isForGood)
         if (gone) noted.put(gone)
         clearBesides(transaction, scanId(id), isForGood)
       }
@@ -1077,21 +1077,23 @@ async function clearThose(
   return cleared
 }
 
-// Clears the scores that were deleted too long ago to be put back. One whose
-// deletion a place is still to be told of stays whole until it has been: an
-// edit made on another device may yet bring it back, with its pages and its
-// places in the lists.
+// Clears the scores that were deleted too long ago to be put back, and those
+// that another device deleted for good. One whose deletion a place is still to
+// be told of stays whole until it has been: an edit made on another device may
+// yet bring it back, with its pages and its places in the lists.
 export async function clearDeleted(): Promise<void> {
   await clearThose(
     (stored, noted) =>
-      isPastUndo(stored.deleted) && !isToBeTold({ stored, noted }),
+      (isPastUndo(stored.deleted) || noted?.isToBeCleared === true) &&
+      !isToBeTold({ stored, noted }),
     false,
   )
 }
 
-// Clears deleted scores before their time, for good. One that was put back or
-// saved since it was listed as `asked` has it stays, even where it is deleted
-// again: what it holds now was not asked about.
+// Clears deleted scores before their time, for good, here and on every device
+// this one syncs with. One that was put back or saved since it was listed as
+// `asked` has it stays, even where it is deleted again: what it holds now was
+// not asked about.
 export async function deleteForGood(asked: Listed[]): Promise<void> {
   const markOfAsked = new Map(asked.map((one) => [one.id, markOf(one)]))
   const cleared = await clearThose(

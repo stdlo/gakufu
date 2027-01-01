@@ -51,7 +51,7 @@ The server checks them against the request as it arrived and against its own add
 
 The protocol's version is `protocol` in the description and in every refusal, and the app uses no server that speaks another. A refusal is JSON: `error`, for a log; `protocol`; `reason`, where the app says it in its own words (`clock`, `noNewKeys`, `blocked`, `noFiles`, `roomFull`, `serverFull`, `manyFiles`, `noFile`, `wrongInvite`, `usedInvite`, `tooManyTries`, `noHandover`, `dayOver`); and `rev`, the revision a score is at when a write named another.
 
-A key that is not known is refused every write. A deleted score's entry is kept for good, so that a device that was away for months still learns of it. It counts toward no number of scores, and in the key's bytes with the 30 it holds: a key that did nothing but make and delete scores would fill its 20 MB with some 700,000 of them.
+A key that is not known is refused every write. A deleted score's entry is kept for good, so that a device that was away for months still learns of it. It counts toward no number of scores, and in the key's bytes with the 30 it holds, or the 38 of one that was deleted for good, which the app alone can tell apart: a key that did nothing but make and delete scores would fill its 20 MB with some 500,000 of them.
 
 ## Files
 

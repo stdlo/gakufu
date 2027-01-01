@@ -131,11 +131,15 @@ export function Trash<Thing extends InTrash>(props: {
     facts: readonly string[]
     mark: string
   }
+  // Whether there is anything left of it to put back.
+  canPutBack?: (thing: Thing) => boolean
+  // Whether other devices lose some of these with this one.
+  goElsewhere?: (things: Thing[]) => boolean
   // Each resolves once what came of it is shown.
   onPutBack: (thing: Thing) => Promise<void>
   onForGood: (things: Thing[]) => Promise<void>
 }) {
-  const { things, whatIs } = props
+  const { things, whatIs, canPutBack = () => true } = props
   const [isOpen, setOpen] = useState(false)
   const box = useRef<HTMLDetailsElement>(null)
   const rows = useRef<HTMLUListElement>(null)
@@ -158,6 +162,14 @@ export function Trash<Thing extends InTrash>(props: {
     if (buttons) buttons[Math.min(at, buttons.length - 1)]?.focus()
   }
 
+  // What is said before some of these are deleted for good.
+  function warning(things: Thing[]): string {
+    const they = things.length === 1 ? 'It goes' : 'They go'
+    return props.goElsewhere?.(things)
+      ? `${they} from your other devices too. This can’t be undone.`
+      : 'This can’t be undone.'
+  }
+
   function row(thing: Thing, at: number) {
     const { sign, facts } = whatIs(thing)
     const question = questionOf(thing.id)
@@ -170,16 +182,18 @@ export function Trash<Thing extends InTrash>(props: {
           goes={goesOn(thing.deleted)}
         />
         <span className="choices">
-          <button
-            className={PUT_BACK}
-            onClick={({ detail }) => {
-              // The second click of a double click falls on the next row.
-              if (detail > 1) return
-              void take(props.onPutBack(thing), at, PUT_BACK)
-            }}
-          >
-            Put back
-          </button>
+          {canPutBack(thing) && (
+            <button
+              className={PUT_BACK}
+              onClick={({ detail }) => {
+                // The second click of a double click falls on the next row.
+                if (detail > 1) return
+                void take(props.onPutBack(thing), at, PUT_BACK)
+              }}
+            >
+              Put back
+            </button>
+          )}
           <Ask
             question={question}
             className={FOR_GOOD}
@@ -188,7 +202,7 @@ export function Trash<Thing extends InTrash>(props: {
         </span>
         <Answer
           question={question}
-          says="This can’t be undone."
+          says={warning([thing])}
           yes="Yes, delete"
           onYes={() => void take(props.onForGood([thing]), at, FOR_GOOD)}
         />
@@ -225,7 +239,7 @@ export function Trash<Thing extends InTrash>(props: {
                   />
                   <Answer
                     question={all}
-                    says={`${inWords(things.length)} will be gone. This can’t be undone.`}
+                    says={`${inWords(things.length)} will be gone. ${warning(things)}`}
                     yes="Yes, empty"
                     onYes={() => void props.onForGood(things)}
                   />

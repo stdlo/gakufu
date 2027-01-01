@@ -151,9 +151,8 @@ function device(
         .map(localGone),
     ],
     read: async (seen) => readAsSeen(stored.get(seen.id), seen),
-    take: async (id, kept, rev, seen, isToBeSent) =>
-      !open.has(id) &&
-      write(id, (now) => taken(now, id, kept, rev, seen, isToBeSent)),
+    take: async (id, kept, rev, seen, as) =>
+      !open.has(id) && write(id, (now) => taken(now, id, kept, rev, seen, as)),
     standOn: async (seen, rev, isSent) =>
       write(seen.id, (now) => stoodOn(now, seen, rev, isSent)),
     noteSending: async (seen, sending) =>
@@ -168,6 +167,16 @@ function device(
       write(seen.id, (now) => joined(now, seen, theirs, base, rev)),
     noteFilesLacking: async () => assert.fail('No score names a file'),
     forget: async () => noted.clear(),
+  }
+  // Clears a deleted score, as the browser's library does.
+  function clear(id: string, isForGood: boolean): void {
+    const now = stored.get(id)
+    if (now?.deleted === undefined) return
+    const { deleted } = now
+    const gone = goneOf({ ...now, deleted }, noted.get(id), isForGood)
+    stored.delete(id)
+    if (gone) noted.set(id, gone)
+    else noted.delete(id)
   }
   return {
     open,
@@ -194,16 +203,7 @@ function device(
     saveSong: (saved: Song) => stored.set(saved.id, storedSong(saved)),
     delete: (id: string) => change(id, deletedNow),
     putBack: (id: string) => change(id, putBack),
-    // Clears a deleted score, as the browser's library does.
-    deleteForGood(id: string): void {
-      const now = stored.get(id)
-      if (now?.deleted === undefined) return
-      const { deleted } = now
-      const gone = goneOf({ ...now, deleted }, noted.get(id))
-      stored.delete(id)
-      if (gone) noted.set(id, gone)
-      else noted.delete(id)
-    },
+    deleteForGood: (id: string) => clear(id, true),
     // What leaving a place does here: no score is tied to it any longer.
     async leave(): Promise<void> {
       await library.forget()
@@ -231,6 +231,9 @@ function device(
         stopped: new AbortController().signal,
       })
       unfinished = undefined
+      for (const [id, { isToBeCleared }] of noted) {
+        if (isToBeCleared && !isToBeTold(entry(id))) clear(id, false)
+      }
       return { since: reached.since, ...did }
     },
     // Each score's title and the revision it stands on, in order, with a
@@ -620,19 +623,74 @@ test('a score deleted for good before the place was told of it is deleted there 
   await phone.sync()
   assert.equal(phone.isToBeTold('a'), false)
   assert.equal(await held(identity, 'a'), 'deleted @2')
-  await desk.sync()
-  assert.deepEqual(desk.deleted(), ['Aria'])
-  await phone.sync()
-  assert.deepEqual([phone.scores(), phone.deleted()], [[], []])
+  for (const one of [desk, phone]) {
+    await one.sync()
+    assert.deepEqual([one.scores(), one.deleted()], [[], []])
+  }
+})
 
-  // Put back on the other device and deleted there again, it leaves nothing
-  // waiting here.
+test('a score deleted for good goes from the trash of every other device, whether it was deleted there too or not', async () => {
+  for (const isDeletedThereToo of [false, true]) {
+    const { identity, phone, desk } = await twoDevices()
+    phone.save(score('a', 'Aria'))
+    await phone.sync()
+    await desk.sync()
+    phone.delete('a')
+    if (isDeletedThereToo) desk.delete('a')
+    await desk.sync()
+    await phone.sync()
+    await desk.sync()
+    assert.deepEqual(desk.deleted(), ['Aria'])
+
+    phone.deleteForGood('a')
+    await phone.sync()
+    assert.deepEqual(await desk.sync(), { ...QUIET, since: 3 })
+    assert.deepEqual([desk.scores(), desk.deleted()], [[], []])
+    assert.equal(desk.isToBeTold('a'), false)
+    assert.deepEqual(await phone.sync(), { ...QUIET, since: 3 })
+    assert.equal(await held(identity, 'a'), 'deleted @3')
+  }
+})
+
+test('a score that was open when another device deleted it for good is there until it is closed', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  await desk.sync()
+  desk.open.add('a')
+  phone.delete('a')
+  phone.deleteForGood('a')
+  await phone.sync()
+  await desk.sync()
+  assert.deepEqual(desk.scores(), ['Aria @1'])
+  desk.open.clear()
+  await desk.sync()
+  assert.deepEqual([desk.scores(), desk.deleted()], [[], []])
+})
+
+test('a device that changed a score after it was deleted keeps it when another deletes it for good, and that one has it again', async () => {
+  const { phone, desk } = await twoDevices()
+  phone.save(score('a', 'Aria'))
+  await phone.sync()
+  await desk.sync()
+  phone.delete('a')
+  await phone.sync()
+  await desk.sync()
   desk.putBack('a')
+  desk.save(score('a', 'Aria in G'))
+
+  phone.deleteForGood('a')
+  await phone.sync()
   await desk.sync()
-  desk.delete('a')
+  await phone.sync()
+  for (const one of [desk, phone]) {
+    assert.deepEqual([one.scores(), one.deleted()], [['Aria in G @4'], []])
+  }
+  // It is in the trash of both as any other is, once it is deleted again.
+  phone.delete('a')
+  await phone.sync()
   await desk.sync()
-  assert.deepEqual(await phone.sync(), { ...QUIET, since: 4 })
-  assert.deepEqual([phone.scores(), phone.deleted()], [[], []])
+  assert.deepEqual(desk.deleted(), ['Aria in G'])
 })
 
 test('a score deleted for good whose last write got no answer is deleted at the place, whether that write was the score or its deletion', async () => {
@@ -662,8 +720,9 @@ test('a score deleted for good whose last write got no answer is deleted at the 
     await phone.sync()
     assert.equal(phone.isToBeTold('a'), false)
     assert.deepEqual([phone.scores(), phone.deleted()], [[], []])
-    // The place is not told twice.
-    assert.equal(await held(identity, 'a'), 'deleted @2')
+    // That it is for good is told once the deletion before it was.
+    const rev = isDeletionLost ? 3 : 2
+    assert.equal(await held(identity, 'a'), `deleted @${rev}`)
   }
 })
 
@@ -734,9 +793,8 @@ test('a second score that was made of another device’s edit and deleted for go
   phone.deleteForGood(id)
   await editApart('Aria in F')
   assert.deepEqual(phone.scores(), ['Aria in F @5', `${second} @1`])
-  // The first one can still be put back where it was not deleted for good.
   await desk.sync()
-  assert.deepEqual(desk.deleted(), [second])
+  assert.deepEqual(desk.deleted(), [])
   assert.deepEqual(desk.scores(), ['Aria in F @5', `${second} @1`])
 })
 

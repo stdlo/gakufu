@@ -41,6 +41,11 @@ import { MOST_CHANGES, type Change, type Changes } from './contract.ts'
 import type { Refusals } from './refusals.ts'
 import { seal, SealError, unseal } from './sealing.ts'
 
+// What the sealed word that a score was deleted says where that was for good. It
+// is empty otherwise, and a Gakufu that knows only of that takes either for a
+// deletion that can be taken back.
+const FOR_GOOD = 'for good'
+
 // A write to the place whose answer has not come: the revision it makes,
 // the hash of what was sent, and the mark the score's record had here when
 // it was sealed. When the answer never comes, these tell the device's own
@@ -52,6 +57,8 @@ export type Sending = { rev: number; hash: string; written: string }
 export type Local = {
   id: string
   isDeleted: boolean
+  // It was deleted for good here, which the other devices are to be told.
+  isForGood?: boolean
   // When its owner last changed it, on whichever device.
   updated: number
   // The place's revision it was last in step with, if it ever was.
@@ -69,6 +76,11 @@ export type Local = {
   isHeld?: boolean
 }
 
+// What the library is to note of what it takes: that it is all the place has, or
+// not and still goes there, or that it is a deletion for good, after which it can
+// not be put back here either.
+export type TakenAs = 'whole' | 'toBeSent' | 'forGood'
+
 // The browser's library, as syncing reads and writes it. Each write is made
 // only where the score is still as `seen` had it, and resolves with whether
 // it was: an edit made in between is never written over.
@@ -79,15 +91,14 @@ export type LocalLibrary = {
   read(seen: Local): Promise<AnyContent | undefined>
   // Stores what the place has as revision `rev`: a score, or none for one
   // that was deleted, where `seen` is the score it replaces, if there is
-  // one. With `isToBeSent` it is not all the place has, and still goes there. A
-  // score that is open in an editor, which saves over what is stored, is left
-  // where the editor can't show the change now.
+  // one. A score that is open in an editor, which saves over what is stored, is
+  // left where the editor can't show the change now.
   take(
     id: string,
     kept: KeptContent | undefined,
     rev: number,
     seen: Local | undefined,
-    isToBeSent: boolean,
+    as: TakenAs,
   ): Promise<boolean>
   // Makes one of what is here and what the place has as revision `rev`, where
   // both were changed since `base`, if that is still known. It stands on that
@@ -226,6 +237,12 @@ export type Syncing = {
   stopped: AbortSignal
 }
 
+// A deletion as a place hands it out.
+type Deletion = { isForGood: boolean }
+
+const isDeletion = (theirs: KeptContent | Deletion): theirs is Deletion =>
+  'isForGood' in theirs
+
 // Brings the two into step.
 export async function sync({
   place,
@@ -249,15 +266,17 @@ export async function sync({
     }
   }
 
-  // The score a place holds, or none for one that was deleted.
+  // The score a place holds, or that it was deleted.
   async function opened(
     id: string,
     held: Held,
-  ): Promise<KeptContent | undefined> {
+  ): Promise<KeptContent | Deletion> {
     const kind = held.isDeleted ? 'deleted' : 'score'
     try {
       const text = await unseal(sealing, { id, rev: held.rev, kind }, held.body)
-      return held.isDeleted ? undefined : keptOf(text, id)
+      return held.isDeleted
+        ? { isForGood: text === FOR_GOOD }
+        : keptOf(text, id)
     } catch (error) {
       if (error instanceof SealError) throw new PlaceLies(error.message)
       if (error instanceof PlaceLies || error instanceof NewerContent) {
@@ -277,7 +296,8 @@ export async function sync({
   ): Promise<AnyContent | undefined> {
     const held = rev === undefined ? undefined : await place.read(id, rev)
     try {
-      return held && (await opened(id, held))
+      const then = held && (await opened(id, held))
+      return then && !isDeletion(then) ? then : undefined
     } catch (error) {
       if (error instanceof PlaceLies || error instanceof NewerContent) {
         return undefined
@@ -350,7 +370,8 @@ export async function sync({
     } catch (error) {
       if (!isOfDevice(error)) throw error
       unstored.set(id, held)
-      throw new DeviceError(error, theirs && titleOf(theirs))
+      const title = isDeletion(theirs) ? undefined : titleOf(theirs)
+      throw new DeviceError(error, title)
     }
   }
 
@@ -359,19 +380,24 @@ export async function sync({
   async function settle(
     id: string,
     local: Local | undefined,
-    theirs: KeptContent | undefined,
+    theirs: KeptContent | Deletion,
     rev: number,
   ): Promise<boolean> {
-    if (!local) {
-      return theirs ? library.take(id, theirs, rev, undefined, false) : true
+    if (isDeletion(theirs)) {
+      if (!local) return true
+      const { isForGood } = theirs
+      if (!local.isChanged || (local.isDeleted && isForGood)) {
+        const as = isForGood ? 'forGood' : 'whole'
+        return library.take(id, undefined, rev, local, as)
+      }
+      // An edit made here outlives a deletion made elsewhere. One deleted for
+      // good here is still to be told of where it was only deleted there.
+      const isTold = local.isDeleted && !local.isForGood
+      return library.standOn(local, rev, isTold)
     }
-    if (!local.isChanged || (local.isDeleted && theirs)) {
+    if (!local || !local.isChanged || local.isDeleted) {
       // An edit made elsewhere outlives a deletion made here.
-      return library.take(id, theirs, rev, local, false)
-    }
-    if (!theirs) {
-      // An edit made here outlives a deletion made elsewhere.
-      return library.standOn(local, rev, local.isDeleted)
+      return library.take(id, theirs, rev, local, 'whole')
     }
     // Written here since, the score is met as it is then.
     const ours = await library.read(local)
@@ -386,7 +412,8 @@ export async function sync({
       const updated = Math.max(local.updated, theirs.updated)
       const isToBeSent = written(together, id) !== written(theirs, id)
       const kept = { ...together, updated }
-      return library.take(id, kept, rev, local, isToBeSent)
+      const as = isToBeSent ? 'toBeSent' : 'whole'
+      return library.take(id, kept, rev, local, as)
     }
     await library.add(await copyId(id, theirs), fromAnotherDevice(theirs))
     found.copies += 1
@@ -449,7 +476,11 @@ export async function sync({
           { id, rev, kind: 'score' },
           sealedText({ ...content, updated }),
         )
-      : await seal(sealing, { id, rev, kind: 'deleted' }, '')
+      : await seal(
+          sealing,
+          { id, rev, kind: 'deleted' },
+          local.isForGood ? FOR_GOOD : '',
+        )
     const sending = { rev, hash: await hashOf(body), written: local.written }
     if (!(await library.noteSending(local, sending))) return false
     try {

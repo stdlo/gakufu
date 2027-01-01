@@ -311,16 +311,18 @@ export function withBesides(
     ...scores,
     read: (seen) =>
       isBesideId(seen.id) ? readBeside(seen) : scores.read(seen),
-    async take(id, kept, rev, seen, isToBeSent) {
+    async take(id, kept, rev, seen, as) {
       if (isBesideId(id)) {
         const theirs = kept && 'pages' in kept ? kept : undefined
         return bring(id, theirs, rev, seen, undefined, mayGoOn)
       }
-      // A line written here outlives a deletion made elsewhere, as an edit does.
-      if (!kept && seen && (await hasUnsentLines(id))) {
+      // A line written here outlives a deletion made elsewhere, as an edit does,
+      // but not one for good of what was deleted here too.
+      const isOver = as === 'forGood' && seen?.isDeleted === true
+      if (!kept && seen && !isOver && (await hasUnsentLines(id))) {
         return scores.standOn(seen, rev, false)
       }
-      const isTaken = await scores.take(id, kept, rev, seen, isToBeSent)
+      const isTaken = await scores.take(id, kept, rev, seen, as)
       const piece = kept && ofKind(kept, 'piece')
       if (isTaken && piece) await listWhole(id, piece)
       return isTaken

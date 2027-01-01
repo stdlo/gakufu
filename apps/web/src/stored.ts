@@ -138,7 +138,10 @@ export type Noted = {
   // For a score that was deleted for good and is here no longer: the mark
   // its record had, and when it was deleted. Once its record is stored
   // again, as by a tab that still has it open, that record's mark counts.
-  gone?: { written: string; deleted: number }
+  // `isForGood` says that other devices are to clear it too.
+  gone?: { written: string; deleted: number; isForGood?: true }
+  // Another device deleted it for good, so it is not kept to be put back here.
+  isToBeCleared?: true
   // The place no longer has it: another device cleared a book, or a score with
   // a scan. It is sent again where something here still needs it.
   isAway?: true
@@ -242,14 +245,21 @@ export function isNoteOver(noted: Gone): boolean {
 }
 
 // What stays noted of a deleted score as its record is cleared, or nothing
-// where no place has had it or its note would be over.
+// where no place has had it or its note would be over. That it was deleted for
+// good is one more change to tell the place of, for the other devices.
 export function goneOf(
   stored: Marked & { deleted: number },
   noted: Noted | undefined,
+  isForGood = false,
 ): Gone | undefined {
   if (noted?.rev === undefined && !noted?.sending) return undefined
   const { deleted } = stored
-  const gone = { ...noted, gone: { written: markOf(stored), deleted } }
+  const gone: Gone = {
+    ...noted,
+    gone: isForGood
+      ? { written: newMark(), deleted, isForGood }
+      : { written: markOf(stored), deleted },
+  }
   return isNoteOver(gone) ? undefined : gone
 }
 

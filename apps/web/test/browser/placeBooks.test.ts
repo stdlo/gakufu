@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { placeOf, roomAt } from '@gakufu/place'
 import type { Page } from 'playwright'
+import { seal } from '../../../../packages/place/src/sealing.ts'
 import {
   newFolder,
   startOnNode,
@@ -14,7 +15,7 @@ import {
 import { address } from './app.ts'
 import { BOOK, photosOf } from './bookPages.ts'
 import { printedPdf } from './madeBook.ts'
-import { deleteForGood } from './trash.ts'
+import { deleteForGood, inTrash, openTrash } from './trash.ts'
 import {
   asBeforeBesides,
   askNow,
@@ -577,6 +578,46 @@ test('a book deleted for good is gone from the server with its files', async () 
   await deleteScore(desk, 'Finger book')
   await deleteForGood(desk, 'Finger book')
   await until(async () => (await used()) < 5_000)
+})
+
+test('a deleted book can be put back while its pages are on the server, and not once neither that nor the device has them', async (t) => {
+  const folder = await newFolder()
+  const files = join(folder, 'files')
+  const server = await startOnNode({}, join(folder, 'place.sqlite'), files)
+  t.after(async () => {
+    await server.stop()
+    await rm(folder, { recursive: true })
+  })
+  const desk = await device()
+  const words = await startKeeping(desk, server)
+  await keepBook(desk, await scan(1))
+  await bookSynced(desk, 'Finger book')
+  const phone = await device()
+  await getBack(phone, words, server)
+  await bookSynced(phone, 'Finger book')
+  await deleteScore(desk, 'Finger book')
+  await until(async () => (await notedRev(desk)) === 2)
+
+  // An older Gakufu deletes the book for good, which tells no other device so.
+  const identity = await personOf(words)
+  const there = placeOf(server.address, identity)
+  const { changes } = await there.changes(0)
+  const book = changes.find(({ id }) => id.startsWith('book.'))
+  assert.ok(book)
+  const rev = book.rev + 1
+  const sealedAs = { id: book.id, rev, kind: 'deleted' } as const
+  const word = await seal(identity.sealing, sealedAs, '')
+  await there.write(book.id, word, book.rev, true)
+  await askNow(phone)
+  await openTrash(phone)
+  const putBack = inTrash(phone).getByRole('button', { name: 'Put back' })
+  await putBack.waitFor()
+
+  for (const part of await readdir(files)) await rm(join(files, part))
+  await phone.reload()
+  await openTrash(phone)
+  await inTrash(phone).getByText('Pages gone').waitFor()
+  assert.equal(await putBack.count(), 0)
 })
 
 test('a line that was written on a book while another device deleted it brings the book back, with the line', async () => {
