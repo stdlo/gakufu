@@ -566,6 +566,75 @@ test('with forced colours and a theme chosen against the systemâ€™s, the scoreâ€
   }
 })
 
+test('in every look, light, dark, and with forced colours, a strum pattern that plays keeps its ink, and the step that sounds has a frame', async () => {
+  const song = {
+    id: '',
+    schemaVersion: 1,
+    title: 'Small Hours',
+    strums: [
+      {
+        part: 'Verse',
+        tempo: 72,
+        division: 8,
+        strokes: ['down', 'up', 'down', 'ring'],
+      },
+    ],
+    sections: [{ lines: [{ kind: 'words', text: 'la', chords: [] }] }],
+  }
+  for (const look of LOOKS) {
+    for (const options of [
+      { colorScheme: 'light' },
+      { colorScheme: 'dark' },
+      { forcedColors: 'active' },
+    ] satisfies BrowserContextOptions[]) {
+      const { page, errors } = await openWith({ look }, options)
+      await page
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles({
+          name: 'Small Hours.gakufu',
+          mimeType: 'application/json',
+          buffer: Buffer.from(JSON.stringify({ format: 'gakufu-song', song })),
+        })
+      const pattern = page
+        .getByRole('list', { name: 'Strum patterns' })
+        .getByRole('button')
+      // The inks and the ground of each step, and the frame round it.
+      const steps = () =>
+        pattern.locator('.step').evaluateAll((all) =>
+          all.map((step) => {
+            const { backgroundColor, outlineStyle } = getComputedStyle(step)
+            const button = step.closest('button') ?? step
+            return {
+              inks: [...step.children].map(
+                (part) => getComputedStyle(part).color,
+              ),
+              grounds: [
+                backgroundColor,
+                getComputedStyle(button).backgroundColor,
+              ],
+              frame: outlineStyle,
+            }
+          }),
+        )
+      await pattern.waitFor()
+      const still = await steps()
+      await pattern.click()
+      await pattern.locator('.step[data-sounds]').waitFor()
+      const playing = await steps()
+      const worn = `${look}, ${JSON.stringify(options)}`
+      const sounding = playing.find(({ frame }) => frame === 'solid')
+      assert.ok(sounding, worn)
+      assert.notEqual(sounding.inks[0], sounding.grounds[0], worn)
+      const others = (steps: typeof playing) =>
+        steps.filter((_, index) => playing[index] !== sounding)
+      assert.deepEqual(others(playing), others(still), worn)
+      assert.deepEqual(errors, [])
+      await page.close()
+    }
+  }
+})
+
 test('in every look a lyric is typed on paper, in a box edged in the colour of the mode', async () => {
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })

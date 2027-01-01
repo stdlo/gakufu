@@ -31,6 +31,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Songs
 
+- A strum pattern that plays can still be read in every look, light and dark, and the step that sounds has a frame.
 - A press on a strum pattern over a song plays it to a click, with each step marked as it sounds.
 - A strum pattern has a box for each beat, triplets under a 3 and counted “1 trip let”, and dots where nothing is struck.
 - Who typed a song, a link, and what else is said around it stand under the song, and how to play it stands over it in one line that opens.

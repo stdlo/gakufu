@@ -344,6 +344,8 @@
   justify-items: start;
   height: auto;
   padding: 0;
+  /* One that plays has no pressed ground under it, so it keeps its ink. */
+  color: inherit;
 }
 
 .strums .detail {
@@ -416,9 +418,11 @@
   width: 1.9rem;
 }
 
-/* The step that sounds, in the colours of the page the other way round. */
+/* The step that sounds, in the colours of the page the other way round, and in
+   a frame, for whoever does not tell the colours apart. */
 .strum-arrows .step[data-sounds] {
   border-radius: var(--space-2);
+  outline: var(--space-2) solid var(--ink);
   background: var(--accent);
   color: var(--paper);
 }

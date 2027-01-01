@@ -25,6 +25,13 @@
     color: HighlightText !important;
   }
 
+  /* A strum pattern that plays is part of the song's sheet, which keeps its own
+     colours. */
+  .song .strums button[aria-pressed='true'] {
+    background: none !important;
+    color: inherit !important;
+  }
+
   /* On that the ring stands inside, in the colour of its words. */
   button:is(
       [aria-pressed='true'],
