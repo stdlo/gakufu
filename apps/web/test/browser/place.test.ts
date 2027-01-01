@@ -2811,6 +2811,8 @@ test('a feature turned off while a score is open is there until the score is clo
     localStorage['gakufu.features'].includes('false'),
   )
   await circle.tap()
+  await phone.getByRole('menuitem', { name: 'Write' }).tap()
+  await circle.tap()
   await phone.getByRole('menuitem', { name: 'Sharp' }).tap()
   assert.equal(await circle.count(), 1)
 
