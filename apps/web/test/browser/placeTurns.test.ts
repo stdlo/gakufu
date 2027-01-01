@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { placeOf } from '@gakufu/place'
 import { chromiumOnly } from '@gakufu/test-browser'
+import type { Route } from 'playwright'
 import {
   someoneAt,
   startOnNode,
@@ -251,32 +252,76 @@ test('writing in an open score is sent once a minute at most, however often it i
   await keptByItself(desk, 'Aria')
 })
 
-test('a place that fails is said to be down and is tried again, and is not said to have refused', async () => {
+test('a place that fails is said to be down, and one that is not reached to be waited for, and either is tried again, and is not said to have refused', async () => {
   const desk = await device()
   await startKeeping(desk)
   await desk.clock.install()
   const isOfLibrary = ({ origin, pathname }: URL) =>
     origin === place.address && pathname.startsWith('/v1/library')
-  await desk.route(isOfLibrary, (route) =>
-    route.fulfill({
-      status: 500,
-      headers: { 'Access-Control-Allow-Origin': '*' },
-      json: { error: 'The place failed', protocol: 1 },
-    }),
-  )
-  await makeScore(desk, 'Aria')
-  await desk.keyboard.press('c')
-  await toLibrary(desk)
-  await desk.clock.fastForward(4000)
-  await desk
-    .getByText('Not synced yet. The server is down. Trying again.')
-    .waitFor()
-  await turnsOver(desk)
+  const failures: [
+    title: string,
+    says: string,
+    fail: (route: Route) => void,
+  ][] = [
+    [
+      'Aria',
+      'Not synced yet. The server is down. Trying again.',
+      (route) =>
+        route.fulfill({
+          status: 500,
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          json: { error: 'The place failed', protocol: 1 },
+        }),
+    ],
+    [
+      'Bourrée',
+      'Not synced yet. Waiting for the network.',
+      (route) => route.abort(),
+    ],
+  ]
+  for (const [title, says, fail] of failures) {
+    await desk.route(isOfLibrary, fail)
+    await makeScore(desk, title)
+    await desk.keyboard.press('c')
+    await toLibrary(desk)
+    await desk.clock.fastForward(4000)
+    await desk.getByText(says).waitFor()
+    await turnsOver(desk)
 
-  await desk.unroute(isOfLibrary)
+    await desk.unroute(isOfLibrary)
+    await desk.clock.fastForward(30_000)
+    await keptByItself(desk, title)
+    await synced(desk)
+  }
+})
+
+test('what a tab that is gone had not sent is sent by another that is open', async () => {
+  const desk = await device()
+  await startKeeping(desk)
+  // Every timer of the page's goes by the test's clock.
+  await desk.clock.install()
+  await desk.reload()
+  await synced(desk)
+  const second = await desk.context().newPage()
+  await second.route(
+    ({ origin }) => origin === place.address,
+    (route) => route.abort(),
+  )
+  await second.goto(address)
+  await makeScore(second, 'Aria')
+  await toLibrary(second)
+  await row(second, 'Aria').waitFor()
+  await second.close()
+
+  // The tab finds it as it next asks the place, once a minute, and sends it
+  // half a minute after that.
+  await turnsOver(desk)
+  const asked = desk.waitForResponse(`${place.address}/v1/library?*`)
+  await desk.clock.fastForward(60_000)
+  await asked
+  await turnsOver(desk)
   await desk.clock.fastForward(30_000)
   await keptByItself(desk, 'Aria')
-  await synced(desk)
 })
 
 test(
