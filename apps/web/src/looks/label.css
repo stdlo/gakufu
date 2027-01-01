@@ -142,13 +142,13 @@
 
   /* The rule over the desk and under it is the edge of what stands next to
      it there. */
-  [data-look='label'] .editor > :has(+ .work) {
+  [data-look='label'] .editor > :has(+ .work):not([data-bare]) {
     border-bottom: var(--label-rule) solid var(--ink);
   }
 
   [data-look='label'] .stage > .bar.under,
   [data-look='label'] .foot > :first-child:not(:empty),
-  [data-look='label'] .foot > :first-child:empty + * {
+  [data-look='label'] .foot > :first-child:empty + :not(.circle-layer) {
     border-top: var(--label-rule) solid var(--ink);
   }
 

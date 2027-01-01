@@ -17,7 +17,7 @@
     color: var(--ink);
   }
 
-  .work > .circle-button {
+  .work .circle-button {
     border: 4px dotted var(--riso-first);
     box-shadow: calc(var(--riso-askew) * var(--riso-slip)) var(--riso-slip) 0
       var(--riso-second);

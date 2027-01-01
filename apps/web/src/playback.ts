@@ -338,6 +338,10 @@ export function setSpeed(scale: number): void {
   for (const listener of speedListeners) listener()
 }
 
+export function speedNow(): number {
+  return speed
+}
+
 export function useSpeed(): number {
   return useSyncExternalStore(
     (listener) => {

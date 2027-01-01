@@ -3,15 +3,16 @@ import type { Command } from '../command.ts'
 import type { Editor } from '../editor.ts'
 import { setEditing } from '../modes.ts'
 import { PlusSheet } from '../PlusSheet.tsx'
-import { useSettings } from '../settings.ts'
+import { usePlaying } from '../playback.ts'
 import { keepPageStill, takeFinger } from '../stillPage.ts'
 import { getEditor, update, useEditor } from '../store.ts'
 import type { Run } from '../Tool.tsx'
 import { CircleMenu } from './CircleMenu.tsx'
 import {
   choicesFor,
+  isOfThePage,
   KIND_SIGN,
-  kindSelected,
+  kindAtButton,
   modeFor,
   type Choice,
   type CircleKind,
@@ -30,6 +31,9 @@ const NAMED: Record<CircleKind, string> = {
   word: 'What to do with the word',
   chordName: 'What to do with the chord name',
   finger: 'What to do with the finger',
+  several: 'What to do with the notes',
+  page: 'What to do with the page',
+  playing: 'What to do while it plays',
 }
 
 // The commands a circle offers itself, on it or among the choices of a choice.
@@ -48,13 +52,12 @@ export function CircleButton(props: {
   isOpen: boolean
   onHold: (held: Held) => void
 }) {
-  const { thumb } = useSettings()
-  const selected = useEditor((editor) => kindSelected(editor)?.kind)
-  if (!selected) return null
+  // The score starts and ends playing by itself too.
+  usePlaying()
+  const selected = useEditor((editor) => kindAtButton(editor).kind)
   function open(by?: Held['by']) {
     const editor = getEditor()
-    const kind = kindSelected(editor)
-    if (!kind) return
+    const kind = kindAtButton(editor)
     const writing = editor.mode.name === 'notes' && { writing: editor }
     const at = usualPlace()
     props.onHold({ ...kind, at, place: 'usual', ...(by && { by }), ...writing })
@@ -62,7 +65,6 @@ export function CircleButton(props: {
   return (
     <button
       className="circle-button"
-      data-thumb={thumb}
       aria-label="What to do"
       aria-haspopup="menu"
       aria-expanded={props.isOpen}
@@ -120,10 +122,13 @@ export function CircleTools(props: {
   function choose({ command, takesAway }: Choice) {
     if (!held) return
     letGo()
-    update((editor) => ({
-      ...setEditing(editor, true),
-      mode: modeFor(held, editor),
-    }))
+    // A choice for the page leaves the score as it is read.
+    if (!isOfThePage(held.kind)) {
+      update((editor) => ({
+        ...setEditing(editor, true),
+        mode: modeFor(held, editor),
+      }))
+    }
     if (!command) {
       setMore(commandsOn(choices))
       return

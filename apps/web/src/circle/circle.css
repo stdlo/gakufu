@@ -129,7 +129,8 @@
   width: 70px;
   height: 70px;
   min-height: 0;
-  padding: 0;
+  /* A little over the middle, where the place is wide enough for the word. */
+  padding: 0 0 var(--space-8);
   border-radius: 50%;
   overflow: visible;
   color: var(--ink);
@@ -199,7 +200,7 @@
 /* Under its sign, in letters as large in pixels whatever the browser's are, and
    in two lines where one would touch the side of its place. */
 .circle .word {
-  max-width: 50px;
+  max-width: 56px;
   color: inherit;
   font-family: system-ui, sans-serif;
   font-size: 11px;
@@ -367,10 +368,32 @@
   visibility: hidden;
 }
 
-/* In the corner of the music, over the bars at the foot and under a notice. */
-.circle-button {
+/* In the corner of the music at the thumb's side, over the bars at the foot and
+   under a notice: the round button in the corner itself, and beside it, while
+   the score is read, what plays it. */
+.by-thumb {
   position: absolute;
   bottom: var(--space-12);
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  pointer-events: none;
+
+  &[data-thumb='right'] {
+    right: max(var(--space-12), var(--inset-right));
+  }
+
+  &[data-thumb='left'] {
+    left: max(var(--space-12), var(--inset-left));
+    flex-direction: row-reverse;
+  }
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.circle-button {
   display: grid;
   place-items: center;
   width: 60px;
@@ -383,18 +406,25 @@
   color: var(--ink);
   touch-action: none;
 
-  &[data-thumb='right'] {
-    right: max(var(--space-12), var(--inset-right));
-  }
-
-  &[data-thumb='left'] {
-    left: max(var(--space-12), var(--inset-left));
-  }
-
   > .icon {
     width: 26px;
     height: 26px;
   }
+}
+
+/* Play is filled with the colour, and is the one thing beside the round button
+   that a thumb needs while reading. */
+.by-thumb > .plays > .tool {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-color: var(--accent);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 4px 20px var(--shadow-over);
+  color: var(--on-accent);
 }
 
 /* The system's own colours leave a fill out, so what is lit has theirs. */

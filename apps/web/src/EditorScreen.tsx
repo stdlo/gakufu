@@ -133,6 +133,7 @@ import { getEditor, setEditor, update, useEditor } from './store.ts'
 import { isInTools } from './tools/address.ts'
 import { isUnkept } from './unkept.ts'
 import { pressedBy, useHasKeyboard, usePointer } from './pointer.ts'
+import { PlayTool } from './PlayTool.tsx'
 import { TouchBar } from './TouchBar.tsx'
 import { bothCovered, type Covered } from './windowBox.ts'
 import { opensClear, useSideWidth } from './usualSizes.ts'
@@ -317,6 +318,9 @@ export function EditorScreen(props: {
   // Under the keys that notes are written with, a phone has room for the music
   // or for the bar, and Done brings the bar back.
   const hasBar = !(isPhone && isByTouch && mode === 'notes')
+  // With the circle, a score that is not read in a list has the screen: the
+  // round button's circle has what the bar had.
+  const isBare = hasCircle && !reading
   const issueCount = useEditor((editor) => issuesOf(editor.score).length)
   // The import report is a way in to the list until the list is open.
   const isWayIn = !isIssuesOn && issueCount > 0
@@ -692,6 +696,7 @@ export function EditorScreen(props: {
           piano={showsPiano}
           issues={isIssuesOn}
           listing={palette !== undefined}
+          bare={isBare}
         />
       )}
       {!isByTouch && !reading && <EditBar run={run} />}
@@ -761,13 +766,16 @@ export function EditorScreen(props: {
           <div className="window-room" ref={room} />
           {isAtMouse && !isByTouch && !isTextOpen && <UnderBar run={run} />}
           {(reading || (isByTouch && !hasKeyboard)) && <Saying run={run} />}
-          {hasCircle &&
-            !reading &&
-            !isTextOpen &&
-            mode !== 'lyrics' &&
-            mode !== 'chords' && (
+          {isBare && !isTextOpen && mode !== 'lyrics' && mode !== 'chords' && (
+            <div className="by-thumb" data-thumb={settings.thumb}>
+              {mode === 'view' && (
+                <div className="plays" data-going={playing || undefined}>
+                  <PlayTool run={run} />
+                </div>
+              )}
               <CircleButton isOpen={held !== undefined} onHold={setHeld} />
-            )}
+            </div>
+          )}
         </div>
         {showsIssues && (
           <IssuesPanel

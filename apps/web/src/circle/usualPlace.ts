@@ -10,7 +10,7 @@ import type { Point } from './ring.ts'
 // over the foot of the music a circle's middle stands to be whole over the bar
 // there.
 const FROM_CORNER = 42
-const OVER_FOOT = 126
+const OVER_FOOT = 138
 
 export function usualPlace(): Point {
   const stage = document.querySelector('.stage')?.getBoundingClientRect()
@@ -29,7 +29,10 @@ export function heldAtUsualPlace(): Held | undefined {
   const { name } = editor.mode
   const held = kindSelected(editor)
   const hasCircle =
-    held?.kind === 'note' || held?.kind === 'rest' || held?.kind === 'measure'
+    held?.kind === 'note' ||
+    held?.kind === 'rest' ||
+    held?.kind === 'several' ||
+    held?.kind === 'measure'
   if (!held || !hasCircle || (name !== 'normal' && name !== 'measures')) {
     return undefined
   }

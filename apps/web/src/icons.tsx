@@ -12,6 +12,7 @@ const PATHS = {
   speaker: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
   play: 'M8 5v14l11-7z',
   pause: 'M8 5v14M16 5v14',
+  stop: 'M6 6h12v12H6z',
   // An hourglass.
   loading: 'M6 3h12M6 21h12M8 3c0 5 8 13 8 18M16 3c0 5-8 13-8 18',
   undo: 'M9 4L4 9l5 5M4 9h10a5.5 5.5 0 0 1 0 11h-3',

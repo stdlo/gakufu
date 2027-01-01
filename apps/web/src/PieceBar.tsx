@@ -26,6 +26,9 @@ export function PieceBar(props: {
   optionsHint?: string
   // What stands between Help and the button for the full screen.
   beforeEnd?: React.ReactNode
+  // Whether it is two round buttons over the page, the way back and Options,
+  // and the page has the screen.
+  bare?: boolean
   children: React.ReactNode
 }) {
   const { title, by, isFull } = props
@@ -36,7 +39,12 @@ export function PieceBar(props: {
   const isByTouch = usePointer() === 'touch'
   const toggles = isFull ? 'Show the bars' : 'Full screen'
   return (
-    <header className="bar top" ref={bar} {...(isFull && dress)}>
+    <header
+      className="bar top"
+      data-bare={props.bare || undefined}
+      ref={bar}
+      {...(isFull && dress)}
+    >
       <BackLink back={props.back} />
       <div className="score-name">
         <h1 title={title}>{title}</h1>
@@ -45,16 +53,18 @@ export function PieceBar(props: {
       {props.children}
       {!isByTouch && <HelpOpener />}
       {props.beforeEnd}
-      <button
-        className="tool full-screen"
-        aria-label={toggles}
-        title={`${toggles} (R)`}
-        onPointerDown={keepFocus}
-        onClick={props.onFull}
-      >
-        <Icon name={isFull ? 'shrink' : 'expand'} />
-        <span>Full screen</span>
-      </button>
+      {!props.bare && (
+        <button
+          className="tool full-screen"
+          aria-label={toggles}
+          title={`${toggles} (R)`}
+          onPointerDown={keepFocus}
+          onClick={props.onFull}
+        >
+          <Icon name={isFull ? 'shrink' : 'expand'} />
+          <span>Full screen</span>
+        </button>
+      )}
       <OptionsOpener
         isNamed
         {...(props.optionsHint && { title: props.optionsHint })}

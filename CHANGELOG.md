@@ -538,6 +538,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- A score read by touch has no bar: four round buttons stand over the page, and the one by the thumb opens a circle for the page, for playing, or for the notes selected.
 - The library's buttons are at the foot of a phone or a tablet, by the thumb, with Options at the top, and the app's name is not drawn there.
 - Each choice of the circle has its name under its sign, inside a round place of its own, and nothing of the circle lies outside its plate.
 - A tap on a note or a rest, while a score is changed, opens its circle in the lower corner, and a tap on another note has it be that note's.

@@ -53,8 +53,11 @@ export function TopBar(props: {
   issues: boolean
   // Whether the command list is open.
   listing: boolean
+  // Whether the round button's circle has the tools, so that the bar is only
+  // the way back and Options, each a round button over the page.
+  bare: boolean
 }) {
-  const { run, sidePanel, piano } = props
+  const { run, sidePanel, piano, bare } = props
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
   const left = useEditor((editor) => issuesOf(editor.score).length)
@@ -68,9 +71,12 @@ export function TopBar(props: {
       onFull={props.onFull}
       leastNeeded={leastNeededWords}
       optionsHint={hint(commandById('options'))}
-      beforeEnd={<IssueCount run={run} count={left} pressed={props.issues} />}
+      bare={bare}
+      beforeEnd={
+        !bare && <IssueCount run={run} count={left} pressed={props.issues} />
+      }
     >
-      {isByTouch || props.reading ? (
+      {bare ? null : isByTouch || props.reading ? (
         <ReadingTools run={run} sidePanel={sidePanel} piano={piano} />
       ) : (
         <WorkingTools

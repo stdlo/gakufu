@@ -128,6 +128,15 @@
     color: var(--sheer-ink);
   }
 
+  /* The two round buttons over a score that is read by touch. */
+  [data-look='sheer'] .bar.top[data-bare] > :is(.way-back, .options-opener) {
+    background: var(--sheer-material);
+    backdrop-filter: var(--sheer-frost);
+    border-color: var(--sheer-rim);
+    box-shadow: var(--sheer-depth);
+    color: var(--sheer-ink);
+  }
+
   /* The library's row at the foot of a phone is one see-through bar, and so
      is what is round at the top. The blur is on a layer of its own, so that
      Options, which stands at the top of the screen, is not placed by the
