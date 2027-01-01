@@ -559,6 +559,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- On a phone held on its side, “More” stays on the screen with its “Close” in reach, over the round buttons and not under them.
 - While a score is only read, a slide on the circle counts once the finger has stopped on a choice for a third of a second, so a scroll that began with a pause no longer sharpens or flattens a note.
 - While a score is only read, a finger drawn up or down from a note it has just tapped scrolls. It moved the note, and nothing said so. “Change” lets a finger move notes.
 - Two quick taps on a note select its whole measure wherever the note stands, also where the circle has opened over it, and never choose from the circle.

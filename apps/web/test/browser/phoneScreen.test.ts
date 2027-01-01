@@ -315,7 +315,7 @@ for (const [held, width, height, insets] of [
                   '.entry-piano, .shapes, .neck-slide, .chord-shapes',
                 )
                 const climbs = control.closest(
-                  '.library > :not(header), .popover-body, .plus-sheet, .sheet, .each-hand, .song > .page',
+                  '.library > :not(header), .popover-body, .plus-body, .sheet, .each-hand, .song > .page',
                 )
                 const isAtSide =
                   box.left < left || box.right > window.innerWidth - right

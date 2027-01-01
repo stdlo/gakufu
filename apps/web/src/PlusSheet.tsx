@@ -16,6 +16,7 @@ import { PictureOpener } from './PictureMenu.tsx'
 import { getEditor } from './store.ts'
 import { Tool, type Run } from './Tool.tsx'
 import { TransposeOpener } from './Transpose.tsx'
+import { useWindowSize } from './useWindowSize.ts'
 
 // How far down, in CSS pixels, a finger draws the sheet before letting go puts
 // it away.
@@ -36,6 +37,7 @@ export function PlusSheet(props: {
 }) {
   const { onClose, besides = [] } = props
   const box = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
   // Where a finger came down that may draw the sheet down.
   const drawn = useRef<{ pointerId: number; y: number }>(undefined)
   const leave = () => onClose()
@@ -59,15 +61,21 @@ export function PlusSheet(props: {
     })
     return () => opening.abort()
   }, [])
-  // Where all of it is in sight there is nothing to scroll, and a finger
-  // anywhere on it draws it down. Where it scrolls, one on its heading does.
+  // It is no higher than the room over what it stands on, whichever way the
+  // screen is held. Where all of it is in sight there is nothing to scroll, and
+  // a finger anywhere on it draws it down. Where it scrolls, one on its heading
+  // does.
+  useWindowSize()
   useLayoutEffect(() => {
     const sheet = box.current
-    if (sheet)
-      sheet.toggleAttribute(
-        'data-fits',
-        sheet.scrollHeight <= sheet.clientHeight,
-      )
+    const foot = sheet?.offsetParent
+    if (!sheet || !foot || !body.current) return
+    sheet.style.setProperty(
+      '--sheet-room',
+      `${foot.getBoundingClientRect().top}px`,
+    )
+    const { scrollHeight, clientHeight } = body.current
+    sheet.toggleAttribute('data-fits', scrollHeight <= clientHeight)
   })
   const where = whereOf(getEditor())
   const run: Run = (command, answer) => {
@@ -119,8 +127,13 @@ export function PlusSheet(props: {
       aria-label="More"
       ref={box}
       onPointerDown={(event) => {
-        const isAtTop = event.currentTarget.scrollTop <= 0
-        if (!event.isPrimary || !isAtTop) return
+        const { target } = event
+        const isScrolled =
+          body.current !== null &&
+          body.current.scrollTop > 0 &&
+          target instanceof Node &&
+          body.current.contains(target)
+        if (!event.isPrimary || isScrolled) return
         drawn.current = { pointerId: event.pointerId, y: event.clientY }
       }}
       onPointerMove={follow}
@@ -133,28 +146,30 @@ export function PlusSheet(props: {
           Close
         </button>
       </header>
-      <Tool id="repeat" run={run} icon="repeat" text="Repeat" />
-      <section>
-        <h2>Add</h2>
-        <div>
-          {tools(putOn.filter(({ kind }) => kind === 'modes'))}
-          {menu('marks')}
-          {where.mode !== 'measures' && menu('measure')}
-          {tools(putOn.filter(({ kind }) => kind !== 'modes'))}
-        </div>
-      </section>
-      <section>
-        <h2>Change</h2>
-        <div>{tools(toolsIn('around'))}</div>
-      </section>
-      <section>
-        <h2>The whole score</h2>
-        <div>
-          <TransposeOpener />
-          {tools(toolsIn('whole'))}
-        </div>
-      </section>
-      <Tool id="find" run={run} icon="search" text="Search" />
+      <div className="plus-body" ref={body}>
+        <Tool id="repeat" run={run} icon="repeat" text="Repeat" />
+        <section>
+          <h2>Add</h2>
+          <div>
+            {tools(putOn.filter(({ kind }) => kind === 'modes'))}
+            {menu('marks')}
+            {where.mode !== 'measures' && menu('measure')}
+            {tools(putOn.filter(({ kind }) => kind !== 'modes'))}
+          </div>
+        </section>
+        <section>
+          <h2>Change</h2>
+          <div>{tools(toolsIn('around'))}</div>
+        </section>
+        <section>
+          <h2>The whole score</h2>
+          <div>
+            <TransposeOpener />
+            {tools(toolsIn('whole'))}
+          </div>
+        </section>
+        <Tool id="find" run={run} icon="search" text="Search" />
+      </div>
     </div>
   )
 }

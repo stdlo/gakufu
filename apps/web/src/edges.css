@@ -79,7 +79,7 @@
   .report,
   .list-bar,
   .saying,
-  .plus-sheet,
+  .plus-sheet > *,
   .issues header,
   .issues .lines,
   .compare > header,

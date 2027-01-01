@@ -185,39 +185,51 @@
 }
 
 /* What the kit has no room for. It lies over the page from the top of the
-   kit, which it is worked with, and scrolls where the page is low. */
+   kit, which it is worked with, and over the round buttons where it reaches
+   them. `PlusSheet.tsx` has how much room there is over the kit. */
 .plus-sheet {
   position: absolute;
-  z-index: 2;
+  z-index: 4;
   inset: auto 0 100%;
-  display: grid;
-  gap: var(--space-12);
-  max-height: 75vh;
-  padding: var(--space-12);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  max-height: min(
+    75vh,
+    var(--sheet-room, 75vh) - max(var(--space-8), var(--inset-top))
+  );
   background: var(--chrome);
   border-top: var(--line) solid var(--edge);
 }
 
 /* A finger draws it down by its heading, and from anywhere on it where there is
    nothing in it to scroll. */
+.plus-sheet > .popover-heading,
 .plus-sheet[data-fits] {
   touch-action: none;
+}
+
+/* What it has scrolls where the page is low, and its heading stays. */
+.plus-body {
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-12);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* What it is, with the way out, under a grip that says it can be drawn down. */
 .plus-sheet > .popover-heading {
   position: relative;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: var(--space-8);
+  padding-top: var(--space-16);
 
   &::before {
     content: '';
     position: absolute;
-    inset: 0 0 auto;
+    inset: var(--space-8) 0 auto;
     width: 36px;
     height: 4px;
     margin-inline: auto;

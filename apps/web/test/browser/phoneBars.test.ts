@@ -142,6 +142,37 @@ test('“+” says what it is, has only what the kit’s mode offers under plain
   assert.deepEqual(errors, [])
 })
 
+for (const letters of ['usual', 'large']) {
+  test(`on a phone on its side “More” is in the room there is, and its “Close” stays there and in reach as the rest is scrolled, with ${letters} letters`, async () => {
+    const { page, errors } = await openApp(844, 390, 'on')
+    await openSample(page, 'Ode to Joy')
+    if (letters === 'large') {
+      await page.addStyleTag({
+        content: ':root:root { font-size: 175% !important }',
+      })
+    }
+    const { x, y } = await notehead(page, 1)
+    await page.touchscreen.tap(x, y)
+    await press(page, 'Change')
+    await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
+    const sheet = page.getByRole('dialog', { name: 'More' })
+    const close = sheet.getByRole('button', { name: 'Close' })
+    const stood = await close.boundingBox()
+    assert.ok(stood)
+    assert.ok(((await sheet.boundingBox())?.y ?? 0) >= 6)
+    await sheet.getByRole('button', { name: 'Search' }).scrollIntoViewIfNeeded()
+    assert.deepEqual(await close.boundingBox(), stood)
+    // All of it, out to the edge where the round buttons are.
+    await page.touchscreen.tap(
+      stood.x + stood.width - 3,
+      stood.y + stood.height / 2,
+    )
+    await sheet.waitFor({ state: 'detached' })
+    assert.equal(await page.locator('.popover:popover-open').count(), 0)
+    assert.deepEqual(errors, [])
+  })
+}
+
 for (const [width, height] of UPRIGHT) {
   test(`what opens from “+” takes its place, and its first tap does what it says, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
