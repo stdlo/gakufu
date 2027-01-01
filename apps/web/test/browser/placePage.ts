@@ -178,6 +178,12 @@ export async function kept(page: Page, title: string): Promise<void> {
   await syncedUntil(page, () => mark.isVisible())
 }
 
+// Waits until the place has the score as the device has it, with the device
+// told nothing: for a test of when the app syncs by itself.
+export async function keptByItself(page: Page, title: string): Promise<void> {
+  await row(page, title).getByRole('img', { name: 'Synced' }).waitFor()
+}
+
 // The first note of an event of the first measure, the first unless another
 // is asked for.
 export function firstNoteOf(score: Score, event = 0): string {

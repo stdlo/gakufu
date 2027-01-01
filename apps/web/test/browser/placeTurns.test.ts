@@ -29,6 +29,7 @@ import {
   holdSends,
   inPanel,
   kept,
+  keptByItself,
   locks,
   makeScore,
   nameServer,
@@ -247,7 +248,7 @@ test('writing in an open score is sent once a minute at most, however often it i
   await desk.keyboard.press('g')
   await toLibrary(desk)
   await desk.clock.runFor(4000)
-  await kept(desk, 'Aria')
+  await keptByItself(desk, 'Aria')
 })
 
 test('a place that fails is said to be down and is tried again, and is not said to have refused', async () => {
@@ -274,7 +275,7 @@ test('a place that fails is said to be down and is tried again, and is not said 
 
   await desk.unroute(isOfLibrary)
   await desk.clock.fastForward(30_000)
-  await kept(desk, 'Aria')
+  await keptByItself(desk, 'Aria')
   await synced(desk)
 })
 
@@ -359,8 +360,8 @@ test('a sync that has kept its turn too long ends there, and goes on in a turn o
   await desk.clock.install()
   await desk.clock.fastForward(3 * 60_000)
   sends.release()
-  await kept(desk, 'Aria')
-  await kept(desk, 'Bourrée')
+  await keptByItself(desk, 'Aria')
+  await keptByItself(desk, 'Bourrée')
 
   // What the place was asked: what changed, and each score sent.
   const asked = made
