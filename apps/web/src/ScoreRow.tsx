@@ -7,6 +7,8 @@ import {
   deleteScore,
   listLists,
   loadScore,
+  newId,
+  saveList,
   type Change,
   type Listed,
   type Stored,
@@ -17,7 +19,12 @@ import { useHere } from './book/useHere.tsx'
 import { loadSongs } from './lazy.ts'
 import { useTried } from './features.ts'
 import { factsOf, RowLink, signOf, type Face } from './LibraryRow.tsx'
-import { withScore as listWith, type ScoreList } from './lists.ts'
+import {
+  listAddress,
+  newList,
+  withScore as listWith,
+  type ScoreList,
+} from './lists.ts'
 import { Menu, type MenuChoice, type MenuItem } from './Menu.tsx'
 import { duplicate } from './newScores.ts'
 import { printWhenOpen } from './print.ts'
@@ -170,6 +177,13 @@ export function ScoreRow(props: {
     await onChanged()
   }
 
+  // Makes a list that holds the score and opens its page, where it is named.
+  async function addToNew() {
+    const list = listWith(newList(newId(), 'New list'), id)
+    await saveList(list)
+    location.hash = listAddress(list.id)
+  }
+
   function itemOf(action: ScoreAction): MenuChoice {
     const { label } = action
     switch (action.does) {
@@ -205,13 +219,15 @@ export function ScoreRow(props: {
     if ('holds' in action) return [{ label, holds: action.holds.map(itemOf) }]
     switch (action.does) {
       case 'addToList': {
-        // With no list of one's own there is none to add to: New makes one.
         const own = lists.filter((list) => !list.book)
-        const holds = own.map((list) => ({
-          label: list.name,
-          run: () => run(() => addTo(list)),
-        }))
-        return holds.length > 0 ? [{ label, holds }] : []
+        const holds = [
+          ...own.map((list) => ({
+            label: list.name,
+            run: () => run(() => addTo(list)),
+          })),
+          { label: 'New list…', run: () => run(addToNew) },
+        ]
+        return [{ label, holds }]
       }
       case 'select':
         return [{ label, run: props.onSelect }]

@@ -898,3 +898,54 @@ test('in the library Ctrl with O opens the file chooser of Import, whose file is
   await page.getByRole('dialog', { name: 'Options' }).waitFor()
   assert.deepEqual(errors, [])
 })
+
+test('“New list…” under “Add to a list…” makes a list that holds the score, before any list is made, and opens it to be named', async () => {
+  const { page, errors } = await openLibrary()
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menuitem', { name: 'Add to a list…' }).click()
+  assert.deepEqual(await page.getByRole('menuitem').allTextContents(), [
+    'New list…',
+    'Back',
+  ])
+  await page.getByRole('menuitem', { name: 'New list…' }).click()
+  const name = page.getByLabel('Name', { exact: true })
+  assert.equal(await name.inputValue(), 'New list')
+  assert.deepEqual(await page.locator('ol.rows .title').allTextContents(), [
+    'Ode to Joy',
+  ])
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
+  await page.getByRole('menuitem', { name: 'Add to a list…' }).click()
+  assert.deepEqual(await page.getByRole('menuitem').allTextContents(), [
+    'New list',
+    'New list…',
+    'Back',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('with a mouse a button of the library’s row says its name and its key under itself, once the pointer has rested on it', async () => {
+  const { page, errors } = await openLibrary()
+  const options = page.getByRole('button', { name: 'Options' })
+  const said = () =>
+    options.evaluate((button) => {
+      const { content, opacity } = getComputedStyle(button, '::after')
+      return { content, opacity }
+    })
+  assert.deepEqual(await said(), {
+    content: '"Options (Ctrl+,)" / ""',
+    opacity: '0',
+  })
+  await options.hover()
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(
+        document.querySelector('[popovertarget=options]') ?? document.body,
+        '::after',
+      ).opacity === '1',
+  )
+  // What it opens says its name itself.
+  await options.click()
+  assert.equal((await said()).opacity, '0')
+  assert.deepEqual(errors, [])
+})

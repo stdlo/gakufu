@@ -4,6 +4,7 @@ import { useAppKey } from './appKeys.ts'
 import { Icon } from './icons.tsx'
 import { isUnderTools } from './leaving.ts'
 import { OrderMenu } from './OrderMenu.tsx'
+import { keyName } from './keyNames.ts'
 import { Opener } from './Popover.tsx'
 import { ToolsButton } from './ToolsButton.tsx'
 import { useWholeRow } from './wholeRow.ts'
@@ -105,7 +106,7 @@ export function LibraryHeader(props: {
         <Icon name="plus" />
         <span>New</span>
       </Opener>
-      <Opener popover="import">
+      <Opener popover="import" says={`Import (${keyName('Ctrl+O')})`}>
         <Icon name="import" />
         <span>Import</span>
       </Opener>
@@ -120,11 +121,11 @@ export function LibraryHeader(props: {
         <Icon name="search" />
       </button>
       <ToolsButton hasIcon />
-      <Opener popover="help">
+      <Opener popover="help" says="Help (?)">
         <Icon name="help" />
         <span>Help</span>
       </Opener>
-      <Opener popover="options">
+      <Opener popover="options" says={`Options (${keyName('Ctrl+,')})`}>
         <Icon name="sliders" />
         <span>Options</span>
       </Opener>

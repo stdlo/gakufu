@@ -413,6 +413,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - “This score” in Options is in the order of use: playing, what is shown, what is done with the score, and then its title, composer, instrument, layout, and sound. “Export…” and “Turn into…” show what they hold in the buttons' own place, as the library's menu does. A song's and a book's parts are the same rows.
 - The build, the source, and the licences are rows at the end of “Gakufu” in Options, and the tabs stand in its heading.
 - Every panel closes with a small × at its right, in place of the word “Close”.
+- “New list…” stands under “Add to a list…” in a score's menu, also before any list is made: it makes a list that holds the score and opens it to be named.
+- With a mouse, Import, Help, and Options in the library say their name and key under themselves once the pointer rests on them.
 - The bar of the tools fits every phone: Options was cut off at its edge. Help is in Options there, as on a phone's other screens.
 - `Ctrl+F` opens Find, and in the library goes to the search; `Ctrl+O` opens a file from anywhere; `Ctrl+,` opens Options on every screen; and `Ctrl+S` says that the score or the song is saved, where it saved a copy. The browser answers none of them.
 - The down and up arrows go from row to row in the library, and Enter opens the row.

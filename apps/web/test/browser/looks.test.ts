@@ -1917,6 +1917,7 @@ test('an open score’s part of Options offers what its menu in the library does
     'Export…',
     'Duplicate',
     'Turn into…',
+    'Add to a list…',
     'Select',
     'Delete',
   ])
