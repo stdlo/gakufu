@@ -6,6 +6,7 @@ import { keepOffKeyboard } from './keyboardRoom.ts'
 import { closeOnPressOutside } from './leaving.ts'
 import { LookNotice } from './LookNotice.tsx'
 import { keepLinksIn } from './ownLinks.ts'
+import { keepPageSize } from './pageSize.ts'
 import { startPlace } from './place.ts'
 import { followPointer } from './pointer.ts'
 import { dressed } from './settings.ts'
@@ -43,6 +44,7 @@ closeOnPressOutside()
 followPointer()
 keepOffKeyboard()
 keepLinksIn()
+keepPageSize()
 startPlace()
 
 createRoot(root).render(

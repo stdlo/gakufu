@@ -7,11 +7,24 @@ const MOST = 5
 // at exactly the size it started from.
 const LARGER = 1.02
 
-// Lets two fingers make what is in a box larger, and move it, with nothing
-// round the box any larger. The box says how much larger its content is, as
+// How far one wheel event turns at the most, in pixels, and how many pixels
+// a line is: a mouse's wheel sends a hundred pixels or three lines at once,
+// where a pinch on a trackpad sends a few.
+const NOTCH = 24
+const LINE = 16
+
+function turned({ deltaY, deltaMode }: WheelEvent): number {
+  const pixels =
+    deltaMode === WheelEvent.DOM_DELTA_PIXEL ? deltaY : deltaY * LINE
+  return Math.max(-NOTCH, Math.min(NOTCH, pixels))
+}
+
+// Lets a pinch make what is in a box larger, and move it, with nothing
+// round the box any larger: two fingers on the screen, two on a trackpad,
+// and Ctrl with the wheel, which stands for a pinch where there is a mouse. The box says how much larger its content is, as
 // `scaleOf` reads it, and `touch.css` draws it so. `isRefused` says of a touch
 // that it is no pinch. Stops when the function it returns is called.
-export function enlargeWithFingers(
+export function enlargeByPinch(
   box: HTMLElement,
   isRefused?: (event: TouchEvent) => boolean,
 ): () => void {
@@ -34,7 +47,25 @@ export function enlargeWithFingers(
     }
   }
 
-  return onPinch(
+  // A browser reports a pinch on a trackpad as the wheel with Ctrl held.
+  // What is under the pointer stays there.
+  function onWheel(event: WheelEvent): void {
+    if (!event.ctrlKey) return
+    event.preventDefault()
+    const before = scaleOf(box)
+    const from = corner()
+    const x = (event.clientX - from.left) / before
+    const y = (event.clientY - from.top) / before
+    const wanted = before * Math.exp(-turned(event) / 100)
+    const scale = Math.min(MOST, Math.max(1, wanted))
+    setScale(scale)
+    const { left, top } = corner()
+    box.scrollLeft += left + x * scale - event.clientX
+    box.scrollTop += top + y * scale - event.clientY
+  }
+  box.addEventListener('wheel', onWheel, { passive: false })
+
+  const stopFingers = onPinch(
     box,
     {
       begin({ x, y, apart }) {
@@ -59,4 +90,8 @@ export function enlargeWithFingers(
     },
     isRefused,
   )
+  return () => {
+    stopFingers()
+    box.removeEventListener('wheel', onWheel)
+  }
 }

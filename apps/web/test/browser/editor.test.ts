@@ -1013,3 +1013,60 @@ test('the undo button takes back the last change', async () => {
   ])
   assert.deepEqual(errors, [])
 })
+
+test('Ctrl with the wheel makes the music larger with what is under the pointer staying there, and nothing round it, over a bar it makes nothing larger, and the browser is never left to make the page larger', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  // A turn of the wheel that the page did not answer itself.
+  await page.evaluate(() => {
+    window.addEventListener('wheel', ({ defaultPrevented }) => {
+      if (!defaultPrevented) document.documentElement.dataset.left = 'wheel'
+    })
+  })
+  const shown = () =>
+    page.evaluate(() => {
+      const box = (selector: string) =>
+        document.querySelector(selector)?.getBoundingClientRect()
+      return {
+        music: Number(
+          document.querySelector<HTMLElement>('.sheet')?.dataset.larger ?? 1,
+        ),
+        page: window.visualViewport?.scale,
+        bar: box('.bar.top')?.height,
+        left: box('.systems svg')?.left ?? 0,
+        top: box('.systems svg')?.top ?? 0,
+        leftToBrowser: document.documentElement.dataset.left,
+      }
+    })
+  const before = await shown()
+  const pointer = { x: before.left + 300, y: before.top + 120 }
+  await page.mouse.move(pointer.x, pointer.y)
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -120)
+  await page.locator('.sheet[data-larger]').waitFor()
+  const larger = await shown()
+  // One notch of a wheel is a little over a quarter larger.
+  assert.equal(larger.music.toFixed(2), '1.27')
+  assert.equal(((pointer.x - larger.left) / 300).toFixed(2), '1.27')
+  assert.equal(((pointer.y - larger.top) / 120).toFixed(2), '1.27')
+  assert.deepEqual(
+    [larger.page, larger.bar, larger.leftToBrowser],
+    [1, before.bar, undefined],
+  )
+
+  const bar = await page.locator('.bar.top').boundingBox()
+  assert.ok(bar)
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2)
+  await page.mouse.wheel(0, -120)
+  await page.mouse.move(pointer.x, pointer.y)
+  await page.mouse.wheel(0, 120)
+  await page.mouse.wheel(0, 120)
+  await page.locator('.sheet:not([data-larger])').waitFor()
+  await page.keyboard.up('Control')
+  const after = await shown()
+  assert.deepEqual(
+    [after.music, after.page, after.bar, after.leftToBrowser],
+    [1, 1, before.bar, undefined],
+  )
+  assert.deepEqual(errors, [])
+})

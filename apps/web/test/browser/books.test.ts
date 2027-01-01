@@ -648,11 +648,12 @@ test('a list goes on from the last page of a score that is pages to a score of n
   await shows(page, 'Page 2')
 })
 
-// What a pinch makes larger: two fingers on the screen the pages alone, and two
-// on a computer's trackpad, which are the browser's own zoom, all of the app.
-for (const [pinched, gestureSourceType, larger] of [
-  ['with two fingers', 'touch', 'music'],
-  ['on a trackpad', 'mouse', 'page'],
+// A pinch makes the pages alone larger, and nothing round them: two fingers on
+// the screen, and two on a computer's trackpad, which a browser left to itself
+// answers by making all of the app larger.
+for (const [pinched, gestureSourceType] of [
+  ['with two fingers', 'touch'],
+  ['on a trackpad', 'mouse'],
 ] as const) {
   test(
     `a page made larger ${pinched} is drawn as sharp as the screen`,
@@ -670,7 +671,7 @@ for (const [pinched, gestureSourceType, larger] of [
       })
       const over = page.locator('.screen.over canvas[data-drawn]')
       await over.waitFor()
-      const { [larger]: scale, ...round } = await scales(page)
+      const { music: scale, ...round } = await scales(page)
       const sharpness = await over.evaluate(
         (canvas: HTMLCanvasElement) => canvas.width / canvas.clientWidth,
       )

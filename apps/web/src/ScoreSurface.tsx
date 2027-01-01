@@ -18,7 +18,7 @@ import { drawOverlay, place } from './overlay.ts'
 import { setLooker } from './placeInSight.ts'
 import { PassageMarks } from './PassageMarks.tsx'
 import { passageLines, type PassageLine } from './passageMarks.ts'
-import { enlargeWithFingers } from './larger.ts'
+import { enlargeByPinch } from './larger.ts'
 import { keepPlace, leftAt } from './places.ts'
 import { playhead, usePlaying } from './playback.ts'
 import {
@@ -365,9 +365,7 @@ export function ScoreSurface(props: {
 
   useEffect(
     () =>
-      sheet.current
-        ? enlargeWithFingers(sheet.current, isFingerTaken)
-        : undefined,
+      sheet.current ? enlargeByPinch(sheet.current, isFingerTaken) : undefined,
     [],
   )
 

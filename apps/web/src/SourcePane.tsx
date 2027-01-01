@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Side } from './desk.ts'
 import { useInSight } from './inSight.ts'
-import { enlargeWithFingers } from './larger.ts'
+import { enlargeByPinch } from './larger.ts'
 import { select } from './selection.ts'
 import { SourcePage } from './SourcePage.tsx'
 import { turnToScore, type OpenSource } from './source.ts'
@@ -34,10 +34,7 @@ export function SourcePane(props: {
   )
 
   useInSight(pane, showCurrent, recognized)
-  useEffect(
-    () => (pane.current ? enlargeWithFingers(pane.current) : undefined),
-    [],
-  )
+  useEffect(() => (pane.current ? enlargeByPinch(pane.current) : undefined), [])
 
   function goTo(recognizedMeasure: number) {
     const index = score.measures.findIndex(

@@ -22,7 +22,7 @@
 }
 
 @media screen {
-  /* What two fingers have made larger, as `larger.ts` says by how much, in the
+  /* What a pinch has made larger, as `larger.ts` says by how much, in the
      box that shows it, which it then slides in both ways. */
   :is(.sheet, .source, .pages)[data-larger] {
     overflow: auto;

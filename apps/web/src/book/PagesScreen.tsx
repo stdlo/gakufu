@@ -20,7 +20,7 @@ import { HelpEntries } from '../Help.tsx'
 import { Help, useHelpKeys } from '../HelpPopover.tsx'
 import { setFullScreen, useFullScreen } from '../fullScreen.ts'
 import { goBackTo } from '../goingBack.ts'
-import { enlargeWithFingers } from '../larger.ts'
+import { enlargeByPinch } from '../larger.ts'
 import { isCovered } from '../leaving.ts'
 import {
   ListBar,
@@ -130,7 +130,7 @@ export function PagesScreen(props: {
   useEffect(
     () =>
       sheet.current
-        ? enlargeWithFingers(sheet.current, ({ timeStamp }) =>
+        ? enlargeByPinch(sheet.current, ({ timeStamp }) =>
             hand.isPencilAtWork(timeStamp),
           )
         : undefined,
