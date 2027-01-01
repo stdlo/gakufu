@@ -1440,6 +1440,19 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
         `Options, ${worn}`,
       )
       await page.getByRole('button', { name: 'Close' }).tap()
+      await page
+        .getByRole('button', { name: /^More for/ })
+        .first()
+        .tap()
+      const rowMenu = '.menu [role="menu"]'
+      await page.locator(rowMenu).waitFor()
+      assert.deepEqual(
+        await faintOnSheer(page, rowMenu),
+        [],
+        `the menu of a row, ${worn}`,
+      )
+      await page.touchscreen.tap(195, 400)
+      await page.locator(rowMenu).waitFor({ state: 'detached' })
       await page.getByRole('link', { name: /Ode to Joy/ }).tap()
       await page.locator('.systems svg').first().waitFor()
       await page.getByRole('button', { name: 'Options' }).tap()
@@ -1465,6 +1478,37 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
         [],
         `the circle, ${worn}`,
       )
+      await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
+      assert.deepEqual(
+        await faintOnSheer(page, '.plus-sheet'),
+        [],
+        `More, ${worn}`,
+      )
+      await page.getByRole('button', { name: 'Marks', exact: true }).tap()
+      await page.getByRole('dialog', { name: 'Marks' }).waitFor()
+      assert.deepEqual(
+        await faintOnSheer(page, '#menu-marks'),
+        [],
+        `Marks, ${worn}`,
+      )
+      await page.getByRole('button', { name: 'Close' }).tap()
+      // What a finger is told over the foot, and where it took something away.
+      await page.getByRole('button', { name: 'What to do' }).tap()
+      await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
+      await page.getByRole('button', { name: 'Copy', exact: true }).tap()
+      await page.locator('.saying').waitFor()
+      // The circle that “More” was on goes as a picture of itself.
+      await page.locator('.circle-parting').waitFor({ state: 'detached' })
+      await page.getByRole('button', { name: 'What to do' }).tap()
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).tap()
+      await page.locator('.circle-said').waitFor()
+      for (const said of ['.saying', '.circle-said']) {
+        assert.deepEqual(
+          await faintOnSheer(page, said),
+          [],
+          `what is said in ${said}, ${worn}`,
+        )
+      }
       assert.deepEqual(errors, [])
       await page.close()
     }
