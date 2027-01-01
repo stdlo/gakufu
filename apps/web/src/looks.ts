@@ -4,7 +4,7 @@
 
 import { loadFonts } from './fonts.ts'
 
-export const LOOK_NAMES = ['label', 'plain', 'treatise', 'riso'] as const
+export const LOOK_NAMES = ['label', 'riso'] as const
 
 export type LookName = (typeof LOOK_NAMES)[number]
 
@@ -27,18 +27,6 @@ export const LOOKS: Record<
     name: 'Label',
     ground: 'either',
     stylesheet: () => import('./looks/label.css'),
-  },
-  plain: {
-    name: 'Plain',
-    ground: 'either',
-    stylesheet: () => import('./looks/plain.css'),
-  },
-  // After a graphic score of the 1960s.
-  treatise: {
-    name: 'Treatise',
-    ground: 'either',
-    stylesheet: () => import('./looks/treatise.css'),
-    font: '1rem Jost',
   },
   // After a two-colour print from a risograph.
   riso: {

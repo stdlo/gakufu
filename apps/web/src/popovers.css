@@ -64,7 +64,6 @@
 
 @keyframes open-over {
   from {
-    clip-path: var(--opens-from-clip, none);
     translate: var(--opens-from-place, none);
     box-shadow: var(--opens-from-shadow, var(--over-shadow));
   }

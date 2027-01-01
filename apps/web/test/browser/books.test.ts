@@ -238,7 +238,7 @@ test('on a dark theme that leaves the score light, the pages are dark ink on lig
   await page.evaluate(() =>
     localStorage.setItem(
       'gakufu.settings',
-      JSON.stringify({ look: 'plain', theme: 'dark', darkScore: 'light' }),
+      JSON.stringify({ theme: 'dark', darkScore: 'light' }),
     ),
   )
   await page.reload()

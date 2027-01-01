@@ -384,6 +384,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- The looks Plain and Treatise are gone. Whoever wore one has Label, with everything else as it was chosen.
 - What is deleted stays in the trash for 14 days, not two, takes in Record too.
 - “Stop syncing” asks once, and says what you need to come back.
 - While you write, a score is synced once a minute and when you leave it, and where a server did all it can in a day the app says when it goes on.

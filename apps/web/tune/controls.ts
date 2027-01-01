@@ -1,6 +1,6 @@
 // What the tuning panel has a control for: variables of the stylesheets, in
 // the panel's groups and by names in plain words. Their values are read from
-// the page. One that follows from another in a look, as Treatise's desk does
+// the page. One that follows from another in a look, as Riso's bars do
 // from its paper, or that shows nothing there, is left out of that look.
 
 import type { LookName } from '../src/looks.ts'
@@ -72,7 +72,7 @@ export const CONTROLS: Record<Group, readonly Control[]> = {
     {
       name: 'Corners of buttons',
       property: '--round',
-      looks: ['label', 'plain', 'treatise'],
+      looks: ['label'],
       ...px(0, 20, 1),
     },
     {
@@ -84,13 +84,11 @@ export const CONTROLS: Record<Group, readonly Control[]> = {
     {
       name: 'Corners of cards',
       property: '--round-large',
-      looks: ['label', 'plain', 'riso'],
       ...px(0, 32, 1),
     },
     {
       name: 'Corners of the page',
       property: '--round-small',
-      looks: ['label', 'plain', 'riso'],
       ...px(0, 16, 1),
     },
     {
@@ -103,18 +101,6 @@ export const CONTROLS: Record<Group, readonly Control[]> = {
       property: '--label-rule',
       looks: ['label'],
       ...px(0, 10, 0.5),
-    },
-    {
-      name: 'Heavy line',
-      property: '--treatise-line',
-      looks: ['treatise'],
-      ...px(1, 14, 0.5),
-    },
-    {
-      name: 'Lines under buttons',
-      property: '--treatise-rule',
-      looks: ['treatise'],
-      ...px(0, 8, 0.5),
     },
     {
       name: 'Lines of ink on the bars',
@@ -153,7 +139,7 @@ export const CONTROLS: Record<Group, readonly Control[]> = {
     {
       name: 'Title on the page',
       property: '--text-title',
-      looks: ['label', 'plain'],
+      looks: ['label'],
       ...rem(1.2, 3.6, 0.1),
     },
   ],
@@ -161,38 +147,30 @@ export const CONTROLS: Record<Group, readonly Control[]> = {
     {
       name: 'Desk',
       property: '--desk',
-      looks: ['label', 'plain', 'riso'],
       kind: 'colour',
     },
     {
       name: 'Paper and buttons',
       property: '--paper',
-      looks: ['label', 'plain', 'riso'],
-      kind: 'colour',
-    },
-    {
-      name: 'Page',
-      property: '--paper',
-      looks: ['treatise'],
       kind: 'colour',
     },
     {
       name: 'Bars',
       property: '--chrome',
-      looks: ['label', 'plain'],
+      looks: ['label'],
       kind: 'colour',
     },
     { name: 'Ink', property: '--ink', kind: 'colour' },
     {
       name: 'Quiet words',
       property: '--soft',
-      looks: ['label', 'plain', 'treatise'],
+      looks: ['label'],
       kind: 'colour',
     },
     {
       name: 'Edges',
       property: '--edge',
-      looks: ['label', 'plain'],
+      looks: ['label'],
       kind: 'colour',
     },
     {
@@ -211,14 +189,14 @@ export const CONTROLS: Record<Group, readonly Control[]> = {
     {
       name: 'Shadow under the page',
       property: '--shadow-far',
-      looks: ['label', 'plain'],
+      looks: ['label'],
       ground: 'light',
       kind: 'shadow',
     },
     {
       name: 'Shadow under what opens',
       property: '--shadow-over',
-      looks: ['label', 'plain'],
+      looks: ['label'],
       kind: 'shadow',
     },
   ],
@@ -226,7 +204,6 @@ export const CONTROLS: Record<Group, readonly Control[]> = {
     {
       name: 'Size of the label',
       property: '--sticker-most',
-      looks: ['label', 'treatise', 'riso'],
       ...px(100, 260, 2),
     },
     {
@@ -234,12 +211,6 @@ export const CONTROLS: Record<Group, readonly Control[]> = {
       property: '--label-print',
       looks: ['label'],
       ...share(0.03, 0.08, 0.0005),
-    },
-    {
-      name: 'Print on the label',
-      property: '--treatise-print',
-      looks: ['treatise'],
-      ...rem(0.4, 1.1, 0.01),
     },
     {
       name: 'Print on the label',

@@ -290,8 +290,6 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
         label="Look"
         names={{
           label: LOOKS.label.name,
-          plain: LOOKS.plain.name,
-          treatise: LOOKS.treatise.name,
           riso: LOOKS.riso.name,
         }}
         picture={(look) =>

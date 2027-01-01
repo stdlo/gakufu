@@ -1181,7 +1181,6 @@ test('the licences, opened from Options, name every package in the app with the 
     'with Reserved Font Name "Academico".',
     'Copyright 2021 The Shippori Mincho Project Authors',
     'Copyright 2025, the Iosevka Project authors',
-    'Copyright 2020 The Jost Project Authors',
     'Copyright 2022 The Bricolage Grotesque Project Authors',
   ]) {
     assert.ok(licences.includes(notice), `“${notice}” is not there`)
@@ -1276,18 +1275,18 @@ test("a look's font is fetched when the look is first worn, not before, and is t
   asked.length = 0
   const page = await openControlled()
   await page.getByRole('button', { name: 'Options' }).click()
-  await page.locator('.miniature[data-look=treatise] .mini-bar').waitFor()
+  await page.locator('.miniature[data-look=riso] .mini-bar').waitFor()
   assert.deepEqual(askedLater(), [])
-  await page.getByRole('radio', { name: 'Treatise' }).check()
-  await page.locator(':root[data-look=treatise]').waitFor()
+  await page.getByRole('radio', { name: 'Riso' }).check()
+  await page.locator(':root[data-look=riso]').waitFor()
   const hasFont = () =>
     page.evaluate(async () => {
       await document.fonts.ready
-      return document.fonts.check('1rem Jost')
+      return document.fonts.check("1rem 'Bricolage Grotesque'")
     })
   assert.equal(await hasFont(), true)
   assert.deepEqual(askedLater(), [
-    'later/jost-latin-wght-normal/jost-latin-wght-normal.woff2',
+    'later/bricolage-grotesque-latin-wght-normal/bricolage-grotesque-latin-wght-normal.woff2',
   ])
 
   await page.context().setOffline(true)

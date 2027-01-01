@@ -24,7 +24,6 @@ test('an appearance option is applied at once and kept after a reload', async ()
   await page.getByRole('button', { name: 'Options' }).click()
   await page.getByRole('radio', { name: 'Teal' }).check()
   await page.getByRole('radio', { name: 'Dark' }).check()
-  await page.getByRole('radio', { name: 'Plain' }).check()
   const applied = () =>
     page.evaluate(() => ({
       look: document.documentElement.dataset.look,
@@ -35,13 +34,11 @@ test('an appearance option is applied at once and kept after a reload', async ()
         ?.content,
     }))
   const chosen = {
-    look: 'plain',
+    look: 'label',
     accent: 'teal',
     dark: true,
-    bars: '#202226',
+    bars: '#0f0f0e',
   }
-  // The look is put on once it is fetched.
-  await page.locator(':root[data-look=plain]').waitFor()
   assert.deepEqual(await applied(), chosen)
   await page.reload()
   await page.getByRole('heading', { name: 'Gakufu' }).waitFor()
@@ -82,27 +79,12 @@ function tooClose(page: Page): Promise<string[]> {
       // shows them. The words on them and the focus ring inside them have
       // one colour.
       [
-        'what is on the tint',
-        '--on-pressed',
-        '--accent-soft/--paper',
-        4.5,
-        ['plain'],
-      ],
-      [
-        'what is on the tint on a bar',
-        '--on-pressed',
-        '--accent-soft/--chrome',
-        4.5,
-        ['plain'],
-      ],
-      [
         'what is printed solid in the colour',
         '--on-pressed',
         '--accent-soft',
         4.5,
         ['label'],
       ],
-      ['what is on ink', '--on-pressed', '--ink', 4.5, ['treatise']],
       [
         'what is on the first ink',
         '--on-pressed',
@@ -111,19 +93,11 @@ function tooClose(page: Page): Promise<string[]> {
         ['riso'],
       ],
       ['ink on the second ink’s wash', '--ink', '--riso-wash', 4.5, ['riso']],
-      [
-        'words on the colour',
-        '--on-accent',
-        '--accent',
-        4.5,
-        ['label', 'plain'],
-      ],
+      ['words on the colour', '--on-accent', '--accent', 4.5, ['label']],
       ['the round label’s print', '--paper', '--label-ground', 4.5, ['label']],
     ]
     const grounds: Record<string, boolean[]> = {
       label: [false, true],
-      plain: [false, true],
-      treatise: [false, true],
       riso: [false],
     }
     const root = document.documentElement
@@ -219,7 +193,7 @@ function tooClose(page: Page): Promise<string[]> {
             }
             // A problem and a notice stand in one place on the status line.
             const fromNotice = apart(colour('--warn'), colour('--accent'))
-            if (['treatise', 'riso'].includes(look) && fromNotice < 0.1) {
+            if (look === 'riso' && fromNotice < 0.1) {
               found.push(
                 `${worn}: a problem and a notice are ${fromNotice.toFixed(3)} apart`,
               )
@@ -271,14 +245,14 @@ test('in every look, on every ground, paper, and colour, words read and the mode
   await openSample(page, 'Ode to Joy')
   // Options has a picture of each look, and so every look's stylesheet.
   await openOptions(page)
-  for (const look of ['label', 'plain', 'treatise', 'riso']) {
+  for (const look of ['label', 'riso']) {
     await page.locator(`.miniature[data-look=${look}] .mini-bar`).waitFor()
   }
   assert.deepEqual(await tooClose(page), [])
   assert.deepEqual(errors, [])
 })
 
-const LOOKS = ['label', 'plain', 'treatise', 'riso']
+const LOOKS = ['label', 'riso']
 
 // The app with some settings chosen before it opens.
 async function openWith(
@@ -464,8 +438,6 @@ for (const [screen, options] of Object.entries({
     // Riso, which is not dark, is pressed whole and then simple.
     for (const [look, ...prints] of [
       ['Label', 'Dark'],
-      ['Plain', 'Dark'],
-      ['Treatise', 'Dark'],
       ['Riso', 'Riso', 'Simpler print'],
     ] as const) {
       await press(named(look))
@@ -683,14 +655,14 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
   await page.addInitScript(() =>
     localStorage.setItem(
       'gakufu.settings',
-      JSON.stringify({ look: 'treatise', theme: 'dark' }),
+      JSON.stringify({ look: 'riso', theme: 'dark' }),
     ),
   )
-  await page.route('**/treatise-*.css', (route) => route.abort())
+  await page.route('**/riso-*.css', (route) => route.abort())
   await page.goto(address)
   await page
     .getByRole('status')
-    .getByText('The Treatise look didn’t load.')
+    .getByText('The Riso look didn’t load.')
     .waitFor()
   assert.deepEqual(
     await page.evaluate(() => ({ ...document.documentElement.dataset })),
@@ -709,20 +681,20 @@ test('a font that never arrives does not keep the app from opening', async () =>
   const context = await newContext()
   const page = await context.newPage()
   await page.addInitScript(() =>
-    localStorage.setItem('gakufu.settings', '{"look":"treatise"}'),
+    localStorage.setItem('gakufu.settings', '{"look":"riso"}'),
   )
   // The font itself, and not the module that says where it is.
-  await page.route(/jost-latin-[^?]*\.woff2$/, () => undefined)
+  await page.route(/bricolage-grotesque-latin-[^?]*\.woff2$/, () => undefined)
   await page.goto(address, {
     waitUntil: 'commit',
   })
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
-  await page.locator(':root[data-look=treatise]').waitFor()
+  await page.locator(':root[data-look=riso]').waitFor()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
-test('the round label covers nothing and makes no page wider, from a tablet up, in every look that has one', async () => {
-  for (const look of ['label', 'treatise', 'riso']) {
+test('the round label covers nothing and makes no page wider, from a tablet up, in every look', async () => {
+  for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     for (const width of [600, 768, 1024, 1180, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 })
@@ -804,8 +776,8 @@ test('the build’s date is whole on the small round label where it is longest, 
   }
 })
 
-test('the round label keeps its ground under the pointer, in every look that has one', async () => {
-  for (const look of ['label', 'treatise', 'riso']) {
+test('the round label keeps its ground under the pointer, in every look', async () => {
+  for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     const print = page.locator('.library > .sticker button')
     await print.hover()
@@ -819,27 +791,6 @@ test('the round label keeps its ground under the pointer, in every look that has
     assert.deepEqual(errors, [])
     await page.close()
   }
-})
-
-test('the Treatise label’s line that names the build stands clear of its black foot, at every width', async () => {
-  const { page, errors } = await openWith({ look: 'treatise' })
-  for (const width of [600, 768, 1024, 1180, 1280, 1440]) {
-    await page.setViewportSize({ width, height: 900 })
-    assert.equal(
-      await page.evaluate(() => {
-        const label = document.querySelector('.library > .sticker')
-        const build = label?.querySelector('u')
-        if (!label || !build) throw new Error('There is no label')
-        const { top, height } = label.getBoundingClientRect()
-        // The black is the lowest 34% of the label.
-        const foot = top + height * 0.66
-        return foot - build.getBoundingClientRect().bottom >= 3
-      }),
-      true,
-      `at ${width}`,
-    )
-  }
-  assert.deepEqual(errors, [])
 })
 
 // The rows of the library's header: what stands in each, from the left, and
@@ -1139,7 +1090,7 @@ test('a look with a ground of its own offers no choice of light or dark, and is 
     ),
     false,
   )
-  await page.getByRole('radio', { name: 'Treatise' }).check()
+  await page.getByRole('radio', { name: 'Label' }).check()
   await theme.waitFor()
   await page.locator(':root[data-dark]').waitFor()
 })
@@ -1187,6 +1138,37 @@ test('settings kept before Riso had a simpler print load with the whole of it', 
     },
   )
   assert.deepEqual(errors, [])
+})
+
+test('whoever chose a look that is gone wears Label, with everything else as it was chosen', async () => {
+  for (const look of ['plain', 'treatise']) {
+    const { page, errors } = await openWith({
+      look,
+      theme: 'dark',
+      accent: 'teal',
+      paper: 'cream',
+      scoreSize: 'large',
+    })
+    assert.deepEqual(
+      await page.evaluate(() => ({ ...document.documentElement.dataset })),
+      {
+        look: 'label',
+        dark: '',
+        accent: 'teal',
+        paper: 'cream',
+        pointer: 'mouse',
+        keys: '',
+      },
+      look,
+    )
+    await page.getByRole('button', { name: 'Options' }).click()
+    for (const name of ['Label', 'Dark', 'Teal', 'Cream', 'Large']) {
+      const choice = page.getByRole('radio', { name, exact: true })
+      assert.equal(await choice.isChecked(), true, `${look}: ${name}`)
+    }
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
 })
 
 test('when the system goes dark while the page is open, the page and the pictures of Options follow it', async () => {
@@ -1305,20 +1287,6 @@ test('a score left light is on the look’s own light paper in every look with a
       music: 'none',
       playhead: 'rgb(168, 58, 34)',
     },
-    plain: {
-      desk: 'rgb(16, 17, 19)',
-      paper: 'rgb(251, 245, 230)',
-      title: 'rgb(27, 27, 26)',
-      music: 'none',
-      playhead: 'rgb(168, 58, 34)',
-    },
-    treatise: {
-      desk: 'rgb(20, 18, 13)',
-      paper: 'rgb(244, 237, 218)',
-      title: 'rgb(17, 17, 16)',
-      music: 'none',
-      playhead: 'rgb(168, 58, 34)',
-    },
   }
   for (const [look, sheet] of Object.entries(sheets)) {
     for (const forcedColors of ['none', 'active'] as const) {
@@ -1346,7 +1314,7 @@ test('a score left light is on the look’s own light paper in every look with a
 test('a score is printed as ink on white paper in every look', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
+  for (const look of ['Label', 'Riso']) {
     await openOptions(page)
     await page.getByRole('radio', { name: look }).check()
     await page.getByRole('radio', { name: 'Cream' }).check()

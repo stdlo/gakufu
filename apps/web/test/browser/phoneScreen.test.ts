@@ -130,7 +130,7 @@ test("a part's sounds, an imported soundfont's among them, fit a phone: each on 
 
 test('Options on a phone has the round label, in the form each look gives it, which opens what changed', async () => {
   const { page, errors } = await openApp()
-  for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
+  for (const look of ['Label', 'Riso']) {
     await press(page, 'Options')
     await page.getByRole('radio', { name: look }).check()
     await page.locator(`:root[data-look=${look.toLowerCase()}]`).waitFor()
@@ -743,7 +743,7 @@ for (const [width, height] of [
 
 for (const width of [390, 320]) {
   test(`at twice the browser’s text size nothing slides sideways on a phone ${width} wide, in any look or mode, and every button is still a finger wide`, async () => {
-    for (const look of ['label', 'plain', 'treatise', 'riso']) {
+    for (const look of ['label', 'riso']) {
       const context = await newContext({
         viewport: { width, height: 844 },
         hasTouch: true,
@@ -882,7 +882,7 @@ test("no look's kit is higher than another's on a phone, nor its controls smalle
     await openSample(page, 'Ode to Joy')
     await change(page, 'Whole measure')
     const heights: (number | undefined)[] = []
-    for (const look of ['label', 'plain', 'treatise', 'riso']) {
+    for (const look of ['label', 'riso']) {
       await page.evaluate((chosen) => {
         localStorage.setItem(
           'gakufu.settings',
@@ -905,7 +905,7 @@ test("no look's kit is higher than another's on a phone, nor its controls smalle
 
 test('on the narrowest phone Options stands beside New score in every look', async () => {
   const { page, errors } = await openApp(320)
-  for (const look of ['Label', 'Plain', 'Treatise', 'Riso']) {
+  for (const look of ['Label', 'Riso']) {
     await press(page, 'Options')
     await page.getByRole('radio', { name: look }).check()
     await page.locator(`:root[data-look=${look.toLowerCase()}]`).waitFor()

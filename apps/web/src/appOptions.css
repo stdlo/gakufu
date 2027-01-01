@@ -87,6 +87,12 @@
   outline-offset: 3px;
 }
 
+/* Each look has a fourth of the row, however few there are, so that its picture
+   stays small. */
+[data-setting='look'] .pictures > label {
+  max-width: calc((100% - 3 * var(--space-8)) / 4);
+}
+
 /* A look, as the app in small: a bar with a pressed tool, the paper with
    two staves on its desk, and the foot with the mode's block. A look's
    own stylesheet draws the parts its way. */

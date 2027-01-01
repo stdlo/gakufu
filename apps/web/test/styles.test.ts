@@ -113,7 +113,7 @@ function variablesRead(css: string): string[] {
 
 test('every look gives a value to each variable the shared stylesheets leave to a look', async () => {
   const { looks } = await stylesheets()
-  assert.deepEqual([...looks.keys()], ['label', 'plain', 'riso', 'treatise'])
+  assert.deepEqual([...looks.keys()], ['label', 'riso'])
   for (const [look, css] of looks) {
     const [, own = ''] =
       new RegExp(`\\n\\[data-look='${look}'\\] \\{([^}]*)\\}`).exec(css) ?? []

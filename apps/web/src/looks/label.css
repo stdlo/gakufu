@@ -28,7 +28,7 @@
     ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas,
     monospace;
   /* Capitals of one width run wider and look larger than the same words in
-     the plain face. */
+     the page's own face. */
   --text-label: max(11px, 0.74rem);
   --small-case: uppercase;
   --small-spacing: 0.08em;
