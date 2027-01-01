@@ -12,6 +12,7 @@ import {
   clickAfter,
   firstLine,
   firstVoice,
+  focusedName,
   newRecorderScore,
   openApp,
   openFrom,
@@ -678,6 +679,7 @@ test('the words of an open text are kept when the score is left, reloaded, or sa
   await openVersesAsText(page)
   await page.keyboard.type('Ho-ly')
   await openFrom(page, 'Options')
+  await page.getByRole('button', { name: 'Export…' }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Save a copy' }).click(),

@@ -8,6 +8,7 @@ import {
   type StrumPattern,
 } from '@gakufu/song'
 import { useState } from 'react'
+import { Fold } from '../Fold.tsx'
 import { OpenKeptMark } from '../OpenKeptMark.tsx'
 import { Options, WaysByTouch } from '../Options.tsx'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
@@ -21,8 +22,6 @@ import { SONG_ACTIONS, type SongAction } from './songActions.ts'
 import type { Changed } from './songLine.ts'
 import { StrumArrows } from './StrumArrows.tsx'
 
-const GIVING = SONG_ACTIONS.filter(({ format }) => !format)
-
 // Changes the song, and says whether it could.
 type Change = (change: (song: Song) => Changed) => boolean
 
@@ -35,7 +34,7 @@ function Names(props: {
   const name = (fields: { title: string } | { artist: string | undefined }) =>
     onChange((song) => ({ song: withFields(song, fields), told: [] }))
   return (
-    <div className="fields">
+    <>
       <TypedField
         label="Title"
         value={song.title}
@@ -52,7 +51,7 @@ function Names(props: {
           name({ artist: textThatFits('composer', typed) || undefined })
         }
       />
-    </div>
+    </>
   )
 }
 
@@ -69,7 +68,7 @@ function Capo({ song, onChange }: { song: Song; onChange: Change }) {
         onChange((song) => withCapo(song, fret, 'sound'))
       }}
     >
-      <label className="field">
+      <label className="setting">
         <span>Capo</span>
         <select
           value={fret}
@@ -117,8 +116,7 @@ function StrumPatterns({ song, onChange }: { song: Song; onChange: Change }) {
   }
 
   return (
-    <details>
-      <summary>Strum pattern</summary>
+    <Fold name="Strum pattern">
       <div className="strum-choices">
         {strums.map((pattern, index) => (
           <div key={index} className="strum-kept">
@@ -160,43 +158,28 @@ function StrumPatterns({ song, onChange }: { song: Song; onChange: Change }) {
           </button>
         ))}
       </div>
-    </details>
+    </Fold>
   )
 }
 
-// The files for other programs, and paper, with how many columns that has.
-function Export(props: { onDo: (action: SongAction) => void }) {
+// How many columns the song has on paper.
+function Columns() {
   const { songColumns } = useSettings()
   return (
-    <>
-      <div className="actions exporting">
-        <span className="detail">Export</span>
-        {SONG_ACTIONS.filter(({ format }) => format).map((action) => (
+    <div className="setting">
+      <span id="song-columns">Columns on paper</span>
+      <div className="segmented" role="group" aria-labelledby="song-columns">
+        {CHOICES.songColumns.map((columns) => (
           <button
-            key={action.does}
-            className="tool"
-            aria-label={action.label}
-            onClick={() => props.onDo(action)}
+            key={columns}
+            aria-pressed={columns === songColumns}
+            onClick={() => chooseSetting('songColumns', columns)}
           >
-            {action.format}
+            {columns}
           </button>
         ))}
       </div>
-      <div className="field beside">
-        <span id="song-columns">Columns on paper</span>
-        <div className="segmented" role="group" aria-labelledby="song-columns">
-          {CHOICES.songColumns.map((columns) => (
-            <button
-              key={columns}
-              aria-pressed={columns === songColumns}
-              onClick={() => chooseSetting('songColumns', columns)}
-            >
-              {columns}
-            </button>
-          ))}
-        </div>
-      </div>
-    </>
+    </div>
   )
 }
 
@@ -219,39 +202,52 @@ type ThisSongProps = {
   onFind: () => void
 }
 
-// Which song it is, what is done with it, and under that what is set for it. A
-// song from a link has only what works while it is not kept.
+// How the song is played, what is done with it, each a plain button, and under
+// that what is set for it. A song from a link has only what works while it is
+// not kept.
 function SongPart(props: ThisSongProps & { isOpen: boolean }) {
   const { song, isLinked, isOpen, onChange, onDo } = props
   return (
     <>
-      <p className="detail">
-        <span className="typed">
-          {[song.title, song.artist].filter(Boolean).join(' · ')}
-        </span>
-        <OpenKeptMark id={song.id} />
-      </p>
-      <div className="done-with">
-        <div className="actions">
-          {GIVING.map((action) => (
-            <button
-              key={action.does}
-              className="tool"
-              onClick={() => onDo(action)}
-            >
-              {action.label}
-            </button>
-          ))}
-          {!isLinked && (
-            <button className="tool" onClick={props.onDuplicate}>
-              Duplicate
-            </button>
-          )}
-        </div>
-        <Export onDo={onDo} />
+      <HowPlayed
+        song={song}
+        goer={props.goer}
+        going={props.going}
+        onChange={onChange}
+        onDuration={props.onDuration}
+        onRefused={props.onNotice}
+      />
+      <div className="actions">
+        {SONG_ACTIONS.map((action) => (
+          <button
+            key={action.does}
+            className="tool"
+            onClick={() => onDo(action)}
+          >
+            {action.label}
+          </button>
+        ))}
+        {!isLinked && (
+          <button className="tool" onClick={props.onDuplicate}>
+            Duplicate
+          </button>
+        )}
+      </div>
+      <fieldset className="settings">
+        <legend>
+          This song
+          <OpenKeptMark id={song.id} />
+        </legend>
+        {!isLinked && (
+          <Names song={song} onChange={onChange} onRefused={props.onNotice} />
+        )}
+        {/* A fret that was chosen and not set is not the capo once it closes. */}
+        <Capo key={`${song.capo} ${isOpen}`} song={song} onChange={onChange} />
+        <Columns />
+        {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
+        <Sounds onHear={props.onHear} />
         {props.riffs.length > 0 && (
-          <details>
-            <summary>Make a score of a riff</summary>
+          <Fold name="Make a score of a riff">
             <div className="actions">
               {props.riffs.map((riff) => (
                 <button
@@ -263,26 +259,9 @@ function SongPart(props: ThisSongProps & { isOpen: boolean }) {
                 </button>
               ))}
             </div>
-          </details>
+          </Fold>
         )}
-      </div>
-      <HowPlayed
-        song={song}
-        goer={props.goer}
-        going={props.going}
-        onChange={onChange}
-        onDuration={props.onDuration}
-        onRefused={props.onNotice}
-      />
-      {!isLinked && (
-        <Names song={song} onChange={onChange} onRefused={props.onNotice} />
-      )}
-      {/* A fret that was chosen and not set is not the capo once it closes. */}
-      <Capo key={`${song.capo} ${isOpen}`} song={song} onChange={onChange} />
-      <div className="folds">
-        {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
-        <Sounds onHear={props.onHear} />
-      </div>
+      </fieldset>
     </>
   )
 }

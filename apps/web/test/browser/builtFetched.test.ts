@@ -12,6 +12,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { chromiumOnly, skippedIn } from '@gakufu/test-browser'
 import { builtPackages } from './builtApp.ts'
 import {
+  answer,
   focusedName,
   openOptions,
   openSounds,
@@ -616,7 +617,7 @@ test('the built page and its music are light or dark as chosen, or as the system
     await page.getByRole('link', { name: /Ode to Joy/ }).click()
     await page.locator('.systems svg').first().waitFor()
     await openOptions(page)
-    await page.getByRole('radio', { name: chosen }).check()
+    await answer(page, 'Light or dark', chosen)
     assert.deepEqual(
       await page.evaluate(() => {
         const style = (selector: string) => {
@@ -950,7 +951,10 @@ test('Sync now in Options does by a key what pulling the library down does', asy
   site.served = await newerBuild()
   await refresh.press('Enter')
   await said.getByText('A newer Gakufu is ready.').waitFor()
-  assert.equal(await focusedName(page), 'Sync now')
+  assert.equal(
+    await refresh.evaluate((button) => button === document.activeElement),
+    true,
+  )
   await page.context().close()
 })
 

@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { libraryActions, UNCHANGING_ACTIONS } from '../src/scoreActions.ts'
+import { EXPORTS, libraryActions, SHARE_LINK } from '../src/scoreActions.ts'
 import { aboutLink } from '../src/sharing.ts'
 
 // A link of so many characters on a page.
@@ -49,7 +49,7 @@ test('a link to this computer or this network says that it opens nowhere else', 
 // A link's id can be that of a score of whoever opens it, and what works by
 // an id would then change that one.
 test('nothing offered for a score from a link works on the library', () => {
-  const works = UNCHANGING_ACTIONS.map(({ command }) => command)
+  const works = [SHARE_LINK, ...EXPORTS].map(({ command }) => command)
   assert.deepEqual(works, [
     'shareLink',
     'saveCopy',

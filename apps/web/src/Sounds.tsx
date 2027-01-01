@@ -3,6 +3,7 @@ import { isImported } from '@gakufu/playback'
 import { useEffect, useState } from 'react'
 import { listSoundfonts, type KeptSoundfont } from './db.ts'
 import { partAtSelection } from './editor.ts'
+import { Fold } from './Fold.tsx'
 import { ImportedSounds } from './ImportedSounds.tsx'
 import { partInWords } from './instrument.ts'
 import { commandById } from './lookup.ts'
@@ -33,13 +34,11 @@ export function Sounds(props: { run: Run }) {
     void listSoundfonts().then(setKept)
   }, [])
   return (
-    <details className="sounds" data-setting="sound">
-      <summary>
-        Sound of the {player}
-        <span className="detail">
-          {isImported(sound) ? sound.name : SOUND_NAMES[sound]}
-        </span>
-      </summary>
+    <Fold
+      name={`Sound of the ${player}`}
+      chosen={isImported(sound) ? sound.name : SOUND_NAMES[sound]}
+      className="sounds"
+    >
       <p className="detail">For the whole score</p>
       {imported && (
         <SoundRow
@@ -71,6 +70,6 @@ export function Sounds(props: { run: Run }) {
         kept={kept ?? []}
         list={() => listSoundfonts().then(setKept)}
       />
-    </details>
+    </Fold>
   )
 }

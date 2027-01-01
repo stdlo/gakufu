@@ -13,12 +13,13 @@ import { isBesideKept, isKeptAtPlace, markOf } from './stored.ts'
 // not one of the settings, which are each a choice.
 export function SyncLine() {
   const { address, says } = usePlace()
+  const isOff = address === undefined
   return (
-    <div className="sync-line" data-setting="place">
-      <Opener popover="place">
-        {address === undefined ? 'Turn on syncing' : 'Syncing'}
+    <div className="setting sync-line" data-setting="place">
+      <p>{says ?? (isOff ? 'Off.' : '')}</p>
+      <Opener popover="place" label={isOff ? 'Turn on syncing' : undefined}>
+        {isOff ? 'Turn on' : 'Syncing'}
       </Opener>
-      {says && <p>{says}</p>}
     </div>
   )
 }

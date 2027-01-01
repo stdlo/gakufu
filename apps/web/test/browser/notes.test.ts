@@ -24,6 +24,7 @@ import { drawings, laidOut } from './laidOut.ts'
 import { savedScore } from './savedScore.ts'
 import { inTrash, openTrash } from './trash.ts'
 import {
+  answer,
   chooseIn,
   EMPTY_STAVES,
   firstLine,
@@ -46,6 +47,7 @@ import {
   staffMeasures,
   startFromMicrophone,
   switchPiano,
+  unfold,
   unfoldKeys,
   versesBox,
 } from './editorPage.ts'
@@ -598,7 +600,7 @@ test('the switch in Options has J and K go through a chord’s notes before the 
   assert.deepEqual(await shown(), ['Edit'])
   await openOptions(page)
   await unfoldKeys(page)
-  const through = page.getByRole('checkbox', {
+  const through = page.getByRole('switch', {
     name: /^J K through a chord/,
   })
   await through.check()
@@ -622,7 +624,7 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
   await openOptions(page)
   await unfoldKeys(page)
   await page
-    .getByRole('checkbox', {
+    .getByRole('switch', {
       name: /^Arrows as H J K L/,
     })
     .check()
@@ -671,7 +673,7 @@ test('the switch in Options has Ctrl+R redo, and off it is the browser’s own k
   assert.equal((await melodyIn(page, 0))[0], 'E4')
   await openOptions(page)
   await unfoldKeys(page)
-  await page.getByRole('checkbox', { name: 'Ctrl+R redoes' }).check()
+  await page.getByRole('switch', { name: 'Ctrl+R redoes' }).check()
   await page.keyboard.press('Escape')
   assert.equal(await isLeft(), false)
   assert.equal((await melodyIn(page, 0))[0], 'D4')
@@ -1000,6 +1002,7 @@ test('“This score” is there while viewing, and what changes the score there 
   await openSample(page, 'Ode to Joy')
   const menu = page.getByRole('tabpanel', { name: 'This score' })
   await openFrom(page, 'Options')
+  await menu.getByRole('button', { name: 'Export…' }).click()
   const download = page.waitForEvent('download')
   await menu.getByRole('button', { name: 'Export MusicXML' }).click()
   assert.equal((await download).suggestedFilename(), 'Ode to Joy.musicxml')
@@ -1046,6 +1049,7 @@ test('what is still being typed in Options is taken before one of its buttons ac
     await save()
     return (await download).suggestedFilename()
   }
+  await menu.getByRole('button', { name: 'Export…' }).click()
   await title.fill('One')
   const midi = menu.getByRole('button', { name: 'Export MIDI' })
   assert.equal(await file(() => midi.click()), 'One.mid')
@@ -2414,12 +2418,13 @@ test('a dark theme, and a score left on its light paper under it, change how the
   assert.deepEqual(await filters(), Array(count).fill('none'))
 
   await openOptions(page)
-  await page.getByRole('radio', { name: 'Dark', exact: true }).check()
+  await answer(page, 'Light or dark', 'Dark')
   assert.deepEqual(
     await filters(),
     Array(count).fill('invert(1) hue-rotate(180deg)'),
   )
   assert.deepEqual(await drawings(page), opened)
+  await unfold(page, 'Colour and paper')
   const choice = page.getByRole('group', { name: 'Score when dark' })
   await choice.getByLabel('On its paper').check()
   assert.deepEqual(await filters(), Array(count).fill('none'))
@@ -2442,8 +2447,7 @@ test('the music made larger, and smaller again, leaves every line as the score o
   const opened = await drawings(page)
 
   await openOptions(page)
-  const size = page.getByRole('group', { name: 'Music size' })
-  await size.getByLabel('Large').check()
+  await answer(page, 'Music size', 'Large')
   await laidOut(page)
   const large = await drawings(page)
   assert.notEqual(large[0], opened[0])
@@ -2451,7 +2455,7 @@ test('the music made larger, and smaller again, leaves every line as the score o
   assert.deepEqual(await drawnAnew(page, 'Sizes'), large)
 
   await openOptions(page)
-  await size.getByLabel('Medium').check()
+  await answer(page, 'Music size', 'Medium')
   await laidOut(page)
   assert.deepEqual(await drawings(page), opened)
   await page.keyboard.press('Escape')

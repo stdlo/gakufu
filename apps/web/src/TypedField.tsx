@@ -96,7 +96,7 @@ export function TypedField(props: {
     onBlur: take,
   }
   return (
-    <label className="field" ref={box}>
+    <label className={isLong ? 'field long' : 'field'} ref={box}>
       <span>{label}</span>
       {isLong ? (
         <textarea

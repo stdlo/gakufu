@@ -1,14 +1,11 @@
 import { useId, useState, type ReactNode } from 'react'
 import { AppOptions } from './AppOptions.tsx'
-import { BUILD_NAME } from './buildName.ts'
 import { Changelog } from './Changelog.tsx'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
-import { NewsMark } from './NewsMark.tsx'
 import { Place } from './Place.tsx'
 import { usePointer } from './pointer.ts'
 import { Opener, Popover } from './Popover.tsx'
-import { SourceLink } from './SourceLink.tsx'
 
 export const OPTIONS = 'options'
 
@@ -48,29 +45,30 @@ const TO_APP: Record<string, (isOnApp: boolean) => boolean> = {
   End: () => true,
 }
 
-// The two parts, each behind its tab. Both are laid out in one place, as high
-// as the higher, so that nothing outside them moves from one to the other. A low
-// screen has the one that is on alone.
-function Parts(props: {
-  own: OwnOptions
-  isOnApp: boolean
-  onTurn: (toApp: boolean) => void
-}) {
-  const { own, isOnApp, onTurn } = props
+// The two parts: what is open, and the app. Each has a tab in the heading,
+// and both are laid out in one place, as high as the higher, so that nothing
+// outside them moves from one to the other. A low screen has the one that is on
+// alone.
+function useParts(own: OwnOptions | undefined, isOnApp: boolean) {
   const id = useId()
-  const parts = [
+  if (!own) return []
+  return [
     { ...own, isApp: false },
-    {
-      name: 'Gakufu',
-      holds: <AppOptions isInSight={isOnApp} />,
-      isApp: true,
-    },
+    { name: 'Gakufu', holds: <AppOptions isInSight={isOnApp} />, isApp: true },
   ].map((part, index) => ({
     ...part,
     isOn: part.isApp === isOnApp,
     tab: `${id}-tab-${index}`,
     panel: `${id}-panel-${index}`,
   }))
+}
+
+type Part = ReturnType<typeof useParts>[number]
+
+// The tabs of the parts, joined into one choice.
+function Tabs(props: { parts: Part[]; onTurn: (toApp: boolean) => void }) {
+  const { parts, onTurn } = props
+  const isOnApp = parts.some(({ isApp, isOn }) => isApp && isOn)
 
   function onKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     const toApp = TO_APP[event.key]?.(isOnApp)
@@ -81,43 +79,28 @@ function Parts(props: {
   }
 
   return (
-    <>
-      <div
-        role="tablist"
-        aria-label="Options for"
-        className="tabs"
-        onKeyDown={onKeyDown}
-      >
-        {parts.map(({ name, isApp, isOn, tab, panel }) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            id={tab}
-            aria-selected={isOn}
-            aria-controls={panel}
-            tabIndex={isOn ? 0 : -1}
-            onClick={() => onTurn(isApp)}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      <div className="parts">
-        {parts.map(({ holds, isOn, tab, panel }) => (
-          <div
-            key={panel}
-            role="tabpanel"
-            id={panel}
-            aria-labelledby={tab}
-            className="part"
-            data-off={isOn ? undefined : ''}
-          >
-            {holds}
-          </div>
-        ))}
-      </div>
-    </>
+    <div
+      role="tablist"
+      aria-label="Options for"
+      className="segmented tabs"
+      onKeyDown={onKeyDown}
+    >
+      {parts.map(({ name, isApp, isOn, tab, panel }) => (
+        <button
+          key={tab}
+          type="button"
+          role="tab"
+          id={tab}
+          aria-selected={isOn}
+          aria-controls={panel}
+          tabIndex={isOn ? 0 : -1}
+          data-starts={isOn || undefined}
+          onClick={() => onTurn(isApp)}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -147,25 +130,37 @@ export function WaysByTouch({ children }: { children?: ReactNode }) {
 // The one panel for what is open and for the app, which every Options button
 // opens, on the part of what is open. That is given to it, and it knows nothing
 // of what kinds there are. With nothing open, as in the library, it has the
-// app's alone. A choice shows on the page behind at once. At its foot, under
-// both parts, is what the app itself is: its build, its source, and the
-// licences of what is in it.
+// app's alone. A choice shows on the page behind at once. What the app itself
+// is stands last in the app's part, and at the foot, under both parts, are the
+// ways to what the bars have no button for.
 export function Options(props: {
   own?: OwnOptions
-  // What stands beside the app's own at the foot: the way to the tools, and what
-  // a finger's bars have no button for.
+  // What stands at the foot: the way to the tools, and what a finger's bars
+  // have no button for.
   ways?: ReactNode
   refusal?: ReactNode
   onOpen?: () => void
   onClose?: () => void
 }) {
-  const { own, ways } = props
+  const { ways } = props
   const [isOnApp, setOnApp] = useState(false)
+  const parts = useParts(props.own, isOnApp)
   return (
     <>
       <Popover
         id={OPTIONS}
         title="Options"
+        beside={
+          parts.length > 0 && (
+            <Tabs
+              parts={parts}
+              onTurn={(toApp) => {
+                toStart()
+                setOnApp(toApp)
+              }}
+            />
+          )
+        }
         refusal={props.refusal}
         onOpen={() => {
           toStart()
@@ -176,33 +171,27 @@ export function Options(props: {
           props.onClose?.()
         }}
       >
-        {own ? (
-          <Parts
-            own={own}
-            isOnApp={isOnApp}
-            onTurn={(toApp) => {
-              toStart()
-              setOnApp(toApp)
-            }}
-          />
+        {parts.length > 0 ? (
+          <div className="parts">
+            {parts.map(({ holds, isOn, tab, panel }) => (
+              <div
+                key={panel}
+                role="tabpanel"
+                id={panel}
+                aria-labelledby={tab}
+                className="part"
+                data-off={isOn ? undefined : ''}
+              >
+                {holds}
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="part">
             <AppOptions isInSight />
           </div>
         )}
-        <footer>
-          {ways && <div className="actions ways">{ways}</div>}
-          <span className="build">
-            Gakufu,{' '}
-            <Opener popover="changelog" says="What changed">
-              build {BUILD_NAME} <NewsMark />
-            </Opener>
-          </span>
-          <SourceLink />
-          <a href="licences.txt" target="_blank">
-            Licences
-          </a>
-        </footer>
+        {ways && <footer className="ways">{ways}</footer>}
       </Popover>
       <Changelog />
       <Place standsUnder={OPTIONS} />

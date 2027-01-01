@@ -25,6 +25,7 @@ import {
   tapWith,
   UPRIGHT,
 } from './phonePage.ts'
+import { answer, unfold } from './editorPage.ts'
 
 // Where the selection is laid over the music, which a zoom does not move.
 function selectionPlaces(page: Page): Promise<(string | null)[]> {
@@ -647,7 +648,8 @@ test('an option is applied where the browser refuses to store it', async () => {
     }
   })
   await press(page, 'Options')
-  await page.getByRole('radio', { name: 'Dark' }).check()
+  await answer(page, 'Light or dark', 'Dark')
+  await unfold(page, 'Colour and paper')
   await page.getByRole('radio', { name: 'Teal' }).check()
   assert.deepEqual(
     await page.evaluate(() => ({

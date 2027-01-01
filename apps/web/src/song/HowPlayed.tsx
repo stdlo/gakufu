@@ -5,6 +5,8 @@ import { useMemo } from 'react'
 import { CHOICES, chooseSetting } from '../settings.ts'
 import { SoundRow } from '../SoundRow.tsx'
 import { detailOf, SOUND_NAMES } from '../sounds.ts'
+import { Fold } from '../Fold.tsx'
+import { Switch } from '../Setting.tsx'
 import { Speed } from '../Speed.tsx'
 import { TypedField } from '../TypedField.tsx'
 import type { Goer, Going } from './going.ts'
@@ -29,16 +31,9 @@ export function HowPlayed(props: {
     [song],
   )
   return (
-    <div className="playing">
+    <fieldset className="settings">
+      <legend>Playing</legend>
       <Speed speed={going.speed} onChange={goer.setSpeed} />
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={going.countsIn}
-          onChange={(event) => goer.setCountsIn(event.target.checked)}
-        />
-        <span>Count-in</span>
-      </label>
       <TypedField
         label="Tempo"
         placeholder="None"
@@ -64,7 +59,8 @@ export function HowPlayed(props: {
           return props.onDuration(seconds)
         }}
       />
-    </div>
+      <Switch name="Count-in" isOn={going.countsIn} onTurn={goer.setCountsIn} />
+    </fieldset>
   )
 }
 
@@ -74,11 +70,7 @@ export function Sounds({ onHear }: { onHear: (sound: Sound) => void }) {
   const { on, sound } = useTimbre()
   const setting = on === 'piano' ? 'songPiano' : 'songGuitar'
   return (
-    <details className="sounds">
-      <summary>
-        Sound
-        <span className="detail">{SOUND_NAMES[sound]}</span>
-      </summary>
+    <Fold name="Sound" chosen={SOUND_NAMES[sound]} className="sounds">
       {CHOICES[setting].map((choice) => (
         <SoundRow
           key={choice}
@@ -89,6 +81,6 @@ export function Sounds({ onHear }: { onHear: (sound: Sound) => void }) {
           onHear={() => onHear(choice)}
         />
       ))}
-    </details>
+    </Fold>
   )
 }

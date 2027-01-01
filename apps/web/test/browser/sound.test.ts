@@ -926,7 +926,7 @@ test('“This score” has the speed the score plays at and the tempo it opens a
   const speed = panel.getByRole('slider', { name: 'Speed' })
   assert.equal(await speed.inputValue(), '1')
   await speed.fill('0.6')
-  await panel.getByText('Speed 60%').waitFor()
+  await panel.getByText('60%', { exact: true }).waitFor()
   assert.equal(await speed.getAttribute('aria-valuetext'), '60%')
   // The tempo is the first measure's, whatever is selected.
   await page.keyboard.press('Escape')

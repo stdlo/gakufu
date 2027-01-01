@@ -222,7 +222,7 @@ test('“Count-in” counts one measure before the first round and none before t
   })
   await openSample(page, 'Ode to Joy')
   await page.getByRole('button', { name: 'Options' }).click()
-  const countIn = page.getByRole('checkbox', { name: 'Count-in' })
+  const countIn = page.getByRole('switch', { name: 'Count-in' })
   assert.equal(await countIn.isChecked(), false)
   await countIn.check()
   await page.keyboard.press('Escape')

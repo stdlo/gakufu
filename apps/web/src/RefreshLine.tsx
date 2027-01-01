@@ -23,9 +23,9 @@ export function RefreshLine() {
   }
 
   return (
-    <div className="refresh-line">
-      <button onClick={isBusy ? undefined : () => void run()}>Sync now</button>
+    <div className="setting refresh-line">
       <p role="status">{says}</p>
+      <button onClick={isBusy ? undefined : () => void run()}>Sync now</button>
     </div>
   )
 }

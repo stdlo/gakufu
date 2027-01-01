@@ -23,6 +23,7 @@ import {
   showKeyboard,
   stored,
 } from './phonePage.ts'
+import { unfold } from './editorPage.ts'
 import {
   DOWN,
   LEFT,
@@ -54,6 +55,7 @@ test('a choice is stored beside those made before, and one that only an older ve
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   assert.deepEqual(await sizes(page), { letters: 14, control: 44 })
   await press(page, 'Options')
+  await unfold(page, 'Colour and paper')
   await page.getByRole('radio', { name: 'Teal' }).check()
   assert.deepEqual(
     await page.evaluate(() => localStorage.getItem('gakufu.settings')),

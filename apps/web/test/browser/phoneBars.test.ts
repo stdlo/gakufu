@@ -10,7 +10,7 @@ import { COMMANDS } from '../../src/commands.ts'
 import { asTool, isOffered } from '../../src/lookup.ts'
 import { address, newContext } from './app.ts'
 import { FOUR_ISSUES } from './fourIssues.ts'
-import { openSample as openByClick } from './editorPage.ts'
+import { openSample as openByClick, unfold } from './editorPage.ts'
 import { savedScore } from './savedScore.ts'
 import {
   UPRIGHT,
@@ -521,10 +521,14 @@ test('what was changed is heard from the note’s kit in one tap and stopped the
 })
 
 // The commands on some buttons, by what each says of itself, which begins
-// with what its command is called.
+// with what its command is called. Why one is dimmed, which it says after
+// that, is left out.
 function commandsOn(buttons: Locator): Promise<string[]> {
   return buttons.evaluateAll((all) =>
-    all.map((one) => one.getAttribute('aria-description') ?? ''),
+    all.map(
+      (one) =>
+        (one.getAttribute('aria-description') ?? '').split('. ')[0] ?? '',
+    ),
   )
 }
 
@@ -947,6 +951,7 @@ test('keys are named in Find once a key has been pressed, and not before', async
 test('the colours stand in one row on the narrowest phone, each large enough for a finger', async () => {
   const { page, errors } = await openApp(320)
   await press(page, 'Options')
+  await unfold(page, 'Colour and paper')
   const swatches = await page
     .getByRole('group', { name: 'Colour' })
     .locator('label')
@@ -1007,7 +1012,7 @@ for (const [width, height] of [
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
     await press(page, 'Options')
-    const last = page.getByRole('button', { name: 'Export PDF' })
+    const last = page.getByRole('button', { name: 'Turn into…' })
     // How far its lower edge is from the panel's.
     const room = async () => {
       const [button, panel] = await Promise.all([
@@ -1018,7 +1023,10 @@ for (const [width, height] of [
       return panel.y + panel.height - (button.y + button.height)
     }
     assert.ok((await room()) >= 0, `${await room()} left`)
-    await page.locator('#options footer a').first().scrollIntoViewIfNeeded()
+    await page
+      .locator('#options footer button')
+      .first()
+      .scrollIntoViewIfNeeded()
     // The other part starts at its top, and this one does again.
     const top = () =>
       page
@@ -1050,7 +1058,7 @@ test('an open score is saved and exported from its own menu, each file within th
       document.body.dataset.printed = window.event?.type
     }
   })
-  await press(page, 'Options')
+  await press(page, 'Options', 'Export…')
   for (const [item, name] of [
     ['Save a copy', 'Ode to Joy.gakufu'],
     ['Export MusicXML', 'Ode to Joy.musicxml'],

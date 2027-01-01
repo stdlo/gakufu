@@ -86,8 +86,14 @@ export function slidBy(onChange: (value: number) => void) {
       const from = sliding
       if (from?.pointerId !== event.pointerId || !slider) return
       sliding = undefined
-      const { top, bottom } = slider.getBoundingClientRect()
-      const isBeside = event.clientY >= top && event.clientY <= bottom
+      const { top, bottom, left, right } = slider.getBoundingClientRect()
+      // The row holds the slider's name and value too, and a tap on those is
+      // not one beside the knob.
+      const isBeside =
+        event.clientY >= top &&
+        event.clientY <= bottom &&
+        event.clientX >= left &&
+        event.clientX <= right
       const away = event.clientX - knobOf(slider)
       if (from.isOn || !isBeside || Math.abs(away) <= ON_KNOB) return
       change(slider, from.value + Math.sign(away) * rangeOf(slider).step)

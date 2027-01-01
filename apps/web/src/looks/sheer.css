@@ -88,6 +88,21 @@
     color: var(--ink);
   }
 
+  /* A switch is a white knob in a track, as on a phone. */
+  [data-look='sheer'] input[role='switch'] {
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
+    border-color: transparent;
+  }
+
+  [data-look='sheer'] input[role='switch']:checked {
+    background: var(--accent-soft);
+  }
+
+  [data-look='sheer'] input[role='switch']::before {
+    background: var(--on-accent);
+    box-shadow: 0 1px 3px var(--shadow-near);
+  }
+
   [data-look='sheer'] .popover-heading h2 {
     font-size: 1.1rem;
     font-weight: 600;

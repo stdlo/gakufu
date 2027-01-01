@@ -406,6 +406,10 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - The library always says why a dropped file was not opened: where the file came just as a score opened, it sometimes said nothing.
 - A press is answered sooner, above all on a phone: the browser no longer goes through the whole page's styles at each one, and a long score is laid out and scrolled with less of that work.
+- Options is a list of rows on every device, a name at the left and what is set at the right: switches in place of tick boxes, one joined choice for light or dark and for the music's size, and the colour, the paper, and the score's paper when dark under a row, “Colour and paper”, that unfolds where it stands. Nothing moves or changes its height as a choice is made, in any look.
+- “This score” in Options is in the order of use: playing, what is shown, what is done with the score, and then its title, composer, instrument, layout, and sound. “Export…” and “Turn into…” show what they hold in the buttons' own place, as the library's menu does. A song's and a book's parts are the same rows.
+- The build, the source, and the licences are rows at the end of “Gakufu” in Options, and the tabs stand in its heading.
+- Every panel closes with a small × at its right, in place of the word “Close”.
 - The bar of the tools fits every phone: Options was cut off at its edge. Help is in Options there, as on a phone's other screens.
 - `Ctrl+F` opens Find, and in the library goes to the search; `Ctrl+O` opens a file from anywhere; `Ctrl+,` opens Options on every screen; and `Ctrl+S` says that the score or the song is saved, where it saved a copy. The browser answers none of them.
 - The down and up arrows go from row to row in the library, and Enter opens the row.

@@ -15,16 +15,15 @@ const NOTES = [
 ]
 
 // One measure of music, drawn small in the colour of the text around it:
-// what a choice of paper or of the music's size is shown with. The music
+// what a choice of paper is shown with. The music
 // font's signs are four staff spaces to the em.
-export function Measure(props: { scale?: number }) {
-  const { scale = 1 } = props
+export function Measure() {
   return (
     <svg
       className="measure"
       viewBox="0 0 56 36"
-      width={42 * scale}
-      height={27 * scale}
+      width={42}
+      height={27}
       aria-hidden="true"
     >
       <path

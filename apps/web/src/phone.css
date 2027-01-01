@@ -136,6 +136,8 @@
   :root[data-pointer='touch'],
   [data-pointer='touch'] #options {
     --control: max(44px, 2.25rem);
+    --switch-width: 51px;
+    --switch-height: 31px;
   }
 
   /* The library stays where it is too while something is open over it.

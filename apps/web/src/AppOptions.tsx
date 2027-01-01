@@ -1,21 +1,26 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
+import { BUILD_NAME } from './buildName.ts'
 import { useTried } from './features.ts'
 import { Fold } from './Fold.tsx'
+import { Icon } from './icons.tsx'
 import { loadEveryLook, LOOKS, type SheerKind } from './looks.ts'
 import { Measure } from './Measure.tsx'
+import { NewsMark } from './NewsMark.tsx'
 import { SyncLine } from './Place.tsx'
+import { Opener } from './Popover.tsx'
 import { RefreshLine } from './RefreshLine.tsx'
 import { RoundLabel } from './RoundLabel.tsx'
+import { Choice, Switch } from './Setting.tsx'
 import {
   CHOICES,
   chooseSetting,
   dressedAs,
   ofTheScore,
-  SCORE_SCALE,
   useSettings,
   type Settings,
 } from './settings.ts'
+import { SourceLink } from './SourceLink.tsx'
 
 const THEME_NAMES: Record<Settings['theme'], string> = {
   system: 'Auto',
@@ -94,13 +99,7 @@ const OF_TOUCH = [
   },
 ] as const
 
-type Pictured =
-  | 'look'
-  | 'theme'
-  | 'darkScore'
-  | 'accent'
-  | 'paper'
-  | 'scoreSize'
+type Pictured = 'look' | 'darkScore' | 'accent' | 'paper'
 
 // One setting: its name, and a picture of each of its choices to pick
 // from. A choice's name comes before its picture, for a screen reader,
@@ -151,13 +150,13 @@ const SHEER_NAMES: Record<SheerKind, string> = {
 function SheerKinds({ settings }: { settings: Settings }) {
   return (
     <div
-      className="kinds"
+      className="segmented kinds"
       role="radiogroup"
       aria-label="Kind"
       data-away={settings.look !== 'sheer' || undefined}
     >
       {CHOICES.sheer.map((kind) => (
-        <label key={kind} className="check" data-setting="sheer">
+        <label key={kind} data-setting="sheer">
           <input
             type="radio"
             name="sheer"
@@ -196,31 +195,6 @@ function Miniature(props: { settings: Settings }) {
 }
 
 type OfSettings = { settings: Settings }
-
-function ThemePictures({ settings }: OfSettings) {
-  return (
-    <Pictures
-      setting="theme"
-      choices={CHOICES.theme}
-      chosen={settings.theme}
-      label="Light or dark"
-      names={THEME_NAMES}
-      hidden={!hasThemes(settings)}
-      picture={(theme) =>
-        theme === 'system' ? (
-          <span className="ground both">
-            <span {...dressedAs({ ...settings, theme: 'light' })} />
-            <span {...dressedAs({ ...settings, theme: 'dark' })} />
-          </span>
-        ) : (
-          <span className="ground">
-            <span {...dressedAs({ ...settings, theme })} />
-          </span>
-        )
-      }
-    />
-  )
-}
 
 function DarkScorePictures({ settings }: OfSettings) {
   return (
@@ -275,34 +249,51 @@ function hasThemes({ look }: Settings): boolean {
   return LOOKS[look].ground === 'either'
 }
 
-// Settings that are each a switch between two.
+// Settings that are each a switch between two, a row each.
 function Switches(props: {
   settings: Settings
   of: typeof ON_THE_SCORE | typeof OF_THE_KEYS | typeof OF_TOUCH
 }) {
+  return props.of.map(({ key, on, off, label }) => (
+    <Switch
+      key={key}
+      setting={key}
+      name={label}
+      isOn={props.settings[key] === on}
+      isOff={key === 'thumb' && props.settings.circle === 'off'}
+      onTurn={(isOn) => chooseSetting(key, isOn ? on : off)}
+    />
+  ))
+}
+
+// What the app itself is, a row each: its build, which opens what changed, the
+// way to its source, and the licences of what is in it.
+function AboutRows() {
   return (
-    <div className="checks">
-      {props.of.map(({ key, on, off, label }) => (
-        <label key={key} className="check" data-setting={key}>
-          <input
-            type="checkbox"
-            checked={props.settings[key] === on}
-            disabled={key === 'thumb' && props.settings.circle === 'off'}
-            onChange={(event) =>
-              chooseSetting(key, event.target.checked ? on : off)
-            }
-          />
-          <span>{label}</span>
-        </label>
-      ))}
-    </div>
+    <fieldset className="settings about">
+      <legend>Gakufu</legend>
+      <Opener popover="changelog" className="setting build">
+        <span>
+          Build {BUILD_NAME} <NewsMark />
+        </span>
+        <span className="detail">What changed</span>
+        <Icon name="fold" />
+      </Opener>
+      <SourceLink />
+      <a className="setting" href="licences.txt" target="_blank">
+        <span>Licences</span>
+        <Icon name="leaves" />
+      </a>
+    </fieldset>
   )
 }
 
-// How Gakufu looks and works on this device, whatever is open: each choice of
-// a look is a picture of what it gives, then what is drawn on every score,
-// syncing and bringing up to date, each in one line, and the few things about the keys and a finger, folded,
-// each for whoever has those. The pictures of the looks have every look's stylesheet fetched, so
+// How Gakufu looks and works on this device, whatever is open, as rows: the
+// looks as pictures, then light or dark and the size of the music, what is
+// drawn on every score, and syncing; folded, what few people change, which is
+// the colour, the paper, and the score of a dark page, and the few things about
+// the keys and a finger, each for whoever has those; and last what the app
+// itself is. The pictures of the looks have every look's stylesheet fetched, so
 // that waits until they are in sight.
 export function AppOptions({ isInSight }: { isInSight: boolean }) {
   const settings = useSettings()
@@ -336,57 +327,68 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
         }
         beside={<SheerKinds settings={settings} />}
       />
-      <div className="pair">
+      <div className="settings">
         <div className="by-look">
-          <ThemePictures settings={settings} />
+          <div hidden={!hasThemes(settings)}>
+            <Choice
+              name="Light or dark"
+              setting="theme"
+              answers={CHOICES.theme}
+              chosen={settings.theme}
+              names={THEME_NAMES}
+              onChoose={(theme) => chooseSetting('theme', theme)}
+            />
+          </div>
           {settings.look === 'riso' && (
-            <label className="check" data-setting="riso">
-              <input
-                type="checkbox"
-                checked={settings.riso === 'simple'}
-                onChange={(event) =>
-                  chooseSetting(
-                    'riso',
-                    event.target.checked ? 'simple' : 'full',
-                  )
-                }
-              />
-              <span>Simpler print</span>
-            </label>
+            <Switch
+              setting="riso"
+              name="Simpler print"
+              isOn={settings.riso === 'simple'}
+              onTurn={(isOn) => chooseSetting('riso', isOn ? 'simple' : 'full')}
+            />
           )}
         </div>
-        <DarkScorePictures settings={settings} />
-      </div>
-      <Pictures
-        setting="accent"
-        choices={CHOICES.accent}
-        chosen={settings.accent}
-        label="Colour"
-        names={ACCENT_NAMES}
-        picture={(accent) => (
-          <span className="swatch" {...dressedAs({ ...settings, accent })} />
-        )}
-      />
-      <div className="pair">
-        <Pictures
+        <Choice
+          name="Music size"
           setting="scoreSize"
-          choices={CHOICES.scoreSize}
+          answers={CHOICES.scoreSize}
           chosen={settings.scoreSize}
-          label="Music size"
           names={SIZE_NAMES}
-          picture={(size) => <Measure scale={SCORE_SCALE[size]} />}
+          onChoose={(size) => chooseSetting('scoreSize', size)}
         />
-        <PaperPictures settings={settings} />
       </div>
-      <Switches settings={settings} of={ON_THE_SCORE} />
-      <div className="last-line">
-        <div className="up-to-date">
-          <SyncLine />
-          <RefreshLine />
+      <fieldset className="settings">
+        <legend>On every score</legend>
+        <Switches settings={settings} of={ON_THE_SCORE} />
+      </fieldset>
+      <fieldset className="settings syncing">
+        <legend>Syncing</legend>
+        <div className="last-line">
+          <div className="up-to-date">
+            <SyncLine />
+            <RefreshLine />
+          </div>
+          <RoundLabel />
         </div>
-        <RoundLabel />
-      </div>
-      <div className="folds">
+      </fieldset>
+      <div className="settings">
+        <Fold name="Colour and paper">
+          <Pictures
+            setting="accent"
+            choices={CHOICES.accent}
+            chosen={settings.accent}
+            label="Colour"
+            names={ACCENT_NAMES}
+            picture={(accent) => (
+              <span
+                className="swatch"
+                {...dressedAs({ ...settings, accent })}
+              />
+            )}
+          />
+          <PaperPictures settings={settings} />
+          <DarkScorePictures settings={settings} />
+        </Fold>
         <Fold name="Keys" className="for-keys">
           <Switches settings={settings} of={OF_THE_KEYS} />
         </Fold>
@@ -396,6 +398,7 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
           </Fold>
         )}
       </div>
+      <AboutRows />
     </>
   )
 }

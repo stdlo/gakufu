@@ -345,7 +345,7 @@ for (const [width, height] of UPRIGHT) {
     await press(page, 'Options')
     const menu = page.getByRole('dialog', { name: 'Options' })
     await menu.getByRole('slider', { name: 'Speed' }).fill('0.7')
-    await menu.getByText('Speed 70%').waitFor()
+    await menu.getByText('70%', { exact: true }).waitFor()
     await assertUsable(page, 'This score')
     const tempo = menu.getByRole('textbox', { name: 'Tempo' })
     await tempo.tap()
@@ -394,24 +394,24 @@ test(
     // given for one of 184 pixels.
     const scale = box.width / 184
     const finger = await fingerOn(page)
-    // On the name over the slider, far to the left of the knob at 100%.
-    await finger.down({ x: box.x + 20, y: box.y - 12 })
+    const middle = box.y + box.height / 2
+    // On the name beside the slider, far to the left of the knob at 100%.
+    await finger.down({ x: box.x - 20, y: middle })
     await finger.by(40 * scale, 0)
-    await menu.getByText('Speed 120%').waitFor()
+    await menu.getByText('120%', { exact: true }).waitFor()
     // A finger that slips up or down goes on.
     await finger.by(-80 * scale, 3)
-    await menu.getByText('Speed 70%').waitFor()
+    await menu.getByText('70%', { exact: true }).waitFor()
     await finger.up()
-    const middle = box.y + box.height / 2
     await page.touchscreen.tap(box.x + box.width - 10, middle)
-    await menu.getByText('Speed 75%').waitFor()
+    await menu.getByText('75%', { exact: true }).waitFor()
     await page.touchscreen.tap(box.x + 10, middle)
-    await menu.getByText('Speed 70%').waitFor()
+    await menu.getByText('70%', { exact: true }).waitFor()
     // A tap on the knob, and one on the name, leave it.
     await page.touchscreen.tap(box.x + 50 * scale, middle)
-    await page.touchscreen.tap(box.x + box.width - 10, box.y - 12)
+    await page.touchscreen.tap(box.x - 20, middle)
     await page.touchscreen.tap(box.x + box.width - 10, middle)
-    await menu.getByText('Speed 75%').waitFor()
+    await menu.getByText('75%', { exact: true }).waitFor()
     assert.deepEqual(errors, [])
   },
 )
@@ -515,7 +515,7 @@ for (const [width, height, hasRoom] of [
     const count = await page.locator('.bar.top .issue-count').textContent()
     const pages = page.getByRole('complementary', { name: 'Original pages' })
     await press(page, 'Options')
-    await page.getByRole('checkbox', { name: 'Original pages' }).tap()
+    await page.getByRole('switch', { name: 'Original pages' }).tap()
     await pages.waitFor({ state: 'detached' })
     await press(page, `Issues ${Number.parseInt(count ?? '')}`)
     await page.getByLabel('Issues', { exact: true }).waitFor()

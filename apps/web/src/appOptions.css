@@ -1,8 +1,9 @@
 /* The app's own part of Options. */
 
-/* A setting that is not offered, as light or dark in a look with a ground
-   of its own, keeps its room. */
-#options fieldset[hidden] {
+/* A setting that is not offered keeps its room: the score of a dark page while
+   the page is light, and light or dark in a look with a ground of its own. */
+#options fieldset[hidden],
+.by-look > [hidden] {
   display: block;
   visibility: hidden;
 }
@@ -16,7 +17,7 @@
 
 .by-look > * {
   grid-area: 1 / 1;
-  align-self: start;
+  align-self: center;
 }
 
 /* Each setting's choices are pictures of what they give, side by side in
@@ -63,7 +64,7 @@
 }
 
 /* These fill their place once they are bold, and stay on their one line. */
-:is([data-setting='darkScore'], [data-setting='scoreSize']) .name {
+[data-setting='darkScore'] .name {
   white-space: nowrap;
 }
 
@@ -92,26 +93,38 @@
   max-width: calc((100% - 3 * var(--space-8)) / 4);
 }
 
+/* One over the other, joined, in the middle of the room they have, and as
+   large in every look, however thick the look draws their edge. */
 .pictures > .kinds {
-  flex: 1 1 0;
-  display: grid;
-  align-content: center;
-  min-width: 0;
+  box-sizing: border-box;
+  flex: none;
+  flex-direction: column;
+  align-self: center;
+  width: calc((100% - 3 * var(--space-8)) / 4);
+}
+
+/* The looks' row has room for the two kinds, each as high as any control,
+   with the thickest edge a look draws round them. */
+[data-setting='look'] .pictures {
+  min-height: calc(2 * var(--control) + var(--space-8));
 }
 
 .pictures > .kinds[data-away] {
   visibility: hidden;
 }
 
-/* Their words break where letters set large leave the column too narrow, so
-   that nothing slides sideways. */
-.pictures > .kinds > label {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.pictures > .kinds > label + label {
+  border-left: none;
+  border-top: var(--line) solid var(--edge);
 }
 
+/* Their words break where letters set large leave the column too narrow, so
+   that nothing slides sideways. */
 .pictures > .kinds > label > span {
   min-width: 0;
+  min-height: var(--control);
+  padding-inline: var(--space-4);
+  overflow-wrap: anywhere;
 }
 
 /* A look, as the app in small: a bar with a pressed tool, the paper with
@@ -183,46 +196,6 @@
   background: var(--accent);
 }
 
-/* Light, dark, or as the system is: the look's ground with a line of its
-   ink on it, and for the system half of each. */
-.ground {
-  display: flex;
-  width: 100%;
-  height: var(--control);
-  border-radius: var(--round-small);
-  overflow: hidden;
-}
-
-.ground > span {
-  flex: 1;
-  background: var(--paper);
-}
-
-/* Its name is written on it, in its own ink, where both halves show
-   under it. */
-[data-setting='theme'] .pictures > label {
-  display: grid;
-  place-items: center;
-  justify-content: stretch;
-}
-
-[data-setting='theme'] .pictures > label > :is(.name, .ground) {
-  grid-area: 1 / 1;
-}
-
-[data-setting='theme'] .ground {
-  justify-self: stretch;
-}
-
-[data-setting='theme'] .name {
-  z-index: 1;
-  padding: 0 var(--space-2);
-  overflow-wrap: normal;
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: var(--round-small);
-}
-
 /* A colour: a disc of it. */
 [data-setting='accent'] .pictures {
   gap: 0;
@@ -283,56 +256,29 @@
   padding: var(--space-2) 0;
 }
 
-/* The size of the music: the same measure at each size, standing on one
-   line. */
-[data-setting='scoreSize'] .pictures {
-  align-items: end;
-}
-
-[data-setting='scoreSize'] .measure {
-  max-width: 100%;
-  outline: none;
-}
-
-[data-setting='scoreSize'] input:checked + .name + .measure {
-  outline: none;
-}
-
-[data-setting='scoreSize'] label:has(input:checked) {
-  box-shadow: inset 0 -2px 0 var(--ink);
-}
-
 .measure {
   display: block;
   height: auto;
 }
 
-/* Two settings side by side where there is room for both. */
-.pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-12);
+/* What is folded under the colour and the paper has a picture each, and the
+   score of a dark page half the row, as the paper's pictures are wide. */
+[data-setting='darkScore'] .pictures > label {
+  max-width: calc((100% - 2 * var(--space-8)) / 3);
 }
 
-.pair > * {
-  flex: 1 1 calc(8 * var(--options-line));
-}
-
-/* The buttons for syncing and for bringing the app up to date are each in a row
-   with how that stands, and the round label is at the end where there is one. */
-#options :is(.last-line, .sync-line, .refresh-line) {
+/* Syncing, and bringing the app up to date, are a row each: how that stands at
+   the left, and its button at the right. The round label is at the end where
+   there is one. */
+#options .last-line {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-16);
 }
 
-/* One under the other they are about as high as the label. */
 #options .up-to-date {
-  display: grid;
-  gap: var(--space-4);
   flex: 1 1 0;
-  min-width: min-content;
+  min-width: 0;
 }
 
 /* The round label is in Options on a phone alone, whose library has no room

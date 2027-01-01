@@ -63,9 +63,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-8) var(--space-16);
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
   /* Room for the rule that some looks draw here. */
   border-bottom: 2px solid transparent;
+}
+
+/* The cross that closes it: small, square, and with no box round it. */
+.popover-heading > .closes {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  padding: 0;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 :is(.popover-body, .part) {
@@ -112,46 +125,27 @@
   border-color: transparent;
 }
 
-/* How fast the score is played: how much, beside the field's name. */
+/* How fast the score is played: the slider as long as the row leaves it, and
+   how much at its end, as wide whatever it says. */
 .speed input {
+  flex: 1 1 6rem;
+  min-width: 0;
   margin: 0;
-  width: 100%;
   padding: 0;
   border: none;
   background: none;
   accent-color: var(--accent);
 }
 
+.speed > :first-child {
+  flex: 0 0 auto;
+}
+
 .speed .value {
-  color: var(--ink);
+  flex: none;
+  min-width: 4ch;
+  text-align: end;
   font-variant-numeric: tabular-nums;
-}
-
-/* How a score is played is in one row where there is room, with the slider as
-   long as the rest leaves it. */
-.playing {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-12);
-}
-
-.playing > .speed {
-  flex: 1 1 6rem;
-}
-
-/* No wider than what is typed in it needs, or its name. */
-.playing > .field:not(.speed) {
-  grid-template-columns: minmax(4.5rem, max-content);
-}
-
-.playing > .field:not(.speed) > input {
-  width: 0;
-  min-width: 100%;
-}
-
-.playing > .check {
-  min-height: var(--control);
 }
 
 /* The form a popover holds, or the part of one a choice shows. */
@@ -254,23 +248,6 @@
   color: var(--accent);
 }
 
-/* Two folds side by side while they are folded, the second as wide as the first
-   leaves it, and one that is open across the whole. */
-.folds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-24);
-}
-
-.folds > details:last-child {
-  flex: 1;
-}
-
-.folds > details[open] {
-  flex: 1 0 100%;
-  min-width: 0;
-}
-
 .folded {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -279,18 +256,16 @@
 
 /* What is folded: a line as tall as a button, with what is chosen in it at
    the other end. */
-:is(.popover-body, .part, .done-with, .folds, .people > li) > details {
+:is(.popover-body, .part, .done-with, .people > li) > details {
   display: grid;
 }
 
-:is(.popover-body, .part, .done-with, .folds, .people > li)
-  > details
-  > summary {
+:is(.popover-body, .part, .done-with, .people > li) > details > summary {
   min-height: var(--control);
   align-content: center;
 }
 
-:is(.popover-body, .part, .done-with, .folds) > details > summary > .detail {
+:is(.popover-body, .part, .done-with) > details > summary > .detail {
   float: inline-end;
   line-height: 1lh;
 }
@@ -298,9 +273,7 @@
 /* A part's sounds: each on a row of its own, the button that chooses it
    with its name at one end and its size at the other, and beside it the
    button that plays it. */
-.sounds {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.sounds > .folded {
   gap: var(--space-4);
 }
 
@@ -358,13 +331,12 @@
   gap: var(--space-8);
 }
 
-/* A pair of opposites, or the few answers of a choice, take the width between
-   them. */
-:is(#transpose, .beside) > .segmented {
+/* A pair of opposites takes the width between them. */
+#transpose > .segmented {
   display: flex;
 }
 
-:is(#transpose, .beside) > .segmented > button {
+#transpose > .segmented > button {
   flex: 1 1 auto;
 }
 
@@ -383,6 +355,11 @@
 .field.beside > .segmented {
   flex: 1 1 auto;
   flex-wrap: wrap;
+  display: flex;
+}
+
+.field.beside > .segmented > button {
+  flex: 1 1 auto;
 }
 
 /* Every command, searched by typing. */

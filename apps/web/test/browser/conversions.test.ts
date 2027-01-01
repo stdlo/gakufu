@@ -62,6 +62,7 @@ test('the words and the chord names of a score make a song, from its row and fro
   await choose('Make sheet music')
   await page.locator('.systems svg').first().waitFor()
   await button(page, 'Options').click()
+  await button(page, 'Turn into…').click()
   await button(page, 'Make a song').click()
   await sheet(page).waitFor()
   assert.deepEqual(await chords(page), ['G', 'D'])

@@ -26,13 +26,13 @@ export type ScoreAction = {
 // What is done with a score as it is, wherever it is from. A score opened from
 // a link is offered these and no others: its id can be that of one of the
 // visitor's own, which what changes a score of the library would then change.
-const SHARE_LINK: ScoreAction = {
+export const SHARE_LINK: ScoreAction = {
   label: 'Share a link',
   command: 'shareLink',
   does: 'shareLink',
 }
 // The files a score is made into.
-const EXPORTS: ScoreAction[] = [
+export const EXPORTS: ScoreAction[] = [
   { label: 'Save a copy', command: 'saveCopy', does: 'save', save: saveCopy },
   {
     label: 'Export MusicXML',
@@ -50,8 +50,6 @@ const EXPORTS: ScoreAction[] = [
   },
   { label: 'Export PDF', command: 'print', format: 'PDF', does: 'print' },
 ]
-export const UNCHANGING_ACTIONS: ScoreAction[] = [SHARE_LINK, ...EXPORTS]
-
 // What makes a part that is for one instrument one for each of the others.
 export function instrumentActions(now: Instrument): ScoreAction[] {
   return INSTRUMENTS.filter((instrument) => instrument !== now).map(

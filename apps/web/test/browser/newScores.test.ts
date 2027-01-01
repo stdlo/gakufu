@@ -273,7 +273,7 @@ test('by touch, on a phone, the left hand of an open piano score becomes a recor
   const { page, errors } = await openPhone()
   await page.getByRole('link', { name: /Ode to Joy/ }).tap()
   await page.locator('.systems svg').first().waitFor()
-  await press(page, 'Options', 'Part as a new score')
+  await press(page, 'Options', 'Turn into…', 'Part as a new score')
   await form(page).getByLabel('Take').selectOption('Left hand')
   await form(page).getByLabel('Of a chord').selectOption('Lowest note')
   await form(page).getByText('Left out: right hand, chord notes.').waitFor()

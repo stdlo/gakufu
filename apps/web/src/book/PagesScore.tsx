@@ -10,6 +10,7 @@ import type { StoredBook } from '../db.ts'
 import { Options, WaysByTouch } from '../Options.tsx'
 import { KeptMark } from '../Place.tsx'
 import { ToolsButton } from '../ToolsButton.tsx'
+import { Switch } from '../Setting.tsx'
 import { TypedField } from '../TypedField.tsx'
 import { bookAddress } from './address.ts'
 import { loadBook, loadPiece } from './books.ts'
@@ -182,7 +183,8 @@ export function PagesScore(props: {
         {pdf.said && <p role="status">{pdf.said}</p>}
         {here.said}
       </div>
-      <div className="fields">
+      <fieldset className="settings">
+        <legend>{piece.parts ? 'This score' : 'This book'}</legend>
         <TypedField
           label="Title"
           value={piece.title}
@@ -193,37 +195,31 @@ export function PagesScore(props: {
           value={piece.composer}
           onTyped={(typed) => name('composer', typed)}
         />
-      </div>
-      {pages.length > 1 && (
-        <label className="field">
-          <span>Page, of {pages.length}</span>
-          <input
-            key={current}
-            type="number"
-            min={1}
-            max={pages.length}
-            defaultValue={current}
-            onChange={(event) => {
-              const page = pages[event.target.valueAsNumber - 1]
-              const part = parts.findIndex((one) => one.page === page)
-              if (part !== -1) props.onGo(part)
-            }}
+        {pages.length > 1 && (
+          <label className="setting">
+            <span>Page, of {pages.length}</span>
+            <input
+              key={current}
+              type="number"
+              min={1}
+              max={pages.length}
+              defaultValue={current}
+              onChange={(event) => {
+                const page = pages[event.target.valueAsNumber - 1]
+                const part = parts.findIndex((one) => one.page === page)
+                if (part !== -1) props.onGo(part)
+              }}
+            />
+          </label>
+        )}
+        {props.isWrittenOn && (
+          <Switch
+            name="Marks"
+            isOn={!piece.hidesMarks}
+            onTurn={(isOn) => void run(() => change({ hidesMarks: !isOn }))}
           />
-        </label>
-      )}
-      {props.isWrittenOn && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={!piece.hidesMarks}
-            onChange={(event) => {
-              const hidesMarks = !event.target.checked
-              void run(() => change({ hidesMarks }))
-            }}
-          />
-          <span>Marks</span>
-        </label>
-      )}
+        )}
+      </fieldset>
       <ReadIntoNotes
         piece={stored}
         book={book}
@@ -231,32 +227,21 @@ export function PagesScore(props: {
         onRead={props.onRead}
       />
       {ofBook.length > 0 && (
-        <fieldset className="kind">
+        <fieldset className="settings">
           <legend>As it was</legend>
           {cleaned.map(({ index, page, name }) => (
-            <label key={index} className="check">
-              <input
-                type="checkbox"
-                checked={page.asItWas === true}
-                onChange={(event) => {
-                  const { checked } = event.target
-                  void run(() => props.onAsItWas([index], checked))
-                }}
-              />
-              <span>Page {name}</span>
-            </label>
-          ))}
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={ofBook.every((index) => book.pages[index]?.asItWas)}
-              onChange={(event) => {
-                const { checked } = event.target
-                void run(() => props.onAsItWas(ofBook, checked))
-              }}
+            <Switch
+              key={index}
+              name={`Page ${name}`}
+              isOn={page.asItWas === true}
+              onTurn={(isOn) => void run(() => props.onAsItWas([index], isOn))}
             />
-            <span>Whole book</span>
-          </label>
+          ))}
+          <Switch
+            name="Whole book"
+            isOn={ofBook.every((index) => book.pages[index]?.asItWas)}
+            onTurn={(isOn) => void run(() => props.onAsItWas(ofBook, isOn))}
+          />
         </fieldset>
       )}
       {numbered.some(({ page }) => !isHereAsItCame(page)) && (

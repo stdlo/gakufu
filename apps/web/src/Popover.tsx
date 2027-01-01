@@ -7,12 +7,14 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { markRoot } from './rootMarks.ts'
-import { isPhoneSized } from './screenSizes.ts'
 import type { HelpEntry } from './helpEntries.ts'
+import { Icon } from './icons.tsx'
+import { isPhoneSized } from './screenSizes.ts'
 
 // What the keyboard starts on in a popover: the control that is marked as its
-// start, or else its first control, and of a setting's choices the one that is
-// chosen. A field that waits is left until it is pressed.
+// start, in its heading or under it, or else its first control, and of a
+// setting's choices the one that is chosen. A field that waits is left until it
+// is pressed.
 const STARTS_AT = '[data-starts]'
 const FIRST_CONTROL =
   'input:not([type=radio], [data-waits]), input:checked, select, textarea, button, a[href]'
@@ -230,9 +232,9 @@ function keepTabInside(event: React.KeyboardEvent<HTMLElement>): void {
 // What opens over the page from an `Opener` or a command. One is open at a
 // time, but for one that is held, which stays. The keyboard goes to its
 // first control, and once it closes back to its opener, if that is what the
-// keyboard was on, or to the page. It is closed by its Close button, which a
-// phone needs, having no Escape key, by Escape, by its opener, or by a press
-// outside it.
+// keyboard was on, or to the page. It is closed by the cross at the end of its
+// heading, which a phone needs, having no Escape key, by Escape, by its opener,
+// or by a press outside it.
 export function Popover(props: {
   id: string
   title: string
@@ -251,6 +253,8 @@ export function Popover(props: {
   standsUnder?: string
   // The entry of Help about it, which Help opens at while it is open.
   about?: HelpEntry
+  // What stands in its heading, between its name and the cross.
+  beside?: ReactNode
   // Why what was asked for from it was not done, always in sight.
   refusal?: ReactNode
   // Called as it is about to open, so that what it shows first is already
@@ -310,9 +314,9 @@ export function Popover(props: {
       flushSync(() => setMade(true))
       const first = isWithScore
         ? undefined
-        : (body.current?.querySelector(STARTS_AT) ??
+        : (box.querySelector(STARTS_AT) ??
           body.current?.querySelector(FIRST_CONTROL))
-      body.current?.querySelector('[autofocus]')?.removeAttribute('autofocus')
+      box.querySelector('[autofocus]')?.removeAttribute('autofocus')
       first?.setAttribute('autofocus', '')
       return
     }
@@ -351,12 +355,15 @@ export function Popover(props: {
     >
       <header className="popover-heading">
         <h2>{props.title}</h2>
+        {props.beside}
         <button
           type="button"
+          className="closes"
+          aria-label="Close"
           popoverTarget={props.id}
           popoverTargetAction="hide"
         >
-          Close
+          <Icon name="close" />
         </button>
       </header>
       {props.refusal}

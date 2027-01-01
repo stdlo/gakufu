@@ -50,87 +50,206 @@
   align-content: start;
 }
 
-.tabs {
-  flex: none;
-  display: flex;
-  border-bottom: var(--line) solid var(--edge);
+/* The parts are one joined choice in the heading, between the panel's name,
+   which leaves it the room, and the cross. */
+#options > .popover-heading > h2 {
+  flex: 1 1 auto;
 }
 
-/* The part in sight has a bar of the colour under its name. */
-#options .tabs > button {
-  flex: 1 1 0;
-  min-height: var(--control);
-  background: none;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  color: var(--soft);
+/* The tabs go under the name where letters are set too large for one line. */
+#options > .popover-heading {
+  flex-wrap: wrap;
 }
 
 #options .tabs > button[aria-selected='true'] {
-  color: var(--ink);
-  font-weight: 600;
-  box-shadow: inset 0 -3px 0 var(--accent);
+  background: var(--accent-soft);
+  color: var(--on-pressed);
 }
 
-#options .tabs > button:focus-visible {
-  outline-offset: -2px;
+#options .tabs > button[aria-selected='true']:focus-visible {
+  outline-color: var(--on-pressed);
 }
 
-/* What the app is, in one row where it fits. */
-#options footer {
+/* The ways to the rest of the app are one row at the foot. */
+#options .ways {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-16);
-  padding: var(--space-4) var(--space-16);
-  border-top: var(--line) solid var(--edge);
-  font-size: var(--text-small);
-}
-
-/* Each is as tall as a button, for a finger. */
-#options footer a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--control);
-  min-height: var(--control);
-}
-
-/* The ways to the rest of the app have a row of their own over it. */
-#options .ways {
-  flex: 1 0 100%;
-  display: flex;
   gap: var(--space-8);
+  padding: var(--space-8) var(--space-16);
+  border-top: var(--line) solid var(--edge);
 }
 
-/* Switches stand in two columns while their words fit. */
-.checks {
+/* A group of settings: its name in small letters, and under it a row each,
+   ruled apart. */
+.settings {
   display: grid;
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(100%, 10rem), max-content)
-  );
-  gap: var(--space-4) var(--space-16);
+  grid-template-columns: minmax(0, 1fr);
 }
 
-/* What the build opens is a link among the others, though it goes nowhere. */
-#options .build button {
+.popover-body .settings > legend {
+  margin-bottom: 0;
+}
+
+/* One setting is one row: its name at the left and what is set at the right. A
+   field that is typed in and a row that opens are rows too. */
+.setting,
+#options .field:not(.long),
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
   min-height: var(--control);
+}
+
+/* Where letters are set large, what is set goes under its name. */
+.setting {
+  flex-wrap: wrap;
+}
+
+/* A row's name is read as a line, in ordinary letters: the small print is the
+   name of its group, over it. */
+:is(.setting, #options .field:not(.long), .fold > summary) > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:is(.settings, .folded, .up-to-date)
+  > :is(.setting, .field, .fold, .by-look)
+  + * {
+  border-top: var(--line) solid var(--edge);
+}
+
+/* A button stands at its row's end while nothing is said before it. */
+.setting > p + button {
+  margin-left: auto;
+}
+
+/* What is typed in takes the wider part of its row, as a choice may. */
+#options .field:not(.long) > :is(input, select),
+.setting > select {
+  flex: 0 1 60%;
+  min-width: 0;
+}
+
+.setting > .segmented {
+  max-width: 70%;
+}
+
+/* A row with a joined choice has room for the thickest edge a look draws round
+   one, so that it is as high in one look as in another, and each answer is as
+   high as any control. */
+.setting.choice {
+  min-height: calc(var(--control) + var(--space-8));
+  padding-block: 0;
+}
+
+.setting > .segmented > label > span {
+  min-height: var(--control);
+}
+
+.setting > .segmented > :is(button, label) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* A switch: a track with a knob at its off end, and at the other end, on the
+   look's pressed ground, once it is on. */
+input[role='switch'] {
+  --switch-gap: 2px;
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: color-mix(in srgb, var(--ink) 12%, var(--paper));
+  border: var(--line) solid var(--field-edge);
+  border-radius: var(--round);
+}
+
+input[role='switch']::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--switch-gap);
+  left: var(--switch-gap);
+  aspect-ratio: 1;
+  background: var(--ink);
+  border-radius: max(0px, var(--round) - var(--switch-gap));
+}
+
+input[role='switch']:checked {
+  background: var(--accent-soft);
+  border-color: var(--accent-soft);
+}
+
+input[role='switch']:checked::before {
+  left: auto;
+  right: var(--switch-gap);
+  background: var(--on-pressed);
+}
+
+input[role='switch']:disabled {
+  opacity: 0.5;
+}
+
+/* A row that opens where it stands ends with an arrow, which turns down once
+   it is open. What it holds stands in from its name. */
+.fold > summary {
+  list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(.fold > summary, .about > .setting) > .icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--soft);
+}
+
+:is(.fold:not([open]) > summary, .about > .build) > .icon {
+  rotate: -90deg;
+}
+
+.fold > .folded {
+  padding: var(--space-4) 0 var(--space-12) var(--space-12);
+}
+
+/* A row that leaves the panel, for what changed or for another site, is a row
+   like the others, with no box round it. */
+#options .about > .setting {
   padding: 0;
   background: none;
-  border: none;
+  border-inline: none;
+  border-bottom: none;
+  border-radius: 0;
   box-shadow: none;
-  color: var(--accent);
+  color: inherit;
   font: inherit;
   letter-spacing: inherit;
-  text-decoration: underline;
-  text-transform: inherit;
+  text-align: start;
+  text-decoration: none;
+  text-transform: none;
 }
 
-#options .build button:active {
-  color: var(--ink);
+/* Under the pointer and held down it is told as any button is. */
+@media (hover: hover) {
+  #options .about > .setting:hover {
+    background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+  }
+}
+
+#options .about > .setting:active {
+  background: color-mix(in srgb, var(--ink) 20%, var(--paper));
 }
 
 /* A low screen, as a phone's on its side, has no room to keep the foot in sight.
@@ -147,69 +266,58 @@
     overflow: hidden auto;
   }
 
-  #options .tabs {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--paper);
-  }
-
   #options .part {
     overflow: visible;
-  }
-
-  .done-with > .actions:not(.exporting) {
-    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
   }
 
   /* The other part would have the foot under it as far down as its own end. */
   #options .part[data-off] {
     display: none;
   }
+
+  /* What is done with what is open comes first, so that it is in sight as the
+     panel opens. */
+  #options .done-with {
+    order: -1;
+  }
 }
 
-/* Which score this is. */
-#options p.detail {
-  overflow-wrap: anywhere;
-}
-
-/* What is done with what is open stands over a line, and what is set for it
-   under that. */
+/* What is done with what is open: buttons side by side, three to a line, each
+   as wide as the others, and fewer to a line where letters are so large that a
+   third holds no word. What one of them holds stands in their place, so that
+   the panel is as high with either in sight. */
 .done-with {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-8);
-  padding-bottom: var(--space-12);
-  border-bottom: var(--line) solid var(--edge);
 }
 
-/* What is done with the open score: buttons side by side while their words
-   fit, each as wide as the others. */
+.done-with > .actions {
+  grid-area: 1 / 1;
+  align-content: start;
+}
+
 .actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(5.5rem, (100% - 2 * var(--space-8)) / 3), 1fr)
+  );
   gap: var(--space-8);
 }
 
-/* The kinds of file stand after the word for all of them. */
-.actions.exporting {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.exporting > .tool {
-  flex: 1 1 auto;
+.actions[data-off] {
+  visibility: hidden;
 }
 
 /* Words on two lines have the room for them, with a mouse too. */
 .actions .tool {
   height: auto;
   min-height: var(--control);
+  padding-inline: var(--space-4);
   line-height: 1.15;
 }
 
-:is(.actions, .import-sound) .tool {
+:is(.actions, .import-sound, .ways) .tool {
   background: var(--paper);
   border-color: var(--edge);
 }

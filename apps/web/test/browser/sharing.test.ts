@@ -131,6 +131,7 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
   await newRecorderScore(page, 'Kept')
   for (const key of ['g', 'a']) await page.keyboard.press(key)
   await openFrom(page, 'Options')
+  await page.getByRole('button', { name: 'Export…' }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Save a copy' }).click(),
@@ -383,6 +384,7 @@ test('a score in an imported sound that comes by a link says the soundfont is no
   await page
     .getByRole('button', { name: 'Pluck, Not in this browser' })
     .waitFor()
+  await page.getByRole('button', { name: 'Export…' }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Save a copy' }).click(),
@@ -399,18 +401,24 @@ test('“This score” offers for a score from a link only what works without ke
   await page.locator('.systems svg').first().waitFor()
   await openFrom(page, 'Options')
   const menu = page.getByRole('tabpanel', { name: 'This score' })
-  assert.deepEqual(await menu.locator('.actions button').allTextContents(), [
-    'Share a link',
+  const shown = () =>
+    menu.locator('.actions button').filter({ visible: true }).allTextContents()
+  assert.deepEqual(await shown(), ['Share a link', 'Export…', 'Issues None'])
+  await menu.getByRole('button', { name: 'Export…' }).click()
+  assert.deepEqual(await shown(), [
     'Save a copy',
-    'Issues None',
     'MusicXML',
     'MIDI',
     'PDF',
+    'Back',
   ])
+  await menu.getByRole('button', { name: 'Back' }).click()
   assert.equal(await menu.getByRole('textbox').count(), 0)
   await menu.getByText('Layout', { exact: true }).click()
   assert.deepEqual(
-    await menu.locator('.folds .field > span').allTextContents(),
+    await menu
+      .locator('details :is(.field, .setting) > span:first-child')
+      .allTextContents(),
     ['Line breaks'],
   )
   assert.equal(await menu.getByRole('textbox').count(), 0)

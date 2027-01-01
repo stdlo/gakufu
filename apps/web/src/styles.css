@@ -39,6 +39,9 @@
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
   --control: max(28px, 2rem);
+  /* A switch, for a mouse. */
+  --switch-width: 34px;
+  --switch-height: 18px;
   /* The thin line round a control and between what stands side by side. */
   --line: 1px;
   /* How large the round label's print is where the window has no room for all
@@ -231,7 +234,7 @@ textarea {
 }
 
 /* A box to tick is as tall as the words beside it. */
-input[type='checkbox'] {
+input[type='checkbox']:not([role='switch']) {
   width: 16px;
   height: 16px;
   flex: none;

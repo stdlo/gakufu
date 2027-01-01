@@ -73,9 +73,21 @@
     display: none;
   }
 
-  /* What is left at its foot is one row. */
-  #options .ways {
-    flex: none;
+  /* Its groups stand closer, so that a score's part is whole on the screen. */
+  #options .part {
+    gap: var(--space-2);
+    padding-block: var(--space-4) var(--space-8);
+  }
+
+  /* The two rows that are left stand side by side, with no rule over them, so
+     that the part is whole on the screen. */
+  #options .about {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-16);
+  }
+
+  #options .about > .setting {
+    border-top: none;
   }
 }
 

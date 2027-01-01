@@ -96,8 +96,24 @@
     text-decoration: underline;
   }
 
-  [data-setting='scoreSize'] .pictures .measure {
-    color: CanvasText;
+  /* A switch is told by where its knob is, and on by the system's colour. */
+  input[role='switch'] {
+    forced-color-adjust: none;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+
+  input[role='switch']::before {
+    background: CanvasText;
+  }
+
+  input[role='switch']:checked {
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  input[role='switch']:checked::before {
+    background: HighlightText;
   }
 
   /* The score is ink on its own paper, with the cursors in their colours, as

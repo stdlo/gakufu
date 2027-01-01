@@ -191,7 +191,7 @@ test('nothing of comparing is printed, and whoever is not offered it sees none o
   await page.keyboard.press('=')
   assert.equal(await page.locator(marks).count(), 0)
   await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'Save a copy' }).waitFor()
+  await page.getByRole('button', { name: 'Share a link' }).waitFor()
   assert.equal(await compareButton(page).count(), 0)
   assert.deepEqual(await ticked(page), [0, 1])
   await page.keyboard.press('Escape')
