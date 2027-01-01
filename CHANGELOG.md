@@ -578,6 +578,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- A scroll of the library waits for nothing unless the list is at its top or its foot, and a scroll of a score waits for nothing on a device where no pencil was used.
 - A score that is slow to open has its round way back from the first, not a bar that then goes.
 - “More” opened by key from the circle has the keyboard, and gives it back as it closes.
 - The circle of speeds has its way back by name for a screen reader, and by the arrows.

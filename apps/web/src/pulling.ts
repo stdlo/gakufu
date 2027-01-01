@@ -175,12 +175,40 @@ export function watchPulls(
     else if (at) void goBack()
   }
 
+  // A browser holds a scroll back until a listener that may refuse a finger's
+  // moves has heard of them, and it decides that by the listeners there are
+  // as the finger comes down. Only a list drawn past an end is kept from
+  // scrolling, so the moves can be refused only while the list is at an end.
+  // Anywhere else they are followed and nothing is refused: a list that comes
+  // to its end under the finger still gives from there.
+  let moves: AbortController | undefined
+  let mayRefuse: boolean | undefined
+  function followMoves(): void {
+    const isAtEnd = endPast(1) !== undefined || endPast(-1) !== undefined
+    if (isAtEnd === mayRefuse) return
+    mayRefuse = isAtEnd
+    moves?.abort()
+    moves = new AbortController()
+    body.addEventListener('touchmove', onMove, {
+      passive: !isAtEnd,
+      signal: moves.signal,
+    })
+  }
+
+  function onLifted(event: TouchEvent): void {
+    onUp(event)
+    followMoves()
+  }
+
+  followMoves()
   body.addEventListener('touchstart', onDown, { passive: true, signal })
-  body.addEventListener('touchmove', onMove, { passive: false, signal })
-  body.addEventListener('touchend', onUp, { signal })
-  body.addEventListener('touchcancel', onUp, { signal })
+  body.addEventListener('touchend', onLifted, { signal })
+  body.addEventListener('touchcancel', onLifted, { signal })
+  body.addEventListener('scroll', followMoves, { passive: true, signal })
+  window.addEventListener('resize', followMoves, { signal })
   return () => {
     watching.abort()
+    moves?.abort()
     library.style.removeProperty('--pulled')
   }
 }

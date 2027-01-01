@@ -301,6 +301,43 @@ test(
   },
 )
 
+test(
+  'nothing may refuse a touch that starts on a score until a pencil was used, so that a finger’s scroll waits for nothing',
+  chromiumOnly('Only Chromium lets a test hold a pencil.'),
+  async () => {
+    const { page, errors } = await openApp(820, 1180)
+    const session = await page.context().newCDPSession(page)
+    // The test's own tools listen on the window too, in scripts with no
+    // address.
+    const ofApp = new Set<string>()
+    session.on('Debugger.scriptParsed', ({ scriptId, url }) => {
+      if (url.startsWith('http')) ofApp.add(scriptId)
+    })
+    await session.send('Debugger.enable')
+    const { result } = await session.send('Runtime.evaluate', {
+      expression: 'window',
+    })
+    const { objectId } = result
+    assert.ok(objectId)
+    const refusing = async () => {
+      const { listeners } = await session.send(
+        'DOMDebugger.getEventListeners',
+        { objectId },
+      )
+      const starts = listeners.filter(
+        ({ type, scriptId }) => type === 'touchstart' && ofApp.has(scriptId),
+      )
+      return starts.filter(({ passive }) => !passive).length
+    }
+    const note = await notehead(page, 1)
+    assert.equal(await refusing(), 0)
+    const pencil = await pencilOn(page, note)
+    await pencil.up()
+    assert.equal(await refusing(), 1)
+    assert.deepEqual(errors, [])
+  },
+)
+
 test('the finger that is held on a chord is taken away by itself', async () => {
   const { page, errors, finger } = await openApp()
   const chord = await notehead(page, 4)

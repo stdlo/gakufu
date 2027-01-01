@@ -844,6 +844,43 @@ test(
 )
 
 test(
+  'a finger’s moves on the library can be refused only while the list is at an end, so that a scroll from anywhere else waits for nothing',
+  chromiumOnly('only Chromium tells a test which listeners may refuse a touch'),
+  async () => {
+    const page = await openOnPhone()
+    await page.setViewportSize({ width: 390, height: 220 })
+    const session = await page.context().newCDPSession(page)
+    const { result } = await session.send('Runtime.evaluate', {
+      expression: 'document.body',
+    })
+    const { objectId } = result
+    assert.ok(objectId)
+    const refusing = async () => {
+      const { listeners } = await session.send(
+        'DOMDebugger.getEventListeners',
+        { objectId },
+      )
+      const moves = listeners.filter(({ type }) => type === 'touchmove')
+      return moves.filter(({ passive }) => !passive).length
+    }
+    // Resolves once the page has heard of the scroll, a frame after it.
+    const scrollTo = (top: number) =>
+      page.evaluate((top) => {
+        document.body.scrollTo(0, top)
+        return new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve))
+        })
+      }, top)
+    assert.equal(await refusing(), 1)
+    await scrollTo(40)
+    assert.equal(await refusing(), 0)
+    await scrollTo(10_000)
+    assert.equal(await refusing(), 1)
+    await page.context().close()
+  },
+)
+
+test(
   'the library pulled down far enough looks for a newer build, says how that ended, and offers one again without loading it',
   chromiumOnly('only Chromium is told of a finger that is held'),
   async (t) => {

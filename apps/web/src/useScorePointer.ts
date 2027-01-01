@@ -40,6 +40,7 @@ import {
   selectTowards,
 } from './selection.ts'
 import { AGAIN_REACH, DOUBLE_TAP_MS } from './pointer.ts'
+import { useSettings } from './settings.ts'
 import { isFingerTaken, keepPageStill, takeFinger } from './stillPage.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import {
@@ -168,7 +169,12 @@ export function useScorePointer(
   // first then does nothing more, whatever it was at. The hand that holds a
   // pencil does nothing at all: nothing else hears of it, and it neither
   // scrolls nor presses.
+  //
+  // A browser holds a scroll back until a listener that may refuse a touch has
+  // heard of it. Only a hand is refused, and there is one only where a pencil
+  // was ever used, so on every other device nothing here can refuse.
   const hand = useHand()
+  const hasPencil = useSettings().pencil === 'used'
   useEffect(() => {
     let isOfHand = false
     function onSecondFinger(event: PointerEvent) {
@@ -192,12 +198,14 @@ export function useScorePointer(
     const watching = new AbortController()
     const first = { capture: true, signal: watching.signal }
     window.addEventListener('pointerdown', onSecondFinger, first)
-    window.addEventListener('touchstart', onTouchStart, {
-      ...first,
-      passive: false,
-    })
+    if (hasPencil) {
+      window.addEventListener('touchstart', onTouchStart, {
+        ...first,
+        passive: false,
+      })
+    }
     return () => watching.abort()
-  }, [hand])
+  }, [hand, hasPencil])
 
   function putNoteBack() {
     const note = contact.current?.note ?? mouseDrag.current?.note
