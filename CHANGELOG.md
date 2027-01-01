@@ -6,8 +6,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- What you play is chosen from buttons in sight over Record's round button, not in a menu.
 - A whistle, a voice, or a recorder is heard as well late in a recording as at its start, from a sound file and from a microphone that hands over 44,100 samples a second. Notes were cut in two where nobody played one again, the more the longer the take.
-- Record's first step is a clock, the wave, and one round button, and it names the note it hears. What is played, and the beat to play to, are each chosen in a menu.
+- Record's first step is a clock, the wave, and one round button, and it names the note it hears. The beat to play to is chosen in a menu.
 - The metronome's beat is a row of numbered blocks, the one that sounds filled, to be read across a room. Its tempo has its word, as “Andante”, and its sound is chosen on it.
 - The tuner says one thing at a time: the note, then “Tighten”, “Loosen”, or “In tune”, with the string and how far off it is in small print, as “20 cents low”. In tune, its whole face is filled. A string that is held is let go by a second press, where “Auto” was.
 - A tool's settings are on the tool: what A is in hertz is under the tuner's strings. Options over a tool is the app's alone.

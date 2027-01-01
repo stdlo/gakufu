@@ -44,42 +44,44 @@ function said({ phase, seconds, sounding }: Recorder) {
   )
 }
 
-// What a take is made with, each in a menu of the system's: what plays it,
-// and to what beat.
+// What a take is made with: what plays it, which stands in sight since it
+// settles how the take is heard, and in a menu of the system's to what beat.
 function TakeChoices() {
   const { played, playedTo, tempo, beats } = useToolSettings()
   return (
     <>
-      <div className="tool-line">
-        <select
-          aria-label="What do you play?"
-          value={played}
-          onChange={({ target: { value } }) => {
-            if (isKeyOf(PLAYED, value)) chooseForTools({ played: value })
-          }}
-        >
-          {Object.entries(PLAYED)
-            .filter(([choice]) => choice !== 'midi' || hasMidi())
-            .map(([choice, name]) => (
-              <option key={choice} value={choice}>
-                {name}
-              </option>
-            ))}
-        </select>
-        <select
-          aria-label="Beat to play to"
-          value={playedTo}
-          onChange={({ target: { value } }) => {
-            if (isKeyOf(PLAYED_TO, value)) chooseForTools({ playedTo: value })
-          }}
-        >
-          {Object.entries(PLAYED_TO).map(([choice, name]) => (
-            <option key={choice} value={choice}>
+      <div
+        className="segmented take-played"
+        role="group"
+        aria-label="What do you play?"
+      >
+        {Object.entries(PLAYED)
+          .filter(([choice]) => choice !== 'midi' || hasMidi())
+          .map(([choice, name]) => (
+            <button
+              key={choice}
+              aria-pressed={choice === played}
+              onClick={() => {
+                if (isKeyOf(PLAYED, choice)) chooseForTools({ played: choice })
+              }}
+            >
               {name}
-            </option>
+            </button>
           ))}
-        </select>
       </div>
+      <select
+        aria-label="Beat to play to"
+        value={playedTo}
+        onChange={({ target: { value } }) => {
+          if (isKeyOf(PLAYED_TO, value)) chooseForTools({ playedTo: value })
+        }}
+      >
+        {Object.entries(PLAYED_TO).map(([choice, name]) => (
+          <option key={choice} value={choice}>
+            {name}
+          </option>
+        ))}
+      </select>
       {playedTo !== 'none' && (
         <>
           <div className="tool-line whole">

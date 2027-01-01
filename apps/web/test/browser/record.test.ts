@@ -35,6 +35,14 @@ async function goToRecord(page: Page): Promise<void> {
 
 const status = (page: Page) => page.getByRole('status')
 
+const recordButton = (page: Page) =>
+  page.getByRole('main').getByRole('button', { name: 'Record', exact: true })
+
+const choicePlayed = (page: Page, name: string) =>
+  page
+    .getByRole('group', { name: 'What do you play?' })
+    .getByRole('button', { name, exact: true })
+
 async function says(page: Page, words: string): Promise<void> {
   await status(page).getByText(words, { exact: true }).waitFor()
 }
@@ -86,7 +94,7 @@ async function makeScore(page: Page): Promise<Score> {
 test('what is played into the microphone is heard, and is there to put right', async () => {
   const { page, errors } = await openApp(microphoneByTheSpeakers)
   await goToRecord(page)
-  await page.getByRole('main').getByRole('button', { name: 'Record' }).click()
+  await recordButton(page).click()
   await page.getByText('Allow the microphone.').waitFor()
   await page.evaluate(() => window.standIn.allow())
   await page.getByRole('timer').getByText('0:00').waitFor()
@@ -305,9 +313,7 @@ test('a take that is played to the click has its beats, and no click is heard as
 test('the keys of a MIDI keyboard are a take with no recording, there after a reload', async () => {
   const { page, errors } = await openApp(midiKeyboard)
   await goToRecord(page)
-  await page
-    .getByLabel('What do you play?')
-    .selectOption({ label: 'MIDI keyboard' })
+  await choicePlayed(page, 'MIDI keyboard').click()
   await page.getByLabel('Beat to play to').selectOption({ label: 'To a click' })
   await page.keyboard.press('Space')
   const downbeat = await firstBeat(page)

@@ -139,6 +139,13 @@
   min-width: var(--control);
 }
 
+/* A name of two words stands on two lines, so that all have a line to share on
+   the narrowest phone. */
+.take-played > button {
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
 /* The foot of the first step: the one round button in its middle, which
    records and stops, and the way to a sound file beside it. */
 .take-foot {
