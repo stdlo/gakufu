@@ -847,9 +847,9 @@ function roomOnPage(page: Page) {
       return found.getBoundingClientRect()
     }
     const margin = box('.foot-margin')
-    const shown = getComputedStyle(
-      document.querySelector('.foot-margin') ?? document.body,
-    ).opacity
+    const shown = document
+      .querySelector('.foot-margin')
+      ?.checkVisibility({ opacityProperty: true })
     return {
       buttons: Math.max(box('.way-back').bottom, box('.options-opener').bottom),
       title: box('.heading h2').top,
@@ -858,7 +858,7 @@ function roomOnPage(page: Page) {
       byThumb: Math.min(box('.plays .tool').top, box('.circle-button').top),
       byThumbFoot: box('.circle-button').bottom,
       paper: margin.top + 24,
-      isPaperShown: shown === '1',
+      isPaperShown: shown,
     }
   })
 }
@@ -872,11 +872,11 @@ for (const { width, height, top, bottom } of COVERED) {
     assert.equal(atRest.title, atRest.buttons + 16)
     assert.ok(atRest.composer > atRest.title)
     assert.ok(atRest.music > atRest.composer)
-    // Over what covers the foot of the screen, on paper that is whole from a
-    // little over them.
+    // Over what covers the foot of the screen, and on a phone on paper that is
+    // whole from a little over them. On a wider screen it would hide a line.
     assert.equal(atRest.byThumbFoot, height - bottom)
-    assert.equal(atRest.paper, atRest.byThumb - 12)
-    assert.equal(atRest.isPaperShown, true)
+    assert.equal(atRest.isPaperShown, width < 660)
+    if (width < 660) assert.equal(atRest.paper, atRest.byThumb - 12)
 
     await page.locator('.sheet').evaluate((sheet) => sheet.scrollBy(0, 160))
     await page.locator('.sheet[data-scrolled]').waitFor()

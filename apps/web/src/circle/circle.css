@@ -433,6 +433,14 @@
   pointer-events: none;
 }
 
+/* On a wider screen it would hide a whole line of the music to clear a corner
+   of it. */
+@media (width > 660px) {
+  .foot-margin {
+    display: none;
+  }
+}
+
 .sheet[data-scrolled] ~ .foot-margin,
 .editor[data-full-screen] .foot-margin {
   opacity: 0;
