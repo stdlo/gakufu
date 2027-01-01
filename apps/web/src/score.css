@@ -86,11 +86,14 @@
   box-shadow: none;
 }
 
-/* The room under the music is paper there too. */
-.sheet.full .page::after {
-  content: '';
-  display: block;
-  height: 40dvh;
+/* The room under the music is paper there too, but takes none when it is
+   printed. */
+@media screen {
+  .sheet.full .page::after {
+    content: '';
+    display: block;
+    height: 40dvh;
+  }
 }
 
 /* Nothing is selected to be worked on while reading, so no note is marked. */

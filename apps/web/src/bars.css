@@ -685,23 +685,25 @@
 }
 
 /* As far down as the buttons reach and 16 pixels more, with the page's own
-   padding as a part of it. */
-.editor:has(> .bar.top[data-bare]) .sheet.full .page::before {
-  content: '';
-  display: block;
-  height: calc(
-    max(var(--space-8), var(--inset-top)) + 44px + 16px - var(--space-24)
-  );
-}
+   padding as a part of it. Paper has no buttons. */
+@media screen {
+  .editor:has(> .bar.top[data-bare]) .sheet.full .page::before {
+    content: '';
+    display: block;
+    height: calc(
+      max(var(--space-8), var(--inset-top)) + 44px + 16px - var(--space-24)
+    );
+  }
 
-.editor:has(> .bar.top[data-bare]) .stage::before {
-  content: '';
-  position: absolute;
-  z-index: 2;
-  inset: 0 0 auto;
-  height: calc(var(--inset-top) + var(--space-8));
-  background: linear-gradient(var(--paper) 40%, transparent);
-  pointer-events: none;
+  .editor:has(> .bar.top[data-bare]) .stage::before {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    inset: 0 0 auto;
+    height: calc(var(--inset-top) + var(--space-8));
+    background: linear-gradient(var(--paper) 40%, transparent);
+    pointer-events: none;
+  }
 }
 
 /* A tap in the middle of the page takes the buttons away and brings them

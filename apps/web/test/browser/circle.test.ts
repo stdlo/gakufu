@@ -623,6 +623,20 @@ for (const { width, height, top, bottom } of COVERED) {
   })
 }
 
+test(
+  'on paper a score read by touch starts at the top and has none of the buttons over its page, so that what fits on one sheet takes one',
+  chromiumOnly('Only Chromium prints to a file'),
+  async () => {
+    const { page, errors } = await openApp()
+    await coverEdges(page, { top: 59, bottom: 34 })
+    const printed = (await page.pdf({ format: 'A4' })).toString('latin1')
+    assert.equal(printed.match(/\/Type\s*\/Page\b/g)?.length, 1)
+    await page.emulateMedia({ media: 'print' })
+    assert.deepEqual(await pressedOverScore(page), [])
+    assert.deepEqual(errors, [])
+  },
+)
+
 test('with several notes selected the button by the thumb opens their circle, and a choice is done to them all', async () => {
   const { page, errors, finger } = await openApp()
   await finger.hold(await notehead(page, 1))

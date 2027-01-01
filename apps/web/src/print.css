@@ -3,11 +3,9 @@
 
 @media print {
   .bar,
-  .under-score,
   .list-bar,
   .find-line,
   .verse-text,
-  .status,
   .report,
   .source,
   .compare,
@@ -19,9 +17,12 @@
     display: none;
   }
 
-  /* The styles of what stands beside the score come after these, as the editor
-     does, so its place there is named to win over them. */
-  .work > .side {
+  /* Of what stands beside the score, over it, and under it nothing is printed.
+     The styles of those come after these, as the editor does, so the place each
+     has there is named to win over them. */
+  .work > .side,
+  .stage > :not(.sheet),
+  .editor > .foot {
     display: none;
   }
 
