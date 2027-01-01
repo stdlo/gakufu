@@ -379,6 +379,7 @@ test('a copy a page left that the browser has no room for is not tried again and
   await desk.evaluate(beFull)
   await desk.addInitScript(beFull)
   await leaveCopy(desk, 'Aria', 'Aria in G')
+  await desk.clock.install()
   await desk.reload()
   await row(desk, 'Aria').waitFor()
   await turnsOver(desk)
@@ -386,15 +387,21 @@ test('a copy a page left that the browser has no room for is not tried again and
     desk.evaluate(
       () => (window as unknown as { state: { refused: number } }).state.refused,
     )
+  // Seconds of the page's clock, each with what it brings on done: a try that
+  // it brought is in the storage before the score is read there.
+  const secondsPass = async (count: number) => {
+    for (let second = 0; second < count; second += 1) {
+      await desk.clock.runFor(1000)
+      await stored(desk, 'Aria')
+    }
+  }
   // What follows the first sync asks for the library too, a few times, and
-  // then a second goes by with no try: one that kept coming would end the
-  // test at its time limit.
-  await until(async () => (await refused()) > 0)
-  await until(async () => {
-    const before = await refused()
-    await desk.waitForTimeout(1000)
-    return (await refused()) === before
-  })
+  // then half a minute goes by with no try.
+  await secondsPass(10)
+  const before = await refused()
+  assert.ok(before > 0)
+  await secondsPass(30)
+  assert.equal(await refused(), before)
 
   await desk.evaluate(() => {
     const { state } = window as unknown as { state: { isFull: boolean } }
