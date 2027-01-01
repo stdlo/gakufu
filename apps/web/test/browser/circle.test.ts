@@ -210,22 +210,34 @@ test('a finger that rests for less than half a second, or creeps, scrolls, and a
   // Only the test moves the clock: on a slow machine the time between two
   // of its steps would count as resting too.
   await page.clock.install()
-  await stopClockIn(page, 0)
+  await stopClockIn(page, 1000)
+  const sheet = page.locator('.sheet')
+  await sheet.evaluate((sheet) =>
+    sheet.addEventListener(
+      'scrollend',
+      () => sheet.setAttribute('data-came-to-rest', ''),
+      { once: true },
+    ),
+  )
   await finger.down(note)
   await page.clock.runFor(450)
   assert.equal(await circleOn(page).count(), 0)
   await finger.by(0, -150)
   await finger.up()
   assert.ok((await scrolled(page)) > 0)
-  await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
+  // The page goes on by itself once the finger has left it, and would take the
+  // note from under the next one.
+  await sheet.and(page.locator('[data-came-to-rest]')).waitFor()
+  await sheet.evaluate((sheet) => sheet.scrollTo(0, 0))
 
   await finger.down(note)
   await page.clock.runFor(300)
   await finger.by(0, -8)
   await page.clock.runFor(300)
   assert.equal(await circleOn(page).count(), 0)
-  // It holds what it was on, once it is still.
-  await page.clock.runFor(200)
+  // It holds what it was on, once it has been still for half a second, by
+  // whenever the page heard of its last step.
+  await page.clock.runFor(500)
   await circleOn(page).waitFor()
   await finger.by(0, -150)
   assert.equal(await page.locator('[data-lit]').count(), 0)
@@ -698,7 +710,7 @@ test('while a score is only read, a scroll that began with a rest makes no choic
   const note = await notehead(page, 1)
   // Only the test moves the clock, which says how long the finger rests.
   await page.clock.install()
-  await stopClockIn(page, 0)
+  await stopClockIn(page, 1000)
   await finger.down(note)
   await page.clock.runFor(500)
   await circleOn(page).waitFor()

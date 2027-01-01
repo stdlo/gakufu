@@ -1055,9 +1055,11 @@ export async function goOnWithCode(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Start syncing' }).click()
 }
 
-// Types the letters of a code on a device whose camera there is none of.
+// Types the letters of a code on a device whose camera there is none of. That
+// there is none is said first, which moves what stands under it.
 export async function typeCode(page: Page, letters: string): Promise<void> {
   await openScanner(page)
+  await inPanel(page, 'The camera can’t be used. Type the code.').waitFor()
   await nameServer(page)
   await page.getByLabel('Or type the code').fill(letters)
   await page.getByRole('button', { name: 'Start syncing' }).click()
