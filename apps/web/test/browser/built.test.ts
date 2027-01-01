@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { odeToJoy } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
 import { chromiumOnly, skippedIn } from '@gakufu/test-browser'
-import { printedPdf } from './madeBook.ts'
+import { chooseInImport, printedPdf } from './madeBook.ts'
 import { soundFile } from './soundFile.ts'
 import {
   LISTENED,
@@ -53,10 +53,9 @@ test('a book is kept as its pages with nothing fetched for it before and none of
     if (request.method() !== 'GET') sent.push(request.url())
   })
   await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page.getByLabel('PDF or photos').setInputFiles(printedPdf(3))
+  await chooseInImport(page, printedPdf(3))
   assert.deepEqual([...askedLater(), ...askedOfReader()], [])
-  await page.getByRole('button', { name: 'Keep as pages' }).click()
+  await page.getByRole('button', { name: 'Keep the pages' }).click()
   await page.getByRole('button', { name: 'Keep', exact: true }).click()
   const drawn = (name: string) =>
     page.getByRole('img', { name, exact: true }).locator('canvas[data-drawn]')

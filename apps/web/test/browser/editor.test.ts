@@ -8,7 +8,7 @@ import type { Page } from 'playwright'
 import { drawnAtWidth, laidOut } from './laidOut.ts'
 import { savedScore, storedScore } from './savedScore.ts'
 import {
-  ANOTHER_WAY,
+  openScript,
   firstVoice,
   focusedName,
   newRecorderScore,
@@ -742,9 +742,8 @@ test('what a button of the library opens is alone, under it, and takes and gives
   await page.setViewportSize({ width: 1440, height: 900 })
   const opened = [
     ['New', 'Title'],
-    ['Import PDF', 'PDF or photos'],
     ['Paste a tab', 'Tab or chord sheet'],
-    ['Import', 'Open a file'],
+    ['Import', 'Choose files'],
     ['Options', 'Label'],
     // What Help holds is fetched when it is opened, and its search is
     // there before that.
@@ -752,7 +751,7 @@ test('what a button of the library opens is alone, under it, and takes and gives
   ] as const
   for (const [name, first] of opened) {
     // One that is opened from inside another stands where that one stood.
-    const isInside = name === 'Import PDF' || name === 'Paste a tab'
+    const isInside = name === 'Paste a tab'
     if (isInside) await openFrom(page, 'Import')
     await page.getByRole('button', { name, exact: true }).click()
     assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
@@ -874,15 +873,13 @@ test('why a file was not opened is said in the popover that is open', async () =
     mimeType: 'text/plain',
     buffer: Buffer.from('Not music'),
   }
-  await openFrom(page, 'Import')
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page.getByText(ANOTHER_WAY).click()
+  await openScript(page)
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
     page.getByRole('button', { name: 'Open both files' }).click(),
   ])
   await chooser.setFiles(notMusic)
-  const asked = page.getByRole('dialog', { name: 'Import PDF' })
+  const asked = page.getByRole('dialog', { name: 'Read with a script' })
   await asked.getByRole('alert').getByText('notes.txt').waitFor()
   await page.keyboard.press('Escape')
   await refusal.waitFor({ state: 'detached' })

@@ -11,4 +11,4 @@ export function sizeInWords(bytes: number): string {
 
 // What reading pages into notes takes, said before it is begun.
 export const READING_TAKES =
-  '“Read” downloads 200 MB, once. About a minute a page.'
+  'Reading the notes downloads 200 MB, once. About a minute a page.'

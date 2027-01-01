@@ -82,7 +82,7 @@ export function readFile(
     return { ...piece, score: { ...piece.score, id } }
   }
   if (start.startsWith('%PDF')) {
-    throw new Error('A PDF opens from “Import PDF”.')
+    throw new Error('A PDF opens from “Import”, in the library.')
   }
   if (!start.startsWith('<')) return readSongText(bytes, id)
   if (isMscx(text)) return importMuseScore({ mscx: text }, id)

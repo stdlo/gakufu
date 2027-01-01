@@ -18,19 +18,23 @@ import { SoundState } from './SoundState.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { hint } from './Tool.tsx'
 
+// What an entry shows besides its lines, which the screen Help is on gives it.
+type Told = Pick<HelpEntriesProps, 'opening' | 'underPdf'>
+
 function isEntry(name: string | undefined): name is HelpEntry {
   return name !== undefined && name in ENTRIES
 }
 
 // What an entry says. That of the sounds has the state the sound is in, for a
 // score that stays silent, as it is at this opening of Help.
-function Lines(props: { entry: HelpEntry; opening: number }) {
+function Lines(props: { entry: HelpEntry; told: Told }) {
   return (
     <>
       {ENTRIES[props.entry].lines.map((line) => (
         <p key={line}>{line}</p>
       ))}
-      {props.entry === 'sounds' && <SoundState key={props.opening} />}
+      {props.entry === 'sounds' && <SoundState key={props.told.opening} />}
+      {props.entry === 'pdf' && props.told.underPdf}
     </>
   )
 }
@@ -39,14 +43,14 @@ function Lines(props: { entry: HelpEntry; opening: number }) {
 function Here(props: {
   entry: HelpEntry
   where: Where | undefined
-  opening: number
+  told: Told
 }) {
   const { entry, where } = props
   const keys = where ? keysHere(entry, where) : []
   return (
     <section id={`help-${entry}`}>
       <h3>{ENTRIES[entry].title}</h3>
-      <Lines entry={entry} opening={props.opening} />
+      <Lines entry={entry} told={props.told} />
       {keys.length > 0 && (
         <>
           <h3>Keys here</h3>
@@ -70,7 +74,7 @@ function Here(props: {
 
 // An entry of the list, closed until it is pressed. Its lines are there once
 // it is open, so that the state of the sound is read only when it is shown.
-function Folded(props: { topic: Topic; opening: number }) {
+function Folded(props: { topic: Topic; told: Told }) {
   const [isOpen, setOpen] = useState(false)
   return (
     <details
@@ -78,7 +82,7 @@ function Folded(props: { topic: Topic; opening: number }) {
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>{ENTRIES[props.topic].title}</summary>
-      {isOpen && <Lines entry={props.topic} opening={props.opening} />}
+      {isOpen && <Lines entry={props.topic} told={props.told} />}
     </details>
   )
 }
@@ -89,7 +93,7 @@ function Folded(props: { topic: Topic; opening: number }) {
 // shows the entries that have its words, open. `about` names what is on the
 // screen, and `where` is where the editor is.
 export function HelpEntries(props: HelpEntriesProps) {
-  const { where, text, about, opening } = props
+  const { where, text, about, ...told } = props
   const usesCircle = useCircle()
   const isCircleOffered = useTried('circleMenu')
   const isCompareOffered = useTried('compareMeasures')
@@ -108,7 +112,7 @@ export function HelpEntries(props: HelpEntriesProps) {
         {found.map((entry) => (
           <section key={entry}>
             <h3>{ENTRIES[entry].title}</h3>
-            <Lines entry={entry} opening={opening} />
+            <Lines entry={entry} told={told} />
           </section>
         ))}
         {found.length === 0 && <p>Nothing here has those words.</p>}
@@ -123,11 +127,11 @@ export function HelpEntries(props: HelpEntriesProps) {
   return (
     <>
       {here.map((entry) => (
-        <Here key={entry} entry={entry} where={where} opening={opening} />
+        <Here key={entry} entry={entry} where={where} told={told} />
       ))}
       {here.length > 0 && <h3>More</h3>}
       {TOPIC_NAMES.filter((topic) => !here.includes(topic)).map((topic) => (
-        <Folded key={topic} topic={topic} opening={opening} />
+        <Folded key={topic} topic={topic} told={told} />
       ))}
       <p className="manual">
         <a href={`${SOURCE}#using-it`} target="_blank" rel="noopener">

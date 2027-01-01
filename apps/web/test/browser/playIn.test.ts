@@ -1,5 +1,5 @@
 // Playing into a score from a MIDI instrument, a take whose sound fails,
-// and the other way to read a PDF that Import PDF offers.
+// and the other way to read a PDF that Help offers.
 
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { address } from './app.ts'
 import { savedScore } from './savedScore.ts'
 import {
-  ANOTHER_WAY,
+  openScript,
   chooseInWindow,
   newPianoScore,
   newRecorderScore,
@@ -35,13 +35,9 @@ import {
   step,
 } from './playInPage.ts'
 
-test('importing a PDF offers the scripts as another way, and asks for a service only when unfolded', async () => {
+test('Help on reading a PDF offers the scripts as another way, and asks for a service only when unfolded', async () => {
   const { page, errors } = await openApp()
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  const windows = page.getByRole('link', { name: 'for Windows' })
-  assert.equal(await windows.isVisible(), false)
-  await page.getByText(ANOTHER_WAY).click()
+  await openScript(page)
   for (const [link, name, firstLine] of [
     ['for Windows', 'convert.ps1', '<#'],
     ['for Mac, Linux, or WSL', 'convert.sh', '#!/bin/sh'],

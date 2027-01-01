@@ -825,8 +825,10 @@
   font-size: var(--text-small);
 }
 
-/* The way to syncing is a word of the line, as large as a finger needs. */
-.library .at-risk > button {
+/* A way that is a word of its line, as large as a finger needs: to syncing,
+   and to a folder. */
+.library .at-risk > button,
+.or-folder > button {
   min-width: var(--control);
   padding: 0;
   border: 0;

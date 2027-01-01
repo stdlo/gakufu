@@ -39,6 +39,11 @@ export function readScoreFile(file: File): Promise<Uint8Array> {
   )
 }
 
+// A PDF, or a photo of a page: what is read into notes or kept as pages.
+export function isOfPages({ name, type }: File): boolean {
+  return /\.(pdf|png|jpe?g)$/i.test(name) || /^image\/(png|jpeg)$/.test(type)
+}
+
 // Audiveris's project file, which holds the pages a score was read from.
 export function isProjectFile(file: File): boolean {
   return /\.omr$/i.test(file.name)

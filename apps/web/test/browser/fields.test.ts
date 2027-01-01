@@ -126,8 +126,10 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await lookIn('Options', 'Help')
   await lookIn('New')
   await lookIn('Import', 'Paste a tab')
-  await press(page, 'Import', 'Import PDF')
-  await page.getByText('A script, for lyrics too').tap()
+  // By touch alone: a key would turn Find into a line.
+  await press(page, 'Options', 'Help')
+  await page.locator('#help-pdf > summary').tap()
+  await press(page, 'A script, for lyrics too')
   await page.locator('[name=endpoint]').waitFor({ state: 'attached' })
   await look()
   await close()

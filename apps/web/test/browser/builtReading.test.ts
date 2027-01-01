@@ -22,21 +22,20 @@ import {
   unendingFetch,
   workersEnded,
 } from './builtSite.ts'
+import { chooseInImport } from './madeBook.ts'
 
-test('“Cancel” ends the reader’s workers, and “Read” is there again with the file still chosen', async () => {
+test('“Cancel” ends the reader’s workers, and “Read the notes” is there again with the file still chosen', async () => {
   const page = await openControlled()
   await chooseMinuet(page)
   await pressRead(page)
   await page.getByText('Fetching the reader…').waitFor()
   assert.ok(page.workers().length > 0)
   await cancelReading(page)
-  await page.getByRole('button', { name: 'Read', exact: true }).waitFor()
-  assert.equal(
-    await page
-      .getByLabel('PDF or photos')
-      .evaluate((input: HTMLInputElement) => input.files?.[0]?.name),
-    'bach-minuet-bwv-anh-120.pdf',
-  )
+  await page.getByRole('button', { name: 'Read the notes' }).waitFor()
+  await page
+    .locator('#import-pdf')
+    .getByText('bach-minuet-bwv-anh-120.pdf')
+    .waitFor()
   // Nothing is left that could still write a score.
   assert.equal(await page.getByRole('link', { name: /Minuet/ }).count(), 0)
   await page.context().close()
@@ -68,19 +67,19 @@ test('a PDF that is damaged or locked with a password says so, and not that the 
     `/O <${'11'.repeat(32)}> /U <${'22'.repeat(32)}> >>\nendobj\n` +
     'trailer\n<< /Root 1 0 R /Encrypt 3 0 R ' +
     `/ID [<${'33'.repeat(16)}> <${'33'.repeat(16)}>] /Size 4 >>\n%%EOF\n`
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
   for (const [name, content, said] of [
     ['cut.pdf', 'not a PDF', 'cut.pdf couldn’t be opened as a PDF.'],
     ['kept.pdf', locked, 'kept.pdf has a password.'],
   ] as const) {
-    await page.getByLabel('PDF or photos').setInputFiles({
+    await page.getByRole('button', { name: 'Import', exact: true }).click()
+    await chooseInImport(page, {
       name,
       mimeType: 'application/pdf',
       buffer: Buffer.from(content),
     })
     await pressRead(page)
     await page.getByRole('alert').getByText(said).waitFor()
+    await page.keyboard.press('Escape')
   }
   await page.context().close()
 })

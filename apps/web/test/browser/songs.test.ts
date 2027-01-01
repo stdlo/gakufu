@@ -976,7 +976,7 @@ test('a song is saved as a file of its own and as ChordPro from its row, and eit
   assert.deepEqual(errors, [])
 })
 
-test('“Open a file” takes words with chords from an older program and names them after the file, and a tab with words, and refuses a tab alone and what is no text', async () => {
+test('“Choose files” takes words with chords from an older program and names them after the file, and a tab with words, and refuses a tab alone and what is no text', async () => {
   const { page, errors } = await openApp()
   await openFile(
     page,
@@ -1004,8 +1004,8 @@ test('“Open a file” takes words with chords from an older program and names 
       'It is a tab with no words. Paste it in “Paste a tab”.',
     ],
     [
-      'photo.jpg',
-      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
+      'picture.gif',
+      Buffer.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00]),
       'It is not a Gakufu, MusicXML, MuseScore, MIDI, or ChordPro file.',
     ],
   ] as const) {

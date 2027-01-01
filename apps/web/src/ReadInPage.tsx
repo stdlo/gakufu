@@ -27,14 +27,23 @@ type Chosen = { files: File[]; typed: string }
 
 type Importing = Awaited<ReturnType<typeof loadImportPages>>
 
-// Reads the music of a PDF, or of photos of its pages, in the page itself,
-// and saves it as a score. Pages that several pieces are found on open to be
+// What was chosen, by its name, or by how many there are of it.
+function namedAs(files: File[]): string {
+  const [first] = files
+  return files.length === 1 && first ? first.name : `${files.length} files`
+}
+
+// Asks the one thing there is to ask of a PDF, or of photos of its pages, that
+// was chosen: whether its notes are read, in the page itself, into a score, or
+// its pages kept as they are. Pages that several pieces are found on open to be
 // cut into them first.
 export function ReadInPage(props: {
+  files: File[]
   onImported: (id: string, report: ImportReport) => void
   // The pages are to be kept as they are, and nothing on them read.
-  onKeepPages: (files: File[], pages: string) => void
+  onKeepPages: (pages: string) => void
 }) {
+  const { files } = props
   const [progress, setProgress] = useState<Progress>()
   const [problem, setProblem] = useState<string>()
   // The files whose pages are being read as one piece, which can still be cut.
@@ -102,36 +111,23 @@ export function ReadInPage(props: {
     <form
       className="form"
       // Not the form's action, which would empty the form: after a problem,
-      // “Read” is pressed again with the same files.
+      // “Read the notes” is pressed again with the same pages.
       onSubmit={(event) => {
         event.preventDefault()
         const form = new FormData(event.currentTarget)
-        const files = form
-          .getAll('files')
-          .filter((file): file is File => file instanceof File && file.size > 0)
         const pages = String(form.get('pages') ?? '')
         const { submitter } = event.nativeEvent
-        if (submitter?.matches('[value=keep]')) props.onKeepPages(files, pages)
+        if (submitter?.matches('[value=keep]')) props.onKeepPages(pages)
         else void read({ files, typed: pages })
       }}
     >
-      <p>Read in this browser. Nothing is sent.</p>
-      <label className="field">
-        <span>PDF or photos</span>
-        <input
-          name="files"
-          type="file"
-          accept=".pdf,.png,.jpg,.jpeg"
-          multiple
-          required
-          disabled={running}
-        />
-      </label>
+      <p className="detail typed">{namedAs(files)}</p>
       <label className="field">
         <span>Pages (all if empty)</span>
         <input name="pages" placeholder="2 4-6" disabled={running} />
       </label>
       <p>{READING_TAKES}</p>
+      <p>Read in this browser. Nothing is sent.</p>
       {problem && (
         <p className="problem" role="alert">
           {problem}
@@ -141,14 +137,14 @@ export function ReadInPage(props: {
       {progress?.kind === 'fetching' && (
         <progress aria-label="How much is fetched" value={progress.share} />
       )}
-      {/* Two buttons, told apart by key: one button that changed from
-          “Cancel” to “Read” while it was being clicked would go on to send
+      {/* Two buttons, told apart by key: one button that changed from “Cancel”
+          to “Read the notes” while it was being clicked would go on to send
           the form, and so begin the reading it had just cancelled. */}
       {running ? (
         <button
           key="cancel"
           type="button"
-          // The second click of a double click on “Read” falls on it.
+          // The second click of a double click on “Read the notes” falls on it.
           onClick={(event) => {
             if (event.detail <= 1) cancel()
           }}
@@ -158,10 +154,10 @@ export function ReadInPage(props: {
       ) : (
         <div key="read" className="choices">
           <button type="submit" className="primary">
-            Read
+            Read the notes
           </button>
           <button type="submit" value="keep">
-            Keep as pages
+            Keep the pages
           </button>
         </div>
       )}

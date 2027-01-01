@@ -14,6 +14,8 @@ export type HelpEntriesProps = {
   about: string | undefined
   // Which opening of Help this is, counted from its first.
   opening: number
+  // What stands under the entry on reading a PDF, on a screen that reads one.
+  underPdf?: ReactNode
 }
 
 // What Help holds, for a screen that has it fetched as Help is first opened, and
@@ -64,6 +66,7 @@ export function useHelpKeys({ isOff = false, isOfTools = false } = {}): void {
 export function Help(props: {
   where?: Where
   Entries: ComponentType<HelpEntriesProps> | undefined
+  underPdf?: ReactNode
   refusal?: ReactNode
   onOpen?: () => void
   onClose?: () => void
@@ -104,6 +107,7 @@ export function Help(props: {
           text={text}
           about={about}
           opening={opening}
+          underPdf={props.underPdf}
         />
       ) : (
         !props.refusal && <p role="status">Fetching Help.</p>

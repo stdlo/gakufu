@@ -23,6 +23,7 @@ import {
   until,
 } from './keptBook.ts'
 import {
+  chooseInImport,
   madePage,
   photoOf,
   pictureOf,
@@ -88,7 +89,7 @@ test('a book that is cancelled, while it is taken or once its size is told, leav
   await until(async () => (await stored(page)).books === 0)
   assert.deepEqual(await stored(page), nothing)
 
-  await button(page, 'Keep as pages').tap()
+  await button(page, 'Keep the pages').tap()
   await button(page, 'Keep').waitFor()
   // The PDF in two pieces, and the cleaned picture of each page.
   assert.equal((await stored(page)).bookBytes, 5)
@@ -118,10 +119,13 @@ test('what can’t be kept as pages says why, and the file can be chosen again',
   await page
     .getByText('Torn.pdf couldn’t be opened as a PDF. Try another copy.')
     .waitFor()
-  await page
-    .getByLabel('PDF or photos')
-    .setInputFiles([printedPdf(1), photoOf(madePage({ space: 6 }), 'one.png')])
-  await button(page, 'Keep as pages').tap()
+  await page.keyboard.press('Escape')
+  await button(page, 'Import').tap()
+  await chooseInImport(page, [
+    printedPdf(1),
+    photoOf(madePage({ space: 6 }), 'one.png'),
+  ])
+  await button(page, 'Keep the pages').tap()
   await page
     .getByText('One PDF, or photos: not both, and not two PDFs.')
     .waitFor()
@@ -224,7 +228,7 @@ test('a scan is shown on white paper, as it was while it is held or O is, and st
   await menu.getByLabel('Page 1').tap()
   await until(async () => (await paperOf(page)) < 235)
   await menu.getByLabel('Whole book').tap()
-  await menu.getByRole('checkbox', { checked: true }).nth(1).waitFor()
+  await menu.getByRole('switch', { checked: true }).nth(1).waitFor()
   await openRow(page, 'Finger book')
   await shows(page, 'Page 1')
   await page.keyboard.press('PageDown')
@@ -336,10 +340,13 @@ test('what only notes can do is not there on a score that is pages, and its name
   await keepPages(page, printedPdf(2))
   const menu = await openMenu(page)
   const names = await page
-    .locator('.editor > .bar button, #options button')
+    .locator('.editor > .bar button, #options button:not(.build)')
     .evaluateAll((all) =>
       all.map(
-        (one) => one.getAttribute('aria-description') ?? one.textContent.trim(),
+        (one) =>
+          one.getAttribute('aria-description') ??
+          one.getAttribute('aria-label') ??
+          one.textContent.trim(),
       ),
     )
   assert.deepEqual(names.toSorted(), [
@@ -356,7 +363,6 @@ test('what only notes can do is not there on a score that is pages, and its name
     'This book',
     'Tuner, metronome, and more',
     'Turn on syncing',
-    'What changed',
     'What changed',
     'Write (W)',
   ])

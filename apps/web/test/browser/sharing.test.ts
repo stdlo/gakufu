@@ -20,7 +20,7 @@ import { barsNoted, noteBars } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
 import { inTrash, openTrash } from './trash.ts'
 import {
-  ANOTHER_WAY,
+  openScript,
   assertPageShown,
   clickAfter,
   firstVoice,
@@ -743,9 +743,7 @@ test('a PDF is not sent to an import service when what reads its result cannot b
     asked.push(route.request().method())
     return route.fulfill({ json: { jobId: 'one' } })
   })
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page.getByText(ANOTHER_WAY).click()
+  await openScript(page)
   await page.getByText('Or an import service').click()
   const { origin } = new URL(page.url())
   await page.getByLabel('Address').fill(`${origin}/service`)

@@ -164,7 +164,7 @@ export function loadReaders(): Promise<typeof import('./readers.ts')> {
 export function loadImportPages(): Promise<typeof import('./importPages.ts')> {
   return fetched(
     () => import('./importPages.ts'),
-    'The reader didn’t load. Check the network, then “Read”.',
+    'The reader didn’t load. Check the network, then read again.',
   )
 }
 

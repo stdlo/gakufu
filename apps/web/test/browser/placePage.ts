@@ -23,7 +23,13 @@ import {
 } from '../../../../services/place/test/testPlace.ts'
 import { address, libraryListed, newContext } from './app.ts'
 import { photosOf, standInForReader } from './bookPages.ts'
-import { madePage, pictureOf, scannedPdf, type ChosenFile } from './madeBook.ts'
+import {
+  chooseInImport,
+  madePage,
+  pictureOf,
+  scannedPdf,
+  type ChosenFile,
+} from './madeBook.ts'
 import { savedScore, storedScore } from './savedScore.ts'
 
 export let place: TestPlace
@@ -461,9 +467,8 @@ export async function chooseToKeep(
   files: ChosenFile | ChosenFile[],
 ): Promise<void> {
   await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page.getByLabel('PDF or photos').setInputFiles(files)
-  await page.getByRole('button', { name: 'Keep as pages' }).click()
+  await chooseInImport(page, files)
+  await page.getByRole('button', { name: 'Keep the pages' }).click()
 }
 
 // Keeps a file as a score that is pages, which is opened, and goes back to the
@@ -688,11 +693,8 @@ export async function readScan(page: Page): Promise<void> {
   await page.addInitScript(standInForReader)
   await page.reload()
   await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page
-    .getByLabel('PDF or photos')
-    .setInputFiles(await photosOf([[{ top: 120, isLast: true }]]))
-  await page.getByRole('button', { name: 'Read', exact: true }).click()
+  await chooseInImport(page, await photosOf([[{ top: 120, isLast: true }]]))
+  await page.getByRole('button', { name: 'Read the notes' }).click()
   await original(page).waitFor()
 }
 

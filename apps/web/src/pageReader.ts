@@ -34,7 +34,8 @@ const TOO_LITTLE_MEMORY =
 
 const ONE_KIND = 'One PDF, or photos: not both, and not two PDFs.'
 
-const NOT_FETCHED = 'The reader didn’t load. Check the network, then “Read”.'
+const NOT_FETCHED =
+  'The reader didn’t load. Check the network, then read again.'
 
 const STOPPED: Told = {
   keys: 'The reader stopped. Close other tabs, or use the script below.',

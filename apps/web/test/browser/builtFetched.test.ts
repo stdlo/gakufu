@@ -15,6 +15,7 @@ import {
   answer,
   focusedName,
   openOptions,
+  openScript,
   openSounds,
   recordingsReady,
 } from './editorPage.ts'
@@ -640,11 +641,9 @@ test('the built page and its music are light or dark as chosen, or as the system
   }
 })
 
-test('a script downloaded from Import PDF is the script, not the page', async () => {
+test('a script downloaded from Help is the script, not the page', async () => {
   const page = await openControlled()
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page.getByText('A script, for lyrics too').click()
+  await openScript(page)
   for (const [link, name, start] of [
     ['for Mac, Linux, or WSL', 'convert.sh', '#!/bin/sh'],
     ['for Windows', 'convert.ps1', '<#\n.SYNOPSIS'],

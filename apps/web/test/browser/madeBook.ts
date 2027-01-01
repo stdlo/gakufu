@@ -2,6 +2,7 @@
 // scanned PDF, as photos, and as print.
 
 import { crc32, deflateSync } from 'node:zlib'
+import type { FileChooser, Page as BrowserPage } from 'playwright'
 import { sixteenGrays } from '@gakufu/pages/files'
 import { pdfOf } from '@gakufu/pages/pdf'
 import {
@@ -12,6 +13,16 @@ import {
 } from '../../../../packages/pages/test/madePage.ts'
 
 export type ChosenFile = { name: string; mimeType: string; buffer: Buffer }
+
+// Chooses files with “Choose files”, in Import, which is open.
+export async function chooseInImport(
+  page: BrowserPage,
+  files: Parameters<FileChooser['setFiles']>[0],
+): Promise<void> {
+  const choosing = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Choose files' }).click()
+  await (await choosing).setFiles(files)
+}
 
 // A sheet of letter paper, in a PDF's own unit.
 const SHEET = { width: 612, height: 867 }

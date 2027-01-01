@@ -2,7 +2,7 @@
 
 import type { Locator, Page } from 'playwright'
 import { address, newContext } from './app.ts'
-import type { ChosenFile } from './madeBook.ts'
+import { chooseInImport, type ChosenFile } from './madeBook.ts'
 
 export const UPRIGHT = { width: 820, height: 1180 }
 export const ON_ITS_SIDE = { width: 1180, height: 820 }
@@ -30,9 +30,8 @@ export async function chooseFiles(
   files: ChosenFile | ChosenFile[],
 ): Promise<void> {
   await button(page, 'Import').tap()
-  await button(page, 'Import PDF').tap()
-  await page.getByLabel('PDF or photos').setInputFiles(files)
-  await button(page, 'Keep as pages').tap()
+  await chooseInImport(page, files)
+  await button(page, 'Keep the pages').tap()
 }
 
 // What of the pages is in sight.

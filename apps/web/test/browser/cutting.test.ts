@@ -15,6 +15,7 @@ import {
   photosOf,
   standInForReader,
 } from './bookPages.ts'
+import { chooseInImport } from './madeBook.ts'
 import { swipe } from './phonePage.ts'
 import { keptOf, scoreDeleted, storedScore } from './savedScore.ts'
 import { deleteForGood } from './trash.ts'
@@ -32,7 +33,7 @@ type Opened = { page: Page; errors: string[] }
 // The app with photos of pages chosen and a button of the form pressed.
 async function choosePhotos(
   pages: DrawnLine[][],
-  press: 'Read' | 'Keep as pages',
+  press: 'Read the notes' | 'Keep the pages',
   options: BrowserContextOptions = {},
 ): Promise<Opened> {
   const photos = await photosOf(pages)
@@ -43,22 +44,21 @@ async function choosePhotos(
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(address)
   await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page.getByLabel('PDF or photos').setInputFiles(photos)
+  await chooseInImport(page, photos)
   await page.getByRole('button', { name: press, exact: true }).click()
   return { page, errors }
 }
 
 // A book whose pieces are to be read into notes, open to be cut.
 async function openBook(options: BrowserContextOptions = {}): Promise<Opened> {
-  const opened = await choosePhotos(BOOK, 'Read', options)
+  const opened = await choosePhotos(BOOK, 'Read the notes', options)
   await opened.page.getByLabel('Name of the book').waitFor()
   return opened
 }
 
 // The same book just kept as pages.
 async function keepBook(options: BrowserContextOptions = {}): Promise<Opened> {
-  const opened = await choosePhotos(BOOK, 'Keep as pages', options)
+  const opened = await choosePhotos(BOOK, 'Keep the pages', options)
   const { page } = opened
   await page.getByLabel('Title').fill('Studies')
   await page.getByLabel('Composer').fill('A. Teacher')
@@ -385,7 +385,7 @@ test('a book of many pieces is read ten at a time, all into one list', async () 
     name: 'No.',
     isLast: true,
   }))
-  const { page, errors } = await choosePhotos([six, six], 'Read')
+  const { page, errors } = await choosePhotos([six, six], 'Read the notes')
   await button(page, 'Read 12').click()
   await button(page, 'Move Studies 1, No. 12').waitFor()
   assert.equal((await listed(page)).length, 12)
@@ -431,7 +431,7 @@ const ONE_PIECE: DrawnLine[][] = [
 ]
 
 test('pages with one piece are read with no more presses, as a score named for the file', async () => {
-  const { page, errors } = await choosePhotos(ONE_PIECE, 'Read')
+  const { page, errors } = await choosePhotos(ONE_PIECE, 'Read the notes')
   await page.locator('.systems svg').first().waitFor()
   const score = await storedScore(page, 'Studies 1')
   assert.equal(score.parts[0]?.instrument, 'recorder')
@@ -448,9 +448,8 @@ test('pages taken for one piece can be cut while they are being read, and one pi
     window.standInReader.waits = true
   })
   await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page.getByLabel('PDF or photos').setInputFiles(photos)
-  await button(page, 'Read').click()
+  await chooseInImport(page, photos)
+  await button(page, 'Read the notes').click()
   await button(page, 'Cut into pieces').click()
   await page.getByLabel('Name of the book').waitFor()
   await (await gapOver(page, 2)).click()
@@ -486,9 +485,8 @@ test('a reading cancelled while its score is being saved leaves none in the libr
     window.standInReader.waits = true
   })
   await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page.getByLabel('PDF or photos').setInputFiles(photos)
-  await button(page, 'Read').click()
+  await chooseInImport(page, photos)
+  await button(page, 'Read the notes').click()
   await page.getByText('Reading page 1 of 1…').waitFor()
   // The page is told, and Cancel pressed, before the browser has stored
   // anything.
@@ -849,7 +847,7 @@ test('a page that is turned is whole in every piece that has it, and one that a 
   ]
   const { page, errors } = await choosePhotos(
     [first, second, whole],
-    'Keep as pages',
+    'Keep the pages',
   )
   await page.getByLabel('Title').fill('Studies')
   await button(page, 'Keep').click()
@@ -964,7 +962,10 @@ test('one piece that is read of several leaves the book as it was cut, to go bac
 
 test('a page on which no line is found is shown in the piece it goes on with, and goes to the reader with it', async () => {
   const [first = [], second = []] = BOOK
-  const { page, errors } = await choosePhotos([[], first, [], second], 'Read')
+  const { page, errors } = await choosePhotos(
+    [[], first, [], second],
+    'Read the notes',
+  )
   await page.getByLabel('Name of the book').waitFor()
   assert.deepEqual(
     await page

@@ -443,7 +443,7 @@ test('a saved copy opens again whatever ending the phone gave it, and the picker
   await press(page, 'Import')
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: 'Open a file' }).tap(),
+    page.getByRole('button', { name: 'Choose files' }).tap(),
   ])
   assert.equal(await chooser.element().getAttribute('accept'), null)
   await chooser.setFiles({
@@ -674,10 +674,7 @@ for (const width of PHONES) {
     await assertUsable(page, 'The library')
     for (const panels of [
       ...[['New'], ['Import'], ['Options']],
-      ...[
-        ['Import', 'Import PDF'],
-        ['Import', 'Paste a tab'],
-      ],
+      ['Import', 'Paste a tab'],
     ]) {
       await press(page, ...panels)
       await assertUsable(page, panels.join(', '))

@@ -6,14 +6,19 @@ import { CUT_SHORT, wasCutShort } from './cutShort.ts'
 import { clearDeleted, storeScore } from './db.ts'
 import { openHeld, readHeld, type Held } from './held.ts'
 import { Help, useHelpEntries, useHelpKeys } from './HelpPopover.tsx'
+import { Fetched } from './Fetched.tsx'
 import { useFilesDropped } from './filesDropped.ts'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
-import { loadEditingWhenIdle, loadIssueCounts } from './lazy.ts'
+import {
+  loadEditingWhenIdle,
+  loadIssueCounts,
+  loadReadElsewhere,
+} from './lazy.ts'
 import { LibraryHeader } from './LibraryHeader.tsx'
 import { NewScore } from './NewScore.tsx'
 import { useRowKeys } from './libraryKeys.ts'
-import { openChosen } from './openedFile.ts'
+import { isOfPages, openChosen } from './openedFile.ts'
 import { bringInFolder } from './openedFolder.ts'
 import { useAtPlace } from './Place.tsx'
 import { onSynced, useSyncProblem } from './place.ts'
@@ -53,6 +58,9 @@ export function Library(props: {
     pasted: Pasted
     number: number
   }>({ pasted: { text: '' }, number: 0 })
+  // The PDF, or the photos of pages, that was last chosen, which is asked
+  // about. Each choice has a number, so that it is asked about anew.
+  const [ofPages, setOfPages] = useState<{ files: File[]; choice: number }>()
   // Why something was not done, and the popover that was open then, if one
   // was: that is where it is said, as the page is under it.
   const [problem, setProblem] = useState<
@@ -165,9 +173,16 @@ export function Library(props: {
     picker.click()
   }
 
+  // A PDF, or photos of pages, is asked about before anything is done with it.
+  // Any other file is opened at once.
   async function openFiles(files: File[]) {
     if (files.length === 0) return
     setProblem(undefined)
+    if (files.every(isOfPages)) {
+      setOfPages((before) => ({ files, choice: (before?.choice ?? 0) + 1 }))
+      document.getElementById('import-pdf')?.showPopover()
+      return
+    }
     const opened = await openChosen(files)
     if ('refusal' in opened) refuse(opened.refusal)
     else if ('told' in opened) props.onSongRead(opened.id, opened.told)
@@ -233,23 +248,58 @@ export function Library(props: {
       <Popover id="new-score" title="New" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={openScore} />
       </Popover>
-      <Popover id="import" title="Import" {...refusing('import')}>
-        <button onClick={() => choose('files')}>Open a file</button>
-        <button onClick={() => choose('folder')}>Open a folder</button>
-        <Opener popover="import-pdf">Import PDF</Opener>
+      <Popover id="import" title="Import" about="files" {...refusing('import')}>
+        <button className="primary" onClick={() => choose('files')}>
+          Choose files
+        </button>
+        <p className="or-folder">
+          A score, a song, a PDF, or photos. Or{' '}
+          <button onClick={() => choose('folder')}>open a folder</button>.
+        </p>
         <Opener popover="paste-tab">Paste a tab</Opener>
       </Popover>
       <Popover
         id="import-pdf"
-        title="Import PDF"
+        title="Import"
         isWide
         standsUnder="import"
         about="pdf"
         {...refusing('import-pdf')}
       >
-        <ImportPdf
-          onImported={props.onImported}
-          onChooseFiles={() => choose('files')}
+        {ofPages && (
+          <ImportPdf
+            key={ofPages.choice}
+            files={ofPages.files}
+            onImported={props.onImported}
+          />
+        )}
+      </Popover>
+      <Popover
+        id="read-elsewhere"
+        title="Read with a script"
+        isWide
+        isFresh
+        standsUnder="import"
+        about="pdf"
+        {...refusing('read-elsewhere')}
+      >
+        <Fetched
+          load={async () => {
+            const ReadElsewhere = await loadReadElsewhere()
+            return (
+              <div className="how-to">
+                <ReadElsewhere
+                  onImported={props.onImported}
+                  onChooseFiles={() => choose('files')}
+                />
+              </div>
+            )
+          }}
+          refused={(why) => (
+            <p className="problem" role="alert">
+              {why}
+            </p>
+          )}
         />
       </Popover>
       <Popover
@@ -278,6 +328,9 @@ export function Library(props: {
       />
       <Help
         Entries={Entries}
+        underPdf={
+          <Opener popover="read-elsewhere">A script, for lyrics too</Opener>
+        }
         {...refusingHelp}
         onOpen={() => {
           refusingHelp.onOpen()

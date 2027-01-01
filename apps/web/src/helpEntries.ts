@@ -151,7 +151,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
   files: {
     title: 'Import',
     lines: [
-      '“Import”, in the library, opens a file you have: MusicXML, MuseScore, MIDI, or Gakufu’s own.',
+      '“Import”, in the library, has “Choose files” for a file you have: MusicXML, MuseScore, MIDI, or Gakufu’s own.',
       'A file of words with chords over them comes in as a song.',
       '“Paste a tab” makes a guitar score of a tab, and a song of words with chords.',
       'A tab says no rhythm, so the lengths of its notes are a guess for you to mend.',
@@ -162,14 +162,14 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
   pdf: {
     title: 'Reading a PDF',
     lines: [
-      '“Import PDF” takes a PDF of sheet music, or photos of its pages.',
-      '“Read” turns it into notes to change and play. A page takes about a minute.',
-      '“Keep as pages” keeps it as printed, to read and write on.',
+      '“Import” takes a PDF of sheet music, or photos of its pages.',
+      '“Read the notes” turns it into notes to change and play.',
+      '“Keep the pages” keeps it as printed, to read and write on.',
       'It is all done on your device. Nothing is sent anywhere.',
       'The first time, about 200 MB is fetched, so use Wi-Fi.',
       'Reading makes mistakes. “Issues” lists where to look, beside the page.',
       'Words are read from a PDF that a music program made, not from a scan.',
-      'For a scan’s words there is a script for your own computer, under “Read”.',
+      'For a scan’s words there is a script for your own computer, in the library.',
     ],
   },
   pages: {

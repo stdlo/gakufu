@@ -25,6 +25,7 @@ import { build } from 'vite'
 import type { Changelog } from '../../src/changelog.ts'
 import { builtApp } from './builtApp.ts'
 import { openPanel, openSounds } from './editorPage.ts'
+import { chooseInImport } from './madeBook.ts'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -262,15 +263,14 @@ export function askedOfReader(): string[] {
   return asked.filter((file) => file.startsWith('reader/'))
 }
 
-// Opens Import PDF with the minuet chosen, ready for “Read”.
+// Opens Import with the minuet chosen, ready for “Read the notes”.
 export async function chooseMinuet(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByRole('button', { name: 'Import PDF' }).click()
-  await page.getByLabel('PDF or photos').setInputFiles(MINUET)
+  await chooseInImport(page, MINUET)
 }
 
 export function pressRead(page: Page): Promise<void> {
-  return page.getByRole('button', { name: 'Read', exact: true }).click()
+  return page.getByRole('button', { name: 'Read the notes' }).click()
 }
 
 // The reader has all it needs, and has found the staves of the page.

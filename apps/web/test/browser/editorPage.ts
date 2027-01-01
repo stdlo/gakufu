@@ -225,8 +225,34 @@ export async function playAt(page: Page, speed: string): Promise<void> {
   await page.keyboard.press('Escape')
 }
 
-// What unfolds the script in Import PDF.
-export const ANOTHER_WAY = 'A script, for lyrics too'
+// Presses an answer of a joined choice of Options, by the choice's name.
+export function answer(
+  page: Page,
+  choice: string,
+  name: string,
+): Promise<void> {
+  return page
+    .getByRole('radiogroup', { name: choice })
+    .getByText(name, { exact: true })
+    .click()
+}
+
+// Opens a row of Options that unfolds where it stands, if it is closed.
+export async function unfold(page: Page, name: string): Promise<void> {
+  const fold = page
+    .locator('#options details')
+    .filter({ has: page.locator('summary', { hasText: name }) })
+  const isOpen = await fold.evaluate((one: HTMLDetailsElement) => one.open)
+  if (!isOpen) await fold.locator('> summary').click()
+}
+
+// Opens the script that reads a PDF, from Help's entry on reading one, in the
+// library.
+export async function openScript(page: Page): Promise<void> {
+  await page.keyboard.press('F1')
+  await page.locator('#help-pdf > summary').click()
+  await page.getByRole('button', { name: 'A script, for lyrics too' }).click()
+}
 
 // The words of what the keyboard is on, or of its label, or the name of a
 // box that has neither.

@@ -63,7 +63,7 @@ async function bookFolder(context: TestContext): Promise<string> {
 async function bringIn(page: Page, folder: string): Promise<void> {
   await openFrom(page, 'Import')
   const choosing = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Open a folder' }).click()
+  await page.getByRole('button', { name: 'open a folder' }).click()
   await (await choosing).setFiles(folder)
 }
 
@@ -222,7 +222,7 @@ test('a piece with so many pages that its file is over 20 MB opens by itself too
   const { page, errors } = await openApp()
   await openFrom(page, 'Import')
   const choosing = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Open a file' }).click()
+  await page.getByRole('button', { name: 'Choose files' }).click()
   await (await choosing).setFiles(piece)
   await page.getByRole('complementary', { name: 'Original pages' }).waitFor()
   assert.deepEqual(errors, [])
@@ -241,7 +241,7 @@ test('a piece with large pages opens again in a browser whose profile is on the 
   await page.goto(address)
   await openFrom(page, 'Import')
   const choosing = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Open a file' }).click()
+  await page.getByRole('button', { name: 'Choose files' }).click()
   await (await choosing).setFiles(piece)
   const pages = page.getByRole('complementary', { name: 'Original pages' })
   await pages.waitFor()

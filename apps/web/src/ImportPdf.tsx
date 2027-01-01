@@ -1,72 +1,60 @@
 import type { ImportReport } from '@gakufu/core'
 import { useState } from 'react'
-import { FetchedDetails } from './FetchedDetails.tsx'
-import { loadPages, loadReadElsewhere } from './lazy.ts'
+import { loadPages } from './lazy.ts'
 import { ReadInPage } from './ReadInPage.tsx'
 
 type Pages = Awaited<ReturnType<typeof loadPages>>
 
-// The ways to turn a PDF into a score: read in the page itself, or its pages
-// kept as they are, which need nothing else; read with a script that runs on
-// one's own computer; and with the import service, for someone who runs one.
+// What is done with a PDF, or photos of its pages, that was chosen: its notes
+// are read in the page itself, or its pages are kept as they are. Neither
+// needs anything else.
 export function ImportPdf(props: {
+  files: File[]
   onImported: (id: string, report: ImportReport) => void
-  onChooseFiles: () => void
 }) {
-  // What was chosen to be kept as pages, and what keeps it, while that is
-  // under way.
-  const [chosen, setChosen] = useState<{
-    files: File[]
+  const { files } = props
+  // Which pages are to be kept, and what keeps them, while that is under way.
+  const [kept, setKept] = useState<{
     pages: string
     KeepPages: Pages['KeepPages']
   }>()
   const [problem, setProblem] = useState<string>()
 
-  async function keepPages(files: File[], pages: string) {
+  async function keepPages(pages: string) {
     setProblem(undefined)
     try {
       const { KeepPages } = await loadPages()
-      setChosen({ files, pages, KeepPages })
+      setKept({ pages, KeepPages })
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error))
     }
   }
 
-  // The form stays, out of sight, so that the files are still chosen if they
-  // are not kept.
+  // The form stays, out of sight, so that what was typed in it is still there
+  // if the pages are not kept.
   return (
     <>
-      {chosen && (
-        <chosen.KeepPages
-          files={chosen.files}
-          pages={chosen.pages}
+      {kept && (
+        <kept.KeepPages
+          files={files}
+          pages={kept.pages}
           onLeft={(why) => {
             setProblem(why)
-            setChosen(undefined)
+            setKept(undefined)
           }}
         />
       )}
-      <div className="import-pdf how-to" hidden={chosen !== undefined}>
+      <div className="import-pdf how-to" hidden={kept !== undefined}>
         {problem && (
           <p className="problem" role="alert">
             {problem}
           </p>
         )}
         <ReadInPage
+          files={files}
           onImported={props.onImported}
-          onKeepPages={(files, pages) => void keepPages(files, pages)}
+          onKeepPages={(pages) => void keepPages(pages)}
         />
-        <FetchedDetails
-          summary="A script, for lyrics too"
-          load={loadReadElsewhere}
-        >
-          {(ReadElsewhere) => (
-            <ReadElsewhere
-              onImported={props.onImported}
-              onChooseFiles={props.onChooseFiles}
-            />
-          )}
-        </FetchedDetails>
       </div>
     </>
   )
