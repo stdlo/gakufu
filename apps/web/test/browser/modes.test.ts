@@ -261,7 +261,7 @@ test('the last measure is deleted while it sounds, and the fingering panel goes 
   // Slowed down, the measure is still heard when it is gone.
   await playAt(page, '0.4')
   await page.keyboard.press('Space')
-  const playing = page.getByText(/^Playing/)
+  const playing = page.getByText('Playing. Space pauses')
   await playing.waitFor()
   await page.keyboard.press('Control+k')
   await page.keyboard.type('delete measure')

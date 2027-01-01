@@ -21,7 +21,7 @@ import {
 // One test reads the page through, since nothing else here takes as long:
 // what a reader that can't be fetched says is seen on its way.
 test(
-  'a PDF is read in the page once “Read” is pressed, and again after a part of the reader couldn’t be fetched, which is said, in a browser that can’t switch stacks in WebAssembly, with nothing fetched for it before, nothing asked of another origin, and nothing sent',
+  'a PDF is read in the page once “Read the notes” is pressed, and again after a part of the reader couldn’t be fetched, which is said, in a browser that can’t switch stacks in WebAssembly, with nothing fetched for it before, nothing asked of another origin, and nothing sent',
   TIME_TO_READ,
   async () => {
     asked.length = 0
@@ -46,7 +46,7 @@ test(
     await pressRead(page)
     await page
       .getByRole('alert')
-      .getByText('The reader didn’t load. Check the network, then “Read”.')
+      .getByText('The reader didn’t load. Check the network, then read again.')
       .waitFor({ timeout: 300_000 })
     await workersEnded(page)
     site.refused = undefined
