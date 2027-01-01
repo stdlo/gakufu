@@ -243,7 +243,12 @@ export async function unfold(page: Page, name: string): Promise<void> {
     .locator('#options details')
     .filter({ has: page.locator('summary', { hasText: name }) })
   const isOpen = await fold.evaluate((one: HTMLDetailsElement) => one.open)
-  if (!isOpen) await fold.locator('> summary').click()
+  if (isOpen) return
+  const summary = fold.locator('> summary')
+  // A click where there is a finger would have the app go by a mouse, whose
+  // controls are smaller.
+  const isTouched = await page.evaluate(() => navigator.maxTouchPoints > 0)
+  await (isTouched ? summary.tap() : summary.click())
 }
 
 // Opens the script that reads a PDF, from Help's entry on reading one, in the
