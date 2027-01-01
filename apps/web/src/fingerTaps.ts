@@ -78,9 +78,11 @@ export function useFingerTaps(
       if (isTyping()) fingers.isTap = false
     }
 
-    function onMove({ touches }: TouchEvent): void {
+    // The side of a hand comes down bit by bit, and may be narrow at first.
+    function onMove({ touches, timeStamp }: TouchEvent): void {
       if (!fingers?.isTap) return
       for (const touch of touches) {
+        if (!isFinger(touch, timeStamp)) fingers.isTap = false
         const from = fingers.from.get(touch.identifier)
         const gone =
           from && Math.hypot(touch.clientX - from.x, touch.clientY - from.y)

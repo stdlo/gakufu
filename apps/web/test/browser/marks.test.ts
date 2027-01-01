@@ -418,6 +418,10 @@ test(
     await pencil.liftHand()
     await pencil.rest()
     await haveLines(page, 2)
+    // Later two parts of it come down bit by bit.
+    await pencil.fingers('touchStart', FINGER, [500, 600], [560, 640])
+    await pencil.fingers('touchMove', HAND, [504, 600], [564, 640])
+    await pencil.liftHand()
     await pencil.fingers('touchStart', FINGER, [300, 600], [380, 620])
     await pencil.liftHand()
     await haveLines(page, 1)
