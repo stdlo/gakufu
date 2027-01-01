@@ -141,7 +141,7 @@
   }
 
   /* The library stays where it is while something is open over it.
-     `rootMarks.ts` says so on the root. */
+     `popoverMark.ts` says so on the root. */
   :root[data-pointer='touch'][data-popover] .scroll-box {
     overflow: hidden;
   }

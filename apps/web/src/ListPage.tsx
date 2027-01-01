@@ -14,7 +14,6 @@ import {
 } from './lists.ts'
 import { onSynced } from './place.ts'
 import { keepPlace } from './places.ts'
-import { useRootMark } from './rootMarks.ts'
 import { ScrollBox } from './ScrollBox.tsx'
 
 // A list's own page: its name, its scores in their order, each opened in the
@@ -84,7 +83,6 @@ export function ListPage(props: { id: string }) {
     }
   }
 
-  useRootMark('library', list !== undefined || problem !== undefined)
   if (!list) {
     return problem ? (
       <main className="library">

@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { markRoot } from './rootMarks.ts'
+import { markPopoverOpen } from './popoverMark.ts'
 import type { HelpEntry } from './helpEntries.ts'
 import { Icon } from './icons.tsx'
 import { isPhoneSized } from './screenSizes.ts'
@@ -290,7 +290,7 @@ export function Popover(props: {
   useEffect(() => () => unmark.current?.(), [])
   function markOpen(isOpen: boolean) {
     unmark.current?.()
-    unmark.current = isOpen ? markRoot('popover') : undefined
+    unmark.current = isOpen ? markPopoverOpen() : undefined
   }
 
   function onBeforeToggle(event: React.ToggleEvent<HTMLDivElement>) {

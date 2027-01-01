@@ -817,7 +817,6 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
       dark: '',
       accent: 'vermilion',
       paper: 'white',
-      library: '',
     },
   )
 })
@@ -1687,7 +1686,6 @@ test('settings kept before Riso had a simpler print load with the whole of it', 
       paper: 'white',
       pointer: 'mouse',
       keys: '',
-      library: '',
     },
   )
   assert.deepEqual(errors, [])
@@ -1711,7 +1709,6 @@ test('whoever chose a look that is gone wears Label, with everything else as it 
         paper: 'cream',
         pointer: 'mouse',
         keys: '',
-        library: '',
       },
       look,
     )

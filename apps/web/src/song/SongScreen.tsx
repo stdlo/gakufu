@@ -34,7 +34,6 @@ import {
 } from '../ListBar.tsx'
 import { OPTIONS } from '../Options.tsx'
 import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
-import { useRootMark } from '../rootMarks.ts'
 import { takePrintRequest, usePrint } from '../print.ts'
 import { useScoreDress, useSettings } from '../settings.ts'
 import { SharedNote } from '../SharedNote.tsx'
@@ -115,7 +114,6 @@ export function SongScreen(props: {
   const isUnread = text?.problem !== undefined
   const [held, setHeld] = useState<ChordHeld>()
   const back = wayBack(list)
-  useRootMark('editor')
   const isFull = useFullScreen()
   // Whether it is asked if the text is closed all the same.
   const [asksToClose, setAsksToClose] = useState(false)

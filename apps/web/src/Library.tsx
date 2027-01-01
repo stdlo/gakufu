@@ -33,7 +33,6 @@ import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
-import { useRootMark } from './rootMarks.ts'
 import { ScrollBox } from './ScrollBox.tsx'
 import { chooseSetting, getSettings } from './settings.ts'
 import { Shelf } from './Shelf.tsx'
@@ -49,7 +48,6 @@ export function Library(props: {
   // A song was read from a sheet, and what that left out of it.
   onSongRead: (id: string, told: Told[]) => void
 }) {
-  useRootMark('library')
   const [held, setHeld] = useState<Held>()
   const [search, setSearch] = useState('')
   // The tab last pasted on the page or sent to it, which its form opens with.

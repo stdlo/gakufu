@@ -32,7 +32,6 @@ import { noteOpened } from './opened.ts'
 import { openChosen } from './openedFile.ts'
 import { OPTIONS } from './Options.tsx'
 import { askFirst, holdOpen, type Held } from './place.ts'
-import { useRootMark } from './rootMarks.ts'
 import { ScrollBox } from './ScrollBox.tsx'
 import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
@@ -89,7 +88,6 @@ type OpenSong = {
 
 // What stands in place of a screen that could not be fetched.
 function NotShown({ why }: { why: string }) {
-  useRootMark('library')
   return (
     <main className="library">
       <ScrollBox>
@@ -113,7 +111,6 @@ export function App() {
   // Whether the tools are open, over everything else, and the address they were
   // opened from, if that was one of the app's.
   const [isTooling, setTooling] = useState(() => isInTools(location.hash))
-  useRootMark('tools', isTooling)
   const [from, setFrom] = useState<string>()
   // The score that is open, and the screen that shows it.
   const [opened, setOpened] = useState<

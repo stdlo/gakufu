@@ -494,7 +494,6 @@ test('stored settings that are not choices fall back to the defaults, and one th
       paper: 'cream',
       pointer: 'mouse',
       keys: '',
-      library: '',
     },
   )
   assert.deepEqual(errors, [])

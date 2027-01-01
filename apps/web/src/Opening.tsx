@@ -8,7 +8,6 @@ import { hasNotes } from './hasNotes.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import { ListBar, wayBack, type ReadIn } from './ListBar.tsx'
 import { useHasKeyboard, usePointer } from './pointer.ts'
-import { useRootMark } from './rootMarks.ts'
 import { isPhoneSized } from './screenSizes.ts'
 import { useScoreDress } from './settings.ts'
 import { PIANO_FOOT, useStandsAt, usePlace } from './windowPlace.ts'
@@ -23,7 +22,6 @@ const SONG = 'Opening the song.'
 // back in its place, so that nothing moves once they are there. Before it is
 // known what is coming there is no bar.
 export function Opening({ coming }: { coming: Coming | undefined }) {
-  useRootMark('editor')
   if (!coming) {
     return (
       <div className="editor opening">
