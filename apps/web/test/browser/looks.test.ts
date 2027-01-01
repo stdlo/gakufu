@@ -2301,3 +2301,98 @@ test('the bar of what scrolls is thin and in the look’s ink, light and dark', 
   })
   assert.deepEqual(errors, [])
 })
+
+// The ground of the page and the colour of the browser's bar as the page's
+// head alone paints them: with nothing of the app fetched but the page.
+async function paintedFirst(page: Page) {
+  await page.route('**/*', (route) =>
+    route.request().resourceType() === 'document'
+      ? route.continue()
+      : route.abort(),
+  )
+  await page.reload()
+  const painted = await page.evaluate(() => ({
+    ground: getComputedStyle(document.documentElement).backgroundColor,
+    bar: document.querySelector<HTMLMetaElement>('meta[name=theme-color]')
+      ?.content,
+  }))
+  await page.unroute('**/*')
+  return painted
+}
+
+test('a start paints the ground and the bar of the look last worn before anything of the app is fetched, in every look, light and dark', async () => {
+  const worn: [Record<string, string>, { ground: string; bar: string }][] = [
+    [
+      { look: 'label', theme: 'light' },
+      { ground: 'rgb(221, 219, 208)', bar: '#eceae1' },
+    ],
+    [
+      { look: 'label', theme: 'dark' },
+      { ground: 'rgb(9, 9, 9)', bar: '#0f0f0e' },
+    ],
+    [{ look: 'riso' }, { ground: 'rgb(241, 234, 217)', bar: '#fcf8ee' }],
+    [
+      { look: 'sheer', sheer: 'vellum', theme: 'light' },
+      { ground: 'rgb(225, 223, 213)', bar: '#efede5' },
+    ],
+    [
+      { look: 'sheer', sheer: 'glass', theme: 'dark' },
+      { ground: 'rgb(11, 11, 10)', bar: '#121211' },
+    ],
+  ]
+  for (const [settings, first] of worn) {
+    const { page, errors } = await openWith(settings)
+    assert.deepEqual(await paintedFirst(page), first, JSON.stringify(settings))
+    // Once the app is in, the ground is the stylesheet's again.
+    await page.reload()
+    await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
+    assert.equal(
+      await page.evaluate(() => document.documentElement.style.backgroundColor),
+      '',
+      JSON.stringify(settings),
+    )
+    assert.deepEqual(errors, [])
+    await page.context().close()
+  }
+})
+
+test('a ground kept while the page followed the system is left to the browser once the system’s scheme is the other one', async () => {
+  const { page, errors } = await openWith(
+    { look: 'label' },
+    { colorScheme: 'dark' },
+  )
+  await page.locator(':root[data-dark]').waitFor()
+  assert.deepEqual(await paintedFirst(page), {
+    ground: 'rgb(9, 9, 9)',
+    bar: '#0f0f0e',
+  })
+  await page.emulateMedia({ colorScheme: 'light' })
+  assert.deepEqual(await paintedFirst(page), {
+    ground: 'rgba(0, 0, 0, 0)',
+    bar: '',
+  })
+  assert.deepEqual(errors, [])
+  await page.context().close()
+})
+
+test('the installed window starts on the ground and under the bar of Label in the light, the one pair of colours a manifest can name', async () => {
+  const { page } = await openWith({ look: 'label', theme: 'light' })
+  const label = await page.evaluate(() => {
+    const worn = getComputedStyle(document.documentElement)
+    return {
+      background_color: worn.getPropertyValue('--desk').trim(),
+      theme_color: worn.getPropertyValue('--chrome').trim(),
+    }
+  })
+  const manifest = await page.evaluate(async () => {
+    const fetched = await fetch('manifest.webmanifest')
+    const { background_color, theme_color } = await fetched.json()
+    return { background_color, theme_color }
+  })
+  assert.deepEqual(manifest, label)
+  assert.deepEqual(label, {
+    background_color: '#dddbd0',
+    theme_color: '#eceae1',
+  })
+  await page.context().close()
+})

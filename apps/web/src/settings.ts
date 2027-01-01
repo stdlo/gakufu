@@ -176,10 +176,33 @@ function isDark({ look, theme }: Settings): boolean {
   return theme === 'dark' || (theme === 'system' && prefersDark.matches)
 }
 
+// Where the colours the page wears are kept for its next start. The page's
+// head reads them there before any script or stylesheet of the app is in.
+const GROUND = 'gakufu.ground'
+
+// Keeps the ground and the bar of the look that was put on. A ground that
+// follows the system says for which scheme it is, so that a start under
+// the other one leaves the ground to the browser.
+function keepGround(look: LookName, dark: boolean, chrome: string): void {
+  const root = document.documentElement
+  const followsSystem =
+    LOOKS[look].ground === 'either' && current.theme === 'system'
+  const ground = {
+    desk: getComputedStyle(root).getPropertyValue('--desk').trim(),
+    chrome,
+    scheme: followsSystem ? (dark ? 'dark' : 'light') : undefined,
+  }
+  try {
+    localStorage.setItem(GROUND, JSON.stringify(ground))
+  } catch {
+    // A browser that keeps nothing starts on its own ground.
+  }
+}
+
 // Puts a look on the page with the other settings, where the stylesheets
 // read them. A dark page is marked as such, so the drawn music can be
-// turned over to match, and the bars of a phone's browser take the colour
-// of the app's own.
+// turned over to match, and the bars of a phone's browser and the bar of
+// the installed window take the colour of the app's own.
 function dress(look: LookName): void {
   const root = document.documentElement
   const dark = isDark({ ...current, look })
@@ -192,12 +215,13 @@ function dress(look: LookName): void {
   else delete root.dataset.riso
   if (look === 'sheer') root.dataset.sheer = current.sheer
   else delete root.dataset.sheer
+  const chrome = getComputedStyle(root).getPropertyValue('--chrome').trim()
   document
     .querySelector('meta[name=theme-color]')
-    ?.setAttribute(
-      'content',
-      getComputedStyle(root).getPropertyValue('--chrome').trim(),
-    )
+    ?.setAttribute('content', chrome)
+  // The ground the head painted gives way to the stylesheet's.
+  root.style.removeProperty('background-color')
+  keepGround(look, dark, chrome)
 }
 
 // Puts the settings on the page, at once in the look it wears. Another look

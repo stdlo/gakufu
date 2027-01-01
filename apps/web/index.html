@@ -7,8 +7,26 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#a83a22" />
+    <meta name="theme-color" />
     <link rel="manifest" href="manifest.webmanifest" />
+    <!-- The first paint is in the colours the app last wore, which
+         `settings.ts` keeps: before it, nothing of the app is loaded yet
+         and the window would be white or black, under a bar of another
+         colour. Colours kept for the system's other scheme are left out. -->
+    <script>
+      try {
+        const worn = JSON.parse(localStorage.getItem('gakufu.ground'))
+        const isForNow =
+          !worn.scheme ||
+          matchMedia(`(prefers-color-scheme: ${worn.scheme})`).matches
+        if (isForNow) {
+          document.documentElement.style.backgroundColor = worn.desk
+          document.querySelector('meta[name=theme-color]').content = worn.chrome
+        }
+      } catch {
+        // Nothing kept, or a browser that keeps nothing: its own ground.
+      }
+    </script>
     <!-- Safari shows an SVG in a tab from version 26, and takes the PNG
          before it. -->
     <link rel="icon" href="icons/tab-32.png" sizes="32x32" type="image/png" />
