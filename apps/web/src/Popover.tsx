@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
+import { markRoot } from './rootMarks.ts'
 import { isPhoneSized } from './screenSizes.ts'
 import type { HelpEntry } from './helpEntries.ts'
 
@@ -278,11 +279,21 @@ export function Popover(props: {
   // What is in it is made when it is first opened, and kept unless it is to
   // be fresh, so that what was typed in it is there the next time.
   const [isMade, setMade] = useState(false)
+  // The root says that a popover is open from as it opens until it closes,
+  // or is taken off the page while open, which no event tells of.
+  const unmark = useRef<() => void>(undefined)
+  useEffect(() => () => unmark.current?.(), [])
+  function markOpen(isOpen: boolean) {
+    unmark.current?.()
+    unmark.current = isOpen ? markRoot('popover') : undefined
+  }
 
   function onBeforeToggle(event: React.ToggleEvent<HTMLDivElement>) {
     const box = event.currentTarget
     const by = pressed
     pressed = undefined
+    // React hands on what opens and closes inside it as well.
+    if (event.target === box) markOpen(event.newState === 'open')
     if (event.newState === 'open') {
       for (const other of document.querySelectorAll<HTMLElement>(
         '.popover:popover-open:not([data-held])',

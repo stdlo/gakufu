@@ -14,6 +14,7 @@ import {
 } from './lists.ts'
 import { onSynced } from './place.ts'
 import { keepPlace } from './places.ts'
+import { useRootMark } from './rootMarks.ts'
 
 // A list's own page: its name, its scores in their order, each opened in the
 // list from here, moved by its handle, or taken out, and under them the rest
@@ -82,6 +83,7 @@ export function ListPage(props: { id: string }) {
     }
   }
 
+  useRootMark('library', list !== undefined || problem !== undefined)
   if (!list) {
     return problem ? (
       <main className="library">

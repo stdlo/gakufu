@@ -163,6 +163,123 @@ test('every colour is a variable', async () => {
   assert.deepEqual(await strays(hasOwnColour), [])
 })
 
+// The selectors of every rule of a stylesheet, each after those of the rules
+// it is nested in, from the outermost on.
+function selectorsIn(css: string): string[][] {
+  const plain = css.replaceAll(/\/\*[^]*?\*\//g, '')
+  const found: string[][] = []
+  const open: string[] = []
+  let text = ''
+  for (const character of plain) {
+    if (character === '{') {
+      open.push(text.trim().replaceAll(/\s+/g, ' '))
+      const rules = open.filter((selector) => !selector.startsWith('@'))
+      if (!open.at(-1)?.startsWith('@')) found.push(rules)
+      text = ''
+    } else if (character === '}' || character === ';') {
+      if (character === '}') open.pop()
+      text = ''
+    } else {
+      text += character
+    }
+  }
+  return found
+}
+
+// Where the bracket that opens at `from` closes.
+function closeOf(selector: string, from: number): number {
+  let depth = 0
+  for (let index = from; index < selector.length; index += 1) {
+    if (selector[index] === '(') depth += 1
+    if (selector[index] === ')' && --depth === 0) return index
+  }
+  return selector.length
+}
+
+// What of a selector comes after the compound that `from` is in: nothing
+// where it ends with that compound, or is one of a list that does.
+function afterCompound(selector: string, from: number): string {
+  let depth = 0
+  for (let index = from; index < selector.length; index += 1) {
+    const character = selector[index] ?? ''
+    if (character === '(') depth += 1
+    else if (character === ')') depth -= 1
+    if (depth < 0 || (depth === 0 && /[\s>+~,]/.test(character))) {
+      return selector.slice(index).replace(/^[\s)]*(,.*)?$/, '')
+    }
+  }
+  return ''
+}
+
+// Whether a rule has the browser go through much of the page again at every
+// change in it. One does that tells an element by what is in it, with
+// `:has()`, and styles something under or beside that element; and one that
+// so tells the root or the body, or an editor by more than its own children,
+// since a score is inside those.
+function looksThroughThePage(rules: string[]): boolean {
+  const own = rules.at(-1) ?? ''
+  const isUnderOne = rules.slice(0, -1).some((rule) => rule.includes(':has('))
+  const isSameElement = own.startsWith('&') && afterCompound(own, 1) === ''
+  if (isUnderOne && !isSameElement) return true
+  for (const { index } of own.matchAll(/:has\(/g)) {
+    const end = closeOf(own, index + 4)
+    const told = own
+      .slice(0, index)
+      .split(/[\s>+~,(]+(?=[^\s>+~,(]*$)/)
+      .at(-1)
+    const inside = own.slice(index + 5, end).trim()
+    if (afterCompound(own, end + 1) !== '') return true
+    if (/^(:root|html|body)(?![\w-])/.test(told ?? '')) return true
+    if (/^\.editor(?![\w-])/.test(told ?? '') && !inside.startsWith('>')) {
+      return true
+    }
+  }
+  return false
+}
+
+test('no rule has the browser go through the page at every change in it', async () => {
+  const found: string[] = []
+  for await (const name of glob('**/*.css', { cwd: SOURCE })) {
+    const css = await readFile(SOURCE + name, 'utf8')
+    for (const rules of selectorsIn(css).filter(looksThroughThePage)) {
+      found.push(`${name}: ${rules.join(' { ')}`)
+    }
+  }
+  assert.deepEqual(found, [])
+})
+
+test('a rule goes through the page that styles what is under or beside an element told by what is in it, or so tells the root, the body, or an editor by more than its children', () => {
+  const css = `.bar:has(> .middle) > .end { margin: 0; }
+    .hand:has(.notes) { gap: 0; > header { gap: 0; } }
+    .hand > .ways, .hand:has(.neck) > .ways { order: 1; }
+    :root[data-pointer]:has(.editor) body { overflow: hidden; }
+    body:has(.library) { margin: 0; }
+    .editor:has(.issues) { margin: 0; }
+    .circle-middle { .circle:has([data-lit]) > & { margin: 0; } }
+    @media screen { .status:has(.notice) :is(.hints, .said) { margin: 0; } }
+    .hand:has(.notes) { gap: 0; &[data-low] { gap: 0; } }
+    .words > .hints:has(+ .said), .tile:not(:has(.picture)) { margin: 0; }
+    a:has(> .title):has(> :is(.icon, input)) { margin: 0; }
+    :is(button:not(.side :has(svg)), .tool) { &:active:not(:disabled, .off) { margin: 0; } }
+    .editor:not(:has(> .foot > :not(:empty))) { margin: 0; }
+    .work > .stage:has(~ [data-at='left']) { margin: 0; }`
+  assert.deepEqual(
+    selectorsIn(css)
+      .filter(looksThroughThePage)
+      .map((rules) => rules.join(' { ')),
+    [
+      '.bar:has(> .middle) > .end',
+      '.hand:has(.notes) { > header',
+      '.hand > .ways, .hand:has(.neck) > .ways',
+      ':root[data-pointer]:has(.editor) body',
+      'body:has(.library)',
+      '.editor:has(.issues)',
+      '.circle-middle { .circle:has([data-lit]) > &',
+      '.status:has(.notice) :is(.hints, .said)',
+    ],
+  )
+})
+
 test('a length of its own, a negative one, and a sum are off the scale, and a named colour is a colour', () => {
   const css = `a { padding: 7px; margin-left: -7px; gap: 0.3rem; }
     b { padding: 1em 5%; margin: calc(var(--space-8) * 1.5); }

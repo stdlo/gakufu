@@ -297,6 +297,7 @@ export function CircleMenu(props: {
           })}
           <div
             className="circle-middle"
+            data-names-choice={litChoice ? '' : undefined}
             ref={middleBox}
             {...(isWayBack
               ? { role: 'menuitem', 'aria-label': 'Back', tabIndex: -1 }

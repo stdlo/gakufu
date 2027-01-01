@@ -45,7 +45,7 @@
   /* The row is full, so the way to the issues stands in the place of
      Fingering for as long as there are any, and what comes after it stays
      where it is. */
-  .bar.top:has(> .issue-count) .fingering {
+  .bar.top .fingering[data-gives-way] {
     display: none;
   }
 
@@ -151,7 +151,7 @@
   }
 
   /* The open list says it already. */
-  .editor:has(.issues) .status .issue {
+  .editor[data-issues] .status .issue {
     display: none;
   }
 

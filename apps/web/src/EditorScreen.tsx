@@ -132,6 +132,7 @@ import { getEditor, setEditor, update, useEditor } from './store.ts'
 import { isInTools } from './tools/address.ts'
 import { isUnkept } from './unkept.ts'
 import { pressedBy, useHasKeyboard, usePointer } from './pointer.ts'
+import { useRootMark } from './rootMarks.ts'
 import { PlayTool } from './PlayTool.tsx'
 import { TouchBar } from './TouchBar.tsx'
 import { bothCovered, type Covered } from './windowBox.ts'
@@ -253,6 +254,7 @@ export function EditorScreen(props: {
   // A score read in a list is read whenever it is not worked on, with the bars
   // there or away. Any other is viewed while they are there.
   const isToRead = props.list !== undefined && !props.list.isBook
+  useRootMark('editor')
   const isFullScreen = useFullScreen()
   const isFull = isFullScreen && reading
   const instrument = useEditor((editor) => whereOf(editor).instrument)
@@ -683,6 +685,7 @@ export function EditorScreen(props: {
       data-help={isByTouch ? 'touch' : mode}
       data-full-screen={isFull || undefined}
       data-typing={typing || undefined}
+      data-issues={showsIssues || undefined}
     >
       {hasBar && (
         <TopBar

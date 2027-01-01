@@ -63,7 +63,7 @@ function WritingKit(props: {
   const { run } = props
   const stacking = useEditor(isStacking)
   return (
-    <div className="writing">
+    <div className={props.hasPiano ? 'writing' : 'writing with-lengths'}>
       {!props.hasPiano && (
         <div className="cells">
           <LengthTools run={run} bases={LENGTHS} />

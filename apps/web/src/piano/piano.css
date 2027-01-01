@@ -45,10 +45,10 @@
         0,
         1fr
       ) auto auto;
+  }
 
-    > .lengths {
-      grid-auto-columns: minmax(var(--control), auto);
-    }
+  .window[data-name='piano'] > header > .lengths {
+    grid-auto-columns: minmax(var(--control), auto);
   }
 }
 

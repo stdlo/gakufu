@@ -172,12 +172,12 @@
 
   .drawing:has(> .for-fingers) {
     flex: none;
+  }
 
-    > .neck-slide {
-      contain: none;
-      height: auto;
-      overflow: auto hidden;
-    }
+  .drawing > .neck-slide.for-fingers {
+    contain: none;
+    height: auto;
+    overflow: auto hidden;
   }
 
   .hand > .shapes {
@@ -339,10 +339,14 @@
   .window:not([data-shape]) .hand:has(.now-and-next) {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: var(--space-24);
+  }
 
-    > header {
-      grid-column: 1 / -1;
-    }
+  /* The notes are in the drawing after it. `:where()` keeps the rule as
+     strong as the one for a hand that is alone, which comes after it. */
+  .window:not([data-shape])
+    .hand
+    > header:has(~ :where(.drawing) > .now-and-next) {
+    grid-column: 1 / -1;
   }
 
   .window:not([data-shape]) .hand:only-child {
@@ -386,7 +390,7 @@
    comes first, but for a neck to put notes on. */
 @media (max-width: 800px) {
   .hand > .shapes,
-  .hand:has(.for-fingers) > .other-ways {
+  .hand > .other-ways:has(+ :where(.drawing) > .for-fingers) {
     order: 1;
   }
 }

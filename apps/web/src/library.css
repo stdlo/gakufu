@@ -49,7 +49,7 @@
   }
 
   /* What the keyboard goes to is scrolled to under it, not behind it. */
-  body:has(.under-tools:not([inert]) > .library:not(.cut-page)) {
+  :root[data-library]:not([data-tools]) body {
     --row-height: 9rem;
     scroll-padding-top: var(--row-height);
   }
@@ -122,10 +122,11 @@
 .library > header > .search:has(> .menu) {
   --order-width: 7.5rem;
   min-width: 18rem;
+}
 
-  > input {
-    padding-right: var(--order-width);
-  }
+/* The order is chosen over the end of the box, right after it. */
+.library > header > .search > input:has(+ .menu) {
+  padding-right: var(--order-width);
 }
 
 .library > header > .search > button,
@@ -1035,8 +1036,9 @@
   }
 
   .library[data-help='library']
-    > header:has(> .search.is-open)
-    > button:not([popovertarget='options']) {
+    > header
+    > .search.is-open
+    ~ button:not([popovertarget='options']) {
     visibility: hidden;
     opacity: 0;
   }
@@ -1063,8 +1065,9 @@
     }
 
     .library[data-help='library']
-      > header:has(> .search.is-open)
-      > button:not([popovertarget='options']) {
+      > header
+      > .search.is-open
+      ~ button:not([popovertarget='options']) {
       transition:
         opacity var(--motion) ease-out,
         visibility 0s var(--motion);

@@ -72,7 +72,12 @@ export function TopBar(props: {
       }
     >
       {bare ? null : isByTouch || props.reading ? (
-        <ReadingTools run={run} sidePanel={sidePanel} piano={piano} />
+        <ReadingTools
+          run={run}
+          sidePanel={sidePanel}
+          piano={piano}
+          hasIssues={left > 0}
+        />
       ) : (
         <WorkingTools
           run={run}
@@ -80,15 +85,22 @@ export function TopBar(props: {
           sidePanel={sidePanel}
           piano={piano}
           finding={props.finding}
+          hasIssues={left > 0}
         />
       )}
     </PieceBar>
   )
 }
 
-function FingeringTool(props: { run: Run; sidePanel: boolean }) {
+// Where the row is full the way to the issues stands in its place, for as
+// long as there are any.
+function FingeringTool(props: {
+  run: Run
+  sidePanel: boolean
+  givesWay: boolean
+}) {
   return (
-    <div className="fingering">
+    <div className="fingering" data-gives-way={props.givesWay || undefined}>
       <Tool
         id="panel"
         run={props.run}
@@ -116,7 +128,12 @@ function PianoTool(props: { run: Run; piano: boolean }) {
 
 // What goes with reading a score. While a finger changes it, the kit at the
 // foot has what is needed, and these keep their places.
-function ReadingTools(props: { run: Run; sidePanel: boolean; piano: boolean }) {
+function ReadingTools(props: {
+  run: Run
+  sidePanel: boolean
+  piano: boolean
+  hasIssues: boolean
+}) {
   const { run } = props
   const playing = usePlaying()
   const waiting = useWaiting()
@@ -125,7 +142,11 @@ function ReadingTools(props: { run: Run; sidePanel: boolean; piano: boolean }) {
       <div className="plays" data-going={playing || waiting || undefined}>
         <PlayTool run={run} />
       </div>
-      <FingeringTool run={run} sidePanel={props.sidePanel} />
+      <FingeringTool
+        run={run}
+        sidePanel={props.sidePanel}
+        givesWay={props.hasIssues}
+      />
       <PianoTool run={run} piano={props.piano} />
       <div className="edit-score">
         <Tool id="edit" run={run} icon="pencil" text="Edit" />
@@ -180,6 +201,7 @@ function WorkingTools(props: {
   sidePanel: boolean
   piano: boolean
   finding: boolean
+  hasIssues: boolean
 }) {
   const { run } = props
   const isRepeating = useEditor((editor) => editor.passage !== undefined)
@@ -195,7 +217,11 @@ function WorkingTools(props: {
           pressed={props.playing && isRepeating}
         />
       </div>
-      <FingeringTool run={run} sidePanel={props.sidePanel} />
+      <FingeringTool
+        run={run}
+        sidePanel={props.sidePanel}
+        givesWay={props.hasIssues}
+      />
       <PianoTool run={run} piano={props.piano} />
       <FindField run={run} finding={props.finding} />
     </>

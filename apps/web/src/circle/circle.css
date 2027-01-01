@@ -114,7 +114,7 @@
   text-align: center;
   overflow-wrap: anywhere;
 
-  .circle:has([data-lit]) > & {
+  .circle > &[data-names-choice] {
     color: var(--ink);
     font-weight: 600;
   }
@@ -416,7 +416,7 @@
 /* On a phone what opens over the page reaches them, and would leave a scrap of
    each in sight under its edge. On a wider screen it stands beside them. */
 @media (width <= 660px) {
-  .editor:has(.popover:popover-open) .by-thumb {
+  :root[data-popover] .editor .by-thumb {
     visibility: hidden;
   }
 }

@@ -129,7 +129,7 @@
   }
 
   /* The lengths and what goes with them are side by side. */
-  .writing:has(> :nth-child(2)) {
+  .writing.with-lengths {
     display: grid;
     grid-template-columns: 7fr 7fr;
 

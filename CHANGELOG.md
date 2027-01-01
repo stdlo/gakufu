@@ -403,6 +403,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- A press is answered sooner, above all on a phone: the browser no longer goes through the whole page's styles at each one, and a long score is laid out and scrolled with less of that work.
 - The bar of the tools fits every phone: Options was cut off at its edge. Help is in Options there, as on a phone's other screens.
 - `Ctrl+F` opens Find, and in the library goes to the search; `Ctrl+O` opens a file from anywhere; `Ctrl+,` opens Options on every screen; and `Ctrl+S` says that the score or the song is saved, where it saved a copy. The browser answers none of them.
 - The down and up arrows go from row to row in the library, and Enter opens the row.

@@ -179,7 +179,7 @@ export function StatusLine(props: {
   const line = useRef<HTMLElement>(null)
   useWholeRow(line, lastHints)
   return (
-    <footer className="status" ref={line}>
+    <footer className="status" data-notice={notice ? '' : undefined} ref={line}>
       <strong className={isSelecting ? 'mode selecting' : 'mode'}>
         {word}
         {props.linked && ' · From a link'}

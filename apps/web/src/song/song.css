@@ -121,7 +121,7 @@
   background: var(--chrome);
 }
 
-.song-work:has(~ .list-bar) > .song {
+.song-work[data-over-list] > .song {
   --inset-bottom: 0px;
 }
 

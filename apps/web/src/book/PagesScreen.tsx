@@ -32,6 +32,7 @@ import {
 import { Options } from '../Options.tsx'
 import { onSynced } from '../place.ts'
 import { keepPlace, leftAt } from '../places.ts'
+import { useRootMark } from '../rootMarks.ts'
 import { useScoreDress } from '../settings.ts'
 import type { StoredPiece } from '../stored.ts'
 import { loadBook, loadPiece } from './books.ts'
@@ -121,6 +122,7 @@ export function PagesScreen(props: {
   const [piece, setPiece] = useState(props.stored.piece)
   const [book, setBook] = useState<StoredBook>()
   const [worker] = useState(() => new PagesWorker())
+  useRootMark('editor')
   const isFull = useFullScreen()
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [place, setPlace] = useState(() => placeLeft(id))

@@ -138,8 +138,9 @@
     --control: max(44px, 2.25rem);
   }
 
-  /* The library stays where it is too while something is open over it. */
-  :root[data-pointer='touch']:has(.editor, .popover:popover-open) body {
+  /* The library stays where it is too while something is open over it.
+     `rootMarks.ts` says on the root what is open. */
+  :root[data-pointer='touch']:is([data-editor], [data-popover]) body {
     overflow: hidden;
   }
 

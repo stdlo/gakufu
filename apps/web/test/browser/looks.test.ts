@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { chromiumOnly } from '@gakufu/test-browser'
 import type { BrowserContextOptions, Locator, Page } from 'playwright'
 import type { Changelog } from '../../src/changelog.ts'
 import type { Build, Ran } from '../../src/lastBuild.ts'
@@ -642,6 +643,67 @@ test('in every look, light, dark, and with forced colours, a strum pattern that 
   }
 })
 
+// How many elements the browser works the style out for anew from a key to
+// the second frame after it, by which the page has shown what the key did.
+async function restyledAt(page: Page, key: string): Promise<number> {
+  const browser = page.context().browser()
+  if (!browser) throw new Error('No browser')
+  await browser.startTracing(page, { categories: ['devtools.timeline'] })
+  await page.keyboard.press(key)
+  for (const _ of [1, 2]) {
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    )
+  }
+  const { traceEvents } = JSON.parse(String(await browser.stopTracing())) as {
+    traceEvents: { name: string; args?: { elementCount?: number } }[]
+  }
+  return traceEvents
+    .filter(({ name }) => name === 'UpdateLayoutTree')
+    .reduce((sum, { args }) => sum + (args?.elementCount ?? 0), 0)
+}
+
+// A rule that tells an element by what is in it, with `:has()`, and styles
+// something under or beside that element, or stands on the root, the body, or
+// the editor, has the browser go through the page again at every change in
+// it. It is counted and not timed, so that a busy machine changes nothing: a
+// move restyles the one mark on the note, and a pitch change the line that is
+// drawn again, its drawing, and the mark. When a count here grows, say what
+// the rule looks for with a class or an attribute set where it changes.
+test(
+  'in every look, on a phone and a computer, a move of the selection restyles only its mark and a pitch change only the line drawn again',
+  chromiumOnly('Only Chromium tells a test what it restyled'),
+  async () => {
+    const phone = {
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    }
+    for (const look of LOOKS) {
+      for (const screen of [phone, {}]) {
+        const { page, errors } = await openWith({ look }, screen)
+        await openSample(page, 'Ode to Joy')
+        await page.keyboard.press('e')
+        // The first of each draws what the later ones only move.
+        await restyledAt(page, 'ArrowRight')
+        await restyledAt(page, 'ArrowUp')
+        const moved = await restyledAt(page, 'ArrowRight')
+        const changed = await restyledAt(page, 'ArrowDown')
+        const line = await page
+          .locator('.systems .system')
+          .first()
+          .locator('svg, svg *')
+          .count()
+        const where = `${look}, ${'viewport' in screen ? 'phone' : 'computer'}`
+        assert.equal(moved, 1, `a move, ${where}`)
+        assert.equal(changed, line + 2, `a pitch change, ${where}`)
+        assert.deepEqual(errors, [])
+        await page.context().close()
+      }
+    }
+  },
+)
+
 test('in every look a lyric is typed on paper, in a box edged in the colour of the mode', async () => {
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
@@ -756,6 +818,7 @@ test('a look that cannot be fetched is said, with the app in the first look, lig
       dark: '',
       accent: 'vermilion',
       paper: 'white',
+      library: '',
     },
   )
 })
@@ -1623,6 +1686,7 @@ test('settings kept before Riso had a simpler print load with the whole of it', 
       paper: 'white',
       pointer: 'mouse',
       keys: '',
+      library: '',
     },
   )
   assert.deepEqual(errors, [])
@@ -1646,6 +1710,7 @@ test('whoever chose a look that is gone wears Label, with everything else as it 
         paper: 'cream',
         pointer: 'mouse',
         keys: '',
+        library: '',
       },
       look,
     )

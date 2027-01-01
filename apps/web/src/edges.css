@@ -43,8 +43,7 @@
   }
 
   /* What stands by the thumb is then clear of what covers the screen's foot. */
-  .editor:not(:has(> .foot > :not(:empty, .circle-layer, .circle-said)))
-    .stage {
+  .editor:not(:has(> .foot > :not(:empty, .circle-layer, .circle-said))) {
     --thumb-foot: max(var(--space-12), var(--inset-bottom));
   }
 
@@ -123,12 +122,14 @@
    window that floats at none. */
 @media screen {
   .work > :is([data-at='right'], [data-at='float']),
-  .work:not([data-turns]):has(> [data-at='left']) > .stage {
+  .work:not([data-turns]) > [data-at='left'] ~ .stage,
+  .work:not([data-turns]) > .stage:has(~ [data-at='left']) {
     --inset-left: 0px;
   }
 
   .work > :is([data-at='left'], [data-at='float']),
-  .work:has(> [data-at='right']) > .stage {
+  .work > [data-at='right'] ~ .stage,
+  .work > .stage:has(~ [data-at='right']) {
     --inset-right: 0px;
   }
 }

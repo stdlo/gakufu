@@ -55,7 +55,7 @@
   margin-inline: auto;
 }
 
-.bar.top:has(> .middle) > .full-screen {
+.bar.top > .middle ~ .full-screen {
   margin-left: 0;
 }
 
@@ -568,7 +568,7 @@
   grid-area: 1 / 1;
 }
 
-.status .words:has(> .described) > .hints {
+.status .words > .hints:has(+ .described) {
   visibility: hidden;
 }
 
@@ -584,13 +584,13 @@
 /* What the last key or press was told, in ink so that it is read, with
    the button that would have worked beside it. The key hints give it their
    room, and where it is too long for the line it goes onto its own. */
-.status:has(.notice) {
+.status[data-notice] {
   flex-wrap: wrap;
   row-gap: var(--space-2);
   white-space: normal;
 }
 
-.status:has(.notice) :is(.hints, .described) {
+.status[data-notice] :is(.hints, .described) {
   display: none;
 }
 
@@ -766,9 +766,10 @@
 }
 
 /* As far down as the buttons reach and 16 pixels more, with the page's own
-   padding as a part of it. Paper has no buttons. */
+   padding as a part of it. Paper has no buttons. The bar is the first thing
+   in an editor, so the page is in what comes after it. */
 @media screen {
-  .editor:has(> .bar.top[data-bare]) .sheet.full .page::before {
+  .editor > .bar.top[data-bare] ~ * .sheet.full .page::before {
     content: '';
     display: block;
     height: calc(
@@ -776,7 +777,7 @@
     );
   }
 
-  .editor:has(> .bar.top[data-bare]) .stage::before {
+  .editor > .bar.top[data-bare] ~ * .stage::before {
     content: '';
     position: absolute;
     z-index: 2;

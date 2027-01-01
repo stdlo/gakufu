@@ -127,8 +127,7 @@
 
   /* A word on a key under the score grows with the browser's letters only
      as far as a row of such keys still fits a phone, as in every look. */
-  [data-look='label'] .cells .tool:has(> span),
-  [data-look='label'] .cells .tool:has(> span) > span {
+  [data-look='label'] .cells .tool:has(> span) {
     font-size: min(var(--text-label), 3.75vw);
   }
 
