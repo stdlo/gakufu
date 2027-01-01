@@ -370,10 +370,11 @@
 
 /* In the corner of the music at the thumb's side, over the bars at the foot and
    under a notice: the round button in the corner itself, and beside it, while
-   the score is read, what plays it. */
+   the score is read, what plays it. `edges.css` has how far over the foot
+   they stand where the music has the screen to its end. */
 .by-thumb {
   position: absolute;
-  bottom: var(--space-12);
+  bottom: var(--thumb-foot, var(--space-12));
   display: flex;
   align-items: center;
   gap: var(--space-12);
@@ -412,9 +413,29 @@
   }
 }
 
-/* The circle's plate may be see-through, and Play is not shown under it. */
-.editor:has(.circle-layer) .by-thumb > .plays {
+/* The circle's plate may be see-through, and Play is not shown under it, nor
+   either button under what opens over the page. */
+.editor:has(.circle-layer) .by-thumb > .plays,
+.editor:has(.popover:popover-open) .by-thumb {
   visibility: hidden;
+}
+
+/* The foot of a page that is at its top: a margin of its own paper for the
+   buttons by the thumb, which the music fades into, so that they lie on no
+   note before the page is scrolled. Once it is, the music goes under them. */
+.foot-margin {
+  position: absolute;
+  inset: auto 0 0;
+  /* As high as the round button stands, 12 pixels of paper over it, and 24
+     for the music to fade in. */
+  height: calc(var(--thumb-foot, var(--space-12)) + 60px + 12px + 24px);
+  background: linear-gradient(transparent, var(--paper) 24px);
+  pointer-events: none;
+}
+
+.sheet[data-scrolled] ~ .foot-margin,
+.editor[data-full-screen] .foot-margin {
+  opacity: 0;
 }
 
 /* Play is filled with the colour, and is the one thing beside the round button

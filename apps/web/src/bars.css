@@ -628,11 +628,11 @@
 }
 
 /* Where the round button's circle has the tools, the bar is two round buttons
-   over the page, the way back and Options, level with the score's title: it
-   takes no room, so the page has the screen and nothing moves as it comes and
-   goes. The page starts under what covers the top of the screen, and fades
-   into its own paper there. The title is heard from the bar and read on the
-   page. */
+   over the page, the way back and Options: it takes no room, so the page has
+   the screen and nothing moves as it comes and goes. The page starts under
+   the buttons, with a margin that leaves them room, and only what is scrolled
+   goes under them. It fades into its own paper under what covers the top of
+   the screen. The title is heard from the bar and read on the page. */
 .bar.top[data-bare] {
   position: absolute;
   z-index: 3;
@@ -675,16 +675,14 @@
   position: relative;
 }
 
+/* As far down as the buttons reach and 16 pixels more, with the page's own
+   padding as a part of it. */
 .editor:has(> .bar.top[data-bare]) .sheet.full .page::before {
   content: '';
   display: block;
-  height: var(--inset-top);
-}
-
-/* The title keeps clear of the two buttons beside it. */
-.editor:has(> .bar.top[data-bare]) .heading h2 {
-  max-width: calc(100% - 2 * 44px);
-  margin: 0 auto;
+  height: calc(
+    max(var(--space-8), var(--inset-top)) + 44px + 16px - var(--space-24)
+  );
 }
 
 .editor:has(> .bar.top[data-bare]) .stage::before {

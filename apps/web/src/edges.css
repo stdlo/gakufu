@@ -42,6 +42,12 @@
     padding-bottom: 0;
   }
 
+  /* What stands by the thumb is then clear of what covers the screen's foot. */
+  .editor:not(:has(> .foot > :not(:empty, .circle-layer, .circle-said)))
+    .stage {
+    --thumb-foot: max(var(--space-12), var(--inset-bottom));
+  }
+
   .library {
     padding-top: max(var(--space-24), var(--inset-top));
     padding-bottom: max(var(--space-24), var(--inset-bottom));

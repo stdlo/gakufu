@@ -792,7 +792,7 @@ test('a score read by touch has four round buttons over its page and no bar, the
   assert.deepEqual(errors, [])
 })
 
-test('under a camera cut into the screen the round buttons are level with the title and off the composer’s name, and nothing in colour shows through what opens over it', async () => {
+test('under a camera cut into the screen the round buttons are under it, and nothing in colour shows through what opens over it', async () => {
   const { page, errors } = await openApp()
   await coverEdges(page, { top: 59 })
   const top = async (selector: string) => {
@@ -804,13 +804,15 @@ test('under a camera cut into the screen the round buttons are level with the ti
   assert.equal(back.y, 59)
   const arrow = await top('.editor .way-back .icon')
   assert.equal(arrow.x + arrow.width / 2, back.x + back.width / 2)
-  const composer = await top('.heading p')
-  assert.ok(composer.y >= back.y + back.height, `${composer.y}`)
 
   await pressButton(page)
   assert.equal(await page.locator('.by-thumb > .plays').isVisible(), false)
   await page.keyboard.press('Escape')
   await page.locator('.by-thumb > .plays').waitFor()
+  await press(page, 'Options')
+  assert.equal(await page.locator('.by-thumb').isVisible(), false)
+  await page.keyboard.press('Escape')
+  await page.locator('.by-thumb').waitFor()
 
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await press(page, 'Options')
@@ -823,6 +825,73 @@ test('under a camera cut into the screen the round buttons are level with the ti
   assert.equal(await shown(), '1')
   assert.deepEqual(errors, [])
 })
+
+// A phone, and a tablet upright and on its side, each with what covers its top
+// and its foot.
+const COVERED = [
+  { width: 390, height: 844, top: 59, bottom: 34 },
+  { width: 820, height: 1180, top: 24, bottom: 20 },
+  { width: 1180, height: 820, top: 24, bottom: 20 },
+]
+
+// Where things of the page and over it stand, from the top of the screen: the
+// foot of the lower of the two round buttons at the top, the top of the title,
+// of the composer’s name, and of the music, the top of the higher of the two
+// buttons by the thumb, how far down the paper under them is whole, and whether
+// that paper is shown.
+function roomOnPage(page: Page) {
+  return page.evaluate(() => {
+    const box = (selector: string) => {
+      const found = document.querySelector(`.editor ${selector}`)
+      if (!found) throw new Error(`Nothing is ${selector}`)
+      return found.getBoundingClientRect()
+    }
+    const margin = box('.foot-margin')
+    const shown = getComputedStyle(
+      document.querySelector('.foot-margin') ?? document.body,
+    ).opacity
+    return {
+      buttons: Math.max(box('.way-back').bottom, box('.options-opener').bottom),
+      title: box('.heading h2').top,
+      composer: box('.heading p').top,
+      music: box('.systems svg').top,
+      byThumb: Math.min(box('.plays .tool').top, box('.circle-button').top),
+      byThumbFoot: box('.circle-button').bottom,
+      paper: margin.top + 24,
+      isPaperShown: shown === '1',
+    }
+  })
+}
+
+for (const { width, height, top, bottom } of COVERED) {
+  test(`on a screen ${width} wide a page that is read starts under the round buttons and ends over those by the thumb, with room between, and the music goes under them once it is scrolled`, async () => {
+    const { page, errors } = await openApp(width, height)
+    await coverEdges(page, { top, bottom })
+    const atRest = await roomOnPage(page)
+    assert.equal(atRest.buttons, top + 44)
+    assert.equal(atRest.title, atRest.buttons + 16)
+    assert.ok(atRest.composer > atRest.title)
+    assert.ok(atRest.music > atRest.composer)
+    // Over what covers the foot of the screen, on paper that is whole from a
+    // little over them.
+    assert.equal(atRest.byThumbFoot, height - bottom)
+    assert.equal(atRest.paper, atRest.byThumb - 12)
+    assert.equal(atRest.isPaperShown, true)
+
+    await page.locator('.sheet').evaluate((sheet) => sheet.scrollBy(0, 160))
+    await page.locator('.sheet[data-scrolled]').waitFor()
+    const scrolled = await roomOnPage(page)
+    assert.equal(scrolled.buttons, atRest.buttons)
+    assert.equal(scrolled.byThumb, atRest.byThumb)
+    assert.ok(scrolled.title < scrolled.buttons)
+    assert.equal(scrolled.isPaperShown, false)
+
+    await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
+    await page.locator('.sheet:not([data-scrolled])').waitFor()
+    assert.deepEqual(await roomOnPage(page), atRest)
+    assert.deepEqual(errors, [])
+  })
+}
 
 test('with several notes selected the button by the thumb opens their circle, and a choice is done to them all', async () => {
   const { page, errors, finger } = await openApp()

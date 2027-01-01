@@ -570,6 +570,8 @@ export function ScoreSurface(props: {
     const scroller = sheet.current
     const root = systems.current
     if (!scroller || !root) return
+    // The page's margins are room for what floats over it only at its top.
+    scroller.toggleAttribute('data-scrolled', scroller.scrollTop > 0)
     const at = (scroller.scrollTop - viewTop(scroller, root)) / scaleOf(root)
     top.current = view.current
       ?.lines()

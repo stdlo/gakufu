@@ -29,7 +29,7 @@ import type { KeptReport, Named } from './db.ts'
 import { arrange, type Side } from './desk.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
 import { OPTIONS } from './Options.tsx'
-import { useSettings } from './settings.ts'
+import { useScoreDress, useSettings } from './settings.ts'
 import type { Command, Shell } from './command.ts'
 import {
   commandById,
@@ -321,6 +321,7 @@ export function EditorScreen(props: {
   // With the circle, a score that is not read in a list has the screen: the
   // round button's circle has what the bar had.
   const isBare = hasCircle && !reading
+  const scoreDress = useScoreDress()
   const issueCount = useEditor((editor) => issuesOf(editor.score).length)
   // The import report is a way in to the list until the list is open.
   const isWayIn = !isIssuesOn && issueCount > 0
@@ -767,14 +768,17 @@ export function EditorScreen(props: {
           {isAtMouse && !isByTouch && !isTextOpen && <UnderBar run={run} />}
           {(reading || (isByTouch && !hasKeyboard)) && <Saying run={run} />}
           {isBare && !isTextOpen && mode !== 'lyrics' && mode !== 'chords' && (
-            <div className="by-thumb" data-thumb={settings.thumb}>
-              {mode === 'view' && (
-                <div className="plays" data-going={playing || undefined}>
-                  <PlayTool run={run} />
-                </div>
-              )}
-              <CircleButton isOpen={held !== undefined} onHold={setHeld} />
-            </div>
+            <>
+              <div className="foot-margin" {...scoreDress} />
+              <div className="by-thumb" data-thumb={settings.thumb}>
+                {mode === 'view' && (
+                  <div className="plays" data-going={playing || undefined}>
+                    <PlayTool run={run} />
+                  </div>
+                )}
+                <CircleButton isOpen={held !== undefined} onHold={setHeld} />
+              </div>
+            </>
           )}
         </div>
         {showsIssues && (
