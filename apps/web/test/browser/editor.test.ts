@@ -652,10 +652,10 @@ test('Find has every command with its key, whatever the mode', async () => {
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox', { name: 'Find' }).fill('stack')
-  const stack = page.getByRole('option', { name: /^Stack/ })
+  const chord = page.getByRole('option', { name: /^Write a chord/ })
   assert.equal(
-    await stack.innerText().then((text) => text.replace(/\s+/g, ' ')),
-    'Stack in Notes O',
+    await chord.innerText().then((text) => text.replace(/\s+/g, ' ')),
+    'Write a chord in Notes O',
   )
   await page.getByRole('combobox', { name: 'Find' }).fill('note g')
   const letter = page.getByRole('option', { name: /^Note G/ })

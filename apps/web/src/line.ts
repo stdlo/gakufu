@@ -73,9 +73,12 @@ function deedIn(
 ): Deed | undefined {
   const line = plain(text)
   const where = whereOf(editor)
+  // A name it had before runs it as the one it has now does.
   const named = withAnswers(choices)
     .filter((choice): choice is Deed => !isQuestion(choice))
-    .filter(({ typed }) => plain(typed) === line)
+    .filter(({ typed, formerly = [] }) =>
+      [typed, ...formerly].some((name) => plain(name) === line),
+    )
   const deed =
     named.find(({ command }) => isOffered(command, where)) ?? named[0]
   if (deed) return deed

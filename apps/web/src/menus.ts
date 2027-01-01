@@ -41,7 +41,7 @@ export const MENUS: Record<MenuName, Menu> = {
       { group: 'jumps', heading: 'Where to go' },
     ],
   },
-  more: { title: 'More', search: 'Find anything', groups: [{ group: 'more' }] },
+  more: { title: 'Note', search: 'Find anything', groups: [{ group: 'more' }] },
 }
 
 // Whether a command is for the staff that the selection is on.

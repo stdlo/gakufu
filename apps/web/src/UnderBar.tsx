@@ -217,7 +217,7 @@ export function UnderBar(props: { run: Run }) {
         {mode === 'notes' && (
           <>
             <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
-            <Tool id="stacking" run={run} text="Stack" pressed={stacking} />
+            <Tool id="stacking" run={run} text="Chord" pressed={stacking} />
           </>
         )}
         {NOTE_CHANGING.includes(mode) && (

@@ -253,8 +253,8 @@ test('a piano key only sounds while viewing, nor changes a score from a link, an
   const mode = page.locator('.status .mode')
   for (const [name, key] of [
     ['Fingers', '#'],
-    ['Lyrics', 'w'],
-    ['Chords', 'q'],
+    ['Words', 'w'],
+    ['Chord names', 'q'],
     ['Measures', 'm'],
   ] as const) {
     await page.keyboard.press(key)
@@ -1278,7 +1278,7 @@ test('every command the table gives a button has it on the screen: on the top an
   const { page, errors } = await openApp()
   // The menu that holds the commands of each place that has one.
   const menuOf: Partial<Record<Place, string>> = {
-    more: 'More',
+    more: 'Note',
     measure: 'Measure',
     score: 'Options',
     marks: 'Marks',

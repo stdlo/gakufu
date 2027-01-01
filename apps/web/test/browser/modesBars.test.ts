@@ -92,9 +92,9 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
     ['Notes', 0, 5],
     ['Fingers', 0, 0],
     ['Measures', 0, 5],
-    ['Lyrics', 0, 0],
+    ['Words', 0, 0],
     ['Normal', 0, 5],
-    ['Chords', 0, 0],
+    ['Chord names', 0, 0],
   ])
   await page.keyboard.press('Escape')
   await page.locator('.status .hint', { hasText: '? help' }).waitFor()
@@ -119,12 +119,7 @@ test('the status line says a few key hints of the mode whole, as many as there i
       }))
     assert.equal(isWhole, true, `at ${width}`)
     counts.push(shown.length)
-    const every = [
-      'A to G a note',
-      ' · O stacks notes into a chord',
-      ' · 0 a rest',
-      ' · ? help',
-    ]
+    const every = ['A to G a note', ' · O a chord', ' · 0 a rest', ' · ? help']
     // The widest has them all, and a narrower one as many from the first.
     assert.ok(shown.length > 0, `at ${width}`)
     assert.deepEqual(
@@ -224,21 +219,21 @@ test('the top bar has its buttons in one place whatever the title, and one that 
   assert.deepEqual(errors, [])
 })
 
-test('on a computer Notes has about thirty buttons in sight, and “More” holds seven, which it closes on', async () => {
+test('on a computer Notes has about thirty buttons in sight, and “Note” holds seven, which it closes on', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'Home', 'n']) await page.keyboard.press(key)
   const inSight = await page.locator('.bar :is(button, a):visible').count()
   assert.ok(inSight <= 32, String(inSight))
-  await openFrom(page, 'More')
-  const more = page.getByRole('dialog', { name: 'More' })
+  await openFrom(page, 'Note')
+  const menu = page.getByRole('dialog', { name: 'Note' })
   assert.deepEqual(
-    await more.locator('.tile > :last-child').allTextContents(),
+    await menu.locator('.tile > :last-child').allTextContents(),
     ['64th', '32nd', 'Triplet', 'Voice 1', 'Voice 2', 'Play in'],
   )
-  await more.getByRole('option', { name: '32nd' }).click()
-  await more.waitFor({ state: 'hidden' })
+  await menu.getByRole('option', { name: '32nd' }).click()
+  await menu.waitFor({ state: 'hidden' })
   await page.keyboard.press('g')
   const [first] = firstVoice(await savedScore(page, 'Ode to Joy'), 0) ?? []
   assert.equal(first?.duration.base, '32nd')
@@ -291,11 +286,11 @@ test('a tool keeps its place in the editing bar in every mode, and one the mode 
         tools.map((tool) => tool.getBoundingClientRect().left),
       )
   const inNormal = await places()
-  for (const mode of ['Notes', 'Fingers', 'Lyrics', 'Chords', 'Measures']) {
+  for (const mode of ['Notes', 'Fingers', 'Words', 'Chord names', 'Measures']) {
     await page.getByRole('button', { name: mode, exact: true }).click()
     assert.deepEqual(await places(), inNormal, mode)
     // What every mode has is never among what a narrow window cuts off.
-    for (const name of ['Undo', 'Measure', 'More']) {
+    for (const name of ['Undo', 'Measure', 'Note']) {
       const tool = page.getByRole('button', { name, exact: true })
       const box = await tool.boundingBox()
       assert.ok(box && box.x + box.width <= 1024, `${name} in ${mode}`)

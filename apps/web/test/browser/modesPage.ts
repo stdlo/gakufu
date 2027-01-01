@@ -159,9 +159,9 @@ export const THROUGH_THE_MODES: {
   { press: 'Escape', word: 'Normal' },
   { press: '#', word: 'Fingers' },
   { press: 'm', word: 'Measures' },
-  { press: 'w', word: 'Lyrics' },
+  { press: 'w', word: 'Words' },
   { press: 'Escape', word: 'Normal' },
-  { press: 'q', word: 'Chords' },
+  { press: 'q', word: 'Chord names' },
   { press: 'Escape', word: 'Normal' },
   { press: 'Escape', word: 'View' },
   // The key of each mode, straight from viewing.
@@ -171,10 +171,10 @@ export const THROUGH_THE_MODES: {
   { press: '#', word: 'Fingers' },
   { press: 'Escape', word: 'Normal' },
   { press: 'Escape', word: 'View' },
-  { press: 'q', word: 'Chords' },
+  { press: 'q', word: 'Chord names' },
   { press: 'Escape', word: 'Normal' },
   { press: 'Escape', word: 'View' },
-  { press: 'w', word: 'Lyrics' },
+  { press: 'w', word: 'Words' },
   { press: 'Escape', word: 'Normal' },
   { press: 'Escape', word: 'View' },
   { press: 'm', word: 'Measures' },
@@ -183,7 +183,7 @@ export const THROUGH_THE_MODES: {
   { click: 'Edit', word: 'Normal' },
   { click: 'Notes', word: 'Notes' },
   { click: 'Measures', word: 'Measures' },
-  { click: 'Lyrics', word: 'Lyrics' },
+  { click: 'Words', word: 'Words' },
   { click: 'View', word: 'View' },
 ]
 

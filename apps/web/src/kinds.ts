@@ -10,7 +10,7 @@ export const KIND_WORD: Record<Kind, string> = {
   lengths: 'Lengths',
   rests: 'Rests and voices',
   chords: 'Chords',
-  lyrics: 'Lyrics',
+  lyrics: 'Words',
   fingers: 'Fingers',
   marks: 'Marks',
   measures: 'Measures',

@@ -383,7 +383,7 @@ test('Escape in a lyric box keeps the word, and a click on another note moves th
   // The overlay lies over the notes, so the click is made at the note's
   // place whatever is on top.
   await page.locator('.systems .vf-notehead').nth(2).click({ force: true })
-  assert.equal(await mode.textContent(), 'Lyrics')
+  assert.equal(await mode.textContent(), 'Words')
   await page.keyboard.type('de')
   await page.keyboard.press('Escape')
   assert.equal(await mode.textContent(), 'Normal')
@@ -551,7 +551,7 @@ test('over the verses’ text Help opens at what its marks mean, and Escape then
   await openVersesAsText(page)
   await page.keyboard.type('Ho-ly')
   const status = page.locator('.status')
-  assert.equal(await status.locator('.mode').textContent(), 'Lyrics · As text')
+  assert.equal(await status.locator('.mode').textContent(), 'Words · As text')
   assert.equal(
     await status.locator('.said').textContent(),
     'Ctrl+Enter keeps. Esc cancels.',
@@ -565,7 +565,7 @@ test('over the verses’ text Help opens at what its marks mean, and Escape then
   assert.equal(await versesBox(page).inputValue(), 'Ho-ly')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.verse-text').count(), 0)
-  assert.equal(await status.locator('.mode').textContent(), 'Lyrics')
+  assert.equal(await status.locator('.mode').textContent(), 'Words')
   assert.equal(await wordsSaved(page), NO_WORDS)
   assert.deepEqual(errors, [])
 })

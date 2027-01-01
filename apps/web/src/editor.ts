@@ -132,8 +132,8 @@ export const MODE_WORD: Record<ModeName, string> = {
   normal: 'Normal',
   notes: 'Notes',
   fingers: 'Fingers',
-  lyrics: 'Lyrics',
-  chords: 'Chords',
+  lyrics: 'Words',
+  chords: 'Chord names',
   measures: 'Measures',
 }
 

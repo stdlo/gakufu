@@ -207,8 +207,13 @@ function ModeTools(props: { run: Run }) {
         text="Fingers"
         pressed={mode === 'fingers'}
       />
-      <Tool id="lyrics" run={run} text="Lyrics" pressed={mode === 'lyrics'} />
-      <Tool id="chords" run={run} text="Chords" pressed={mode === 'chords'} />
+      <Tool id="lyrics" run={run} text="Words" pressed={mode === 'lyrics'} />
+      <Tool
+        id="chords"
+        run={run}
+        text="Chord names"
+        pressed={mode === 'chords'}
+      />
       {/* In Measures the button is the M key: both staves, or one. */}
       <Tool
         id={mode === 'measures' ? 'staves' : 'measures'}
@@ -254,7 +259,7 @@ export function EditBar(props: { run: Run }) {
         {viewing ? (
           <>
             <ShutMenu>Measure</ShutMenu>
-            <ShutMenu>More</ShutMenu>
+            <ShutMenu>Note</ShutMenu>
           </>
         ) : (
           <>

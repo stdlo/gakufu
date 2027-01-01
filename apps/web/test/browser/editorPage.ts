@@ -107,7 +107,7 @@ export async function openPanel(
   page: Page,
   name: 'Transpose' | 'Play in',
 ): Promise<void> {
-  if (name === 'Play in') await chooseIn(page, 'More', name)
+  if (name === 'Play in') await chooseIn(page, 'Note', name)
   else {
     await openFrom(page, 'Options')
     await page

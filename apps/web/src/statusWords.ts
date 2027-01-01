@@ -94,7 +94,7 @@ export function statusOf(editor: Editor, by: By): Status {
   }
   const picked = pickedInWords(editor, by)
   const parts = [
-    isStacking(editor) ? 'Stack' : undefined,
+    isStacking(editor) ? 'Chord' : undefined,
     isTyping(editor) ? 'Musical typing' : undefined,
     editor.comparing === 'on' ? 'Compare' : undefined,
     selecting && 'Select',

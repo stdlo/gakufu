@@ -106,10 +106,10 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
   words: {
     title: 'Words and chord names',
     lines: [
-      '“Lyrics” puts words under the notes. Type a word, and a space goes to the next note.',
+      '“Words” puts words under the notes. Type a word, and a space goes to the next note.',
       'A hyphen splits a word over two notes: “hap-py”. _ holds a word for one more note.',
       '“As text” opens all the words at once, with an empty line between verses.',
-      '“Chords” puts chord names over the notes. Type one, as G or Am7.',
+      '“Chord names” puts them over the notes. Type one, as G or Am7.',
       'A word on the wrong note? Press that note, and type it again.',
     ],
   },
@@ -306,7 +306,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     ],
   },
   lyrics: {
-    title: 'Lyrics',
+    title: 'Words',
     lines: [
       'Type a word. A space goes to the next note, and a hyphen splits a word over two.',
       'All the keys type here, so Help is on its button.',
@@ -323,7 +323,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     ],
   },
   chords: {
-    title: 'Chords',
+    title: 'Chord names',
     lines: [
       'Type a chord’s name, as G or Am7. It stands over the note.',
       'All the keys type here, so Help is on its button.',

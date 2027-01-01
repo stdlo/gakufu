@@ -375,12 +375,12 @@ test('a stacked letter goes above the chord, and the same letter is its octave',
   ])
 })
 
-test('Stack is named as a part of Notes on the status line, and leaving Notes ends it', () => {
+test('Chord is named as a part of Notes on the status line, and leaving Notes ends it', () => {
   const stacking = keyed(blank(), 'n', 'o')
   assert.deepEqual(statusOf(stacking, 'keys'), {
     word: 'Notes',
     isSelecting: false,
-    part: 'Stack',
+    part: 'Chord',
     detail: 'notes go into one chord',
   })
   assert.equal(statusOf(keyed(stacking, 'o'), 'keys').part, undefined)
@@ -388,7 +388,7 @@ test('Stack is named as a part of Notes on the status line, and leaving Notes en
   assert.deepEqual(back.mode, { name: 'notes', stacking: false })
   // One note of the chord being stacked is named beside it.
   const picked = keyed(stacking, 'c', 'e', ',')
-  assert.equal(statusOf(picked, 'keys').part, 'Stack · One note')
+  assert.equal(statusOf(picked, 'keys').part, 'Chord · One note')
 })
 
 test('stacking turned on after a note stacks onto it, whether it was just written or gone back to', () => {
@@ -794,7 +794,7 @@ test('a click on the chord being stacked adds to it, and one elsewhere starts an
   ])
 })
 
-test('in Lyrics and Chords the moves go from note to note and skip rests', () => {
+test('in Words and Chord names the moves go from note to note and skip rests', () => {
   const start = keyed(blank(), 'n', 'g', '0', 'a')
   const first = select(start, eventOf(0, 0))
   for (const enter of [enterLyrics, enterChords]) {
@@ -920,14 +920,14 @@ test('each letter key runs what it stands for', () => {
       'Measures mode',
       'Notes mode',
       'Undo',
-      'Lyrics mode',
-      'Chords mode',
+      'Words mode',
+      'Chord names mode',
       'Help',
     ],
   )
   // Stacking is a switch of Notes mode, so its key is live only there.
   assert.equal(commandFor(press('o'), at('normal')), undefined)
-  assert.equal(commandFor(press('o'), at('notes'))?.title, 'Stack')
+  assert.equal(commandFor(press('o'), at('notes'))?.title, 'Write a chord')
 })
 
 const MODES = Object.keys(MODE_WORD) as ModeName[]
@@ -1644,12 +1644,12 @@ test('the key hints are a mode’s first three, made from the same commands as t
   assert.deepEqual(hintsAt(at('normal')), [
     'N writes notes',
     '# fingers',
-    'W lyrics',
+    'W words',
     '? help',
   ])
   assert.deepEqual(hintsAt(at('notes')), [
     'A to G a note',
-    'O stacks notes into a chord',
+    'O a chord',
     '0 a rest',
     '? help',
   ])
@@ -2468,14 +2468,14 @@ test('the verses’ text left by Escape, or kept as it was opened, changes nothi
 test('the status line names the verses’ text while it is open, and what keeps and leaves it for the keys alone', () => {
   const open = versesTyped('Glo-ri-a')
   assert.deepEqual(statusOf(open, 'keys'), {
-    word: 'Lyrics',
+    word: 'Words',
     isSelecting: false,
     part: 'As text',
     does: 'Ctrl+Enter keeps.',
     ends: 'Esc cancels.',
   })
   assert.deepEqual(statusOf(open, 'touch'), {
-    word: 'Lyrics',
+    word: 'Words',
     isSelecting: false,
     part: 'As text',
   })
@@ -2551,7 +2551,7 @@ test('words are moved later from a rest as from the note after it, and where the
   }
 })
 
-test('the words as text are those of the selected measures, and of several from Lyrics entered there too, with the box at their first note', () => {
+test('the words as text are those of the selected measures, and of several from Words entered there too, with the box at their first note', () => {
   const typed = typeVerseText(
     openVerseText(ode()),
     'a b c d e f g h i j k l m n o p',
@@ -5535,7 +5535,7 @@ test('Shift with a letter adds the note nearest the picked note of a chord, and 
   assert.equal(same.notice, 'C3 is in the chord already.')
 })
 
-test('with Stack on, a letter goes into the chord one of whose notes was picked, and leaves that note', () => {
+test('with Chord on, a letter goes into the chord one of whose notes was picked, and leaves that note', () => {
   const picked = pick(editingOde(), LEFT_HAND, 0)
   assert.equal(leftHand(keyed(picked, 'n', 'o', 'b')), 'C3+E3+G3+B3')
 })

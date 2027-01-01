@@ -93,6 +93,28 @@ test('every command is found by its name and by what it was called, in the menus
   }
 })
 
+test('a command that has a new name is found by the one it had, and typed by it still', () => {
+  const editor = ode()
+  const where = whereOf(editor)
+  for (const [old, title, typed] of [
+    ['lyrics', 'Words mode', 'words mode'],
+    ['lyrics mode', 'Words mode', 'words mode'],
+    ['chords mode', 'Chord names mode', 'chord names mode'],
+    ['stack', 'Write a chord', 'write a chord'],
+    ['command list', 'Find', 'find'],
+  ] as const) {
+    assert.equal(choicesFound(old, editor, where)[0]?.title, title, old)
+    assert.equal(underLine(old, editor)[0], typed)
+  }
+  assert.equal(readLine('lyrics mode', editor).run?.command.id, 'lyrics')
+  assert.equal(readLine('chords mode', editor).run?.command.id, 'chords')
+  // What a mode does not offer is named all the same, and says where it works.
+  assert.equal(
+    readLine('stack', editor).says,
+    'Not in Normal: “Write a chord” works in Notes.',
+  )
+})
+
 test('no two commands of one mode are typed alike', () => {
   const alike = COMMANDS.filter((command) =>
     COMMANDS.some(

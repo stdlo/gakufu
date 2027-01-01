@@ -1031,6 +1031,60 @@ test('no screen shows a “?”, nor two buttons for Help', async () => {
   assert.deepEqual(errors, [])
 })
 
+test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Chords, or More', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  // A name that a mode, a menu, or a command had. Help's list of its other
+  // entries is headed “More”, which is no menu.
+  const old = () =>
+    page
+      .locator(
+        'button, summary, h3, #help p, [role=option] .title, .status .mode, .status .hint',
+      )
+      .evaluateAll((named) =>
+        named
+          .filter((one) => one.checkVisibility())
+          .filter(
+            (one) =>
+              /\b(stack|lyrics)\b|^chords\b/i.test(one.textContent.trim()) ||
+              (one.matches('button') && one.textContent.trim() === 'More'),
+          )
+          .map((one) => one.textContent),
+      )
+  const mode = page.locator('.status .mode')
+  for (const [key, word] of [
+    ['e', 'Normal'],
+    ['n', 'Notes'],
+    ['o', 'Notes · Chord'],
+    ['w', 'Words'],
+    ['Escape', 'Normal'],
+    ['q', 'Chord names'],
+    ['Escape', 'Normal'],
+    ['m', 'Measures'],
+    ['Escape', 'Normal'],
+  ] as const) {
+    await page.keyboard.press(key)
+    assert.equal(await mode.textContent(), word)
+    assert.deepEqual(await old(), [], word)
+  }
+  for (const menu of ['Marks', 'Measure', 'Note']) {
+    await openFrom(page, menu)
+    await page.getByRole('dialog', { name: menu }).waitFor()
+    assert.deepEqual(await old(), [], menu)
+    await page.keyboard.press('Escape')
+  }
+  await page.keyboard.press('?')
+  await page.getByRole('dialog', { name: 'Help' }).locator('section').waitFor()
+  await page.getByText('Words and chord names').click()
+  assert.deepEqual(await old(), [], 'Help')
+  await page.keyboard.press('Escape')
+  // Find lists every command there is.
+  await page.keyboard.press(':')
+  await page.getByRole('option', { name: /^Words mode/ }).waitFor()
+  assert.deepEqual(await old(), [], 'Find')
+  assert.deepEqual(errors, [])
+})
+
 test('“This score” has a recorder’s choices for a recorder part alone, each named once', async () => {
   const { page, errors } = await openApp()
   const panel = page.getByRole('tabpanel', { name: 'This score' })

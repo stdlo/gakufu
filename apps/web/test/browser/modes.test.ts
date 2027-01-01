@@ -736,8 +736,8 @@ test("each mode's word is on the status line in its colour, and the cursor has t
       ['Notes', 'selected,cursor'],
       ['Fingers', 'selected,slot'],
       ['Measures', 'measure'],
-      ['Lyrics', 'selected'],
-      ['Chords', 'selected'],
+      ['Words', 'selected'],
+      ['Chord names', 'selected'],
     ],
   )
   // View is grey and Normal the accent; the others are the accent turned.
