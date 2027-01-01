@@ -936,16 +936,19 @@ test('with a mouse a button of the library’s row says its name and its key und
     content: '"Options (Ctrl+,)" / ""',
     opacity: '0',
   })
+  const becomes = (opacity: string) =>
+    page.waitForFunction(
+      (wanted) =>
+        getComputedStyle(
+          document.querySelector('[popovertarget=options]') ?? document.body,
+          '::after',
+        ).opacity === wanted,
+      opacity,
+    )
   await options.hover()
-  await page.waitForFunction(
-    () =>
-      getComputedStyle(
-        document.querySelector('[popovertarget=options]') ?? document.body,
-        '::after',
-      ).opacity === '1',
-  )
+  await becomes('1')
   // What it opens says its name itself.
   await options.click()
-  assert.equal((await said()).opacity, '0')
+  await becomes('0')
   assert.deepEqual(errors, [])
 })
