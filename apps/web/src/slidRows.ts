@@ -32,8 +32,9 @@ function millisecondsOf(time: string): number {
 }
 
 // Slides each row of the list that is drawn in another place than before,
-// from there. The rows are there at once, as what is pressed next finds them,
-// and only their picture follows. A slide is added to one that still runs, so
+// from there. The page has them in their new places at once, and only what is
+// drawn of them follows, which is where a press in that time finds them. A
+// slide is added to one that still runs, so
 // a second change goes on from where the first had brought a row. Rows that
 // are found by other words are another list, and stand at once.
 export function useSlidRows(

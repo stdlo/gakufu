@@ -442,8 +442,7 @@
   }
 }
 
-.sheet[data-scrolled] ~ .foot-margin,
-.editor[data-full-screen] .foot-margin {
+.sheet[data-scrolled] ~ .foot-margin {
   opacity: 0;
 }
 

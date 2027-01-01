@@ -706,13 +706,6 @@
   }
 }
 
-/* A tap in the middle of the page takes the buttons away and brings them
-   back. What stops the music stays. */
-.editor[data-full-screen] > .bar.top[data-bare],
-.editor[data-full-screen] .by-thumb > :not(.plays[data-going]) {
-  display: none;
-}
-
 /* What a score read in a list has under it, which stays in the full screen:
    the score and its number in the list, between the ways to the one before
    and the next, each a finger wide in a corner where a thumb is. */

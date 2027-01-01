@@ -972,7 +972,7 @@
 /* On a phone and a tablet the row is at the foot, by the thumb, and stays
    there while the scores scroll under it: New with its word, then Import,
    Search, and Tools as their signs alone. Options is at the top right, where
-   it is on every screen, and the search opens beside it. A list's own page and
+   it is on every screen, and the search opens in the row. A list's own page and
    the page a book is cut on keep their row at the top. The name is not
    shown, and a screen reader has its heading. */
 @media screen and (pointer: coarse) {

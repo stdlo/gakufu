@@ -80,8 +80,9 @@ export function LibraryHeader(props: {
   hasOrder: boolean
 }) {
   const { search, onSearch } = props
-  // Whether the box is open under the row, where the row has no room for it. It
-  // is once something is typed, as the row may lose its room.
+  // Whether the box is open where the row has no room for it beside its
+  // buttons: in their place under a finger, and elsewhere under the row. It is
+  // once something is typed, as the row may lose its room.
   const [isOpen, setOpen] = useState(false)
   const header = useRef<HTMLElement>(null)
   const box = useRef<HTMLInputElement>(null)
