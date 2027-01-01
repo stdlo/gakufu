@@ -288,7 +288,7 @@ test('with a place chosen, a note typed is kept when its tab is closed right aft
   const again = await desk.context().newPage()
   await again.goto(address)
   assert.equal(firstNoteOf(await storedScore(again, 'Aria')), 'G5')
-  await kept(again, 'Aria')
+  await keptByItself(again, 'Aria')
   const phone = await device()
   await getBack(phone, words)
   await kept(phone, 'Aria')

@@ -20,6 +20,7 @@ import {
   holdSends,
   inPanel,
   kept,
+  keptByItself,
   locks,
   makeScore,
   nameServer,
@@ -132,7 +133,7 @@ test('a tab that changes a score while another tab syncs sends it afterwards, an
   assert.equal((await stored(second, 'Aria')).rev, 1)
   asking.release()
 
-  await kept(second, 'Aria')
+  await keptByItself(second, 'Aria')
   assert.equal((await stored(second, 'Aria')).rev, 2)
   await synced(first)
 })

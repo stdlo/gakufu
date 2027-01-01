@@ -171,7 +171,7 @@ test('a score there is no room for on a device is named there while the others c
   await isFull.waitFor()
   await phone.evaluate(() => window.dispatchEvent(new Event('room is made')))
   await emptyTrash(phone)
-  await kept(phone, 'Aria')
+  await keptByItself(phone, 'Aria')
   await isFull.waitFor({ state: 'detached' })
 })
 
