@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- Record names no note while a guitar or a piano is recorded: of a chord it named one that nobody played. Their notes come once it is stopped, as before.
 - What you play is chosen from buttons in sight over Record's round button, not in a menu.
 - A whistle, a voice, or a recorder is heard as well late in a recording as at its start, from a sound file and from a microphone that hands over 44,100 samples a second. Notes were cut in two where nobody played one again, the more the longer the take.
 - Record's first step is a clock, the wave, and one round button, and it names the note it hears. The beat to play to is chosen in a menu.

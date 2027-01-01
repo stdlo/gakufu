@@ -32,6 +32,7 @@ import {
 import { holdTake } from './heldTake.ts'
 import {
   forgetTake,
+  isOneLine,
   keepSound,
   keepTake,
   type Played,
@@ -78,6 +79,11 @@ export type ToRecord = {
 export type RecordingListener = Omit<KeyListener, 'key' | 'gone'> & {
   // It has to stop by itself, with why.
   end: (why: string) => void
+  // Told the note that sounds, as a MIDI note, or nothing in a silence. It is
+  // shown and not kept: a recording's notes are heard once it is whole. Of a
+  // guitar and a piano nothing is told, since of a chord only one pitch is
+  // heard meanwhile, and mostly one that nobody played.
+  sounds?: (midi: number | undefined) => void
 }
 
 export type Recording = {
@@ -88,9 +94,6 @@ export type Recording = {
   start: () => number | undefined
   // How far the wave went in each hundredth of a second so far.
   peaks: number[]
-  // The note that sounds now, as a MIDI note, where one is told. It is shown
-  // and not kept: the take's notes are heard once it is whole.
-  sounding: () => number | undefined
   // Ends it, and settles with the take, or with nothing where nothing was
   // played.
   finish: () => Promise<Take | undefined>
@@ -139,6 +142,19 @@ function withBeats(take: Take, first: number, lead: Lead): Take {
   return { ...take, worked: { ...take.worked, beats } }
 }
 
+// Names the note that sounds, held still as a tuner's is, so that one stray
+// pitch names none.
+function noteReader(
+  { context }: Output,
+  onNote: (midi: number | undefined) => void,
+): PitchReader {
+  const needle = new Needle()
+  return new PitchReader(context.sampleRate, (pitch) => {
+    const shown = needle.show(pitch, context.currentTime)
+    onNote(shown?.isSounding ? nearestNote(shown.hertz, CONCERT_A) : undefined)
+  })
+}
+
 async function fromMicrophone(
   { take: empty, lead }: ToRecord,
   on: RecordingListener,
@@ -172,15 +188,10 @@ async function fromMicrophone(
     if (take.seconds >= LONGEST_SECONDS) on.end(LONG_ENOUGH)
   })
   let take = { ...empty, rate: thinner.rate }
-  let sounding: number | undefined
-  // Held still as a tuner's is, so that one stray pitch names no note.
-  const needle = new Needle()
-  const reader = new PitchReader(context.sampleRate, (pitch) => {
-    const shown = needle.show(pitch, context.currentTime)
-    sounding = shown?.isSounding
-      ? nearestNote(shown.hertz, CONCERT_A)
+  const reader =
+    on.sounds && isOneLine(empty.played)
+      ? noteReader(output, on.sounds)
       : undefined
-  })
   microphone.hearWith((samples, heard) => {
     const time = heard - late
     if (downbeat !== undefined && time < downbeat - LEAD_SECONDS) return
@@ -195,13 +206,12 @@ async function fromMicrophone(
     while (peaks.length <= at) peaks.push(0)
     peaks[at] = Math.max(peaks[at] ?? 0, peak)
     thinner.hear(samples)
-    reader.hear(samples)
+    reader?.hear(samples)
   })
   return {
     output,
     downbeat,
     peaks,
-    sounding: () => sounding,
     start: () => start,
     finish: async () => {
       thinner.end()
@@ -256,8 +266,10 @@ async function fromKeys(
     if (held) held.end = heard
     if (isDown) {
       struck.push({ midi, start: heard, end: undefined })
+      on.sounds?.(midi)
       return
     }
+    on.sounds?.(struck.findLast(({ end }) => end === undefined)?.midi)
     const now = played()
     const isKept = keep(() => keepTake(now))
     kept = Promise.all([kept, isKept]).then(() => undefined)
@@ -272,7 +284,6 @@ async function fromKeys(
     output,
     downbeat,
     peaks: [],
-    sounding: () => struck.findLast(({ end }) => end === undefined)?.midi,
     start: () => start,
     finish: async () => {
       const whole = played()

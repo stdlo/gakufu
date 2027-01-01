@@ -16,7 +16,7 @@ import { useToolKeys } from '../useToolKeys.ts'
 import { clock, KeptTakes } from './KeptTakes.tsx'
 import { PEAKS_SHOWN, useLiveWave } from './useLiveWave.ts'
 import type { Recorder } from './useRecorder.ts'
-import type { Take } from './takes.ts'
+import type { Played, Take } from './takes.ts'
 
 const ADVICE = {
   none: undefined,
@@ -25,12 +25,15 @@ const ADVICE = {
 }
 
 // What is said under the wave while a take is made: what it waits for, or
-// the note it hears.
-function said({ phase, seconds, sounding }: Recorder) {
+// the note it hears. Of a guitar and a piano no note can be told yet.
+function said({ phase, seconds, sounding }: Recorder, played: Played) {
   if (phase === 'reading') return 'Reading the file…'
   if (phase === 'asking') return 'Allow the microphone.'
   if (phase === 'off') return undefined
   if (seconds < 0) return 'Get ready…'
+  if (played === 'guitar' || played === 'piano') {
+    return `${PLAYED[played]}. The notes come once you stop.`
+  }
   if (sounding === undefined) return undefined
   const { letter, octave } = nameOf(sounding)
   return (
@@ -159,7 +162,7 @@ export function TakeStep(props: {
           aria-hidden="true"
         />
         <p className="take-heard" role="status">
-          {said(recorder)}
+          {said(recorder, played)}
         </p>
         {!isGoing && (
           <div className="take-kept">

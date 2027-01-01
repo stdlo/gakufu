@@ -43,6 +43,25 @@ const choicePlayed = (page: Page, name: string) =>
     .getByRole('group', { name: 'What do you play?' })
     .getByRole('button', { name, exact: true })
 
+// Strikes two triads on strings, a second apart, and stops the take after.
+async function playTriads(page: Page): Promise<void> {
+  await page.evaluate(() => window.standIn.allow())
+  await page.keyboard.press('Space')
+  await page.getByRole('timer').getByText('0:00').waitFor()
+  await page.evaluate(() => {
+    const { audio, strike } = window.standIn
+    const now = (audio?.currentTime ?? 0) + 0.2
+    for (const [from, ...chord] of [
+      [0, 261.63, 329.63, 392],
+      [1, 293.66, 349.23, 440],
+    ] as const) {
+      for (const hertz of chord) strike(hertz, now + from, now + from + 0.9)
+    }
+  })
+  await page.getByRole('timer').getByText('0:02').waitFor()
+  await button(page, 'Stop').click()
+}
+
 async function says(page: Page, words: string): Promise<void> {
   await status(page).getByText(words, { exact: true }).waitFor()
 }
@@ -135,6 +154,32 @@ test('a take names the note it hears while it is recorded, and none in a silence
   })
   await says(page, 'Hears A4')
   await page.locator('.take-heard:empty').waitFor({ state: 'attached' })
+  assert.deepEqual(errors, [])
+})
+
+test('no note is named while a piano is recorded, since of a chord it would be a wrong one', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await goToRecord(page)
+  await choicePlayed(page, 'Piano').click()
+  // Every word that stands under the wave, from before the take to its end.
+  await page.evaluate(() => {
+    const line = document.querySelector('.take-heard')
+    const said: string[] = []
+    Object.assign(window, { said })
+    if (!line) return
+    new MutationObserver(() => said.push(line.textContent)).observe(line, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    })
+  })
+  await playTriads(page)
+  await says(page, '6 notes')
+  const said = await page.evaluate(() => Reflect.get(window, 'said'))
+  assert.deepEqual(
+    [...new Set(said)].filter((words) => words !== ''),
+    ['Allow the microphone.', 'Piano. The notes come once you stop.'],
+  )
   assert.deepEqual(errors, [])
 })
 

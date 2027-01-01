@@ -15,6 +15,10 @@ import { PlayInRefused } from '../../playInRefusal.ts'
 // time, a guitar and a piano in chords, and a MIDI keyboard by its keys.
 export type Played = 'voice' | 'recorder' | 'guitar' | 'piano' | 'midi'
 
+export function isOneLine(played: Played): boolean {
+  return played === 'voice' || played === 'recorder'
+}
+
 // What is worked on in a take, all of which undo goes back over.
 export type Worked = {
   title: string

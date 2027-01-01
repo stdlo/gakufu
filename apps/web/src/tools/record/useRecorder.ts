@@ -96,7 +96,7 @@ export function useRecorder(
     try {
       const recording = await startRecording(
         { take, lead },
-        { end: (why) => void stop(why) },
+        { end: (why) => void stop(why), sounds: setSounding },
         signal,
       )
       if (signal.aborted) return
@@ -138,7 +138,6 @@ export function useRecorder(
     const now = output.context.currentTime
     const since = downbeat ?? recording.start() ?? now
     setSeconds(Math.floor(now - since))
-    setSounding(recording.sounding())
     if (!counted.current || downbeat === undefined) return
     const beat = beatAt(counted.current, now - downbeat)
     setLit(beat && beat.share < LIT_SHARE ? beat.beat : undefined)
