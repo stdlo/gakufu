@@ -778,7 +778,7 @@ test('another device’s change to an open score leaves the page where the reade
   assert.equal(await top(), 400)
 })
 
-test('a page that is hidden sends an edit at once, though it is never run again', async () => {
+test('a page that is hidden sends an edit at once, and a change made in the library right before, though it is never run again', async () => {
   const { desk } = await twoWith('Aria')
   await turnsOver(desk)
   await openScore(desk, 'Aria')
@@ -787,18 +787,39 @@ test('a page that is hidden sends an edit at once, though it is never run again'
   await desk.clock.install()
   await desk.clock.pauseAt(Date.now() + 60_000)
   await turnsOver(desk)
-  const sent = desk.waitForRequest(
-    (request) =>
-      request.method() === 'PUT' && request.url().startsWith(place.address),
-  )
+  const sent = () =>
+    desk.waitForRequest(
+      (request) =>
+        request.method() === 'PUT' && request.url().startsWith(place.address),
+    )
+  const turnTo = (isInView: boolean) =>
+    desk.evaluate(
+      (value) => {
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          value,
+        })
+        document.dispatchEvent(new Event('visibilitychange'))
+      },
+      isInView ? 'visible' : 'hidden',
+    )
+  const edit = sent()
   for (const key of ['e', 'Home', 'n', 'g']) await desk.keyboard.press(key)
-  await desk.evaluate(() => {
-    Object.defineProperty(document, 'visibilityState', { value: 'hidden' })
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-  await sent
+  await turnTo(false)
+  await edit
   await until(async () => (await stored(desk, 'Aria')).rev === 2)
   assert.equal(firstNoteOf(await storedScore(desk, 'Aria')), 'G5')
+
+  await turnTo(true)
+  await toLibrary(desk)
+  await turnsOver(desk)
+  await desk.getByRole('button', { name: 'More for Aria' }).click()
+  await desk.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await row(desk, 'Copy of Aria').waitFor()
+  const copy = sent()
+  await turnTo(false)
+  await copy
+  await until(async () => (await stored(desk, 'Copy of Aria')).rev === 1)
 })
 
 test('a score deleted while it is being sent is deleted at the place too, so another device never has it', async () => {
