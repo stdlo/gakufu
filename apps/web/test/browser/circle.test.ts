@@ -6,123 +6,40 @@ import { stopClockIn } from './editorPage.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
-import type { Page } from 'playwright'
-import { address, newContext } from './app.ts'
 import {
   assertUsable,
   coverEdges,
-  fingerOn,
   modeNow,
   newScore,
   notehead,
   openApp as openPhone,
-  openSample,
   press,
   scrolled,
   stored,
   type Point,
 } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
-
-const ODE = 'Ode to Joy'
-// Clear of the music, on a phone held upright.
-const ASIDE = { x: 330, y: 600 }
-
-// The app with the circle on and a score open.
-async function openApp(width?: number, height?: number) {
-  const opened = await openPhone(width, height, 'on')
-  await openSample(opened.page, ODE)
-  return { ...opened, finger: await holderOn(opened.page) }
-}
-
-// A finger that holds what it is on, and chooses from the circle that opens.
-async function holderOn(page: Page) {
-  const finger = await fingerOn(page)
-  // Comes down and rests until the circle is open, and for as long as it takes
-  // to read it, so that a slide goes by where it is on the circle.
-  const hold = async (point: Point) => {
-    await finger.down(point)
-    await opened(page)
-    await page.waitForTimeout(600)
-  }
-  return {
-    ...finger,
-    hold,
-    choose: async (point: Point, name: string) => {
-      await hold(point)
-      await finger.goTo(await placeOf(page, name))
-      // What takes music away is lit once the finger has rested on it.
-      await isLit(page, name)
-      await finger.up()
-      await circleOn(page).waitFor({ state: 'detached' })
-    },
-  }
-}
-
-function circleOn(page: Page) {
-  return page.getByRole('menu')
-}
-
-// Waits for a circle, and for it to be as large as it gets.
-async function opened(page: Page): Promise<void> {
-  await circleOn(page).waitFor()
-  await circleOn(page).evaluate((circle) =>
-    Promise.all(
-      circle.getAnimations({ subtree: true }).map(({ finished }) => finished),
-    ),
-  )
-}
-
-function choice(page: Page, name: string) {
-  return circleOn(page).getByLabel(name, { exact: true })
-}
-
-async function isLit(page: Page, name: string): Promise<void> {
-  await choice(page, name).and(page.locator('[data-lit]')).waitFor()
-}
-
-async function placeOf(page: Page, name: string): Promise<Point> {
-  const box = await choice(page, name).boundingBox()
-  assert.ok(box)
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
-// What is on the open circle, each choice after its place.
-function choicesOn(page: Page): Promise<string> {
-  return circleOn(page)
-    .locator('.circle > button')
-    .evaluateAll((all) =>
-      all
-        .map(
-          (one) =>
-            `${one.getAttribute('data-way')} ${one.getAttribute('aria-label')}`,
-        )
-        .join(', '),
-    )
-}
-
-async function pressButton(page: Page): Promise<void> {
-  await press(page, 'What to do')
-  await opened(page)
-}
-
-// The middle of a word, a chord name, or a finger's number on the page.
-async function written(page: Page, text: string): Promise<Point> {
-  const box = await page
-    .locator('.systems text')
-    .getByText(text, { exact: true })
-    .first()
-    .boundingBox()
-  assert.ok(box)
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
-// How far the first staff's notes in the first measure are raised.
-async function raised(page: Page): Promise<number[]> {
-  const { parts } = await savedScore(page, ODE)
-  const events = parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
-  return events.map(({ notes }) => notes[0]?.alter ?? 0)
-}
+import {
+  ASIDE,
+  COVERED,
+  ODE,
+  choice,
+  choicesOn,
+  circleOn,
+  holderOn,
+  isLit,
+  middleOf,
+  openApp,
+  opened,
+  pencilOn,
+  placeOf,
+  pressButton,
+  pressedOverScore,
+  raised,
+  roomOnPage,
+  stopMotion,
+  written,
+} from './circlePage.ts'
 
 test('a finger that rests on a note opens the circle round it, a slide lights a choice, and letting go does it', async () => {
   const { page, errors, finger } = await openApp()
@@ -358,23 +275,6 @@ test('while notes are written, each choice is for what is held, and writing goes
   assert.deepEqual(errors, [])
 })
 
-// A pencil that is down on a place, as the browser's own input.
-async function pencilOn(page: Page, { x, y }: Point) {
-  const session = await page.context().newCDPSession(page)
-  const send = (type: 'mousePressed' | 'mouseReleased', buttons: number) =>
-    session.send('Input.dispatchMouseEvent', {
-      type,
-      x,
-      y,
-      button: 'left',
-      buttons,
-      clickCount: 1,
-      pointerType: 'pen',
-    })
-  await send('mousePressed', 1)
-  return { up: () => send('mouseReleased', 0) }
-}
-
 test(
   'a hand that comes down beside a pencil neither holds, chooses, nor scrolls, and the pencil keeps what it holds',
   chromiumOnly('Only Chromium lets a test hold a pencil.'),
@@ -447,13 +347,6 @@ test('a finger that passes over Length falls into no second circle, and the one 
   assert.deepEqual(await stored(page, ODE), before)
   assert.deepEqual(errors, [])
 })
-
-// Has every motion stand still at its start, as on a phone too busy to draw.
-async function stopMotion(page: Page): Promise<void> {
-  const session = await page.context().newCDPSession(page)
-  await session.send('Animation.enable')
-  await session.send('Animation.setPlaybackRate', { playbackRate: 0 })
-}
 
 test('a choice waits for no motion: with all of it standing still, one is made as the circle opens, and the next circle opens while the last one goes', async () => {
   const { page, errors, finger } = await openApp()
@@ -600,142 +493,6 @@ test('each kind of thing has a circle of its own, with what they share in the sa
   assert.deepEqual(errors, [])
 })
 
-// What of the open circle is not where it belongs: a sign or a word that comes
-// within `ROOM` pixels of the rim of its own round place or lies past it, a
-// place that is not whole on the plate or touches another, and a plate that is
-// not whole on the screen. A sign in letters or in the music font is measured
-// as it is inked, not as the line it stands on, and no sign runs into the word
-// under it.
-function straysOn(page: Page): Promise<string[]> {
-  return circleOn(page).evaluate((layer) => {
-    const ROOM = 3
-    type Box = { left: number; top: number; right: number; bottom: number }
-    const canvas = document.createElement('canvas').getContext('2d')
-    if (!canvas) throw new Error('The browser has no canvas')
-    const inked = (sign: HTMLElement): Box => {
-      const { fontStyle, fontWeight, fontSize, fontFamily } =
-        getComputedStyle(sign)
-      canvas.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`
-      const ink = canvas.measureText(sign.textContent ?? '')
-      const range = document.createRange()
-      range.selectNodeContents(sign)
-      const { left } = range.getBoundingClientRect()
-      // Where the line the sign stands on is: the foot of something with no
-      // height put after it.
-      const mark = sign.appendChild(document.createElement('i'))
-      mark.style.cssText = 'display:inline-block;width:0;height:0'
-      const line = mark.getBoundingClientRect().bottom
-      mark.remove()
-      return {
-        left: left - ink.actualBoundingBoxLeft,
-        right: left + ink.actualBoundingBoxRight,
-        top: line - ink.actualBoundingBoxAscent,
-        bottom: line + ink.actualBoundingBoxDescent,
-      }
-    }
-    // The lines of the words that stand in something itself, beside any sign.
-    const linesOf = (word: Element): Box[] =>
-      [...word.childNodes]
-        .filter((node) => node.nodeType === Node.TEXT_NODE)
-        .flatMap((text) => {
-          const range = document.createRange()
-          range.selectNodeContents(text)
-          return [...range.getClientRects()]
-        })
-    const round = (box: DOMRect) => ({
-      x: box.left + box.width / 2,
-      y: box.top + box.height / 2,
-      reach: box.width / 2,
-    })
-    const found: string[] = []
-    const plate = layer.querySelector('.circle-plate')
-    if (!plate) return ['no plate']
-    const whole = round(plate.getBoundingClientRect())
-    if (
-      whole.x - whole.reach < 0 ||
-      whole.y - whole.reach < 0 ||
-      whole.x + whole.reach > innerWidth ||
-      whole.y + whole.reach > innerHeight
-    ) {
-      found.push('the plate is not whole on the screen')
-    }
-    const places = [
-      ...layer.querySelectorAll<HTMLElement>(
-        '.circle > button, .circle-middle',
-      ),
-    ].map((place) => ({
-      place,
-      name: place.getAttribute('aria-label') ?? 'the middle',
-      ...round(place.getBoundingClientRect()),
-    }))
-    for (const [index, one] of places.entries()) {
-      const fromMiddle = Math.hypot(one.x - whole.x, one.y - whole.y)
-      if (fromMiddle + one.reach > whole.reach - ROOM) {
-        found.push(`${one.name} is not whole on the plate`)
-      }
-      for (const other of places.slice(index + 1)) {
-        const apart = Math.hypot(one.x - other.x, one.y - other.y)
-        if (apart < one.reach + other.reach) {
-          found.push(`${one.name} touches ${other.name}`)
-        }
-      }
-      const parts: [string, Box][] = [
-        ...[...one.place.querySelectorAll<HTMLElement>('.glyph, .symbol')].map(
-          (sign): [string, Box] => ['sign', inked(sign)],
-        ),
-        ...[...one.place.querySelectorAll('svg')].map((sign): [string, Box] => [
-          'sign',
-          sign.getBoundingClientRect(),
-        ]),
-        ...[...one.place.querySelectorAll('.word')]
-          .flatMap(linesOf)
-          .map((line): [string, Box] => ['word', line]),
-        ...(one.place.matches('.circle-middle')
-          ? linesOf(one.place).map((line): [string, Box] => ['word', line])
-          : []),
-      ]
-      const foot = (what: string) =>
-        parts.filter(([part]) => part === what).map(([, box]) => box.bottom)
-      const head = parts
-        .filter(([part]) => part === 'word')
-        .map(([, box]) => box.top)
-      if (Math.max(...foot('sign')) > Math.min(...head)) {
-        found.push(`the sign of ${one.name} runs into its word`)
-      }
-      for (const [what, { left, top, right, bottom }] of parts) {
-        const out = Math.max(
-          ...[left, right].flatMap((x) =>
-            [top, bottom].map((y) => Math.hypot(x - one.x, y - one.y)),
-          ),
-        )
-        if (out > one.reach - ROOM) {
-          found.push(
-            `the ${what} of ${one.name} reaches ${out.toFixed(1)} of ${one.reach}`,
-          )
-        }
-      }
-    }
-    return found
-  })
-}
-
-// The names of what can be pressed over a score, and whether each is round.
-function pressedOverScore(page: Page): Promise<string[]> {
-  return page
-    .locator('.editor')
-    .locator('button:visible, a:visible')
-    .evaluateAll((all) =>
-      all
-        .filter((one) => !one.closest('.systems'))
-        .map((one) => {
-          const { width, height } = one.getBoundingClientRect()
-          const isRound =
-            width === height && getComputedStyle(one).borderRadius === '50%'
-          return `${one.getAttribute('aria-label') ?? one.textContent}${isRound ? ', round' : ''}`
-        }),
-    )
-}
-
 test('a score read by touch has four round buttons over its page and no bar, the button by the thumb opens the page’s circle, and the music stays where it is while it plays', async () => {
   const { page, errors } = await openApp()
   assert.deepEqual(await pressedOverScore(page), [
@@ -830,43 +587,6 @@ test('under a camera cut into the screen the round buttons are under it, and not
   assert.deepEqual(errors, [])
 })
 
-// A phone, and a tablet upright and on its side, each with what covers its top
-// and its foot.
-const COVERED = [
-  { width: 390, height: 844, top: 59, bottom: 34 },
-  { width: 820, height: 1180, top: 24, bottom: 20 },
-  { width: 1180, height: 820, top: 24, bottom: 20 },
-]
-
-// Where things of the page and over it stand, from the top of the screen: the
-// foot of the lower of the two round buttons at the top, the top of the title,
-// of the composer’s name, and of the music, the top of the higher of the two
-// buttons by the thumb, how far down the paper under them is whole, and whether
-// that paper is shown.
-function roomOnPage(page: Page) {
-  return page.evaluate(() => {
-    const box = (selector: string) => {
-      const found = document.querySelector(`.editor ${selector}`)
-      if (!found) throw new Error(`Nothing is ${selector}`)
-      return found.getBoundingClientRect()
-    }
-    const margin = box('.foot-margin')
-    const shown = document
-      .querySelector('.foot-margin')
-      ?.checkVisibility({ opacityProperty: true })
-    return {
-      buttons: Math.max(box('.way-back').bottom, box('.options-opener').bottom),
-      title: box('.heading h2').top,
-      composer: box('.heading p').top,
-      music: box('.systems svg').top,
-      byThumb: Math.min(box('.plays .tool').top, box('.circle-button').top),
-      byThumbFoot: box('.circle-button').bottom,
-      paper: margin.top + 24,
-      isPaperShown: shown,
-    }
-  })
-}
-
 for (const { width, height, top, bottom } of COVERED) {
   test(`on a screen ${width} wide a page that is read starts under the round buttons and ends over those by the thumb, with room between, and the music goes under them once it is scrolled`, async () => {
     const { page, errors } = await openApp(width, height)
@@ -919,212 +639,6 @@ test('with several notes selected the button by the thumb opens their circle, an
   ])
   assert.deepEqual(errors, [])
 })
-
-// On a small phone, a phone, and a tablet, each also with the browser's letters
-// as large as they are set.
-const SCREENS = [
-  [320, 568],
-  [390, 844],
-  [820, 1180],
-] as const
-
-const LOOKS = ['label', 'riso', 'sheer', 'sheer as glass']
-
-// The app in a look, with the circle on and a score open.
-async function openIn(look: string, width = 390, height = 844) {
-  const context = await newContext({
-    viewport: { width, height },
-    hasTouch: true,
-    isMobile: true,
-  })
-  const [name, , kind] = look.split(' ')
-  await context.addInitScript(
-    (settings) => {
-      localStorage['gakufu.settings'] ??= JSON.stringify(settings)
-    },
-    { circle: 'on', look: name, ...(kind && { sheer: kind }) },
-  )
-  const page = await context.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(address)
-  await openSample(page, ODE)
-  return { context, page, errors }
-}
-
-for (const look of LOOKS) {
-  test(`every sign and word of a circle lies inside its own round place with room round it, on each screen and with large letters, in ${look}`, async () => {
-    for (const [width, height] of SCREENS) {
-      for (const letters of ['usual', 'large']) {
-        const { context, page } = await openIn(look, width, height)
-        if (letters === 'large') {
-          await page.addStyleTag({
-            content: ':root:root { font-size: 175% !important }',
-          })
-        }
-        const finger = await holderOn(page)
-        const shown = `${width} wide, ${letters} letters`
-        await pressButton(page)
-        assert.deepEqual(await straysOn(page), [], `the page, ${shown}`)
-        await choice(page, 'Speed').tap()
-        await choice(page, '100%').waitFor()
-        await opened(page)
-        assert.deepEqual(await straysOn(page), [], `Speed, ${shown}`)
-        await page.keyboard.press('Escape')
-        await page.keyboard.press('Escape')
-        await circleOn(page).waitFor({ state: 'detached' })
-        await press(page, 'Play')
-        await pressButton(page)
-        assert.deepEqual(await straysOn(page), [], `playing, ${shown}`)
-        await choice(page, 'Stop').tap()
-        await circleOn(page).waitFor({ state: 'detached' })
-        const note = await notehead(page, 1)
-        await finger.hold(note)
-        await finger.up()
-        assert.deepEqual(await straysOn(page), [], `a note, ${shown}`)
-        await choice(page, 'Length').tap()
-        await choice(page, 'Whole').waitFor()
-        await opened(page)
-        assert.deepEqual(await straysOn(page), [], `Length, ${shown}`)
-        await choice(page, 'Back').tap()
-        // The circle it came from is whole again before it is pressed.
-        await choice(page, 'Finger').waitFor()
-        await page.waitForTimeout(400)
-        await choice(page, 'Finger').tap()
-        await choice(page, 'Finger 1').waitFor()
-        await opened(page)
-        assert.deepEqual(await straysOn(page), [], `Finger, ${shown}`)
-        await page.keyboard.press('Escape')
-        await page.keyboard.press('Escape')
-        await circleOn(page).waitFor({ state: 'detached' })
-        await finger.hold({ x: note.x, y: note.y + 36 })
-        await finger.up()
-        assert.deepEqual(await straysOn(page), [], `a measure, ${shown}`)
-        await page.keyboard.press('Escape')
-        await circleOn(page).waitFor({ state: 'detached' })
-        await finger.hold(note)
-        await finger.up()
-        await page.keyboard.press('Escape')
-        await circleOn(page).waitFor({ state: 'detached' })
-        await page.keyboard.press('Shift+ArrowRight')
-        await pressButton(page)
-        assert.deepEqual(await straysOn(page), [], `several notes, ${shown}`)
-        await context.close()
-      }
-    }
-  })
-}
-
-// What of the circle moves now, with every motion held at its start: the name
-// of each motion, how long it takes, and for a circle the place on the screen
-// that it grows out of or goes into. Anything but a motion of `opacity` or a
-// transform is named too. All of it is then ended, and the picture of a circle
-// that went is gone before the next one is looked for.
-async function motionsOf(page: Page): Promise<string[]> {
-  const motions = await page.evaluate(() => {
-    const FREE = ['opacity', 'scale', 'rotate', 'translate', 'transform']
-    const found = document.getAnimations().flatMap((motion) => {
-      const { effect } = motion
-      if (!(motion instanceof CSSAnimation)) return []
-      if (!(effect instanceof KeyframeEffect)) return []
-      const moved = effect.target
-      if (!moved?.matches('.circle-layer :is(.circle, .is-chosen > button)')) {
-        return []
-      }
-      const { left, top, transformOrigin } = getComputedStyle(moved)
-      const [x = 0, y = 0] = [left, top].map(Number.parseFloat)
-      const [byX = 0, byY = 0] = transformOrigin
-        .split(' ')
-        .map(Number.parseFloat)
-      const place = moved.matches('.circle')
-        ? `, at ${Math.round(x + byX)} ${Math.round(y + byY)}`
-        : ''
-      const others = effect
-        .getKeyframes()
-        .flatMap((frame) => Object.keys(frame))
-        .filter((name) => !FREE.includes(name))
-        .filter(
-          (name) => !/^(offset|computedOffset|easing|composite)$/.test(name),
-        )
-      const costly = others.length > 0 ? `, moving ${others.join(' ')}` : ''
-      const { duration } = effect.getComputedTiming()
-      return [`${motion.animationName}, ${duration} ms${place}${costly}`]
-    })
-    for (const motion of document.getAnimations()) motion.finish()
-    return found.toSorted()
-  })
-  await page.locator('.circle-parting').waitFor({ state: 'detached' })
-  return motions
-}
-
-const placed = ({ x, y }: Point) => `${Math.round(x)} ${Math.round(y)}`
-
-for (const look of LOOKS) {
-  test(`the circle grows out of its button or the finger and goes back into it, the circle of a choice out of that choice, and a choice that is made flies off, each in under a fifth of a second, in ${look}`, async () => {
-    const { page, errors } = await openIn(look)
-    // A phone whose foot the system's bar covers.
-    await coverEdges(page, { bottom: 34 })
-    const finger = await holderOn(page)
-    await stopMotion(page)
-    const stage = () => page.locator('.stage').boundingBox()
-    const room = await stage()
-    const box = await page.locator('.circle-button').boundingBox()
-    assert.ok(box)
-    const button = placed({
-      x: box.x + box.width / 2,
-      y: box.y + box.height / 2,
-    })
-
-    await press(page, 'What to do')
-    await circleOn(page).waitFor()
-    assert.deepEqual(await motionsOf(page), [
-      `open-circle, 150 ms, at ${button}`,
-    ])
-    // The page keeps its room, and is not laid out anew under the circle.
-    assert.deepEqual(await stage(), room)
-
-    const speed = placed(await placeOf(page, 'Speed'))
-    await choice(page, 'Speed').tap()
-    await page.locator('.circle-parting').waitFor({ state: 'attached' })
-    assert.deepEqual(await motionsOf(page), [
-      `close-circle, 100 ms, at ${speed}`,
-      `open-circle, 150 ms, at ${speed}`,
-    ])
-    await page.keyboard.press('Escape')
-    await page.locator('.circle-parting').waitFor({ state: 'attached' })
-    assert.deepEqual(await motionsOf(page), [
-      `close-circle, 100 ms, at ${speed}`,
-      `open-circle, 150 ms, at ${speed}`,
-    ])
-    await page.keyboard.press('Escape')
-    await page.locator('.circle-parting').waitFor({ state: 'attached' })
-    assert.deepEqual(await motionsOf(page), [
-      `close-circle, 100 ms, at ${button}`,
-    ])
-
-    const note = await notehead(page, 1)
-    await finger.down(note)
-    await circleOn(page).waitFor()
-    assert.deepEqual(await motionsOf(page), [
-      `open-circle, 150 ms, at ${placed(note)}`,
-    ])
-    await finger.by(0, -70)
-    await finger.up()
-    await page.locator('.circle-parting').waitFor({ state: 'attached' })
-    assert.deepEqual(
-      (await motionsOf(page)).map((motion) => motion.replace(/, at.*/, '')),
-      ['fade-circle, 90 ms', 'land-choice, 170 ms'],
-    )
-    assert.deepEqual(errors, [])
-  })
-}
-
-// Where the middle of the open circle is.
-async function middleOf(page: Page): Promise<Point> {
-  const plate = await page.locator('.circle-plate').boundingBox()
-  assert.ok(plate)
-  return { x: plate.x + plate.width / 2, y: plate.y + plate.height / 2 }
-}
 
 test('a finger that comes down on a note has a ring round it from the start, and the circle opens round the finger, which may slip a little', async () => {
   const { page, errors, finger } = await openApp()
