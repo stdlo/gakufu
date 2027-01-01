@@ -633,7 +633,7 @@ test('Help that cannot be fetched says why under its heading, and is there once 
   await page.context().unroute('**/assets/Help-*')
   await page.keyboard.press('Escape')
   await opener.click()
-  await help.getByRole('heading', { name: 'First things' }).waitFor()
+  await help.getByRole('heading', { name: 'The library' }).waitFor()
   assert.equal(await help.getByRole('alert').count(), 0)
 })
 

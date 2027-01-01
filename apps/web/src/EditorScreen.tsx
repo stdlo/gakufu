@@ -78,7 +78,7 @@ import {
   touch,
 } from './modes.ts'
 import { duplicate } from './newScores.ts'
-import { Palette, type Listed } from './Palette.tsx'
+import { Palette } from './Palette.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
 import { changeInstrument } from './partChanges.ts'
 import {
@@ -261,7 +261,7 @@ export function EditorScreen(props: {
     editor.score.parts.some((part) => part.instrument === 'guitar'),
   )
   const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
-  const [palette, setPalette] = useState<Listed>()
+  const [palette, setPalette] = useState(false)
   const [typedLine, setTypedLine] = useState(false)
   const playing = usePlaying()
   const waiting = useWaiting()
@@ -433,9 +433,8 @@ export function EditorScreen(props: {
     },
     openPalette: () => {
       prepareToShare()
-      setPalette('commands')
+      setPalette(true)
     },
-    openKeys: () => setPalette('keys'),
     openLine: () => setTypedLine(true),
     toggleSidePanel: () => show('fingering', !isFingeringOn),
     toggleIssues: () => {
@@ -696,7 +695,7 @@ export function EditorScreen(props: {
           sidePanel={isFingeringOn}
           piano={showsPiano}
           issues={isIssuesOn}
-          listing={palette !== undefined}
+          listing={palette}
           bare={isBare}
         />
       )}
@@ -870,7 +869,7 @@ export function EditorScreen(props: {
         </>
       )}
       <TransposePanel run={run} />
-      <Help run={run} Entries={HelpEntries} />
+      <Help where={whereNow()} Entries={HelpEntries} />
       <PlayIn />
       <LookUp />
       <ThisScore
@@ -885,10 +884,9 @@ export function EditorScreen(props: {
       />
       {palette && (
         <Palette
-          listed={palette}
           where={whereNow()}
           onRun={run}
-          onClose={() => setPalette(undefined)}
+          onClose={() => setPalette(false)}
         />
       )}
     </div>

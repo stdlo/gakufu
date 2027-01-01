@@ -194,13 +194,16 @@ test('an admin has a feature off, on for themselves, or on for everyone, and eac
   const { page, server } = await adminsDevice(t)
   const { page: phone } = await openPhone(390, 844, 'on')
   await startKeeping(phone, server)
-  // Help has an entry on the circle for whoever is offered it.
+  // Help finds the circle for whoever is offered it.
   const hasCircle = async (on: Page) => {
     await options(on).click()
     await on.getByRole('button', { name: 'Help' }).click()
     const help = on.getByRole('dialog', { name: 'Help' })
-    await help.getByText('How things work').waitFor()
-    const count = await help.getByText('The circle menu').count()
+    await help.getByRole('searchbox', { name: 'Search Help' }).fill('circle')
+    await help
+      .getByText(/a circle opens|Nothing here has those words/)
+      .waitFor()
+    const count = await help.getByText('a circle opens').count()
     await on.keyboard.press('Escape')
     return count > 0
   }

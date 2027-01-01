@@ -194,18 +194,19 @@ export function recordingsReady(page: Page, sound: string): Promise<void> {
   return soundStateSays(page, `recordings: ${sound}`)
 }
 
-// Opens Help at the state of the sound until that has a line.
+// Opens Help at the sounds until the state of the sound there has a line.
 export async function soundStateSays(page: Page, said: string): Promise<void> {
-  await openFrom(page, 'Help')
-  const entry = page.locator('#help-silence')
+  const entry = page.locator('#help-sounds')
   const line = entry.getByText(`${said}\n`)
   for (let isSaid = false; !isSaid;) {
-    await entry.locator('summary').click()
+    await openFrom(page, 'Help')
+    // It stays unfolded from one opening of Help to the next.
+    const folded = page.locator('details#help-sounds:not([open]) > summary')
+    if ((await folded.count()) > 0) await folded.click()
     await entry.locator('.sound-state').waitFor()
     isSaid = (await line.count()) > 0
-    await entry.locator('summary').click()
+    await page.keyboard.press('Escape')
   }
-  await page.keyboard.press('Escape')
 }
 
 // Sets how fast the open score is played, in “This score”.

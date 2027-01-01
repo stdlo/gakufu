@@ -2,11 +2,12 @@ import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { askedEntry } from './helpOn.ts'
 import { loadHelpEntries } from './lazy.ts'
 import { hasOpened, isUnderTools } from './leaving.ts'
+import type { Where } from './lookup.ts'
 import { Popover } from './Popover.tsx'
-import type { Run } from './Tool.tsx'
 
 export type HelpEntriesProps = {
-  run?: Run | undefined
+  // Where the editor is, on a screen that has a score open.
+  where?: Where | undefined
   // What is typed in Help's search.
   text: string
   // What it is opened at, by the entry's name.
@@ -55,13 +56,13 @@ export function useHelpKeys({ isOff = false, isOfTools = false } = {}): void {
   }, [isOff, isOfTools])
 }
 
-// Help's popover. What it holds is read from the table of every command,
+// Help's popover. What it holds reads its keys from the table of every command,
 // which is most of the editor, so the library hands it `Entries` once they
 // are fetched: the popover and its search are there from the start, where
 // the keyboard goes, and until the entries come it says that they are
 // being fetched, or `refusal` says why they were not.
 export function Help(props: {
-  run?: Run
+  where?: Where
   Entries: ComponentType<HelpEntriesProps> | undefined
   refusal?: ReactNode
   onOpen?: () => void
@@ -69,7 +70,7 @@ export function Help(props: {
 }) {
   const { Entries } = props
   const [text, setText] = useState('')
-  // The entry of what was on the screen, open and in sight until Help closes.
+  // The entry of what was on the screen as Help was last opened.
   const [about, setAbout] = useState<string>()
   const [opening, setOpening] = useState(0)
   return (
@@ -78,28 +79,32 @@ export function Help(props: {
       title="Help"
       isWide
       refusal={props.refusal}
-      onOpen={() => {
-        props.onOpen?.()
+      onOpening={() => {
         setOpening((before) => before + 1)
         setAbout(askedEntry())
       }}
+      onOpen={props.onOpen}
       onClose={() => {
         props.onClose?.()
         // The next time it opens at an entry, which a search would hide.
         setText('')
-        setAbout(undefined)
       }}
     >
       <input
         type="search"
         aria-label="Search Help"
-        placeholder="A note, a rest, a key…"
+        placeholder="Find in Help"
         autoComplete="off"
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
       {Entries ? (
-        <Entries run={props.run} text={text} about={about} opening={opening} />
+        <Entries
+          where={props.where}
+          text={text}
+          about={about}
+          opening={opening}
+        />
       ) : (
         !props.refusal && <p role="status">Fetching Help.</p>
       )}

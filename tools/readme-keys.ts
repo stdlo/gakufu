@@ -13,9 +13,9 @@ export const README = new URL('../README.md', import.meta.url)
 const HEADING = '### Keys\n'
 
 const INTRO =
-  'Every key, by the modes it works in; `?` lists those of the mode you ' +
-  'are in. Where a mode gives a key a meaning of its own, that is what the ' +
-  'key does there. On a Mac, `⌘` is `Ctrl`.'
+  'Every key, by the modes it works in; `?` opens Help with those used most ' +
+  'in the mode you are in. Where a mode gives a key a meaning of its own, ' +
+  'that is what the key does there. On a Mac, `⌘` is `Ctrl`.'
 
 // Commands that work in the same modes, on the same instruments' staves,
 // share a table under this heading.

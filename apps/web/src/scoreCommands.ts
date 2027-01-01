@@ -183,8 +183,9 @@ export const SCORE_COMMANDS: Command[] = [
     touch: 'options',
     in: 'any',
     title: 'Help',
-    words: 'where everything is key',
-    key: 'F1',
+    words: 'how what keys manual',
+    key: '?',
+    alsoKey: 'F1',
     act: (shell) => shell.openHelp(),
   },
   {
@@ -423,6 +424,7 @@ export const SCORE_COMMANDS: Command[] = [
     act: (shell) => shell.toggleIssues(),
   },
   {
+    id: 'nextIssue',
     in: 'any',
     kind: 'files',
     via: 'issues',
@@ -433,6 +435,7 @@ export const SCORE_COMMANDS: Command[] = [
     act: (shell) => shell.showSource(),
   },
   {
+    id: 'previousIssue',
     in: 'any',
     kind: 'files',
     via: 'issues',

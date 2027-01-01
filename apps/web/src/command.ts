@@ -17,8 +17,6 @@ export type Shell = {
   // Asks for a soundfont's file, to import a sound from.
   importSound: () => void
   openPalette: () => void
-  // Lists the keys of the mode the editor is in.
-  openKeys: () => void
   // Opens the line a command is typed on.
   openLine: () => void
   toggleSidePanel: () => void
@@ -62,7 +60,7 @@ export type Shell = {
   openHelp: () => void
 }
 
-// What a command is for, which is the part of Help that lists it.
+// What a command is for, which is the heading a menu has it under.
 export type Kind =
   | 'modes'
   | 'moving'
@@ -95,7 +93,6 @@ export type Place =
   | 'rests'
   | 'transpose'
   | 'compare'
-  | 'help'
 
 // What a command stands with in a menu of pictures. `menus.ts` says which
 // menu each is in, in what order, and what it is called there.
@@ -143,7 +140,7 @@ export type TouchPlace =
   | 'whole'
 
 export type Command = {
-  // A name for the toolbar to find the command by.
+  // A name to find the command by: the toolbar's, and Help's for its key.
   id?: string
   // The modes the command is offered in: every one, or its own, which it
   // names. With none, every mode but View. A mode's own command has its

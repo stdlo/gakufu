@@ -162,13 +162,8 @@ import {
   unboundNotice,
   unboundOffer,
 } from '../src/keys.ts'
-import {
-  keysTold,
-  LINES,
-  linesFound,
-  otherKeysTold,
-  topicsFound,
-} from '../src/helpLines.ts'
+import { ENTRIES, type HelpEntry } from '../src/helpEntries.ts'
+import { isFound, keysHere } from '../src/helpTold.ts'
 import { readLine } from '../src/line.ts'
 import { measureList, measuresDetail } from '../src/measures.ts'
 import {
@@ -927,7 +922,7 @@ test('each letter key runs what it stands for', () => {
       'Undo',
       'Lyrics mode',
       'Chords mode',
-      'Every key of this mode',
+      'Help',
     ],
   )
   // Stacking is a switch of Notes mode, so its key is live only there.
@@ -1638,25 +1633,25 @@ function hintsAt(where: Where): string[] {
   return hintsIn(where).map(({ keys, does }) => `${keys} ${does}`)
 }
 
-test('the key hints are a mode’s first three, made from the same commands as the keys, and the key that lists them all', () => {
+test('the key hints are a mode’s first three, made from the same commands as the keys, and the key of Help', () => {
   assert.deepEqual(hintsAt(at('view')), [
     'E edits',
     'R full screen',
     'N writes notes',
-    '? every key',
+    '? help',
   ])
   // In Normal the ways into the other modes come first.
   assert.deepEqual(hintsAt(at('normal')), [
     'N writes notes',
     '# fingers',
     'W lyrics',
-    '? every key',
+    '? help',
   ])
   assert.deepEqual(hintsAt(at('notes')), [
     'A to G a note',
     'O stacks notes into a chord',
     '0 a rest',
-    '? every key',
+    '? help',
   ])
 })
 
@@ -5506,11 +5501,8 @@ test('with the arrows as the letters, an arrow does what its letter does, and Sh
 
 test('what names a command’s keys follows how the arrows are read, and a text box keeps its own', () => {
   const up = commandById('up')
-  const down = commandById('down')
   assert.equal(keysText(up, 'notation'), '↑ or Shift+K')
   assert.equal(keysText(up, 'letters'), 'Shift+↑ or Shift+K')
-  assert.equal(keysTold([up, down], 'notation'), '↑ ↓')
-  assert.equal(keysTold([up, down], 'letters'), 'Shift+↑ Shift+↓')
   assert.equal(keysText(commandById('previous'), 'letters'), '← or H')
   const keysAt = (where: Where, title: string) =>
     keysIn(where).find(({ command }) => command.title === title)?.keys
@@ -6215,62 +6207,78 @@ test('both staves are offered wherever the button for them works, and a mode it 
   assert.equal(commandById('selectAll').name, 'Measures: all')
 })
 
-test('Help finds each thing by what a newcomer calls it', () => {
-  const firstFor: [string, string][] = [
-    ['louder', 'Dynamic: mf'],
-    ['volume', 'Dynamic: ppp'],
-    ['dynamics', 'Dynamic: ppp'],
-    ['bigger', 'Options'],
-    ['size', 'Options'],
-    ['zoom', 'Options'],
-    ['speed', 'Tempo here'],
-    ['slower', 'Tempo here'],
-    ['natural', 'Sharpen'],
-    ['erase', 'Delete'],
-    ['time signature', 'Time from here'],
-    ['drag', 'Up a step'],
-    ['crotchet', 'Length: 64th note to Length: whole note'],
-    ['quarter note', 'Length: 64th note to Length: whole note'],
-  ]
-  assert.deepEqual(
-    firstFor.map(([text]) => [text, linesFound(text)?.[0]?.title]),
-    firstFor,
+test('the keys Help says for a mode are its entry’s, each the key that does it there', () => {
+  const told = (mode: ModeName, instrument: Instrument = 'piano') =>
+    keysHere(mode, at(mode, instrument)).map(
+      ({ does, keys }) => `${does}: ${keys.join(', ')}`,
+    )
+  assert.deepEqual(told('notes'), [
+    'A note: A to G',
+    'A rest: 0',
+    'Its length, and a dot: 3 to 7, .',
+    'Sharp, flat: +, -',
+    'A chord: the next notes stack: O',
+    'Tie, slur: T, S',
+    'Undo, redo: Ctrl+Z, Shift+U',
+    'Find anything else: Ctrl+K',
+  ])
+  assert.deepEqual(told('lyrics'), [
+    'The next note: Space',
+    'Split a word: -',
+    'Next verse, and back: ↓, ↑',
+    'All the words as text: Shift+Enter',
+    'Keep it, and stop: Esc',
+  ])
+  // A staff has its own instrument's fingers, and a recorder's has none.
+  assert.equal(told('fingers')[0], 'A finger: 1 to 5')
+  assert.deepEqual(told('fingers', 'guitar').slice(0, 2), [
+    'A fretting finger: 0 to 4',
+    'A plucking finger: P to A',
+  ])
+  assert.deepEqual(told('fingers', 'recorder'), [
+    'From note to note: ←, →',
+    'Undo, redo: Ctrl+Z, Shift+U',
+    'Find anything else: Ctrl+K',
+  ])
+  // With the arrows as the letters are, the keys told are those that work.
+  assert.equal(
+    keysHere('normal', { ...at('normal'), arrows: 'letters' })[1]?.keys.join(),
+    'Shift+↑,Shift+↓',
   )
-  const titles = (text: string) =>
-    linesFound(text)?.map(({ title }) => title) ?? []
-  assert.ok(titles('louder').includes('Crescendo'))
-  // A whole word comes before one it only starts.
-  const bars = titles('bar')
-  assert.ok(bars.includes('Add a measure after'))
-  assert.equal(bars.at(-1), 'Recorder fingering')
-  assert.deepEqual(titles('xyzzy'), [])
-  assert.equal(linesFound(' '), undefined)
 
-  // How things work is found by any word of an entry.
-  for (const [text, topics] of [
-    ['headphones', ['playIn', 'record']],
-    ['audiveris', ['pdf']],
-    ['ultimate guitar', ['tab']],
-    ['safari', ['keeping', 'playIn', 'reading']],
-    ['typed line', ['line']],
-    ['setlist', ['lists']],
-    ['pedal', ['importedSounds', 'playIn', 'reading']],
-    ['hemidemisemiquaver', []],
-    [' ', []],
-  ] as const) {
-    assert.deepEqual(topicsFound(text), topics, text)
+  // No entry names a key that does something else where it is told, and a
+  // mode's entry has no more keys than are read at a glance.
+  const stale: string[] = []
+  for (const mode of MODES) {
+    for (const instrument of INSTRUMENTS) {
+      const where = at(mode, instrument)
+      const shown = keysHere(mode, where).length
+      assert.ok(shown > 0 && shown <= 8, `${mode}, ${instrument}`)
+      const commands = (ENTRIES[mode].keys ?? [])
+        .flatMap(({ runs }) => runs.flat())
+        .map(commandById)
+        .filter((command) => isOffered(asTool(command), where))
+      for (const command of commands) {
+        const [key] = keysOf(command)
+        if (key === undefined || commandOn(key, where) !== command) {
+          stale.push(`${mode}, ${instrument}: ${command.title}`)
+        }
+      }
+    }
   }
+  assert.deepEqual(stale, [])
 })
 
-test('each line of Help is there once, with the keys other modes have for it', () => {
-  const titles = LINES.map(({ title }) => title)
-  assert.deepEqual(
-    titles.filter((title, index) => titles.indexOf(title) !== index),
-    [],
-  )
-  const back = LINES.find(({ title }) => title === 'Select to previous measure')
-  assert.ok(back)
-  assert.deepEqual(otherKeysTold(back, 'notation'), ['Shift+←, in Measures'])
+test('Help’s search finds an entry by the words it has, whole or begun', () => {
+  const found = (text: string) =>
+    (Object.keys(ENTRIES) as HelpEntry[]).filter((entry) =>
+      isFound(entry, text),
+    )
+  assert.deepEqual(found('setlist'), ['lists'])
+  assert.deepEqual(found('soundf'), ['sounds'])
+  assert.deepEqual(found('invite code'), ['place'])
+  assert.deepEqual(found('Apple Pencil'), ['pages'])
+  assert.deepEqual(found('hemidemisemiquaver'), [])
 })
 
 test('a field that asks opens with the answer in force', () => {
@@ -7634,7 +7642,6 @@ describe('comparing a score with its page', () => {
     assert.equal(commandOn('=', where), undefined)
     assert.deepEqual(choicesFound('compare', editor, where), [])
     assert.equal(readLine('compare', editor).run, undefined)
-    assert.deepEqual(linesFound('true copy'), [])
     assert.equal(readLine('compare', read()).says, 'Compare with the page')
   })
 })

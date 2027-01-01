@@ -647,14 +647,12 @@ test('the switch in Options has the arrows do what H, J, K, and L do, and off Do
     'Up a step (Shift+↑ or Shift+K)',
   )
   await openFrom(page, 'Help')
-  assert.equal(
-    await page
-      .getByRole('listitem')
-      .filter({ hasText: 'Change its pitch' })
-      .locator('kbd')
-      .textContent(),
-    'Shift+↑ Shift+↓',
-  )
+  const pitch = page.getByRole('listitem').filter({ hasText: 'Higher, lower' })
+  await pitch.waitFor()
+  assert.deepEqual(await pitch.locator('kbd').allTextContents(), [
+    'Shift+↑',
+    'Shift+↓',
+  ])
   assert.deepEqual(errors, [])
 })
 
@@ -1157,56 +1155,50 @@ test('text of several lines is typed in This score and stands over the music, on
   assert.deepEqual(errors, [])
 })
 
-test('Help opens from the library and from a score, starts with the first things, and its search finds a thing with its key, its button, and its typed word side by side', async () => {
+test('Help has the entry of where it is opened, the others closed under it until one is pressed, and the way to the manual', async () => {
   const { page, errors } = await openApp()
   const help = page.getByRole('dialog', { name: 'Help' })
+  const folded = () =>
+    help
+      .locator('details:not([open]) > summary')
+      .evaluateAll((entries) => entries.map((entry) => entry.textContent))
+  const others = [
+    'Reading and playing',
+    'Words and chord names',
+    'Marks',
+    'Measures and repeats',
+    'Bringing music in',
+    'Reading a PDF',
+    'Books of pages',
+    'Songs',
+    'Lists',
+    'Syncing',
+    'Sounds',
+    'Tuner, metronome, and Record',
+  ]
   await page.getByRole('button', { name: 'Help', exact: true }).click()
-  await help.getByRole('heading', { name: 'First things' }).waitFor()
-  assert.equal(await help.locator('ol.help-rows > li').count(), 24)
-  await help.getByText('Change its pitch, or drag it up or down').waitFor()
+  await help.getByRole('heading', { name: 'The library' }).waitFor()
+  await help.getByText('Everything you have is here.').waitFor()
+  assert.deepEqual(await folded(), others)
+  assert.equal(await help.getByRole('list', { name: 'Keys here' }).count(), 0)
+  await help.getByText('Syncing', { exact: true }).click()
   await help
-    .getByText('Mouse: drag across them, or click the last one with Shift')
+    .getByText('Syncing keeps your music on all your devices.')
     .waitFor()
+  assert.equal(
+    await help
+      .getByRole('link', { name: 'The whole manual' })
+      .getAttribute('href'),
+    'https://github.com/stdlo/gakufu#using-it',
+  )
   await help.getByRole('button', { name: 'Close' }).click()
 
+  // In a score the mode's entry is the open one, and the library's is folded.
   await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('e')
   await page.keyboard.press('F1')
-  await help.getByRole('heading', { name: 'Modes' }).waitFor()
-  const found = help.getByRole('list', { name: 'Found' }).getByRole('listitem')
-  const told = () =>
-    found.evaluateAll((rows) =>
-      rows.map((row) =>
-        [...row.querySelectorAll(':scope > span, kbd, .where, code')].map(
-          (part) => part.textContent,
-        ),
-      ),
-    )
-  const search = help.getByRole('searchbox', { name: 'Search Help' })
-  await search.fill('fermata')
-  assert.deepEqual(await told(), [
-    ['Fermata', 'Shift+Y', '“Marks” on the editing bar', ':fermata'],
-  ])
-  await search.fill('key from')
-  assert.deepEqual(await told(), [
-    ['Key from here', '“Measure” on the editing bar', ':key …'],
-  ])
-  // What is called by the word comes before the rest of its kind.
-  await search.fill('copy')
-  assert.deepEqual(await told(), [
-    ['Copy', 'Ctrl+C', 'bar that a click on the music opens'],
-    ['Save a copy', 'Ctrl+S', '“This score” in Options'],
-    ['Duplicate', '“This score” in Options'],
-  ])
-  // Any name a newcomer has for a thing finds it, whole words first.
-  await search.fill('bar')
-  assert.ok((await told()).length > 10)
-  assert.equal((await told()).at(-1)?.[0], 'Recorder fingering')
-  await search.fill('xyzzy')
-  assert.equal(await found.textContent(), 'Nothing here has those words.')
-  await search.fill('')
-  await help.getByRole('button', { name: 'Every key of this mode' }).click()
-  await help.waitFor({ state: 'hidden' })
-  await page.locator('.palette').waitFor()
+  await help.getByRole('heading', { name: 'Editing' }).waitFor()
+  assert.deepEqual(await folded(), ['The library', ...others])
   assert.deepEqual(errors, [])
 })
 
@@ -1292,7 +1284,6 @@ test('every command the table gives a button has it on the screen: on the top an
     marks: 'Marks',
     rests: 'Rests',
     transpose: 'Transpose',
-    help: 'Help',
   }
   const menus = Object.values(menuOf).filter((menu) => menu !== 'Rests')
   const editing: [ModeName, string[]][] = [

@@ -830,32 +830,12 @@ test('with the circle off in Options the row of tools is back, a finger that res
   assert.deepEqual(errors, [])
 })
 
-test('Help says what is held for each thing, and has an entry on the circle', async () => {
+test('Help in a score says how the circle is opened, and no key', async () => {
   const { page, errors } = await openApp()
   await press(page, 'Options', 'Help')
   const help = page.getByRole('dialog', { name: 'Help' })
-  const search = help.getByRole('searchbox', { name: 'Search Help' })
-  for (const [words, title, where] of [
-    ['sharpen', 'Sharpen', 'round a note you hold'],
-    ['up a step', 'Up a step', 'after “Change” on a note'],
-    ['tie', 'Tie', '“More” round a note you hold'],
-    [
-      'delete measures',
-      'Delete the selected measures',
-      'round a measure you hold',
-    ],
-    ['first ending', 'First ending', '“More” round a measure you hold'],
-    ['fermata', 'Fermata', '“Marks” in “More”'],
-  ] as const) {
-    await search.fill(words)
-    const row = help
-      .getByRole('listitem')
-      .filter({ has: page.getByText(title, { exact: true }) })
-      .first()
-    assert.equal(await row.locator('.where').textContent(), where, title)
-  }
-  await search.fill('')
-  await help.getByText('The circle menu').tap()
-  await help.getByText('Hold a note until the circle opens').waitFor()
+  await help.getByRole('heading', { name: 'By touch' }).waitFor()
+  await help.getByText('Hold a note, and a circle opens round your').waitFor()
+  assert.equal(await help.getByRole('list', { name: 'Keys here' }).count(), 0)
   assert.deepEqual(errors, [])
 })

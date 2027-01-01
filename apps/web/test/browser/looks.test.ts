@@ -934,7 +934,7 @@ test('no words are set under 11 pixels in any look, on a laptop, a tablet, or a 
   }
 })
 
-test('Help opens at what is on the screen: the library, a form open over it, a mode, a panel', async () => {
+test('Help opens at what is on the screen: the library, a form open over it, a mode, and a panel before its mode', async () => {
   const { page, errors } = await openApp()
   const help = page.getByRole('dialog', { name: 'Help' })
   const button = page.getByRole('button', { name: 'Help', exact: true })
@@ -964,7 +964,7 @@ test('Help opens at what is on the screen: the library, a form open over it, a m
   await page.getByRole('button', { name: 'Paste a tab' }).click()
   const tab = page.getByLabel('Tab or chord sheet')
   await tab.fill('Am  C  G')
-  await openAt('#help-tab')
+  await openAt('#help-files')
   // What was typed is there when the form is opened again.
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByRole('button', { name: 'Paste a tab' }).click()
@@ -979,14 +979,23 @@ test('Help opens at what is on the screen: the library, a form open over it, a m
   await page.getByRole('button', { name: 'Fingering', exact: true }).click()
   await page.getByRole('complementary', { name: 'Fingering' }).waitFor()
   await openAt('#help-hands')
+  await button.click()
+  await help.locator('#help-hands').waitFor()
+  assert.deepEqual(
+    await help
+      .locator('section')
+      .evaluateAll((here) => here.map(({ id }) => id)),
+    ['help-hands', 'help-notes'],
+  )
   assert.deepEqual(errors, [])
 })
 
-test('the search in Help shows the entries of how things work that have its words, open', async () => {
+test('the search in Help shows the entries that have its words, open', async () => {
   const { page, errors } = await openApp()
   await page.getByRole('button', { name: 'Help', exact: true }).click()
-  await page.getByLabel('Search Help').fill('headphones')
-  await page.getByText('Wear headphones for the click').waitFor()
+  await page.getByLabel('Search Help').fill('setlist')
+  await page.getByText('A list is pieces to play in order').waitFor()
+  assert.equal(await page.getByText('Everything you have is here.').count(), 0)
   assert.equal(await page.getByText('Nothing here has those words.').count(), 0)
   await page.getByLabel('Search Help').fill('hemi zither')
   await page.getByText('Nothing here has those words.').waitFor()

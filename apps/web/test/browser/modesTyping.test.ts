@@ -557,9 +557,9 @@ test('over the verses’ text Help opens at what its marks mean, and Escape then
     'Ctrl+Enter keeps. Esc cancels.',
   )
   await page.getByRole('button', { name: 'Help', exact: true }).click()
-  const entry = page.locator('#help-words[open]')
+  const entry = page.locator('#help-words')
   await entry.waitFor()
-  assert.match((await entry.textContent()) ?? '', /_ holds a syllable/)
+  assert.match((await entry.textContent()) ?? '', /_ holds a word/)
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#help').isVisible(), false)
   assert.equal(await versesBox(page).inputValue(), 'Ho-ly')

@@ -1,12 +1,6 @@
 // What Help opens at: the entry of what is on the screen as it is asked for.
 // A popover, a panel, and a screen each name theirs with `data-help`.
 
-import type { ModeName } from './editor.ts'
-import type { Topic } from './helpTopics.ts'
-
-// An entry of how things work, or the line of a mode.
-export type HelpEntry = Topic | ModeName
-
 // What was on the screen as the last press or key came down. A press on
 // Help's button closes what is open before Help opens.
 let atPress: string | undefined

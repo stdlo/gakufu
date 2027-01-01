@@ -2,7 +2,7 @@
 
 import type { Kind } from './command.ts'
 
-// The kinds in the order Help has them, each with its heading.
+// The kinds in the order a menu has them, each with its heading.
 export const KIND_WORD: Record<Kind, string> = {
   modes: 'Modes',
   moving: 'Moving and selecting',
@@ -21,5 +21,3 @@ export const KIND_WORD: Record<Kind, string> = {
   score: 'The score',
   app: 'Undo, commands, and options',
 }
-
-export const KINDS = Object.keys(KIND_WORD) as Kind[]

@@ -121,7 +121,7 @@ export function Tuner() {
     note === undefined ? undefined : nameOf(note, isGuitar && tuning.hasFlats)
   const off = reading && wayOff(reading, isGuitar)
   return (
-    <main className="tuner" data-help="tuner">
+    <main className="tuner" data-help="tools">
       <div className="segmented" role="group" aria-label="What to tune">
         <button aria-pressed={isGuitar} onClick={() => tune('guitar')}>
           Guitar

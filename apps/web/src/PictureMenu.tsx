@@ -14,7 +14,7 @@ import {
 import type { Group } from './command.ts'
 import { FoundRows, listing, rowId, rowOf, scrolledTo } from './FoundRows.tsx'
 import { nextInGrid } from './gridKeys.ts'
-import type { Topic } from './helpTopics.ts'
+import type { HelpEntry } from './helpEntries.ts'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { keyName } from './keyNames.ts'
@@ -376,7 +376,7 @@ export function PictureMenu(props: {
   menu: MenuName
   run: Run
   // The entry of Help about it.
-  about?: Topic
+  about?: HelpEntry
 }) {
   const { menu, run } = props
   return (

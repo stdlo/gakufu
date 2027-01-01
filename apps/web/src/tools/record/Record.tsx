@@ -40,7 +40,7 @@ export function Record({ onBusy }: { onBusy: (isBusy: boolean) => void }) {
 
   const isHearing = progress !== undefined
   return (
-    <main className="record" data-help="record" data-step={step}>
+    <main className="record" data-help="tools" data-step={step}>
       <Steps
         names={NAMES}
         step={step}

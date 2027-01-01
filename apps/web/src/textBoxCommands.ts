@@ -5,6 +5,7 @@ import { toNormal } from './modes.ts'
 
 export const TEXT_BOX_COMMANDS: Command[] = [
   {
+    id: 'wordOn',
     in: 'lyrics',
     kind: 'lyrics',
     isForOneWord: true,
@@ -73,6 +74,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
     box: 'earlier',
   },
   {
+    id: 'wordsAsText',
     in: 'lyrics',
     kind: 'lyrics',
     title: 'Keep word, words as text',
@@ -81,6 +83,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
     box: 'asText',
   },
   {
+    id: 'symbolOn',
     in: 'chords',
     kind: 'chords',
     title: 'Keep symbol, next note',
@@ -112,6 +115,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
     box: 'back',
   },
   {
+    id: 'keepText',
     in: TEXT_BOXES,
     kind: 'lyrics',
     title: 'Keep text, back to Normal',

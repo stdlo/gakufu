@@ -492,7 +492,7 @@ const TAB = [
 // of the app when they are first done.
 export async function useEachLaterPart(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Help', exact: true }).click()
-  await page.getByRole('heading', { name: 'First things' }).waitFor()
+  await page.getByRole('heading', { name: 'The library' }).waitFor()
   await page.keyboard.press('Escape')
 
   for (const [text, shown] of [

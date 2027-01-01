@@ -12,7 +12,7 @@ import {
 import { flushSync } from 'react-dom'
 import { NOTHING, useClearOfWork } from './clearOfWork.ts'
 import type { Desk, Side } from './desk.ts'
-import type { HelpEntry } from './helpOn.ts'
+import type { HelpEntry } from './helpEntries.ts'
 import { useHeldHeight } from './heldHeight.ts'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'

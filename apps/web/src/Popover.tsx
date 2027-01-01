@@ -7,7 +7,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { isPhoneSized } from './screenSizes.ts'
-import type { HelpEntry } from './helpOn.ts'
+import type { HelpEntry } from './helpEntries.ts'
 
 // What the keyboard starts on in a popover: its first control, and of a
 // setting's choices the one that is chosen. A field that waits is left until it
@@ -250,6 +250,9 @@ export function Popover(props: {
   about?: HelpEntry
   // Why what was asked for from it was not done, always in sight.
   refusal?: ReactNode
+  // Called as it is about to open, so that what it shows first is already
+  // what it opens with: the browser says that it has opened a moment later.
+  onOpening?: () => void
   onOpen?: () => void
   onClose?: () => void
   children: ReactNode
@@ -288,6 +291,7 @@ export function Popover(props: {
       const opening = openingOf(box, by)
       opened.set(box, opening)
       if (opening.opener) placeUnder(box, opening.opener)
+      props.onOpening?.()
       // The browser gives the focus to what is marked for it as it opens the
       // popover, before the next key, so it has to be there by then.
       flushSync(() => setMade(true))

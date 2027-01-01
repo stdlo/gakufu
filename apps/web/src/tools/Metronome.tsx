@@ -65,7 +65,7 @@ export function Metronome() {
   useToolKeys({ ' ': toggle, t: tap })
 
   return (
-    <main className="metronome" data-help="metronome">
+    <main className="metronome" data-help="tools">
       <Beats beats={beats} lit={lit} />
       <div className="tempo">
         <button

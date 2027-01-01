@@ -295,7 +295,7 @@ export function Library(props: {
         title="Paste a tab"
         isWide
         standsUnder="import"
-        about="tab"
+        about="files"
         {...refusing('paste-tab')}
       >
         <PasteTab

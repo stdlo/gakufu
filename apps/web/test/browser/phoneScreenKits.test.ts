@@ -273,39 +273,18 @@ test(
   },
 )
 
-test('Help says to drag a note only where a mouse can', async () => {
-  const { page } = await openApp()
-  await press(page, 'Options', 'Help')
-  await page.getByText('Change its pitch', { exact: true }).waitFor()
-  await page
-    .getByText('Touch: draw across them, or “+”, “Select”, then tap')
-    .waitFor()
-  assert.equal(await page.getByText('drag it up or down').count(), 0)
-})
-
-test('Help tells a finger the kit, “+”, or the search that has each thing, and no mode', async () => {
+test('Help in a score tells a finger what a tap does, and no mode or key', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await press(page, 'Options', 'Help')
   const help = page.getByRole('dialog', { name: 'Help' })
-  assert.equal(await help.getByText('Modes', { exact: true }).count(), 0)
-  const search = help.getByRole('searchbox', { name: 'Search Help' })
-  for (const [words, title, where] of [
-    ['sharpen', 'Sharpen', 'after “Change” on a note'],
-    ['tie', 'Tie', '“+” while changing'],
-    ['no finger', 'No finger for this note', '“+”, after “Finger” in “+”'],
-    ['first ending', 'First ending', '“+”, after “Whole measure” in “+”'],
-    ['halve', 'Halve, rest after each', '“Search” in “+”'],
-    ['fermata', 'Fermata', '“Marks” in “+”'],
-    ['write notes', 'Piano keys', '“+” while changing'],
-  ] as const) {
-    await search.fill(words)
-    const row = help
-      .getByRole('listitem')
-      .filter({ has: page.getByText(title, { exact: true }) })
-      .first()
-    assert.equal(await row.locator('.where').textContent(), where, title)
-  }
+  await help.getByRole('heading', { name: 'By touch' }).waitFor()
+  await help.getByText('Tap a note. “From here” plays from it').waitFor()
+  assert.equal(
+    await help.getByRole('heading', { name: 'Keys here' }).count(),
+    0,
+  )
+  assert.equal(await help.locator('section').count(), 1)
   assert.deepEqual(errors, [])
 })
 

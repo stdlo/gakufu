@@ -85,7 +85,7 @@ function hintKey(keys: string[]): string {
 export type Hint = { keys: string; does: string }
 
 // How many hints of a mode's keys are said: what is done most in it. The last
-// of the hints is the key that lists the others.
+// of the hints is the key of Help, which has the others.
 const MOST_HINTS = 3
 
 // What the key hints say where the editor is, one for each command that
@@ -99,10 +99,10 @@ export function hintsIn(where: Where): Hint[] {
     if (last && last.does === does) last.keys.push(hintKey(keys))
     else hints.push({ keys: [hintKey(keys)], does })
   }
-  const every = keysIn(where).filter(({ command }) => command.id === 'keys')
+  const help = keysIn(where).filter(({ command }) => command.id === 'help')
   const said = [
     ...hints.slice(0, MOST_HINTS),
-    ...every.map(({ keys }) => ({ keys, does: 'every key' })),
+    ...help.map(({ keys }) => ({ keys: [hintKey(keys)], does: 'help' })),
   ]
   return said.map(({ keys, does }) => ({
     keys: keys.length > 4 ? `${keys[0]} to ${keys.at(-1)}` : keys.join(' '),

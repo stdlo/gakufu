@@ -1,6 +1,6 @@
 import type { Command, Place } from './command.ts'
 import { COMMANDS } from './commands.ts'
-import type { Topic } from './helpTopics.ts'
+import type { HelpEntry } from './helpEntries.ts'
 import { KIND_WORD } from './kinds.ts'
 import { isOffered, offeredWhen, whereOf } from './lookup.ts'
 import { Opener, Popover } from './Popover.tsx'
@@ -89,7 +89,7 @@ export function CommandMenu(props: {
   title: string
   run: Run
   // The entry of Help about it.
-  about?: Topic
+  about?: HelpEntry
 }) {
   const { place, run } = props
   const kinds = [...Map.groupBy(commandsAt(place), ({ kind }) => kind)]

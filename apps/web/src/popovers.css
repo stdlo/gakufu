@@ -684,8 +684,23 @@ kbd {
   flex: 1;
 }
 
-/* Help: each thing that is done, and under it in small print its key,
-   where its button stands, and its typed word. */
+/* Help: what an entry says, a line under a line, and of the keys that work
+   where it was asked for, each in small print under what it does. */
+#help :is(section, details) {
+  gap: var(--space-8);
+}
+
+#help section {
+  display: grid;
+}
+
+/* The way to the manual is as tall as a button, for a finger. */
+#help .manual a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+}
+
 .popover-body h3,
 #changelog .day {
   margin: 0;
@@ -700,25 +715,12 @@ kbd {
   list-style: none;
 }
 
-ol.help-rows {
-  padding-left: var(--space-24);
-  list-style: decimal;
-}
-
 .help-rows li > small {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-12);
   color: var(--soft);
   font-size: var(--text-small);
-}
-
-.help-rows code {
-  font-family: ui-monospace, monospace;
-}
-
-.popover-body details > .help-rows {
-  padding-bottom: var(--space-12);
 }
 
 /* The sound's state, whose long lines go on under themselves. */

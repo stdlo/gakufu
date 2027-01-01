@@ -11,7 +11,6 @@ import {
   ANOTHER_WAY,
   firstVoice,
   focusedName,
-  listed,
   newRecorderScore,
   openApp,
   openFrom,
@@ -939,29 +938,56 @@ test('the ghost note goes when Notes is left by a key', async () => {
   assert.deepEqual(errors, [])
 })
 
-test("the question mark lists the keys of the mode it is pressed in, the mode's own first", async () => {
+test('the question mark opens Help at the mode it is pressed in, with the keys that work there, and is typed in a word', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const keys = () =>
+    help
+      .getByRole('list', { name: 'Keys here' })
+      .getByRole('listitem')
+      .evaluateAll((rows) =>
+        rows.map((row) =>
+          [...row.querySelectorAll('span, kbd')]
+            .map((part) => part.textContent)
+            .join(' '),
+        ),
+      )
   await page.keyboard.press('?')
-  await page.getByRole('combobox', { name: 'Keys in View' }).waitFor()
-  const viewing = await listed(page)
-  assert.deepEqual(viewing.slice(0, 3), [
-    'Edit the scoreE',
-    'Full screenR',
-    'Next score of the listShift+PgDn',
+  await help.getByRole('heading', { name: 'Reading and playing' }).waitFor()
+  assert.deepEqual(await keys(), [
+    'Play, pause Space',
+    'Turn the page, and back PgDn PgUp',
+    'Full screen R',
+    'Round and round %',
+    'Fingering, piano P Y',
+    'Edit E',
+    'Find anything else Ctrl+K',
   ])
-  // Nothing that changes the score has a key while viewing.
-  assert.equal(viewing.includes('Delete⌫'), false)
   await page.keyboard.press('Escape')
 
   await page.keyboard.press('e')
   await page.keyboard.press('n')
   await page.keyboard.press('?')
-  await page.getByRole('combobox', { name: 'Keys in Notes' }).waitFor()
-  const writing = await listed(page)
-  assert.deepEqual(writing.slice(0, 3), ['Note AA', 'Note BB', 'Note CC'])
-  assert.equal(writing.includes('Delete⌫'), true)
-  assert.equal(writing.includes('Edit the scoreE'), false)
+  await help.getByRole('heading', { name: 'Writing notes' }).waitFor()
+  assert.deepEqual(await keys(), [
+    'A note A to G',
+    'A rest 0',
+    'Its length, and a dot 3 to 7 .',
+    'Sharp, flat + -',
+    'A chord: the next notes stack O',
+    'Tie, slur T S',
+    'Undo, redo Ctrl+Z Shift+U',
+    'Find anything else Ctrl+K',
+  ])
+  await page.keyboard.press('Escape')
+  await help.waitFor({ state: 'hidden' })
+
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('w')
+  await page.keyboard.type('Why?')
+  assert.equal(await page.locator('.text-entry').inputValue(), 'Why?')
+  assert.equal(await help.isVisible(), false)
   assert.deepEqual(errors, [])
 })
 

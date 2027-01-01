@@ -53,16 +53,6 @@ function fromAnyMode(enter: (editor: Editor) => Editor) {
 export const MODE_COMMANDS: Command[] = [
   {
     kind: 'app',
-    button: 'help',
-    name: 'Keys of this mode',
-    id: 'keys',
-    in: 'any',
-    title: 'Every key of this mode',
-    key: '?',
-    act: (shell) => shell.openKeys(),
-  },
-  {
-    kind: 'app',
     via: 'palette',
     id: 'line',
     title: 'Type a line',

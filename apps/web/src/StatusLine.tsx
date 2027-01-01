@@ -41,13 +41,13 @@ function lastHints(line: HTMLElement): Element[] {
   return [...line.querySelectorAll('.hint')].toReversed()
 }
 
-// What was last said. Help opens at why a score is silent while that is said.
+// What was last said. Help opens at the sounds while a silent score is said.
 function Notice({ text }: { text: string }) {
   return (
     <span
       className="notice"
       role="status"
-      data-help={isOfSound(text) ? 'silence' : undefined}
+      data-help={isOfSound(text) ? 'sounds' : undefined}
     >
       {text}
     </span>

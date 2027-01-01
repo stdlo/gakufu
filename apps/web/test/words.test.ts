@@ -5,6 +5,7 @@ import { glob, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { COMMANDS } from '../src/commands.ts'
+import { ENTRIES, TOPIC_NAMES } from '../src/helpEntries.ts'
 import { shownWords, type Shown } from './shownWords.ts'
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
@@ -29,7 +30,7 @@ test('every apostrophe the app shows is a curly one', async () => {
 const LONGEST = { label: 28, notice: 64, explanation: 120 }
 
 // Where the app explains.
-const EXPLAINS = /\/(Help\.tsx|helpTopicLines\.ts)$/
+const EXPLAINS = /\/helpEntries\.ts$/
 
 function longerThan(shown: Shown[], most: (file: string) => number): string[] {
   return shown
@@ -87,4 +88,28 @@ test('no sentence is longer than a notice, or where the app explains than an exp
     ),
     [],
   )
+})
+
+// Help is what a person does, in words to read in a few minutes. A count that
+// differs is a change to Help: see that it is still short, then write the new
+// count here.
+test('Help has thirteen entries in its list, and is 1,500 words or so in all', () => {
+  assert.equal(TOPIC_NAMES.length, 13)
+  const words = Object.values(ENTRIES)
+    .flatMap(({ title, lines }) => [title, ...lines])
+    .flatMap((line) => line.match(/[\p{L}\p{N}][\p{L}\p{N}’.-]*/gu) ?? [])
+  assert.equal(words.length, 1525)
+})
+
+test('what names an entry for Help to open at names one that Help has', async () => {
+  const unknown: string[] = []
+  for await (const name of glob('apps/web/src/**/*.tsx', { cwd: ROOT })) {
+    const source = await readFile(ROOT + name, 'utf8')
+    for (const [, entry = ''] of source.matchAll(
+      /\b(?:data-help|about)="(\w+)"/g,
+    )) {
+      if (!(entry in ENTRIES)) unknown.push(`${name}: ${entry}`)
+    }
+  }
+  assert.deepEqual(unknown, [])
 })

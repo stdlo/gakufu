@@ -97,11 +97,11 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
     ['Chords', 0, 0],
   ])
   await page.keyboard.press('Escape')
-  await page.locator('.status .hint', { hasText: '? every key' }).waitFor()
+  await page.locator('.status .hint', { hasText: '? help' }).waitFor()
   assert.deepEqual(errors, [])
 })
 
-test('the status line says a few key hints of the mode whole, as many as there is room for, and last the key that lists every other', async () => {
+test('the status line says a few key hints of the mode whole, as many as there is room for, the first of them first, and last the key that opens Help', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'n']) await page.keyboard.press(key)
@@ -119,16 +119,23 @@ test('the status line says a few key hints of the mode whole, as many as there i
       }))
     assert.equal(isWhole, true, `at ${width}`)
     counts.push(shown.length)
-    if (width < 1440) continue
-    assert.deepEqual(shown, [
+    const every = [
       'A to G a note',
       ' · O stacks notes into a chord',
       ' · 0 a rest',
-      ' · ? every key',
-    ])
+      ' · ? help',
+    ]
+    // The widest has them all, and a narrower one as many from the first.
+    assert.ok(shown.length > 0, `at ${width}`)
+    assert.deepEqual(
+      shown,
+      every.slice(0, width < 1440 ? shown.length : 4),
+      `at ${width}`,
+    )
   }
-  const [narrowest = 0, narrow = 0, , back] = counts
-  assert.ok(narrowest <= narrow && narrow <= 4, String(counts))
+  // The phone's line gives the hints a row to themselves, which the line of
+  // a wider screen does not.
+  const [narrowest, , , back] = counts
   assert.equal(back, narrowest)
   assert.deepEqual(errors, [])
 })
