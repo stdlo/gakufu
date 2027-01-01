@@ -1,4 +1,5 @@
 import {
+  beatIn,
   chordNames,
   remarksAside,
   sectionsPlayed,
@@ -11,17 +12,24 @@ import {
   type Song,
 } from '@gakufu/song'
 import { STANDARD_GUITAR_TUNING } from '@gakufu/core'
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  Fragment,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { nameOfKey } from '../musicKeys.ts'
 import { ChordPicture } from './ChordPicture.tsx'
 import { namesFor, shapeOf, type Shapes } from './chordShapes.ts'
 import type { ChordHeld } from './ChordPopover.tsx'
 import { lettersAcross, SongLine } from './SongLine.tsx'
 import { Strums, type PlayPattern } from './Strums.tsx'
+import { TempoMark } from './TempoMark.tsx'
 import { chordId } from './useSheet.ts'
 
 // What a player sees to before the first chord.
-function factsOf(song: Song, shapes: Shapes): string[] {
+function factsOf(song: Song, shapes: Shapes): ReactNode[] {
   const { capo, key, tuning } = song
   const tempo = tempoOf(song)
   const isForGuitar = namesFor(shapes) === 'shapes'
@@ -31,7 +39,9 @@ function factsOf(song: Song, shapes: Shapes): string[] {
     ...(key ? [`Key of ${nameOfKey(key)}`] : []),
     ...(capo && isForGuitar ? [`Capo ${capo}`] : []),
     ...(isTuned ? [`Tuning ${stringNames(tuning)}`] : []),
-    ...(tempo ? [`${tempo} bpm`] : []),
+    ...(tempo
+      ? [<TempoMark key="tempo" beat={beatIn(song)} tempo={tempo} />]
+      : []),
   ]
 }
 
@@ -197,7 +207,16 @@ export function SongSheet(props: {
         <h2>{song.title}</h2>
         {song.artist && <p>{song.artist}</p>}
       </div>
-      {facts.length > 0 && <p className="facts">{facts.join(' · ')}</p>}
+      {facts.length > 0 && (
+        <p className="facts">
+          {facts.map((fact, index) => (
+            <Fragment key={index}>
+              {index > 0 && ' · '}
+              {fact}
+            </Fragment>
+          ))}
+        </p>
+      )}
       <HowToPlay remarks={aside.howToPlay} />
       {shapes !== 'none' && (
         <ChordShapes song={song} on={shapes} onPlay={props.onPlay} />

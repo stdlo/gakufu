@@ -55,7 +55,7 @@ function strumRemark(pattern: StrumPattern): string {
   const steps = [
     `Strum${part && ` (${part})`}`,
     `${STEP_NAMES[division]}${triplets ? ' in triplets' : ''}`,
-    ...(tempo === undefined ? [] : [`${tempo} bpm`]),
+    ...(tempo === undefined ? [] : [`${tempoText(tempo)} bpm`]),
   ].join(', ')
   const signs = strokes.map((stroke) =>
     typeof stroke === 'string' ? STROKE_SIGNS[stroke] : `(${stroke.code})`,
@@ -71,6 +71,11 @@ function chordProWords({ tell }: Teller): (words: string) => string {
     tell('Brackets among the words, written as parentheses')
     return words.replaceAll(/[[{]/g, '(').replaceAll(/[\]}]/g, ')')
   }
+}
+
+// A tempo from a score may have any number of decimals.
+function tempoText(tempo: number): string {
+  return String(Number(tempo.toFixed(2)))
 }
 
 function typedLine(line: WordsLine | ChordsLine, teller: Teller): string {
@@ -138,7 +143,7 @@ export function songToChordPro(song: Song): { text: string; told: Told[] } {
       : []),
     ...(capo ? [directive('capo', String(capo))] : []),
     ...(time ? [directive('time', `${time.beats}/${time.beatType}`)] : []),
-    ...(tempo === undefined ? [] : [directive('tempo', String(tempo))]),
+    ...(tempo === undefined ? [] : [directive('tempo', tempoText(tempo))]),
     ...(duration === undefined
       ? []
       : [directive('duration', durationText(duration))]),

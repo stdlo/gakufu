@@ -31,6 +31,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Songs
 
+- A song's tempo is shown with the note it counts, as ♩ = 60, and is as many beats as are heard: dotted quarters in 6/8, 9/8, and 12/8, where it played slower than it said. “Make sheet music” and “Make a song” keep the speed, and a sheet may give the note too.
 - A strum pattern that plays can still be read in every look, light and dark, and the step that sounds has a frame.
 - A press on a strum pattern over a song plays it to a click, with each step marked as it sounds.
 - A strum pattern has a box for each beat, triplets under a 3 and counted “1 trip let”, and dots where nothing is struck.

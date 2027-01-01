@@ -43,7 +43,7 @@ export function HowPlayed(props: {
         label="Tempo"
         placeholder="None"
         inputMode="numeric"
-        value={String(tempo ?? '')}
+        value={tempo === undefined ? '' : String(Number(tempo.toFixed(2)))}
         onTyped={(typed) => {
           const { change, says } = TEMPO.read(typed || 'none', song)
           if (change) return props.onChange(change)

@@ -2,7 +2,9 @@
 // rehearsal mark, once for each verse, in the lines the page has.
 
 import {
+  beatOf,
   eventStarts,
+  quartersIn,
   type MeasureMeta,
   type Part,
   type Score,
@@ -14,7 +16,7 @@ import {
   type TimeSignature,
 } from '@gakufu/core/chordText'
 import { slotStarts } from '@gakufu/core/chordTiming'
-import { checkedSong } from '../checked.ts'
+import { checkedSong, LEAST, MOST } from '../checked.ts'
 import { isChordName } from '../chordNames.ts'
 import {
   SongError,
@@ -307,6 +309,13 @@ function tellOfTheRest(
   }
 }
 
+// A score's tempo, which is in quarter notes, in beats of its time. One that is
+// faster or slower than a song's may be is the nearest that one is.
+function beatsAMinute(tempo: number, time: TimeSignature): number {
+  const beats = tempo / quartersIn(beatOf(time))
+  return Math.min(Math.max(beats, LEAST.tempo), MOST.tempo)
+}
+
 // A song with the words and the chord names of a score, and what of the score
 // no song has. One with neither is refused with a `SongError`.
 export function songFromScore(
@@ -353,7 +362,7 @@ export function songFromScore(
       artist: composer,
       key: start.key,
       time: start.time,
-      tempo: start.tempo,
+      tempo: start.tempo && beatsAMinute(start.tempo, start.time),
       capo: named.capo,
       tuning: named.tuning,
       sections,

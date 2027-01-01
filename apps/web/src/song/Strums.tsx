@@ -1,4 +1,5 @@
 import {
+  beatIn,
   stepsInQuarter,
   tempoOf,
   timeOf,
@@ -9,6 +10,7 @@ import { useState } from 'react'
 import { Icon } from '../icons.tsx'
 import { hush } from './sounding.ts'
 import { StrumArrows } from './StrumArrows.tsx'
+import { TempoMark } from './TempoMark.tsx'
 
 // Plays a pattern, and tells which of its steps sounds, counted on from round to
 // round, and with nothing that it is over.
@@ -19,16 +21,22 @@ export type PlayPattern = (
 
 // What of the song a pattern is for, and what of it neither the arrows show nor
 // the line that has the song's tempo.
-function labelOf(pattern: StrumPattern, ofSong: number | undefined): string {
-  const { tempo } = pattern
+function Label({ song, pattern }: { song: Song; pattern: StrumPattern }) {
+  const { part, tempo, triplets } = pattern
   const steps = stepsInQuarter(pattern)
-  return [
-    pattern.part || 'Strum',
-    ...(tempo && tempo !== ofSong ? [`${tempo} bpm`] : []),
-    ...(pattern.triplets
-      ? [Number.isInteger(steps) ? `${steps} to a beat` : '3 to 2 beats']
-      : []),
-  ].join(' · ')
+  return (
+    <>
+      {part || 'Strum'}
+      {tempo && tempo !== tempoOf(song) && (
+        <>
+          {' · '}
+          <TempoMark beat={beatIn(song)} tempo={tempo} />
+        </>
+      )}
+      {triplets &&
+        ` · ${Number.isInteger(steps) ? `${steps} to a beat` : '3 to 2 beats'}`}
+    </>
+  )
 }
 
 // How a song is strummed. A press on a pattern plays it to a click, with the
@@ -64,7 +72,9 @@ export function Strums(props: { song: Song; onPlay: PlayPattern }) {
           >
             <span className="detail">
               <Icon name={heard?.index === index ? 'pause' : 'play'} />
-              <span className="typed">{labelOf(pattern, tempoOf(song))}</span>
+              <span className="typed">
+                <Label song={song} pattern={pattern} />
+              </span>
             </span>
             <StrumArrows
               pattern={pattern}

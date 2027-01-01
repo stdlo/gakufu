@@ -372,6 +372,28 @@ test('the shapes a sheet gives are read, and a line with more than shapes stays 
   })
 })
 
+test('a tempo counts the beats of its sheet’s time, whichever note it is given in', () => {
+  const tempos = [
+    ['Time: 6/8\nTempo: 60', 60],
+    ['Tempo: ♩. = 60\nTime: 6/8', 60],
+    ['Time: 6/8\n♩ = 90', 60],
+    ['Time: 6/8\n♪ = 180 bpm', 60],
+    ['Time: 4/4\nTempo: 60', 60],
+    ['♩. = 60', 90],
+    ['{time: 12/8}\n{tempo: 53.33}', 53.33],
+  ] as const
+  for (const [head, tempo] of tempos) {
+    const { song } = readSong(`${head}\n\nG\nla`, 'song')
+    assert.equal(song.tempo, tempo, head)
+    // The line that says it is no line of the song any more.
+    assert.deepEqual(
+      song.sections.flatMap(({ lines }) => lines.map(({ kind }) => kind)),
+      ['words'],
+      head,
+    )
+  }
+})
+
 test('a shape past the end of the neck and a tempo of nothing stay as remarks', () => {
   const { song } = readSong(
     'Tempo: 00\nBm x-2-4-4-3-2\nD x-99-1-1-1-1\n\nG\nla',

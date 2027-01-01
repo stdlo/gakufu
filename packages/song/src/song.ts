@@ -97,7 +97,7 @@ export type Song = {
   // As it sounds, whatever the capo.
   key?: KeySignature
   time?: TimeSignature
-  // Quarter notes a minute.
+  // Beats a minute, each as long as a beat of the time the song is in.
   tempo?: number
   // How many seconds it takes to play from its start to its end.
   duration?: number

@@ -39,8 +39,11 @@ import {
 } from './song.ts'
 import { DIVISIONS, STROKES, type Stroke, type StrumPattern } from './strum.ts'
 
-// The shortest a song may be, in seconds.
-export const LEAST = { duration: 10 }
+export const LEAST = {
+  // In seconds.
+  duration: 10,
+  tempo: 1,
+}
 
 export const MOST = {
   sections: 1000,
@@ -287,9 +290,11 @@ function strumOf(value: unknown): StrumPattern {
 
 function tempoOf(value: unknown): number {
   // A score's tempo may have a fraction, and so may one made of it.
-  return typeof value === 'number' && value >= 1 && value <= MOST.tempo
+  return typeof value === 'number' &&
+    value >= LEAST.tempo &&
+    value <= MOST.tempo
     ? value
-    : refuse(`the tempo is not from 1 to ${MOST.tempo}`)
+    : refuse(`the tempo is not from ${LEAST.tempo} to ${MOST.tempo}`)
 }
 
 function shapeOf(value: unknown): ChordShape {

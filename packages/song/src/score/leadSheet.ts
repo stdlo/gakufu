@@ -14,8 +14,8 @@ import { sectionsPlayed } from '../sections.ts'
 import { checkSize, rhythmOf, sheetLines } from '../sheetLines.ts'
 import type { Song } from '../song.ts'
 import {
+  quarterTempoIn,
   strumFor,
-  tempoIn,
   timeOf,
   type Stroke,
   type StrumPattern,
@@ -105,7 +105,7 @@ export function leadSheetFromSong(
       name: time === 0 ? section.name : undefined,
       lines,
       rhythm,
-      tempo: tempoIn(song, pattern),
+      tempo: quarterTempoIn(song, pattern),
     }))
   })
   const { score, report } = orSongError(() =>

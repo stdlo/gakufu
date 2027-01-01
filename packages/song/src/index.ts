@@ -48,6 +48,7 @@ export {
 export { remarksAside } from './remarks.ts'
 export { sectionsPlayed } from './sections.ts'
 export {
+  beatIn,
   beatsOf,
   DIVISIONS,
   stepsInQuarter,

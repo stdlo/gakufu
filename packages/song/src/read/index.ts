@@ -21,7 +21,7 @@ import { patternOnPage } from '../strum.ts'
 import { createTeller, type Teller, type Told } from '../told.ts'
 import { sectionsOf } from './body.ts'
 import { readWritten } from './explicit.ts'
-import { addShape, withoutFacts, type Facts } from './facts.ts'
+import { addShape, tempoOf, withoutFacts, type Facts } from './facts.ts'
 import {
   chordsAmongWords,
   hasWord,
@@ -150,8 +150,13 @@ function songOf(
   const sections = sectionsOf(withoutFacts(pieces, facts, teller), teller)
   for (const shape of page.shapes ?? []) addShape(facts.shapes, shape)
   const { strums } = page
+  const { time } = facts
+  const tempo = tempoOf(facts, {
+    ...(time && { time }),
+    ...(strums && { strums }),
+  })
   const song = checkedSong(
-    { title: '', ...facts, strums, key: undefined, sections },
+    { title: '', ...facts, strums, tempo, key: undefined, sections },
     id,
   )
   const key = soundingKeyOf(facts, song, teller)
@@ -199,10 +204,15 @@ export function songBegun(
   song: Song,
   text: string,
 ): { song: Song; told: Told[] } {
-  const { shapes = [], strums, key } = song
+  const { shapes = [], strums, key, tempo, ...rest } = song
   const teller = createTeller()
   const pieces = linesTold(linesOfText(text))
-  const facts = { ...song, shapes: [...shapes] }
+  const facts = {
+    ...rest,
+    ...(key && { key }),
+    ...(tempo && { tempo: { number: tempo } }),
+    shapes: [...shapes],
+  }
   const begun = songOf(pieces, song.id, facts, { strums }, teller)
   return { song: { ...begun, ...(key && { key }) }, told: teller.told }
 }

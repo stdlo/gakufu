@@ -120,6 +120,25 @@ test('a pattern by itself is struck twice through, to a click on every beat', ()
   ])
 })
 
+test('as many beats are heard in a minute as the tempo says, which are dotted quarters in 6/8', () => {
+  const beatsIn = (beats: number, beatType: number) => {
+    const song = songOf('G\nla', { time: { beats, beatType }, tempo: 60 })
+    const pattern = { ...EIGHTHS, strokes: EIGHTHS.strokes.slice(0, 6) }
+    return [
+      playPattern(song, pattern).beats.map(({ time }) => time),
+      countIn(song, 0).map(({ time }) => time),
+    ]
+  }
+  assert.deepEqual(beatsIn(6, 8), [
+    [0, 1, 2, 3],
+    [-2, -1],
+  ])
+  assert.deepEqual(beatsIn(3, 4), [
+    [0, 1, 2, 3, 4, 5],
+    [-3, -2, -1],
+  ])
+})
+
 test('each section is played in its own pattern at that one’s tempo', () => {
   const quarters: StrumPattern = {
     part: 'Chorus',
@@ -185,8 +204,8 @@ test('a section is counted in by the beats of one measure, at its own tempo', ()
   ])
   const inEighths = songOf('G\nla', { time: { beats: 6, beatType: 8 } })
   assert.deepEqual(countIn(inEighths, 0), [
-    { time: -1.5, isDownbeat: true },
-    { time: -0.75, isDownbeat: false },
+    { time: -1, isDownbeat: true },
+    { time: -0.5, isDownbeat: false },
   ])
 })
 

@@ -15,21 +15,21 @@ import {
   withPlainSigns,
   type KeySignature,
 } from '@gakufu/core/chordText'
+import { quartersIn, type NoteValue } from '@gakufu/core'
 import { MOST } from '../checked.ts'
 import { isChordName, isKnownChord } from '../chordNames.ts'
 import { durationTyped } from '../duration.ts'
 import { isOfSheet } from '../remarks.ts'
 import type { ChordShape, Song } from '../song.ts'
+import { beatIn } from '../strum.ts'
 import type { Teller } from '../told.ts'
 import { hasWord, type TypedLine } from './line.ts'
 import type { Piece } from './riffs.ts'
 
 export type Facts = Partial<
-  Pick<
-    Song,
-    'title' | 'artist' | 'time' | 'tempo' | 'duration' | 'capo' | 'tuning'
-  >
+  Pick<Song, 'title' | 'artist' | 'time' | 'duration' | 'capo' | 'tuning'>
 > & {
+  tempo?: { number: number; note?: NoteValue }
   // As the text gives it.
   key?: KeySignature
   // ChordPro counts its key from the shapes, whatever the capo.
@@ -51,14 +51,38 @@ function settle<Name extends keyof Settled>(
   return JSON.stringify(facts[name]) === JSON.stringify(value)
 }
 
+// A number, and the note it counts where that is drawn: "♩. = 60".
+const NUMBER = String.raw`(?<number>\d{2,3}(?:\.\d+)?)(?![\d.])`
+const NOTE = String.raw`(?<note>[♩♪] ?\.?)\s*=\s*`
 const TEMPOS = [
-  /\b(?:tempo|bpm)\b\W{0,3}(\d{2,3})(?![\d.])/i,
-  /(?<![\d.])(\d{2,3}) ?bpm\b/i,
-]
+  String.raw`\b(?:tempo|bpm)\b[^\w♩♪]{0,3}(?:${NOTE})?${NUMBER}`,
+  String.raw`(?:${NOTE}|(?<![\d.]))${NUMBER} ?bpm\b`,
+  NOTE + NUMBER,
+].map((pattern) => new RegExp(pattern, 'i'))
 
-function tempoIn(text: string): number | undefined {
-  const [found] = TEMPOS.flatMap((pattern) => pattern.exec(text)?.[1] ?? [])
-  return Number(found) > 0 ? Number(found) : undefined
+type Tempo = NonNullable<Facts['tempo']>
+
+function tempoIn(text: string): Tempo | undefined {
+  const found = TEMPOS.map((pattern) => pattern.exec(text)?.groups).find(
+    (groups) => groups !== undefined,
+  )
+  const number = Number(found?.number)
+  if (!(number > 0)) return undefined
+  const note = found?.note
+  if (!note) return { number }
+  const base = note.startsWith('♩') ? 'quarter' : 'eighth'
+  return { number, note: { base, dots: note.endsWith('.') ? 1 : 0 } }
+}
+
+// The tempo of a song in beats of its time, which is what a number counts that
+// has no note.
+export function tempoOf(
+  { tempo }: Facts,
+  song: Pick<Song, 'time' | 'strums'>,
+): number | undefined {
+  if (!tempo) return undefined
+  const { number, note } = tempo
+  return note ? (number * quartersIn(note)) / quartersIn(beatIn(song)) : number
 }
 
 const STRING_NAMES = String.raw`(?:[A-Ga-g][#b]?[\s,-]*){4,8}`
@@ -68,7 +92,8 @@ const WHOLE = {
   capo: /^\W*capo\W{0,3}(?:(?:on|at) )?(?:the )?\d{1,2}(?:st|nd|rd|th)?(?: fret)?\W*$|^\W*\d{1,2}(?:st|nd|rd|th) fret capo\W*$/i,
   time: /^\W*(?:time(?: signature)?)?\W*\d{1,2}\/\d{1,2}(?: time)?\W*$/i,
   key: /^\W*key\W*(?:of )?[A-G][#b]?\s*(?:m|maj|min|major|minor)?\W*$/i,
-  tempo: /^\W*(?:tempo|bpm)\W*\d{2,3}(?: ?bpm)?\W*$|^\W*\d{2,3} ?bpm\W*$/i,
+  tempo:
+    /^\W*(?:tempo|bpm)\W*\d{2,3}(?:\.\d+)?(?: ?bpm)?\W*$|^\W*\d{2,3}(?:\.\d+)? ?bpm\W*$|^\W*[♩♪][ .]*=\s*\d{2,3}(?:\.\d+)?\W*$/i,
   tuning: new RegExp(
     String.raw`^\s*${STRING_NAMES}$|` +
       String.raw`^\W*(?:(?:standard|guitar) )?tun(?:e|ed|ing)(?: to)?\W*` +

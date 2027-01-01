@@ -5,6 +5,7 @@ import {
   newScore,
   scoreFromFile,
   scoreToFile,
+  setMeasureMeta,
   staffMeasureAt,
   type Event,
   type Score,
@@ -234,6 +235,26 @@ test('no shapes are looked for on more than six strings, and the report says the
     'Which way each strum goes, down or up',
     'Chords with no known shape, silent: C13, G',
   ])
+})
+
+test('a song and its score are as fast, and the song made of that one has the tempo it had', () => {
+  const inEighths = { beats: 6, beatType: 8 }
+  const song = { ...songOf('G  D\nla la'), time: inEighths, tempo: 60 }
+  const { score } = leadSheetFromSong(song, 'lead')
+  assert.equal(score.measures[0]?.tempo, 90)
+  assert.equal(songFromScore(score, 'song').song.tempo, 60)
+
+  // Eighty quarters in 6/8 are fifty-three beats and a third.
+  const eighty = setMeasureMeta(score, 0, { tempo: 80 })
+  const back = leadSheetFromSong(songFromScore(eighty, 'song').song, 'lead')
+  assert.equal(back.score.measures[0]?.tempo, 80)
+})
+
+test('a tempo that is too fast for a song is the fastest one has', () => {
+  const song = { ...songOf('G\nla'), time: { beats: 3, beatType: 8 } }
+  const { score } = leadSheetFromSong(song, 'lead')
+  const fast = setMeasureMeta(score, 0, { tempo: 900 })
+  assert.equal(songFromScore(fast, 'song').song.tempo, 1000)
 })
 
 test('each section of a lead sheet has the tempo that the song is played at there', () => {

@@ -68,7 +68,7 @@ test('a capo typed as 0 with a pasted song is none, whatever the sheet says', as
   await page.getByLabel('Capo').fill('0')
   await button(page, 'Make it').click()
   await sheet(page).waitFor()
-  assert.equal(await facts(page), '96 bpm')
+  assert.equal(await facts(page), '= 96')
   assert.deepEqual(errors, [])
 })
 
@@ -215,12 +215,12 @@ test('the size of the words and whose shapes are shown are chosen on the sheet, 
     .getByRole('img')
     .first()
   assert.equal(await first.getAttribute('aria-label'), 'Frets x x 3 2 1 1')
-  assert.equal(await facts(page), 'Capo 2 · 96 bpm')
+  assert.equal(await facts(page), 'Capo 2 · = 96')
 
   // A piano has no capo, so its chords are named as they sound.
   await button(page, 'Piano').click()
   assert.deepEqual(await shapes(page), ['G', 'A', 'F#m', 'A/C#'])
-  assert.equal(await facts(page), '96 bpm')
+  assert.equal(await facts(page), '= 96')
 
   await button(page, 'None').click()
   assert.deepEqual(await shapes(page), [])
@@ -377,7 +377,7 @@ test('a song moves by half steps and by a capo from the sheet and from Find, and
   await page.keyboard.press('Enter')
   await page.keyboard.type('120')
   await page.keyboard.press('Enter')
-  assert.match((await facts(page)) ?? '', /120 bpm$/)
+  assert.match((await facts(page)) ?? '', /= 120$/)
 
   // The other way to move a capo leaves the chords as they are.
   await button(page, 'Options').click()
@@ -512,6 +512,15 @@ test('a strum pattern is on the sheet only once one is added, for the whole song
   assert.deepEqual(errors, [])
 })
 
+test('the tempo of a song stands over it with the note it counts, a dotted one in 6/8', async () => {
+  const { page, errors } = await openApp()
+  await paste(page, 'Small Hours\nTime: 6/8\nTempo: 60\n\nG D\nla la')
+  assert.equal(await facts(page), '= 60')
+  const beat = sheet(page).locator('.facts').getByRole('img')
+  assert.equal(await beat.getAttribute('aria-label'), 'dotted quarter note')
+  assert.deepEqual(errors, [])
+})
+
 test('a strum pattern is drawn a beat at a time, its triplets under a 3, and is said in words', async () => {
   const { page, errors } = await openApp()
   const strums = [
@@ -543,7 +552,8 @@ test('a strum pattern is drawn a beat at a time, its triplets under a 3, and is 
   const drawn = await patterns.evaluateAll((all) =>
     all.map((pattern) => ({
       says: pattern.querySelector('.detail')?.textContent,
-      inWords: pattern.querySelector('[role=img]')?.ariaLabel,
+      inBeatsOf: pattern.querySelector('.tempo-mark svg')?.ariaLabel,
+      inWords: pattern.querySelector('.strum-arrows')?.ariaLabel,
       beats: [...pattern.querySelectorAll('.beat')].map((beat) =>
         [...beat.querySelectorAll('.three, .step')]
           .map(({ textContent }) => textContent)
@@ -553,11 +563,17 @@ test('a strum pattern is drawn a beat at a time, its triplets under a 3, and is 
   )
   assert.deepEqual(drawn, [
     {
-      says: 'Verse · 72 bpm · 3 to a beat',
+      says: 'Verse · = 72 · 3 to a beat',
+      inBeatsOf: 'quarter note',
       inWords: 'Triplets: 1 down, trip miss, let up, 2 down, trip up, let stop',
       beats: ['3 1 trip let', '3 2 trip let'],
     },
-    { says: 'Chorus · 90 bpm', inWords: '1 down, & up', beats: ['1 &'] },
+    {
+      says: 'Chorus · = 90',
+      inBeatsOf: 'quarter note',
+      inWords: '1 down, & up',
+      beats: ['1 &'],
+    },
   ])
   assert.deepEqual(errors, [])
 })
@@ -952,7 +968,7 @@ test('a song is saved as a file of its own and as ChordPro from its row, and eit
     await openFile(page, name, Buffer.from(text))
     await sheet(page).waitFor()
     assert.deepEqual(await chords(page), all, name)
-    assert.equal(await facts(page), 'Capo 2 · 96 bpm', name)
+    assert.equal(await facts(page), 'Capo 2 · = 96', name)
     await toLibrary(page)
   }
   assert.equal(await row(page, 'Paper Kites').count(), 3)

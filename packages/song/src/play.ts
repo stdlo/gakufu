@@ -30,8 +30,8 @@ import {
   type Song,
 } from './song.ts'
 import {
+  quarterTempoIn,
   strumFor,
-  tempoIn,
   timeOf,
   type Stroke,
   type StrumPattern,
@@ -72,7 +72,7 @@ const MOST_MEASURES = 2000
 const WHOLE_NOTE = 4 * TICKS_PER_QUARTER
 
 function perSecondIn(song: Song, pattern: StrumPattern | undefined): number {
-  return ticksPerSecond(tempoIn(song, pattern) ?? DEFAULT_TEMPO)
+  return ticksPerSecond(quarterTempoIn(song, pattern) ?? DEFAULT_TEMPO)
 }
 
 // The places of a line's chords as they are played.

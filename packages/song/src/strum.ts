@@ -6,6 +6,7 @@ import {
   type StrumOnPage,
   type TimeSignature,
 } from '@gakufu/core/chordText'
+import { beatOf, quartersIn, type NoteValue } from '@gakufu/core'
 import { kindOfSection } from './sections.ts'
 import type { Section, Song } from './song.ts'
 
@@ -35,7 +36,7 @@ export type StrumPattern = {
   // What of the song it is for, as it is written: "Whole song", or "Intro,
   // Verse". It is empty where nothing is said.
   part: string
-  // Quarter notes a minute.
+  // Beats a minute, as the song's own.
   tempo?: number
   division: (typeof DIVISIONS)[number]
   // Three steps last as long as two others would.
@@ -164,13 +165,14 @@ export function strumFor(
   )
 }
 
-// The tempo a song is played at in a pattern: the pattern's own, or else the
-// song's, where either says one.
-export function tempoIn(
-  { tempo }: Pick<Song, 'tempo'>,
+// The tempo a song is played at in a pattern, in quarter notes a minute, as a
+// score counts it: the pattern's own, or else the song's, where either says one.
+export function quarterTempoIn(
+  song: Pick<Song, 'tempo' | 'time' | 'strums'>,
   pattern: StrumPattern | undefined,
 ): number | undefined {
-  return pattern?.tempo ?? tempo
+  const tempo = pattern?.tempo ?? song.tempo
+  return tempo && tempo * quartersIn(beatIn(song))
 }
 
 // The tempo to know before a song begins: its own, or else the one that all its
@@ -196,4 +198,10 @@ export function timeOf({
     : 4
   const isInThrees = quarters % 3 === 0 && quarters % 4 !== 0
   return { beats: isInThrees ? 3 : 4, beatType: 4 }
+}
+
+// The note a song's tempo counts, which is one beat of its time: a dotted
+// quarter in 6/8.
+export function beatIn(song: Pick<Song, 'time' | 'strums'>): NoteValue {
+  return beatOf(timeOf(song))
 }

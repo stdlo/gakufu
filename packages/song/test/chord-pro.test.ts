@@ -100,6 +100,13 @@ test('a song of words alone comes back from ChordPro', () => {
   assert.deepEqual(readSong(songToChordPro(song).text, 'kites').song, song)
 })
 
+test('a tempo with a fraction comes back from ChordPro', () => {
+  const song = { ...readSong('G\nla', 'song').song, tempo: 80 / 1.5 }
+  const { text } = songToChordPro(song)
+  assert.match(text, /^\{tempo: 53\.33\}$/m)
+  assert.equal(readSong(text, 'song').song.tempo, 53.33)
+})
+
 test('a bracket among the words, which ChordPro has no way to write, is a parenthesis, and said to be', () => {
   const song = readSong('G\nla [oh] la', 'song').song
   assert.deepEqual(songToChordPro(song), {
