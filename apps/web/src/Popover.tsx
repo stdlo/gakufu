@@ -10,6 +10,7 @@ import { markRoot } from './rootMarks.ts'
 import type { HelpEntry } from './helpEntries.ts'
 import { Icon } from './icons.tsx'
 import { isPhoneSized } from './screenSizes.ts'
+import { focusScrollBox } from './ScrollBox.tsx'
 
 // What the keyboard starts on in a popover: the control that is marked as its
 // start, in its heading or under it, or else its first control, and of a
@@ -323,8 +324,7 @@ export function Popover(props: {
     const focused = document.activeElement
     if (!(focused instanceof HTMLElement) || !box.contains(focused)) return
     focused.blur()
-    // Where the body can have the focus, its keys scroll it.
-    document.body.focus({ preventScroll: true })
+    focusScrollBox()
     opened.get(box)?.before?.focus()
   }
 

@@ -7,14 +7,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { placeOf } from '@gakufu/place'
-import { chromiumOnly } from '@gakufu/test-browser'
 import type { Route } from 'playwright'
 import {
   someoneAt,
   startOnNode,
 } from '../../../../services/place/test/testPlace.ts'
 import { address, newContext } from './app.ts'
-import { fingerOn, openApp as openPhone } from './phonePage.ts'
 import { storedScore } from './savedScore.ts'
 import { emptyTrash } from './trash.ts'
 import {
@@ -324,41 +322,32 @@ test('what a tab that is gone had not sent is sent by another that is open', asy
   await keptByItself(desk, 'Aria')
 })
 
-test(
-  'pulling the library down syncs at once, and says why it could not',
-  chromiumOnly('only Chromium is told of a finger that is held'),
-  async () => {
-    const { page: phone } = await openPhone()
-    const words = await startKeeping(phone)
-    const desk = await device()
-    await getBack(desk, words)
-    await makeScore(desk, 'Aria')
-    await toLibrary(desk)
-    await kept(desk, 'Aria')
-    assert.equal(await row(phone, 'Aria').count(), 0)
+test('Sync now in Options syncs at once, and says why it could not', async () => {
+  const phone = await device()
+  const words = await startKeeping(phone)
+  const desk = await device()
+  await getBack(desk, words)
+  await makeScore(desk, 'Aria')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  assert.equal(await row(phone, 'Aria').count(), 0)
 
-    const pull = async () => {
-      await phone.locator('.pull:not([data-at])').waitFor({ state: 'attached' })
-      const finger = await fingerOn(phone)
-      await finger.down({ x: 195, y: 200 })
-      await finger.by(0, 160)
-      await finger.up()
-    }
-    const sign = phone.locator('.library > .pull')
-    await pull()
-    await sign.getByText('Up to date.').waitFor()
-    await row(phone, 'Aria').waitFor()
+  await options(phone).click()
+  const sync = phone.getByRole('button', { name: 'Sync now' })
+  const said = phone.locator('.refresh-line').getByRole('status')
+  await sync.click()
+  await said.getByText('Up to date.').waitFor()
+  await row(phone, 'Aria').waitFor()
 
-    const isOfLibrary = ({ origin, pathname }: URL) =>
-      origin === place.address && pathname.startsWith('/v1/library')
-    await phone.route(isOfLibrary, (route) => route.abort())
-    await pull()
-    await sign.getByText('No answer. Check the network.').waitFor()
-    await phone.unroute(isOfLibrary)
-    await pull()
-    await sign.getByText('Up to date.').waitFor()
-  },
-)
+  const isOfLibrary = ({ origin, pathname }: URL) =>
+    origin === place.address && pathname.startsWith('/v1/library')
+  await phone.route(isOfLibrary, (route) => route.abort())
+  await sync.click()
+  await said.getByText('No answer. Check the network.').waitFor()
+  await phone.unroute(isOfLibrary)
+  await sync.click()
+  await said.getByText('Up to date.').waitFor()
+})
 
 test('leaving does not wait for a tab that never ends its sync, and a place can be chosen again', async () => {
   const desk = await device()

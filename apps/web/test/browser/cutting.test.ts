@@ -256,7 +256,9 @@ test('on a computer with a touch screen the keys scroll the pages as they open',
   await page.reload()
   await page.getByLabel('Name of the book').waitFor()
   await page.keyboard.press('PageDown')
-  await page.waitForFunction(() => document.body.scrollTop > 0)
+  await page.waitForFunction(
+    () => (document.querySelector('.scroll-box')?.scrollTop ?? 0) > 0,
+  )
   assert.deepEqual(errors, [])
 })
 

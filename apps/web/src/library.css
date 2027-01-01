@@ -6,7 +6,21 @@
   flex-direction: column;
   max-width: 820px;
   margin: 0 auto;
-  padding: var(--space-24) var(--space-16);
+  /* How far the row and the list are from the sides of the screen. */
+  --beside: max(var(--space-16), var(--inset-left), var(--inset-right));
+  padding: max(var(--space-24), var(--inset-top))
+    max(var(--space-16), var(--inset-right))
+    max(var(--space-24), var(--inset-bottom))
+    max(var(--space-16), var(--inset-left));
+}
+
+/* A phone has less room. */
+@media (max-width: 520px) {
+  .library {
+    --beside: var(--space-8);
+    padding: max(var(--space-8), var(--inset-top)) var(--space-8)
+      max(var(--space-8), var(--inset-bottom));
+  }
 }
 
 .library > header {
@@ -25,37 +39,64 @@
   overflow-clip-margin: var(--space-6);
 }
 
-/* Under a finger it stays where it is, and the scores scroll under it. The
-   ground they go behind is the page's, from side to side of the screen and a
-   little under the row, and is a shadow cut off there, so that it takes no
-   room. A look that prints something on the page's ground prints it on this
-   too. */
+/* It has the focus for its keys to scroll it, and is no control. */
+.scroll-box {
+  outline: none;
+}
+
+.scroll-box > .column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Where a finger can reach the page the row stands still, and what is under it
+   is in a box of its own from side to side of the screen, which the system
+   scrolls and bounces. Nothing of that is handed on to the page behind it. */
 @media screen and (any-pointer: coarse) {
+  .library {
+    height: var(--seen-height);
+    max-width: none;
+    padding-inline: 0;
+    padding-bottom: 0;
+  }
+
+  /* As wide as they are where the page scrolls. */
+  .library > header,
+  .scroll-box > .column {
+    width: min(100% - 2 * var(--beside), 820px - 2 * var(--space-16));
+    margin: 0 auto;
+  }
+
   .library > header {
-    --over: max(var(--space-24), var(--inset-top));
-    position: sticky;
-    top: var(--over);
-    /* A score's menu goes over it, as the screen may be no higher than that. */
+    /* A menu of the row goes over what is under it. */
     z-index: 4;
-    background: var(--desk);
-    box-shadow: 0 0 0 100vmax var(--desk);
-    clip-path: inset(calc(0px - var(--over)) -100vmax -4px);
   }
 
-  /* The ground would lie over a menu that opens under the row. */
-  .library > header:has([role='menu']) {
-    box-shadow: none;
-    clip-path: none;
+  .scroll-box {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    /* A bar at its side leaves what it holds in line with the row. */
+    scrollbar-gutter: stable both-edges;
   }
 
-  /* What the keyboard goes to is scrolled to under it, not behind it. */
-  :root[data-library]:not([data-tools]) body {
-    --row-height: 9rem;
-    scroll-padding-top: var(--row-height);
+  .scroll-box > .column {
+    padding-bottom: max(var(--space-24), var(--inset-bottom));
   }
+}
 
-  .library .menu [role='menu'] {
-    scroll-margin-top: calc(0px - var(--row-height));
+/* Safari bounces only a box that has something to scroll, so on a phone and a
+   tablet it is always a pixel longer than what shows of it. */
+@media screen and (pointer: coarse) {
+  .scroll-box::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    width: 1px;
+    height: 1px;
   }
 }
 
@@ -313,7 +354,7 @@
 
 /* In the library it stands under the scores, and beside them where the
    window leaves room for it there. */
-.library > .sticker {
+.column > .sticker {
   order: 1;
   align-self: end;
   margin-top: var(--space-16);
@@ -321,24 +362,16 @@
 
 /* A phone has no room beside the rows. */
 @media (max-width: 520px) {
-  .library {
-    padding: var(--space-8);
-  }
-
-  .library > header {
-    --over: max(var(--space-8), var(--inset-top));
-  }
-
-  .library > .sticker {
+  .column > .sticker {
     display: none;
   }
 }
 
 @media (min-width: 1024px) {
-  .library > .sticker {
+  .column > .sticker {
     position: absolute;
     top: 16px;
-    left: calc(100% - 4px);
+    left: calc(100% + 12px);
     margin: 0;
   }
 }
@@ -346,20 +379,20 @@
 /* As large as the look has it, and no larger than the room beside the
    scores. */
 @media (min-width: 1180px) {
-  .library > .sticker {
+  .column > .sticker {
     --sticker: min(var(--sticker-most), 50vw - 442px);
-    left: calc(100% + 12px);
+    left: calc(100% + 28px);
   }
 
-  .library > .sticker :is(span, b) {
+  .column > .sticker :is(span, b) {
     display: inline;
   }
 
-  .library > .sticker u {
+  .column > .sticker u {
     letter-spacing: inherit;
   }
 
-  .library > .sticker svg {
+  .column > .sticker svg {
     width: 44px;
   }
 }
@@ -923,7 +956,7 @@
 }
 
 /* Under the scores: what is said of where they are kept. */
-.library > footer {
+.column > footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -984,16 +1017,32 @@
    shown, and a screen reader has its heading. */
 @media screen and (pointer: coarse) {
   /* The list starts under Options and ends over the row at the foot. */
-  .library[data-help='library']::before,
-  .library[data-help='library']::after {
-    content: '';
-    flex: none;
-    height: calc(44px + var(--space-8));
+  .library[data-help='library'] {
+    --head: calc(max(var(--space-8), var(--inset-top)) + 44px + var(--space-8));
+    justify-content: end;
+    padding-top: 0;
+
+    > .scroll-box {
+      flex: none;
+      height: calc(100% - var(--head));
+    }
+
+    > .scroll-box > .column {
+      padding-bottom: max(var(--space-12), var(--inset-bottom));
+    }
+
+    > .scroll-box > .column::after {
+      content: '';
+      order: 1;
+      flex: none;
+      height: calc(56px + var(--space-12));
+    }
   }
 
-  .library[data-help='library']::after {
-    order: 1;
-    height: calc(56px + var(--space-12));
+  /* As high as the list shows at most, so that all of it can be brought into
+     sight there. */
+  .library[data-help='library'] .scroll-box .menu [role='menu'] {
+    max-height: calc(var(--seen-height) - var(--head) - 2 * var(--space-4));
   }
 
   .library[data-help='library'] > header,
@@ -1007,6 +1056,7 @@
     display: flex;
     flex-wrap: nowrap;
     gap: var(--space-6);
+    width: auto;
     max-width: 460px;
     margin: 0 auto;
     padding: var(--space-6);

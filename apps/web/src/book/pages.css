@@ -189,7 +189,7 @@
    pages. */
 .cut-page > header {
   position: sticky;
-  top: var(--over, 0);
+  top: 0;
   z-index: 5;
   padding: var(--space-6);
   background: var(--chrome);
@@ -229,7 +229,7 @@
   min-height: var(--control);
 }
 
-.cut-page > .hint {
+.cut-page .hint {
   margin: var(--space-4) 0 0;
   color: var(--soft);
   font-size: var(--text-small);

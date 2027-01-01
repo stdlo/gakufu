@@ -15,6 +15,7 @@ import {
 import { onSynced } from './place.ts'
 import { keepPlace } from './places.ts'
 import { useRootMark } from './rootMarks.ts'
+import { ScrollBox } from './ScrollBox.tsx'
 
 // A list's own page: its name, its scores in their order, each opened in the
 // list from here, moved by its handle, or taken out, and under them the rest
@@ -87,9 +88,11 @@ export function ListPage(props: { id: string }) {
   if (!list) {
     return problem ? (
       <main className="library">
-        <p className="problem" role="alert">
-          {problem}
-        </p>
+        <ScrollBox>
+          <p className="problem" role="alert">
+            {problem}
+          </p>
+        </ScrollBox>
       </main>
     ) : null
   }
@@ -166,73 +169,79 @@ export function ListPage(props: { id: string }) {
           </button>
         )}
       </header>
-      {problem && (
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-      )}
-      <ol
-        className="rows"
-        ref={rows}
-        // The list has the pointer from when a handle is pressed: a row
-        // that moves would lose it.
-        onPointerMove={(event) => {
-          if (dragged) drag(event, dragged)
-        }}
-        onLostPointerCapture={() => setDragged(undefined)}
-      >
-        {scores.map((stored, index) => (
-          <li
-            key={stored.id}
-            data-score={stored.id}
-            className={dragged === stored.id ? 'dragged' : undefined}
-          >
-            <button
-              className="handle"
-              aria-label={`Move ${stored.title}`}
-              aria-description="Drag, or ↑ and ↓"
-              onKeyDown={(event) => step(event, index)}
-              onPointerDown={(event) => {
-                rows.current?.setPointerCapture(event.pointerId)
-                setDragged(stored.id)
-              }}
+      <ScrollBox>
+        {problem && (
+          <p className="problem" role="alert">
+            {problem}
+          </p>
+        )}
+        <ol
+          className="rows"
+          ref={rows}
+          // The list has the pointer from when a handle is pressed: a row
+          // that moves would lose it.
+          onPointerMove={(event) => {
+            if (dragged) drag(event, dragged)
+          }}
+          onLostPointerCapture={() => setDragged(undefined)}
+        >
+          {scores.map((stored, index) => (
+            <li
+              key={stored.id}
+              data-score={stored.id}
+              className={dragged === stored.id ? 'dragged' : undefined}
             >
-              <Icon name="grip" />
-            </button>
-            <a href={listAddress(id, stored.id)}>
-              <span className="title">{stored.title}</span>
-              <span className="detail">
-                {index + 1} of {scores.length}
-              </span>
-            </a>
-            <button
-              aria-label={`Remove ${stored.title}`}
-              onClick={() => change((shown) => withoutScore(shown, stored.id))}
-            >
-              Remove
-            </button>
-          </li>
-        ))}
-      </ol>
-      {scores.length === 0 && <p className="empty">Nothing here yet.</p>}
-      {others.length > 0 && (
-        <section aria-labelledby="add-to-list">
-          <h2 id="add-to-list">Add</h2>
-          <ul className="adding">
-            {others.map((stored) => (
-              <li key={stored.id}>
-                <button
-                  aria-label={`Add ${stored.title}`}
-                  onClick={() => change((shown) => withScore(shown, stored.id))}
-                >
-                  <Icon name="plus" />
-                  <span>{stored.title}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+              <button
+                className="handle"
+                aria-label={`Move ${stored.title}`}
+                aria-description="Drag, or ↑ and ↓"
+                onKeyDown={(event) => step(event, index)}
+                onPointerDown={(event) => {
+                  rows.current?.setPointerCapture(event.pointerId)
+                  setDragged(stored.id)
+                }}
+              >
+                <Icon name="grip" />
+              </button>
+              <a href={listAddress(id, stored.id)}>
+                <span className="title">{stored.title}</span>
+                <span className="detail">
+                  {index + 1} of {scores.length}
+                </span>
+              </a>
+              <button
+                aria-label={`Remove ${stored.title}`}
+                onClick={() =>
+                  change((shown) => withoutScore(shown, stored.id))
+                }
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ol>
+        {scores.length === 0 && <p className="empty">Nothing here yet.</p>}
+        {others.length > 0 && (
+          <section aria-labelledby="add-to-list">
+            <h2 id="add-to-list">Add</h2>
+            <ul className="adding">
+              {others.map((stored) => (
+                <li key={stored.id}>
+                  <button
+                    aria-label={`Add ${stored.title}`}
+                    onClick={() =>
+                      change((shown) => withScore(shown, stored.id))
+                    }
+                  >
+                    <Icon name="plus" />
+                    <span>{stored.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </ScrollBox>
       <HelpWithKeys />
     </main>
   )

@@ -4,8 +4,8 @@ import { refresh, REFRESHING, useCanRefresh, wait } from './refreshing.ts'
 // How long what came of it is said, in milliseconds. It may not hold later.
 const SAID_FOR = 8000
 
-// The line of Options that does what pulling the library down does, for a
-// keyboard, a screen reader, and whoever doesn't know of the pull.
+// The line of Options that brings the app up to date at once, and says how that
+// ended.
 export function RefreshLine() {
   const canRefresh = useCanRefresh()
   const [isBusy, setBusy] = useState(false)

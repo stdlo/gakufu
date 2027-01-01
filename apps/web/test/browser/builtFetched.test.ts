@@ -9,7 +9,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { strFromU8, unzipSync } from 'fflate'
-import { chromiumOnly, skippedIn } from '@gakufu/test-browser'
+import { skippedIn } from '@gakufu/test-browser'
 import { builtPackages } from './builtApp.ts'
 import {
   answer,
@@ -19,7 +19,6 @@ import {
   openSounds,
   recordingsReady,
 } from './editorPage.ts'
-import { fingerOn } from './phonePage.ts'
 import {
   CHORD_SHEET,
   RECORDER,
@@ -37,21 +36,15 @@ import {
   keptFiles,
   newerBuild,
   openControlled,
-  openOnPhone,
   openPartOfRecorder,
   openSlowRecorder,
   openUncontrolled,
   publishNewer,
-  pullIs,
-  pullIsOver,
-  pullSign,
   recordingsPlayed,
-  rowAndList,
   scriptsReplaced,
   sending,
   site,
   timePasses,
-  timesLookedFor,
   unendingFetch,
   until,
   useEachLaterPart,
@@ -736,217 +729,18 @@ test(
   },
 )
 
-test(
-  'the library pulled down goes with the finger under the row that stays, says by its arrow when letting go will do it, and let go sooner does nothing',
-  chromiumOnly('only Chromium is told of a finger that is held'),
-  async () => {
-    const page = await openOnPhone()
-    const before = await rowAndList(page)
-    const lookedFor = timesLookedFor()
-    const finger = await fingerOn(page)
-    // Waits until the arrow has turned that way.
-    const arrowTurned = (way: string) =>
-      page.waitForFunction((way) => {
-        const arrow = document.querySelector('.pull .icon')
-        return arrow !== null && getComputedStyle(arrow).rotate === way
-      }, way)
-    await finger.down({ x: 195, y: 200 })
-    await finger.by(0, 160)
-    await pullIs(page, 'far')
-    await arrowTurned('180deg')
-    // Drawn up again it says that letting go does nothing now.
-    await finger.by(0, -90)
-    await pullIs(page, 'pulled')
-    await arrowTurned('none')
-    const pulled = await rowAndList(page)
-    assert.equal(pulled.row, before.row)
-    const down = pulled.list - before.list
-    assert.ok(down > 20 && down < 60, `The list is ${down} pixels down`)
-    await finger.up()
-    await pullIsOver(page)
-    assert.deepEqual(await rowAndList(page), before)
-    assert.equal(timesLookedFor(), lookedFor)
-    // No row was pressed.
-    assert.equal(page.url(), address)
-    await page.context().close()
-  },
-)
-
-test(
-  'a list that a finger scrolls to its top or its foot gives from there in the same motion and comes back, and a short one gives too',
-  chromiumOnly('only Chromium is told of a finger that is held'),
-  async () => {
-    const page = await openOnPhone()
-    const finger = await fingerOn(page)
-    const before = await rowAndList(page)
-    // All of it is in sight, and it gives upward under the row that stays.
-    await finger.down({ x: 195, y: 500 })
-    await finger.by(0, -200)
-    await pullIs(page, 'given')
-    const given = await rowAndList(page)
-    assert.equal(given.row, before.row)
-    assert.equal(Math.round(given.list - before.list), -80)
-    await finger.up()
-    await pullIsOver(page)
-    assert.deepEqual(await rowAndList(page), before)
-
-    // The row is at the foot of the screen, however low that is.
-    await page.setViewportSize({ width: 390, height: 220 })
-    const low = await rowAndList(page)
-    await page.evaluate(() => document.body.scrollTo(0, 30))
-    await finger.down({ x: 195, y: 90 })
-    await finger.by(0, 120)
-    await pullIs(page, 'pulled')
-    assert.equal(await page.evaluate(() => document.body.scrollTop), 0)
-    assert.ok((await rowAndList(page)).list > low.list)
-    await finger.up()
-    await pullIsOver(page)
-    assert.deepEqual(await rowAndList(page), low)
-
-    const foot = await page.evaluate(() => {
-      document.body.scrollTo(0, document.body.scrollHeight)
-      return document.body.scrollTop
-    })
-    const atFoot = await rowAndList(page)
-    await finger.down({ x: 195, y: 150 })
-    await finger.by(0, -60)
-    await pullIs(page, 'given')
-    assert.ok((await rowAndList(page)).list < atFoot.list)
-    await finger.up()
-    await pullIsOver(page)
-    assert.deepEqual(await rowAndList(page), atFoot)
-    assert.equal(await page.evaluate(() => document.body.scrollTop), foot)
-    await page.context().close()
-  },
-)
-
-test(
-  'a finger that came down on the row at the foot, or goes sideways, pulls nothing',
-  chromiumOnly('only Chromium is told of a finger that is held'),
-  async () => {
-    const page = await openOnPhone()
-    await page.setViewportSize({ width: 390, height: 220 })
-    const finger = await fingerOn(page)
-    const isPulled = () => page.locator('.pull[data-at]').count()
-    const before = await rowAndList(page)
-    for (const [from, x, y] of [
-      [{ x: 100, y: 185 }, 0, 30],
-      [{ x: 100, y: 90 }, 150, 60],
-    ] as const) {
-      await finger.down(from)
-      await finger.by(x, y)
-      assert.equal(await isPulled(), 0)
-      await finger.up()
-    }
-    assert.deepEqual(await rowAndList(page), before)
-    await page.context().close()
-  },
-)
-
-test(
-  'a finger’s moves on the library can be refused only while the list is at an end, so that a scroll from anywhere else waits for nothing',
-  chromiumOnly('only Chromium tells a test which listeners may refuse a touch'),
-  async () => {
-    const page = await openOnPhone()
-    await page.setViewportSize({ width: 390, height: 220 })
-    const session = await page.context().newCDPSession(page)
-    const { result } = await session.send('Runtime.evaluate', {
-      expression: 'document.body',
-    })
-    const { objectId } = result
-    assert.ok(objectId)
-    const refusing = async () => {
-      const { listeners } = await session.send(
-        'DOMDebugger.getEventListeners',
-        { objectId },
-      )
-      const moves = listeners.filter(({ type }) => type === 'touchmove')
-      return moves.filter(({ passive }) => !passive).length
-    }
-    // Resolves once the page has heard of the scroll, a frame after it.
-    const scrollTo = (top: number) =>
-      page.evaluate((top) => {
-        document.body.scrollTo(0, top)
-        return new Promise((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(resolve))
-        })
-      }, top)
-    assert.equal(await refusing(), 1)
-    await scrollTo(40)
-    assert.equal(await refusing(), 0)
-    await scrollTo(10_000)
-    assert.equal(await refusing(), 1)
-    await page.context().close()
-  },
-)
-
-test(
-  'the library pulled down far enough looks for a newer build, says how that ended, and offers one again without loading it',
-  chromiumOnly('only Chromium is told of a finger that is held'),
-  async (t) => {
-    firstBuildAfter(t)
-    const page = await openOnPhone()
-    const before = await rowAndList(page)
-    const pull = async () => {
-      await pullIsOver(page)
-      const finger = await fingerOn(page)
-      await finger.down({ x: 195, y: 200 })
-      await finger.by(0, 160)
-      await finger.up()
-    }
-    await pull()
-    await pullSign(page).getByText('Up to date.').waitFor()
-    await pullIsOver(page)
-    assert.deepEqual(await rowAndList(page), before)
-
-    await page.context().setOffline(true)
-    await pull()
-    await pullSign(page).getByText('No network.', { exact: true }).waitFor()
-    await page.context().setOffline(false)
-
-    // A page that is loaded anew has no such mark.
-    await page.evaluate(() => document.body.classList.add('not-loaded-anew'))
-    site.served = await newerBuild()
-    await pull()
-    await pullSign(page).getByText('A newer Gakufu is ready.').waitFor()
-    const notice = page.locator('.update')
-    await notice.getByRole('button', { name: 'Later' }).tap()
-    await notice.waitFor({ state: 'detached' })
-    await pull()
-    await notice.getByRole('button', { name: 'Reload' }).waitFor()
-    assert.equal(await page.locator('body.not-loaded-anew').count(), 1)
-    await page.context().close()
-  },
-)
-
-test(
-  'with less motion asked for nothing of a pull moves by itself',
-  chromiumOnly('only Chromium is told of a finger that is held'),
-  async () => {
-    const page = await openOnPhone('reduce')
-    const finger = await fingerOn(page)
-    const moving = () => page.evaluate(() => document.getAnimations().length)
-    await finger.down({ x: 195, y: 200 })
-    await finger.by(0, 160)
-    await pullIs(page, 'far')
-    assert.equal(await moving(), 0)
-    await finger.up()
-    await pullIs(page, 'busy')
-    assert.equal(await moving(), 0)
-    await pullSign(page).getByText('Up to date.').waitFor()
-    assert.equal(await moving(), 0)
-    await page.context().close()
-  },
-)
-
-test('Sync now in Options does by a key what pulling the library down does', async (t) => {
+test('Sync now in Options looks for a newer build, says how that ended, and offers one again without loading it', async (t) => {
   firstBuildAfter(t)
   const page = await openControlled()
-  await page.getByRole('button', { name: 'Options' }).click()
+  const openSync = () => page.getByRole('button', { name: 'Options' }).click()
+  await openSync()
   const refresh = page.getByRole('button', { name: 'Sync now' })
   const said = page.locator('.refresh-line').getByRole('status')
   await refresh.press('Enter')
   await said.getByText('Up to date.').waitFor()
+
+  // A page that is loaded anew has no such mark.
+  await page.evaluate(() => document.body.classList.add('not-loaded-anew'))
   site.served = await newerBuild()
   await refresh.press('Enter')
   await said.getByText('A newer Gakufu is ready.').waitFor()
@@ -954,8 +748,33 @@ test('Sync now in Options does by a key what pulling the library down does', asy
     await refresh.evaluate((button) => button === document.activeElement),
     true,
   )
+  await page.keyboard.press('Escape')
+  const notice = page.locator('.update')
+  await notice.getByRole('button', { name: 'Later' }).click()
+  await notice.waitFor({ state: 'detached' })
+  await openSync()
+  await refresh.press('Enter')
+  await notice.getByRole('button', { name: 'Reload' }).waitFor()
+  assert.equal(await page.locator('body.not-loaded-anew').count(), 1)
   await page.context().close()
 })
+
+test(
+  'Sync now in Options says that there is no network',
+  skippedIn(
+    ['firefox'],
+    'Playwright takes the network from a page of Firefox and not from its service worker, which fetches for the page',
+  ),
+  async () => {
+    const page = await openControlled()
+    await page.context().setOffline(true)
+    await page.getByRole('button', { name: 'Options' }).click()
+    await page.getByRole('button', { name: 'Sync now' }).click()
+    const said = page.locator('.refresh-line').getByRole('status')
+    await said.getByText('No network.', { exact: true }).waitFor()
+    await page.context().close()
+  },
+)
 
 test('a newer build is taken though a recording that was kept can’t be brought up to it', async (t) => {
   firstBuildAfter(t)

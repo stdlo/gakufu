@@ -104,7 +104,7 @@
   /* All of its print is a line longer. */
   @media (min-width: 1180px) {
     [data-look='riso']:not([data-riso='simple'])
-      .library
+      .column
       > .sticker
       button::before {
       height: calc(var(--sticker) * 0.07);

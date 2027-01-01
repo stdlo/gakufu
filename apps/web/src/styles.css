@@ -310,11 +310,6 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
   outline-offset: 1px;
 }
 
-/* The page has the focus for its keys to scroll it, and is no control. */
-body:focus-visible {
-  outline: none;
-}
-
 .icon {
   flex: none;
   width: max(18px, 1.2rem);

@@ -793,7 +793,9 @@ test('Tab goes round inside a popover of the page, and out of a menu, which it c
   await page.keyboard.press('Tab')
   await page.getByRole('menu').waitFor({ state: 'detached' })
   // Samples that were stored in the same moment are in the order of their names.
-  const row = page.locator('main > .rows > li', { hasText: 'Study in A minor' })
+  const row = page.locator('.column > .rows > li', {
+    hasText: 'Study in A minor',
+  })
   const after = row.locator('+ li').getByRole('link')
   assert.equal(await focusedName(page), await after.textContent())
   assert.deepEqual(errors, [])
@@ -855,8 +857,8 @@ test('why a file was not opened is said under the header until something else is
     const isUnderHeader = await refusal.evaluate(
       (line) =>
         line.getBoundingClientRect().bottom <
-        (document.querySelector('.library > ul')?.getBoundingClientRect().top ??
-          0),
+        (document.querySelector('.library .rows')?.getBoundingClientRect()
+          .top ?? 0),
     )
     assert.equal(isUnderHeader, true)
     await act()

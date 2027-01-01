@@ -32,7 +32,7 @@ async function openLibrary(
 // The names of the rows that stand in the library, in their order.
 function rows(page: Page): Promise<string[]> {
   return page
-    .locator('main > .rows > li')
+    .locator('.column > .rows > li')
     .locator(':scope > a > .title, summary > .title, .row-note')
     .allTextContents()
 }
@@ -48,7 +48,7 @@ async function openAndLeave(page: Page, name: RegExp): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await libraryListed(page)
-  await page.locator('main > .rows > li').first().waitFor()
+  await page.locator('.column > .rows > li').first().waitFor()
 }
 
 test('a score that is opened comes first, though nothing of it changed, and the order that is chosen stays', async () => {
@@ -578,7 +578,7 @@ test('the rows slide to where another order puts them, from where they were, a r
   const [, , last = ''] = await rows(page)
   await openAndLeave(page, new RegExp(`^${last}`))
   const order = page.getByRole('button', { name: /^Order: / })
-  const list = page.locator('main > .rows > li')
+  const list = page.locator('.column > .rows > li')
   // Where each row is drawn, by its name.
   const drawn = () =>
     list.evaluateAll((all) =>
@@ -738,18 +738,23 @@ const LOW = { viewport: { width: 1024, height: 200 }, hasTouch: true }
 // Presses the key that turns a page down, and waits until the page has gone
 // down.
 async function pageDown(page: Page): Promise<void> {
-  assert.equal(await page.evaluate(() => document.body.scrollTop), 0)
+  const down = () => document.querySelector('.scroll-box')?.scrollTop ?? 0
+  assert.equal(await page.evaluate(down), 0)
   await page.keyboard.press('PageDown')
-  await page.waitForFunction(() => document.body.scrollTop > 0)
+  await page.waitForFunction(
+    () => (document.querySelector('.scroll-box')?.scrollTop ?? 0) > 0,
+  )
 }
 
-test('on a computer with a touch screen the keys scroll the library and a list as each opens, with no line round the page', async () => {
+test('on a computer with a touch screen the keys scroll the library and a list as each opens, with no line round what scrolls', async () => {
   const { page, errors } = await openLibrary(LOW)
   await pageDown(page)
   for (const forcedColors of ['none', 'active'] as const) {
     await page.emulateMedia({ forcedColors })
     assert.equal(
-      await page.evaluate(() => getComputedStyle(document.body).outlineStyle),
+      await page
+        .locator('.scroll-box')
+        .evaluate((box) => getComputedStyle(box).outlineStyle),
       'none',
       `forced colours ${forcedColors}`,
     )

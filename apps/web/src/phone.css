@@ -72,7 +72,8 @@
 /* Where a finger can reach the page, the page itself is as high as what is
    seen of the screen, less a phone's keyboard, as `keyboardRoom.ts` says it,
    and never moves: a browser bounces it at its end, and pans it while a
-   keyboard is up. What is longer, as the library is, scrolls in the body. */
+   keyboard is up. What is longer, as the library is, scrolls in a box of its
+   own. */
 @media screen and (any-pointer: coarse) {
   :root {
     --seen-top: 0px;
@@ -86,8 +87,7 @@
     position: relative;
     top: var(--seen-top);
     height: var(--seen-height);
-    overflow: hidden auto;
-    overscroll-behavior: none;
+    overflow: hidden;
   }
 
   /* Safari on a phone zooms the page into a field whose letters are under 16
@@ -140,9 +140,9 @@
     --switch-height: 31px;
   }
 
-  /* The library stays where it is too while something is open over it.
-     `rootMarks.ts` says on the root what is open. */
-  :root[data-pointer='touch']:is([data-editor], [data-popover]) body {
+  /* The library stays where it is while something is open over it.
+     `rootMarks.ts` says so on the root. */
+  :root[data-pointer='touch'][data-popover] .scroll-box {
     overflow: hidden;
   }
 

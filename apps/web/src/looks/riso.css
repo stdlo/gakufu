@@ -145,10 +145,8 @@
 @media screen {
   /* The second ink as a screen, laid at an angle as a press lays one: its
      dots shrink as it goes out from the corner, and the first ink slips from
-     under them. The library's row has it over again where it has a ground of
-     its own, which is under a finger. */
-  [data-look='riso']:not([data-riso='simple'])
-    :is(body, .library > header)::before {
+     under them. */
+  [data-look='riso']:not([data-riso='simple']) body::before {
     content: '';
     position: fixed;
     top: 0;
@@ -159,19 +157,6 @@
     background: var(--riso-second);
     mask: var(--riso-halftone) top right / 100% 100% no-repeat;
     filter: drop-shadow(2px 1px 0 var(--riso-first));
-  }
-
-  @media not (any-pointer: coarse) {
-    [data-look='riso'] .library > header::before {
-      content: none;
-    }
-  }
-
-  /* At the foot of a phone the library's row has no ground. */
-  @media (pointer: coarse) {
-    [data-look='riso'] .library[data-help='library'] > header::before {
-      content: none;
-    }
   }
 
   /* A button is a slab with the second ink at its edge, slipped out of

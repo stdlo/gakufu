@@ -83,23 +83,6 @@
     background-image: var(--desk-grain);
   }
 
-  @media (any-pointer: coarse) {
-    [data-look='label'] .library > header::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      z-index: -1;
-      background-image: var(--desk-grain);
-    }
-  }
-
-  /* At the foot of a phone the library's row has no ground. */
-  @media (pointer: coarse) {
-    [data-look='label'] .library[data-help='library'] > header::before {
-      content: none;
-    }
-  }
-
   /* The words on a button are small print. A menu's commands are read as a
      list, an issue's line and a word of a line of the library as a sentence,
      and a note's letter, a chord's name, and a finger's are music: those keep
@@ -303,15 +286,15 @@
   /* Where all of its print shows, the print is as large as the disc has
      room for. */
   @media (min-width: 1180px) {
-    [data-look='label'] .library > .sticker button {
+    [data-look='label'] .column > .sticker button {
       font-size: max(0.6rem, var(--sticker) * var(--label-print));
     }
 
-    [data-look='label'] .library > .sticker u {
+    [data-look='label'] .column > .sticker u {
       display: block;
     }
 
-    [data-look='label'] .library > .sticker svg {
+    [data-look='label'] .column > .sticker svg {
       width: calc(var(--sticker) * 0.3);
     }
   }

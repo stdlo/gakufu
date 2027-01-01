@@ -845,7 +845,7 @@ test('the round label covers nothing and makes no page wider, from a tablet up, 
       await page.setViewportSize({ width, height: 900 })
       assert.deepEqual(
         await page.evaluate(() => {
-          const label = document.querySelector('.library > .sticker')
+          const label = document.querySelector('.column > .sticker')
           if (!label?.checkVisibility()) throw new Error('There is no label')
           const box = label.getBoundingClientRect()
           const others = document.querySelectorAll(
@@ -924,7 +924,7 @@ test('the build’s date is whole on the small round label where it is longest, 
 test('the round label keeps its ground under the pointer, in every look', async () => {
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
-    const print = page.locator('.library > .sticker button')
+    const print = page.locator('.column > .sticker button')
     await print.hover()
     assert.equal(
       await print.evaluate(

@@ -436,46 +436,6 @@ export async function publishNewer(page: Page): Promise<void> {
   })
 }
 
-// The library on a phone, which its service worker controls.
-export async function openOnPhone(reducedMotion?: 'reduce'): Promise<Page> {
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-    ...(reducedMotion && { reducedMotion }),
-  })
-  const page = await context.newPage()
-  await page.goto(address)
-  await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
-  return page
-}
-
-// Where the row at the top and the list under it stand.
-export function rowAndList(page: Page): Promise<{ row: number; list: number }> {
-  return page.evaluate(() => {
-    const top = (selector: string) =>
-      document.querySelector(selector)?.getBoundingClientRect().top ?? 0
-    return { row: top('.library > header'), list: top('.library > .rows') }
-  })
-}
-
-export const pullSign = (page: Page) => page.locator('.library > .pull')
-
-export async function pullIsOver(page: Page): Promise<void> {
-  await page.locator('.pull:not([data-at])').waitFor({ state: 'attached' })
-}
-
-export async function pullIs(
-  page: Page,
-  at: 'pulled' | 'far' | 'busy' | 'given',
-) {
-  await page.locator(`.pull[data-at='${at}']`).waitFor({ state: 'attached' })
-}
-
-export const timesLookedFor = () =>
-  asked.filter((file) => file === 'sw.js').length
-
 export const CHORD_SHEET = [
   'Amazing Grace',
   '',

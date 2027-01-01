@@ -31,10 +31,10 @@ import {
 } from './PasteTab.tsx'
 import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
-import { useRootMark } from './rootMarks.ts'
 import { RoundLabel } from './RoundLabel.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
-import { PullSign } from './PullSign.tsx'
+import { useRootMark } from './rootMarks.ts'
+import { ScrollBox } from './ScrollBox.tsx'
 import { chooseSetting, getSettings } from './settings.ts'
 import { Shelf } from './Shelf.tsx'
 
@@ -229,7 +229,6 @@ export function Library(props: {
           setSearch(text)
         }}
       />
-      <PullSign />
       {/* No `accept`: Safari on a phone lets only the endings it knows be
           chosen, and .gakufu is not one. What a file is, is read from what is
           in it. */}
@@ -244,7 +243,6 @@ export function Library(props: {
           target.value = ''
         }}
       />
-      <RoundLabel />
       <Popover id="new-score" title="New" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={openScore} />
       </Popover>
@@ -337,39 +335,42 @@ export function Library(props: {
           fetchEntries()
         }}
       />
-      {refusalIn(undefined)}
-      {held && (
-        <Shelf
-          held={held}
-          search={search}
-          atPlace={atPlace}
-          onHeld={setHeld}
-          onTakePart={(score, instrument) =>
-            partAsScore.ask({
-              score,
-              part: 0,
-              ...(instrument && { instrument }),
-            })
-          }
-          onImported={props.onImported}
-          onSongRead={props.onSongRead}
-          onDeleted={forgetProblem}
-          onRefused={refuse}
-        />
-      )}
-      <footer>
-        {isAtRisk && !atPlace.isUsed && (
-          <p className="at-risk">
-            Only in this browser. <Opener popover="place">Sync</Opener> or save
-            a copy.
-          </p>
+      <ScrollBox>
+        <RoundLabel />
+        {refusalIn(undefined)}
+        {held && (
+          <Shelf
+            held={held}
+            search={search}
+            atPlace={atPlace}
+            onHeld={setHeld}
+            onTakePart={(score, instrument) =>
+              partAsScore.ask({
+                score,
+                part: 0,
+                ...(instrument && { instrument }),
+              })
+            }
+            onImported={props.onImported}
+            onSongRead={props.onSongRead}
+            onDeleted={forgetProblem}
+            onRefused={refuse}
+          />
         )}
-        {syncProblem && (
-          <p className="at-risk" role="status">
-            {syncProblem}
-          </p>
-        )}
-      </footer>
+        <footer>
+          {isAtRisk && !atPlace.isUsed && (
+            <p className="at-risk">
+              Only in this browser. <Opener popover="place">Sync</Opener> or
+              save a copy.
+            </p>
+          )}
+          {syncProblem && (
+            <p className="at-risk" role="status">
+              {syncProblem}
+            </p>
+          )}
+        </footer>
+      </ScrollBox>
     </main>
   )
 }

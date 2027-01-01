@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { newScore as emptyScore, scoreToFile } from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
+import type { Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
 import {
@@ -184,7 +185,76 @@ test(
     await swipeOn(page, '.library > header', UP)
     assert.deepEqual(moved(listed, await places(page)), [])
     await swipeOn(page, '.library .rows', UP)
-    assert.deepEqual(moved(listed, await places(page)), ['page down'])
+    assert.deepEqual(moved(listed, await places(page)), ['scroll-box down'])
+    assert.deepEqual(errors, [])
+  },
+)
+
+// How many pixels longer than what shows of it the box under the header is,
+// what it does with a finger that goes past its end, and what listens to a
+// finger's moves over it and may refuse them, which the system would wait for.
+async function howItScrolls(page: Page) {
+  const session = await page.context().newCDPSession(page)
+  const refusing: string[] = []
+  for (const target of [
+    'window',
+    'document',
+    'document.documentElement',
+    'document.body',
+    "document.getElementById('root')",
+    "document.querySelector('.scroll-box')",
+    "document.querySelector('.scroll-box .rows')",
+  ]) {
+    const { result } = await session.send('Runtime.evaluate', {
+      expression: target,
+    })
+    assert.ok(result.objectId, target)
+    const { listeners } = await session.send('DOMDebugger.getEventListeners', {
+      objectId: result.objectId,
+    })
+    for (const { type, passive } of listeners) {
+      const isOfFinger = type === 'touchstart' || type === 'touchmove'
+      if (isOfFinger && !passive) refusing.push(`${type} on ${target}`)
+    }
+  }
+  const box = await page.locator('.scroll-box').evaluate((box) => ({
+    longer: box.scrollHeight - box.clientHeight,
+    pastItsEnd: getComputedStyle(box).overscrollBehaviorY,
+  }))
+  return { ...box, refusing }
+}
+
+test(
+  'the library and a list, however short, are each a box that the system scrolls and bounces, with no script to wait for and the page behind still',
+  chromiumOnly('only Chromium tells a test which listeners may refuse a touch'),
+  async () => {
+    const { page, errors } = await openApp()
+    const bounces = { longer: 1, pastItsEnd: 'contain', refusing: [] }
+    assert.deepEqual(await howItScrolls(page), bounces)
+    const start = await places(page)
+    await swipeOn(page, '.library h1', UP)
+    assert.deepEqual(moved(start, await places(page)), [])
+    await swipeOn(page, '.library .rows', UP)
+    assert.deepEqual(moved(start, await places(page)), ['scroll-box down'])
+    await swipeOn(page, '.library .rows', DOWN)
+    assert.deepEqual(moved(start, await places(page)), [])
+
+    await press(page, 'New')
+    await page.locator('#new-score').getByText('List', { exact: true }).tap()
+    await page.getByLabel('Name', { exact: true }).fill('Evening')
+    await press(page, 'Make a list')
+    const add = page.getByRole('button', { name: 'Add Ode to Joy' })
+    await add.waitFor()
+    // Playwright listens on the window from its first tap on a page.
+    await page.reload()
+    await add.waitFor()
+    assert.deepEqual(await howItScrolls(page), bounces)
+    await add.tap()
+    const listed = await places(page)
+    await swipeOn(page, '.library > header', UP)
+    assert.deepEqual(moved(listed, await places(page)), [])
+    await swipeOn(page, '.library .rows', UP)
+    assert.deepEqual(moved(listed, await places(page)), ['scroll-box down'])
     assert.deepEqual(errors, [])
   },
 )
@@ -316,7 +386,7 @@ for (const [held, width, height, insets] of [
                   '.entry-piano, .shapes, .neck-slide, .chord-shapes',
                 )
                 const climbs = control.closest(
-                  '.library > :not(header), .popover-body, .plus-body, .sheet, .each-hand, .song > .page',
+                  '.scroll-box, .popover-body, .plus-body, .sheet, .each-hand, .song > .page',
                 )
                 const isAtSide =
                   box.left < left || box.right > window.innerWidth - right

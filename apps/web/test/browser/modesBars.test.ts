@@ -540,7 +540,7 @@ test('a score deleted from its menu can be put back where it was, a double click
     await newRecorderScore(page, title)
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
-  const rows = page.locator('main > .rows > li')
+  const rows = page.locator('.column > .rows > li')
   await page.getByRole('link', { name: /^Five/ }).waitFor()
   const before = await savedScore(page, 'Five')
   await page.getByRole('button', { name: 'More for Five' }).click()
@@ -809,7 +809,7 @@ test('after “Yes, delete” by keyboard the next deleted score’s button has 
   await forGood(first)
   assert.equal(
     await page
-      .locator('main > .rows')
+      .locator('.column > .rows')
       .evaluate((list) => list === document.activeElement),
     true,
   )
@@ -915,7 +915,7 @@ test('a library that was emptied stays empty, and says how to start', async () =
   }
   await page.reload()
   await page.getByText('Nothing here yet.').waitFor()
-  assert.equal(await page.locator('.library > ul > li').count(), 0)
+  assert.equal(await page.locator('.column > .rows > li').count(), 0)
   assert.deepEqual(errors, [])
 })
 

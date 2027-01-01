@@ -9,7 +9,7 @@ import { isUnderTools } from './leaving.ts'
 const OPENERS = '.library .rows :is(a[href], summary)'
 // Where the keyboard is when it is on no row and on nothing with arrows of
 // its own.
-const BEFORE_ROWS = 'body, .rows, #search input'
+const BEFORE_ROWS = 'body, .scroll-box, .rows, #search input'
 
 function walk(event: KeyboardEvent): void {
   const { key, target } = event

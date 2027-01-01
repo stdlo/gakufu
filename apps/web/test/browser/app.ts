@@ -109,7 +109,7 @@ export async function newContext(
 // and not found, is not there yet.
 export async function libraryListed(page: Page): Promise<void> {
   await page
-    .locator('main.library > :is(ul.rows, p.empty)')
+    .locator('.library .column > :is(ul.rows, p.empty)')
     .or(page.getByText(/^The library could not be opened\./))
     .waitFor()
 }

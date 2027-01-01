@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { newId } from '../db.ts'
 import { HelpWithKeys } from '../HelpPopover.tsx'
 import { listAddress } from '../lists.ts'
+import { ScrollBox } from '../ScrollBox.tsx'
 import { CutElsewhere, dropBook } from './changeBooks.ts'
 import { CutHead } from './CutHead.tsx'
 import {
@@ -280,52 +281,56 @@ export function CutScreen(props: {
         )}
         {reading && <ReadingStatus reading={reading} />}
       </CutHead>
-      <p className="hint">Each piece is a score. Press between lines to cut.</p>
-      <ol
-        className="pieces"
-        ref={rows}
-        onPointerMove={(event) => {
-          if (!held || !rows.current) return
-          const place = placeUnder(rows.current, held, event.clientY)
-          if (!place) return
-          changePieces((pieces) => movedHeld(pieces, held, place, places))
-        }}
-        onLostPointerCapture={() => setHeld(undefined)}
-      >
-        {before.length > 0 && (
-          <li className="left">
-            <Strips
-              parts={before}
-              isAPiece={false}
+      <ScrollBox>
+        <p className="hint">
+          Each piece is a score. Press between lines to cut.
+        </p>
+        <ol
+          className="pieces"
+          ref={rows}
+          onPointerMove={(event) => {
+            if (!held || !rows.current) return
+            const place = placeUnder(rows.current, held, event.clientY)
+            if (!place) return
+            changePieces((pieces) => movedHeld(pieces, held, place, places))
+          }}
+          onLostPointerCapture={() => setHeld(undefined)}
+        >
+          {before.length > 0 && (
+            <li className="left">
+              <Strips
+                parts={before}
+                isAPiece={false}
+                pages={pages}
+                pictures={pictures}
+                press={canCut ? 'Cut' : undefined}
+                onPress={cut}
+              />
+            </li>
+          )}
+          {pieces.map((piece, index) => (
+            <CutPiece
+              key={piece.id}
+              piece={piece}
+              next={pieces[index + 1]?.start}
+              name={names[index] ?? ''}
+              isFirst={index === 0}
+              does={does}
+              isBusy={isBusy}
+              isEnding={!isBusy && ending === piece.id}
+              canCut={canCut}
+              why={unread.get(piece.id)}
               pages={pages}
+              places={places}
               pictures={pictures}
-              press={canCut ? 'Cut' : undefined}
-              onPress={cut}
+              onChange={changePieces}
+              onHold={hold}
+              onCut={cut}
+              onEnding={askEnd}
             />
-          </li>
-        )}
-        {pieces.map((piece, index) => (
-          <CutPiece
-            key={piece.id}
-            piece={piece}
-            next={pieces[index + 1]?.start}
-            name={names[index] ?? ''}
-            isFirst={index === 0}
-            does={does}
-            isBusy={isBusy}
-            isEnding={!isBusy && ending === piece.id}
-            canCut={canCut}
-            why={unread.get(piece.id)}
-            pages={pages}
-            places={places}
-            pictures={pictures}
-            onChange={changePieces}
-            onHold={hold}
-            onCut={cut}
-            onEnding={askEnd}
-          />
-        ))}
-      </ol>
+          ))}
+        </ol>
+      </ScrollBox>
       <HelpWithKeys />
     </main>
   )

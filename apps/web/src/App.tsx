@@ -33,6 +33,7 @@ import { openChosen } from './openedFile.ts'
 import { OPTIONS } from './Options.tsx'
 import { askFirst, holdOpen, type Held } from './place.ts'
 import { useRootMark } from './rootMarks.ts'
+import { ScrollBox } from './ScrollBox.tsx'
 import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
 import type { StoredPiece, StoredSong } from './stored.ts'
@@ -91,10 +92,12 @@ function NotShown({ why }: { why: string }) {
   useRootMark('library')
   return (
     <main className="library">
-      <p className="problem" role="alert">
-        {why}
-      </p>
-      <a href="#/">Back to the library</a>
+      <ScrollBox>
+        <p className="problem" role="alert">
+          {why}
+        </p>
+        <a href="#/">Back to the library</a>
+      </ScrollBox>
     </main>
   )
 }
@@ -369,18 +372,6 @@ export function App() {
       setOpenSong(undefined)
     }
   }, [address])
-
-  // The library, a list, and the page where a book is cut scroll in the body
-  // where there is a touch screen, and keys scroll only what has the focus. An
-  // open score takes its keys itself, and there the body can't have the focus:
-  // React would take it back there from the button a closing circle gives it to.
-  useEffect(() => {
-    if (address) return
-    const { body } = document
-    body.tabIndex = -1
-    if (document.activeElement === body) body.focus({ preventScroll: true })
-    return () => body.removeAttribute('tabindex')
-  }, [address, list, book])
 
   // Opens a score that was just imported, whose report is stored.
   function showImported(id: string, report: ImportReport) {
