@@ -116,8 +116,8 @@ export function useScorePointer(
   drawn: Drawn,
   // Given while a finger opens the circle of choices for what it is on: round
   // itself where it rests, and at the circle's usual place where it taps. A tap
-  // on anything else closes the circle, with nothing held. A finger then moves
-  // the note that is selected, too.
+  // on anything else closes the circle, with nothing held. While the score is
+  // changed, a finger then moves the note that is selected, too.
   onHold: ((held: Held | undefined) => void) | undefined,
 ) {
   const { view, systems } = drawn

@@ -1055,11 +1055,17 @@ test('each mode’s key goes there from View as from Normal, at the selected not
     assert.equal(back.mode.name, 'normal')
     assert.equal(keyed(back, 'Escape').mode.name, 'view')
   }
-  // No other letter, nor one with Shift, changes a score that is viewed.
-  for (const key of 'abcdefghijklmnopqrstuvwxyz') {
-    assert.equal(keyed(viewing, key).score, viewing.score, key)
-    const shifted = keyed(viewing, `Shift+${key.toUpperCase()}`)
-    assert.equal(shifted.score, viewing.score, key)
+  // No key of any command changes a score that is viewed, whatever a finger has
+  // touched on it.
+  const keys = new Set(COMMANDS.flatMap(keysOf))
+  for (const touched of [
+    viewing,
+    touch(viewing, { name: 'normal' }),
+    touch(viewing, { name: 'measures', staves: 'one' }),
+  ]) {
+    for (const key of keys) {
+      assert.equal(keyed(touched, key).score, viewing.score, key)
+    }
   }
 })
 

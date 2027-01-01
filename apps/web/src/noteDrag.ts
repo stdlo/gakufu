@@ -12,7 +12,6 @@ import {
   type Editor,
 } from './editor.ts'
 import { pitchName } from './entry.ts'
-import { setEditing } from './modes.ts'
 import { audition } from './playback.ts'
 import { getEditor, update } from './store.ts'
 import { FINGER_REACH, type Point, type Under } from './underPointer.ts'
@@ -22,11 +21,10 @@ import { FINGER_REACH, type Point, type Under } from './underPointer.ts'
 // once something else has changed that, the drag is over.
 export type NoteDrag = { start: Editor; last: Editor; steps: number }
 
-// Takes hold of what is selected. While viewing, the drag that moves it goes
-// on to editing.
+// Takes hold of what is selected.
 export function takeSelected(): NoteDrag {
-  const last = getEditor()
-  return { start: setEditing(last, true), last, steps: 0 }
+  const editor = getEditor()
+  return { start: editor, last: editor, steps: 0 }
 }
 
 export function isDragOver(drag: NoteDrag): boolean {
@@ -67,11 +65,12 @@ export function stepsOfFinger(
   return Math.round(exact) + 0
 }
 
-// Whether a drag moves what is selected: notes, and not while the selection
-// itself is what is being drawn.
+// Whether a drag moves what is selected: notes, while the score is changed, and
+// not while the selection itself is what is being drawn. While it is only read a
+// finger that comes down on a note it touched is about to scroll.
 function isMovable(editor: Editor): boolean {
   const { mode, score, selection } = editor
-  const { name } = (mode.name === 'view' && mode.touched) || mode
+  const { name } = mode
   const head = selection?.head
   return (
     (name === 'normal' || name === 'notes') &&

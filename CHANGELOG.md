@@ -558,6 +558,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- While a score is only read, a finger drawn up or down from a note it has just tapped scrolls. It moved the note, and nothing said so. “Change” lets a finger move notes.
 - Two quick taps on a note select its whole measure wherever the note stands, also where the circle has opened over it, and never choose from the circle.
 - The library's search opens at the foot, where its button is: the row turns into the box, which stands on the keyboard, and turns back.
 - A score read by touch starts under its round buttons, with a margin, and ends over Play and the circle's button, which stand clear of the phone's own bar: none lies on the title, or on a phone on a note, until the page is scrolled. Options no longer shows them through it.

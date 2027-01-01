@@ -4,8 +4,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
+import type { Page } from 'playwright'
 import {
   fingerOn,
+  modeNow,
   notehead,
   openApp as openPhone,
   openSample,
@@ -14,6 +16,7 @@ import {
   scrolled,
   stored,
   swipe,
+  type Point,
 } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
 
@@ -27,10 +30,34 @@ async function openApp() {
   return { ...opened, finger: await fingerOn(opened.page) }
 }
 
+// Selects a note to change it, as a finger does.
+async function change(page: Page, { x, y }: Point): Promise<void> {
+  await page.touchscreen.tap(x, y)
+  await press(page, 'Change')
+}
+
+test('while a score is only read, a finger drawn up from a note it has just tapped scrolls, one drawn across it selects, and neither changes a note', async () => {
+  const { page, errors, finger } = await openApp()
+  const before = await savedScore(page, ODE)
+  const note = await notehead(page, 1)
+  await page.touchscreen.tap(note.x, note.y)
+  await finger.down(note)
+  await finger.by(0, -120)
+  await finger.up()
+  assert.ok((await scrolled(page)) > 0)
+  await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
+  await finger.down(note)
+  await finger.by(60, 0)
+  await finger.up()
+  assert.equal(await modeNow(page), 'view')
+  assert.deepEqual(await savedScore(page, ODE), before)
+  assert.deepEqual(errors, [])
+})
+
 test('a selected note is dragged along the key with its name in sight, as one change to undo, and the page stays still', async () => {
   const { page, errors, finger } = await openApp()
   const note = await notehead(page, 1)
-  await page.touchscreen.tap(note.x, note.y)
+  await change(page, note)
   await finger.down(note)
   await finger.by(0, -40)
   const name = page.locator('.passing-name')
@@ -59,8 +86,7 @@ test('a selected note is dragged along the key with its name in sight, as one ch
 test('a picked note of a chord is dragged by itself', async () => {
   const { page, finger } = await openApp()
   const lowest = await notehead(page, 4)
-  await page.touchscreen.tap(lowest.x, lowest.y)
-  await press(page, 'Change')
+  await change(page, lowest)
   await page.waitForTimeout(400)
   await page.touchscreen.tap(lowest.x, lowest.y)
   await finger.down(lowest)
@@ -78,7 +104,7 @@ test('a finger that slips, one beside what is selected, and one that a second jo
   const { page, errors, finger } = await openApp()
   const before = await stored(page, ODE)
   const note = await notehead(page, 1)
-  await page.touchscreen.tap(note.x, note.y)
+  await change(page, note)
   await finger.down(note)
   await finger.by(3, -12)
   await finger.up()
@@ -103,7 +129,7 @@ test('a note dragged off the music goes on with the finger, its name goes with t
   const before = await stored(page, ODE)
   const note = await notehead(page, 1)
   const name = page.locator('.passing-name')
-  await page.touchscreen.tap(note.x, note.y)
+  await change(page, note)
   // Further than the top of the music.
   const music = await page.locator('.systems').boundingBox()
   assert.ok(music && note.y - 160 < music.y)
@@ -135,15 +161,13 @@ for (const pointer of ['finger', 'mouse'] as const) {
         { from: { x, y: y + 20 }, to: { x, y: y + 80 } },
       )
       assert.equal((await scales(page)).music, 4)
-      const seen = await notehead(page, 1)
-      await page.touchscreen.tap(seen.x, seen.y)
+      await change(page, await notehead(page, 1))
+      const note = await notehead(page, 1)
       if (pointer === 'finger') {
-        await finger.down(seen)
+        await finger.down(note)
         await finger.by(0, -70)
         await finger.up()
       } else {
-        await press(page, 'Change')
-        const note = await notehead(page, 1)
         await page.mouse.move(note.x, note.y)
         await page.mouse.down()
         await page.mouse.move(note.x, note.y - 70, { steps: 5 })
