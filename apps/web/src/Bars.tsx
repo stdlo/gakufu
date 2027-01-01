@@ -144,7 +144,7 @@ function EditSwitch(props: { run: Run }) {
       <button
         className="tool"
         aria-pressed={!viewing}
-        title={hint(command)}
+        aria-description={hint(command)}
         onPointerDown={keepFocus}
         onClick={() => props.run(command)}
       >
@@ -163,7 +163,7 @@ function FindField(props: { run: Run; finding: boolean }) {
       className="tool find-field"
       aria-label="Find"
       aria-expanded={props.finding}
-      title={hint(command)}
+      aria-description={hint(command)}
       onPointerDown={keepFocus}
       onClick={() => props.run(command)}
     >

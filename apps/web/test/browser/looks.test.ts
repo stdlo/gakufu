@@ -1571,8 +1571,8 @@ for (const size of [PHONE.viewport, { width: 1180, height: 820 }]) {
       await page.waitForFunction(() => document.getAnimations().length === 0)
       if (await showsMoreThanPage(page, open)) shown.push(name)
     }
-    await button('New score').tap()
-    await look('New score', dialog('New score'))
+    await button('New').tap()
+    await look('New', dialog('New'))
     await page.keyboard.press('Escape')
     await button('Import').tap()
     await look('Import', dialog('Import'))

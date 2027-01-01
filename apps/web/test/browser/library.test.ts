@@ -868,7 +868,7 @@ test('Ctrl with O, F, the comma, and S is never left to the browser: in the libr
   await page.locator('.tools-over').waitFor()
   await pressAll('in the tools')
   await page.goto(`${address}#/`)
-  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByRole('button', { name: 'New' }).click()
   await page.getByLabel('Title').fill('Paper Kites')
   await page.getByText('Song', { exact: true }).click()
   await page.getByRole('button', { name: 'Make a song' }).click()
