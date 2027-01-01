@@ -163,6 +163,34 @@ test(
 )
 
 test(
+  'a line goes on to where the browser expects the pencil next while it is written, and is kept only as far as the pencil went',
+  PENCIL,
+  async () => {
+    const { page, errors } = await openApp()
+    await keepPages(page, printedPdf(1))
+    // The browser expects this pencil 40 pixels to the right of where it is.
+    await page.evaluate(() => {
+      PointerEvent.prototype.getPredictedEvents = function () {
+        const { clientX, clientY, pointerId, pointerType } = this
+        const next = { clientX: clientX + 40, clientY, pointerId, pointerType }
+        return [new PointerEvent('pointermove', next)]
+      }
+    })
+    const widthOf = (line: Locator) =>
+      line.evaluate((path: SVGPathElement) => path.getBBox().width)
+    const pencil = await pencilOn(page)
+    await pencil.down([300, 400])
+    await pencil.move([340, 420])
+    const inHand = await widthOf(lineInHand(page))
+    await pencil.lift([340, 420])
+    await haveLines(page, 1)
+    const kept = await widthOf(lines(page))
+    assert.equal(Math.round((inHand / kept) * 100) / 100, 2)
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
   'a hand that rests on the page before, while, and after the pencil writes draws nothing, turns nothing, and presses nothing',
   PENCIL,
   async () => {

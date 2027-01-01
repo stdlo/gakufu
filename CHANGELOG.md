@@ -175,6 +175,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Marks and fingers
 
+- A line written with a pencil on a book's page ends under the pencil's tip: it is drawn on to where the browser expects the pencil next.
 - On the typed line “hold” is the fermata first, and “tr” the trill.
 - A press on an answer that is lit in a menu of pictures, as a tremolo's strokes, a bend, or grace notes, takes the mark off, and a whole-tone bend is lit too.
 - A finger pressed for a chord goes on one note, the picked one or else the lowest that has none, and takes none off the others.

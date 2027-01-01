@@ -242,7 +242,13 @@ export function useWriting(props: {
       const far = Math.hypot(point.x - last.x, point.y - last.y)
       if (far > width * NEAREST) now.points.push(point)
     }
-    if (now.does === 'write') draw(now.sheet, now.points)
+    if (now.does !== 'write') return
+    // Where the browser expects the pencil next is drawn ahead of the line, so
+    // that the line ends under the pencil's tip and not behind it. None of
+    // that is kept: the next event tells where the pencil went in truth.
+    const ahead = event.getPredictedEvents?.() ?? []
+    const expected = ahead.map((one) => pointOn(now.sheet, one))
+    draw(now.sheet, [...now.points, ...expected])
   }
 
   function onPointerUp({ nativeEvent: event }: React.PointerEvent) {
