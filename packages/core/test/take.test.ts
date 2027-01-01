@@ -17,6 +17,7 @@ import {
   toggleArticulation,
   transposeScoreBy,
   unsureOfTakes,
+  voiceAt,
   wasUnsureFrom,
   writeEvents,
   writeLine,
@@ -24,9 +25,11 @@ import {
   writeTwoHands,
   type Event,
   type Instrument,
+  type MarksRemoved,
   type Part,
   type PlayedNote,
   type Score,
+  type Take,
   type TimeSignature,
   type TranscribedNote,
 } from '../src/index.ts'
@@ -245,6 +248,48 @@ describe('a take goes in from the measure it starts in', () => {
       [['G4 whole']],
       [['E5 whole']],
     ])
+  })
+
+  test('over the rests of a lead sheet, its chord names and its words stay at their moments', () => {
+    const named = (chordSymbol: string, text: string): Event => ({
+      duration: { base: 'quarter', dots: 0 },
+      notes: [],
+      chordSymbol,
+      lyrics: [{ verse: 1, text }],
+    })
+    const before = writeEvents(
+      emptyScore('recorder', 1),
+      { ...FIRST, tick: 0 },
+      [
+        named('C', 'one'),
+        named('F', 'two'),
+        named('G', 'three'),
+        named('C7', 'four'),
+      ],
+    ).score
+    // Nothing before the third beat, and a note from there to the end.
+    const take: Take = {
+      notes: [{ midi: C5, start: 1, end: 2 }],
+      tempo: 120,
+      grid: 'eighth',
+    }
+    let removed: MarksRemoved = {}
+    const score = writeTake(before, take, FIRST, {
+      onRemoved: (names) => (removed = names),
+    })
+    assert.deepEqual(
+      voiceAt(score, FIRST).events.map(({ notes, chordSymbol, lyrics }) => [
+        notes.length,
+        chordSymbol,
+        lyrics?.[0]?.text,
+      ]),
+      [
+        [0, 'C', 'one'],
+        [0, 'F', 'two'],
+        [1, 'G', 'three four'],
+      ],
+    )
+    assert.deepEqual(removed, { 'chord symbol': 1 })
   })
 
   // A bass note held for a measure under three that are struck after it.

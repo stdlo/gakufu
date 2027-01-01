@@ -95,6 +95,33 @@ function looseEnds(events: Placed[], { start, end }: SpanFields): Loose[] {
   return loose
 }
 
+// A mark that runs from one event of a voice to another, or is on one alone.
+export type Span = { from: Placed; to: Placed }
+
+// The marks of one kind among these events of a voice, in order, without those
+// joined to nothing.
+export function spansAmong(
+  events: Placed[],
+  { start, end }: SpanFields,
+): Span[] {
+  const spans: Span[] = []
+  let from: Placed | undefined
+  for (const placed of events) {
+    const { event } = placed
+    // A slur may end on the note the next one starts on.
+    if (event[end] && start === 'slurStart') {
+      if (from) spans.push({ from, to: placed })
+      from = undefined
+    }
+    if (event[start]) from = placed
+    if (event[end] && start !== 'slurStart') {
+      if (from) spans.push({ from, to: placed })
+      from = undefined
+    }
+  }
+  return spans
+}
+
 // The glissandos of a voice with no note to lead to, and its tremolos
 // between two notes with no second note of their length after them in the
 // measure.

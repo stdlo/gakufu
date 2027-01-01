@@ -11,6 +11,16 @@ import { MAX_VOICES } from './write.ts'
 // is left out.
 export type MarksRemoved = Partial<Record<MarkName, number>>
 
+// What two edits removed, one after the other.
+export function allRemoved(one: MarksRemoved, other: MarksRemoved) {
+  const all: MarksRemoved = { ...one }
+  for (const name of MARK_NAMES) {
+    const count = other[name]
+    if (count) all[name] = (all[name] ?? 0) + count
+  }
+  return all
+}
+
 export type StaffRef = { part: number; staff: number }
 
 function marksIn(score: Score, staves: StaffRef[]): Record<MarkName, number> {

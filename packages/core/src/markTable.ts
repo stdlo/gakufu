@@ -51,6 +51,7 @@ export const MARK_NAMES = [
   'fermata',
   'dynamic',
   'chord symbol',
+  'words',
   'lyric',
   'tremolo',
   'glissando',
@@ -124,6 +125,7 @@ export const EVENT_MARKS: Record<EventMarkField, EventMark> = {
     fits: (value) => isLine(value, LONGEST_TEXT.words),
     piece: 'first',
     written: true,
+    counted: 'words',
   },
   wordsBelow: {
     fits: (value, event) => event.words !== undefined && value === true,
@@ -367,6 +369,7 @@ export function countMarks(event: Event): Record<MarkName, number> {
     fermata: 0,
     dynamic: 0,
     'chord symbol': 0,
+    words: 0,
     lyric: 0,
     tremolo: 0,
     glissando: 0,
@@ -383,7 +386,7 @@ export function countMarks(event: Event): Record<MarkName, number> {
   return counts
 }
 
-function copyMark<On, Field extends keyof On>(
+export function copyMark<On, Field extends keyof On>(
   from: On,
   to: On,
   field: Field,

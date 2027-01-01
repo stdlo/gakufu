@@ -18,6 +18,7 @@ import {
   type Score,
 } from './model.ts'
 import { keepLegatos } from './legato.ts'
+import { allRemoved, type MarksRemoved } from './marksRemoved.ts'
 import { cursorAt } from './navigate.ts'
 import {
   intervalFittingKeys,
@@ -34,7 +35,7 @@ import { signedNeighbor } from './playedOrnament.ts'
 import { repairEvents } from './repair.ts'
 import { moveUnchecked } from './take/unsure.ts'
 import { durationTicks, eventStarts } from './ticks.ts'
-import { barTicks, writeEvents } from './write.ts'
+import { barTicks, withoutMarks, writeEvents } from './write.ts'
 import { fillerRests, lasting } from './fill.ts'
 
 export function editEvents(
@@ -124,6 +125,8 @@ export function deleteEvents(score: Score, refs: EventRef[]): Score {
   })
 }
 
+export type Lasting = { score: Score; removed: MarksRemoved }
+
 // Gives an event a new length, written from where the event starts: a
 // longer one takes the place of what follows, a shorter one leaves a
 // rest.
@@ -131,10 +134,14 @@ export function setDuration(
   score: Score,
   ref: EventRef,
   duration: Duration,
-): Score {
+): Lasting {
   const event = eventAt(score, ref)
-  return writeEvents(score, cursorAt(score, ref), [lasting(event, duration)])
-    .score
+  const { score: changed, removed } = writeEvents(
+    withoutMarks(score, [ref]),
+    cursorAt(score, ref),
+    [lasting(event, duration)],
+  )
+  return { score: changed, removed }
 }
 
 // Gives each of these notes a new length, as `setDuration` gives one. A
@@ -146,13 +153,14 @@ export function setDurations(
   score: Score,
   refs: EventRef[],
   duration: Duration,
-): Score | { runsOnIn: number } {
+): Lasting | { runsOnIn: number } {
   // The last of each measure first, so that one made shorter, with a rest
   // after it, moves none still to come.
   const notes = refs
     .filter((ref) => !isRest(eventAt(score, ref)))
     .toSorted((a, b) => b.event - a.event)
   let changed = score
+  let removed: MarksRemoved = {}
   for (const ref of notes) {
     const { tuplet } = eventAt(changed, ref).duration
     const fitted =
@@ -167,9 +175,11 @@ export function setDurations(
           index > ref.event && (starts[index] ?? 0) < end && !isRest(event),
       )
     if (runsOn) return { runsOnIn: ref.measure }
-    changed = setDuration(changed, ref, fitted)
+    const longer = setDuration(changed, ref, fitted)
+    changed = longer.score
+    removed = allRemoved(removed, longer.removed)
   }
-  return changed
+  return { score: changed, removed }
 }
 
 function samePitch(a: Pitch, b: Pitch): boolean {

@@ -59,6 +59,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A note typed, pasted, or played in over rests or other notes leaves the chord names, the words, the dynamics, and the ends of slurs and hairpins that are there. What finds no place on the new notes is said.
 - `A` in Normal puts what you write in before the next note, which moves on with what follows it in the measure. Where the measure has no room it says so.
 - A letter never writes over a note you did not go to, whichever modes, voice, paste, or change from another device came between: it goes in at a free place, or says that there is no room.
 - The next letter is near the note you went to by any key, and near the last one left after Undo, Backspace, or a paste.

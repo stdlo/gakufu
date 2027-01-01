@@ -61,6 +61,7 @@ import {
 import { isStacking, toggleNotes } from './modes.ts'
 import type { Told } from './pointer.ts'
 import { soundingAt } from './octaveLineChanges.ts'
+import { sayingReplaced } from './restChanges.ts'
 import { isFreeAt } from './writingPlace.ts'
 
 const NOT_ONE_PITCH = 'A tie joins two notes of the same pitch.'
@@ -181,13 +182,17 @@ function write(
   // After a group, the cursor waits on its second note.
   const cursor =
     events.length > 1 && after ? cursorAt(written.score, after) : written.cursor
-  return commit(editor, written.score, {
-    ...change,
-    isLengthChosen: false,
-    selection: justWritten(at, ahead),
-    cursor,
-    leftOff: leavingOffAt(editor, cursor),
-  })
+  return sayingReplaced(
+    editor,
+    commit(editor, written.score, {
+      ...change,
+      isLengthChosen: false,
+      selection: justWritten(at, ahead),
+      cursor,
+      leftOff: leavingOffAt(editor, cursor),
+    }),
+    written.removed,
+  )
 }
 
 // The clef a staff is under where a cursor stands.

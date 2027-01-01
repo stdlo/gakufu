@@ -5,7 +5,10 @@ import { test } from 'node:test'
 import {
   newScore,
   setPickup,
+  voiceAt,
+  writeEvents,
   writeLine,
+  type Event,
   type Score,
   type VoiceRef,
 } from '@gakufu/core'
@@ -96,6 +99,25 @@ test('a take goes into the measures it was played in, and says what it writes ov
   assert.equal(into.added, 1)
   assert.equal(into.missing, 0)
   assert.equal(into.octaves, 0)
+})
+
+test('a take goes under the chord names that are there, and says how many it has no note for', () => {
+  const named = ['C', 'F', 'G', 'C'].map((chordSymbol): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [],
+    chordSymbol,
+  }))
+  const lead = writeEvents(blank(), { ...START, tick: 0 }, named).score
+  const half = { midi: 79, start: 2, end: 2.95 }
+  const into = intoScore(
+    toWrite([...quarters(1, 79, 81), half], { score: lead }),
+  )
+  assert.ok(into)
+  assert.deepEqual(
+    voiceAt(into.score, START).events.map(({ chordSymbol }) => chordSymbol),
+    ['C', 'F', 'G'],
+  )
+  assert.deepEqual([into.over, into.removed], [[], { 'chord symbol': 1 }])
 })
 
 test('a note played before the first beat of a take to the click is left out, and that is said', () => {

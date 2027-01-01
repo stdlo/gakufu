@@ -21,6 +21,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { attempt, DOES_NOT_FIT } from './entry.ts'
+import { sayingReplaced } from './restChanges.ts'
 import { isFreeAt } from './writingPlace.ts'
 
 const TRIPLET = { actual: 3, normal: 2 }
@@ -48,10 +49,20 @@ function withDurations(
       duration,
     )
   }
-  const score = attempt(() => setDurations(editor.score, refs, duration))
-  if (!score) return refuse(editor, DOES_NOT_FIT)
-  if ('runsOnIn' in score) return refuse(editor, runsOn(editor, score.runsOnIn))
-  return { ...commitInPlace(editor, score), duration, isLengthChosen: false }
+  const lasting = attempt(() => setDurations(editor.score, refs, duration))
+  if (!lasting) return refuse(editor, DOES_NOT_FIT)
+  if ('runsOnIn' in lasting) {
+    return refuse(editor, runsOn(editor, lasting.runsOnIn))
+  }
+  return sayingReplaced(
+    editor,
+    {
+      ...commitInPlace(editor, lasting.score),
+      duration,
+      isLengthChosen: false,
+    },
+    lasting.removed,
+  )
 }
 
 // What is said of a length that would take the place of a note after it.
@@ -101,10 +112,13 @@ function withDuration(editor: Editor, duration: Duration): Editor {
   if (wouldTakeNote(editor, only, fitted)) {
     return refuse(editor, runsOn(editor, only.measure))
   }
-  const score = attempt(() => setDuration(editor.score, only, fitted))
-  return score
-    ? commit(editor, score, { duration, isLengthChosen: false })
-    : refuse(editor, DOES_NOT_FIT)
+  const lasting = attempt(() => setDuration(editor.score, only, fitted))
+  if (!lasting) return refuse(editor, DOES_NOT_FIT)
+  return sayingReplaced(
+    editor,
+    commit(editor, lasting.score, { duration, isLengthChosen: false }),
+    lasting.removed,
+  )
 }
 
 export function setBase(editor: Editor, base: DurationBase): Editor {

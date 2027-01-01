@@ -3,6 +3,7 @@
 // moved to a place on a grid, and the measures are filled with note
 // values, ties, and rests.
 
+import { allRemoved, type MarksRemoved } from '../marksRemoved.ts'
 import { insertMeasures } from '../measures.ts'
 import { barAt, type Bar } from '../midi/bars.ts'
 import { placeNotes, type PlacedNote } from '../midi/grid.ts'
@@ -163,11 +164,13 @@ function writeStaff(
   at: VoiceRef,
   notes: PlacedNote[],
   bars: Bar[],
-): { score: Score; shorter: number } {
+): { score: Score; shorter: number; removed: MarksRemoved } {
   const voices = inVoices(score, at, notes, bars)
   const chords = voices.flat()
   const sounding = new Set(chords.flatMap((chord) => barsOf(chord, bars)))
-  const written = voices.reduce((before, inVoice, voice) => {
+  let written = score
+  let removed: MarksRemoved = {}
+  voices.forEach((inVoice, voice) => {
     const spelled = inVoice.map(({ start, end, midis }) => {
       const meta = score.measures[at.measure + barAt(bars, start)]
       const key = meta?.key ?? { fifths: 0, mode: 'major' }
@@ -179,8 +182,11 @@ function writeStaff(
     })
     // What was in the take's own voice goes, though only the other sounds.
     const silent = voice === at.voice ? sounding : undefined
-    return writeChords(before, { ...at, voice }, spelled, bars, silent)
-  }, score)
+    const ref = { ...at, voice }
+    const inIt = writeChords(written, ref, spelled, bars, silent)
+    written = inIt.score
+    removed = allRemoved(removed, inIt.removed)
+  })
   const measures = [...sounding].map((bar) => ({
     part: at.part,
     staff: at.staff,
@@ -189,6 +195,7 @@ function writeStaff(
   return {
     score: clearUnsure(written, measures),
     shorter: countShorter(notes, chords),
+    removed,
   }
 }
 
@@ -196,6 +203,8 @@ export type Writing = {
   // Told how many notes are written shorter than they were held, once all are
   // written.
   onShorter?: (count: number) => void
+  // Told what of the score the notes were written over and could not stay.
+  onRemoved?: (removed: MarksRemoved) => void
 }
 
 // Writes each staff's notes from the measure of `at` on, adding measures
@@ -210,6 +219,7 @@ function writeStaves(
   staves: { staff: number; notes: TakenNote[] }[],
   {
     onShorter = () => undefined,
+    onRemoved = () => undefined,
     isLine = false,
   }: Writing & { isLine?: boolean },
 ): Score {
@@ -233,13 +243,16 @@ function writeStaves(
     missing > 0 ? insertMeasures(score, score.measures.length, missing) : score
   let written = long
   let shorter = 0
+  let removed: MarksRemoved = {}
   for (const { staff, notes } of placed) {
     if (notes.length === 0) continue
     const onStaff = writeStaff(written, { ...at, staff }, notes, bars)
     written = onStaff.score
     shorter += onStaff.shorter
+    removed = allRemoved(removed, onStaff.removed)
   }
   onShorter(shorter)
+  onRemoved(removed)
   const unsure = placed.flatMap(({ staff, notes }) =>
     notes
       .filter(({ isUnsure }) => isUnsure)

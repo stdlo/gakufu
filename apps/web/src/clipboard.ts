@@ -1,6 +1,7 @@
 // Copying, cutting, and pasting.
 
 import {
+  allRemoved,
   copiedOctaveLines,
   cursorAt,
   dropMarksOfAnother,
@@ -23,6 +24,7 @@ import {
   type Event,
   type EventRef,
   type Instrument,
+  type MarksRemoved,
   type MeasureRef,
   type Score,
   type StaffRef,
@@ -48,6 +50,7 @@ import { NOTE_CHANGING } from './command.ts'
 import { keyInWords } from './keyNames.ts'
 import { countInWords } from './selection.ts'
 import type { Told } from './pointer.ts'
+import { sayingReplaced } from './restChanges.ts'
 import { pitchUpTo } from './writingPlace.ts'
 
 // Copied tuplet notes that are not a whole group, with the rests that
@@ -101,6 +104,8 @@ function nextBarline(score: Score, at: Cursor): Cursor {
     : { ...at, tick: measureTicks(time) }
 }
 
+type Pasted = { score: Score; ends: Cursor[]; removed: MarksRemoved }
+
 // Writes what was copied. A run of one voice goes where the selection or
 // the cursor is; several voices go each into its own, and two staves into
 // the two staves of a piano part. The octave lines that were over the copied
@@ -123,21 +128,21 @@ export function paste(editor: Editor): Editor {
   }))
   const isSameInstrument = part.instrument === copiedFrom
   const written = attempt(() =>
-    clipboard.reduce<{ score: Score; ends: Cursor[] }>(
+    clipboard.reduce<Pasted>(
       (before, { events }, index) => {
         const copied = isSameInstrument
           ? events
           : events.map((event) => forAnother(event, part.instrument))
         const place = places[index] ?? at
         const fitting = eventsFitting(before.score, place, copied)
-        const { score: after, cursor } = writeEvents(
-          before.score,
-          place,
-          fitting,
-        )
-        return { score: after, ends: [...before.ends, cursor] }
+        const after = writeEvents(before.score, place, fitting)
+        return {
+          score: after.score,
+          ends: [...before.ends, after.cursor],
+          removed: allRemoved(before.removed, after.removed),
+        }
       },
-      { score, ends: [] },
+      { score, ends: [], removed: {} },
     ),
   )
   if (!written) return refuse(editor, DOES_NOT_FIT)
@@ -157,11 +162,15 @@ export function paste(editor: Editor): Editor {
   const shown = places.findIndex(({ staff }) => staff === at.staff)
   const cursor = written.ends[shown] ?? at
   const last = eventBefore(lined, cursor)
-  return commit(editor, lined, {
-    cursor,
-    selection: justWritten(last, editor.selection?.ahead),
-    lastPitch: last ? pitchUpTo(lined, last) : editor.lastPitch,
-  })
+  return sayingReplaced(
+    editor,
+    commit(editor, lined, {
+      cursor,
+      selection: justWritten(last, editor.selection?.ahead),
+      lastPitch: last ? pitchUpTo(lined, last) : editor.lastPitch,
+    }),
+    written.removed,
+  )
 }
 
 // An event as another instrument's part can have it: a finger's number and

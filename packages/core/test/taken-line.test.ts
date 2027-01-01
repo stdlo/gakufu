@@ -55,11 +55,8 @@ function write(
   return writeEvents(score, { part: 0, tick: 0, ...at }, events).score
 }
 
-// Two measures for the piano. The right hand has two voices in the first,
-// with the words, the chord names, and a tie into the second in its upper
-// one. The left hand has a voice of its own, with the pedal.
-function pianoPiece(): Score {
-  const blank = newScore({
+function blankPiano(): Score {
+  return newScore({
     id: 'piece',
     title: 'Piece',
     instrument: 'piano',
@@ -67,7 +64,13 @@ function pianoPiece(): Score {
     time: { beats: 4, beatType: 4 },
     measures: 2,
   })
-  const right = write(blank, { staff: 0, measure: 0, voice: 0 }, [
+}
+
+// Two measures for the piano. The right hand has two voices in the first,
+// with the words, the chord names, and a tie into the second in its upper
+// one. The left hand has a voice of its own, with the pedal.
+function pianoPiece(): Score {
+  const right = write(blankPiano(), { staff: 0, measure: 0, voice: 0 }, [
     play('E4 G4', 'half', {
       chordSymbol: 'C',
       lyrics: [{ verse: 1, text: 'Long' }],
@@ -201,7 +204,7 @@ test('a tie before a repeat’s end goes where the next chord gives another note
 test('a syllable held over a chord’s tie lasts to the same note, over as many places as the notes taken give', () => {
   const sung = (events: Event[], chordNote: 'highest' | 'lowest') => {
     const piece = write(
-      pianoPiece(),
+      blankPiano(),
       { staff: 0, measure: 0, voice: 0 },
       events,
     )

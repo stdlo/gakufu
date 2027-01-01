@@ -130,7 +130,7 @@ function writeStrums(score: Score, laid: Laid[], time: TimeSignature): Score {
     end: (index + 1) * whole,
     time,
   }))
-  const written = writeChords(
+  const { score: written } = writeChords(
     score,
     { part: 0, staff: 0, measure: 0, voice: 1 },
     struck.map(({ start, end }) => ({ start, end, notes: [NOTE] })),

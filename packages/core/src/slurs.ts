@@ -2,8 +2,16 @@
 // another or runs into it, and where one ends the next may start.
 
 import { produce } from 'immer'
-import { eventAt, type EventRef, type Score } from './model.ts'
-import { eventsOf, repairVoice, type Placed } from './repair.ts'
+import {
+  eventAt,
+  type EventRef,
+  type Score,
+  type SpanFields,
+  type VoiceRef,
+} from './model.ts'
+import { eventsOf, repairVoice, spansAmong } from './repair.ts'
+
+const SLUR: SpanFields = { start: 'slurStart', end: 'slurEnd' }
 
 type Slur = { from: EventRef; to: EventRef }
 
@@ -17,21 +25,17 @@ function isSame(a: EventRef, b: EventRef): boolean {
 }
 
 // The slurs of a voice, in order, without marks joined to nothing.
-function slursAmong(events: Placed[]): Slur[] {
-  const slurs: Slur[] = []
-  let from: EventRef | undefined
-  for (const { ref, event } of events) {
-    if (event.slurEnd && from) slurs.push({ from, to: ref })
-    if (event.slurEnd) from = undefined
-    if (event.slurStart) from = ref
-  }
-  return slurs
+function slursIn(score: Score, voice: VoiceRef): Slur[] {
+  return spansAmong(eventsOf(score, voice), SLUR).map(({ from, to }) => ({
+    from: from.ref,
+    to: to.ref,
+  }))
 }
 
 // The slur over an event. Where one ends and the next starts, it is the one
 // that starts.
 export function slurOver(score: Score, ref: EventRef): Slur | undefined {
-  return slursAmong(eventsOf(score, ref)).findLast(
+  return slursIn(score, ref).findLast(
     ({ from, to }) => !isBefore(ref, from) && !isBefore(to, ref),
   )
 }
@@ -40,7 +44,7 @@ export function slurOver(score: Score, ref: EventRef): Slur | undefined {
 // that it would run into, or removes the slur that already runs between
 // exactly those two.
 export function toggleSlur(score: Score, from: EventRef, to: EventRef): Score {
-  const over = slursAmong(eventsOf(score, from)).filter(
+  const over = slursIn(score, from).filter(
     (slur) => isBefore(slur.from, to) && isBefore(from, slur.to),
   )
   const exists = over.some(

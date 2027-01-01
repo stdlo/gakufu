@@ -109,7 +109,7 @@ function writeNotes(
     time,
   }))
   const first = { part: 0, staff: 0, measure: 0, voice: 0 }
-  return writeChords(score, first, chords, bars)
+  return writeChords(score, first, chords, bars).score
 }
 
 // A system with its measures and what is written over it.

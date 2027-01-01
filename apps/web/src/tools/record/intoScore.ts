@@ -14,6 +14,7 @@ import {
   WriteRefused,
   writeTake,
   writeTwoHands,
+  type MarksRemoved,
   type PlayedNote,
   type Score,
   type VoiceRef,
@@ -32,6 +33,8 @@ export type IntoScore = {
   // The measures the take is in, and those of them that had notes it replaces.
   changed: number[]
   over: number[]
+  // What of the score is written over and has no place on the take's notes.
+  removed: MarksRemoved
   // How many measures the score got at its end.
   added: number
   // How many notes of the take are not written.
@@ -109,9 +112,11 @@ export function intoScore(toWrite: ToWrite): IntoScore | undefined {
       : writeTake
   let written: Score
   let shorter = 0
+  let removed: MarksRemoved = {}
   try {
     written = write(score, take, at, {
       onShorter: (count) => (shorter = count),
+      onRemoved: (marks) => (removed = marks),
     })
   } catch (error) {
     if (error instanceof WriteRefused) return undefined
@@ -142,6 +147,7 @@ export function intoScore(toWrite: ToWrite): IntoScore | undefined {
     score: written,
     changed: measuresOf(places),
     over: measuresOf(places.filter(isOver)),
+    removed,
     added: written.measures.length - score.measures.length,
     missing: Math.max(0, take.notes.length - starts),
     shorter,

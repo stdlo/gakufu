@@ -1,6 +1,7 @@
 import { measureNumbers, partAt } from '@gakufu/core'
 import { useDeferredValue, useId, useMemo, useState } from 'react'
 import { measureWords } from '../../measureWords.ts'
+import { replacesNotice } from '../../restChanges.ts'
 import { chooseSetting } from '../../settings.ts'
 import { useToolKeys } from '../useToolKeys.ts'
 import { excerpt, intoScore, type IntoScore } from './intoScore.ts'
@@ -32,15 +33,16 @@ function measuresInWords(numbers: number[], measures: number[]): string {
 }
 
 function whatItDoes(written: IntoScore): string[] {
-  const { score, changed, over, added } = written
+  const { score, changed, over, removed, added } = written
   const numbers = measureNumbers(score.measures)
   return [
     `Goes in ${measuresInWords(numbers, changed)}.`,
     over.length > 0 &&
       `Replaces the music in ${measuresInWords(numbers, over)}.`,
+    replacesNotice(removed),
     added > 0 && `Adds ${added} ${added === 1 ? 'measure' : 'measures'}.`,
     ...fitted(written),
-  ].filter((line) => line !== false)
+  ].filter((line) => typeof line === 'string')
 }
 
 // The take in the score it was played into, beside what it writes over.

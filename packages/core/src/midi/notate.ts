@@ -18,6 +18,7 @@ import {
   TICKS_PER_QUARTER,
 } from '../ticks.ts'
 import { rest } from '../fill.ts'
+import { allRemoved, type MarksRemoved } from '../marksRemoved.ts'
 import { tiedPieces, writeEvents } from '../write.ts'
 import { barAt, type Bar } from './bars.ts'
 
@@ -133,14 +134,14 @@ function writeMeasure(chords: WrittenChord[], bar: Bar): Event[] {
 // Writes a voice into a score from the measure of `ref` on, which is the
 // first of the bars. A measure is written whole where a chord sounds in
 // it, and left as it is where none does, unless it is one of `silent`: those
-// are written as rests.
+// are written as rests. `removed` is what was written over and could not stay.
 export function writeChords(
   score: Score,
   ref: VoiceRef,
   chords: WrittenChord[],
   bars: Bar[],
   silent: ReadonlySet<number> = new Set(),
-): Score {
+): { score: Score; removed: MarksRemoved } {
   const inBar = bars.map((): WrittenChord[] => [])
   for (const chord of chords) {
     const last = barAt(bars, chord.end - 1)
@@ -151,6 +152,7 @@ export function writeChords(
   const isWritten = (bar: number) =>
     (inBar[bar]?.length ?? 0) > 0 || silent.has(bar)
   let written = score
+  let removed: MarksRemoved = {}
   let from = 0
   while (from < bars.length) {
     // A stretch of measures that are written, or that are left.
@@ -161,9 +163,11 @@ export function writeChords(
         .slice(from, to)
         .flatMap((bar, index) => writeMeasure(inBar[from + index] ?? [], bar))
       const at = { ...ref, measure: ref.measure + from, tick: 0 }
-      written = writeEvents(written, at, events).score
+      const stretch = writeEvents(written, at, events)
+      written = stretch.score
+      removed = allRemoved(removed, stretch.removed)
     }
     from = to
   }
-  return written
+  return { score: written, removed }
 }

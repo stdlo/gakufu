@@ -563,7 +563,7 @@ test('a tied note made shorter is no longer tied', () => {
     note('half'),
   ]).score
   const first = { ...START, event: 0 }
-  const shortened = setDuration(toggleTie(two, first), first, {
+  const { score: shortened } = setDuration(toggleTie(two, first), first, {
     base: 'quarter',
     dots: 0,
   })
@@ -703,4 +703,211 @@ test('a note is put in before a triplet and never into one, nor where the measur
     () => insertEvents(before.score, START, [note('half')]),
     WriteRefused,
   )
+})
+
+const QUARTER: Duration = { base: 'quarter', dots: 0 }
+
+// Each event of a measure with its notes, and all else that is written at it.
+function marked(score: Score, measure = 0): [string, Partial<Event>][] {
+  const names = describe(score, measure)
+  return voiceAt(score, { ...START, measure }).events.map(
+    ({ duration: _, notes: __, ...marks }, index) => [
+      names[index] ?? '',
+      marks,
+    ],
+  )
+}
+
+test('a note written over another or over a rest has what stood at its moment, and nothing that was the old note’s', () => {
+  const moment = {
+    chordSymbol: 'C',
+    dynamic: 'f',
+    words: 'dolce',
+    wordsBelow: true,
+    lyrics: [
+      { verse: 1, text: 'glo', hyphenAfter: true },
+      { verse: 2, text: 'sing' },
+    ],
+  } satisfies Partial<Event>
+  const held = { fermata: true, fermataSide: 'below' } as const
+  const before = writeEvents(emptyScore(1), START, [
+    { ...note('quarter'), ...moment, ...held, articulations: ['staccato'] },
+    { duration: QUARTER, notes: [], ...held, chordSymbol: 'F' },
+  ]).score
+  const { score, removed } = writeEvents(before, START, [
+    note('quarter', 0, 'G'),
+    note('quarter', 0, 'G'),
+  ])
+  assert.deepEqual(marked(score), [
+    ['G:quarter', moment],
+    ['G:quarter', { ...held, chordSymbol: 'F' }],
+    ['r:half', {}],
+  ])
+  assert.deepEqual(removed, {})
+})
+
+test('what stands where no note begins goes on the one that sounds there, a verse’s syllables in their order, and what has no place left is counted', () => {
+  const before = writeEvents(emptyScore(1), START, [
+    {
+      ...note('quarter'),
+      lyrics: [{ verse: 1, text: 'glo', hyphenAfter: true }],
+    },
+    {
+      ...note('quarter'),
+      chordSymbol: 'F',
+      dynamic: 'p',
+      words: 'dolce',
+      lyrics: [{ verse: 1, text: 'ri', hyphenAfter: true }],
+    },
+    {
+      ...note('quarter'),
+      chordSymbol: 'G',
+      dynamic: 'f',
+      words: 'legato',
+      lyrics: [{ verse: 1, text: 'a' }],
+    },
+  ]).score
+  const { score, removed } = writeEvents(before, START, [note('half', 1, 'G')])
+  assert.deepEqual(marked(score), [
+    [
+      'G:half.',
+      {
+        chordSymbol: 'F',
+        dynamic: 'p',
+        words: 'dolce',
+        lyrics: [{ verse: 1, text: 'glo-ri-a' }],
+      },
+    ],
+    ['r:quarter', {}],
+  ])
+  assert.deepEqual(removed, { 'chord symbol': 1, dynamic: 1, words: 1 })
+})
+
+test('a written note’s own marks take the place of other ones, which are counted, and the same ones are not', () => {
+  const sung = (text: string, chordSymbol: string): Event => ({
+    ...note('quarter'),
+    chordSymbol,
+    lyrics: [{ verse: 1, text }],
+  })
+  const before = writeEvents(emptyScore(1), START, [
+    sung('la', 'C'),
+    sung('mi', 'F'),
+  ]).score
+  const { score, removed } = writeEvents(before, START, [
+    sung('la', 'C'),
+    sung('so', 'G'),
+  ])
+  assert.deepEqual(marked(score).slice(0, 2), [
+    ['C:quarter', { chordSymbol: 'C', lyrics: [{ verse: 1, text: 'la' }] }],
+    ['C:quarter', { chordSymbol: 'G', lyrics: [{ verse: 1, text: 'so' }] }],
+  ])
+  assert.deepEqual(removed, { 'chord symbol': 1, lyric: 1 })
+})
+
+test('a rest written over chord names is as many rests as leave each on its beat', () => {
+  const named = ['C', 'F', 'G'].map((chordSymbol) => ({
+    ...note('quarter'),
+    chordSymbol,
+  }))
+  const before = writeEvents(emptyScore(1), START, named).score
+  const { score, cursor } = writeEvents(before, START, [
+    { duration: { base: 'whole', dots: 0 }, notes: [] },
+  ])
+  assert.deepEqual(marked(score), [
+    ['r:quarter', { chordSymbol: 'C' }],
+    ['r:quarter', { chordSymbol: 'F' }],
+    ['r:half', { chordSymbol: 'G' }],
+  ])
+  assert.deepEqual(cursor, { ...START, tick: 26880 })
+})
+
+test('slurs and hairpins keep their ends under other notes, and go, counted, where one note is all they have left', () => {
+  const before = writeEvents(emptyScore(1), START, [
+    { ...note('quarter'), slurStart: true, hairpinStart: 'crescendo' },
+    note('quarter'),
+    { ...note('quarter'), slurEnd: true, hairpinEnd: true },
+    note('quarter'),
+  ]).score
+  const eighths = Array.from({ length: 6 }, () => note('eighth', 0, 'G'))
+  const over = writeEvents(before, START, eighths)
+  assert.deepEqual(
+    marked(over.score).map(([, marks]) => marks),
+    [
+      { slurStart: true, hairpinStart: 'crescendo' },
+      {},
+      {},
+      {},
+      { slurEnd: true },
+      { hairpinEnd: true },
+      {},
+    ],
+  )
+  assert.deepEqual(over.removed, {})
+  // The slur ends on the last note before a rest.
+  const rested = writeEvents(before, { ...START, tick: 13440 }, [
+    { duration: QUARTER, notes: [] },
+  ])
+  assert.deepEqual(
+    marked(rested.score).map(([, marks]) => marks),
+    [
+      { slurStart: true, hairpinStart: 'crescendo' },
+      { slurEnd: true },
+      { hairpinEnd: true },
+      {},
+    ],
+  )
+  const one = writeEvents(before, START, [note('half', 1)])
+  assert.deepEqual(marked(one.score)[0], [
+    'C:half.',
+    { hairpinStart: 'crescendo', hairpinEnd: true },
+  ])
+  assert.deepEqual(one.removed, { slur: 1 })
+})
+
+test('a slur stays over notes that come with half a slur of their own, and gives way to a whole one', () => {
+  const before = writeEvents(emptyScore(1), START, [
+    { ...note('quarter'), slurStart: true },
+    note('quarter'),
+    note('quarter'),
+    { ...note('quarter'), slurEnd: true },
+  ]).score
+  const over = (first: Partial<Event>, second: Partial<Event>) => {
+    const { score, removed } = writeEvents(before, { ...START, tick: 6720 }, [
+      { ...note('quarter', 0, 'G'), ...first },
+      { ...note('quarter', 0, 'G'), ...second },
+    ])
+    return [marked(score).map(([, marks]) => marks), removed]
+  }
+  const [start, end] = [{ slurStart: true }, { slurEnd: true }]
+  assert.deepEqual(over(end, start), [[start, {}, {}, end], {}])
+  assert.deepEqual(over(start, end), [[{}, start, end, {}], { slur: 1 }])
+})
+
+test('a syllable lasts as long as it did over other notes than it had', () => {
+  const before = writeEvents(emptyScore(2), START, [
+    { ...note('quarter'), lyrics: [{ verse: 1, text: 'ah', heldOver: 2 }] },
+    note('quarter'),
+    note('half'),
+    note('whole', 0, 'G'),
+  ]).score
+  const heldOver = (events: Event[]) =>
+    voiceAt(writeEvents(before, START, events).score, START).events[0]
+      ?.lyrics?.[0]?.heldOver
+  const eighths = Array.from({ length: 8 }, () => note('eighth', 0, 'G'))
+  assert.deepEqual(
+    [heldOver(eighths), heldOver([note('whole')])],
+    [7, undefined],
+  )
+})
+
+test('a note put in before others leaves no mark of theirs where they were', () => {
+  const before = writeEvents(emptyScore(1), START, [
+    { ...note('quarter'), chordSymbol: 'C' },
+  ]).score
+  const { score } = insertEvents(before, START, [note('quarter', 0, 'G')])
+  assert.deepEqual(marked(score), [
+    ['G:quarter', {}],
+    ['C:quarter', { chordSymbol: 'C' }],
+    ['r:half', {}],
+  ])
 })

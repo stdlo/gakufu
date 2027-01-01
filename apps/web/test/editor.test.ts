@@ -17,6 +17,7 @@ import {
   setClef,
   setChordSymbol,
   setDuration,
+  setDynamic,
   setLyric,
   setNotes,
   setMeasureMeta,
@@ -1995,6 +1996,38 @@ test('the tie key writes after the selected note, not over it', () => {
   ])
 })
 
+test('what stood where a note is typed, pasted, or made longer stays, and what finds no place is said', () => {
+  const first = setChordSymbol(
+    setDynamic(blank().score, eventOf(0, 0), 'p'),
+    eventOf(0, 0),
+    'G',
+  )
+  const named = (chordSymbol: string): Event => ({
+    duration: { base: 'quarter', dots: 0 },
+    notes: [],
+    chordSymbol,
+  })
+  const start = { part: 0, staff: 0, measure: 0, voice: 0, tick: 0 }
+  const lead = writeEvents(first, { ...start, tick: 13440 }, [
+    named('C'),
+    named('D7'),
+  ]).score
+  const names = ({ score }: Editor) =>
+    voiceAt(score, start).events.map(({ chordSymbol }) => chordSymbol)
+  const typed = type(toggleNotes(normalOn(lead)), 'G', 'A', 'B')
+  assert.deepEqual(names(typed), ['G', undefined, 'C', 'D7'])
+  assert.equal(eventAt(typed.score, eventOf(0, 0)).dynamic, 'p')
+  assert.equal(typed.notice, undefined)
+  // Over the last two beats, where both chords have names.
+  const long = 'Replaced 1 chord symbol.'
+  const made = setBase(select(toNormal(typed), eventOf(0, 2)), 'half')
+  assert.deepEqual([names(made), made.notice], [['G', undefined, 'C'], long])
+  const copied = copy(select(made, eventOf(0, 2)))
+  const over = { ...copied, score: lead, selection: undefined }
+  const pasted = paste(select(over, eventOf(0, 1)))
+  assert.deepEqual([names(pasted), pasted.notice], [['G', 'C'], long])
+})
+
 test('paste in Notes writes at the cursor', () => {
   let editor = type(toggleNotes(blank()), 'G', 'A')
   editor = copy(select(toggleNotes(editor), eventOf(0, 0)))
@@ -2779,7 +2812,10 @@ test('A holds a strummed chord for one measure more and Shift+A for one less, ea
     { step: 'E', alter: 0, octave: 3 },
     { step: 'B', alter: 0, octave: 3 },
   ])
-  const whole = setDuration(strum, eventOf(0, 0), { base: 'whole', dots: 0 })
+  const { score: whole } = setDuration(strum, eventOf(0, 0), {
+    base: 'whole',
+    dots: 0,
+  })
   const start = measuresTaken({ ...guitar(), score: whole }, 1)
   const count = start.score.measures.length
   const longer = keyed(start, 'a')
@@ -7432,7 +7468,7 @@ test('slashes are marked as on only while the notes that were there are known: u
 })
 
 test('a long note made slashes on the beat stays selected to its last beat, and part of a beat is refused', () => {
-  const score = setDuration(fourQuarters().score, eventOf(0, 0), {
+  const { score } = setDuration(fourQuarters().score, eventOf(0, 0), {
     base: 'half',
     dots: 0,
   })

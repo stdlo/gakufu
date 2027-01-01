@@ -106,12 +106,12 @@ test('a deleted note becomes a rest of the same length', () => {
 })
 
 test('a note made longer takes the place of the notes after it', () => {
-  const score = setDuration(melody(), FIRST, { base: 'half', dots: 0 })
+  const { score } = setDuration(melody(), FIRST, { base: 'half', dots: 0 })
   assert.deepEqual(pitches(score, 0), ['D4', 'A4', 'A4'])
 })
 
 test('a note made shorter leaves a rest behind it', () => {
-  const score = setDuration(melody(), FIRST, { base: 'eighth', dots: 0 })
+  const { score } = setDuration(melody(), FIRST, { base: 'eighth', dots: 0 })
   assert.deepEqual(pitches(score, 0), ['D4', 'r', 'E4', 'A4', 'A4'])
 })
 
@@ -651,7 +651,7 @@ test('a note cut by a barline is fingered on its first piece and held on its las
     { duration: { base: 'half', dots: 0 }, notes: [] },
     eventAt(held, FIRST),
   ]).score
-  const long = setDuration(
+  const { score: long } = setDuration(
     late,
     { ...FIRST, event: 1 },
     {
@@ -827,7 +827,7 @@ test('a note cut by a barline starts its hairpin and pedal on its first piece an
     FOURTH,
     FOURTH,
   )
-  const score = setDuration(marked, FOURTH, { base: 'half', dots: 0 })
+  const { score } = setDuration(marked, FOURTH, { base: 'half', dots: 0 })
   assert.equal(runs(score), '. . . >P. .)^ . .')
 })
 
@@ -859,8 +859,9 @@ test('several notes take a new length at once, each over the rest after it', () 
     { ...FIRST, event: 3 },
   ])
   const all = [0, 1, 2, 3].map((event) => ({ ...FIRST, event }))
-  const score = setDurations(rested, all, { base: 'half', dots: 0 })
-  assert.ok(!('runsOnIn' in score))
+  const changed = setDurations(rested, all, { base: 'half', dots: 0 })
+  assert.ok(!('runsOnIn' in changed))
+  const { score } = changed
   assert.deepEqual(pitches(score, 0), ['D4', 'A4'])
   assert.equal(eventAt(score, FIRST).duration.base, 'half')
   assert.equal(eventAt(score, { ...FIRST, event: 1 }).duration.base, 'half')
@@ -1366,7 +1367,7 @@ test('no edit leaves a staff with an octave line that has one end, runs backward
             quarterOf(names[next(names.length)] ?? 'r'),
           ]).score,
         () => deleteEvents(score, [event]),
-        () => setDuration(score, event, { base: 'half', dots: 0 }),
+        () => setDuration(score, event, { base: 'half', dots: 0 }).score,
         () => {
           isUp = !isUp
           return transposeScoreBy(score, isUp ? 2 : -2)
@@ -1448,7 +1449,10 @@ test('a glissando goes with the note it led to, and a tremolo between two notes 
   )
   assert.equal(eventAt(marked, at(0)).tremoloToNext, 3)
   assert.equal(eventAt(marked, at(2)).glissando, 'straight')
-  const shorter = setDuration(marked, at(1), { base: 'eighth', dots: 0 })
+  const { score: shorter } = setDuration(marked, at(1), {
+    base: 'eighth',
+    dots: 0,
+  })
   assert.equal(eventAt(shorter, at(0)).tremoloToNext, undefined)
   const rested = deleteEvents(marked, [at(3)])
   assert.equal(eventAt(rested, at(2)).glissando, undefined)
@@ -1475,7 +1479,10 @@ test('a tremolo between two notes takes the place of the strokes on either stem,
       [undefined, undefined],
     ],
   )
-  const uneven = setDuration(odeToJoy(), at(1), { base: 'eighth', dots: 0 })
+  const { score: uneven } = setDuration(odeToJoy(), at(1), {
+    base: 'eighth',
+    dots: 0,
+  })
   assert.throws(() => setTremoloToNext(uneven, at(0), 1), RangeError)
   const last = { ...at(3), measure: odeToJoy().measures.length - 1 }
   assert.throws(() => setGlissando(odeToJoy(), last, 'straight'), RangeError)

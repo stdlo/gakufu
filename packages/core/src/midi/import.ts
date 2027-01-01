@@ -223,7 +223,8 @@ function writeStaff(
         notes: midis.map((midi) => pitchFromMidi(midi, key)),
       }
     })
-    return writeChords(written, { ...ref, measure: 0, voice }, spelled, bars)
+    const at = { ...ref, measure: 0, voice }
+    return writeChords(written, at, spelled, bars).score
   }, score)
 }
 

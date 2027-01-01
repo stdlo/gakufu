@@ -51,23 +51,46 @@ const MARK_WORDS: Record<MarkName, [string, string]> = {
   fermata: ['fermata', 'fermatas'],
   dynamic: ['dynamic', 'dynamics'],
   'chord symbol': ['chord symbol', 'chord symbols'],
+  words: ['text', 'texts'],
   lyric: ['syllable', 'syllables'],
   tremolo: ['tremolo', 'tremolos'],
   glissando: ['glissando', 'glissandos'],
 }
 
-// What an edit took away besides what it was asked to, in a sentence, or
-// nothing when it took nothing.
-export function removedNotice(removed: MarksRemoved): string | undefined {
+// The marks of an edit that it took away, in words, or nothing when it took
+// none.
+function marksInWords(removed: MarksRemoved): string | undefined {
   const counted = MARK_NAMES.flatMap((name) => {
     const count = removed[name]
     if (count === undefined) return []
     const [one, several] = MARK_WORDS[name]
     return [`${count} ${count === 1 ? one : several}`]
   })
-  return counted.length > 0
-    ? `Removed with them: ${listed('and', counted)}.`
-    : undefined
+  return counted.length > 0 ? listed('and', counted) : undefined
+}
+
+// What an edit took away besides what it was asked to, in a sentence.
+export function removedNotice(removed: MarksRemoved): string | undefined {
+  const marks = marksInWords(removed)
+  return marks && `Removed with them: ${marks}.`
+}
+
+// What is written over and has no place on what is there then, in a sentence.
+export function replacesNotice(removed: MarksRemoved): string | undefined {
+  const marks = marksInWords(removed)
+  return marks && `Replaces ${marks}.`
+}
+
+// The editor after an edit that wrote over what was there, if it was made,
+// saying what it replaced.
+export function sayingReplaced(
+  before: Editor,
+  after: Editor,
+  removed: MarksRemoved,
+): Editor {
+  const marks = marksInWords(removed)
+  if (!marks || after.score === before.score) return after
+  return saying(after, after.notice, `Replaced ${marks}.`)
 }
 
 // The editor after an edit, saying what there is to say of it.

@@ -1,7 +1,8 @@
 // Writing events into a voice, the way notes are typed: what is written
 // takes the place of whatever was there for as long as it lasts, the rest
 // of a shortened event becomes rests, and an event that runs past a
-// barline carries on in the next measure, tied.
+// barline carries on in the next measure, tied. What stood at a moment of
+// what was there, such as a chord's name, stays.
 
 import { produce, type Draft } from 'immer'
 import { endClef } from './clefs.ts'
@@ -15,11 +16,13 @@ import {
   unprinted,
 } from './fill.ts'
 import {
+  eventAt,
   isRest,
   measureMetaAt,
   staffMeasureAt,
   type Duration,
   type Event,
+  type EventRef,
   type MeasureRef,
   type Note,
   type Score,
@@ -29,6 +32,8 @@ import {
   type VoiceRef,
 } from './model.ts'
 import { keepPieceMarks } from './markTable.ts'
+import type { MarksRemoved } from './marksRemoved.ts'
+import { keepMoments } from './moments.ts'
 import { repairVoice } from './repair.ts'
 import {
   durationTicks,
@@ -308,16 +313,20 @@ function isBefore(a: Cursor, b: Cursor): boolean {
   return a.measure < b.measure || (a.measure === b.measure && a.tick < b.tick)
 }
 
+export type Written = {
+  score: Score
+  cursor: Cursor
+  // What was written over and could not stay.
+  removed: MarksRemoved
+}
+
 // Writes events one after another from the cursor, and returns the score
 // with the cursor after the last of them. Throws `WriteRefused`, leaving
 // the score as it was, when they can't go in without moving later notes.
 // A rest that is not printed is printed when it goes into the first voice,
-// whose rests show the beats.
-export function writeEvents(
-  score: Score,
-  at: Cursor,
-  given: Event[],
-): { score: Score; cursor: Cursor } {
+// whose rests show the beats. What the events that were there had at their
+// moment stays at it, and what found no place left is counted in `removed`.
+export function writeEvents(score: Score, at: Cursor, given: Event[]): Written {
   let cursor = at
   const events = at.voice === 0 ? given.map(printed) : given
   const groups = tupletGroups(events)
@@ -335,24 +344,52 @@ export function writeEvents(
         index += 1
       }
     }
-    if (at.voice === 0) return
-    for (let { measure } = at; measure <= cursor.measure; measure += 1) {
-      const voice = staffMeasureAt(draft, { ...at, measure }).voices[at.voice]
+  })
+  const end = cursor
+  const kept = keepMoments(score, written, at, end.measure)
+  const ended = at.voice === 0 ? kept.score : endVoice(kept.score, at, end)
+  const repaired = repairVoice(ended, at, ({ ref, start }) => {
+    const place = { ...at, measure: ref.measure, tick: start }
+    return !isBefore(place, at) && isBefore(place, end)
+  })
+  const removed: MarksRemoved = {}
+  for (const name of kept.removed) removed[name] = (removed[name] ?? 0) + 1
+  return { score: repaired, cursor, removed }
+}
+
+// The score with a voice after the first ended in each measure from one cursor
+// to another as such a voice is kept.
+function endVoice(score: Score, from: Cursor, to: Cursor): Score {
+  return produce(score, (draft) => {
+    for (let { measure } = from; measure <= to.measure; measure += 1) {
+      const voice = staffMeasureAt(draft, { ...from, measure }).voices[
+        from.voice
+      ]
       const ended = endedVoice(voice?.events ?? [])
       if (voice && ended.length < voice.events.length) voice.events = ended
     }
   })
-  const end = cursor
-  const repaired = repairVoice(written, at, ({ ref, start }) => {
-    const place = { ...at, measure: ref.measure, tick: start }
-    return !isBefore(place, at) && isBefore(place, end)
-  })
-  return { score: repaired, cursor }
 }
 
 // Whether an event is a rest that nothing is lost with, printed or not.
 function isOnlyTime({ hidden: _, ...event }: Event): boolean {
   return isPlainRest(event)
+}
+
+// The score without the marks of some events that are written again with them.
+// None of theirs is then left at the moment they were at.
+export function withoutMarks(score: Score, refs: EventRef[]): Score {
+  return produce(score, (draft) => {
+    for (const ref of refs) {
+      const { duration, notes, hidden } = eventAt(draft, ref)
+      const bare: Event = { duration, notes, ...(hidden && { hidden }) }
+      staffMeasureAt(draft, ref).voices[ref.voice]?.events.splice(
+        ref.event,
+        1,
+        bare,
+      )
+    }
+  })
 }
 
 // Writes events before the one that starts at the cursor. That one and what
@@ -364,7 +401,7 @@ export function insertEvents(
   score: Score,
   at: Cursor,
   given: Event[],
-): { score: Score; cursor: Cursor } {
+): Written {
   const { events = [] } = staffMeasureAt(score, at).voices[at.voice] ?? {}
   const starts = eventStarts({ events })
   const first = starts.indexOf(at.tick)
@@ -382,6 +419,10 @@ export function insertEvents(
   if (at.tick + length + ticks(moved) > (starts.at(-1) ?? 0)) {
     throw new WriteRefused('The measure has no room for more')
   }
-  const written = writeEvents(score, at, [...given, ...moved])
-  return { score: written.score, cursor: { ...at, tick: at.tick + length } }
+  const left = withoutMarks(
+    score,
+    moved.map((_, index) => ({ ...at, event: first + index })),
+  )
+  const written = writeEvents(left, at, [...given, ...moved])
+  return { ...written, cursor: { ...at, tick: at.tick + length } }
 }
