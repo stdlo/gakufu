@@ -75,7 +75,7 @@ export function loadEditingWhenIdle(): void {
   const load = () => {
     void loadEditing().catch(() => undefined)
     void loadMusicXmlWriter().catch(() => undefined)
-    void loadSlashChords().catch(() => undefined)
+    void loadMidiWriter().catch(() => undefined)
   }
   if ('requestIdleCallback' in window) requestIdleCallback(load)
   else setTimeout(load, SETTLE_MS)
@@ -221,24 +221,23 @@ export async function loadMusicXmlWriter(): Promise<MusicXmlWriter> {
   return exportMusicXml
 }
 
-type SlashChords = typeof import('@gakufu/theory/slashChords').withSlashChords
+type MidiWriter = typeof import('./midiFile.ts').midiFileOf
 
-let slashChords: SlashChords | undefined
+let midiWriter: MidiWriter | undefined
 
-// What gives the slashes of a score their chords, for a MIDI file of it, once
-// it is here. It is fetched ahead of the tap, as what writes MusicXML is, and
-// brings the guitar's chord shapes, which only the editor has otherwise.
-export function readySlashChords(): SlashChords | undefined {
-  return slashChords
+// What writes a score as a MIDI file, once it is here. It is fetched ahead of
+// the tap, as what writes MusicXML is.
+export function readyMidiWriter(): MidiWriter | undefined {
+  return midiWriter
 }
 
-export async function loadSlashChords(): Promise<SlashChords> {
-  const { withSlashChords } = await fetched(
-    () => import('@gakufu/theory/slashChords'),
+export async function loadMidiWriter(): Promise<MidiWriter> {
+  const { midiFileOf } = await fetched(
+    () => import('./midiFile.ts'),
     'Exporting didn’t load. Check the network, then try again.',
   )
-  slashChords = withSlashChords
-  return withSlashChords
+  midiWriter = midiFileOf
+  return midiFileOf
 }
 
 // What makes a link that holds a score, and reads one. Most visits do

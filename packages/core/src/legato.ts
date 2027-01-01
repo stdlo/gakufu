@@ -5,6 +5,7 @@
 
 import { produce } from 'immer'
 import {
+  MAX_VOICES,
   eventAt,
   partAt,
   staffMeasureAt,
@@ -28,7 +29,6 @@ import {
   type Neck,
   type TabPosition,
 } from './neck.ts'
-import { MAX_VOICES } from './write.ts'
 
 // The neck a part is played on, for a part that is a guitar's.
 export function neckOf({

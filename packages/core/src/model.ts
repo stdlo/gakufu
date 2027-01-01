@@ -14,6 +14,9 @@
 // score without its ticks and take them off on every device.
 export const SCHEMA_VERSION = 8
 
+// How many voices a staff can have.
+export const MAX_VOICES = 2
+
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 export type Alter = -2 | -1 | 0 | 1 | 2
 export type Pitch = { step: Step; alter: Alter; octave: number }

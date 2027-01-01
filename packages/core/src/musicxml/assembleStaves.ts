@@ -4,6 +4,7 @@
 // may still be filled up with rests.
 
 import {
+  MAX_VOICES,
   fermataSide,
   fingerSide,
   handOf,
@@ -22,7 +23,7 @@ import { isSungAt } from '../sungPlaces.ts'
 import { durationTicks } from '../ticks.ts'
 import { endClef, setClefChanges } from '../clefs.ts'
 import { gapRests, restsToWholeTuplet, unprinted } from '../fill.ts'
-import { MAX_VOICES, tiedPieces } from '../write.ts'
+import { tiedPieces } from '../write.ts'
 import { octaveLinesOf } from './assembleOctaveLines.ts'
 import { keepBeams } from './keepBeams.ts'
 import {

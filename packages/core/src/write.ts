@@ -16,6 +16,7 @@ import {
   unprinted,
 } from './fill.ts'
 import {
+  MAX_VOICES,
   eventAt,
   isRest,
   measureMetaAt,
@@ -48,8 +49,6 @@ import {
 // measure. The tick is where an event of that voice starts, or at or
 // past the voice's end.
 export type Cursor = VoiceRef & { tick: number }
-
-export const MAX_VOICES = 2
 
 // Thrown when what is asked can't be written without moving the notes
 // after it: a length that doesn't fit the tuplet it lands in, or a

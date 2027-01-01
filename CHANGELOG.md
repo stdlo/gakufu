@@ -412,6 +412,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - The library says of a score that was read from pages how many issues are left in it, and “No issues left” once you have settled each.
 - What is deleted, lists too, goes into “Trash”, one row at the foot of the library, where each thing says when it goes by itself and has “Put back” and “Delete for good”, and “Empty trash” deletes them all.
 - “Delete for good” and “Empty trash” take a score out of the trash of your other devices too, and say so before. Pages that are nowhere any more are no longer offered to be put back.
+- Gakufu opens with 14 KB less to fetch.
 - “Delete” in “Select” says how many of the ticked rows a search hides, as “Delete 2, 1 not shown”.
 - “Select”, in the menu of any row of the library, ticks as many rows as you like, or all that a search finds, and deletes them at once, with one Undo.
 - Undo of something deleted in the library goes by itself after ten seconds, and puts back all that was deleted last.

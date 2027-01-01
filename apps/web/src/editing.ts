@@ -6,7 +6,7 @@ import type { Score } from '@gakufu/core'
 import { loadFonts } from '@gakufu/render'
 import type { Stored } from './db.ts'
 import { openScore } from './editor.ts'
-import { loadMusicXmlWriter, loadSlashChords } from './lazy.ts'
+import { loadMusicXmlWriter, loadMidiWriter } from './lazy.ts'
 import { setReading } from './modes.ts'
 import { keepInStep } from './newer.ts'
 import type { Held } from './place.ts'
@@ -32,7 +32,7 @@ export async function edit(
 ): Promise<void> {
   // An export of the score is saved within its tap only if this is here.
   void loadMusicXmlWriter().catch(() => undefined)
-  void loadSlashChords().catch(() => undefined)
+  void loadMidiWriter().catch(() => undefined)
   // Notation is measured with the music font, so nothing draws before it.
   await loadFonts()
   // Read in a list, its original pages wait until they are asked for.

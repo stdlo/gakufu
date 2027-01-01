@@ -552,7 +552,7 @@ test('a font fetched before the service worker took over is there with no networ
 
 // The library is all a visit may need, so it is not kept waiting for the
 // editor, the notation, or the music fonts. What it starts with is one file of
-// 169,600 bytes now: more than the limit is to be looked at, and the limit moved
+// 161,600 bytes now: more than the limit is to be looked at, and the limit moved
 // only with a reason.
 test('the scripts the page starts with are under 175,000 bytes gzipped', async () => {
   const page = await readFile(join(dist, 'index.html'), 'utf8')

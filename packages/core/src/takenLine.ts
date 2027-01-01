@@ -11,6 +11,7 @@ import {
 } from './instrumentChange.ts'
 import { HOME_CLEFS } from './measures.ts'
 import {
+  MAX_VOICES,
   eventAt,
   isRest,
   measureMetaAt,
@@ -29,7 +30,6 @@ import { CLEF_SOUNDS } from './staff.ts'
 import { heldSyllables, sungIn } from './sungPlaces.ts'
 import { moveUnchecked } from './take/unsure.ts'
 import { measureTicks, voiceTicks } from './ticks.ts'
-import { MAX_VOICES } from './write.ts'
 
 // A staff of a part, and one of its voices or, with none named, all of them.
 export type Line = { part: number; staff: number; voice?: number }

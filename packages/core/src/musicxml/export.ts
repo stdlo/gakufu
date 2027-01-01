@@ -1,6 +1,7 @@
 // A score as a MusicXML 4.0 document.
 
 import {
+  MAX_VOICES,
   handOf,
   JUMP_WORDS,
   STANDARD_GUITAR_TUNING,
@@ -29,7 +30,6 @@ import {
   TICKS_PER_QUARTER,
   voiceTicks,
 } from '../ticks.ts'
-import { MAX_VOICES } from '../write.ts'
 import { writeCredits } from './credits.ts'
 import { octaveLineMarks } from './writeOctaveLines.ts'
 import {

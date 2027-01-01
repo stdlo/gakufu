@@ -7,6 +7,7 @@ import {
   type TremoloEnd,
 } from '../betweenNotes.ts'
 import {
+  MAX_VOICES,
   fermataSide,
   fingerSide,
   pluckSide,
@@ -36,7 +37,6 @@ import { spelledMark } from '../spelledMarks.ts'
 import { pitchAtStaffLine, slashLine } from '../staff.ts'
 import { isSungAt } from '../sungPlaces.ts'
 import { durationTicks } from '../ticks.ts'
-import { MAX_VOICES } from '../write.ts'
 import { writeHarmony } from './harmony.ts'
 import { circledFinger } from './circledFinger.ts'
 import { onlyWords } from './onlyWords.ts'

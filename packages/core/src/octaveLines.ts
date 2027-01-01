@@ -4,16 +4,16 @@
 
 import { produce } from 'immer'
 import type { StaffRef } from './marksRemoved.ts'
-import type {
-  OctaveLine,
-  OctaveLineKind,
-  Score,
-  Side,
-  Staff,
-  StaffTime,
+import {
+  MAX_VOICES,
+  type OctaveLine,
+  type OctaveLineKind,
+  type Score,
+  type Side,
+  type Staff,
+  type StaffTime,
 } from './model.ts'
 import { eventStarts, voiceTicks } from './ticks.ts'
-import { MAX_VOICES } from './write.ts'
 
 // How many octaves above where it is written a note under a line sounds.
 export const OCTAVES_ABOVE_WRITTEN: Record<OctaveLineKind, number> = {

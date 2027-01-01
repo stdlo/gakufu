@@ -13,9 +13,8 @@
 // The first voice shows its rests, so there it is printed.
 
 import { soundingVoices } from '../joinVoices.ts'
-import { hasMarks } from '../model.ts'
+import { MAX_VOICES, hasMarks } from '../model.ts'
 import { midiNumber } from '../pitch.ts'
-import { MAX_VOICES } from '../write.ts'
 import type { RawEvent, RawPart } from './rawPart.ts'
 import type { Reporter } from './report.ts'
 

@@ -3,9 +3,8 @@
 // that whoever asked can be told in words.
 
 import { countMarks, MARK_NAMES, type MarkName } from './markTable.ts'
-import type { MeasureRef, Score } from './model.ts'
+import { MAX_VOICES, type MeasureRef, type Score } from './model.ts'
 import { repairVoice } from './repair.ts'
-import { MAX_VOICES } from './write.ts'
 
 // How many marks of each kind an edit removed. A kind it removed none of
 // is left out.
