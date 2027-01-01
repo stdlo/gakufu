@@ -786,7 +786,7 @@ test('a book that is open to be cut makes no score that another tab has deleted 
   await button(page, 'Keep 2').click()
   await why.waitFor()
   await page.reload()
-  await button(page, 'New score').waitFor()
+  await button(page, 'New').waitFor()
   assert.equal(await page.getByText(/Studies/).count(), 0)
   assert.deepEqual(errors, [])
 })

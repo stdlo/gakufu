@@ -74,7 +74,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     title: 'The library',
     lines: [
       'Everything you have is here. Press a piece to open it.',
-      '“New score” starts a score or a song. “Import” opens a file, a PDF, or a tab.',
+      '“New” starts a score, a song, or a list. “Import” opens a file, a PDF, or a tab.',
       'The button at the end of a row shares the piece, saves a copy, or deletes it.',
       'To delete many, choose “Select” there, tick them, then “Delete”.',
       '“Trash”, at the foot, keeps what you deleted for 14 days. “Put back” brings it back.',
@@ -200,7 +200,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     title: 'Lists',
     lines: [
       'A list is pieces to play in order: for a lesson, or a setlist.',
-      '“New list”, in the library, makes one. Add pieces, and drag them into order.',
+      '“New”, then “List”, makes one. Add pieces, and drag them into order.',
       'A list opens at its first piece. The bar under it goes to the next.',
       'Turning past the end of a piece opens the next one too.',
       'The arrow at the top left goes back to the list.',

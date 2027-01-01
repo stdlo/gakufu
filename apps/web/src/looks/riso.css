@@ -188,7 +188,6 @@
     :where(
       :is(button, .button):not(
         .tool,
-        .wordmark,
         .issue-line,
         .issue-mark,
         .cut,

@@ -741,7 +741,7 @@ test('what a button of the library opens is alone, under it, and takes and gives
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
   const opened = [
-    ['New score', 'Title'],
+    ['New', 'Title'],
     ['Import PDF', 'PDF or photos'],
     ['Paste a tab', 'Tab or chord sheet'],
     ['Import', 'Open a file'],
@@ -763,7 +763,7 @@ test('what a button of the library opens is alone, under it, and takes and gives
   assert.equal(await focusedName(page), 'Help')
 
   // A press outside closes a form too, and what was typed in it is kept.
-  const newScore = page.getByRole('button', { name: 'New score' })
+  const newScore = page.getByRole('button', { name: 'New', exact: true })
   await newScore.click()
   await page.keyboard.type('Morning')
   await page.mouse.click(40, 700)
@@ -776,7 +776,10 @@ test('what a button of the library opens is alone, under it, and takes and gives
 
 test('Tab goes round inside a popover of the page, and out of a menu, which it closes', async () => {
   const { page, errors } = await openApp()
-  await openFrom(page, 'New score')
+  await openFrom(page, 'New')
+  // The keyboard starts on the title, under the kinds.
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await focusedName(page), 'Score')
   await page.keyboard.press('Shift+Tab')
   assert.equal(await focusedName(page), 'Close')
   await page.keyboard.press('Shift+Tab')
@@ -884,7 +887,7 @@ test('why a file was not opened is said in the popover that is open', async () =
   await page.keyboard.press('Escape')
   await refusal.waitFor({ state: 'detached' })
 
-  await openFrom(page, 'New score')
+  await openFrom(page, 'New')
   await page.evaluate(() => {
     const dataTransfer = new DataTransfer()
     dataTransfer.items.add(new File(['Not music'], 'dropped.txt'))
@@ -892,7 +895,7 @@ test('why a file was not opened is said in the popover that is open', async () =
       new DragEvent('drop', { bubbles: true, dataTransfer }),
     )
   })
-  const form = page.getByRole('dialog', { name: 'New score' })
+  const form = page.getByRole('dialog', { name: 'New' })
   await form.getByRole('alert').getByText('dropped.txt').waitFor()
   assert.equal(await refusal.count(), 1)
   assert.deepEqual(errors, [])
@@ -900,7 +903,7 @@ test('why a file was not opened is said in the popover that is open', async () =
 
 test('a new score with no title, a title too long for a file, or no measures is refused beside its fields', async () => {
   const { page, errors } = await openApp()
-  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
   const make = page.getByRole('button', { name: 'Make a score' })
   const refusal = page.getByRole('alert')
   await make.click()
@@ -982,20 +985,6 @@ test('the question mark opens Help at the mode it is pressed in, with the keys t
   await page.keyboard.type('Why?')
   assert.equal(await page.locator('.text-entry').inputValue(), 'Why?')
   assert.equal(await help.isVisible(), false)
-  assert.deepEqual(errors, [])
-})
-
-test("the app's name turns to kanji at a click, and stays so", async () => {
-  const { page, errors } = await openApp()
-  await page.getByRole('button', { name: 'Gakufu' }).click()
-  const name = page.getByRole('heading', { level: 1 })
-  await name.getByRole('img', { name: '楽譜' }).waitFor()
-  assert.equal(await name.getByRole('button').getAttribute('lang'), 'ja')
-  // It is a drawing with a size, on a device with no Japanese font too.
-  const box = await name.locator('svg path').boundingBox()
-  assert.ok(box && box.width > 30 && box.height > 15)
-  await page.reload()
-  await page.getByRole('heading', { level: 1 }).getByRole('img').waitFor()
   assert.deepEqual(errors, [])
 })
 

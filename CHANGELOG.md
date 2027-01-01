@@ -401,6 +401,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - The app starts in the colours of your theme, light or dark, where it flashed white first, and the bar of the installed window is the theme's, where it was red.
 - The browser's tooltips are gone. A score's status line names the button under the pointer, with its key, and says why a dimmed one does nothing.
 - The app answers a mouse as an application does: the arrow on every button and the hand only on a link to the web, no word of the app selected by a drag or by select all, every button darker while it is held down, a row that can't be dragged off the window, and thin scroll bars in the theme's ink.
+- The library's top line has no name on it: the search and the buttons have its room, Help and Options are their signs alone, and on a phone only “New” has a word.
+- “New” begins a score, a song, or a list, and “New list” is gone from under the scores.
 - One set of names: “Chord” where it said “Stack”, “Words” for the Lyrics mode, “Chord names” for the Chords mode, and “Note” for the editing bar's “More” menu. Find still takes the old names.
 - Find is one line for everything the app does, in a score and in a song: its button, `Ctrl+K`, and `:` all open it, in place of the Commands window and the typed line. With nothing typed it lists what was used most, and then everything else.
 - Help is short. It opens at where you are, with a few lines on what to do there and, over a score, the keys used most in its mode; thirteen short entries are closed under it, and its last line leads to the whole manual. `?` opens it over a score too, where it listed the mode's keys.

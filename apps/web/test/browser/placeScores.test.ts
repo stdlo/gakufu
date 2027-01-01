@@ -57,7 +57,7 @@ import {
 test('a song is on the other device with its mark, and open there it takes a change as it is made, which closes a chord that is pressed', async () => {
   const desk = await device()
   const words = await startKeeping(desk)
-  await desk.getByRole('button', { name: 'New score' }).click()
+  await desk.getByRole('button', { name: 'New', exact: true }).click()
   await desk.getByLabel('Title').fill('Paper Kites')
   await desk.getByText('Song', { exact: true }).click()
   await desk.getByRole('button', { name: 'Make a song' }).click()
@@ -256,7 +256,7 @@ test('a sample or a linked score stored again after it was deleted for good is a
   await desk.context().route(isOfPlace, (route) => route.abort())
   for (const title of ['Aria', 'Jingle Bells']) await deleteScore(desk, title)
   for (const title of ['Aria', 'Jingle Bells']) await deleteForGood(desk, title)
-  await desk.getByRole('button', { name: 'New score' }).click()
+  await desk.getByRole('button', { name: 'New', exact: true }).click()
   await desk.getByRole('button', { name: 'Jingle Bells' }).click()
   await desk.locator('.systems svg').first().waitFor()
   await toLibrary(desk)

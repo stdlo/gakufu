@@ -100,7 +100,7 @@ export async function openSample(page: Page, title: string): Promise<void> {
 }
 
 export async function newScore(page: Page, title: string): Promise<void> {
-  await press(page, 'New score')
+  await press(page, 'New')
   await page.getByLabel('Title').fill(title)
   await page.getByLabel('Measures').fill('2')
   await press(page, 'Make a score')

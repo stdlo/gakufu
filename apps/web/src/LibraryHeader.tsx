@@ -4,26 +4,15 @@ import { useAppKey } from './appKeys.ts'
 import { Icon } from './icons.tsx'
 import { isUnderTools } from './leaving.ts'
 import { OrderMenu } from './OrderMenu.tsx'
-import { isHandheld } from './pointer.ts'
 import { Opener } from './Popover.tsx'
-import { chooseSetting, useSettings } from './settings.ts'
 import { ToolsButton } from './ToolsButton.tsx'
 import { useWholeRow } from './wholeRow.ts'
-import { KANJI_BOX, KANJI_PATH } from './wordmark/kanji.ts'
 
-// The buttons that keep only their icons where the row has no room for their
-// words, the best known icon first.
-const WORDED = [
-  '[popovertarget="options"]',
-  '[popovertarget="import"]',
-  '.tools-opener',
-  '[popovertarget="new-score"]',
-]
-
+// What gives way where the row has no room for every word: those of Import
+// and Tools at once, so that the two are alike, and then that of New.
 function leastNeededWords(header: HTMLElement): Element[] {
-  return WORDED.map((selector) => header.querySelector(selector)).filter(
-    (element) => element !== null,
-  )
+  const newOpener = header.querySelector('[popovertarget="new-score"]')
+  return newOpener ? [header, newOpener] : [header]
 }
 
 // Whether a key that was pressed is typed into something, or belongs to what is
@@ -39,40 +28,11 @@ function isTaken({ target }: KeyboardEvent): boolean {
   )
 }
 
-// The app's name, which a press turns between Latin letters and kanji.
-function Wordmark() {
-  const { wordmark } = useSettings()
-  const isKanji = wordmark === '楽譜'
-  // Under a finger the row is at the foot and the name is not drawn: it is
-  // only the heading a screen reader reads, with nothing to press.
-  if (isHandheld()) return <h1>Gakufu</h1>
-  return (
-    <h1>
-      <button
-        className="wordmark"
-        lang={isKanji ? 'ja' : undefined}
-        aria-description={
-          isKanji ? 'Gakufu, in Latin letters' : 'Gakufu, in Japanese'
-        }
-        onClick={() => chooseSetting('wordmark', isKanji ? 'Gakufu' : '楽譜')}
-      >
-        <span aria-hidden={isKanji}>Gakufu</span>
-        <svg
-          viewBox={KANJI_BOX}
-          role="img"
-          aria-label="楽譜"
-          aria-hidden={!isKanji}
-        >
-          <path d={KANJI_PATH} />
-        </svg>
-      </button>
-    </h1>
-  )
-}
-
-// The top of the library: the app's name, the search with the order of what is
-// under it, and the ways to everything else, in one row. On a phone the search
-// is a button that opens its box where the button is, and Help is in Options.
+// The top of the library: the search with the order of what is under it, and
+// the ways to everything else, in one row. The app's name is not drawn there,
+// since the round label, the tab, and a phone's home screen say it: it is the
+// heading a screen reader reads. On a phone the search is a button that opens
+// its box where the button is, and Help is in Options.
 export function LibraryHeader(props: {
   search: string
   onSearch: (search: string) => void
@@ -118,8 +78,8 @@ export function LibraryHeader(props: {
   }, [])
 
   return (
-    <header ref={header}>
-      <Wordmark />
+    <header ref={header} className="top-line">
+      <h1>Gakufu</h1>
       <div id="search" className={isOpen ? 'search is-open' : 'search'}>
         <input
           ref={box}
@@ -143,7 +103,7 @@ export function LibraryHeader(props: {
       </div>
       <Opener popover="new-score" className="primary">
         <Icon name="plus" />
-        <span>New score</span>
+        <span>New</span>
       </Opener>
       <Opener popover="import">
         <Icon name="import" />

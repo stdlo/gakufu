@@ -90,9 +90,9 @@ test('a tab under the names of its strings is a score, one longer than any song 
   assert.deepEqual(errors, [])
 })
 
-test('“New score” begins an empty song, with its text open to be typed, and what is typed is kept', async () => {
+test('“New” begins an empty song, with its text open to be typed, and what is typed is kept', async () => {
   const { page, errors } = await openApp()
-  await button(page, 'New score').click()
+  await button(page, 'New').click()
   await page.getByText('Song', { exact: true }).click()
   await button(page, 'Make a song').click()
   assert.equal(
@@ -797,9 +797,10 @@ const LONG = [
 // Makes a list of these and opens the first of them, to be read.
 async function readList(page: Page, titles: string[]): Promise<void> {
   await toLibrary(page)
-  await press(button(page, 'New list'))
-  await page.getByLabel('Name of a new list').fill('Evening')
-  await press(button(page, 'Make'))
+  await press(button(page, 'New'))
+  await page.locator('#new-score').getByText('List', { exact: true }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Evening')
+  await press(button(page, 'Make a list'))
   for (const title of titles) {
     await press(button(page, `Add ${title}`))
     await button(page, `Move ${title}`).waitFor()

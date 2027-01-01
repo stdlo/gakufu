@@ -878,7 +878,8 @@ function headerRows(page: Page) {
       '.library > header > :not([hidden])',
     )) {
       const box = child.getBoundingClientRect()
-      if (box.width === 0) continue
+      // The name is cut to one dot, which only a screen reader reads.
+      if (box.width <= 1) continue
       const row = Math.round(box.top + box.height / 2)
       const name =
         child.querySelector('input')?.placeholder ??
@@ -918,13 +919,21 @@ function fitted(page: Page): Promise<void> {
   )
 }
 
-test('the top of the library is one row, on a phone with a button in place of the search, nothing in it touches, and the search alone takes the room that the name leaves in kanji, in every look', async () => {
-  const wide = [
-    ['Gakufu', 'Search', 'New score', 'Import', 'Tools', 'Help', 'Options'],
-  ]
-  const phone = [
-    ['Gakufu', 'New score', 'Import', 'Search', 'Tools', 'Options'],
-  ]
+// The buttons of the library's header that show a word beside their sign.
+function wordedButtons(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.library > header > button')]
+      .filter((button) => {
+        const word = button.querySelector('span')?.getBoundingClientRect()
+        return word !== undefined && word.width > 1 && word.height > 1
+      })
+      .map((button) => button.textContent),
+  )
+}
+
+test('the top of the library is one row with no name on it, on a phone with a button in place of the search and only New in words, and nothing in it touches, in every look', async () => {
+  const wide = [['Search', 'New', 'Import', 'Tools', 'Help', 'Options']]
+  const phone = [['New', 'Import', 'Search', 'Tools', 'Options']]
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     await page.locator(`:root[data-look=${look}]`).waitFor()
@@ -933,34 +942,28 @@ test('the top of the library is one row, on a phone with a button in place of th
       await page.setViewportSize({ width, height: 900 })
       await fitted(page)
       const worn = `${look} at ${width}`
-      const latin = await headerRows(page)
-      assert.deepEqual(latin.rows, width > 560 ? wide : phone, worn)
+      const header = await headerRows(page)
+      assert.deepEqual(header.rows, width > 560 ? wide : phone, worn)
       assert.deepEqual(
-        { touching: latin.touching, slides: latin.slides },
+        { touching: header.touching, slides: header.slides },
         { touching: false, slides: false },
         worn,
       )
-      await page.getByRole('button', { name: 'Gakufu' }).click()
-      await fitted(page)
-      const kanji = await headerRows(page)
-      const searchEnds = ({ places, rows }: typeof latin) => {
-        const [left = 0, , across = 0] =
-          places[rows.flat().indexOf('Search')] ?? []
-        return { left: Math.round(left), right: Math.round(left + across) }
+      // Import and Tools have their words together, or neither has.
+      const worded = await wordedButtons(page)
+      if (width <= 560) assert.deepEqual(worded, ['New'], worn)
+      else if (width >= 821) {
+        assert.deepEqual(worded, ['New', 'Import', 'Tools'], worn)
+      } else {
+        assert.equal(worded.includes('Import'), worded.includes('Tools'), worn)
       }
-      const [before, after] = [searchEnds(latin), searchEnds(kanji)]
-      assert.deepEqual(
-        { touching: kanji.touching, slides: kanji.slides },
-        { touching: false, slides: false },
-        worn,
-      )
-      // On a narrow one a button may have room for its word again.
-      if (width >= 821) {
-        assert.equal(after.right, before.right, worn)
-        assert.ok(after.left < before.left, worn)
-      }
-      await page.getByRole('button', { name: '楽譜' }).click()
     }
+    // The name is what a screen reader reads first, and nothing to press.
+    const name = page.getByRole('heading', { level: 1, name: 'Gakufu' })
+    assert.equal(await name.count(), 1, look)
+    assert.equal(await name.getByRole('button').count(), 0, look)
+    const box = await name.boundingBox()
+    assert.ok(box && box.width <= 1 && box.height <= 1, look)
     assert.deepEqual(errors, [])
     await page.close()
   }
@@ -1087,7 +1090,7 @@ test('no screen shows a “?”, nor two buttons for Help', async () => {
           .map((button) => button.textContent),
       )
   assert.deepEqual(await seen(), ['Help'])
-  for (const name of ['New score', 'Import', 'Options']) {
+  for (const name of ['New', 'Import', 'Options']) {
     await page.getByRole('button', { name }).click()
     assert.deepEqual(await seen(), ['Help'])
     await page.keyboard.press('Escape')

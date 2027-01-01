@@ -11,7 +11,6 @@ import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { loadEditingWhenIdle, loadIssueCounts } from './lazy.ts'
 import { LibraryHeader } from './LibraryHeader.tsx'
-import { NewList, NewListOpener } from './Lists.tsx'
 import { NewScore } from './NewScore.tsx'
 import { useRowKeys } from './libraryKeys.ts'
 import { openChosen } from './openedFile.ts'
@@ -196,7 +195,7 @@ export function Library(props: {
   useRowKeys()
 
   // The sample scores that are not in the library, as in one that was begun
-  // before a sample was added to the app: “New score” has them.
+  // before a sample was added to the app: “New” has them.
   const lacking = held
     ? sampleScores().filter(
         ({ id }) =>
@@ -232,7 +231,7 @@ export function Library(props: {
       <RoundLabel>
         <SourceLink />
       </RoundLabel>
-      <Popover id="new-score" title="New score" {...refusing('new-score')}>
+      <Popover id="new-score" title="New" {...refusing('new-score')}>
         <NewScore samples={lacking} onMade={openScore} />
       </Popover>
       <Popover id="import" title="Import" {...refusing('import')}>
@@ -240,14 +239,6 @@ export function Library(props: {
         <button onClick={() => choose('folder')}>Open a folder</button>
         <Opener popover="import-pdf">Import PDF</Opener>
         <Opener popover="paste-tab">Paste a tab</Opener>
-      </Popover>
-      <Popover
-        id="new-list"
-        title="New list"
-        about="lists"
-        {...refusing('new-list')}
-      >
-        <NewList onRefused={refuse} />
       </Popover>
       <Popover
         id="import-pdf"
@@ -323,7 +314,6 @@ export function Library(props: {
             {syncProblem}
           </p>
         )}
-        {held && held.scores.length > 0 && <NewListOpener />}
       </footer>
     </main>
   )

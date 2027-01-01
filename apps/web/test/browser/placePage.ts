@@ -147,7 +147,7 @@ export async function personOf(words: string): Promise<Identity> {
 }
 
 export async function makeScore(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByLabel('Title').fill(title)
   await page.getByLabel('Instrument').selectOption('recorder')
   await page.getByLabel('Measures').fill('2')
@@ -430,9 +430,10 @@ export async function makeList(
   name: string,
   titles: string[],
 ): Promise<void> {
-  await page.getByRole('button', { name: 'New list' }).click()
-  await page.getByLabel('Name of a new list').fill(name)
-  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('#new-score').getByText('List', { exact: true }).click()
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByRole('button', { name: 'Make a list', exact: true }).click()
   for (const title of titles) {
     await page.getByRole('button', { name: `Add ${title}` }).click()
     await page

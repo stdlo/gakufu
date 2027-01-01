@@ -1,5 +1,5 @@
-/* The library: the app's name and the ways to everything in one row, and under
-   it all there is in one list. */
+/* The library: the search and the ways to everything in one row, and under it
+   all there is in one list. */
 .library {
   position: relative;
   display: flex;
@@ -19,7 +19,7 @@
 
 /* Until its words are fitted to the row, which takes a frame, what of it is too
    wide makes the page no wider. */
-.library > header:has(.wordmark) {
+.library > .top-line {
   flex-wrap: nowrap;
   overflow-x: clip;
   overflow-clip-margin: var(--space-6);
@@ -59,41 +59,16 @@
   }
 }
 
-.library h1 {
-  margin-right: var(--space-8);
-}
-
-/* The app's name, which a click turns between Latin letters and kanji.
-   The kanji are a drawing, as tall as the letters' capitals and a little
-   more, and the search takes the room that they leave. */
-.wordmark {
-  display: flex;
-  align-items: center;
-  padding: 0;
-  font-family: var(--title-font);
-  font-size: 1.7rem;
-  font-weight: 400;
-  background: none;
-  border: none;
-}
-
-.wordmark > [aria-hidden='true'] {
-  display: none;
-}
-
-.wordmark svg {
-  height: 1.45rem;
-  /* Its own shape, or a row with little room would leave it none. */
-  aspect-ratio: 1898 / 926;
-  max-width: none;
-  fill: currentColor;
-}
-
-@media (hover: hover) {
-  .library .wordmark:hover {
-    background: none;
-    color: var(--accent);
-  }
+/* The app's name is the heading a screen reader reads, and is not drawn: the
+   round label says it, and the row is the search's and the buttons'. */
+.library > .top-line > h1 {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* The search stands in the row, and has a button in the row where it does not. */
@@ -169,10 +144,23 @@
   white-space: nowrap;
 }
 
-/* What the row has no room for the words of, which stay for a screen reader:
-   `LibraryHeader.tsx` says in what order. Help's word gives its room to the
-   others, since its sign is known. */
-.library > header > :is([data-short], [popovertarget='help']) > span {
+/* Help and Options are their signs alone, which every app has, a little
+   apart from what makes and brings music. */
+.library > .top-line > [popovertarget='help'] {
+  margin-left: var(--space-8);
+}
+
+/* What has no word in sight keeps it for a screen reader: Help and Options
+   always, and what the row has no room for the words of, in the order
+   `LibraryHeader.tsx` says. */
+.library
+  > .top-line[data-short]
+  > :is([popovertarget='import'], .tools-opener)
+  > span,
+.library
+  > header
+  > :is([data-short], [popovertarget='help'], [popovertarget='options'])
+  > span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -180,21 +168,25 @@
   clip-path: inset(50%);
 }
 
-/* On a phone the row holds the name and five buttons as wide as a fingertip,
-   and the search opens under it. */
+/* On a phone the row holds New, with its word, and four buttons as wide as a
+   fingertip, each its sign alone, and the search opens under it. */
 @media (max-width: 560px) {
-  .library > header:has(.wordmark) {
+  .library > .top-line {
     display: grid;
-    grid-template-columns: 1fr repeat(5, max-content);
-    gap: var(--space-4) var(--space-2);
+    grid-template-columns: 1fr repeat(4, max-content);
+    gap: var(--space-4);
   }
 
-  .library h1:has(.wordmark) {
-    margin-right: 0;
+  .library > .top-line > button:not(.primary) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .library .wordmark {
-    font-size: min(1.7rem, 6.4vw);
+  .library > .top-line > [popovertarget='help'] {
+    margin-left: 0;
   }
 
   /* No wider where the browser sets letters larger, so that the last of them
@@ -900,27 +892,12 @@
   margin: var(--space-8) 0;
 }
 
-/* Under the scores: what is said of where they are kept, and until there is
-   a list, the button that makes one. */
+/* Under the scores: what is said of where they are kept. */
 .library > footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-8) var(--space-16);
-}
-
-.library > footer > .new-list {
-  margin-left: auto;
-}
-
-#new-list form {
-  display: flex;
-  gap: var(--space-8);
-}
-
-#new-list form > input {
-  flex: 1;
-  min-width: 0;
 }
 
 /* A list's own page: its name is a box to change it in, and each of its
@@ -990,7 +967,7 @@
   }
 
   .library[data-help='library'] > header,
-  .library[data-help='library'] > header:has(.wordmark) {
+  .library[data-help='library'] > .top-line {
     position: fixed;
     z-index: 4;
     top: auto;
@@ -1007,17 +984,6 @@
     background: none;
     box-shadow: none;
     clip-path: none;
-  }
-
-  /* The name stays a heading for a screen reader and is not drawn. */
-  .library[data-help='library'] > header > h1 {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 
   .library[data-help='library'] > header > button {

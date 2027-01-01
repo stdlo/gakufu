@@ -70,7 +70,7 @@ test('on a phone the piano keys are asked for from Find, are there while notes a
 
 test("a recorder's piano keys are its own notes, and a guitar's give way to its neck", async () => {
   const { page, errors } = await openApp()
-  await press(page, 'New score')
+  await press(page, 'New')
   await page.getByLabel('Title').fill('Whistle')
   await page.getByLabel('Instrument').selectOption('recorder')
   await press(page, 'Make a score')
@@ -709,9 +709,10 @@ for (const [width, height] of UPRIGHT) {
     await toLibrary(page)
     await keepPages(page, printedPdf(1), 'Etude')
     await toLibrary(page)
-    await press(page, 'New list')
-    await page.getByLabel('Name of a new list').fill('Evening')
-    await press(page, 'Make', 'Add Ode to Joy')
+    await press(page, 'New')
+    await page.locator('#new-score').getByText('List', { exact: true }).click()
+    await page.getByLabel('Name', { exact: true }).fill('Evening')
+    await press(page, 'Make a list', 'Add Ode to Joy')
     const list = page.url()
     // It is read as it is stored.
     await press(page, 'Read')

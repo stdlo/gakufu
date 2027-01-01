@@ -9,9 +9,10 @@ import { flushSync } from 'react-dom'
 import { isPhoneSized } from './screenSizes.ts'
 import type { HelpEntry } from './helpEntries.ts'
 
-// What the keyboard starts on in a popover: its first control, and of a
-// setting's choices the one that is chosen. A field that waits is left until it
-// is pressed.
+// What the keyboard starts on in a popover: the control that is marked as its
+// start, or else its first control, and of a setting's choices the one that is
+// chosen. A field that waits is left until it is pressed.
+const STARTS_AT = '[data-starts]'
 const FIRST_CONTROL =
   'input:not([type=radio], [data-waits]), input:checked, select, textarea, button, a[href]'
 
@@ -298,7 +299,8 @@ export function Popover(props: {
       flushSync(() => setMade(true))
       const first = isWithScore
         ? undefined
-        : body.current?.querySelector(FIRST_CONTROL)
+        : (body.current?.querySelector(STARTS_AT) ??
+          body.current?.querySelector(FIRST_CONTROL))
       body.current?.querySelector('[autofocus]')?.removeAttribute('autofocus')
       first?.setAttribute('autofocus', '')
       return

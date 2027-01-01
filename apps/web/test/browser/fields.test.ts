@@ -37,7 +37,6 @@ const FIELDS: Record<string, string> = {
   'LibraryHeader.tsx': '#search',
   'LineBox.tsx': '.find-line',
   'ListPage.tsx': '.list-page > header > input',
-  'Lists.tsx': '[aria-label="Name of a new list"]',
   'NewScore.tsx': '#new-score',
   'PartForm.tsx': '#part-as-score',
   'PasteTab.tsx': '#paste-tab',
@@ -123,7 +122,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await look()
   await close()
   await lookIn('Options', 'Help')
-  await lookIn('New score')
+  await lookIn('New')
   await lookIn('Import', 'Paste a tab')
   await press(page, 'Import', 'Import PDF')
   await page.getByText('A script, for lyrics too').tap()
@@ -194,10 +193,11 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   await fetchLooks(page)
-  await press(page, 'New list')
-  await page.getByLabel('Name of a new list').fill('Lesson')
+  await press(page, 'New')
+  await page.locator('#new-score').getByText('List', { exact: true }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Lesson')
   await look()
-  await press(page, 'Make')
+  await press(page, 'Make a list')
   await page.locator('.list-page').waitFor()
   await look()
   await page.goto(address)

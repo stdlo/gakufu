@@ -665,7 +665,7 @@ for (const width of PHONES) {
     const { page, errors } = await openApp(width)
     await assertUsable(page, 'The library')
     for (const panels of [
-      ...[['New score'], ['Import'], ['Options']],
+      ...[['New'], ['Import'], ['Options']],
       ...[
         ['Import', 'Import PDF'],
         ['Import', 'Paste a tab'],

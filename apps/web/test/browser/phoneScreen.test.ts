@@ -215,7 +215,7 @@ for (const [width, height] of [
           .map((box) => box.className),
       )
     for (const names of [
-      ...[['New score'], ['Import', 'Import PDF']],
+      ...[['New'], ['Import', 'Import PDF']],
       ...[['Import', 'Paste a tab'], ['Options']],
     ]) {
       await press(page, ...names)
@@ -374,7 +374,7 @@ for (const [held, width, height, insets] of [
 for (const width of [390, 360, 320]) {
   test(`a piano key writes its pitch in its octave, spelled in the key signature, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, 664)
-    await press(page, 'New score')
+    await press(page, 'New')
     await page.getByLabel('Title').fill('Keys')
     await page.getByLabel('Key').selectOption('E♭ major')
     await press(page, 'Make a score')

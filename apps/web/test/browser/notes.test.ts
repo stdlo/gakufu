@@ -2047,9 +2047,10 @@ test('a library that lists its scores, from before scores were put in lists, is 
     sources,
   })
 
-  await page.getByRole('button', { name: 'New list' }).click()
-  await page.getByLabel('Name of a new list').fill('Evening')
-  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('#new-score').getByText('List', { exact: true }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Evening')
+  await page.getByRole('button', { name: 'Make a list', exact: true }).click()
   await page.getByRole('button', { name: `Add ${title}` }).click()
   await page
     .getByRole('button', { name: `Move ${title}`, exact: true })

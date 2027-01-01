@@ -1,53 +1,11 @@
 import { useHere } from './book/useHere.tsx'
-import { deleteList, newId, saveList } from './db.ts'
+import { deleteList } from './db.ts'
 import { RowLink } from './LibraryRow.tsx'
-import { listAddress, newList } from './lists.ts'
+import { listAddress } from './lists.ts'
 import { Menu, type MenuItem } from './Menu.tsx'
 import { keepPlace } from './places.ts'
-import { Opener } from './Popover.tsx'
 import type { ListShown } from './shelf.ts'
 import type { Listed } from './stored.ts'
-
-// Opens the box a new list is named in.
-export function NewListOpener() {
-  return (
-    <Opener popover="new-list" className="new-list">
-      New list
-    </Opener>
-  )
-}
-
-// Names a new list. Its page, where its scores are chosen, opens then.
-export function NewList(props: { onRefused: (why: string) => void }) {
-  async function make(form: HTMLFormElement) {
-    const name = String(new FormData(form).get('name')).trim()
-    if (!name) return
-    const list = newList(newId(), name)
-    try {
-      await saveList(list)
-      location.hash = listAddress(list.id)
-    } catch (error) {
-      props.onRefused(notStored(error))
-    }
-  }
-
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault()
-        void make(event.currentTarget)
-      }}
-    >
-      <input
-        name="name"
-        aria-label="Name of a new list"
-        maxLength={80}
-        autoComplete="off"
-      />
-      <button type="submit">Make</button>
-    </form>
-  )
-}
 
 export function notStored(error: unknown): string {
   return (

@@ -188,9 +188,10 @@ async function choose(page: Page, row: string, item: string): Promise<void> {
 }
 
 async function makeList(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'New list' }).click()
-  await page.getByLabel('Name of a new list').fill(name)
-  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('#new-score').getByText('List', { exact: true }).click()
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByRole('button', { name: 'Make a list', exact: true }).click()
   await page.getByRole('button', { name: 'Add Ode to Joy' }).click()
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('link', { name: new RegExp(`^${name}`) }).waitFor()
@@ -383,7 +384,7 @@ test('a piece in a closed book is found, and shown with the name of its book', a
 test('a song comes first once it is opened, and goes in a list but not in a book', async () => {
   const { page, errors } = await openLibrary()
   await putBook(page, 'Studies', 2)
-  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByLabel('Title').fill('Paper Kites')
   await page.getByText('Song', { exact: true }).click()
   await page.getByRole('button', { name: 'Make a song' }).click()
@@ -400,9 +401,10 @@ test('a song comes first once it is opened, and goes in a list but not in a book
   assert.equal(await add.count(), 0)
   await page.getByRole('link', { name: 'Back to the library' }).click()
 
-  await page.getByRole('button', { name: 'New list' }).click()
-  await page.getByLabel('Name of a new list').fill('Evening')
-  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('#new-score').getByText('List', { exact: true }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Evening')
+  await page.getByRole('button', { name: 'Make a list', exact: true }).click()
   await add.click()
   await page.getByRole('link', { name: 'Back to the library' }).click()
   const list = page.getByRole('link', { name: /^Evening/ })
@@ -668,7 +670,7 @@ test('“/” goes to the search from anywhere in the library, but not from wher
   await page.keyboard.press('Escape')
   assert.equal(await box.inputValue(), '')
 
-  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.keyboard.type('1/2')
   const title = page.getByRole('textbox', { name: 'Title' })
   assert.equal(await title.inputValue(), '1/2')
@@ -676,7 +678,7 @@ test('“/” goes to the search from anywhere in the library, but not from wher
   assert.deepEqual(errors, [])
 })
 
-test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, with a word on New score alone and the app’s name left to a screen reader, on the narrowest too, in every look', async () => {
+test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, with a word on New alone and the app’s name left to a screen reader, on the narrowest too, in every look', async () => {
   for (const [look, width] of [
     ['label', 320],
     ['riso', 320],
@@ -694,7 +696,7 @@ test('a phone’s library has its buttons in one line at the foot and Options at
     await page.locator(`:root[data-look=${look}]`).waitFor()
     await page.evaluate(() => document.fonts.ready)
     const worn = `${look}, ${width} wide`
-    const names = ['New score', 'Import', 'Search', 'Tools', 'Options']
+    const names = ['New', 'Import', 'Search', 'Tools', 'Options']
     const boxes = await Promise.all(
       names.map((name) =>
         page.getByRole('button', { name, exact: true }).boundingBox(),
@@ -719,7 +721,7 @@ test('a phone’s library has its buttons in one line at the foot and Options at
           .filter((word) => word.getBoundingClientRect().width > 1)
           .map((word) => word.textContent),
       )
-    assert.deepEqual(worded, ['New score'], worn)
+    assert.deepEqual(worded, ['New'], worn)
     const name = page.getByRole('heading', { name: 'Gakufu', level: 1 })
     assert.deepEqual(await name.boundingBox().then((box) => box?.width), 1)
     // The last row is clear of the line at the foot.

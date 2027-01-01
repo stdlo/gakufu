@@ -57,9 +57,10 @@ async function openList(
   await toLibrary(page)
   await paste(page)
   await toLibrary(page)
-  await press(button(page, 'New list'), by)
-  await page.getByLabel('Name of a new list').fill(LIST)
-  await press(button(page, 'Make'), by)
+  await press(button(page, 'New'), by)
+  await page.locator('#new-score').getByText('List', { exact: true }).click()
+  await page.getByLabel('Name', { exact: true }).fill(LIST)
+  await press(button(page, 'Make a list'), by)
   for (const title of PIECES) {
     await press(button(page, `Add ${title}`), by)
     await button(page, `Move ${title}`).waitFor()

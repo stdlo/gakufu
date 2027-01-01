@@ -30,8 +30,6 @@ const OFFERED = {
   measureNumbers: ['shown', 'hidden'],
   octaveMarks: ['shown', 'hidden'],
   hints: ['shown', 'hidden'],
-  // The app's name over the library, in Latin letters or in kanji.
-  wordmark: ['Gakufu', '楽譜'],
   // How the keys reach one note of a chord: by keys of their own, or by
   // the keys that go from staff to staff as well. Both are there to be
   // tried, until one is kept.
@@ -100,7 +98,6 @@ const DEFAULTS: Settings = {
   redoKey: 'own',
   circle: 'on',
   thumb: 'right',
-  wordmark: 'Gakufu',
   hands: 'staff',
   panelNames: 'hidden',
   libraryOrder: 'opened',

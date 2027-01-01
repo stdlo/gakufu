@@ -32,7 +32,7 @@ export async function newRecorderScore(
   title: string,
   measures = 2,
 ): Promise<void> {
-  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByLabel('Title').fill(title)
   await page.getByLabel('Instrument').selectOption('recorder')
   await page.getByLabel('Measures').fill(String(measures))
@@ -550,7 +550,7 @@ export function staffMeasures(score: Score) {
 }
 
 export async function newPianoScore(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.getByLabel('Title').fill(title)
   await page.getByLabel('Instrument').selectOption('piano')
   await page.getByLabel('Measures').fill('2')

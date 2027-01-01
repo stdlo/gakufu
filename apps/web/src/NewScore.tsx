@@ -1,8 +1,10 @@
 import { newScore, type Score } from '@gakufu/core'
 import { useRef, useState } from 'react'
-import { newId, saveScore, storeLacking } from './db.ts'
+import { newId, saveList, saveScore, storeLacking } from './db.ts'
 import { INSTRUMENT_NAMES, INSTRUMENTS } from './instrument.ts'
 import { loadSongs } from './lazy.ts'
+import { notStored } from './Lists.tsx'
+import { listAddress, newList } from './lists.ts'
 import { MAJOR_KEYS } from './musicKeys.ts'
 import { tooLongFor } from './names.ts'
 
@@ -10,14 +12,23 @@ const TIMES = ['2/4', '3/4', '4/4', '6/8', '2/2', '3/8', '9/8', '12/8']
 
 const NOT_STORED = 'The browser refused to store the score. '
 
-// The form a score or a song is begun from, and under it the sample scores that
-// the library lacks, each to be had again.
+// What can be begun, with the name each has on the form.
+const KINDS = [
+  ['score', 'Score'],
+  ['song', 'Song'],
+  ['list', 'List'],
+] as const
+
+type Kind = (typeof KINDS)[number][0]
+
+// The form a score, a song, or a list is begun from, and under it the sample
+// scores that the library lacks, each to be had again.
 export function NewScore(props: {
   samples: Score[]
   onMade: (id: string) => void
 }) {
   const [problem, setProblem] = useState<string>()
-  const [isSong, setSong] = useState(false)
+  const [kind, setKind] = useState<Kind>('score')
   const title = useRef<HTMLInputElement>(null)
   const measures = useRef<HTMLInputElement>(null)
   const artist = useRef<HTMLInputElement>(null)
@@ -31,12 +42,15 @@ export function NewScore(props: {
     setProblem(undefined)
     const named = String(form.get('title')).trim()
     if (!named) {
-      const what = isSong ? 'song' : 'score'
-      return refuse(`A ${what} needs a title.`, title.current)
+      const lacks = kind === 'list' ? 'name' : 'title'
+      return refuse(`A ${kind} needs a ${lacks}.`, title.current)
     }
+    if (kind === 'list') return makeList(named)
     const tooLong = tooLongFor('title', named)
     if (tooLong) return refuse(tooLong, title.current)
-    if (isSong) return makeSong(named, String(form.get('artist')).trim())
+    if (kind === 'song') {
+      return makeSong(named, String(form.get('artist')).trim())
+    }
     const count = Number(form.get('measures'))
     if (!Number.isInteger(count) || count < 1) {
       return refuse('Measures: a whole number, 1 or more.', measures.current)
@@ -72,6 +86,17 @@ export function NewScore(props: {
     }
   }
 
+  // Its page, where its scores are chosen, opens then.
+  async function makeList(name: string) {
+    const list = newList(newId(), name)
+    try {
+      await saveList(list)
+    } catch (error) {
+      return setProblem(notStored(error))
+    }
+    location.hash = listAddress(list.id)
+  }
+
   async function addSample(sample: Score) {
     setProblem(undefined)
     let id: string
@@ -96,36 +121,38 @@ export function NewScore(props: {
           void make(new FormData(event.currentTarget))
         }}
       >
-        <label className="field">
-          <span>Title</span>
-          <input name="title" ref={title} autoComplete="off" />
-        </label>
         <div className="segmented" role="radiogroup" aria-label="Kind">
-          <label>
-            <input
-              type="radio"
-              name="kind"
-              checked={!isSong}
-              onChange={() => setSong(false)}
-            />
-            <span>Score</span>
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="kind"
-              checked={isSong}
-              onChange={() => setSong(true)}
-            />
-            <span>Song</span>
-          </label>
+          {KINDS.map(([one, name]) => (
+            <label key={one}>
+              <input
+                type="radio"
+                name="kind"
+                checked={kind === one}
+                onChange={() => setKind(one)}
+              />
+              <span>{name}</span>
+            </label>
+          ))}
         </div>
-        {isSong ? (
+        <label className="field">
+          <span>{kind === 'list' ? 'Name' : 'Title'}</span>
+          <input
+            name="title"
+            ref={title}
+            // What is typed after New is the title, whatever kind is chosen
+            // over it.
+            data-starts
+            autoComplete="off"
+            maxLength={kind === 'list' ? 80 : undefined}
+          />
+        </label>
+        {kind === 'song' && (
           <label className="field">
             <span>Artist</span>
             <input name="artist" ref={artist} autoComplete="off" />
           </label>
-        ) : (
+        )}
+        {kind === 'score' && (
           <div className="fields">
             <label className="field">
               <span>Instrument</span>
@@ -173,7 +200,7 @@ export function NewScore(props: {
           </p>
         )}
         <button type="submit" className="primary">
-          {isSong ? 'Make a song' : 'Make a score'}
+          Make a {kind}
         </button>
       </form>
       {props.samples.length > 0 && (
