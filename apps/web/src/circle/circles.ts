@@ -107,7 +107,7 @@ export type Choice = {
   command?: Command
   ring?: Choice[]
   // What is said once it is made, for one that takes away what is written or
-  // writes over it. A slide has to come to rest on one of these.
+  // writes over it. A slide always has to come to rest on one of these.
   takesAway?: string
   // The way back from the choices of a choice to the circle they came from.
   goesBack?: true

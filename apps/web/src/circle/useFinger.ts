@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { isPressAgain } from '../pointer.ts'
 import { keepPageStill, takeFinger } from '../stillPage.ts'
 import { getEditor } from '../store.ts'
-import type { Choice, Held } from './circles.ts'
+import { isOfThePage, type Choice, type Held } from './circles.ts'
 import {
   awayFrom,
   between,
@@ -22,8 +22,8 @@ import {
 } from './ring.ts'
 
 // How long, in milliseconds, a finger rests on a choice that has choices of its
-// own before they open round it, and on one that takes music away before that is
-// lit, and how far, in CSS pixels, it goes in that time and is still resting.
+// own before they open round it, and on one that has to be rested on before that
+// is lit, and how far, in CSS pixels, it goes in that time and is still resting.
 const REST_MS = 300
 const REST_REACH = 8
 // How far a tap slips and is still one.
@@ -69,6 +69,14 @@ export function middleNear(layer: HTMLElement, at: Point): Point {
 function slideFrom(at: Point, middle: Point): Slide {
   const mayKnow = getEditor().mode.name !== 'view'
   return startSlide(at, middle, performance.now(), mayKnow)
+}
+
+// Whether a slide has to come to rest on a choice before lifting the finger does
+// it: on one that takes music away, and while viewing on every one that is for
+// the music, since a scroll that began with a rest passes over them.
+function hasToRestOn({ takesAway }: Choice, { kind }: Held): boolean {
+  const isViewing = getEditor().mode.name === 'view'
+  return takesAway !== undefined || (isViewing && !isOfThePage(kind))
 }
 
 // A finger that is down: where it came down, where it is, and where it last came
@@ -212,13 +220,14 @@ export function useFinger(props: {
     const { at } = on
     const { choice, isOnWayBack } = meantIn(ring, slide, at)
     const isWhereItWas = choice === on.on && isOnWayBack === on.isOnWayBack
-    if (!isWhereItWas) light(on, choice?.takesAway ? undefined : choice)
+    const waits = choice !== undefined && hasToRestOn(choice, held)
+    if (!isWhereItWas) light(on, waits && !isOnWayBack ? undefined : choice)
     else if (awayFrom(on.rested, at) <= REST_REACH) return
     on.on = choice
     on.isOnWayBack = isOnWayBack
     on.rested = at
     clearTimeout(resting.current)
-    if (!isOnWayBack && !choice?.ring && !choice?.takesAway) {
+    if (!isOnWayBack && !choice?.ring && !waits) {
       setRest(undefined)
       return
     }
@@ -266,7 +275,7 @@ export function useFinger(props: {
     }
     if (on.lit) props.onChoose(on.lit)
     // Let go where it opened, the circle stays open for a tap, and so it does
-    // where a finger was on what takes music away and had not come to rest.
+    // where a finger was on a choice that it had not come to rest on.
     else if (on.slide && (on.slide.kind === 'resting' || on.on)) return
     else props.onBack()
   }

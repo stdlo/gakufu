@@ -11,6 +11,7 @@ import {
   choice,
   circleOn,
   holderOn,
+  isLit,
   motionsOf,
   openIn,
   opened,
@@ -134,6 +135,7 @@ for (const look of LOOKS) {
       `open-circle, 150 ms, at ${placed(note)}`,
     ])
     await finger.by(0, -70)
+    await isLit(page, 'Sharp')
     await finger.up()
     await page.locator('.circle-parting').waitFor({ state: 'attached' })
     assert.deepEqual(

@@ -361,6 +361,7 @@ test('a choice waits for no motion: with all of it standing still, one is made a
     await finger.down(await notehead(page, index))
     await circleOn(page).waitFor()
     await finger.by(0, -70)
+    await isLit(page, 'Sharp')
     await finger.up()
     await circleOn(page).waitFor({ state: 'detached' })
     assert.deepEqual(await raised(page), after)
@@ -374,6 +375,7 @@ test('the choice that is made lands on the note where the change has left it, an
   await finger.down(await notehead(page, 2))
   await circleOn(page).waitFor()
   await finger.by(0, -70)
+  await isLit(page, 'Sharp')
   await finger.up()
   const landing = page.locator('.circle-parting .is-chosen > button')
   await landing.waitFor()
@@ -406,7 +408,7 @@ test('for a person who asked for less motion the circle only appears and goes', 
   await circleOn(page).waitFor()
   assert.equal(await moving(), 0)
   await finger.by(0, -70)
-  assert.equal(await choice(page, 'Sharp').getAttribute('data-lit'), 'true')
+  await isLit(page, 'Sharp')
   assert.equal(await moving(), 0)
   await finger.up()
   await circleOn(page).waitFor({ state: 'detached' })
@@ -431,6 +433,7 @@ test('Length opens a second circle where the finger rests on it, with the length
     'true',
   )
   await finger.by(55, 55)
+  await isLit(page, 'Eighth')
   await finger.up()
   await circleOn(page).waitFor({ state: 'detached' })
   assert.equal((await stored(page, ODE))[1], 'E4 eighth')
@@ -640,6 +643,44 @@ test('with several notes selected the button by the thumb opens their circle, an
     'rest quarter',
     'G4 quarter',
   ])
+  assert.deepEqual(errors, [])
+})
+
+test('while a score is only read, a scroll that began with a rest makes no choice as it passes one, and a finger that stops on a choice for 300 milliseconds makes it', async () => {
+  const { page, errors, finger } = await openApp()
+  const note = await notehead(page, 1)
+  // Only the test moves the clock, which says how long the finger rests.
+  await page.clock.install()
+  await stopClockIn(page, 0)
+  await finger.down(note)
+  await page.clock.runFor(500)
+  await circleOn(page).waitFor()
+  await finger.by(0, -84)
+  await page.clock.runFor(250)
+  assert.equal(await page.locator('[data-lit]').count(), 0)
+  await finger.up()
+  assert.deepEqual(await raised(page), [0, 0, 0, 0])
+  assert.equal(await modeNow(page), 'view')
+  // It is a tap away then.
+  assert.equal(await choice(page, 'Sharp').isVisible(), true)
+  await page.keyboard.press('Escape')
+
+  await finger.down(note)
+  await page.clock.runFor(500)
+  await circleOn(page).waitFor()
+  await finger.by(0, -84)
+  await page.clock.runFor(300)
+  await isLit(page, 'Sharp')
+  await finger.up()
+  assert.deepEqual(await raised(page), [0, 1, 0, 0])
+
+  // While it is changed, a slide needs no rest.
+  await finger.down(await notehead(page, 1))
+  await page.clock.runFor(500)
+  await circleOn(page).waitFor()
+  await finger.by(0, 84)
+  await finger.up()
+  assert.deepEqual(await raised(page), [0, 0, 0, 0])
   assert.deepEqual(errors, [])
 })
 
