@@ -678,7 +678,53 @@ test('“/” goes to the search from anywhere in the library, but not from wher
   assert.deepEqual(errors, [])
 })
 
-test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, with a word on New alone and the app’s name left to a screen reader, on the narrowest too, in every look', async () => {
+// Checks that the app's name is a heading at the left of the top with nothing
+// to press, in letters larger than a row's, on one line with Options at the
+// right, and that the list starts under both.
+async function assertHeads(page: Page, worn: string): Promise<void> {
+  const name = page.getByRole('heading', { name: 'Gakufu', level: 1 })
+  assert.equal(await name.getByRole('button').count(), 0, worn)
+  const { left, right, middle, size } = await name.evaluate((heading) => {
+    const letters = document.createRange()
+    letters.selectNodeContents(heading)
+    const { left, right, top, bottom } = letters.getBoundingClientRect()
+    const size = Number.parseFloat(getComputedStyle(heading).fontSize)
+    return { left, right, middle: (top + bottom) / 2, size }
+  })
+  const options = await page
+    .getByRole('button', { name: 'Options', exact: true })
+    .boundingBox()
+  const first = await page.locator('.library .rows > li').first().boundingBox()
+  assert.ok(options && first, worn)
+  assert.ok(left >= 8 && left <= 16, `${worn}: the name is ${left} in`)
+  assert.ok(right < options.x, worn)
+  const off = Math.abs(middle - options.y - options.height / 2)
+  assert.ok(off <= 2, `${worn}: the name is ${off} off the line of Options`)
+  assert.ok(size >= 24, `${worn}: letters of ${size}`)
+  assert.ok(first.y >= options.y + options.height, worn)
+}
+
+test('a tablet’s library has the app’s name at the left of Options and the list under both, held either way, in every look', async () => {
+  for (const look of ['label', 'riso', 'sheer']) {
+    const { page, errors } = await openLibrary({
+      ...PHONE,
+      viewport: { width: 820, height: 1180 },
+    })
+    await page.evaluate((chosen) => {
+      localStorage.setItem('gakufu.settings', JSON.stringify({ look: chosen }))
+    }, look)
+    await page.reload()
+    await page.locator(`:root[data-look=${look}]`).waitFor()
+    await page.locator('.library .rows > li').first().waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    await assertHeads(page, `${look}, upright`)
+    await page.setViewportSize({ width: 1180, height: 820 })
+    await assertHeads(page, `${look}, on its side`)
+    assert.deepEqual(errors, [])
+  }
+})
+
+test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, with a word on New alone, and the app’s name at the left of Options, on the narrowest too, in every look', async () => {
   for (const [look, width] of [
     ['label', 320],
     ['riso', 320],
@@ -722,8 +768,7 @@ test('a phone’s library has its buttons in one line at the foot and Options at
           .map((word) => word.textContent),
       )
     assert.deepEqual(worded, ['New'], worn)
-    const name = page.getByRole('heading', { name: 'Gakufu', level: 1 })
-    assert.deepEqual(await name.boundingBox().then((box) => box?.width), 1)
+    await assertHeads(page, worn)
     // The last row is clear of the line at the foot.
     await page.keyboard.press('End')
     const last = await page.getByRole('link').last().boundingBox()

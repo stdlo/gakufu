@@ -30,10 +30,11 @@ function isTaken({ target }: KeyboardEvent): boolean {
 }
 
 // The top of the library: the search with the order of what is under it, and
-// the ways to everything else, in one row. The app's name is not drawn there,
-// since the round label, the tab, and a phone's home screen say it: it is the
-// heading a screen reader reads. On a phone the search is a button that opens
-// its box where the button is, and Help is in Options.
+// the ways to everything else, in one row. The app's name is its heading: on a
+// computer, where the round label and the tab say it, only a screen reader has
+// it. On a phone and a tablet it is at the top beside Options, with the rest at
+// the foot, the search a button that opens its box where the button is, and
+// Help in Options.
 export function LibraryHeader(props: {
   search: string
   onSearch: (search: string) => void

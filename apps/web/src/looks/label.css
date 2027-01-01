@@ -203,6 +203,13 @@
     text-transform: uppercase;
   }
 
+  [data-look='label'] .top-line > h1 {
+    font-family: var(--title-font);
+    font-size: 2.1rem;
+    font-weight: 400;
+    letter-spacing: normal;
+  }
+
   /* In the library each score is a sleeve with its spine showing. */
   [data-look='label'] :is(.library, .record) .rows > li {
     border-left: 6px solid var(--ink);

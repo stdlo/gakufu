@@ -100,16 +100,26 @@
   }
 }
 
-/* The app's name is the heading a screen reader reads, and is not drawn: the
-   round label says it, and the row is the search's and the buttons'. */
-.library > .top-line > h1 {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+/* Each look sets the name in letters of its own. */
+.top-line > h1 {
+  font-size: 1.9rem;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+/* On a computer the app's name is the heading a screen reader reads, and is not
+   drawn: the round label says it, and the row is the search's and the
+   buttons'. */
+@media not (pointer: coarse) {
+  .library > .top-line > h1 {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* The search stands in the row, and has a button in the row where it does not. */
@@ -1011,12 +1021,12 @@
 
 /* On a phone and a tablet the row is at the foot, by the thumb, and stays
    there while the scores scroll under it: New with its word, then Import,
-   Search, and Tools as their signs alone. Options is at the top right, where
-   it is on every screen, and the search opens in the row. A list's own page and
-   the page a book is cut on keep their row at the top. The name is not
-   shown, and a screen reader has its heading. */
+   Search, and Tools as their signs alone. The top is the app's name, with
+   Options at the right, where it is on every screen, and the search opens in
+   the row at the foot. A list's own page and the page a book is cut on keep
+   their row at the top. */
 @media screen and (pointer: coarse) {
-  /* The list starts under Options and ends over the row at the foot. */
+  /* The list starts under the name and ends over the row at the foot. */
   .library[data-help='library'] {
     --head: calc(max(var(--space-8), var(--inset-top)) + 44px + var(--space-8));
     justify-content: end;
@@ -1043,6 +1053,18 @@
      sight there. */
   .library[data-help='library'] .scroll-box .menu [role='menu'] {
     max-height: calc(var(--seen-height) - var(--head) - 2 * var(--space-4));
+  }
+
+  /* From side to side of the screen, so that all of the top stands still under
+     a finger. */
+  .library[data-help='library'] > .top-line > h1 {
+    position: fixed;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    height: var(--head);
+    padding: max(var(--space-8), var(--inset-top)) var(--space-16)
+      var(--space-8) max(var(--space-16), var(--inset-left));
   }
 
   .library[data-help='library'] > header,
