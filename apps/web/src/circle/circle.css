@@ -412,6 +412,11 @@
   }
 }
 
+/* The circle's plate may be see-through, and Play is not shown under it. */
+.editor:has(.circle-layer) .by-thumb > .plays {
+  visibility: hidden;
+}
+
 /* Play is filled with the colour, and is the one thing beside the round button
    that a thumb needs while reading. */
 .by-thumb > .plays > .tool {

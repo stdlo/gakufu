@@ -360,7 +360,7 @@ export function slides(page: Page, id: string) {
 // corners and the system's bar cover them.
 export async function coverEdges(
   page: Page,
-  insets: { left?: number; right?: number; bottom?: number },
+  insets: { top?: number; left?: number; right?: number; bottom?: number },
 ): Promise<void> {
   const session = await page.context().newCDPSession(page)
   await session.send('Emulation.setSafeAreaInsetsOverride', { insets })

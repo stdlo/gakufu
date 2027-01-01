@@ -15,13 +15,14 @@
 }
 
 @media screen {
-  .bar.top {
+  /* The round buttons over a page that is read keep clear by themselves. */
+  .bar.top:not([data-bare]) {
     padding-top: max(var(--space-6), var(--inset-top));
   }
 
   /* A finger's tools are high, and the bar keeps its room while the screen is
      full, so it is no higher than they are. */
-  :root[data-pointer='touch'] .bar.top {
+  :root[data-pointer='touch'] .bar.top:not([data-bare]) {
     padding-top: max(var(--space-2), var(--inset-top));
     padding-bottom: var(--space-2);
   }

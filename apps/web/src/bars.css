@@ -649,7 +649,7 @@
 .bar.top[data-bare] > :is(.way-back, .options-opener) {
   flex: none;
   display: grid;
-  place-items: center;
+  place-content: center;
   width: 44px;
   height: 44px;
   min-width: 0;
