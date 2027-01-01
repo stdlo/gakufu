@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { odeToJoy } from '@gakufu/core'
+import { odeToJoy, setMeasureMeta } from '@gakufu/core'
 import { tiedToPages, withUnsureOfPages } from '@gakufu/reader/pages'
 import { pieceToFile } from '@gakufu/reader/pieceFile'
 import type { Page } from 'playwright'
@@ -33,13 +33,14 @@ async function writePiece(
   folder: string,
   number: number,
   padding = 0,
+  written = odeToJoy(),
 ): Promise<string> {
   const [photo] = await photosOf([[]])
   assert.ok(photo)
   const page = new Uint8Array(photo.buffer.length + padding)
   page.set(photo.buffer)
   const title = `Book, No. ${number}`
-  const score = { ...odeToJoy(), id: `piece ${number}`, title }
+  const score = { ...written, id: `piece ${number}`, title }
   const file = pieceToFile(withUnsureOfPages(tiedToPages(score), LAYOUT), {
     pages: [page],
     layout: LAYOUT,
@@ -81,13 +82,45 @@ test('a folder’s pieces come in as a book named for it, in their order, and on
   await writeFile(join(folder, '12.gakufu'), 'No piece either.')
   await bringIn(page, folder)
   await page
-    .getByText('12.gakufu could not be opened. This is not a Gakufu file.')
+    .getByText(
+      '12.gakufu could not be opened. This is not a Gakufu file. ' +
+        '2 pieces are the same as ones already there.',
+      { exact: true },
+    )
     .waitFor()
   await page.keyboard.press('Escape')
   await book(page).filter({ hasText: '3 pieces' }).click()
   assert.deepEqual(
     await page.locator('.book .in-book .title').allTextContents(),
     ['No. 2', 'No. 10', 'No. 11'],
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('two pieces with the same pages come in once where their notes are the same, and both where they are not', async (context) => {
+  const folder = await bookFolder(context)
+  const other = join(folder, 'Another Copy')
+  await mkdir(other)
+  await writePiece(folder, 1)
+  await writePiece(other, 1)
+  const { page, errors } = await openApp()
+  await bringIn(page, folder)
+  const same = page.getByText('1 piece is the same as one already there.')
+  await same.waitFor()
+  await page.keyboard.press('Escape')
+  await rowOf(page, 'Book, No. 1').waitFor()
+  assert.equal(await rowOf(page, 'Book, No. 1').count(), 1)
+
+  const mended = setMeasureMeta(odeToJoy(), 0, { rehearsal: 'A' })
+  await writePiece(folder, 2)
+  await writePiece(other, 2, 0, mended)
+  await bringIn(page, folder)
+  await page.getByText('2 pieces are the same').waitFor()
+  await page.keyboard.press('Escape')
+  await book(page).filter({ hasText: '3 pieces' }).click()
+  assert.deepEqual(
+    await page.locator('.book .in-book .title').allTextContents(),
+    ['No. 1', 'No. 2', 'No. 2'],
   )
   assert.deepEqual(errors, [])
 })

@@ -191,8 +191,8 @@ export function Library(props: {
     if (files.length === 0) return
     setProblem(undefined)
     try {
-      const refused = await bringInFolder(files)
-      if (refused.length > 0) refuse(refused.join(' '))
+      const told = await bringInFolder(files)
+      if (told.length > 0) refuse(told.join(' '))
       else document.getElementById('import')?.hidePopover()
     } catch (error) {
       refuse(
