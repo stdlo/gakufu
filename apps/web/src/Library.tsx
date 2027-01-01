@@ -9,6 +9,7 @@ import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { loadEditingWhenIdle, loadIssueCounts } from './lazy.ts'
 import { LibraryHeader } from './LibraryHeader.tsx'
+import { useRowKeys } from './libraryKeys.ts'
 import { NewList, NewListOpener } from './Lists.tsx'
 import { NewScore } from './NewScore.tsx'
 import { isProjectFile, saveOpened } from './openedFile.ts'
@@ -106,6 +107,7 @@ export function Library(props: {
   const { Entries, fetchEntries } = useHelpEntries(refuse)
   const refusingHelp = refusing('help')
   useHelpKeys()
+  useRowKeys()
 
   useEffect(() => {
     void isKept().then((kept) => setAtRisk(!kept))

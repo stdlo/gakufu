@@ -774,3 +774,45 @@ test('a row is not dragged off the window as a link', async () => {
   await page.mouse.up()
   assert.deepEqual(errors, [])
 })
+
+// The row the keyboard is on, by its name.
+function rowFocused(page: Page): Promise<string | null | undefined> {
+  return page.evaluate(
+    () =>
+      document.activeElement?.closest('.rows li')?.querySelector('.title')
+        ?.textContent,
+  )
+}
+
+test('the down arrow goes to the first row and on from row to row, the up arrow back, from the search box down goes to the first that is found, and Enter opens the row the keyboard is on', async () => {
+  const { page, errors } = await openLibrary()
+  await page.getByRole('button', { name: /^Order: / }).click()
+  await page.getByRole('menuitemradio', { name: 'A to Z' }).click()
+  // The keyboard is on nothing, as when the library has just opened.
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+  })
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await rowFocused(page), 'Jingle Bells')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await rowFocused(page), 'Ode to Joy')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await rowFocused(page), 'Study in A minor')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await rowFocused(page), 'Jingle Bells')
+  // The first row is the end of the way up.
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await rowFocused(page), 'Jingle Bells')
+
+  await page.keyboard.press('/')
+  await page.keyboard.type('ode')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await rowFocused(page), 'Ode to Joy')
+  await page.keyboard.press('Enter')
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal(await page.title(), 'Ode to Joy · Gakufu')
+  assert.deepEqual(errors, [])
+})
