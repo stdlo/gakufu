@@ -18,6 +18,8 @@ import type { HelpEntry } from './helpEntries.ts'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { keyName } from './keyNames.ts'
+import { closingFirst, CommandGroup, commandsAt } from './CommandMenu.tsx'
+import { KIND_WORD } from './kinds.ts'
 import { isOffered, offeredWhen, whereOf, type Where } from './lookup.ts'
 import { commandsIn, commandsOf, MENUS, type MenuName } from './menus.ts'
 import { PictureOf } from './PictureOf.tsx'
@@ -161,6 +163,25 @@ function Looked(props: { choice: Choice; where: Where }) {
       )}
       {typed && <code>:{typed}</code>}
     </>
+  )
+}
+
+// What Note has under its pictures: what is done to what is selected, and the
+// keys of the mode at hand, each by its plain name, since none of them puts a
+// mark of its own on the page. Only what the mode offers is listed.
+function Named(props: { where: Where; run: Run }) {
+  const offered = commandsAt('more').filter(
+    (command) => !command.group && isOffered(command, props.where),
+  )
+  return [...Map.groupBy(offered, ({ kind }) => kind)].map(
+    ([kind, commands]) => (
+      <CommandGroup
+        key={kind}
+        legend={KIND_WORD[kind]}
+        commands={commands}
+        onRun={props.run}
+      />
+    ),
   )
 }
 
@@ -371,6 +392,9 @@ function Pictures(props: { menu: MenuName; run: Run }) {
             ))
           )}
         </div>
+      )}
+      {menu === 'more' && !question && !isTyped && (
+        <Named where={where} run={closingFirst(idOf(menu), props.run)} />
       )}
     </div>
   )

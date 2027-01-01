@@ -17,6 +17,7 @@ import {
   openFrom,
   openSample,
   openVersesAsText,
+  pressInNote,
   versesBox,
 } from './editorPage.ts'
 import {
@@ -82,7 +83,7 @@ test('what was said of a key goes as the next one opens a panel', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', '&']) await page.keyboard.press(key)
-  const said = page.getByText('& does nothing in Normal.')
+  const said = page.getByText('& does nothing in Edit.')
   await said.waitFor()
   await page.keyboard.press('p')
   await page.locator('.window').waitFor()
@@ -324,19 +325,16 @@ test('a Shift-click shows the same selecting block as V does, and a click while 
   await page.mouse.click(third.x, third.y)
   await page.keyboard.up('Shift')
   assert.deepEqual(await shown(), ['Select', '3 notes'])
-  const select = page.getByRole('button', { name: 'Select', exact: true })
-  assert.equal(await select.getAttribute('aria-pressed'), 'false')
   // A plain arrow ends a selection that Shift made, and moves.
   await page.keyboard.press('ArrowRight')
-  assert.deepEqual(await shown(), ['Normal'])
+  assert.deepEqual(await shown(), ['Edit'])
   await page.keyboard.press('Home')
   for (const key of ['v', 'l', 'l']) await page.keyboard.press(key)
   assert.deepEqual(await shown(), ['Select', '3 notes'])
   await page.mouse.click(fifth.x, fifth.y)
   assert.deepEqual(await shown(), ['Select', '5 notes'])
-  assert.equal(await select.getAttribute('aria-pressed'), 'true')
-  await select.click()
-  assert.deepEqual(await shown(), ['Normal'])
+  await pressInNote(page, 'Select')
+  assert.deepEqual(await shown(), ['Edit'])
   assert.deepEqual(errors, [])
 })
 
@@ -385,7 +383,7 @@ test('Escape in a lyric box keeps the word, and a click on another note moves th
   assert.equal(await mode.textContent(), 'Words')
   await page.keyboard.type('de')
   await page.keyboard.press('Escape')
-  assert.equal(await mode.textContent(), 'Normal')
+  assert.equal(await mode.textContent(), 'Edit')
   const score = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(
     firstVoice(score, 0)?.map(({ lyrics }) => lyrics?.[0]?.text),
@@ -636,9 +634,7 @@ test('in a lyric box Space and a hyphen over the word that is there leave it, a 
   await page.keyboard.press('Space')
   assert.equal(await box.inputValue(), 'ma-')
   await page.locator('.systems .vf-notehead').nth(1).click({ force: true })
-  await page
-    .getByRole('button', { name: 'Carry word on with a hyphen' })
-    .click()
+  await page.keyboard.press('-')
   assert.equal(await box.inputValue(), 'zing')
   assert.equal(await wordsSaved(page), 'A ma- zing | grace . . | . . . | .')
   await page.keyboard.press('Shift+Tab')

@@ -1,9 +1,7 @@
 import type { Command, Place } from './command.ts'
 import { COMMANDS } from './commands.ts'
-import type { HelpEntry } from './helpEntries.ts'
-import { KIND_WORD } from './kinds.ts'
 import { isOffered, offeredWhen, whereOf } from './lookup.ts'
-import { Opener, Popover } from './Popover.tsx'
+import { Opener } from './Popover.tsx'
 import { useEditor } from './store.ts'
 import { keepFocus } from './keepFocus.ts'
 import { CommandTool, type Run } from './Tool.tsx'
@@ -49,7 +47,7 @@ export function MenuOpener(props: { place: Place; children: string }) {
 }
 
 // Commands that are for one thing, as buttons.
-function CommandGroup(props: {
+export function CommandGroup(props: {
   legend: string | undefined
   commands: Command[]
   onRun: Run
@@ -78,31 +76,4 @@ export function closingFirst(popover: string, run: Run): Run {
     document.getElementById(popover)?.hidePopover()
     run(command, answer)
   }
-}
-
-// What a button of a bar opens: every command whose button stands there,
-// read from the table of commands and sorted by what each is for, so one
-// added to the table is here with nothing else written. Choosing one does it
-// and closes the menu.
-export function CommandMenu(props: {
-  place: Place
-  title: string
-  run: Run
-  // The entry of Help about it.
-  about?: HelpEntry
-}) {
-  const { place, run } = props
-  const kinds = [...Map.groupBy(commandsAt(place), ({ kind }) => kind)]
-  return (
-    <Popover id={menuId(place)} title={props.title} about={props.about}>
-      {kinds.map(([kind, commands]) => (
-        <CommandGroup
-          key={kind}
-          legend={kinds.length > 1 ? KIND_WORD[kind] : undefined}
-          commands={commands}
-          onRun={closingFirst(menuId(place), run)}
-        />
-      ))}
-    </Popover>
-  )
 }

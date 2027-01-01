@@ -64,6 +64,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - The side of a hand that comes down narrow and widens no longer undoes the last line written on a page.
 - On a page whose marks are hidden, two or three fingers tapped say that they showed the marks, and no longer that something was undone or redone.
+- The editing bar's tools stand in joined groups, with the rest and “Chord” among them. A second press on a mode's button leaves the mode: “Normal” has no button, and the status line says Edit there.
+- The bar that a click on the music opened is gone, and its Rests menu with it: what it held is listed by name in “Note”, and the repeats and endings are in “Measure”. The hyphen, the verses, and a verse's words moved a note are keys of the lyric box, with no button for a mouse.
 - A note typed, pasted, or played in over rests or other notes leaves the chord names, the words, the dynamics, and the ends of slurs and hairpins that are there. What finds no place on the new notes is said.
 - `A` in Normal puts what you write in before the next note, which moves on with what follows it in the measure. Where the measure has no room it says so.
 - A letter never writes over a note you did not go to, whichever modes, voice, paste, or change from another device came between: it goes in at a free place, or says that there is no room.

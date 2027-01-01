@@ -16,7 +16,6 @@ import {
 export const MOVING_COMMANDS: Command[] = [
   {
     kind: 'moving',
-    button: 'under',
     id: 'previous',
     kits: ['fingers', 'chords'],
     in: 'any',
@@ -28,7 +27,6 @@ export const MOVING_COMMANDS: Command[] = [
   },
   {
     kind: 'moving',
-    button: 'under',
     id: 'next',
     kits: ['notes', 'fingers', 'chords'],
     in: 'any',
@@ -102,7 +100,7 @@ export const MOVING_COMMANDS: Command[] = [
   },
   {
     kind: 'moving',
-    button: 'under',
+    button: 'more',
     id: 'selectAll',
     title: 'Select every measure',
     words: 'go to measures all staff',

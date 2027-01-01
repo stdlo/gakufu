@@ -341,15 +341,11 @@
   }
 }
 
-/* What a window can float in: the score's place, but for its foot, where the
-   bar that a click on the music opens lies, or what a finger is told. */
+/* What a window can float in: the score's place, but for its foot, where
+   what a finger is told lies. */
 .window-room {
   position: absolute;
-  inset: 0 0
-    max(
-      var(--under-bar, 0px),
-      var(--control) + 2 * var(--space-6) + var(--line)
-    );
+  inset: 0 0 calc(var(--control) + 2 * var(--space-6) + var(--line));
   visibility: hidden;
   pointer-events: none;
 }

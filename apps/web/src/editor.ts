@@ -133,7 +133,7 @@ export type VerseText = { places: EventRef[]; was: string; now: string }
 // Each mode's name as the app says it.
 export const MODE_WORD: Record<ModeName, string> = {
   view: 'View',
-  normal: 'Normal',
+  normal: 'Edit',
   notes: 'Notes',
   fingers: 'Fingers',
   lyrics: 'Words',

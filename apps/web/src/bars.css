@@ -331,6 +331,35 @@
   }
 }
 
+/* Tools that are one choice, as the modes and the lengths are, stand in one
+   frame, each as high as the frame leaves. */
+.bar.edit .joined {
+  display: flex;
+  border: var(--line) solid var(--edge);
+  border-radius: var(--round);
+  background: var(--paper);
+  overflow: clip;
+}
+
+.bar.edit .joined > .tool {
+  min-height: 0;
+  height: calc(var(--control) - 2 * var(--line));
+  border: none;
+  border-radius: 0;
+}
+
+.bar.edit .joined > .tool + .tool {
+  border-left: var(--line) solid var(--edge);
+}
+
+.bar.edit .joined > .tool:focus-visible {
+  outline-offset: -2px;
+}
+
+.bar.edit .joined > .tool[aria-pressed='true']:focus-visible {
+  outline-color: var(--on-pressed);
+}
+
 /* The mode that is on has its own colour and no other, as its block on the
    status line has. */
 .bar.edit .modes .tool[aria-pressed='true'] {
@@ -659,34 +688,9 @@
   flex: none;
 }
 
-/* What the selection can be given with the mouse alone, over the foot of the
-   page and nothing else: it takes no room from the music, which can be scrolled
-   from under it. */
-.bar.under {
-  position: absolute;
-  inset: auto 0 0;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-12);
-  padding: var(--space-4) var(--space-12);
-  border-top: var(--line) solid var(--edge);
-  border-bottom: none;
-}
-
-/* What is under a window or that bar is scrolled out from under it. */
+/* What is under a window is scrolled out from under it. */
 .editor .sheet {
   scroll-padding-block: var(--covered-top, 0) var(--covered-foot, 0);
-}
-
-.stage:has(> .bar.under) > .sheet {
-  scroll-padding-bottom: max(
-    var(--covered-foot, 0px),
-    var(--under-bar, 0px) + var(--space-16)
-  );
-}
-
-.bar.under .keys {
-  display: flex;
-  gap: var(--space-2);
 }
 
 /* In the full screen the bars are away, and with them what is said over the

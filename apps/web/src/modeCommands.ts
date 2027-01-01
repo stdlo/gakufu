@@ -107,7 +107,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'lyrics',
-    button: 'under',
+    button: 'more',
     id: 'verseText',
     kits: ['lyrics'],
     title: 'Words as text',
@@ -145,11 +145,12 @@ export const MODE_COMMANDS: Command[] = [
   {
     kind: 'modes',
     button: 'edit',
-    name: 'Normal',
+    name: 'Edit',
     byTouch: 'Change',
     id: 'normal',
-    title: 'Normal mode',
-    words: 'keeping what was written',
+    title: 'Leave the mode',
+    formerly: ['Normal mode'],
+    words: 'normal, keeping what was written',
     edit: backToNormal,
   },
   {
@@ -165,7 +166,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'moving',
-    button: 'under',
+    button: 'more',
     id: 'select',
     touch: 'around',
     in: ['normal', 'measures'],
@@ -226,7 +227,7 @@ export const MODE_COMMANDS: Command[] = [
   // In the alphabet's order, as the list and the hints read them.
   ...STEPS.toSorted().map((step): Command => ({
     kind: 'notes',
-    button: 'under',
+    button: 'piano',
     id: `note-${step}`,
     kits: ['notes'],
     in: 'notes',
@@ -237,7 +238,7 @@ export const MODE_COMMANDS: Command[] = [
   })),
   {
     kind: 'chords',
-    button: 'under',
+    button: 'edit',
     id: 'stacking',
     kits: ['notes'],
     in: 'notes',
@@ -305,7 +306,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'rests',
-    button: 'under',
+    button: 'edit',
     id: 'rest',
     kits: ['notes'],
     in: 'notes',
@@ -318,7 +319,7 @@ export const MODE_COMMANDS: Command[] = [
   ...TEXT_BOX_COMMANDS,
   {
     kind: 'measures',
-    button: 'edit',
+    button: 'more',
     id: 'staves',
     kits: ['measures'],
     in: 'measures',
@@ -330,7 +331,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'measures',
-    button: 'under',
+    button: 'more',
     id: 'previousMeasure',
     in: 'measures',
     title: 'Previous measure',
@@ -341,7 +342,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'measures',
-    button: 'under',
+    button: 'more',
     id: 'nextMeasure',
     in: 'measures',
     title: 'Next measure',
@@ -366,7 +367,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'chords',
-    button: 'under',
+    button: 'more',
     id: 'holdLonger',
     in: 'measures',
     title: 'Hold chord a measure more',
@@ -378,7 +379,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'chords',
-    button: 'under',
+    button: 'more',
     id: 'holdShorter',
     in: 'measures',
     title: 'Hold chord a measure less',
@@ -390,7 +391,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'repeats',
-    button: 'under',
+    button: 'measure',
     id: 'repeats',
     kits: ['measures'],
     group: 'repeats',
@@ -406,7 +407,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'repeats',
-    button: 'under',
+    button: 'measure',
     id: 'firstEnding',
     touch: 'putOn',
     group: 'repeats',
@@ -422,7 +423,7 @@ export const MODE_COMMANDS: Command[] = [
   },
   {
     kind: 'repeats',
-    button: 'under',
+    button: 'measure',
     id: 'secondEnding',
     touch: 'putOn',
     group: 'repeats',

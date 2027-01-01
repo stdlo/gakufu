@@ -367,7 +367,7 @@ function withOneFinger(
 export function finger(editor: Editor, answer: string): Editor {
   if (editor.mode.name === 'measures') {
     return refuse(editor, {
-      keys: 'Fingers go on one note: select it in Normal.',
+      keys: 'Fingers go on one note: select it in Edit.',
       touch: 'Fingers go on one note: tap its head.',
     })
   }

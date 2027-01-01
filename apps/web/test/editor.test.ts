@@ -1002,7 +1002,7 @@ test('a command its mode does not offer says where it works, and changes nothing
   const normal = melody()
   const rest = refuseUnoffered(commandById('rest'), normal)
   assert.equal(rest.score, normal.score)
-  assert.equal(rest.notice, 'Not in Normal: “Rest” works in Notes.')
+  assert.equal(rest.notice, 'Not in Edit: “Rest” works in Notes.')
   const fingering = keyed(normal, '#')
   assert.equal(
     refuseUnoffered(commandById('finger-3'), fingering).notice,
@@ -1010,7 +1010,7 @@ test('a command its mode does not offer says where it works, and changes nothing
   )
   assert.equal(
     refuseUnoffered(commandById('length-half'), fingering).notice,
-    'Not in Fingers: “Length: half note” works in Normal, Notes, or Measures.',
+    'Not in Fingers: “Length: half note” works in Edit, Notes, or Measures.',
   )
   assert.equal(
     refuseUnoffered(commandById('rest'), keyed(normal, 'z')).notice,
@@ -1607,7 +1607,7 @@ test("a mode's keys are listed with its own first, each key once", () => {
       ['Shift+Enter', 'Keep word, words as text'],
       ['Shift+Tab', 'Keep text, note before'],
       ['Backspace', 'Empty box: note before'],
-      ['Escape,Enter', 'Keep text, back to Normal'],
+      ['Escape,Enter', 'Keep text, back to Edit'],
     ],
   )
   // Under a note with several words a space and a hyphen are typed as text.
@@ -1688,8 +1688,8 @@ test("the README's key tables are the keys the editor reads, and no others", asy
 test('a key that runs nothing in a mode says so, and where it does', () => {
   const told = (mode: ModeName, key: string) =>
     unboundNotice(press(key), at(mode))
-  assert.equal(told('normal', 'g'), 'Not in Normal: G is “Note G” in Notes.')
-  assert.equal(told('normal', '&'), '& does nothing in Normal.')
+  assert.equal(told('normal', 'g'), 'Not in Edit: G is “Note G” in Notes.')
+  assert.equal(told('normal', '&'), '& does nothing in Edit.')
   assert.equal(told('view', 'Backspace'), 'Viewing. E to edit.')
   assert.equal(told('view', '&'), '& does nothing in View.')
   // A key that types nothing is the browser's own.
@@ -3040,7 +3040,7 @@ test('the dot is refused in Measures, with the modes where it is one', () => {
   const start = ode()
   const editor = keyed(start, 'm', '.')
   assert.equal(editor.score, start.score)
-  assert.equal(editor.notice, 'Not in Measures: . is “Dot” in Normal or Notes.')
+  assert.equal(editor.notice, 'Not in Measures: . is “Dot” in Edit or Notes.')
 })
 
 test('delete and slur in Measures act on every selected staff, and U and Shift+U work there', () => {
@@ -4453,7 +4453,7 @@ test('grace notes that cannot be written say why, and change nothing', () => {
   assert.equal(said(rest, 'grace d'), 'Grace notes go before a note.')
   assert.equal(
     said(keyed(note, 'm'), 'grace d'),
-    'Grace notes go on one note: select it in Normal.',
+    'Grace notes go on one note: select it in Edit.',
   )
 })
 
@@ -4617,7 +4617,7 @@ test('< and > put a hairpin over the selected notes and Shift+P the pedal, in No
   assert.equal(recorder.score, tune.score)
   assert.equal(
     recorder.notice,
-    'Not in Normal: Shift+P is “Pedal” in Normal or Measures on a piano staff.',
+    'Not in Edit: Shift+P is “Pedal” in Edit or Measures on a piano staff.',
   )
 })
 
@@ -4630,7 +4630,7 @@ test('the keys of the hairpins and the pedal do nothing in the other modes, and 
     assert.equal(after.score, there.score)
     return after.notice
   }
-  const inBoth = 'in Normal or Measures'
+  const inBoth = 'in Edit or Measures'
   assert.equal(refused('n', '<'), `Not in Notes: < is “Crescendo” ${inBoth}.`)
   assert.equal(
     refused('#', '>'),
@@ -4731,7 +4731,7 @@ test('no key puts an octave line: 8 and 9 are plain digits beside the lengths, a
   for (const key of ['8', '9']) {
     const after = keyed(three, key)
     assert.equal(after.score, three.score)
-    assert.equal(after.notice, `${key} does nothing in Normal.`)
+    assert.equal(after.notice, `${key} does nothing in Edit.`)
   }
   for (const said of ['8va', '8vb', '15ma', '15mb']) {
     assert.equal(readLine(said, three).run?.command.key, undefined)
@@ -5431,7 +5431,7 @@ test('; goes up a chord a note at a time and , down it, each then to the whole c
   assert.deepEqual(picks(','), [2, 1, 0, undefined])
   const top = keyed(whole, ',')
   assert.deepEqual(statusOf(top, 'keys'), {
-    word: 'Normal',
+    word: 'Edit',
     isSelecting: false,
     part: 'One note',
     detail: 'G3, highest of 3',
@@ -5920,8 +5920,8 @@ test('Shift with an arrow selects as V does, and a plain move then ends it, whil
   // V holds on what Shift selected.
   assert.equal(selected(keyed(two, 'v', 'l')).length, 3)
   for (const [key, told] of [
-    ['Shift+l', 'Shift+L does nothing in Normal.'],
-    ['Shift+h', 'Shift+H does nothing in Normal.'],
+    ['Shift+l', 'Shift+L does nothing in Edit.'],
+    ['Shift+h', 'Shift+H does nothing in Edit.'],
   ] as const) {
     const refused = keyed(keyed(start, 'l'), key)
     assert.deepEqual(refused.selection, single(eventOf(0, 1)), key)
@@ -6059,7 +6059,7 @@ test('Copy and Cut say what they took and how it is put somewhere, and Paste wit
   assert.equal(copy(keyed(run, 'm')).notice, 'Copied 1 measure. Ctrl+V pastes.')
   assert.equal(
     copy(openScore(odeToJoy())).notice,
-    'Copied 1 note. Ctrl+V pastes in Normal.',
+    'Copied 1 note. Ctrl+V pastes in Edit.',
   )
   const nothing = paste(run)
   assert.equal(nothing.score, run.score)
@@ -7351,7 +7351,7 @@ test('words that spell a mark are refused with what writes the mark, and words t
   const piano = select(accompanied(), eventOf(0, 0))
   assert.equal(
     readLine('text *', piano).says,
-    '“*” is a pedal mark. Shift+P in Normal writes it.',
+    '“*” is a pedal mark. Shift+P in Edit writes it.',
   )
   for (const only of ['slow vibrato', 'cresc.']) {
     const { words } = eventAt(

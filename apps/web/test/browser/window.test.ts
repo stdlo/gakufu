@@ -175,7 +175,6 @@ async function overlapping(page: Page): Promise<string[]> {
     const things = {
       'top bar': '.bar.top',
       'editing bar': '.bar.edit',
-      'click bar': '.bar.under',
       fingering: '.window[data-name=fingering]',
       issues: '.issues',
       pages: '.source',
@@ -243,15 +242,6 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
 
       await page.keyboard.press('e')
       await page.locator('.systems .vf-notehead').first().click({ force: true })
-      await page.locator('.bar.under').waitFor()
-      await isClear('with the bar that a click opens')
-      assert.equal(
-        await page
-          .locator('.bar.under')
-          .evaluate((bar) => bar.scrollWidth - bar.clientWidth),
-        0,
-        `all of the bar that a click opens is in sight, ${at}`,
-      )
       await openPanel(page, 'Transpose')
       await isClear('with Transpose')
       await page.keyboard.press('Escape')
@@ -763,7 +753,7 @@ test('the menu of the fingering window fits it to what is in it, is worked by th
   }
   // The keys are the score's again.
   await page.keyboard.press('e')
-  assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
+  assert.equal(await page.locator('.status .mode').textContent(), 'Edit')
   assert.deepEqual(errors, [])
 })
 

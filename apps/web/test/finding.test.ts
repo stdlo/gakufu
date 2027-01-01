@@ -111,7 +111,7 @@ test('a command that has a new name is found by the one it had, and typed by it 
   // What a mode does not offer is named all the same, and says where it works.
   assert.equal(
     readLine('stack', editor).says,
-    'Not in Normal: “Write a chord” works in Notes.',
+    'Not in Edit: “Write a chord” works in Notes.',
   )
 })
 

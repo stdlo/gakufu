@@ -908,9 +908,9 @@ test('the words of a chord sheet open as text, those of one strum joined, and an
   )
   await clickAfter(page, 'how')
   await page.keyboard.type('~very')
-  await page.getByRole('button', { name: 'Normal', exact: true }).click()
+  await page.getByRole('button', { name: 'Words', exact: true }).click()
   assert.equal(await page.locator('.verse-text').count(), 0)
-  assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
+  assert.equal(await page.locator('.status .mode').textContent(), 'Edit')
   const score = await savedScore(page, 'Paper Boats')
   assert.deepEqual(
     [0, 1, 2].map(

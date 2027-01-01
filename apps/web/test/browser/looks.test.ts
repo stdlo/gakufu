@@ -348,6 +348,13 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
     await page.keyboard.press('Shift')
     await pressed.focus()
     assert.deepEqual(await ringShown(page, '--on-pressed'), ring, look)
+    await page.getByRole('link', { name: 'Back' }).click()
+    await openSample(page, 'Ode to Joy')
+    await page.keyboard.press('n')
+    const mode = page.getByRole('button', { name: 'Notes', exact: true })
+    await page.keyboard.press('Shift')
+    await mode.focus()
+    assert.deepEqual(await ringShown(page, '--on-pressed'), ring, look)
     assert.deepEqual(errors, [])
     await page.close()
   }
@@ -486,7 +493,7 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
         .evaluate((button) => getComputedStyle(button).backgroundColor)
     for (const [on, off] of [
       ['Edit', 'Repeat'],
-      ['Normal', 'Notes'],
+      ['Edit', 'Notes'],
     ] as const) {
       assert.notEqual(await ground(on), await ground(off), `${look}: ${on}`)
     }
@@ -1125,15 +1132,15 @@ test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Ch
       )
   const mode = page.locator('.status .mode')
   for (const [key, word] of [
-    ['e', 'Normal'],
+    ['e', 'Edit'],
     ['n', 'Notes'],
     ['o', 'Notes · Chord'],
     ['w', 'Words'],
-    ['Escape', 'Normal'],
+    ['Escape', 'Edit'],
     ['q', 'Chord names'],
-    ['Escape', 'Normal'],
+    ['Escape', 'Edit'],
     ['m', 'Measures'],
-    ['Escape', 'Normal'],
+    ['Escape', 'Edit'],
   ] as const) {
     await page.keyboard.press(key)
     assert.equal(await mode.textContent(), word)

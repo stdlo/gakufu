@@ -92,7 +92,7 @@ export const NOTE_COMMANDS: Command[] = [
   })),
   {
     kind: 'notes',
-    button: 'under',
+    button: 'more',
     id: 'up',
     kits: ['normal'],
     in: NOTE_CHANGING,
@@ -104,7 +104,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'notes',
-    button: 'under',
+    button: 'more',
     id: 'down',
     kits: ['normal'],
     in: NOTE_CHANGING,
@@ -116,7 +116,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'notes',
-    button: 'under',
+    button: 'more',
     id: 'octaveUp',
     touch: 'around',
     in: NOTE_CHANGING,
@@ -128,7 +128,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'notes',
-    button: 'under',
+    button: 'more',
     id: 'octaveDown',
     touch: 'around',
     in: NOTE_CHANGING,
@@ -140,7 +140,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'chords',
-    button: 'under',
+    button: 'more',
     id: 'invertUp',
     in: ['normal', 'notes'],
     on: 'piano',
@@ -153,7 +153,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'chords',
-    button: 'under',
+    button: 'more',
     id: 'invertDown',
     in: ['normal', 'notes'],
     on: 'piano',
@@ -200,7 +200,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'rests',
-    button: 'rests',
+    button: 'more',
     id: 'holdThrough',
     in: OVER_SELECTION,
     title: 'Hold through rests',
@@ -210,7 +210,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'rests',
-    button: 'rests',
+    button: 'more',
     id: 'halve',
     in: OVER_SELECTION,
     title: 'Halve, rest after each',
@@ -220,7 +220,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'rests',
-    button: 'rests',
+    button: 'more',
     id: 'oneVoice',
     in: OVER_SELECTION,
     title: 'Make this staff one voice',
@@ -241,7 +241,7 @@ export const NOTE_COMMANDS: Command[] = [
   ...MOVING_COMMANDS,
   {
     kind: 'notes',
-    button: 'under',
+    button: 'more',
     id: 'delete',
     kits: ['normal', 'notes'],
     in: NOTE_CHANGING,
@@ -253,7 +253,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'chords',
-    button: 'under',
+    button: 'more',
     id: 'addAbove',
     touch: 'putOn',
     in: 'normal',
@@ -273,7 +273,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'moving',
-    button: 'under',
+    button: 'more',
     id: 'pickDown',
     in: ['normal', 'notes'],
     name: 'One note',
@@ -324,7 +324,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'notes',
-    button: 'under',
+    button: 'more',
     id: 'copy',
     kits: ['measures'],
     touch: 'around',
@@ -335,7 +335,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'notes',
-    button: 'under',
+    button: 'more',
     id: 'cut',
     touch: 'around',
     in: NOTE_CHANGING,
@@ -346,7 +346,7 @@ export const NOTE_COMMANDS: Command[] = [
   },
   {
     kind: 'notes',
-    button: 'under',
+    button: 'more',
     id: 'paste',
     kits: ['measures'],
     touch: 'around',

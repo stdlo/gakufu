@@ -292,14 +292,7 @@
   }
 
   [data-look='riso']
-    :is(
-      .status,
-      .saying,
-      .find-line,
-      .plus-sheet,
-      .bar.under,
-      .under-score:not(:empty)
-    ) {
+    :is(.status, .saying, .find-line, .plus-sheet, .under-score:not(:empty)) {
     border-top: var(--riso-rule) solid var(--riso-second);
     border-bottom: none;
     box-shadow: 0 calc(0px - var(--riso-rule)) 0 var(--riso-first);

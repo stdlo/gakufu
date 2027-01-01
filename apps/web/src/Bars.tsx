@@ -5,7 +5,8 @@ import { Opener } from './Popover.tsx'
 import { buttonWord, commandById } from './lookup.ts'
 import { keyName } from './keyNames.ts'
 import { useEditor } from './store.ts'
-import { DotTool, FLAT, LengthTools, SHARP } from './noteTools.tsx'
+import { isStacking } from './modes.ts'
+import { DotTool, FLAT, LengthTools, REST, SHARP } from './noteTools.tsx'
 import { issuesOf } from './issues.ts'
 import type { Command } from './command.ts'
 import { IssueCount } from './Issues.tsx'
@@ -201,49 +202,43 @@ function WorkingTools(props: {
   )
 }
 
-// A button for each mode of editing, the one that is on pressed.
+// The modes that have a button, each by its command and the word on it.
+const MODES = [
+  ['notes', 'Notes'],
+  ['fingers', 'Fingers'],
+  ['lyrics', 'Words'],
+  ['chords', 'Chord names'],
+  ['measures', 'Measures'],
+] as const
+
+// A button for each mode of editing, the one that is on pressed. A press on
+// that one leaves the mode, as Escape does.
 function ModeTools(props: { run: Run }) {
-  const { run } = props
   const mode = useEditor((editor) => editor.mode.name)
-  return (
-    <>
-      <Tool id="normal" run={run} text="Normal" pressed={mode === 'normal'} />
-      <Tool id="notes" run={run} text="Notes" pressed={mode === 'notes'} />
-      <Tool
-        id="fingers"
-        run={run}
-        text="Fingers"
-        pressed={mode === 'fingers'}
-      />
-      <Tool id="lyrics" run={run} text="Words" pressed={mode === 'lyrics'} />
-      <Tool
-        id="chords"
-        run={run}
-        text="Chord names"
-        pressed={mode === 'chords'}
-      />
-      {/* In Measures the button is the M key: both staves, or one. */}
-      <Tool
-        id={mode === 'measures' ? 'staves' : 'measures'}
-        run={run}
-        text="Measures"
-        pressed={mode === 'measures'}
-      />
-    </>
-  )
+  return MODES.map(([name, word]) => (
+    <Tool
+      key={name}
+      id={mode === name ? 'normal' : name}
+      run={props.run}
+      text={word}
+      pressed={mode === name}
+    />
+  ))
 }
 
 // The bar for changing the score. While the score is viewed its tools are not
 // drawn, and its strip stays, as bare desk, so that nothing on the screen moves
-// as editing starts and ends.
-// Every tool has one place, whatever the mode: undo, the modes, the length of
-// the next note, and what most notes are given, which some modes dim. What is
-// wanted less often is in the menus its last buttons open.
+// as editing starts and ends. Every tool has one place, whatever the mode, in
+// groups that are joined where they are one choice: undo, the modes, the
+// length of the next note with the rest and Chord, and what most notes are
+// given, which some modes dim. What is wanted less often is in the menus its
+// last buttons open.
 export function EditBar(props: { run: Run }) {
   const { run } = props
   const viewing = useEditor((editor) => editor.mode.name === 'view')
   const canUndo = useEditor((editor) => editor.past.length > 0)
   const canRedo = useEditor((editor) => editor.future.length > 0)
+  const stacking = useEditor(isStacking)
   if (viewing) return <div className="bar edit" data-away />
   return (
     <div className="bar edit" role="toolbar" aria-label="Editing">
@@ -251,23 +246,29 @@ export function EditBar(props: { run: Run }) {
         <Tool id="undo" run={run} icon="undo" disabled={!canUndo} />
         <Tool id="redo" run={run} icon="redo" disabled={!canRedo} />
       </div>
-      <div className="group modes" role="group" aria-label="Mode">
-        <ModeTools run={run} />
+      <div className="group">
+        <div className="joined modes" role="group" aria-label="Mode">
+          <ModeTools run={run} />
+        </div>
       </div>
       <div className="group">
-        <LengthTools run={run} bases={LENGTHS} />
-        <DotTool run={run} />
+        <div className="joined" role="group" aria-label="Length">
+          <LengthTools run={run} bases={LENGTHS} />
+          <DotTool run={run} />
+          <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
+        </div>
+        <Tool id="stacking" run={run} text="Chord" pressed={stacking} />
       </div>
       <div className="group">
         <Tool id="sharpen" run={run} glyph={SHARP} glyphKind="centred" />
         <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
-        <PictureOpener menu="marks" />
       </div>
       <div className="group">
-        <PictureOpener menu="measure" />
+        <PictureOpener menu="marks" />
         <PictureOpener menu="more" />
+        <PictureOpener menu="measure" />
       </div>
     </div>
   )

@@ -695,7 +695,7 @@ test('a turn past a score’s last line opens the next score of the list, one ba
   await numbered(page, '1 of 2')
   // A score that is being edited is not left by a turn past its end.
   await page.keyboard.press('e')
-  await page.locator('.status .mode', { hasText: 'Normal' }).waitFor()
+  await page.locator('.status .mode', { hasText: 'Edit' }).waitFor()
   const address = page.url()
   await page.keyboard.press('PageDown')
   assert.equal(page.url(), address)

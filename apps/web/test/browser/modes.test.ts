@@ -732,7 +732,7 @@ test("each mode's word is on the status line in its colour, and the cursor has t
     shown.map(({ word, marks }) => [word, marks.join()]),
     [
       ['View', 'selected'],
-      ['Normal', 'selected'],
+      ['Edit', 'selected'],
       ['Notes', 'selected,cursor'],
       ['Fingers', 'selected,slot'],
       ['Measures', 'measure'],

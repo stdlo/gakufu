@@ -17,7 +17,7 @@ import {
 export const FINGER_COMMANDS: Command[] = [
   ...KEYBOARD_FINGERS.map((finger): Command => ({
     kind: 'fingers',
-    button: 'under',
+    button: 'more',
     id: `finger-${finger}`,
     kits: ['fingers'],
     in: 'fingers',
@@ -29,7 +29,7 @@ export const FINGER_COMMANDS: Command[] = [
   })),
   {
     kind: 'fingers',
-    button: 'under',
+    button: 'more',
     id: 'otherSide',
     touch: 'putOn',
     in: 'fingers',
@@ -46,7 +46,7 @@ export const FINGER_COMMANDS: Command[] = [
   },
   ...FRETTING_FINGERS.map((finger): Command => ({
     kind: 'fingers',
-    button: 'under',
+    button: 'more',
     id: `fret-${finger}`,
     kits: ['fingers'],
     in: 'fingers',
@@ -58,7 +58,7 @@ export const FINGER_COMMANDS: Command[] = [
   })),
   ...PLUCKING_FINGERS.map((pluck): Command => ({
     kind: 'fingers',
-    button: 'under',
+    button: 'more',
     id: `pluck-${pluck}`,
     kits: ['fingers'],
     in: 'fingers',
@@ -70,7 +70,7 @@ export const FINGER_COMMANDS: Command[] = [
   })),
   {
     kind: 'fingers',
-    button: 'under',
+    button: 'more',
     id: 'noFinger',
     touch: 'putOn',
     in: 'fingers',
@@ -83,7 +83,7 @@ export const FINGER_COMMANDS: Command[] = [
   },
   {
     kind: 'fingers',
-    button: 'under',
+    button: 'more',
     id: 'removeFingers',
     touch: 'putOn',
     in: 'fingers',

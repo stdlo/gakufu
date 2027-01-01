@@ -110,12 +110,11 @@
       .issue-line,
       [role^='menuitem'],
       .menu > *,
-      :is(.bar.under, .cells, .entry-piano, .sticker, .names, .shapes, .actions)
-        *,
+      :is(.cells, .entry-piano, .sticker, .names, .shapes, .actions) *,
       .popover-body :is(.choices, .pieces) *,
       .plus-sheet *
     ),
-  [data-look='label'] :is(.bar.under, .cells) .tool:has(> span),
+  [data-look='label'] .cells .tool:has(> span),
   [data-look='label'] .segmented > label > span {
     font-family: var(--small-font);
     font-size: var(--text-label);
@@ -126,8 +125,8 @@
 
   /* A word on a key under the score grows with the browser's letters only
      as far as a row of such keys still fits a phone, as in every look. */
-  [data-look='label'] :is(.bar.under, .cells) .tool:has(> span),
-  [data-look='label'] :is(.bar.under, .cells) .tool:has(> span) > span {
+  [data-look='label'] .cells .tool:has(> span),
+  [data-look='label'] .cells .tool:has(> span) > span {
     font-size: min(var(--text-label), 3.75vw);
   }
 
@@ -136,13 +135,13 @@
   [data-look='label']
     :is(
       .bar .tool:not(.glyph),
-      :is(.bar.under, .cells) .tool:has(> span),
+      .cells .tool:has(> span),
       .library > header button
     ) {
     letter-spacing: normal;
   }
 
-  [data-look='label'] :is(.bar.under, .cells) .tool > span {
+  [data-look='label'] .cells .tool > span {
     font-size: inherit;
   }
 
@@ -152,7 +151,6 @@
     border-bottom: var(--label-rule) solid var(--ink);
   }
 
-  [data-look='label'] .stage > .bar.under,
   /* The strip that waits for the editing tools keeps the rule's room and
      draws none, so that the desk starts under the top bar. */
   [data-look='label'] .editor > .bar.edit[data-away] {

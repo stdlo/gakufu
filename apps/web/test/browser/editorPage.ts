@@ -133,6 +133,15 @@ export async function chooseIn(
   }
 }
 
+// Presses what the Note menu lists by name under its pictures.
+export async function pressInNote(page: Page, name: string): Promise<void> {
+  await openFrom(page, 'Note')
+  await page
+    .getByRole('dialog', { name: 'Note' })
+    .getByRole('button', { name, exact: true })
+    .click()
+}
+
 // Opens the app's part of Options from an open score.
 export async function openOptions(page: Page): Promise<void> {
   await openFrom(page, 'Options')

@@ -16,7 +16,6 @@ import { CircleButton, CircleTools } from './circle/CircleTools.tsx'
 import { useCircle } from './circle/hasCircle.ts'
 import { heldAtUsualPlace } from './circle/usualPlace.ts'
 import { NOTHING } from './clearOfWork.ts'
-import { CommandMenu } from './CommandMenu.tsx'
 import { CompareBar } from './CompareBar.tsx'
 import { ComparePane } from './ComparePane.tsx'
 import { endComparing, offerComparing } from './comparing.ts'
@@ -117,7 +116,6 @@ import { Saying, StatusLine } from './StatusLine.tsx'
 import { ThisScore } from './ThisScore.tsx'
 import { askBox } from './textBox.ts'
 import { hearSelected } from './trying.ts'
-import { UnderBar, useAtMouse } from './UnderBar.tsx'
 import { IssuesPanel } from './Issues.tsx'
 import { issuesOf, type Issue } from './issues.ts'
 import { VerseText } from './VerseText.tsx'
@@ -292,7 +290,6 @@ export function EditorScreen(props: {
   }
   const settings = useSettings()
   const isByTouch = usePointer() === 'touch'
-  const isAtMouse = useAtMouse(mode !== 'view')
   const hasKeyboard = useHasKeyboard()
   // A score that has its original pages can be compared with them.
   const canCompare = useTried('compareMeasures') && source !== undefined
@@ -770,7 +767,6 @@ export function EditorScreen(props: {
             }}
           />
           <div className="window-room" ref={room} />
-          {isAtMouse && !isByTouch && !isTextOpen && <UnderBar run={run} />}
           {(reading || (isByTouch && !hasKeyboard)) && <Saying run={run} />}
           {isBare && !isTextOpen && mode !== 'lyrics' && mode !== 'chords' && (
             <>
@@ -871,7 +867,6 @@ export function EditorScreen(props: {
           <PictureMenu menu="marks" run={run} about="marks" />
           <PictureMenu menu="measure" run={run} />
           <PictureMenu menu="more" run={run} />
-          <CommandMenu place="rests" title="Rests" run={run} />
         </>
       )}
       <TransposePanel run={run} />

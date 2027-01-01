@@ -75,7 +75,7 @@ export function grace(
 ): Editor {
   if (editor.mode.name === 'measures') {
     return refuse(editor, {
-      keys: 'Grace notes go on one note: select it in Normal.',
+      keys: 'Grace notes go on one note: select it in Edit.',
       touch: 'Grace notes go on one note: tap its head.',
     })
   }

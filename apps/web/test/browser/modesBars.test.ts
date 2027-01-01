@@ -14,7 +14,6 @@ import { inTrash, openTrash, trashOf } from './trash.ts'
 import {
   assertPageShown,
   chooseInWindow,
-  firstLine,
   firstVoice,
   melodyIn,
   minuetPages,
@@ -23,6 +22,7 @@ import {
   openApp,
   openFrom,
   openPanel,
+  pressInNote,
   openSample,
   showAlso,
 } from './editorPage.ts'
@@ -52,7 +52,7 @@ test('Escape does one thing: it closes the chord look-up, or an open menu, and t
   assert.equal(await mode.textContent(), 'Notes')
   // The keys are the score's again.
   await page.keyboard.press('Escape')
-  assert.equal(await mode.textContent(), 'Normal')
+  assert.equal(await mode.textContent(), 'Edit')
 
   await page.keyboard.press('n')
   await openPanel(page, 'Transpose')
@@ -65,7 +65,7 @@ test('Escape does one thing: it closes the chord look-up, or an open menu, and t
   await page.keyboard.press('Tab')
   assert.equal(await page.locator('.status .notice').count(), 0)
   await page.keyboard.press('Escape')
-  assert.equal(await mode.textContent(), 'Normal')
+  assert.equal(await mode.textContent(), 'Edit')
   assert.deepEqual(errors, [])
 })
 
@@ -88,12 +88,12 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
     ])
   }
   assert.deepEqual(shown, [
-    ['Normal', 0, 5],
+    ['Edit', 0, 5],
     ['Notes', 0, 5],
     ['Fingers', 0, 0],
     ['Measures', 0, 5],
     ['Words', 0, 0],
-    ['Normal', 0, 5],
+    ['Edit', 0, 5],
     ['Chord names', 0, 0],
   ])
   await page.keyboard.press('Escape')
@@ -266,7 +266,7 @@ test('the top bar has its buttons in one place whatever the title, and one that 
   assert.deepEqual(errors, [])
 })
 
-test('on a computer Notes has about thirty buttons in sight, and “Note” holds seven, which it closes on', async () => {
+test('on a computer Notes has about thirty buttons in sight, and “Note” holds six pictures, which it closes on', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
   await openSample(page, 'Ode to Joy')
@@ -284,40 +284,6 @@ test('on a computer Notes has about thirty buttons in sight, and “Note” hold
   await page.keyboard.press('g')
   const [first] = firstVoice(await savedScore(page, 'Ode to Joy'), 0) ?? []
   assert.equal(first?.duration.base, '32nd')
-  assert.deepEqual(errors, [])
-})
-
-test('a click on the music opens the bar that does to it what keys do, over the page and not in its way, and the next key puts it away', async () => {
-  const { page, errors } = await openApp()
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await openSample(page, 'Ode to Joy')
-  const under = page.getByRole('toolbar', { name: 'Notes' })
-  const { melody } = await firstLine(page)
-  const [first, second] = melody
-  assert.ok(first && second)
-  // While viewing, there is nothing to do to what is clicked.
-  await page.mouse.click(first.x, first.y)
-  assert.equal(await under.count(), 0)
-  await page.keyboard.press('e')
-  const height = () =>
-    page.locator('.work').evaluate((work) => work.clientHeight)
-  const before = await height()
-  assert.equal(await under.count(), 0)
-
-  await page.mouse.click(first.x, first.y)
-  await under.waitFor()
-  assert.equal(await height(), before)
-  // A key held down with the mouse is part of the click.
-  await page.keyboard.down('Shift')
-  await page.mouse.click(second.x, second.y)
-  await page.keyboard.up('Shift')
-  assert.equal(await under.isVisible(), true)
-  assert.equal(
-    await page.locator('.status .mode-detail').textContent(),
-    '2 notes',
-  )
-  await page.keyboard.press('Escape')
-  assert.equal(await under.count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -346,7 +312,7 @@ test('a tool keeps its place in the editing bar in every mode, and one the mode 
   // It is not disabled for the browser, which would keep the press from it.
   await page.getByRole('button', { name: 'Dot' }).click({ force: true })
   await page
-    .getByText('Not in Measures: “Dot” works in Normal or Notes.')
+    .getByText('Not in Measures: “Dot” works in Edit or Notes.')
     .waitFor()
   assert.deepEqual(
     (await savedScore(page, 'Ode to Joy')).parts,
@@ -382,15 +348,14 @@ test('space plays after a bar button was clicked, instead of pressing it again',
   assert.deepEqual(errors, [])
 })
 
-test('Enter says so where no issue is left, and in Notes the bar a click brings moves a note an octave', async () => {
+test('Enter says so where no issue is left, and in Notes the Note menu moves a clicked note an octave', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'Enter']) await page.keyboard.press(key)
   await page.getByText('No issues.').waitFor()
   await page.keyboard.press('n')
-  const under = page.getByRole('toolbar', { name: 'Notes' })
   await page.locator('.systems .vf-notehead').first().click({ force: true })
-  await under.getByRole('button', { name: 'Up an octave' }).click()
+  await pressInNote(page, 'Up an octave')
   assert.equal((await melodyIn(page, 0))[0], 'E5')
   assert.deepEqual(errors, [])
 })

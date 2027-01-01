@@ -730,7 +730,7 @@ test('no key reaches the score behind Find, whichever key opened it', async () =
     // Nor with the focus gone, as when a tablet puts its keyboard away.
     await box.blur()
     await page.keyboard.press('n')
-    assert.equal(await page.locator('.status .mode').textContent(), 'Normal')
+    assert.equal(await page.locator('.status .mode').textContent(), 'Edit')
     await page.keyboard.press('Escape')
     assert.equal(await box.count(), 0)
   }

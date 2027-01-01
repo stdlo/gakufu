@@ -79,17 +79,17 @@ export type Kind =
   | 'app'
 
 // Where a command's button stands: in a bar, in what a button of a bar opens,
-// or on the piano's window.
+// or on the piano's window. `more` is the menu called Note: what has a `group`
+// there is one of its pictures, and the rest is listed under them by its plain
+// name, while the mode offers it.
 export type Place =
   | 'top'
   | 'piano'
   | 'edit'
   | 'more'
-  | 'under'
   | 'measure'
   | 'score'
   | 'marks'
-  | 'rests'
   | 'transpose'
   | 'compare'
 

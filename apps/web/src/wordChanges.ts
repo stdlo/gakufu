@@ -40,8 +40,8 @@ function markSpelled(words: string, spelled: SpelledMark): Told {
       return writes('a dynamic', words)
     case 'pedal':
       return {
-        keys: `“${words}” is a pedal mark. Shift+P in Normal writes it.`,
-        touch: `“${words}” is a pedal mark. “Pedal” in Normal writes it.`,
+        keys: `“${words}” is a pedal mark. Shift+P in Edit writes it.`,
+        touch: `“${words}” is a pedal mark. “Pedal” in Edit writes it.`,
       }
     case 'octaveLine':
       return writes('an octave line', spelled.kind)

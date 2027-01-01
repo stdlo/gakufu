@@ -302,9 +302,9 @@ function copiedLines(editor: Editor): CopiedLine[] {
 }
 
 // Why Copy and Cut do nothing with nothing selected, and Paste with nothing
-// copied, which their buttons say too.
-export const NOTHING_SELECTED = 'Nothing selected. Select a note first.'
-export const NOTHING_COPIED = 'Nothing copied. Select notes, then “Copy”.'
+// copied.
+const NOTHING_SELECTED = 'Nothing selected. Select a note first.'
+const NOTHING_COPIED = 'Nothing copied. Select notes, then “Copy”.'
 
 // What was taken, and how it is put somewhere else.
 function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): Told {
@@ -322,7 +322,7 @@ function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): Told {
       : countInWords(events)
   const isHere = NOTE_CHANGING.includes(mode.name)
   return {
-    keys: `${did} ${what}. ${keyInWords('Ctrl+V')} pastes${isHere ? '' : ' in Normal'}.`,
+    keys: `${did} ${what}. ${keyInWords('Ctrl+V')} pastes${isHere ? '' : ' in Edit'}.`,
     touch: `${did} ${what}. Next: ${isHere ? '' : '“Change”, '}“Paste”.`,
   }
 }
