@@ -1,0 +1,145 @@
+/* The see-through look, after the bars and sheets of a phone: everything is
+   round, and what lies over the page lets the music show through it. Its two
+   kinds, each a stylesheet of its own in `sheer`, say how much shows: they
+   give the tint, the blur, the rim, and the shadow, and this one the shape
+   and the colours. Paper and ink stay the score's. */
+[data-look='sheer'] {
+  --paper: #f7f5ef;
+  --desk: #e1dfd5;
+  --ink: #161615;
+  --chrome: #efede5;
+  --edge: #c6c3b6;
+  --field-edge: #7d7a6e;
+  /* Dark enough to read on vellum over a black beam. */
+  --soft: #46453f;
+  --warn: #9c1458;
+  --accent-soft: var(--accent);
+  --on-pressed: var(--on-accent);
+  --round-small: 8px;
+  --round: 20px;
+  --round-large: 26px;
+  --small-font: system-ui, sans-serif;
+  --text-label: 0.85rem;
+  --small-case: none;
+  --small-spacing: 0;
+  --sticker-most: 164px;
+  /* What is see-through under words, and under none. */
+  --sheer-material: color-mix(
+    in srgb,
+    var(--chrome) var(--sheer-tint),
+    transparent
+  );
+  --sheer-clear: color-mix(
+    in srgb,
+    var(--chrome) var(--sheer-plate),
+    transparent
+  );
+}
+
+[data-look='sheer'][data-paper='cream'] {
+  --paper: #f2e8d0;
+}
+
+[data-look='sheer'][data-paper='grey'] {
+  --paper: #e8e7e1;
+}
+
+@media screen {
+  [data-look='sheer'][data-dark] {
+    --paper: #171615;
+    --desk: #0b0b0a;
+    --ink: #ece9e2;
+    --chrome: #121211;
+    --edge: #3e3c38;
+    --field-edge: #7d7a72;
+    --soft: #b9b5aa;
+    --warn: #ff7ab0;
+  }
+
+  [data-look='sheer'][data-dark][data-paper='cream'] {
+    --paper: #1c1a17;
+  }
+
+  [data-look='sheer'][data-dark][data-paper='grey'] {
+    --paper: #252423;
+  }
+
+  /* What opens over the page, and what stands over it. Words on it have the
+     kind's own ink and small print, which read over whatever lies under. */
+  [data-look='sheer']
+    :is(
+      .popover,
+      .palette,
+      .menu [role='menu'],
+      .window-menu,
+      .update,
+      .plus-sheet,
+      .saying,
+      .circle-said
+    ) {
+    --ink: var(--sheer-ink);
+    --soft: var(--sheer-soft);
+    background: var(--sheer-material);
+    backdrop-filter: var(--sheer-frost);
+    border-color: var(--sheer-rim);
+    box-shadow: var(--sheer-depth);
+    color: var(--ink);
+  }
+
+  /* A link is told by its line under it: the colour alone would not read. */
+  [data-look='sheer'] :is(.popover, .palette, .update) a {
+    color: var(--ink);
+  }
+
+  [data-look='sheer'] .popover-heading h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+
+  /* The circle: its plate holds no words, and each choice and the middle is
+     a round place of its own with the tint under what is read there. */
+  [data-look='sheer'] .circle > .circle-plate {
+    background: var(--sheer-clear);
+    backdrop-filter: var(--sheer-frost);
+    border-color: var(--sheer-rim);
+    box-shadow: var(--sheer-depth);
+  }
+
+  [data-look='sheer'] .circle[data-inner] > .circle-plate {
+    box-shadow:
+      0 0 0 8px var(--sheer-clear),
+      0 0 0 calc(8px + var(--line)) var(--sheer-rim),
+      var(--sheer-depth);
+  }
+
+  [data-look='sheer'] .circle > :is(button:not([data-lit]), .circle-middle) {
+    --ink: var(--sheer-ink);
+    --soft: var(--sheer-soft);
+    background: var(--sheer-material);
+    border-color: var(--sheer-rim);
+    border-radius: 50%;
+  }
+
+  [data-look='sheer'] .circle .word {
+    background: var(--sheer-material);
+    color: var(--sheer-ink);
+  }
+
+  [data-look='sheer'] .circle-button {
+    background: var(--sheer-material);
+    backdrop-filter: var(--sheer-frost);
+    border: 2px solid var(--accent);
+    box-shadow: var(--sheer-depth);
+    color: var(--sheer-ink);
+  }
+
+  /* Its picture in Options: a bar that floats clear of the edges. */
+  .miniature[data-look='sheer'] .mini-bar {
+    margin: var(--space-2);
+    border-radius: var(--round-small);
+  }
+
+  .miniature[data-look='sheer'] .mini-paper {
+    border-radius: var(--round-small);
+  }
+}

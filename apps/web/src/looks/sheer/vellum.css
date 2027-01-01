@@ -1,0 +1,22 @@
+/* Vellum, the frosted kind of the see-through look, after drafting paper: a
+   blur and three quarters of the bars' own colour, so that the music under it
+   is a faint cloud. What is read on it keeps a contrast of 4.5 over the
+   darkest and the lightest it can lie on with the tint alone, before any
+   blur. */
+[data-look='sheer'][data-sheer='vellum'] {
+  --sheer-tint: 75%;
+  --sheer-plate: 75%;
+  --sheer-frost: blur(18px) saturate(1.4);
+  --sheer-rim: var(--edge);
+  --sheer-depth: 0 10px 34px var(--shadow-over);
+  --sheer-ink: var(--ink);
+  --sheer-soft: var(--soft);
+}
+
+@media screen {
+  [data-look='sheer'][data-sheer='vellum'][data-dark] {
+    --sheer-tint: 78%;
+    --sheer-plate: 78%;
+    --sheer-soft: color-mix(in srgb, var(--ink) 86%, var(--chrome));
+  }
+}

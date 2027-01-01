@@ -1,0 +1,31 @@
+/* Glass, the clearer kind of the see-through look: a thin blur, a bright rim,
+   and a soft shadow. Under words and signs it keeps just enough of the bars'
+   own colour for them to read, at a contrast of 4.5 over the darkest and the
+   lightest it can lie on; what holds no words itself, as the plate of the
+   circle between its choices, keeps far less. Small print has the ink's full
+   strength on it, since a grey would not read. */
+[data-look='sheer'][data-sheer='glass'] {
+  --sheer-tint: 56%;
+  --sheer-plate: 20%;
+  --sheer-frost: blur(5px) saturate(1.8);
+  --sheer-light: #fff;
+  --sheer-rim: color-mix(in srgb, var(--sheer-light) 75%, transparent);
+  --sheer-depth:
+    inset 0 1px 0 var(--sheer-light), 0 1px 3px var(--shadow-near),
+    0 10px 30px var(--shadow-near);
+  --sheer-ink: var(--ink);
+  --sheer-soft: var(--ink);
+}
+
+@media screen {
+  [data-look='sheer'][data-sheer='glass'][data-dark] {
+    --sheer-tint: 64%;
+    --sheer-plate: 26%;
+    --sheer-rim: color-mix(in srgb, var(--sheer-light) 28%, transparent);
+    --sheer-depth:
+      inset 0 1px 0 color-mix(in srgb, var(--sheer-light) 30%, transparent),
+      0 10px 30px var(--shadow-over);
+    --sheer-ink: var(--sheer-light);
+    --sheer-soft: var(--sheer-light);
+  }
+}

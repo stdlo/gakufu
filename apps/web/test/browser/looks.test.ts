@@ -83,7 +83,7 @@ function tooClose(page: Page): Promise<string[]> {
         '--on-pressed',
         '--accent-soft',
         4.5,
-        ['label'],
+        ['label', 'sheer'],
       ],
       [
         'what is on the first ink',
@@ -93,12 +93,19 @@ function tooClose(page: Page): Promise<string[]> {
         ['riso'],
       ],
       ['ink on the second ink’s wash', '--ink', '--riso-wash', 4.5, ['riso']],
-      ['words on the colour', '--on-accent', '--accent', 4.5, ['label']],
+      [
+        'words on the colour',
+        '--on-accent',
+        '--accent',
+        4.5,
+        ['label', 'sheer'],
+      ],
       ['the round label’s print', '--paper', '--label-ground', 4.5, ['label']],
     ]
     const grounds: Record<string, boolean[]> = {
       label: [false, true],
       riso: [false],
+      sheer: [false, true],
     }
     const root = document.documentElement
     const editor = document.querySelector<HTMLElement>('.editor')
@@ -245,14 +252,14 @@ test('in every look, on every ground, paper, and colour, words read and the mode
   await openSample(page, 'Ode to Joy')
   // Options has a picture of each look, and so every look's stylesheet.
   await openOptions(page)
-  for (const look of ['label', 'riso']) {
+  for (const look of ['label', 'riso', 'sheer']) {
     await page.locator(`.miniature[data-look=${look}] .mini-bar`).waitFor()
   }
   assert.deepEqual(await tooClose(page), [])
   assert.deepEqual(errors, [])
 })
 
-const LOOKS = ['label', 'riso']
+const LOOKS = ['label', 'riso', 'sheer']
 
 // The app with some settings chosen before it opens.
 async function openWith(
@@ -328,8 +335,8 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
       )
       assert.deepEqual(await ringShown(page, '--accent'), ring, group)
       await page.keyboard.press('Tab')
-      // Riso's switch stands under the looks.
-      if (look === 'riso' && group === 'Look') {
+      // Riso's switch stands under the looks, and Sheer's kinds beside them.
+      if ((look === 'riso' || look === 'sheer') && group === 'Look') {
         assert.deepEqual(await ringShown(page, '--accent'), ring, 'the switch')
         await page.keyboard.press('Tab')
       }
@@ -1121,6 +1128,215 @@ test('Riso has a switch for its simpler print, which is kept, and no other look 
   await page.locator(':root[data-look=label]').waitFor()
   assert.equal(await simpler.count(), 0)
   assert.deepEqual(errors, [])
+})
+
+// A phone's screen, which is what the phone is worked with.
+const PHONE = {
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  isMobile: true,
+}
+
+test('a phone that chose no look, or one that is gone, starts in Sheer as vellum, a computer in Label, and a look that was chosen stays', async () => {
+  const worn = (page: Page) =>
+    page.evaluate(() => {
+      const { look, sheer } = document.documentElement.dataset
+      return { look, sheer }
+    })
+  const nothingKept: Record<string, string> = {}
+  for (const kept of [nothingKept, { look: 'plain' }, { look: 'treatise' }]) {
+    const phone = await openWith(kept, PHONE)
+    await phone.page.locator(':root[data-look]').waitFor()
+    assert.deepEqual(await worn(phone.page), { look: 'sheer', sheer: 'vellum' })
+    assert.deepEqual(phone.errors, [])
+    await phone.page.close()
+  }
+  const computer = await openWith({})
+  assert.deepEqual(await worn(computer.page), {
+    look: 'label',
+    sheer: undefined,
+  })
+  for (const look of ['label', 'riso']) {
+    const { page } = await openWith({ look }, PHONE)
+    await page.locator(`:root[data-look=${look}]`).waitFor()
+    assert.deepEqual(await worn(page), { look, sheer: undefined })
+    await page.close()
+  }
+})
+
+test('Sheer has its two kinds beside its picture, each fetched when it is first worn and kept, and no other look has them', async () => {
+  const { page, errors } = await openApp()
+  const fetched: string[] = []
+  page.on('response', (response) => {
+    const [name] = /(sheer|vellum|glass)[^/]*\.css$/.exec(response.url()) ?? []
+    if (name) fetched.push(name.replace(/-[^.]*\.css$/, ''))
+  })
+  await page.getByRole('button', { name: 'Options' }).click()
+  const kinds = page.getByRole('radiogroup', { name: 'Kind' })
+  assert.equal(await kinds.count(), 0)
+  await page.getByRole('radio', { name: 'Sheer' }).check()
+  await page.locator(':root[data-look=sheer][data-sheer=vellum]').waitFor()
+  assert.equal(
+    await kinds.getByRole('radio', { name: 'Vellum' }).isChecked(),
+    true,
+  )
+  // Glass is not fetched for the pictures: only what is worn is.
+  assert.deepEqual(fetched.toSorted(), ['sheer', 'vellum'])
+  const frost = () =>
+    page
+      .locator('#options')
+      .evaluate((box) => getComputedStyle(box).backdropFilter)
+  assert.equal(await frost(), 'blur(18px) saturate(1.4)')
+  await kinds.getByRole('radio', { name: 'Glass' }).check()
+  await page.locator(':root[data-sheer=glass]').waitFor()
+  assert.deepEqual(fetched.toSorted(), ['glass', 'sheer', 'vellum'])
+  assert.equal(await frost(), 'blur(5px) saturate(1.8)')
+  await page.reload()
+  await page.locator(':root[data-look=sheer][data-sheer=glass]').waitFor()
+  await page.getByRole('button', { name: 'Options' }).click()
+  assert.equal(
+    await kinds.getByRole('radio', { name: 'Glass' }).isChecked(),
+    true,
+  )
+  await page.getByRole('radio', { name: 'Label' }).check()
+  await page.locator(':root[data-look=label]').waitFor()
+  assert.equal(await kinds.count(), 0)
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.sheer),
+    undefined,
+  )
+  assert.deepEqual(errors, [])
+})
+
+// The words and signs in what is open that stand on something see-through, and
+// read at under 4.5 to 1 there once the darkest or the lightest ground lies
+// under it with no blur to help.
+function faintOnSheer(page: Page, within: string): Promise<string[]> {
+  return page.evaluate((within) => {
+    type Colour = [number, number, number, number]
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) throw new Error('The browser has no canvas')
+    const parsed = (colour: string): Colour => {
+      context.clearRect(0, 0, 1, 1)
+      context.fillStyle = colour
+      context.fillRect(0, 0, 1, 1)
+      const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(
+        0,
+        0,
+        1,
+        1,
+      ).data
+      return alpha === 0 ? [0, 0, 0, 0] : [red, green, blue, alpha / 255]
+    }
+    const over = (top: Colour, under: Colour): Colour => [
+      top[0] * top[3] + under[0] * (1 - top[3]),
+      top[1] * top[3] + under[1] * (1 - top[3]),
+      top[2] * top[3] + under[2] * (1 - top[3]),
+      1,
+    ]
+    const linear = (part: number) => {
+      const share = part / 255
+      return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4
+    }
+    const light = ([red, green, blue]: Colour) =>
+      0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    const ratio = (one: Colour, other: Colour) => {
+      const [high, low] = [light(one), light(other)].toSorted((a, b) => b - a)
+      return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05)
+    }
+    const found: string[] = []
+    for (const box of document.querySelectorAll<HTMLElement>(
+      `:is(${within}) *`,
+    )) {
+      const hasWords = [...box.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+      )
+      const isSign = box.matches('svg.icon')
+      if (!hasWords && !isSign) continue
+      if (!box.checkVisibility({ visibilityProperty: true })) continue
+      if (box.closest(':disabled, [aria-disabled=true], [inert]')) continue
+      // What lies under it, from itself out to the first thing that lets
+      // nothing through.
+      const layers: Colour[] = []
+      let isSolid = false
+      for (let at: HTMLElement | null = box; at; at = at.parentElement) {
+        const ground = parsed(getComputedStyle(at).backgroundColor)
+        if (ground[3] > 0) layers.push(ground)
+        isSolid = ground[3] === 1
+        if (isSolid || at.matches(within)) break
+      }
+      if (isSolid) continue
+      const ink = parsed(getComputedStyle(box).color)
+      for (const ground of [
+        [0, 0, 0, 1],
+        [255, 255, 255, 1],
+      ] satisfies Colour[]) {
+        const under = layers.reduceRight(
+          (below, layer) => over(layer, below),
+          ground,
+        )
+        const is = ratio(over(ink, under), under)
+        if (is < 4.5) {
+          const name =
+            box.textContent?.trim().slice(0, 20) ||
+            box.parentElement?.getAttribute('aria-label')
+          found.push(
+            `${name} is ${is.toFixed(2)} over ${ground[0] === 0 ? 'black' : 'white'}`,
+          )
+        }
+      }
+    }
+    return [...new Set(found)]
+  }, within)
+}
+
+test('in both kinds of Sheer, light and dark, what stands on something see-through reads at 4.5 to 1 over black and over white', async () => {
+  for (const sheer of ['vellum', 'glass']) {
+    for (const theme of ['light', 'dark']) {
+      const worn = `${sheer}, ${theme}`
+      const { page, errors } = await openWith(
+        { look: 'sheer', sheer, theme, circle: 'on' },
+        PHONE,
+      )
+      await page.locator(`:root[data-sheer=${sheer}]`).waitFor()
+      await page.getByRole('button', { name: 'Options' }).tap()
+      assert.deepEqual(
+        await faintOnSheer(page, '#options'),
+        [],
+        `Options, ${worn}`,
+      )
+      await page.getByRole('button', { name: 'Close' }).tap()
+      await page.getByRole('link', { name: /Ode to Joy/ }).tap()
+      await page.locator('.systems svg').first().waitFor()
+      await page.getByRole('button', { name: 'Options' }).tap()
+      assert.deepEqual(
+        await faintOnSheer(page, '#options'),
+        [],
+        `This score, ${worn}`,
+      )
+      await page.getByRole('button', { name: 'Close' }).tap()
+      const head = await page
+        .locator('.systems .vf-notehead')
+        .nth(2)
+        .boundingBox()
+      assert.ok(head)
+      await page.touchscreen.tap(
+        head.x + head.width / 2,
+        head.y + head.height / 2,
+      )
+      await page.getByRole('button', { name: 'Change', exact: true }).tap()
+      await page.getByRole('menu').waitFor()
+      assert.deepEqual(
+        await faintOnSheer(page, '.circle, .circle-button'),
+        [],
+        `the circle, ${worn}`,
+      )
+      assert.deepEqual(errors, [])
+      await page.close()
+    }
+  }
 })
 
 test('settings kept before Riso had a simpler print load with the whole of it', async () => {

@@ -31,10 +31,13 @@ function dayOf(time: number): string {
   return (isThisYear ? DAY : DAY_AND_YEAR).format(then)
 }
 
-// The sign of what kind of thing a score of the library is.
-export function signOf({ pages, song }: Listed): IconName {
+// The sign of what kind of thing a score of the library is: a song, pages, or
+// music for the one instrument it has, and a note where it has several.
+export function signOf({ pages, song, instruments }: Listed): IconName {
   if (song) return 'song'
-  return pages === undefined ? 'note' : 'sheet'
+  if (pages !== undefined) return 'sheet'
+  const [first = 'note', ...others] = new Set<IconName>(instruments)
+  return others.length > 0 ? 'note' : first
 }
 
 // That none is left says that a person settled each, and not that every note is

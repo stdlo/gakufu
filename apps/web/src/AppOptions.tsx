@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { useTried } from './features.ts'
 import { Fold } from './Fold.tsx'
-import { loadEveryLook, LOOKS } from './looks.ts'
+import { loadEveryLook, LOOKS, type SheerKind } from './looks.ts'
 import { Measure } from './Measure.tsx'
 import { SyncLine } from './Place.tsx'
 import { RefreshLine } from './RefreshLine.tsx'
@@ -114,6 +114,8 @@ function Pictures<Choice extends string>(props: {
   picture: (choice: Choice) => ReactNode
   // Not offered in the look and the theme that are worn. Its room is kept.
   hidden?: boolean
+  // What stands beside the pictures, in the room they leave.
+  beside?: ReactNode
 }) {
   const { setting, names } = props
   return (
@@ -132,8 +134,40 @@ function Pictures<Choice extends string>(props: {
             {props.picture(choice)}
           </label>
         ))}
+        {props.beside}
       </div>
     </fieldset>
+  )
+}
+
+const SHEER_NAMES: Record<SheerKind, string> = {
+  vellum: 'Vellum',
+  glass: 'Glass',
+}
+
+// The two kinds of the see-through look, beside its picture while it is worn.
+// They keep their room while another look is, so that no choice of a look
+// moves what is under them.
+function SheerKinds({ settings }: { settings: Settings }) {
+  return (
+    <div
+      className="kinds"
+      role="radiogroup"
+      aria-label="Kind"
+      data-away={settings.look !== 'sheer' || undefined}
+    >
+      {CHOICES.sheer.map((kind) => (
+        <label key={kind} className="check" data-setting="sheer">
+          <input
+            type="radio"
+            name="sheer"
+            checked={settings.sheer === kind}
+            onChange={() => chooseSetting('sheer', kind)}
+          />
+          <span>{SHEER_NAMES[kind]}</span>
+        </label>
+      ))}
+    </div>
   )
 }
 
@@ -276,11 +310,11 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
   const [hasLooks, setHasLooks] = useState(false)
   useEffect(() => {
     if (!isInSight) return
-    void loadEveryLook().then(
+    void loadEveryLook(settings.sheer).then(
       () => setHasLooks(true),
       () => undefined,
     )
-  }, [isInSight])
+  }, [isInSight, settings.sheer])
   return (
     <>
       <Pictures
@@ -291,6 +325,7 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
         names={{
           label: LOOKS.label.name,
           riso: LOOKS.riso.name,
+          sheer: LOOKS.sheer.name,
         }}
         picture={(look) =>
           hasLooks || look === settings.look ? (
@@ -299,6 +334,7 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
             <span className="miniature" />
           )
         }
+        beside={<SheerKinds settings={settings} />}
       />
       <div className="pair">
         <div className="by-look">

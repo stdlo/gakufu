@@ -88,9 +88,32 @@
 }
 
 /* Each look has a fourth of the row, however few there are, so that its picture
-   stays small. */
+   stays small. The last fourth is for the kinds of the look that is worn, where
+   it has kinds: one over the other, beside the pictures. */
 [data-setting='look'] .pictures > label {
   max-width: calc((100% - 3 * var(--space-8)) / 4);
+}
+
+.pictures > .kinds {
+  flex: 1 1 0;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+}
+
+.pictures > .kinds[data-away] {
+  visibility: hidden;
+}
+
+/* Their words break where letters set large leave the column too narrow, so
+   that nothing slides sideways. */
+.pictures > .kinds > label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pictures > .kinds > label > span {
+  min-width: 0;
 }
 
 /* A look, as the app in small: a bar with a pressed tool, the paper with

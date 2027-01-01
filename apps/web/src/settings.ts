@@ -6,15 +6,19 @@ import {
   FALLBACK,
   LOOK_NAMES,
   LOOKS,
+  SHEER_KINDS,
   wearLook,
   type LookName,
 } from './looks.ts'
+import { isHandheld } from './pointer.ts'
 
 const OFFERED = {
   look: LOOK_NAMES,
   // How Riso is printed: with all of a press's slips and screens, or in
   // register, with less on the page.
   riso: ['full', 'simple'],
+  // Which of its two kinds the see-through look is.
+  sheer: SHEER_KINDS,
   theme: ['system', 'light', 'dark'],
   // What a dark theme does with the score: turns it dark too, or leaves it
   // on its light paper, with the app dark around it.
@@ -79,8 +83,10 @@ export const CHOICES: {
 } = OFFERED
 
 const DEFAULTS: Settings = {
-  look: FALLBACK,
+  // A phone and a tablet start in the look made after their own.
+  look: isHandheld() ? 'sheer' : FALLBACK,
   riso: 'full',
+  sheer: 'vellum',
   theme: 'system',
   darkScore: 'dark',
   accent: 'vermilion',
@@ -181,9 +187,11 @@ function dress(look: LookName): void {
   root.toggleAttribute('data-dark', dark)
   root.dataset.look = look
   wearing = look
-  // How it is printed is Riso's alone.
+  // How it is printed is Riso's alone, and its kind the see-through look's.
   if (look === 'riso') root.dataset.riso = current.riso
   else delete root.dataset.riso
+  if (look === 'sheer') root.dataset.sheer = current.sheer
+  else delete root.dataset.sheer
   document
     .querySelector('meta[name=theme-color]')
     ?.setAttribute(
@@ -201,24 +209,27 @@ async function apply(): Promise<void> {
   const root = document.documentElement
   root.dataset.accent = current.accent
   root.dataset.paper = current.paper
-  const { look } = current
+  const { look, sheer } = current
   // The browser's own ground is the right one from the start.
   if (!root.dataset.look) {
     root.style.colorScheme = isDark(current) ? 'dark' : 'light'
   }
   let worn: LookName | undefined = look
   try {
-    if (root.dataset.look !== look) await wearLook(look)
+    const isWorn =
+      root.dataset.look === look &&
+      (look !== 'sheer' || root.dataset.sheer === sheer)
+    if (!isWorn) await wearLook(look, sheer)
   } catch {
     worn = root.dataset.look
       ? LOOK_NAMES.find((name) => name === root.dataset.look)
-      : await wearLook(FALLBACK).then(
+      : await wearLook(FALLBACK, sheer).then(
           () => FALLBACK,
           () => undefined,
         )
   }
   // Another may have been chosen meanwhile.
-  if (current.look !== look) return
+  if (current.look !== look || current.sheer !== sheer) return
   if (worn) dress(worn)
   unfetched = worn === look ? undefined : look
   for (const listener of listeners) listener()
@@ -272,11 +283,13 @@ export function dressedAs(settings: Settings): Record<
   string
 > & {
   'data-riso': Settings['riso'] | undefined
+  'data-sheer': Settings['sheer'] | undefined
   'data-dark': true | undefined
 } {
   return {
     'data-look': settings.look,
     'data-riso': settings.look === 'riso' ? settings.riso : undefined,
+    'data-sheer': settings.look === 'sheer' ? settings.sheer : undefined,
     'data-accent': settings.accent,
     'data-paper': settings.paper,
     'data-dark': isDark(settings) || undefined,

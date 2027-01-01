@@ -4,12 +4,18 @@
 
 import { loadFonts } from './fonts.ts'
 
-export const LOOK_NAMES = ['label', 'riso'] as const
+export const LOOK_NAMES = ['label', 'riso', 'sheer'] as const
 
 export type LookName = (typeof LOOK_NAMES)[number]
 
-// The look a new browser wears, and one whose own can't be fetched.
+// The look a new browser wears on a computer, and one whose own can't be
+// fetched.
 export const FALLBACK: LookName = 'label'
+
+// The kinds of the see-through look: frosted, or clearer.
+export const SHEER_KINDS = ['vellum', 'glass'] as const
+
+export type SheerKind = (typeof SHEER_KINDS)[number]
 
 export const LOOKS: Record<
   LookName,
@@ -20,6 +26,8 @@ export const LOOKS: Record<
     stylesheet: () => Promise<unknown>
     // Its own face, when it has one, as CSS names a font.
     font?: string
+    // The stylesheet of each of its kinds, when it has kinds.
+    kinds?: Record<SheerKind, () => Promise<unknown>>
   }
 > = {
   // After a record's printed label.
@@ -35,21 +43,34 @@ export const LOOKS: Record<
     stylesheet: () => import('./looks/riso.css'),
     font: "1rem 'Bricolage Grotesque'",
   },
+  // After what lies over a drawing and lets it show: bars, sheets, and
+  // buttons that are round and see-through, as a phone's own are.
+  sheer: {
+    name: 'Sheer',
+    ground: 'either',
+    stylesheet: () => import('./looks/sheer.ts'),
+    kinds: {
+      vellum: () => import('./looks/sheer/vellum.css'),
+      glass: () => import('./looks/sheer/glass.css'),
+    },
+  },
 }
 
-// Fetches a look's stylesheet, which the browser does once.
-export async function loadLook(look: LookName): Promise<void> {
-  await LOOKS[look].stylesheet()
+// Fetches a look's stylesheet, and that of its kind where it has kinds, which
+// the browser does once.
+export async function loadLook(look: LookName, kind: SheerKind): Promise<void> {
+  const { stylesheet, kinds } = LOOKS[look]
+  await Promise.all([stylesheet(), kinds?.[kind]()])
 }
 
 // Fetches what a look is worn with: its stylesheet, and then its font.
-export async function wearLook(look: LookName): Promise<void> {
-  await loadLook(look)
+export async function wearLook(look: LookName, kind: SheerKind): Promise<void> {
+  await loadLook(look, kind)
   const { font } = LOOKS[look]
   if (font) await loadFonts([font])
 }
 
 // Fetches every look's stylesheet, for the pictures of them in Options.
-export function loadEveryLook(): Promise<void[]> {
-  return Promise.all(LOOK_NAMES.map(loadLook))
+export function loadEveryLook(kind: SheerKind): Promise<void[]> {
+  return Promise.all(LOOK_NAMES.map((look) => loadLook(look, kind)))
 }

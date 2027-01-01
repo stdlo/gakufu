@@ -384,6 +384,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- A new look, Sheer, is round and see-through as a phone's own bars are, in two kinds chosen beside its picture in Options: Vellum, frosted, and Glass, clearer. A phone and a tablet that chose no look start in it, and a computer stays in Label.
+- A score's row in the library has the sign of its instrument in place of a note.
 - The looks Plain and Treatise are gone. Whoever wore one has Label, with everything else as it was chosen.
 - What is deleted stays in the trash for 14 days, not two, takes in Record too.
 - “Stop syncing” asks once, and says what you need to come back.
