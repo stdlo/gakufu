@@ -538,6 +538,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- Each choice of the circle has its name under its sign, inside a round place of its own, and nothing of the circle lies outside its plate.
 - A tap on a note or a rest, while a score is changed, opens its circle in the lower corner, and a tap on another note has it be that note's.
 - A ring closes in on a finger that holds a note, and on a phone the circle opens round the finger, not beside it.
 - Length and Finger open their circle only at a rest or a tap, and that circle says whose it is and has “Back”.

@@ -38,8 +38,6 @@ export type Ring = {
   middle: Point
   origin: Point
   from?: Choice
-  // The sides at which the words beside it have no room on the screen.
-  tight: { left: boolean; right: boolean }
 }
 
 // The screen less what covers its edges, which the padding of the circle's
@@ -55,14 +53,9 @@ export function screenOf(layer: HTMLElement): Screen {
   }
 }
 
-// Where a circle opened at a point stands on the screen: round a finger, or with
-// room for all its words.
-export function middleNear(
-  layer: HTMLElement,
-  at: Point,
-  isRoundFinger: boolean,
-): Point {
-  return middleFor(at, screenOf(layer), isRoundFinger)
+// Where a circle opened at a point stands on the screen, whole.
+export function middleNear(layer: HTMLElement, at: Point): Point {
+  return middleFor(at, screenOf(layer))
 }
 
 // A slide of the finger that opened a circle. While viewing it goes by where it
@@ -115,7 +108,7 @@ export function useFinger(props: {
   useEffect(() => {
     const { at, by } = held
     if (!by || !layer.current) return
-    const middle = middleNear(layer.current, at, held.place === 'finger')
+    const middle = middleNear(layer.current, at)
     finger.current = {
       ...by,
       from: at,
@@ -219,7 +212,7 @@ export function useFinger(props: {
   // Opens the choices of the choice a finger rests on, round the finger.
   function goInto(on: Finger, { began }: Slide, choice: Choice) {
     if (!layer.current) return
-    const middle = middleNear(layer.current, on.at, true)
+    const middle = middleNear(layer.current, on.at)
     on.slide = { ...slideFrom(on.at, middle), began }
     on.on = undefined
     light(on, undefined)

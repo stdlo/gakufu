@@ -4,9 +4,9 @@ import { Icon } from '../icons.tsx'
 import { useLeaving } from '../leaving.ts'
 import type { Choice, Held } from './circles.ts'
 import { part } from './parting.ts'
-import { across, between, placeOf, tightSides, type Point } from './ring.ts'
+import { across, between, placeOf, type Point } from './ring.ts'
 import { SignOf } from './SignOf.tsx'
-import { middleNear, screenOf, useFinger, type Ring } from './useFinger.ts'
+import { middleNear, useFinger, type Ring } from './useFinger.ts'
 
 // What a choice is called, where its sign says it to the eye alone.
 function nameOf({ word, command }: Choice): string {
@@ -87,19 +87,11 @@ export function CircleMenu(props: {
 
   // It is placed before the browser paints, and has the keyboard while it is
   // open, each circle of it anew, since what was pressed goes with its circle.
-  // The sides of a circle with its middle there that are too near the screen's
-  // for the words beside it.
-  function tightAt(middle: Point) {
-    return layer.current
-      ? tightSides(middle, screenOf(layer.current))
-      : { left: false, right: false }
-  }
-
   const isRoundFinger = held.place === 'finger'
   useLayoutEffect(() => {
     if (!layer.current) return
-    const middle = middleNear(layer.current, held.at, isRoundFinger)
-    setRing({ choices, middle, origin: held.at, tight: tightAt(middle) })
+    const middle = middleNear(layer.current, held.at)
+    setRing({ choices, middle, origin: held.at })
     if (!isRoundFinger) keepInSight(middle)
     const before = document.activeElement
     return () => {
@@ -137,10 +129,7 @@ export function CircleMenu(props: {
     go(() => origin)
     // At once, so that the finger's next move is not read by the last circle.
     const inner = withWayBack(choice)
-    const tight = tightAt(middle)
-    flushSync(() =>
-      setRing({ choices: inner, middle, origin, from: choice, tight }),
-    )
+    flushSync(() => setRing({ choices: inner, middle, origin, from: choice }))
   }
 
   // A choice with choices of its own opens them in its circle's place.
@@ -232,8 +221,6 @@ export function CircleMenu(props: {
           key={ring.from ? nameOf(ring.from) : ''}
           className="circle"
           data-inner={ring.from ? '' : undefined}
-          data-tight-left={ring.tight.left || undefined}
-          data-tight-right={ring.tight.right || undefined}
           ref={circle}
           style={{
             left: ring.middle.x,

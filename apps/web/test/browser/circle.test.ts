@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
+import { address, newContext } from './app.ts'
 import {
   assertUsable,
   coverEdges,
@@ -552,6 +553,184 @@ test('each kind of thing has a circle of its own, with what they share in the sa
   assert.equal(await held(await note()), 'n Note, e Length, sw More, nw Delete')
   assert.deepEqual(errors, [])
 })
+
+// What of the open circle is not where it belongs: a sign or a word that comes
+// within `ROOM` pixels of the rim of its own round place or lies past it, a
+// place that is not whole on the plate or touches another, and a plate that is
+// not whole on the screen. A sign in letters or in the music font is measured
+// as it is inked, not as the line it stands on, and no sign runs into the word
+// under it.
+function straysOn(page: Page): Promise<string[]> {
+  return circleOn(page).evaluate((layer) => {
+    const ROOM = 3
+    type Box = { left: number; top: number; right: number; bottom: number }
+    const canvas = document.createElement('canvas').getContext('2d')
+    if (!canvas) throw new Error('The browser has no canvas')
+    const inked = (sign: HTMLElement): Box => {
+      const { fontStyle, fontWeight, fontSize, fontFamily } =
+        getComputedStyle(sign)
+      canvas.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`
+      const ink = canvas.measureText(sign.textContent ?? '')
+      const range = document.createRange()
+      range.selectNodeContents(sign)
+      const { left } = range.getBoundingClientRect()
+      // Where the line the sign stands on is: the foot of something with no
+      // height put after it.
+      const mark = sign.appendChild(document.createElement('i'))
+      mark.style.cssText = 'display:inline-block;width:0;height:0'
+      const line = mark.getBoundingClientRect().bottom
+      mark.remove()
+      return {
+        left: left - ink.actualBoundingBoxLeft,
+        right: left + ink.actualBoundingBoxRight,
+        top: line - ink.actualBoundingBoxAscent,
+        bottom: line + ink.actualBoundingBoxDescent,
+      }
+    }
+    // The lines of the words that stand in something itself, beside any sign.
+    const linesOf = (word: Element): Box[] =>
+      [...word.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .flatMap((text) => {
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          return [...range.getClientRects()]
+        })
+    const round = (box: DOMRect) => ({
+      x: box.left + box.width / 2,
+      y: box.top + box.height / 2,
+      reach: box.width / 2,
+    })
+    const found: string[] = []
+    const plate = layer.querySelector('.circle-plate')
+    if (!plate) return ['no plate']
+    const whole = round(plate.getBoundingClientRect())
+    if (
+      whole.x - whole.reach < 0 ||
+      whole.y - whole.reach < 0 ||
+      whole.x + whole.reach > innerWidth ||
+      whole.y + whole.reach > innerHeight
+    ) {
+      found.push('the plate is not whole on the screen')
+    }
+    const places = [
+      ...layer.querySelectorAll<HTMLElement>(
+        '.circle > button, .circle-middle',
+      ),
+    ].map((place) => ({
+      place,
+      name: place.getAttribute('aria-label') ?? 'the middle',
+      ...round(place.getBoundingClientRect()),
+    }))
+    for (const [index, one] of places.entries()) {
+      const fromMiddle = Math.hypot(one.x - whole.x, one.y - whole.y)
+      if (fromMiddle + one.reach > whole.reach - ROOM) {
+        found.push(`${one.name} is not whole on the plate`)
+      }
+      for (const other of places.slice(index + 1)) {
+        const apart = Math.hypot(one.x - other.x, one.y - other.y)
+        if (apart < one.reach + other.reach) {
+          found.push(`${one.name} touches ${other.name}`)
+        }
+      }
+      const parts: [string, Box][] = [
+        ...[...one.place.querySelectorAll<HTMLElement>('.glyph, .symbol')].map(
+          (sign): [string, Box] => ['sign', inked(sign)],
+        ),
+        ...[...one.place.querySelectorAll('svg')].map((sign): [string, Box] => [
+          'sign',
+          sign.getBoundingClientRect(),
+        ]),
+        ...[...one.place.querySelectorAll('.word')]
+          .flatMap(linesOf)
+          .map((line): [string, Box] => ['word', line]),
+        ...(one.place.matches('.circle-middle')
+          ? linesOf(one.place).map((line): [string, Box] => ['word', line])
+          : []),
+      ]
+      const foot = (what: string) =>
+        parts.filter(([part]) => part === what).map(([, box]) => box.bottom)
+      const head = parts
+        .filter(([part]) => part === 'word')
+        .map(([, box]) => box.top)
+      if (Math.max(...foot('sign')) > Math.min(...head)) {
+        found.push(`the sign of ${one.name} runs into its word`)
+      }
+      for (const [what, { left, top, right, bottom }] of parts) {
+        const out = Math.max(
+          ...[left, right].flatMap((x) =>
+            [top, bottom].map((y) => Math.hypot(x - one.x, y - one.y)),
+          ),
+        )
+        if (out > one.reach - ROOM) {
+          found.push(
+            `the ${what} of ${one.name} reaches ${out.toFixed(1)} of ${one.reach}`,
+          )
+        }
+      }
+    }
+    return found
+  })
+}
+
+// On a small phone, a phone, and a tablet, each also with the browser's letters
+// as large as they are set.
+const SCREENS = [
+  [320, 568],
+  [390, 844],
+  [820, 1180],
+] as const
+
+for (const look of ['label', 'riso', 'sheer', 'sheer as glass']) {
+  test(`every sign and word of a circle lies inside its own round place with room round it, on each screen and with large letters, in ${look}`, async () => {
+    for (const [width, height] of SCREENS) {
+      for (const letters of ['usual', 'large']) {
+        const context = await newContext({
+          viewport: { width, height },
+          hasTouch: true,
+          isMobile: true,
+        })
+        const [name, , kind] = look.split(' ')
+        await context.addInitScript(
+          (settings) => {
+            localStorage['gakufu.settings'] ??= JSON.stringify(settings)
+          },
+          { circle: 'on', look: name, ...(kind && { sheer: kind }) },
+        )
+        const page = await context.newPage()
+        await page.goto(address)
+        await openSample(page, ODE)
+        if (letters === 'large') {
+          await page.addStyleTag({
+            content: ':root:root { font-size: 175% !important }',
+          })
+        }
+        const finger = await holderOn(page)
+        const shown = `${width} wide, ${letters} letters`
+        const note = await notehead(page, 1)
+        await finger.hold(note)
+        await finger.up()
+        assert.deepEqual(await straysOn(page), [], `a note, ${shown}`)
+        await choice(page, 'Length').tap()
+        await choice(page, 'Whole').waitFor()
+        await opened(page)
+        assert.deepEqual(await straysOn(page), [], `Length, ${shown}`)
+        await choice(page, 'Back').tap()
+        await choice(page, 'Finger').tap()
+        await choice(page, 'Finger 1').waitFor()
+        await opened(page)
+        assert.deepEqual(await straysOn(page), [], `Finger, ${shown}`)
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Escape')
+        await circleOn(page).waitFor({ state: 'detached' })
+        await finger.hold({ x: note.x, y: note.y + 36 })
+        await finger.up()
+        assert.deepEqual(await straysOn(page), [], `a measure, ${shown}`)
+        await context.close()
+      }
+    }
+  })
+}
 
 // Where the middle of the open circle is.
 async function middleOf(page: Page): Promise<Point> {

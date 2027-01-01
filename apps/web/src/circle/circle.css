@@ -26,10 +26,11 @@
   height: 0;
 }
 
-/* The plate the choices lie on, which the music shows round and not through. */
+/* The plate everything of the circle lies on, which the music shows round and
+   not through. */
 .circle > .circle-plate {
-  width: 212px;
-  height: 212px;
+  width: 276px;
+  height: 276px;
   border: var(--line) solid var(--edge);
   border-radius: 50%;
   background: var(--chrome);
@@ -62,8 +63,8 @@
 
 .circle[data-inner] > .circle-middle {
   align-content: center;
+  gap: var(--space-4);
   color: var(--ink);
-  font-size: var(--text-small);
   font-weight: 600;
 }
 
@@ -99,14 +100,19 @@
 }
 
 /* What letting go does now. A slide goes away from it, so it is in sight where
-   the finger covers the choice itself. */
+   the finger covers the choice itself. Its letters are as large in pixels
+   whatever the browser's are, so that they stay inside it. */
 .circle-middle {
-  width: 76px;
-  height: 76px;
+  width: 104px;
+  height: 104px;
+  padding: 0 var(--space-12);
+  border: var(--line) dashed var(--edge);
+  border-radius: 50%;
   color: var(--soft);
-  font-size: 1.05rem;
+  font-size: 15px;
   line-height: 1.1;
   text-align: center;
+  overflow-wrap: anywhere;
 
   .circle:has([data-lit]) > & {
     color: var(--ink);
@@ -114,9 +120,14 @@
   }
 }
 
+/* A choice is a round place with its sign and, under that, its word, both
+   inside it with room round them. */
 .circle > button {
-  width: 48px;
-  height: 48px;
+  grid-template-rows: 24px;
+  grid-auto-rows: auto;
+  align-content: center;
+  width: 70px;
+  height: 70px;
   min-height: 0;
   padding: 0;
   border-radius: 50%;
@@ -137,7 +148,7 @@
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
-  scale: 1.22;
+  scale: 1.12;
 }
 
 .circle-layer .symbol,
@@ -148,7 +159,9 @@
   text-transform: none;
 }
 
-/* A note stands on its line of text, so it is moved down to the middle. */
+/* A sign of the music font is drawn in the middle of the room it has over the
+   word: a note stands on its line of text and a barline hangs from it, so each
+   is moved to the middle, and none is taller than its room. */
 :is(.circle, .circle-button) .glyph {
   font-family: Bravura, system-ui;
   font-size: 28px;
@@ -170,52 +183,31 @@
   }
 }
 
-.circle .icon {
-  width: 24px;
+.circle > button > :is(.glyph, .symbol) {
+  display: block;
   height: 24px;
-}
-
-/* Outside the ring, where a finger on the choice does not cover it. */
-.circle .word {
-  position: absolute;
-  padding: 0 var(--space-4);
-  border-radius: var(--round-small);
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--small-font);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.5;
-  letter-spacing: normal;
-  text-transform: none;
+  font-size: 22px;
+  line-height: 24px;
   white-space: nowrap;
 }
 
-.circle > [data-way='n'] > .word {
-  bottom: calc(100% + 8px);
+.circle .icon {
+  width: 22px;
+  height: 22px;
 }
 
-.circle > [data-way='s'] > .word {
-  top: calc(100% + 8px);
-}
-
-.circle > :is([data-way='ne'], [data-way='e'], [data-way='se']) > .word {
-  left: calc(100% + 1px);
-}
-
-.circle > :is([data-way='nw'], [data-way='w'], [data-way='sw']) > .word {
-  right: calc(100% + 1px);
-}
-
-/* Round a finger near the side of the screen the words at that side have no
-   room, and the middle names what the finger is on. */
-.circle[data-tight-left]
-  > :is([data-way='nw'], [data-way='w'], [data-way='sw'])
-  > .word,
-.circle[data-tight-right]
-  > :is([data-way='ne'], [data-way='e'], [data-way='se'])
-  > .word {
-  display: none;
+/* Under its sign, in letters as large in pixels whatever the browser's are, and
+   in two lines where one would touch the side of its place. */
+.circle .word {
+  max-width: 50px;
+  color: inherit;
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 12px;
+  letter-spacing: normal;
+  text-align: center;
+  text-transform: none;
 }
 
 /* How far a part of the circle leans after the finger, which the script works

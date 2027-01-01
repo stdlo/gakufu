@@ -9,18 +9,15 @@ export type Way = (typeof WAYS)[number]
 
 // How far the choices stand from the middle, in CSS pixels, and how far from
 // there a finger still means none of them.
-export const RADIUS = 76
+export const RADIUS = 96
 export const MIDDLE = 30
-// How far across and up and down a circle reaches, with the words outside it,
-// and how far its plate does alone.
-const REACH = { x: 160, y: 126 }
-const PLATE_REACH = 112
-// How far from the middle of its button a finger is on a choice. The buttons
-// stand further apart than twice that, so between two it is on neither.
-const ON_CHOICE = 28
-// How far the plate goes from the middle. A slide that goes further than that
-// from where it began is a scroll.
-const RIM = 106
+// How far from the middle of its round place a finger is on a choice. The
+// places stand further apart than twice that, so between two it is on neither.
+const ON_CHOICE = 35
+// How far the plate goes from the middle, which is how far a circle reaches:
+// everything of it lies on its plate. A slide that goes further than that from
+// where it began is a scroll.
+const RIM = 138
 // A slide that has begun by now, in milliseconds after a circle opens, is by
 // someone who knows the way: to see it open takes about half as long, and to
 // find a word on it takes longer.
@@ -52,29 +49,11 @@ function within(value: number, from: number, to: number): number {
 }
 
 // The middle of a circle opened at a point: there, or as far in from the edges
-// of the screen as it takes to be seen whole. One round a finger stays round
-// it for as long as its plate is whole, and its words give way at that side;
-// one at its usual place has the room for all of them.
-export function middleFor(
-  at: Point,
-  screen: Screen,
-  isRoundFinger: boolean,
-): Point {
-  const reach = isRoundFinger ? PLATE_REACH : REACH.x
+// of the screen as it takes to be seen whole.
+export function middleFor(at: Point, screen: Screen): Point {
   return {
-    x: within(at.x, screen.left + reach, screen.right - reach),
-    y: within(at.y, screen.top + REACH.y, screen.bottom - REACH.y),
-  }
-}
-
-// The sides of a circle at which the words beside it have no room on the screen.
-export function tightSides(
-  middle: Point,
-  screen: Screen,
-): { left: boolean; right: boolean } {
-  return {
-    left: middle.x - REACH.x < screen.left,
-    right: middle.x + REACH.x > screen.right,
+    x: within(at.x, screen.left + RIM, screen.right - RIM),
+    y: within(at.y, screen.top + RIM, screen.bottom - RIM),
   }
 }
 

@@ -120,11 +120,6 @@
     border-radius: 50%;
   }
 
-  [data-look='sheer'] .circle .word {
-    background: var(--sheer-material);
-    color: var(--sheer-ink);
-  }
-
   [data-look='sheer'] .circle-button {
     background: var(--sheer-material);
     backdrop-filter: var(--sheer-frost);
