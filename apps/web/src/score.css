@@ -365,7 +365,6 @@
 
 .source-page div {
   position: absolute;
-  cursor: pointer;
   border-radius: var(--round-small);
 }
 

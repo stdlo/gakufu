@@ -468,7 +468,6 @@
 
 .fretboard .pick {
   fill: transparent;
-  cursor: pointer;
 }
 
 @media (hover: hover) {

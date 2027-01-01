@@ -38,7 +38,6 @@
 
 .chord-look-up button:disabled {
   color: var(--soft);
-  cursor: default;
 }
 
 .transpose button {

@@ -129,6 +129,10 @@
   text-transform: inherit;
 }
 
+#options .build button:active {
+  color: var(--ink);
+}
+
 /* A low screen, as a phone's on its side, has no room to keep the foot in sight.
    It scrolls with the part, under tabs that stay, so that what is done with the
    open score is there as the panel opens. The panel is wider for the same. */

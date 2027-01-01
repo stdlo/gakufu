@@ -206,7 +206,6 @@
 .overview {
   flex: none;
   height: max(36px, 2.6rem);
-  cursor: pointer;
 }
 
 .take-said {

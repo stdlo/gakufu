@@ -227,7 +227,6 @@
   gap: var(--space-6);
   min-width: var(--control);
   min-height: var(--control);
-  cursor: pointer;
 }
 
 .cut-page > .hint {

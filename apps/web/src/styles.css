@@ -131,6 +131,7 @@
 * {
   box-sizing: border-box;
   touch-action: pan-x pan-y;
+  scrollbar-width: thin;
 }
 
 /* A press flashes nothing grey over what is pressed, which says so itself. */
@@ -138,20 +139,44 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Where the screen is what the device is worked with, nothing is taken for
-   text to select, and a hold opens no menu of the phone's: a press and a hold
-   are the app's own. What is typed in, or is there to be copied, stays text. */
-@media (pointer: coarse) {
-  :root {
-    -webkit-user-select: none;
-    user-select: none;
-    -webkit-touch-callout: none;
-  }
+/* Nothing of the app is taken for text to select, as in any application: only
+   what is typed in, what is there to be copied, what Help says, and under a
+   mouse the words of a song, which are its writer's own. */
+:root {
+  -webkit-user-select: none;
+  user-select: none;
+}
 
-  :is(input, textarea, [contenteditable], code, pre, .words-to-save) {
+:is(input, textarea, [contenteditable], code, pre, .words-to-save),
+#help .popover-body {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+@media not (pointer: coarse) {
+  .song > .page {
     -webkit-user-select: text;
     user-select: text;
   }
+}
+
+/* Where the screen is what the device is worked with, a hold opens no menu of
+   the phone's: a press and a hold are the app's own. */
+@media (pointer: coarse) {
+  :root {
+    -webkit-touch-callout: none;
+  }
+}
+
+/* The pointer is the arrow on everything that is pressed, as in any
+   application. A link that leaves the app keeps the browser's hand. */
+a[href^='#'] {
+  cursor: default;
+}
+
+/* A box that scrolls has a thin bar in the ink. */
+:root {
+  scrollbar-color: color-mix(in srgb, var(--ink) 45%, transparent) transparent;
 }
 
 /* The row of a slider goes with a finger sideways (`sliding.ts`), and lets one
@@ -215,12 +240,6 @@ input[type='checkbox'] {
   accent-color: var(--accent);
 }
 
-button,
-.button,
-select {
-  cursor: pointer;
-}
-
 /* Only where a pointer hovers: a phone leaves the last thing tapped as if
    hovered. A button that is pressed or filled with the accent keeps its
    own look under the pointer. */
@@ -232,13 +251,41 @@ select {
       [aria-expanded='true']
     ),
   a.tool:hover {
-    background: color-mix(in srgb, var(--ink) 7%, var(--paper));
+    background: color-mix(in srgb, var(--ink) 9%, var(--paper));
   }
+}
+
+/* What is held down is darker than what the pointer is only over, from the
+   first frame, so that a press is seen before it does anything. What is
+   dimmed is not pressed. */
+:is(button, .tile, .found li):active:not(
+    :disabled,
+    [aria-disabled='true'],
+    .primary,
+    [aria-pressed='true'],
+    [aria-expanded='true'],
+    [aria-checked='true']
+  ),
+a.tool:active,
+summary:active,
+:is(.segmented, .pictures) > label:active > input:not(:checked) ~ span {
+  background: color-mix(in srgb, var(--ink) 20%, var(--paper));
+}
+
+button.primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 20%, var(--accent));
+}
+
+:is(button, .tile):is(
+    [aria-pressed='true'],
+    [aria-expanded='true'],
+    [aria-checked='true']
+  ):active:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 20%, var(--accent-soft));
 }
 
 button:disabled {
   opacity: 0.5;
-  cursor: default;
 }
 
 button.primary {
@@ -335,7 +382,6 @@ body:focus-visible {
   border: none;
   border-radius: 0;
   background: var(--paper);
-  cursor: pointer;
 }
 
 /* The second selector wins over a joined button's own "border: none". */

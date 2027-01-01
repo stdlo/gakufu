@@ -39,7 +39,6 @@
   gap: var(--space-4);
   min-width: 0;
   min-height: var(--control);
-  cursor: pointer;
 }
 
 .pictures > label > input {
@@ -50,7 +49,6 @@
   height: 100%;
   margin: 0;
   opacity: 0;
-  cursor: pointer;
 }
 
 .pictures .name {

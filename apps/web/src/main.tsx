@@ -5,6 +5,7 @@ import { Failure } from './Failure.tsx'
 import { keepOffKeyboard } from './keyboardRoom.ts'
 import { closeOnPressOutside } from './leaving.ts'
 import { LookNotice } from './LookNotice.tsx'
+import { keepLinksIn } from './ownLinks.ts'
 import { startPlace } from './place.ts'
 import { followPointer } from './pointer.ts'
 import { dressed } from './settings.ts'
@@ -41,6 +42,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) watchForUpdates()
 closeOnPressOutside()
 followPointer()
 keepOffKeyboard()
+keepLinksIn()
 startPlace()
 
 createRoot(root).render(

@@ -134,7 +134,7 @@
     box-shadow: none;
   }
 
-  :root & > button[aria-expanded='true'] {
+  :root & > button:is([aria-expanded='true'], :active) {
     color: var(--ink);
   }
 
@@ -453,6 +453,11 @@
   }
 }
 
+/* A row is held down by the part of it that opens it. */
+:is(.library, .record) :is(.rows, .in-book) > li:has(> a:active) {
+  background: color-mix(in srgb, var(--ink) 20%, var(--paper));
+}
+
 :is(.library, .record) :is(.rows, .in-book) > li > :is(a, label),
 :is(.library, .record) .rows summary {
   flex: 1 1 0;
@@ -541,7 +546,6 @@
 
 :is(.library, .record) .rows summary {
   position: relative;
-  cursor: pointer;
   list-style: none;
 }
 
@@ -598,12 +602,6 @@
 
 .library .in-book > li .title {
   font-weight: 400;
-}
-
-/* While several rows are chosen, each is where it was, and a press anywhere on
-   one ticks the box that is there in place of its sign. */
-.library .choosing .rows label {
-  cursor: pointer;
 }
 
 .library .choosing .book > .fold {
@@ -890,7 +888,6 @@
 
 .how-to summary {
   color: var(--soft);
-  cursor: pointer;
 }
 
 .how-to h3,

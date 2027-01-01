@@ -2089,3 +2089,185 @@ test('a button turned on looks turned on with the pointer still over it', async 
   )
   assert.deepEqual(errors, [])
 })
+
+// What is pressed with a pointer and is no field: a button, a fold, a link
+// of the app, a choice of a setting, a picture of a menu, and a line of Find.
+const PRESSED =
+  'button, summary, a[href^="#"], :is(.segmented, .pictures) > label, .tile, .found li'
+
+// The names of the controls in sight in a part of the page that look the
+// same held down as with the pointer over them. A dimmed one is left out,
+// since it is not pressed, and so is the choice that is made already.
+async function heldAsHovered(page: Page, part: string): Promise<string[]> {
+  const same: string[] = []
+  const controls = await page.$$(
+    `${part} :is(${PRESSED}):not(:disabled, [aria-disabled="true"], :has(input:checked))`,
+  )
+  for (const control of controls) {
+    if (!(await control.isVisible())) continue
+    await control.scrollIntoViewIfNeeded()
+    const box = await control.boundingBox()
+    if (!box) continue
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const isOnTop = await control.evaluate(
+      (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+      at,
+    )
+    if (!isOnTop) continue
+    // How it is drawn, with all that is in it. A row is drawn by its item.
+    const drawn = () =>
+      control.evaluate((element) =>
+        [
+          (element.localName === 'a' && element.closest('li')) || element,
+          ...element.querySelectorAll('*'),
+        ]
+          .map((part) => {
+            const style = getComputedStyle(part)
+            return [
+              style.backgroundColor,
+              style.boxShadow,
+              style.translate,
+              style.color,
+              style.borderColor,
+            ].join()
+          })
+          .join(),
+      )
+    await page.mouse.move(at.x, at.y)
+    const hovered = await drawn()
+    await page.mouse.down()
+    const held = await drawn()
+    // Let go beside it, which presses nothing.
+    await page.mouse.move(at.x, box.y - 1)
+    await page.mouse.up()
+    if (held === hovered) {
+      same.push(
+        await control.evaluate(
+          (element) =>
+            `${element.localName} ${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim()}`,
+        ),
+      )
+    }
+  }
+  return same
+}
+
+test('in every look, light and dark, what is held down differs from what the pointer is over: a button, a fold, a row, a choice, a picture of a menu, and a line of Find', async () => {
+  const worn: Record<string, string>[] = [
+    { look: 'label', theme: 'light' },
+    { look: 'riso' },
+    { look: 'sheer', sheer: 'vellum', theme: 'light' },
+    { look: 'sheer', sheer: 'glass', theme: 'dark' },
+  ]
+  for (const settings of worn) {
+    const { page, errors } = await openWith(settings, {
+      viewport: { width: 1440, height: 900 },
+    })
+    // Each with the part of the page it is in.
+    const same: string[] = []
+    const look = async (part: string) => {
+      const found = await heldAsHovered(page, part)
+      same.push(...found.map((control) => `${part}: ${control}`))
+    }
+    await look('.library')
+    await openFrom(page, 'Options')
+    await look('#options')
+    await page.keyboard.press('Escape')
+    await openSample(page, 'Ode to Joy')
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    await look('.editor .bar')
+    await openFrom(page, 'Marks')
+    await look('#menu-marks')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press(':')
+    await page.locator('.found li').first().waitFor()
+    await look('.found')
+    assert.deepEqual(same, [], JSON.stringify(settings))
+    assert.deepEqual(errors, [])
+    await page.context().close()
+  }
+})
+
+// What on the page has the hand for a pointer and is no link that leaves the
+// app.
+function handed(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('*')]
+      .filter(
+        (element) =>
+          getComputedStyle(element).cursor === 'pointer' &&
+          !element.closest('a:not([href^="#"])'),
+      )
+      .map(
+        (element) =>
+          `${element.localName} ${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim()}`,
+      ),
+  )
+}
+
+test('the pointer is the arrow on everything that is pressed, and the hand on a link that leaves the app', async () => {
+  const { page, errors } = await openApp()
+  await openFrom(page, 'Options')
+  assert.deepEqual(await handed(page), [])
+  const pointerOn = (name: string) =>
+    page
+      .getByRole('link', { name })
+      .first()
+      .evaluate((link) => getComputedStyle(link).cursor)
+  assert.equal(await pointerOn('Licences'), 'pointer')
+  assert.equal(await pointerOn('Ode to Joy'), 'default')
+  await page.keyboard.press('Escape')
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await openFrom(page, 'Marks')
+  assert.deepEqual(await handed(page), [])
+  assert.deepEqual(errors, [])
+})
+
+test('select all takes nothing of the app for text, and all of what is typed in a field, and Help’s lines can be selected', async () => {
+  const { page, errors } = await openApp()
+  await page.keyboard.press('Control+A')
+  assert.equal(await page.evaluate(() => String(getSelection())), '')
+  const box = page.getByRole('searchbox', { name: 'Search the library' })
+  await box.fill('ode')
+  await page.keyboard.press('Control+A')
+  assert.deepEqual(
+    await box.evaluate((field: HTMLInputElement) => [
+      field.selectionStart,
+      field.selectionEnd,
+    ]),
+    [0, 3],
+  )
+  await openFrom(page, 'Help')
+  const line = page.locator('#help .popover-body p').first()
+  await line.waitFor()
+  assert.equal(
+    await line.evaluate((words) => getComputedStyle(words).userSelect),
+    'text',
+  )
+  assert.deepEqual(errors, [])
+})
+
+test('the bar of what scrolls is thin and in the look’s ink, light and dark', async () => {
+  const { page, errors } = await openApp()
+  const bar = () =>
+    page.evaluate(() => {
+      const { scrollbarWidth, scrollbarColor } = getComputedStyle(
+        document.documentElement,
+      )
+      return { scrollbarWidth, scrollbarColor }
+    })
+  assert.deepEqual(await bar(), {
+    scrollbarWidth: 'thin',
+    scrollbarColor:
+      'color(srgb 0.0823529 0.0823529 0.0784314 / 0.45) rgba(0, 0, 0, 0)',
+  })
+  await openFrom(page, 'Options')
+  await page.getByRole('radio', { name: 'Dark' }).check()
+  assert.deepEqual(await bar(), {
+    scrollbarWidth: 'thin',
+    scrollbarColor:
+      'color(srgb 0.921569 0.909804 0.882353 / 0.45) rgba(0, 0, 0, 0)',
+  })
+  assert.deepEqual(errors, [])
+})

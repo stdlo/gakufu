@@ -754,3 +754,23 @@ test('on a computer with a touch screen the keys scroll the library again once a
   await pageDown(page)
   assert.deepEqual(errors, [])
 })
+
+test('a row is not dragged off the window as a link', async () => {
+  const { page, errors } = await openLibrary()
+  // Whether a drag began, and whether it was left to the browser.
+  await page.evaluate(() => {
+    window.addEventListener('dragstart', ({ defaultPrevented }) => {
+      document.body.dataset.drag = defaultPrevented ? 'refused' : 'begun'
+    })
+  })
+  const box = await page
+    .getByRole('link', { name: /^Ode to Joy/ })
+    .boundingBox()
+  assert.ok(box)
+  await page.mouse.move(box.x + 40, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 140, box.y + box.height / 2 + 60, { steps: 6 })
+  assert.equal(await page.evaluate(() => document.body.dataset.drag), 'refused')
+  await page.mouse.up()
+  assert.deepEqual(errors, [])
+})

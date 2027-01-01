@@ -288,7 +288,6 @@
   > summary {
   min-height: var(--control);
   align-content: center;
-  cursor: pointer;
 }
 
 :is(.popover-body, .part, .done-with, .folds) > details > summary > .detail {
@@ -421,7 +420,6 @@
   gap: var(--space-12);
   padding: var(--space-6) var(--space-8);
   border-radius: var(--round-small);
-  cursor: pointer;
 }
 
 .found .title {
@@ -588,7 +586,6 @@ kbd {
   font-size: var(--text-small);
   line-height: 1.15;
   text-align: center;
-  cursor: pointer;
 }
 
 .tile .pictured {

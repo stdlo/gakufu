@@ -492,7 +492,6 @@
 .song summary {
   align-content: center;
   min-height: var(--control);
-  cursor: pointer;
 }
 
 .song .times {

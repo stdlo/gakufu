@@ -1014,6 +1014,17 @@ test('“Open a file” takes words with chords from an older program and names 
   assert.deepEqual(errors, [])
 })
 
+test('select all in a song takes its words, which are its writer’s own, and none of the bars', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  await page.keyboard.press('Control+a')
+  const all = await page.evaluate(() => getSelection()?.toString() ?? '')
+  assert.match(all, /^Paper Kites/)
+  assert.match(all, /garden chair/)
+  assert.doesNotMatch(all, /Options|Back to the library/)
+  assert.deepEqual(errors, [])
+})
+
 test('on paper a song has no control, black letters on white, and as many columns as chosen, with no section broken between them', async () => {
   const { page, errors } = await openApp()
   await paste(page, LONG)

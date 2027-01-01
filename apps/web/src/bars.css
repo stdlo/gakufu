@@ -106,7 +106,6 @@
 /* A tool that does nothing in the mode that is on keeps its place. */
 .tool[aria-disabled='true'] {
   opacity: 0.5;
-  cursor: default;
 }
 
 .score-name {
@@ -274,6 +273,10 @@
   background: var(--mode);
   border-color: var(--mode);
   color: var(--on-accent);
+}
+
+.bar.edit .modes .tool[aria-pressed='true']:active {
+  background: color-mix(in srgb, var(--ink) 20%, var(--mode));
 }
 
 /* As high as a sentence in it, whatever is said. */
