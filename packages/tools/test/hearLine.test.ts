@@ -25,6 +25,23 @@ test('a note tongued again at one pitch is two notes, and one that swells is one
   assert.equal(hearLine(whistled(0.6), RATE, RANGE).length, 1)
 })
 
+test('a note tongued again late in a recording is cut where it was, at a rate with no whole number of samples in a hundredth of a second', () => {
+  const rate = 22050
+  const again = 40.5
+  const samples = Float32Array.from({ length: 41 * rate }, (_, index) => {
+    const time = index / rate
+    if (time < 40) return 0
+    const level = Math.abs(time - again) < 0.02 ? 0.03 : 0.3
+    return level * Math.sin(2 * Math.PI * 1046.5 * time)
+  })
+  const heard = hearLine(samples, rate, RANGE)
+  assert.deepEqual(
+    heard.map(({ midi }) => midi),
+    [84, 84],
+  )
+  assert.ok(Math.abs((heard[1]?.start ?? 0) - again) < 0.03)
+})
+
 test('a note too short to be sure of is marked', () => {
   const blip = whistled(1).subarray(0, 0.1 * RATE)
   const silence = new Float32Array(RATE / 2)
