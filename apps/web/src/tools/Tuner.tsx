@@ -1,4 +1,3 @@
-import { pitchFromMidi } from '@gakufu/core/chordText'
 import {
   A_RANGE,
   hertzOf,
@@ -9,24 +8,13 @@ import {
 } from '@gakufu/tools'
 import { useState } from 'react'
 import { Icon } from '../icons.tsx'
-import { NumberField } from './NumberField.tsx'
+import { nameOf } from './noteName.ts'
 import { centsText, readingOf, type Reading } from './reading.ts'
+import { Stepper } from './Stepper.tsx'
 import { chooseForTools, isKeyOf, useToolSettings } from './toolSettings.ts'
-import { TunerScale } from './TunerScale.tsx'
+import { TunerDial } from './TunerDial.tsx'
 import { useListening, type Listening } from './useListening.ts'
 import { useToolKeys } from './useToolKeys.ts'
-
-type Named = { letter: string; octave: number }
-
-const WITH_SHARPS = { fifths: 0, mode: 'major' } as const
-const WITH_FLATS = { fifths: -3, mode: 'major' } as const
-
-function nameOf(note: number, hasFlats = false): Named {
-  const key = hasFlats ? WITH_FLATS : WITH_SHARPS
-  const { step, alter, octave } = pitchFromMidi(note, key)
-  const sign = alter === 0 ? '' : alter < 0 ? '♭' : '♯'
-  return { letter: step + sign, octave }
-}
 
 // What there is to do before a note is heard.
 function whatToDo({ phase }: Listening, isGuitar: boolean): string {
@@ -46,73 +34,76 @@ function wayOff({ cents, isInTune }: Reading, isGuitar: boolean) {
     : ({ word: isGuitar ? 'Loosen' : 'Too high', icon: 'down' } as const)
 }
 
+// The small print under the word: which string it is, and how far off.
+function inDetail({ string, cents, isInTune }: Reading, strings: number) {
+  const which = string === undefined ? [] : [`String ${strings - string}`]
+  return [...which, ...(isInTune ? [] : [centsText(cents)])].join(' · ')
+}
+
 // A tuning as it is chosen: its name, then its strings from the lowest.
 function withItsNotes({ name, strings, hasFlats }: Tuning): string {
   const notes = strings.map((note) => nameOf(note, hasFlats).letter)
   return `${name} · ${notes.join(' ')}`
 }
 
-// The six strings, from the lowest, under the tuning they are in. A press
-// picks a string and sounds its note.
+// The six strings, from the lowest. The tuner follows whichever it hears, and
+// a press holds it to one string, whose note sounds, until that one is
+// pressed again.
 function Strings(props: {
-  tuningName: TuningName
-  picked: number | undefined
+  tuning: Tuning
+  held: number | undefined
   // The one that is heard.
   played: number | undefined
-  onPick: (string: number) => void
-  onAuto: () => void
+  onPress: (string: number) => void
 }) {
-  const { tuningName, picked, played } = props
-  const { strings, hasFlats }: Tuning = TUNINGS[tuningName]
+  const { tuning, held, played } = props
+  const { strings, hasFlats } = tuning
   return (
-    <div className="tuner-strings">
-      <div>
-        <select
-          aria-label="Tuning"
-          value={tuningName}
-          onChange={({ target: { value } }) => {
-            if (isKeyOf(TUNINGS, value)) chooseForTools({ tuning: value })
-          }}
-        >
-          {TUNING_GROUPS.map(({ name, tunings }) => (
-            <optgroup key={name} label={name}>
-              {tunings.map((key) => (
-                <option key={key} value={key}>
-                  {withItsNotes(TUNINGS[key])}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <button
-          aria-pressed={picked === undefined}
-          aria-description="Find the string by itself"
-          onClick={props.onAuto}
-        >
-          Auto
-        </button>
-      </div>
-      <div role="group" aria-label="Strings">
-        {strings.map((note, string) => {
-          const { letter } = nameOf(note, hasFlats)
-          const number = strings.length - string
-          return (
-            <button
-              key={string}
-              className="large"
-              aria-label={`String ${number}, ${letter}`}
-              aria-pressed={picked === string}
-              data-played={played === string || undefined}
-              aria-description="Hear it, and tune it"
-              onClick={() => props.onPick(string)}
-            >
-              <strong>{letter}</strong>
-              <span>{number}</span>
-            </button>
-          )
-        })}
-      </div>
+    <div className="tuner-strings" role="group" aria-label="Strings">
+      {strings.map((note, string) => {
+        const { letter } = nameOf(note, hasFlats)
+        const number = strings.length - string
+        return (
+          <button
+            key={string}
+            aria-label={`String ${number}, ${letter}`}
+            aria-pressed={held === string}
+            data-played={played === string || undefined}
+            aria-description={
+              held === string
+                ? 'Follow any string again'
+                : 'Hear it, and tune it alone'
+            }
+            onClick={() => props.onPress(string)}
+          >
+            <strong>{letter}</strong>
+            <span>{number}</span>
+          </button>
+        )
+      })}
     </div>
+  )
+}
+
+function TuningMenu({ tuningName }: { tuningName: TuningName }) {
+  return (
+    <select
+      aria-label="Tuning"
+      value={tuningName}
+      onChange={({ target: { value } }) => {
+        if (isKeyOf(TUNINGS, value)) chooseForTools({ tuning: value })
+      }}
+    >
+      {TUNING_GROUPS.map(({ name, tunings }) => (
+        <optgroup key={name} label={name}>
+          {tunings.map((key) => (
+            <option key={key} value={key}>
+              {withItsNotes(TUNINGS[key])}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
   )
 }
 
@@ -120,12 +111,12 @@ export function Tuner() {
   const { a, tunes, tuning: tuningName } = useToolSettings()
   const isGuitar = tunes === 'guitar'
   const tuning: Tuning = TUNINGS[tuningName]
-  const [picked, setPicked] = useState<number>()
+  const [held, setHeld] = useState<number>()
   const [reading, setReading] = useState<Reading>()
   const tunedTo = {
     a,
     strings: isGuitar ? tuning.strings : undefined,
-    picked: isGuitar ? picked : undefined,
+    picked: isGuitar ? held : undefined,
   }
   const listening = useListening((shown) =>
     setReading((before) => shown && readingOf(shown, tunedTo, before)),
@@ -134,8 +125,13 @@ export function Tuner() {
   const toggle = phase === 'off' ? listening.start : listening.stop
   useToolKeys({ ' ': toggle })
 
-  function pick(string: number) {
-    setPicked(string)
+  function press(string: number) {
+    if (string === held) {
+      setHeld(undefined)
+      listening.clear()
+      return
+    }
+    setHeld(string)
     listening.sound(hertzOf(tuning.strings[string] ?? 0, a))
   }
 
@@ -144,35 +140,23 @@ export function Tuner() {
     chooseForTools({ tunes: what })
   }
 
-  const pickedNote =
-    isGuitar && picked !== undefined ? tuning.strings[picked] : undefined
-  const note = reading?.note ?? pickedNote
+  const heldNote =
+    isGuitar && held !== undefined ? tuning.strings[held] : undefined
+  const note = reading?.note ?? heldNote
   const name =
     note === undefined ? undefined : nameOf(note, isGuitar && tuning.hasFlats)
   const off = reading && wayOff(reading, isGuitar)
   return (
     <main className="tuner" data-help="tools">
-      <div className="segmented" role="group" aria-label="What to tune">
-        <button aria-pressed={isGuitar} onClick={() => tune('guitar')}>
-          Guitar
-        </button>
-        <button aria-pressed={!isGuitar} onClick={() => tune('any')}>
-          Any note
-        </button>
-      </div>
       <div
-        className="tuner-face"
+        className="tool-face tuner-face"
         data-sounding={reading?.isSounding || undefined}
+        data-in-tune={reading?.isInTune || undefined}
       >
         <p className="tuner-note">
           {name?.letter}
           {!isGuitar && <sub>{name?.octave}</sub>}
         </p>
-        <TunerScale
-          cents={reading?.cents}
-          isInTune={reading?.isInTune === true}
-        />
-        <p className="tuner-cents">{reading && centsText(reading.cents)}</p>
         {problem ? (
           <p className="problem" role="alert">
             {problem}
@@ -190,44 +174,58 @@ export function Tuner() {
               : (off?.word ?? whatToDo(listening, isGuitar))}
           </p>
         )}
-      </div>
-      {isGuitar ? (
-        <Strings
-          tuningName={tuningName}
-          picked={picked}
-          played={reading?.string}
-          onPick={pick}
-          onAuto={() => {
-            setPicked(undefined)
-            listening.clear()
-          }}
+        <p className="tuner-cents">
+          {reading && inDetail(reading, tuning.strings.length)}
+        </p>
+        <TunerDial
+          cents={reading?.cents}
+          isInTune={reading?.isInTune === true}
         />
-      ) : (
-        <div className="tuner-piano">
-          <p>Pianos need a lever and mutes: most keys have several strings.</p>
-          <p>Their lowest and highest keys are a little wide on purpose.</p>
+      </div>
+      <div className="tool-work">
+        {isGuitar ? (
+          <Strings
+            tuning={tuning}
+            held={held}
+            played={reading?.string}
+            onPress={press}
+          />
+        ) : (
+          <div className="tuner-piano">
+            <p>
+              Pianos need a lever and mutes: most keys have several strings.
+            </p>
+            <p>Their lowest and highest keys are a little wide on purpose.</p>
+          </div>
+        )}
+        <div className="tool-line whole">
+          {isGuitar && <TuningMenu tuningName={tuningName} />}
+          <Stepper
+            label="A in hertz"
+            value={a}
+            range={A_RANGE}
+            less="A lower"
+            more="A higher"
+            before="A"
+            onNumber={(hertz) => chooseForTools({ a: hertz })}
+          />
         </div>
-      )}
-      <button
-        className="large primary tool-go"
-        aria-keyshortcuts="Space"
-        onClick={toggle}
-      >
-        {phase === 'off' ? 'Start' : 'Stop'}
-      </button>
+        <div className="segmented" role="group" aria-label="What to tune">
+          <button aria-pressed={isGuitar} onClick={() => tune('guitar')}>
+            Guitar
+          </button>
+          <button aria-pressed={!isGuitar} onClick={() => tune('any')}>
+            Any note
+          </button>
+        </div>
+        <button
+          className="large primary tool-go"
+          aria-keyshortcuts="Space"
+          onClick={toggle}
+        >
+          {phase === 'off' ? 'Start' : 'Stop'}
+        </button>
+      </div>
     </main>
-  )
-}
-
-// What is set for the tuner once, and not at each use.
-export function TunerSettings() {
-  const { a } = useToolSettings()
-  return (
-    <NumberField
-      label="A in hertz"
-      value={a}
-      range={A_RANGE}
-      onNumber={(hertz) => chooseForTools({ a: hertz })}
-    />
   )
 }

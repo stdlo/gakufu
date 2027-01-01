@@ -65,11 +65,12 @@ const FIELDS: Record<string, string> = {
   'song/SongText.tsx': '.song-text',
   'song/ThisSong.tsx': '[data-help=song] #options',
   'tools/Metronome.tsx': '.tempo',
-  'tools/NumberField.tsx': '.tempo > .field',
+  'tools/NumberField.tsx': '.take-pace',
+  'tools/NumberInput.tsx': '.stepper',
   'tools/record/ScoreStep.tsx': '.take-title',
   'tools/record/ShortestNote.tsx': '.take-written',
   'tools/record/TakeStep.tsx': '.take-pace',
-  'tools/Tuner.tsx': '.tuner-strings',
+  'tools/Tuner.tsx': '.tuner .tool-line',
 }
 
 async function filesWithFields(): Promise<string[]> {

@@ -4,7 +4,7 @@ import { centsFrom, nearestNote, stringPlayed, type Shown } from '@gakufu/tools'
 
 // Within this many cents of a note a string is in tune, and it stays so until
 // it is a little further off, so that the word does not flicker.
-const IN_TUNE_CENTS = 3
+export const IN_TUNE_CENTS = 3
 const STILL_IN_TUNE_CENTS = 4
 
 // What is tuned: the strings of a guitar, with the one that was picked by hand
@@ -39,9 +39,8 @@ export function readingOf(
   return { note, string, cents, isInTune, isSounding }
 }
 
-// The cents as they are shown, with a true minus.
+// How far off a note is, in words: “18 cents low”.
 export function centsText(cents: number): string {
   const whole = Math.round(Math.abs(cents))
-  const sign = whole === 0 ? '' : cents < 0 ? '−' : '+'
-  return `${sign}${whole} ${whole === 1 ? 'cent' : 'cents'}`
+  return `${whole} ${whole === 1 ? 'cent' : 'cents'} ${cents < 0 ? 'low' : 'high'}`
 }

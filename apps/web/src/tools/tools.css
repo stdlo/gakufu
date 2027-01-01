@@ -7,7 +7,10 @@
   background: var(--desk);
 }
 
+/* They are laid out by the room they have and not by the screen's, so that a
+   tool is the same in a small window as on a small phone. */
 .tools-screen {
+  container: tools / size;
   display: flex;
   flex-direction: column;
   /* While a phone's keyboard is up, what it leaves of the screen. */
@@ -20,20 +23,18 @@
   margin-left: auto;
 }
 
+/* A tool is a face, which is read, over its work, which is pressed. What is
+   pressed is reached from behind an instrument, so it is as large as a finger
+   whatever it is pressed with. */
 .tools-screen > main {
+  --control: max(44px, 3rem);
   flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-16);
+  gap: var(--space-12);
   width: 100%;
-  max-width: 40rem;
   min-height: 0;
-  margin: 0 auto;
-  padding: var(--space-24) max(var(--space-16), var(--inset-right))
-    max(var(--space-24), var(--inset-bottom))
-    max(var(--space-16), var(--inset-left));
+  padding-bottom: max(var(--space-16), var(--inset-bottom));
   overflow: hidden auto;
   overscroll-behavior: none;
 }
@@ -42,55 +43,156 @@
   margin: 0;
 }
 
-/* The one button that starts and stops a tool, in the same place on each. */
-.tools-screen .tool-go {
-  width: 100%;
-  min-height: max(56px, 4rem);
-}
-
-/* It is pressed with an instrument in hand, so its letters are larger than the
-   small print that a look may put on its buttons. */
-:root .tools-over .tools-screen button.large {
-  font-size: 1.4rem;
-}
-
-/* What is heard: the note, how far off it is, and what to do about it. It is as
-   high with nothing in it, so that nothing moves as a note comes and goes. */
-.tuner-face {
-  --way: clamp(2.4rem, 5vh, 4rem);
-  flex: 1 1 auto;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: var(--space-8);
-  width: 100%;
+/* The face has all the room the work leaves, from one side of the screen to
+   the other, and what is on it is as large as that allows. */
+.tool-face {
+  container-type: size;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 7rem;
+  padding: var(--space-8) max(var(--space-16), var(--inset-right))
+    var(--space-8) max(var(--space-16), var(--inset-left));
   text-align: center;
 }
 
+.tool-work {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0 max(var(--space-16), var(--inset-right)) 0
+    max(var(--space-16), var(--inset-left));
+}
+
+/* Two or three controls side by side share a line evenly. */
+.tool-line {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.tool-line > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Where what two controls say must not be cut short, as a tuning's notes,
+   each is as wide as what it says, and the second goes under the first where
+   the two don't fit side by side. */
+.tool-line.whole {
+  flex-wrap: wrap;
+}
+
+.tool-line.whole > * {
+  flex: 1 1 auto;
+}
+
+.tool-line.whole > .segmented > button {
+  min-width: var(--control);
+}
+
+.tool-work .segmented {
+  display: flex;
+}
+
+.tool-work .segmented > button {
+  flex: 1 1 0;
+  padding: 0;
+}
+
+/* The one button that starts and stops a tool, in the same place on each. */
+.tools-screen .tool-go {
+  min-height: calc(1.25 * var(--control));
+}
+
+.tool-line > .tool-go {
+  flex-grow: 3;
+}
+
+/* It is pressed with an instrument in hand, so its letters are larger than the
+   small print that a look may put on its buttons, and so are the signs of
+   less and more. */
+:root .tools-over .tools-screen :is(button.large, .stepper > button) {
+  font-size: 1.4rem;
+}
+
+:root .tools-over .tools-screen .tempo > button {
+  font-size: 1.8rem;
+}
+
+/* A number between its two buttons, joined as one control. The number is a
+   field, so the whole has a field's edge. */
+.stepper {
+  display: flex;
+  border: var(--line) solid var(--field-edge);
+  border-radius: var(--round);
+  background: var(--paper);
+  overflow: clip;
+}
+
+.stepper > button {
+  flex: none;
+  width: var(--control);
+  min-height: calc(var(--control) - 2 * var(--line));
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.stepper > div {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-width: 0;
+  border-inline: var(--line) solid var(--field-edge);
+  font-size: max(16px, 1rem);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* As wide as the three digits it may hold. A look's own edge for a field is
+   the whole control's here. */
+.tools-screen .stepper > div > input {
+  flex: none;
+  width: 3.5ch;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font-weight: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Where the browser can, it is as wide as its digits, so that the word beside
+   it stands close. */
+@supports (field-sizing: content) {
+  .tools-screen .stepper > div > input {
+    width: auto;
+    min-width: 1ch;
+    field-sizing: content;
+  }
+}
+
+/* The tuner's face: the note, one word on what to do about it, and how far
+   off it is. It is as high with nothing in it, so that nothing moves as a
+   note comes and goes. */
 .tuner-note {
-  min-height: 1em;
-  font: 400 min(16rem, 24vh, 38vw) / 1 var(--title-font);
+  min-height: 0.9em;
+  font: 400 min(46cqh, 44cqw) / 0.9 var(--title-font);
 }
 
 .tuner-note sub {
   font-size: 0.35em;
-}
-
-.tuner-scale {
-  width: 100%;
-  overflow: visible;
-  stroke: currentColor;
-}
-
-.tuner-scale > .tuner-mark {
-  fill: var(--accent);
-  stroke: none;
-}
-
-.tuner-cents {
-  min-height: 1.3em;
-  font-size: clamp(1.4rem, 3vh, 2.4rem);
-  font-variant-numeric: tabular-nums;
 }
 
 .tuner-face > :is([role='status'], [role='alert']) {
@@ -98,13 +200,17 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-8);
-  min-height: calc(1.34 * var(--way));
+  min-height: calc(1.2 * var(--way));
   font-size: 1.2rem;
+}
+
+.tuner-face {
+  --way: clamp(1.6rem, 13cqh, 4.6rem);
 }
 
 .tuner-face > .tuner-way {
   font-size: var(--way);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -119,156 +225,188 @@
   height: 1em;
 }
 
+.tuner-cents {
+  min-height: 1.3em;
+  color: var(--soft);
+  font-size: clamp(1rem, 5cqh, 1.5rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.tuner-dial {
+  flex: none;
+  width: 100%;
+  max-width: 34rem;
+  max-height: 16cqh;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+}
+
+.tuner-dial > .tuner-needle {
+  fill: var(--accent);
+  stroke-width: 1;
+}
+
 /* What was heard last, once it has died away. */
-.tuner-face:not([data-sounding]) > :is(.tuner-note, .tuner-cents, .tuner-way) {
+.tuner-face:not([data-sounding], [data-in-tune])
+  > :is(.tuner-note, .tuner-way) {
   color: var(--soft);
 }
 
+/* A string that is right turns the whole face, as the look fills what is
+   chosen: it is told by the colour, the word, and the tick together. */
+.tuner-face[data-in-tune] {
+  background: var(--accent-soft);
+  color: var(--on-pressed);
+}
+
+.tuner-face[data-in-tune] > .tuner-cents {
+  color: inherit;
+}
+
+.tuner-face[data-in-tune] .tuner-needle {
+  fill: currentColor;
+}
+
 .tuner-strings {
-  display: grid;
-  gap: var(--space-8);
-  width: 100%;
-}
-
-.tuner-strings > :first-child {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-}
-
-/* The tuning is as wide as its name and notes, and gives way on a phone. */
-.tuner-strings select {
-  min-width: 0;
-}
-
-.tuner-strings > :last-child {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--space-6);
 }
 
-.tuner-strings [aria-label] > button {
+.tuner-strings > button {
   position: relative;
   display: grid;
   place-content: center;
   justify-items: center;
-  min-height: max(60px, 4.2rem);
-  padding: 0 0 var(--space-12);
+  min-height: calc(1.2 * var(--control));
+  padding: 0 0 var(--space-6);
+  font-size: 1.3rem;
+  line-height: 1.1;
 }
 
-.tuner-strings button > span {
+.tuner-strings > button > span {
   font-size: var(--text-small);
 }
 
 /* The string that is heard has a bar at its foot, whatever its colour. */
-.tuner-strings button[data-played]::after {
+.tuner-strings > button[data-played]::after {
   content: '';
   position: absolute;
-  inset: auto 28% var(--space-6);
+  inset: auto 28% var(--space-2);
   border-top: 4px solid;
 }
 
 .tuner-piano {
+  display: grid;
+  align-content: center;
+  min-height: calc(1.2 * var(--control));
   color: var(--soft);
   font-size: var(--text-small);
   text-align: center;
   text-wrap: balance;
 }
 
-.beats {
-  flex: 1 1 auto;
+/* The beats: a block for each, side by side and as high as the face, read
+   from across a room. The first of a measure has a thick frame. */
+.beat-blocks {
+  flex: 1 1 0;
   display: grid;
-  align-content: center;
-  gap: var(--space-24);
-  width: 100%;
-}
-
-/* The lights: one a beat, and the first of the measure is square. */
-.lights {
-  display: grid;
-  align-content: center;
-  justify-content: center;
-  gap: var(--space-12);
-  min-height: 9rem;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--space-8);
+  min-height: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.lights li {
-  aspect-ratio: 1;
-  border: 2px solid var(--field-edge);
-  border-radius: 50%;
-}
-
-.lights li:first-child {
-  border-radius: 0;
-}
-
-.lights li[data-lit] {
-  border: 2rem solid var(--accent);
-}
-
-/* A number between what makes it less and more. */
-.beats > [role='group'],
-.tempo {
+.beat-blocks > li {
+  container-type: size;
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: var(--round);
+  color: var(--soft);
+  font-family: var(--title-font);
+  line-height: 1;
+}
+
+.beat-blocks > li:first-child {
+  border-width: 6px;
+}
+
+/* A number is as large as its block has room for, and one of two digits as
+   the two have. */
+.beat-blocks > li > span {
+  font-size: min(70cqh, 130cqw);
+}
+
+.beat-blocks > li:nth-child(n + 10) > span {
+  font-size: min(70cqh, 75cqw);
+}
+
+/* The beat that sounds is filled with the ink, and the first of the measure as
+   the look fills what is chosen. */
+.beat-blocks > li[data-lit] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.beat-blocks > li[data-lit]:first-child {
+  background: var(--accent-soft);
+  color: var(--on-pressed);
+}
+
+/* The tempo: one large number, which is typed too, between what makes it
+   less and more. */
+.tempo {
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-12);
-  width: 100%;
+  gap: var(--space-16);
   text-align: center;
 }
 
-.tools-screen :is(.beats, .tempo) button {
-  min-width: max(52px, 3.6rem);
-  min-height: max(52px, 3.6rem);
-}
-
-.beats output {
-  font-size: 1.2rem;
-}
-
-.tempo > .field {
-  justify-items: center;
+.tempo > button {
+  flex: none;
+  width: calc(1.2 * var(--control));
+  min-height: calc(1.2 * var(--control));
+  padding: 0;
 }
 
 /* A field's letters are never small under a finger (`phone.css`), and these are
-   larger than that. */
-.tempo > .field > input {
-  width: 100%;
-  max-width: 9rem;
+   larger than that. It has no edge until it is typed in: the number is what is
+   read. */
+.tools-screen .tempo input {
+  width: 3.2ch;
+  min-height: 0;
   padding: 0;
-  font: 400 1rem / 1.2 var(--title-font);
-  font-size: 3.4rem !important;
+  border-color: transparent;
+  background: none;
+  font: 400 1rem / 1 var(--title-font);
+  font-size: var(--tempo-size, 4.4rem) !important;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
-.tempo > [data-slides] {
-  grid-column: 1 / -1;
-  padding-block: var(--space-12);
+.tools-screen .tempo input:focus-visible {
+  border-color: var(--field-edge);
 }
 
-.tempo > [data-slides] > input {
+/* A slider, over the whole width, with room for a finger over and under it. */
+.tool-work > .slider {
+  padding-block: var(--space-6);
+}
+
+.tool-work > .slider > input {
   display: block;
   width: 100%;
+  min-height: 0;
   margin: 0;
   padding: 0;
   border: none;
   background: none;
   accent-color: var(--accent);
-}
-
-.metronome > .segmented {
-  width: 100%;
-}
-
-.metronome > .segmented > button {
-  flex: 1 1 0;
-  min-height: max(48px, 3.4rem);
-  padding: 0;
 }
 
 .between-picture {
@@ -284,50 +422,68 @@
   text-anchor: middle;
 }
 
-.metronome-go {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: var(--space-12);
-  width: 100%;
-}
-
-/* The smallest phones have all of it in sight with less room between. */
-@media (max-height: 620px) {
+/* Where the tools have little height, as on the smallest phones and in a small
+   window, all of a tool is in sight with less room between. */
+@container tools (max-height: 620px) {
   .tools-screen > main {
-    gap: var(--space-8);
-    padding-block: var(--space-8) max(var(--space-12), var(--inset-bottom));
+    gap: var(--space-6);
+    padding-bottom: max(var(--space-8), var(--inset-bottom));
   }
 
-  .tuner-face {
-    gap: 0;
+  .tool-face {
+    min-height: 5rem;
+    padding-block: var(--space-2);
+  }
+
+  .tool-work {
+    gap: var(--space-6);
+  }
+
+  .tempo {
+    --tempo-size: 3rem;
+  }
+
+  .tempo > button {
+    width: var(--control);
+    min-height: var(--control);
+  }
+
+  .tuner-strings > button,
+  .tuner-piano,
+  .tools-screen .tool-go {
+    min-height: var(--control);
   }
 }
 
 /* A phone on its side: what is read beside what is pressed. */
-@media (max-height: 560px) and (min-width: 560px) {
-  .tools-screen > main {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: center;
-    justify-items: center;
-    max-width: 60rem;
-    padding-block: var(--space-12) max(var(--space-12), var(--inset-bottom));
+@container tools (max-height: 560px) and (min-width: 560px) {
+  .tools-screen > :is(.tuner, .metronome) {
+    flex-direction: row;
+    align-items: center;
+    padding-top: var(--space-6);
   }
 
-  .tuner > .tuner-face,
-  .metronome > .beats {
-    grid-row: 1 / span 4;
-    grid-column: 1;
+  .tool-face {
+    align-self: stretch;
+  }
+
+  .tool-work {
+    flex: 1 1 0;
+    margin: 0;
   }
 }
 
-/* The system's few colours have no tint, so a light is filled with one. */
+/* The system's few colours have no tint, so what is lit is filled with one by
+   name. */
 @media (forced-colors: active) {
-  .lights li[data-lit] {
-    border-color: Highlight;
+  .beat-blocks > li[data-lit],
+  .tuner-face[data-in-tune] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 
-  .tuner-scale > .tuner-mark {
+  .tuner-dial > .tuner-needle {
     fill: Highlight;
   }
 }
@@ -335,9 +491,11 @@
 /* A chord's shapes can be longer than the screen: they start at its top, as
    wide as it, and scroll. */
 .tools-screen > .chords-tool {
-  display: flex;
-  flex-direction: column;
   align-items: stretch;
   justify-content: start;
-  overflow-y: auto;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--space-24) max(var(--space-16), var(--inset-right))
+    max(var(--space-24), var(--inset-bottom))
+    max(var(--space-16), var(--inset-left));
 }

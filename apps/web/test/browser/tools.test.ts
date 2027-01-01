@@ -246,14 +246,21 @@ test('the tuner finds which string is played, and says to tighten it, to loosen 
   // semitone sharp.
   await play(page, 108.74, 1)
   await says(page, 'Tighten')
-  await page.getByText('−20 cents').waitFor()
+  await page.getByText('String 5 · 20 cents low', { exact: true }).waitFor()
   await page.locator('[data-played][aria-label="String 5, A"]').waitFor()
+  // The face says one thing at a time: the note, one word, and the small
+  // print. The word follows the note's letter, which a screen reader says.
+  assert.deepEqual(await page.locator('.tuner-face > p').allTextContents(), [
+    'A',
+    'ATighten',
+    'String 5 · 20 cents low',
+  ])
   await play(page, 146.83, 1)
   await says(page, 'In tune')
   await page.locator('[data-played][aria-label="String 4, D"]').waitFor()
   await play(page, 87.31, 1)
   await says(page, 'Loosen')
-  await page.getByText('+100 cents').waitFor()
+  await page.getByText('String 6 · 100 cents high', { exact: true }).waitFor()
   await page.locator('[data-played][aria-label="String 6, E"]').waitFor()
   assert.deepEqual(errors, [])
 })
@@ -351,7 +358,7 @@ test('a string that is pressed sounds its note, which is not taken for the strin
   // The D string's pitch is far too high for the A string.
   await play(page, 146.83, 1)
   await says(page, 'Loosen')
-  await button(page, 'Auto').click()
+  await button(page, 'String 5, A').click()
   await play(page, 146.83, 1)
   await says(page, 'In tune')
   assert.deepEqual(errors, [])
@@ -364,17 +371,14 @@ test('“Any note” names what is heard, by an A that can be changed', async ()
   await page.evaluate(() => window.standIn.allow())
   await says(page, 'Play a note.')
   await play(page, 442, 1)
-  await page.getByText('+8 cents').waitFor()
+  await page.getByText('8 cents high', { exact: true }).waitFor()
   assert.equal(await page.locator('.tuner-note').textContent(), 'A4')
 
-  await button(page, 'Options').click()
   await page.getByLabel('A in hertz').fill('442')
   await page.keyboard.press('Enter')
-  await button(page, 'Close').click()
   await play(page, 442, 1)
   await says(page, 'In tune')
   await page.reload()
-  await button(page, 'Options').click()
   assert.equal(await page.getByLabel('A in hertz').inputValue(), '442')
   assert.deepEqual(errors, [])
 })
@@ -444,7 +448,7 @@ test('the metronome clicks at its tempo by the audio clock, follows it at once, 
     assert.ok(Math.abs(time - first.time - beat * 0.25) < 0.000_1)
     assert.equal(rate, beat % 3 === 0 ? 1 : 0.5)
   }
-  await page.locator('.lights li[data-lit]').waitFor()
+  await page.locator('.beat-blocks li[data-lit]').waitFor()
 
   await button(page, 'Eighths').click()
   const before = (await clicks()).length
@@ -501,5 +505,108 @@ test('a tempo is tapped with a key, and typed, slid, or stepped, within what a m
   await tempo.fill('fast')
   await tempo.press('Enter')
   assert.equal(await tempo.inputValue(), '300')
+  assert.deepEqual(errors, [])
+})
+
+test('the block that is filled has the number of the beat that is heard', async () => {
+  const { page, errors } = await openTool('metronome')
+  await page.keyboard.press('Space')
+  // The number that is filled a tenth of a second after a click has sounded.
+  const filledAfter = async (click: number) => {
+    const filled = await page.waitForFunction((index) => {
+      const { audio, clicks } = window.standIn
+      const sounded = clicks[index]?.time
+      if (!audio || sounded === undefined) return false
+      if (audio.currentTime < sounded + 0.1) return false
+      return document.querySelector('.beat-blocks li[data-lit]')?.textContent
+    }, click)
+    return filled.jsonValue()
+  }
+  // Of four beats to a measure, the second click is the second beat, and the
+  // fifth is the first beat of the next measure.
+  assert.equal(await filledAfter(1), '2')
+  assert.equal(await filledAfter(4), '1')
+  assert.deepEqual(errors, [])
+})
+
+test('no block is more than a quarter of the screen, from one beat in a measure to twelve, on a phone, an iPad, and a computer', async () => {
+  const { page, errors } = await openTool('metronome')
+  const beats = page.getByLabel('Beats in a measure')
+  for (const [width, height] of [
+    [390, 844],
+    [820, 1180],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    for (const count of [1, 2, 4, 12]) {
+      await beats.fill(String(count))
+      await beats.press('Enter')
+      await page
+        .locator(`.beat-blocks li:nth-child(${count}):last-child`)
+        .waitFor()
+      const largest = await page
+        .locator('.beat-blocks li')
+        .evaluateAll((blocks) =>
+          Math.max(
+            ...blocks.map((block) => {
+              const box = block.getBoundingClientRect()
+              return box.width * box.height
+            }),
+          ),
+        )
+      assert.ok(
+        largest <= (width * height) / 4,
+        `${count} beats at ${width} by ${height}: ${largest}`,
+      )
+    }
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('the metronome’s sound is chosen on it and kept, and Options over a tool is the app’s alone', async () => {
+  const { page, errors } = await openTool('metronome')
+  await button(page, 'Wood').click()
+  await page.reload()
+  await page.locator('[aria-pressed=true]').getByText('Wood').waitFor()
+  for (const tool of ['Tuner', 'Metronome', 'Record']) {
+    await button(page, tool).click()
+    await button(page, 'Options').click()
+    const options = page.locator('#options:popover-open')
+    await options.waitFor()
+    assert.equal(await options.getByRole('tab').count(), 0)
+    await button(page, 'Close').click()
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('all of a tool is in sight on the smallest phone and in a small window, in every look', async () => {
+  const { page, errors } = await openApp()
+  const cut: string[] = []
+  for (const look of ['label', 'riso', 'sheer']) {
+    await page.evaluate(
+      (settings) => localStorage.setItem('gakufu.settings', settings),
+      JSON.stringify({ look }),
+    )
+    await page.reload()
+    await page.locator(`:root[data-look=${look}]`).waitFor()
+    for (const [width, height] of [
+      [320, 568],
+      [320, 480],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      for (const tool of ['tuner', 'metronome']) {
+        await goTo(page, `#/tools/${tool}`)
+        const main = page.locator(`main.${tool}`)
+        await main.waitFor()
+        const isWhole = await main.evaluate(
+          (tool) =>
+            tool.scrollHeight <= tool.clientHeight &&
+            tool.scrollWidth <= tool.clientWidth,
+        )
+        if (!isWhole) cut.push(`${tool} in ${look} at ${width} by ${height}`)
+      }
+    }
+  }
+  assert.deepEqual(cut, [])
   assert.deepEqual(errors, [])
 })

@@ -6,6 +6,10 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- The metronome's beat is a row of numbered blocks, the one that sounds filled, to be read across a room. Its tempo has its word, as “Andante”, and its sound is chosen on it.
+- The tuner says one thing at a time: the note, then “Tighten”, “Loosen”, or “In tune”, with the string and how far off it is in small print, as “20 cents low”. In tune, its whole face is filled. A string that is held is let go by a second press, where “Auto” was.
+- A tool's settings are on the tool: what A is in hertz is under the tuner's strings. Options over a tool is the app's alone.
+- A tool fits the room it has: all of it is in sight in a small window, and a phone on its side has what is read beside what is pressed.
 - “Chords” is a fourth tool: a chord typed by its name is shown on a guitar and a piano with no score open, as the fingering window's look-up shows it. The menu under a window's dots is named “Settings”.
 - The tuner's tuning is chosen on the tuner itself, over the strings, each with its notes: drop C, drop C♯, drop B, double drop D, a whole step down, and open E, A, and C are new.
 - `!` goes to the next unsure note in Record, as it opens Issues in a score, and `?` opens Help there as everywhere else.

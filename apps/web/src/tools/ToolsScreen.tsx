@@ -13,12 +13,12 @@ import { Options, OptionsOpener } from '../Options.tsx'
 import { Opener } from '../Popover.tsx'
 import { isInTools, PLAYED_IN, TOOLS } from './address.ts'
 import { Chords } from './Chords.tsx'
-import { Metronome, MetronomeSettings } from './Metronome.tsx'
+import { Metronome } from './Metronome.tsx'
 import { PlayedIn } from './record/PlayedIn.tsx'
 import { getPlayedIn } from './record/playedIn.ts'
 import { Record } from './record/Record.tsx'
 import { chooseForTools, getToolSettings } from './toolSettings.ts'
-import { Tuner, TunerSettings } from './Tuner.tsx'
+import { Tuner } from './Tuner.tsx'
 
 type ToolShown = {
   // Its address, after that of the tools.
@@ -26,34 +26,16 @@ type ToolShown = {
   name: string
   // Told `onBusy` while it is at something that is only stopped or left.
   Screen: ComponentType<{ onBusy: (isBusy: boolean) => void }>
-  // What it gives Options, if it has anything to set.
-  Settings?: ComponentType
 }
 
-const TUNER: ToolShown = {
-  path: 'tuner',
-  name: 'Tuner',
-  Screen: Tuner,
-  Settings: TunerSettings,
-}
+const TUNER: ToolShown = { path: 'tuner', name: 'Tuner', Screen: Tuner }
 
-const RECORD: ToolShown = {
-  path: 'record',
-  name: 'Record',
-  Screen: Record,
-  // Its click is the metronome's.
-  Settings: MetronomeSettings,
-}
+const RECORD: ToolShown = { path: 'record', name: 'Record', Screen: Record }
 
 // Every tool there is, in the order of the bar.
 const ALL: ToolShown[] = [
   TUNER,
-  {
-    path: 'metronome',
-    name: 'Metronome',
-    Screen: Metronome,
-    Settings: MetronomeSettings,
-  },
+  { path: 'metronome', name: 'Metronome', Screen: Metronome },
   { path: 'chords', name: 'Chords', Screen: Chords },
   RECORD,
 ]
@@ -119,7 +101,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
     document.title = `${playedIn ? 'Play in' : tool.name} · Gakufu`
   }, [tool, playedIn])
 
-  const { Screen, Settings } = tool
+  const { Screen } = tool
   return (
     <div
       className="tools-screen"
@@ -165,10 +147,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
       ) : (
         <Screen key={tool.path} onBusy={setBusy} />
       )}
-      <Options
-        {...(!playedIn &&
-          Settings && { own: { name: tool.name, holds: <Settings /> } })}
-      />
+      <Options />
       <HelpWithKeys isOff={isBusy} isOfTools />
     </div>
   )

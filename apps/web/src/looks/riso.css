@@ -249,7 +249,7 @@
     border-radius: var(--round);
   }
 
-  [data-look='riso'] .segmented {
+  [data-look='riso'] :is(.segmented, .stepper) {
     border: 2px solid var(--ink);
     border-radius: 999px;
   }
@@ -257,6 +257,10 @@
   [data-look='riso'] .segmented > * + *,
   [data-look='riso'] .segmented > button + button {
     border-left: 2px solid var(--ink);
+  }
+
+  [data-look='riso'] .stepper > div {
+    border-inline: 2px solid var(--ink);
   }
 
   [data-look='riso'] .segmented > button {
