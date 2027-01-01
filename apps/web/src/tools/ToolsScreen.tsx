@@ -9,7 +9,8 @@ import { goBack, pageBefore } from '../goingBack.ts'
 import { HelpWithKeys } from '../HelpPopover.tsx'
 import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
-import { Options, OptionsOpener } from '../Options.tsx'
+import { Options, OptionsOpener, WaysByTouch } from '../Options.tsx'
+import { usePointer } from '../pointer.ts'
 import { Opener } from '../Popover.tsx'
 import { isInTools, PLAYED_IN, TOOLS } from './address.ts'
 import { Chords } from './Chords.tsx'
@@ -82,6 +83,8 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
   )
   const screen = useRef<HTMLDivElement>(null)
   const [isBusy, setBusy] = useState(false)
+  // A finger has Help in Options, where its bars have it on every screen.
+  const isByTouch = usePointer() === 'touch'
 
   useEffect(() => {
     // What was open over the screen under them would be open again after.
@@ -136,10 +139,12 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
             ))}
           </div>
         )}
-        <Opener popover="help" className="tool" isOff={isBusy}>
-          <Icon name="help" />
-          <span>Help</span>
-        </Opener>
+        {!isByTouch && (
+          <Opener popover="help" className="tool" isOff={isBusy}>
+            <Icon name="help" />
+            <span>Help</span>
+          </Opener>
+        )}
         <OptionsOpener isNamed isOff={isBusy} />
       </header>
       {playedIn ? (
@@ -147,7 +152,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
       ) : (
         <Screen key={tool.path} onBusy={setBusy} />
       )}
-      <Options />
+      <Options ways={<WaysByTouch />} />
       <HelpWithKeys isOff={isBusy} isOfTools />
     </div>
   )

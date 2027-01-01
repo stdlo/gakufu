@@ -183,20 +183,13 @@ export function Tuner() {
         />
       </div>
       <div className="tool-work">
-        {isGuitar ? (
+        {isGuitar && (
           <Strings
             tuning={tuning}
             held={held}
             played={reading?.string}
             onPress={press}
           />
-        ) : (
-          <div className="tuner-piano">
-            <p>
-              Pianos need a lever and mutes: most keys have several strings.
-            </p>
-            <p>Their lowest and highest keys are a little wide on purpose.</p>
-          </div>
         )}
         <div className="tool-line whole">
           {isGuitar && <TuningMenu tuningName={tuningName} />}

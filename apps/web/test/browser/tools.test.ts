@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Page } from 'playwright'
-import { address, libraryListed } from './app.ts'
+import { address, libraryListed, newContext } from './app.ts'
 import {
   chooseInWindow,
   microphoneByTheSpeakers,
@@ -119,20 +119,49 @@ test('“Tools” on the library’s top line opens them, and Back is the librar
   assert.deepEqual(errors, [])
 })
 
-test('Options stands at the end of the bar of every tool', async () => {
-  const { page, errors } = await openApp()
-  for (const width of [1280, 820, 390]) {
-    await page.setViewportSize({ width, height: 844 })
-    for (const tool of ['tuner', 'metronome', 'record']) {
-      await goTo(page, `#/tools/${tool}`)
-      const box = await button(page, 'Options')
-        .filter({ visible: true })
-        .boundingBox()
-      const left = width - (box ? box.x + box.width : 0)
-      assert.ok(left < 24, `${tool} at ${width}: ${left}`)
+test('the bar of every tool has all the tools’ names and Options whole, with Options at its end, down to the narrowest phone, in every look', async () => {
+  const looks = ['label', 'riso', 'sheer']
+  const devices = [
+    { widths: [1280, 820], options: {} },
+    { widths: [820, 390, 320], options: { hasTouch: true, isMobile: true } },
+  ]
+  for (const { widths, options } of devices) {
+    const page = await (await newContext(options)).newPage()
+    for (const look of looks) {
+      await page.goto(address)
+      await libraryListed(page)
+      await page.evaluate((chosen) => {
+        localStorage.setItem(
+          'gakufu.settings',
+          JSON.stringify({ look: chosen }),
+        )
+      }, look)
+      await page.reload()
+      await page.locator(`:root[data-look=${look}]`).waitFor()
+      for (const tool of ['tuner', 'metronome', 'chords', 'record']) {
+        await goTo(page, `#/tools/${tool}`)
+        const names = page
+          .getByRole('group', { name: 'Tools' })
+          .getByRole('button')
+        await names.first().waitFor()
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 844 })
+          const at = `${tool}, ${look}, ${width} wide`
+          const box = await button(page, 'Options')
+            .filter({ visible: true })
+            .boundingBox()
+          const end = width - (box ? box.x + box.width : 0)
+          assert.ok(end >= 0 && end < 24, `${at}: ${end}`)
+          const cut = await names.evaluateAll((buttons) =>
+            buttons
+              .filter((name) => name.scrollWidth > name.clientWidth)
+              .map((name) => name.textContent),
+          )
+          assert.deepEqual(cut, [], at)
+        }
+      }
     }
   }
-  assert.deepEqual(errors, [])
 })
 
 test('“Tools” at the foot of a score’s Options opens them, and one press of Back is the score again, with Options closed', async () => {

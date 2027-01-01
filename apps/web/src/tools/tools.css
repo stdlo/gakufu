@@ -18,6 +18,32 @@
   outline: none;
 }
 
+/* Every tool's name and Options are whole on the narrowest phone: the names
+   share the room that is left, and give up their margins for it. */
+.tools-screen > .bar > .segmented {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+@container tools (width < 430px) {
+  .tools-screen > .bar > .segmented {
+    flex-grow: 1;
+  }
+
+  .tools-screen > .bar > .segmented > button {
+    flex: 1 1 auto;
+    padding-inline: 2px;
+    letter-spacing: 0;
+  }
+}
+
+@container tools (width < 350px) {
+  .tools-screen > .bar > .segmented > button {
+    padding-inline: 0;
+    font-size: 0.68rem;
+  }
+}
+
 /* Options is at the end of every bar. */
 .tools-screen > .bar > .options-opener {
   margin-left: auto;
@@ -297,16 +323,6 @@
   border-top: 4px solid;
 }
 
-.tuner-piano {
-  display: grid;
-  align-content: center;
-  min-height: calc(1.2 * var(--control));
-  color: var(--soft);
-  font-size: var(--text-small);
-  text-align: center;
-  text-wrap: balance;
-}
-
 /* The beats: a block for each, side by side and as high as the face, read
    from across a room. The first of a measure has a thick frame. */
 .beat-blocks {
@@ -449,7 +465,6 @@
   }
 
   .tuner-strings > button,
-  .tuner-piano,
   .tools-screen .tool-go {
     min-height: var(--control);
   }
