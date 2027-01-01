@@ -676,12 +676,24 @@ test('“/” goes to the search from anywhere in the library, but not from wher
   assert.deepEqual(errors, [])
 })
 
-test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, with a word on New score alone and the app’s name left to a screen reader, on the narrowest too', async () => {
-  for (const width of [320, 390]) {
+test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, with a word on New score alone and the app’s name left to a screen reader, on the narrowest too, in every look', async () => {
+  for (const [look, width] of [
+    ['label', 320],
+    ['riso', 320],
+    ['sheer', 320],
+    ['sheer', 390],
+  ] as const) {
     const { page, errors } = await openLibrary({
       ...PHONE,
       viewport: { width, height: 568 },
     })
+    await page.evaluate((chosen) => {
+      localStorage.setItem('gakufu.settings', JSON.stringify({ look: chosen }))
+    }, look)
+    await page.reload()
+    await page.locator(`:root[data-look=${look}]`).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    const worn = `${look}, ${width} wide`
     const names = ['New score', 'Import', 'Search', 'Tools', 'Options']
     const boxes = await Promise.all(
       names.map((name) =>
@@ -689,13 +701,15 @@ test('a phone’s library has its buttons in one line at the foot and Options at
       ),
     )
     for (const [index, box] of boxes.entries()) {
-      assert.ok(box, names[index])
-      assert.ok(box.width >= 44 && box.height >= 44, names[index])
-      assert.ok(box.x >= 0 && box.x + box.width <= width, names[index])
+      const shown = `${names[index]}, ${worn}`
+      assert.ok(box, shown)
+      assert.ok(box.width >= 44 && box.height >= 44, shown)
+      assert.ok(box.x >= 0 && box.x + box.width <= width, shown)
     }
     assert.deepEqual(
       boxes.map((box) => box?.y),
       [509, 509, 509, 509, 6],
+      worn,
     )
     // A word that is not drawn is cut to one dot.
     const worded = await page
@@ -705,13 +719,13 @@ test('a phone’s library has its buttons in one line at the foot and Options at
           .filter((word) => word.getBoundingClientRect().width > 1)
           .map((word) => word.textContent),
       )
-    assert.deepEqual(worded, ['New score'])
+    assert.deepEqual(worded, ['New score'], worn)
     const name = page.getByRole('heading', { name: 'Gakufu', level: 1 })
     assert.deepEqual(await name.boundingBox().then((box) => box?.width), 1)
     // The last row is clear of the line at the foot.
     await page.keyboard.press('End')
     const last = await page.getByRole('link').last().boundingBox()
-    assert.ok(last && last.y + last.height <= 506, 'the last row')
+    assert.ok(last && last.y + last.height <= 506, `the last row, ${worn}`)
     assert.deepEqual(errors, [])
   }
 })
