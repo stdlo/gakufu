@@ -61,6 +61,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- On a page whose marks are hidden, two or three fingers tapped say that they showed the marks, and no longer that something was undone or redone.
 - A note typed, pasted, or played in over rests or other notes leaves the chord names, the words, the dynamics, and the ends of slurs and hairpins that are there. What finds no place on the new notes is said.
 - `A` in Normal puts what you write in before the next note, which moves on with what follows it in the measure. Where the measure has no room it says so.
 - A letter never writes over a note you did not go to, whichever modes, voice, paste, or change from another device came between: it goes in at a free place, or says that there is no room.

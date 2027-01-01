@@ -67,6 +67,16 @@ function placeLeft(id: string): PlaceIn {
 
 // How long what two fingers tapped did is said, in milliseconds.
 const SAID_FOR = 1400
+const UNDO_SAID = {
+  nothing: 'Nothing to undo.',
+  shown: 'Marks shown, nothing undone.',
+  changed: 'Undone.',
+}
+const REDO_SAID = {
+  nothing: 'Nothing to redo.',
+  shown: 'Marks shown, nothing redone.',
+  changed: 'Redone.',
+}
 const NOT_DRAWN = 'The page didn’t draw. Close other tabs, then reload.'
 const NOT_READ = 'The pages couldn’t be read. Reload the page.'
 const NOT_WRITTEN = 'What you write isn’t being stored. Reload the page.'
@@ -265,10 +275,8 @@ export function PagesScreen(props: {
     return () => clearTimeout(over)
   }, [tapSaid])
   useFingerTaps('.pages', {
-    onUndo: () =>
-      setTapSaid(writing.undo() === false ? 'Nothing to undo.' : 'Undone.'),
-    onRedo: () =>
-      setTapSaid(writing.redo() === false ? 'Nothing to redo.' : 'Redone.'),
+    onUndo: () => setTapSaid(UNDO_SAID[writing.undo()]),
+    onRedo: () => setTapSaid(REDO_SAID[writing.redo()]),
   })
 
   useEffect(() => {

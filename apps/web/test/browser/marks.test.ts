@@ -437,6 +437,38 @@ test(
 )
 
 test(
+  'two fingers tapped on a page whose marks are hidden, or three, show them and say that nothing else was done',
+  PENCIL,
+  async () => {
+    const { page } = await openApp()
+    await keepPages(page, printedPdf(1))
+    const pencil = await pencilOn(page)
+    for (const x of [200, 300]) await pencil.write([x, 400], [x, 440])
+    await haveLines(page, 2)
+    await pencil.press('Undo')
+    await haveLines(page, 1)
+    await pencil.rest()
+    for (const [fingers, said] of [
+      [2, 'Marks shown, nothing undone.'],
+      [3, 'Marks shown, nothing redone.'],
+    ] as const) {
+      await (await openMenu(page)).getByLabel('Marks').tap()
+      await haveLines(page, 0)
+      await page.keyboard.press('Escape')
+      const places: Place[] = [
+        [300, 600],
+        [380, 620],
+        [460, 630],
+      ]
+      await pencil.fingers('touchStart', FINGER, ...places.slice(0, fingers))
+      await pencil.liftHand()
+      await page.getByRole('status').getByText(said).waitFor()
+      await haveLines(page, 1)
+    }
+  },
+)
+
+test(
   'what is written is stored line by line, and a line that is being written when the app is closed is kept',
   PENCIL,
   async () => {

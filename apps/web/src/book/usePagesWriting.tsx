@@ -96,10 +96,14 @@ export function usePagesWriting(props: {
   }
 
   // What is hidden is not changed: a first press shows it, and the next does
-  // what it is for.
-  function onceSeen(change: () => void) {
-    if (piece.hidesMarks) showMarks().catch(props.onFailed)
-    else change()
+  // what it is for. Says which of the two it did.
+  function onceSeen(change: () => void): 'shown' | 'changed' {
+    if (piece.hidesMarks) {
+      showMarks().catch(props.onFailed)
+      return 'shown'
+    }
+    change()
+    return 'changed'
   }
 
   const writing = useWriting({
@@ -142,8 +146,8 @@ export function usePagesWriting(props: {
   const { done, undone } = marks.writing
   const canUndo = done.some(({ page }) => inSight.includes(page))
   const canRedo = undone.some(({ page }) => inSight.includes(page))
-  const undo = () => canUndo && onceSeen(() => marks.undo(inSight))
-  const redo = () => canRedo && onceSeen(() => marks.redo(inSight))
+  const undo = () => (canUndo ? onceSeen(() => marks.undo(inSight)) : 'nothing')
+  const redo = () => (canRedo ? onceSeen(() => marks.redo(inSight)) : 'nothing')
   // What “Clear” takes away: what is in this score, and not in another piece of
   // the same page.
   const written = sheets.flatMap(({ index, page, part }) => {
