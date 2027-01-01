@@ -501,6 +501,13 @@ export function askPlace(): Promise<void> {
   return running ?? start(true)
 }
 
+// Asks the place once the sync under way is over: that one may have come to an
+// open score before its editor could let go of it.
+export async function askAfterwards(): Promise<void> {
+  await running
+  await askPlace()
+}
+
 // Syncs now for a person who asked for it, and waits until all of it is done.
 // One that was under way may have asked the place before that, so another
 // follows it.

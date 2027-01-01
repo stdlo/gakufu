@@ -407,6 +407,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Another device's change to an open score or song is shown a second after your last key or press, where it could take a minute.
 - The library always says why a dropped file was not opened: where the file came just as a score opened, it sometimes said nothing.
 - A press is answered sooner, above all on a phone: the browser no longer goes through the whole page's styles at each one, and a long score is laid out and scrolled with less of that work.
 - Options is a list of rows on every device, a name at the left and what is set at the right: switches in place of tick boxes, one joined choice for light or dark and for the music's size, and the colour, the paper, and the score's paper when dark under a row, “Colour and paper”, that unfolds where it stands. Nothing moves or changes its height as a choice is made, in any look.

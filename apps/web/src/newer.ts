@@ -90,7 +90,9 @@ export function keepInStep<Work, Record extends StoredContent>(
     timer = window.setTimeout(() => {
       if (isAtWork()) return waitForQuiet()
       timer = undefined
-      void import('./place/syncing.ts').then(({ askPlace }) => askPlace())
+      void import('./place/syncing.ts').then(({ askAfterwards }) =>
+        askAfterwards(),
+      )
     }, QUIET)
   }
 

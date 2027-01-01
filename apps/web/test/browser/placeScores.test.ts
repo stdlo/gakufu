@@ -54,7 +54,7 @@ import {
   writeFirstNote,
 } from './placePage.ts'
 
-test('a song is on the other device with its mark, and open there it takes a change as it is made, which closes a chord that is pressed', async () => {
+test('a song is on the other device with its mark, and open there it takes a change that comes right after a press as soon as the press is over, which closes the chord that was pressed', async () => {
   const desk = await device()
   const words = await startKeeping(desk)
   await desk.getByRole('button', { name: 'New', exact: true }).click()
@@ -70,19 +70,18 @@ test('a song is on the other device with its mark, and open there it takes a cha
   const phone = await device()
   await getBack(phone, words)
   await kept(phone, 'Paper Kites')
-  await phone.clock.install()
   await phone.getByRole('link', { name: /^Paper Kites/ }).click()
   await phone.locator('.song .words').getByText('Paper kites').waitFor()
-  await phone.locator('.song .chord').getByText('G').click()
-  const pressed = phone.getByRole('dialog', { name: 'Chord' })
-  await pressed.waitFor()
-  // A change waits for a second after a press, which is over here.
-  await phone.clock.fastForward(1000)
 
   await desk.getByRole('link', { name: /^Paper Kites/ }).click()
   await desk.getByRole('button', { name: 'Up a semitone' }).click()
   await toLibrary(desk)
   await kept(desk, 'Paper Kites')
+  // The change comes right after a press, and is taken once that is over,
+  // with nothing more done to have the phone ask.
+  await phone.locator('.song .chord').getByText('G').click()
+  const pressed = phone.getByRole('dialog', { name: 'Chord' })
+  await pressed.waitFor()
   await askNow(phone)
   await phone.locator('.song .chord').getByText('Ab').first().waitFor()
   await pressed.waitFor({ state: 'hidden' })
