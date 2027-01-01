@@ -129,7 +129,10 @@ export function CircleMenu(props: {
     go(() => origin)
     // At once, so that the finger's next move is not read by the last circle.
     const inner = withWayBack(choice)
-    flushSync(() => setRing({ choices: inner, middle, origin, from: choice }))
+    const outer = ring.middle
+    flushSync(() =>
+      setRing({ choices: inner, middle, origin, from: choice, outer }),
+    )
   }
 
   // A choice with choices of its own opens them in its circle's place.
@@ -151,14 +154,19 @@ export function CircleMenu(props: {
     props.onClose()
   }
 
-  // From the second circle back to the first, and from that to the page.
-  function back() {
+  // From the second circle back to the first, and from that to the page. The
+  // second goes into the choice it came out of, and the first comes out of that
+  // where it stood, at once, so that a finger that is still down goes on
+  // choosing on it. It says where the circle that is open then stands.
+  function back(): Point | undefined {
     if (!ring?.from) {
       close()
-      return
+      return undefined
     }
-    go(() => ring.origin)
-    setRing({ ...ring, choices, origin: ring.middle, from: undefined })
+    const { origin, outer = ring.middle } = ring
+    go(() => origin)
+    flushSync(() => setRing({ choices, middle: outer, origin }))
+    return outer
   }
 
   // The middle leans after the finger, and so does the choice that is lit, with
@@ -230,6 +238,9 @@ export function CircleMenu(props: {
         >
           <div className="circle-plate" />
           <div className="circle-middle" ref={middleBox} aria-hidden="true">
+            {rest?.way === 'middle' && (
+              <span className="circle-rest" key={rest.count} />
+            )}
             {litChoice ? (
               nameOf(litChoice)
             ) : ring.from ? (

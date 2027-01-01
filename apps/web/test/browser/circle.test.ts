@@ -216,6 +216,49 @@ test('a slide that goes back from the circle of Length lights the way back, does
   assert.deepEqual(await stored(page, ODE), before)
 })
 
+test('a finger that rests on Back goes back without being lifted: the first circle stands where it stood, and the finger goes on to choose there', async () => {
+  const { page, errors, finger } = await openApp()
+  const note = await notehead(page, 1)
+  await finger.hold(note)
+  const plate = () => circleOn(page).locator('.circle-plate').boundingBox()
+  const stood = await plate()
+  await finger.goTo(await placeOf(page, 'Length'))
+  await choice(page, 'Whole').waitFor()
+  await finger.goTo(note)
+  await choice(page, 'Sharp').waitFor()
+  await opened(page)
+  assert.equal(await choice(page, 'Whole').count(), 0)
+  assert.deepEqual(await plate(), stood)
+  await finger.by(0, -70)
+  await isLit(page, 'Sharp')
+  await finger.up()
+  await circleOn(page).waitFor({ state: 'detached' })
+  assert.deepEqual(await raised(page), [0, 1, 0, 0])
+  assert.deepEqual(errors, [])
+})
+
+test('a finger that rests in the middle of the speeds, which have no Back, goes back to the page’s circle without being lifted', async () => {
+  const { page, errors, finger } = await openApp()
+  const button = await page.locator('.circle-button').boundingBox()
+  assert.ok(button)
+  await finger.down({ x: button.x + 30, y: button.y + 30 })
+  await opened(page)
+  await finger.goTo(await placeOf(page, 'Speed'))
+  await choice(page, '100%').waitFor()
+  await opened(page)
+  const middle = await circleOn(page).locator('.circle-middle').boundingBox()
+  assert.ok(middle)
+  await finger.goTo({
+    x: middle.x + middle.width / 2,
+    y: middle.y + middle.height / 2,
+  })
+  await choice(page, 'Speed').waitFor()
+  assert.equal(await choice(page, '100%').count(), 0)
+  await finger.up()
+  assert.equal(await choice(page, 'Speed').isVisible(), true)
+  assert.deepEqual(errors, [])
+})
+
 test('a finger that passes over Delete deletes nothing, one that rests there does, and Undo is where the finger was', async () => {
   const { page, errors, finger } = await openApp()
   const before = await stored(page, ODE)
