@@ -561,6 +561,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- Two fingers tapped beside an open Options or “More” no longer undo the music under it.
 - In Riso no line crosses the page under the two round buttons over a score that is read.
 - On an iPad held upright, Play, or Pause, and the round button stay in sight beside an open Options.
 - In Sheer no bar and no button is seen through what opens over it, as Play was through “More” and “Done” through Options.

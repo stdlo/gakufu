@@ -51,11 +51,19 @@ function onlyCloses(target: EventTarget | null): boolean {
   return !opens && !button?.hasAttribute('popovertarget')
 }
 
+// Whether the press that is on the screen, or was last, does so.
+let isOnlyClosing = false
+
+// Whether the fingers on the screen do nothing but close what is open. A finger
+// that comes down after the first one finds it closed.
+export function areOnlyClosing(): boolean {
+  return isOnlyClosing
+}
+
 // Makes a press outside what is open over the page close it, and do nothing
 // else wherever it falls: what is pressed never hears of it. It is called
 // once, before anything of the page listens.
 export function closeOnPressOutside(): void {
-  let isOnlyClosing = false
   const keepFromPage = (event: MouseEvent) => {
     if (!isOnlyClosing) return
     event.preventDefault()
@@ -65,7 +73,8 @@ export function closeOnPressOutside(): void {
     'pointerdown',
     (event) => {
       noteScreen()
-      isOnlyClosing = onlyCloses(event.target)
+      isOnlyClosing =
+        onlyCloses(event.target) || (!event.isPrimary && isOnlyClosing)
       keepFromPage(event)
       for (const { box, onLeave } of [...leaving]) {
         if (!isWithin(box.current, event.target)) onLeave()

@@ -328,6 +328,15 @@ test(
       { from: { x: 175, y: 400 }, to: { x: 135, y: 400 } },
       { from: { x: 215, y: 400 }, to: { x: 255, y: 400 } },
     )
+    // Beside what is open over the music they undo nothing under it.
+    await page.getByRole('button', { name: 'More' }).tap()
+    await tapWith(page, [
+      { x: 150, y: 90 },
+      { x: 240, y: 110 },
+    ])
+    await page
+      .getByRole('dialog', { name: 'More' })
+      .waitFor({ state: 'detached' })
     assert.equal(await first(), 'F4 quarter')
     assert.equal(await page.getByText('Undid: Up a step').count(), 0)
     assert.deepEqual(errors, [])

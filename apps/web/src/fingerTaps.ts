@@ -2,9 +2,11 @@
 // The fingers may be together or apart. A pinch, a scroll with two fingers, a
 // rest, and the hand beside a pencil are none of them a tap, and while
 // something is typed the taps are the phone's own, which has three-finger
-// gestures for text.
+// gestures for text. Beside what is open over the page they undo nothing under
+// it.
 
 import { useEffect, useEffectEvent } from 'react'
+import { areOnlyClosing } from './leaving.ts'
 import { getSettings } from './settings.ts'
 import { HAND_WIDTH, useHand } from './useHand.ts'
 
@@ -75,7 +77,7 @@ export function useFingerTaps(
         if (!isFinger(touch, timeStamp)) fingers.isTap = false
       }
       fingers.most = Math.max(fingers.most, touches.length)
-      if (isTyping()) fingers.isTap = false
+      if (isTyping() || areOnlyClosing()) fingers.isTap = false
     }
 
     // The side of a hand comes down bit by bit, and may be narrow at first.
