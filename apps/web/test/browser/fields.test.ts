@@ -275,8 +275,21 @@ test('no field on a phone, in any look, has letters that Safari would zoom into'
     for (const file of shown) seen.add(file)
   })
   // “People” and “Beta features” are for a server's admin alone, and are
-  // tested with one, in `place.test.ts`.
+  // tested with one, in `placePeople.test.ts`.
   seen.add('place/PeoplePanel.tsx').add('place/FeaturesPanel.tsx')
-  assert.deepEqual([...seen].toSorted(), await filesWithFields())
+  const withFields = await filesWithFields()
+  const notSeen = withFields.filter((file) => !seen.has(file))
+  assert.deepEqual(
+    notSeen,
+    [],
+    `No field of ${notSeen.join(', ')} was looked at. Give a file with its ` +
+      'first field a line in FIELDS, and `walk` a step that opens it.',
+  )
+  const noLonger = [...seen].filter((file) => !withFields.includes(file))
+  assert.deepEqual(
+    noLonger,
+    [],
+    `${noLonger.join(', ')} has no field any more: take its line out of FIELDS.`,
+  )
   assert.deepEqual(errors, [])
 })

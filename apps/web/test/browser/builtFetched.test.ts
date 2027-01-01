@@ -281,18 +281,24 @@ test('what keeps scores at a place is fetched when its panel is first opened, no
 
   await page.getByRole('button', { name: 'Turn on syncing' }).click()
   await page.getByLabel('Invite code').waitFor()
-  assert.deepEqual(askedLater(), [
-    'later/place/PlacePanel.js',
-    'later/place/admin.js',
-    'later/place/identity.js',
-    'later/place/network.js',
-    'later/place/panelParts.js',
-    'later/place/qr.js',
-    'later/place/reading.js',
-    'later/place/roomWords.js',
-    'later/place/standingWords.js',
-    'later/place/syncing.js',
-  ])
+  assert.deepEqual(
+    askedLater(),
+    [
+      'later/place/PlacePanel.js',
+      'later/place/admin.js',
+      'later/place/identity.js',
+      'later/place/network.js',
+      'later/place/panelParts.js',
+      'later/place/qr.js',
+      'later/place/reading.js',
+      'later/place/roomWords.js',
+      'later/place/standingWords.js',
+      'later/place/syncing.js',
+    ],
+    'What the panel fetches as it opens has changed. All of what keeps ' +
+      'scores at a place has to be fetched then, so that it is there with ' +
+      'no network: where that still holds, name the files as they are now.',
+  )
 
   await page.context().setOffline(true)
   await page.reload()

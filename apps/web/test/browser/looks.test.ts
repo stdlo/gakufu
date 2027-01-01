@@ -1640,11 +1640,14 @@ test('an open score’s part of Options offers what its menu in the library does
     'Music size',
     'Paper',
   ])
+  // A switch of the open score's would be one more here: a new one that is
+  // the app's own is counted in.
   const switches = app.getByRole('checkbox')
-  assert.deepEqual(await switches.count(), 2)
+  const ofTheApp = 'The app’s part of Options has another count of switches'
+  assert.equal(await switches.count(), 2, ofTheApp)
   // What only who has keys needs is folded.
   await unfoldKeys(page)
-  assert.deepEqual(await switches.count(), 6)
+  assert.equal(await switches.count(), 6, ofTheApp)
   assert.deepEqual(errors, [])
 })
 

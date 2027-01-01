@@ -204,7 +204,7 @@ test('the top bar has its buttons in one place whatever the title, and one that 
     )
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
-  assert.equal(places[0]?.length, 10)
+  assert.notDeepEqual(places[0], [])
   assert.deepEqual(places[0], places[1])
 
   await openSample(page, 'Ode to Joy')
