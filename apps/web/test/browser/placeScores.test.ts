@@ -17,6 +17,7 @@ import {
   trashOf,
 } from './trash.ts'
 import {
+  OPEN,
   askNow,
   assertListed,
   atRev,
@@ -546,6 +547,47 @@ test('a score that is open and was not edited there takes another device’s cha
     const score = await storedScore(page, 'Aria')
     assert.deepEqual([firstNoteOf(score), firstNoteOf(score, 1)], ['G5', 'A5'])
   }
+})
+
+test('a key pressed while another device’s change is taken edits nothing and says why, so that no edit is lost under the change, and the next one is made on it', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  await openScore(desk, 'Aria')
+  for (const key of ['e', 'Home', 'n']) await desk.keyboard.press(key)
+  await changeFirstNote(phone, 'Aria', 'g')
+  await turnsOver(desk)
+  // The editor has the score's lock again only once the page is told to go on,
+  // as where another tab is slow to let go of it.
+  await desk.evaluate((open) => {
+    const goneOn = new Promise((resolve) =>
+      window.addEventListener('go on', resolve, { once: true }),
+    )
+    const request = navigator.locks.request.bind(navigator.locks)
+    Object.defineProperty(navigator.locks, 'request', {
+      value: (
+        name: string,
+        options: LockOptions,
+        callback: LockGrantedCallback<unknown>,
+      ) =>
+        request(name, options, async (lock) => {
+          if (name.startsWith(open) && options.mode === 'shared') await goneOn
+          return callback(lock)
+        }),
+    })
+  }, OPEN)
+  await askNow(desk)
+  await untilFirstNote(desk, 'Aria', 'G5')
+  await desk.keyboard.press('a')
+  const refusal = desk.getByText('Taking a change from another device.')
+  await refusal.waitFor()
+  await desk.evaluate(() => window.dispatchEvent(new Event('go on')))
+  await refusal.waitFor({ state: 'detached' })
+  // The next note is the one after the phone's.
+  await desk.keyboard.press('b')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  const score = await storedScore(desk, 'Aria')
+  assert.deepEqual([firstNoteOf(score), firstNoteOf(score, 1)], ['G5', 'B5'])
+  assert.deepEqual(await copiesOf(desk, 'Aria'), ['Aria'])
 })
 
 test('a score edited on two devices while each has it open and they are apart becomes two, and each editor keeps its own', async () => {
