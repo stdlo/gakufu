@@ -582,9 +582,22 @@ test('the rows slide to where another order puts them, from where they were, a r
   await page.waitForTimeout(250)
   const before = await drawn()
   await order.click()
-  await page.getByRole('menuitemradio', { name: 'A to Z' }).click()
+  // The slides are held at their start, for however long it takes to look.
+  await page
+    .getByRole('menuitemradio', { name: 'A to Z' })
+    .evaluate(async (item: HTMLElement) => {
+      item.click()
+      await new Promise(requestAnimationFrame)
+      for (const slide of document.getAnimations()) {
+        slide.pause()
+        slide.currentTime = 0
+      }
+    })
   // In its first frame every row is still drawn where it was.
   const [sliding, slides] = await Promise.all([drawn(), motions(page)])
+  await page.evaluate(() => {
+    for (const slide of document.getAnimations()) slide.play()
+  })
   const byName = (rowsDrawn: typeof before) =>
     Object.fromEntries(rowsDrawn.map(({ name, top }) => [name, top]))
   assert.deepEqual(byName(sliding), byName(before))
