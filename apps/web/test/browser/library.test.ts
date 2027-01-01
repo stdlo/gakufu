@@ -436,13 +436,13 @@ test('on a phone the search opens under the buttons with the keyboard in it, and
   assert.deepEqual(errors, [])
 })
 
-test('a phone that is turned upright shows the search that its rows are found by', async () => {
+test('a phone that is turned upright keeps the search that its rows are found by', async () => {
   const { page, errors } = await openLibrary({
     ...PHONE,
     viewport: { width: 844, height: 390 },
   })
   const box = page.getByRole('searchbox', { name: 'Search the library' })
-  await box.tap()
+  await page.getByRole('button', { name: 'Search', exact: true }).tap()
   await page.keyboard.type('ode')
   await page.setViewportSize(PHONE.viewport)
   assert.deepEqual(await rows(page), ['Ode to Joy'])
@@ -470,9 +470,9 @@ test('“/” goes to the search from anywhere in the library, but not from wher
   assert.deepEqual(errors, [])
 })
 
-test('every button of the phone’s one line is as large as a fingertip and has its name, on the narrowest too', async () => {
+test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, with a word on New score alone and the app’s name left to a screen reader, on the narrowest too', async () => {
   for (const width of [320, 390]) {
-    const { page } = await openLibrary({
+    const { page, errors } = await openLibrary({
       ...PHONE,
       viewport: { width, height: 568 },
     })
@@ -485,9 +485,28 @@ test('every button of the phone’s one line is as large as a fingertip and has 
     for (const [index, box] of boxes.entries()) {
       assert.ok(box, names[index])
       assert.ok(box.width >= 44 && box.height >= 44, names[index])
-      assert.ok(box.x + box.width <= width, names[index])
-      assert.equal(box.y, boxes[0]?.y, names[index])
+      assert.ok(box.x >= 0 && box.x + box.width <= width, names[index])
     }
+    assert.deepEqual(
+      boxes.map((box) => box?.y),
+      [509, 509, 509, 509, 6],
+    )
+    // A word that is not drawn is cut to one dot.
+    const worded = await page
+      .locator('.library > header > button > span')
+      .evaluateAll((words) =>
+        words
+          .filter((word) => word.getBoundingClientRect().width > 1)
+          .map((word) => word.textContent),
+      )
+    assert.deepEqual(worded, ['New score'])
+    const name = page.getByRole('heading', { name: 'Gakufu', level: 1 })
+    assert.deepEqual(await name.boundingBox().then((box) => box?.width), 1)
+    // The last row is clear of the line at the foot.
+    await page.keyboard.press('End')
+    const last = await page.getByRole('link').last().boundingBox()
+    assert.ok(last && last.y + last.height <= 506, 'the last row')
+    assert.deepEqual(errors, [])
   }
 })
 

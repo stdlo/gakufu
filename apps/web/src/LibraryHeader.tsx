@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { Icon } from './icons.tsx'
 import { isUnderTools } from './leaving.ts'
 import { OrderMenu } from './OrderMenu.tsx'
+import { isHandheld } from './pointer.ts'
 import { Opener } from './Popover.tsx'
 import { chooseSetting, useSettings } from './settings.ts'
 import { ToolsButton } from './ToolsButton.tsx'
@@ -41,6 +42,9 @@ function isTaken({ target }: KeyboardEvent): boolean {
 function Wordmark() {
   const { wordmark } = useSettings()
   const isKanji = wordmark === '楽譜'
+  // Under a finger the row is at the foot and the name is not drawn: it is
+  // only the heading a screen reader reads, with nothing to press.
+  if (isHandheld()) return <h1>Gakufu</h1>
   return (
     <h1>
       <button

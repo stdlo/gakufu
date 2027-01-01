@@ -83,7 +83,7 @@
     background-image: var(--desk-grain);
   }
 
-  @media (any-pointer: coarse) {
+  @media (any-pointer: coarse) and (pointer: fine) {
     [data-look='label'] .library > header::before {
       content: '';
       position: fixed;
@@ -229,6 +229,15 @@
 
   [data-look='label'] :is(.library, .record) .rows > li {
     border-left: 6px solid var(--ink);
+  }
+
+  /* At the foot of a phone the buttons are paper stickers: an edge in ink and
+     a hard shadow, and New a label printed in the colour. */
+  @media (pointer: coarse) {
+    [data-look='label'] .library > header > button {
+      border-color: var(--ink);
+      box-shadow: 3px 3px 0 var(--shadow-over);
+    }
   }
 
   /* Under the pointer the spine has the colour. */

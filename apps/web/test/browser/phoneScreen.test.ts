@@ -903,19 +903,26 @@ test("no look's kit is higher than another's on a phone, nor its controls smalle
   }
 })
 
-test('on the narrowest phone Options stands beside New score in every look', async () => {
+test('on the narrowest phone Options stands at the top and New score at the foot, in one row with the other buttons, in every look', async () => {
   const { page, errors } = await openApp(320)
-  for (const look of ['Label', 'Riso']) {
+  for (const look of ['Label', 'Riso', 'Sheer']) {
     await press(page, 'Options')
     await page.getByRole('radio', { name: look }).check()
     await page.locator(`:root[data-look=${look.toLowerCase()}]`).waitFor()
-    await press(page, 'Close')
-    const [first, options] = await Promise.all(
-      ['New score', 'Options'].map((name) =>
+    // Letters that come late would move what is pressed next.
+    await page.evaluate(() => document.fonts.ready)
+    await page.keyboard.press('Escape')
+    const [options, first, ...rest] = await Promise.all(
+      ['Options', 'New score', 'Import', 'Search', 'Tools'].map((name) =>
         page.getByRole('button', { name, exact: true }).boundingBox(),
       ),
     )
-    assert.equal(options?.y, first?.y, look)
+    assert.deepEqual([options?.y, first?.y], [6, 785], look)
+    assert.deepEqual(
+      rest.map((button) => button?.y),
+      [785, 785, 785],
+      look,
+    )
   }
   assert.deepEqual(errors, [])
 })

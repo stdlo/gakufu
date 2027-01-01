@@ -128,6 +128,44 @@
     color: var(--sheer-ink);
   }
 
+  /* The library's row at the foot of a phone is one see-through bar, and so
+     is what is round at the top. The blur is on a layer of its own, so that
+     Options, which stands at the top of the screen, is not placed by the
+     bar. */
+  @media (pointer: coarse) {
+    [data-look='sheer'] .library > header::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border: var(--line) solid var(--sheer-rim);
+      border-radius: var(--round-large);
+      background: var(--sheer-clear);
+      backdrop-filter: var(--sheer-frost);
+      box-shadow: var(--sheer-depth);
+    }
+
+    [data-look='sheer'] .library > header > button:not(.primary) {
+      --ink: var(--sheer-ink);
+      background: var(--sheer-material);
+      border-color: transparent;
+      box-shadow: none;
+      color: var(--ink);
+    }
+
+    [data-look='sheer'] .library > header > [popovertarget='options'] {
+      backdrop-filter: var(--sheer-frost);
+      border-color: var(--sheer-rim);
+      box-shadow: var(--sheer-depth);
+    }
+
+    [data-look='sheer'] .library > header > button.primary {
+      border-radius: var(--round-large);
+      box-shadow: none;
+      font-weight: 600;
+    }
+  }
+
   /* Its picture in Options: a bar that floats clear of the edges. */
   .miniature[data-look='sheer'] .mini-bar {
     margin: var(--space-2);

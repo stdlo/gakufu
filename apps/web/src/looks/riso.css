@@ -161,7 +161,7 @@
     filter: drop-shadow(2px 1px 0 var(--riso-first));
   }
 
-  @media not (any-pointer: coarse) {
+  @media not ((any-pointer: coarse) and (pointer: fine)) {
     [data-look='riso'] .library > header::before {
       content: none;
     }

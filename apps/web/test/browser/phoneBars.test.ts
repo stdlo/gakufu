@@ -879,6 +879,7 @@ for (const [width, height] of [
     const { page, errors } = await openApp(width, height)
     const hints = page.locator('.status .hint:visible')
     // The keys on the screen come up for a text box.
+    await press(page, 'Search')
     await page.getByRole('searchbox').pressSequentially('Ode')
     await openSample(page, 'Ode to Joy')
     assert.equal(await hints.count(), 0)

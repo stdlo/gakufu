@@ -1636,16 +1636,18 @@ test(
     await pullIsOver(page)
     assert.deepEqual(await rowAndList(page), before)
 
+    // The row is at the foot of the screen, however low that is.
     await page.setViewportSize({ width: 390, height: 220 })
+    const low = await rowAndList(page)
     await page.evaluate(() => document.body.scrollTo(0, 30))
     await finger.down({ x: 195, y: 90 })
     await finger.by(0, 120)
     await pullIs(page, 'pulled')
     assert.equal(await page.evaluate(() => document.body.scrollTop), 0)
-    assert.ok((await rowAndList(page)).list > before.list)
+    assert.ok((await rowAndList(page)).list > low.list)
     await finger.up()
     await pullIsOver(page)
-    assert.deepEqual(await rowAndList(page), before)
+    assert.deepEqual(await rowAndList(page), low)
 
     const foot = await page.evaluate(() => {
       document.body.scrollTo(0, document.body.scrollHeight)
@@ -1665,7 +1667,7 @@ test(
 )
 
 test(
-  'a finger that came down on the row at the top, or goes sideways, pulls nothing',
+  'a finger that came down on the row at the foot, or goes sideways, pulls nothing',
   chromiumOnly('only Chromium is told of a finger that is held'),
   async () => {
     const page = await openOnPhone()
@@ -1674,7 +1676,7 @@ test(
     const isPulled = () => page.locator('.pull[data-at]').count()
     const before = await rowAndList(page)
     for (const [from, x, y] of [
-      [{ x: 50, y: 25 }, 0, 150],
+      [{ x: 100, y: 185 }, 0, 30],
       [{ x: 100, y: 90 }, 150, 60],
     ] as const) {
       await finger.down(from)
