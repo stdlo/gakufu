@@ -1167,7 +1167,7 @@ test('Help has the entry of where it is opened, the others closed under it until
     'Words and chord names',
     'Marks',
     'Measures and repeats',
-    'Bringing music in',
+    'Import',
     'Reading a PDF',
     'Books of pages',
     'Songs',

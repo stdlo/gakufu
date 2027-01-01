@@ -74,7 +74,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     title: 'The library',
     lines: [
       'Everything you have is here. Press a piece to open it.',
-      '“New score” starts a score or a song. “Import” brings in a file, a PDF, or a tab.',
+      '“New score” starts a score or a song. “Import” opens a file, a PDF, or a tab.',
       'The button at the end of a row shares the piece, saves a copy, or deletes it.',
       'To delete many, choose “Select” there, tick them, then “Delete”.',
       '“Trash”, at the foot, keeps what you deleted for 14 days. “Put back” brings it back.',
@@ -149,7 +149,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     ],
   },
   files: {
-    title: 'Bringing music in',
+    title: 'Import',
     lines: [
       '“Import”, in the library, opens a file you have: MusicXML, MuseScore, MIDI, or Gakufu’s own.',
       'A file of words with chords over them comes in as a song.',
