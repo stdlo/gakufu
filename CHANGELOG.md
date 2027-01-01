@@ -561,6 +561,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- A score that is slow to open has its round way back from the first, not a bar that then goes.
 - “More” opened by key from the circle has the keyboard, and gives it back as it closes.
 - The circle of speeds has its way back by name for a screen reader, and by the arrows.
 - A phone that is turned with a circle open closes it, where the circle was left under the screen with no button to be seen.

@@ -1,6 +1,7 @@
 import type { Score } from '@gakufu/core'
 import type { Song } from '@gakufu/song'
 import { BackLink } from './BackLink.tsx'
+import { useCircle } from './circle/hasCircle.ts'
 import type { Coming, Linked } from './coming.ts'
 import { useFullScreen } from './fullScreen.ts'
 import { hasNotes } from './hasNotes.ts'
@@ -81,11 +82,14 @@ function OpeningScore(props: { score: Score } & OfPiece & OfLink) {
   const isToRead = isFull || (list !== undefined && !list.isBook)
   const hasStatus = hasKeyboard && !isToRead
   const isWriting = isByTouch && isEmpty && !isToRead
+  const isBare = useCircle() && isByTouch && !isToRead
   const isDocked = useStandsAt('piano') === 'bottom'
   const isPhone = isPhoneSized(window.innerWidth, window.innerHeight)
   return (
     <div className="editor opening" data-full-screen={isFull || undefined}>
-      {!(isWriting && isPhone) && <TitleBar title={title} list={list} />}
+      {!(isWriting && isPhone) && (
+        <TitleBar title={title} list={list} isBare={isBare} />
+      )}
       {!isByTouch && !isToRead && (
         <div className="bar edit">
           <span className="tool" />
@@ -152,10 +156,17 @@ function OpeningSong(props: { song: Song } & OfPiece & OfLink) {
   )
 }
 
-function TitleBar({ title, list }: OfPiece) {
+// Where `isBare` is set the way back is a round button over the page, as it
+// stays with the circle of choices.
+function TitleBar(props: OfPiece & { isBare?: boolean }) {
+  const { title, list, isBare = false } = props
   const dress = useScoreDress()
   return (
-    <header className="bar top" {...(useFullScreen() && dress)}>
+    <header
+      className="bar top"
+      data-bare={isBare || undefined}
+      {...(useFullScreen() && dress)}
+    >
       <BackLink back={wayBack(list)} />
       <div className="score-name">
         <h1>{title}</h1>

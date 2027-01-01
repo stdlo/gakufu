@@ -764,4 +764,12 @@ for (const [width, height] of UPRIGHT) {
     assert.deepEqual(others, [])
     assert.deepEqual(errors, [])
   })
+
+  test(`with the circle the way back of a score is a round button from the first frame, on a screen ${width} wide`, async () => {
+    const { page, errors } = await openApp(width, height, 'on')
+    assert.deepEqual(await barsOnTheWay(page, /^Ode to Joy/), [
+      [`bar top: 0 6 ${width} 44`, 'tool way-back: 9 6 44 44'],
+    ])
+    assert.deepEqual(errors, [])
+  })
 }
