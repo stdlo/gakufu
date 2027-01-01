@@ -41,9 +41,8 @@
   --control: max(28px, 2rem);
   /* The thin line round a control and between what stands side by side. */
   --line: 1px;
-  /* How wide the round label is where the window has room for all of its
-     print, and how large its print is where it has not. */
-  --sticker-most: 148px;
+  /* How large the round label's print is where the window has no room for all
+     of it. */
   --sticker-print: 0.6rem;
   /* The letters of the app's name and of titles. The music's scripts bring
      them as Academico, after the library is shown, so until then the page
@@ -68,8 +67,6 @@
    gives them in its stylesheet. */
 [data-accent] {
   --on-accent: #fff;
-  /* The tint of what is pressed or chosen. */
-  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 [data-accent='vermilion'] {
@@ -250,9 +247,8 @@ button.primary {
   color: var(--on-accent);
 }
 
-/* What is pressed, or has what it opens open. The colour on its own tint is
-   too faint to read, so it is said by the tint and the edge. What stands on
-   a pressed shape, words or a focus ring, has `--on-pressed`. */
+/* What is pressed, or has what it opens open. What stands on a pressed shape,
+   words or a focus ring, has `--on-pressed`. */
 button:is([aria-pressed='true'], [aria-expanded='true']) {
   background: var(--accent-soft);
   border-color: var(--accent);

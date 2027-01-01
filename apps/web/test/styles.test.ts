@@ -62,6 +62,7 @@ function hasOwnColour({ property, value }: Declaration): boolean {
 // What every look gives a value: the shared stylesheets read these and
 // give them none.
 const EVERY_LOOK_SETS = [
+  '--accent-soft',
   '--chrome',
   '--desk',
   '--edge',
@@ -76,6 +77,7 @@ const EVERY_LOOK_SETS = [
   '--small-font',
   '--small-spacing',
   '--soft',
+  '--sticker-most',
   '--text-label',
   '--warn',
 ]
