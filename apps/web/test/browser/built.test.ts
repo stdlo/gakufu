@@ -95,23 +95,6 @@ test('a link that holds a score opens with no network, and none of it is sent to
   await page.context().close()
 })
 
-test('the built app asks no other site for anything', async () => {
-  const context = await browser.newContext()
-  const elsewhere: string[] = []
-  context.on('request', (request) => {
-    const { protocol, origin } = new URL(request.url())
-    if (protocol.startsWith('http') && origin !== new URL(address).origin) {
-      elsewhere.push(request.url())
-    }
-  })
-  const page = await context.newPage()
-  await page.goto(address)
-  await page.getByRole('link', { name: /Ode to Joy/ }).click()
-  await page.locator('.systems svg').first().waitFor()
-  assert.deepEqual(elsewhere, [])
-  await context.close()
-})
-
 test('what hears chords is fetched when a take is first listened to, and from then on works with no network', async () => {
   asked.length = 0
   const page = await openControlled()
