@@ -957,7 +957,8 @@ test('Sync now in Options does by a key what pulling the library down does', asy
   await page.context().close()
 })
 
-test('a newer build is taken though a recording that was kept can’t be brought up to it', async () => {
+test('a newer build is taken though a recording that was kept can’t be brought up to it', async (t) => {
+  firstBuildAfter(t)
   const page = await openControlled()
   await page.getByRole('link', { name: /Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
@@ -968,7 +969,7 @@ test('a newer build is taken though a recording that was kept can’t be brought
   await page.getByRole('button', { name: 'Flute, Loads 1.8 MB' }).click()
   // One recording is no longer kept, as if the newer build had changed it.
   await keptFiles(page, '/later/', 1)
-  site.refused = await page.evaluate(async () => {
+  site.cutOff = await page.evaluate(async () => {
     const kept = await caches.open('gakufu-kept')
     const [first] = await kept.keys()
     if (!first) throw new Error('No recording is kept')
@@ -978,10 +979,7 @@ test('a newer build is taken though a recording that was kept can’t be brought
   asked.length = 0
   await publishNewer(page)
   await page.getByText('A newer Gakufu is ready.').waitFor()
-  assert.ok(asked.includes(site.refused))
-  site.refused = undefined
-  site.isKept = true
-  site.served = dist
+  assert.ok(asked.includes(site.cutOff))
   await page.context().close()
 })
 

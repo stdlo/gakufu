@@ -54,8 +54,11 @@ export const asked: string[] = []
 export const site = {
   // The build that is handed out.
   served: dist,
-  // A file that is refused, as a network that fails would.
+  // A file that is refused, as a server that is down refuses all of them.
   refused: undefined as string | undefined,
+  // A file that is never answered for, its connection cut as by a network that
+  // fails.
+  cutOff: undefined as string | undefined,
   // Whether a browser may keep what it is sent, as GitHub Pages lets it for
   // ten minutes.
   isKept: true,
@@ -151,6 +154,10 @@ before(async () => {
     asked.push(file)
     if (file === site.refused) {
       response.writeHead(503).end()
+      return
+    }
+    if (file === site.cutOff) {
+      response.destroy()
       return
     }
     if (file === site.unending) {
@@ -524,12 +531,13 @@ export async function scriptsReplaced(): Promise<string[]> {
   return first.filter((file) => file.endsWith('.js') && !later.has(file))
 }
 
-// Has the server hand out the first build again, which a browser may keep,
-// once a test that changed either is over, however it ended.
+// Has the server hand out the first build again, all of it, which a browser may
+// keep, once a test that changed any of that is over, however it ended.
 export function firstBuildAfter(t: TestContext): void {
   t.after(() => {
     site.served = dist
     site.isKept = true
+    site.cutOff = undefined
   })
 }
 
