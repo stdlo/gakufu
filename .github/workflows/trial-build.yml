@@ -1,0 +1,97 @@
+# Builds the trial app for the simulator on one of GitHub's Macs, starts it on
+# an iPhone and an iPad in each of its faces, and keeps a picture of each, with
+# what the app wrote in its log. It goes in `.github/workflows/` of the branch
+# that holds the app, and runs when that branch is pushed.
+name: Trial app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'trial/**'
+      - '.github/workflows/trial-build.yml'
+
+permissions:
+  contents: read
+
+env:
+  # The folder of the branch that holds `GakufuTrial.xcodeproj`.
+  APP: trial
+  BUNDLE: app.gakufu.trial
+  # A sample score, which the page has once it was opened one time.
+  SCORE: 'https://stdlo.github.io/gakufu/#/score/sample-ode-to-joy'
+
+jobs:
+  build:
+    # The image with the Xcode that the App Store gives today. Its simulators
+    # are named in the image's own list, which the two names below are from.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build for the simulator
+        run: |
+          xcodebuild -version
+          xcodebuild -project "$APP/GakufuTrial.xcodeproj" -target GakufuTrial \
+            -configuration Debug -sdk iphonesimulator \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build
+
+      - name: Start each face on an iPhone and an iPad, and take its picture
+        run: |
+          set -euo pipefail
+          app="$PWD/build/Debug-iphonesimulator/GakufuTrial.app"
+          mkdir -p pictures
+
+          # The newest simulator of a name.
+          device() {
+            xcrun simctl list devices available --json | jq -r --arg name "$1" \
+              '[.devices | to_entries | sort_by(.key)[] | .value[] | select(.name == $name)] | last | .udid // empty'
+          }
+
+          # Starts the app in a face, at an address where one is given, waits
+          # for the live page, and takes a picture of the screen.
+          picture() {
+            local udid=$1 name=$2 face=$3 address=${4:-}
+            xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
+            if [ -n "$address" ]; then
+              xcrun simctl launch "$udid" "$BUNDLE" -face "$face" -address "$address"
+            else
+              xcrun simctl launch "$udid" "$BUNDLE" -face "$face"
+            fi
+            sleep 20
+            xcrun simctl io "$udid" screenshot "pictures/$name.png"
+          }
+
+          for pair in 'iPhone 17:iphone' 'iPad (A16):ipad'; do
+            name=${pair%%:*}
+            label=${pair##*:}
+            udid=$(device "$name")
+            if [ -z "$udid" ]; then
+              echo "No simulator is named $name. These are there:"
+              xcrun simctl list devices available
+              exit 1
+            fi
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl install "$udid" "$app"
+            # The first start gives the page its sample scores, and a score
+            # opens by its address only once they are there.
+            picture "$udid" "$label-1-library-page-alone" page
+            picture "$udid" "$label-2-library-with-bars" bars
+            picture "$udid" "$label-3-score-page-alone" page "$SCORE"
+            picture "$udid" "$label-4-score-with-bars" bars "$SCORE"
+            if [ "$label" = ipad ]; then
+              picture "$udid" "$label-5-score-writing" writing "$SCORE"
+            fi
+            xcrun simctl spawn "$udid" log show --last 15m --info \
+              --predicate 'subsystem == "app.gakufu.trial"' > "pictures/$label-log.txt" || true
+            xcrun simctl shutdown "$udid"
+          done
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trial-pictures
+          path: pictures
+          if-no-files-found: error
