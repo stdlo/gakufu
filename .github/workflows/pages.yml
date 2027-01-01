@@ -39,6 +39,12 @@ jobs:
         with:
           path: node_modules/.cache/gakufu-reader
           key: reader-${{ hashFiles('packages/reader/src/files.ts') }}
+      # The recordings the sounds play, 34 MB, which the build would fetch one
+      # by one each time.
+      - uses: actions/cache@v6
+        with:
+          path: packages/playback/node_modules/.cache/samples
+          key: samples-${{ hashFiles('packages/playback/samples/sets.ts') }}
       # The commits of the last hundred builds that were live, which “What
       # changed” can count from. Without them it counts from days, which is no
       # reason to publish nothing.

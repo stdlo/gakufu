@@ -37,6 +37,12 @@ jobs:
         with:
           path: node_modules/.cache/gakufu-reader
           key: reader-${{ hashFiles('packages/reader/src/files.ts') }}
+      # The recordings the sounds play, 34 MB, which the build would fetch one
+      # by one each time.
+      - uses: actions/cache@v5
+        with:
+          path: packages/playback/node_modules/.cache/samples
+          key: samples-${{ hashFiles('packages/playback/samples/sets.ts') }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @gakufu/test-browser exec playwright install --with-deps --no-shell chromium
       - run: sudo apt-get install --yes fonts-inter fonts-dejavu-core
