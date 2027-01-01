@@ -2367,7 +2367,7 @@ test('the status line says what the button under the pointer does, with its key,
     await status.locator('.described').textContent(),
     'Undo (Ctrl+Z or U)',
   )
-  assert.equal(await status.locator('.hints').count(), 0)
+  assert.equal(await status.locator('.hints').isVisible(), false)
   // A note that is selected has Paste under the score, dimmed until
   // something is copied.
   await page.locator('.systems .vf-notehead').first().click({ force: true })

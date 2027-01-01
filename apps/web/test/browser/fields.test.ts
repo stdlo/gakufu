@@ -32,6 +32,7 @@ const FIELDS: Record<string, string> = {
   'HelpPopover.tsx': '#help',
   'ImportedSounds.tsx': '[aria-label="Find a sound"]',
   'InstrumentsShown.tsx': '.instruments-shown',
+  'App.tsx': '[type=file][hidden]',
   'Library.tsx': '.library [type=file]',
   'LibraryHeader.tsx': '#search',
   'LineBox.tsx': '.find-line',

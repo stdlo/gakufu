@@ -464,9 +464,22 @@
   font-size: var(--text-small);
 }
 
-/* What the control under the pointer says of itself, in the hints' place. */
-.status .described {
+/* What the control under the pointer says of itself stands over the hints,
+   which keep their room. */
+.status .words {
+  display: grid;
   flex: none;
+}
+
+.status .words > * {
+  grid-area: 1 / 1;
+}
+
+.status .words:has(> .described) > .hints {
+  visibility: hidden;
+}
+
+.status .described {
   color: var(--ink);
   font-size: var(--text-small);
 }

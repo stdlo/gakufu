@@ -186,15 +186,21 @@ export function StatusLine(props: {
         {part && ` · ${part}`}
       </strong>
       {detail && <span className="mode-detail">{detail}</span>}
-      {described && <span className="described">{described}</span>}
-      {hints && !said && !described && (
-        <span className="hints">
-          {hints.map(({ keys, does }, index) => (
-            <span key={does} className="hint">
-              {index > 0 && ' · '}
-              <kbd>{keys}</kbd> {does}
+      {/* The hints keep their room while a control's words stand over them, so
+          that the line is as high and no button moves under the pointer. */}
+      {(described || (hints && !said)) && (
+        <span className="words">
+          {hints && !said && (
+            <span className="hints">
+              {hints.map(({ keys, does }, index) => (
+                <span key={does} className="hint">
+                  {index > 0 && ' · '}
+                  <kbd>{keys}</kbd> {does}
+                </span>
+              ))}
             </span>
-          ))}
+          )}
+          {described && <span className="described">{described}</span>}
         </span>
       )}
       <span className="gap" />

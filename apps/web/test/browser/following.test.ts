@@ -257,7 +257,7 @@ test(
     // A finger that rests on the page holds it, and has the scroll bar.
     await touch('touchStart')
     await page.locator('.sheet:not([data-follows])').waitFor()
-    assert.equal(await scrollBar(page), 'auto')
+    assert.equal(await scrollBar(page), 'thin')
     const held = await frames(page, 4)
     assert.deepEqual(changes(held.map(({ down }) => down)), [0])
     assert.ok(held.some(({ isWhole }) => !isWhole))

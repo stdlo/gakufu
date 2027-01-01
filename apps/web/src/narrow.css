@@ -107,6 +107,25 @@
     display: none;
   }
 
+  /* What a control says takes the hints' room and no more, or the row would
+     change its height and move the control from under the pointer. */
+  .status .words {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .status .words:not(:has(> .hints)) {
+    display: none;
+  }
+
+  .status .described {
+    width: 0;
+    min-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .status .place {
     margin-left: auto;
   }
