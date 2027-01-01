@@ -69,6 +69,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### Writing music
 
 - With a mouse a lyric's box has buttons under it for the hyphen, the verse before and after, and the words a note earlier or later, and a press leaves the box open.
+- Note dims what can do nothing now: Copy and Cut with nothing selected, Paste with nothing copied, One note and the inversions with no chord selected.
 - The side of a hand that comes down narrow and widens no longer undoes the last line written on a page.
 - On a page whose marks are hidden, two or three fingers tapped say that they showed the marks, and no longer that something was undone or redone.
 - Transpose works while a score is viewed: a press turns editing on and transposes, with Undo in sight.

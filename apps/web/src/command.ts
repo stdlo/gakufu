@@ -171,6 +171,9 @@ export type Command = {
   // It is offered only in musical typing, where the letters are notes and no
   // other command has one.
   typing?: true
+  // Why it does nothing now, though the mode offers it, where that is known
+  // before it is pressed. Its button is dimmed and says so.
+  idle?: (editor: Editor) => string | undefined
   title: string
   kind: Kind
   // Where its button stands. Moving and selecting have none, since a

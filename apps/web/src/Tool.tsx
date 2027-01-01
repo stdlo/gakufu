@@ -55,8 +55,8 @@ type ToolLook = {
   // The mode that its `run` goes to before anything else, so that it does there
   // what it does in that mode.
   goesTo?: Mode['name']
-  // Why the command does nothing now, though the mode offers it. The button is
-  // dimmed, and the command says the same when it is pressed.
+  // Why the command does nothing now, though the mode offers it, where the
+  // command does not say so itself. The button is dimmed.
   idle?: string
 }
 
@@ -67,7 +67,8 @@ export function CommandTool(props: ToolLook & { command: Command }) {
     const where = whereOf(editor)
     return isOffered(command, goesTo ? { ...where, mode: goesTo } : where)
   })
-  const why = offered ? props.idle : undefined
+  const idle = useEditor((editor) => command.idle?.(editor))
+  const why = offered ? (props.idle ?? idle) : undefined
   return (
     <button
       className={[

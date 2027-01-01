@@ -306,6 +306,14 @@ function copiedLines(editor: Editor): CopiedLine[] {
 const NOTHING_SELECTED = 'Nothing selected. Select a note first.'
 const NOTHING_COPIED = 'Nothing copied. Select notes, then “Copy”.'
 
+export function copyNeeds(editor: Editor): string | undefined {
+  return editor.selection ? undefined : NOTHING_SELECTED
+}
+
+export function pasteNeeds(editor: Editor): string | undefined {
+  return editor.clipboard.length > 0 ? undefined : NOTHING_COPIED
+}
+
 // What was taken, and how it is put somewhere else.
 function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): Told {
   const { clipboard, mode, score } = editor

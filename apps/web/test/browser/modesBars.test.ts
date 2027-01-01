@@ -287,6 +287,37 @@ test('on a computer Notes has about thirty buttons in sight, and “Note” hold
   assert.deepEqual(errors, [])
 })
 
+test('Note dims what can do nothing now, which still says why when it is pressed', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  for (const key of ['e', 'Home']) await page.keyboard.press(key)
+  const menu = page.getByRole('dialog', { name: 'Note' })
+  const dimmed = () =>
+    menu.locator('.kind button[aria-disabled=true]').allTextContents()
+  await openFrom(page, 'Note')
+  // One note is selected, which is no chord, and nothing is copied yet.
+  assert.deepEqual(await dimmed(), [
+    'One note',
+    'Paste',
+    'Next inversion',
+    'Previous inversion',
+  ])
+  await menu.getByRole('button', { name: 'Paste' }).click({ force: true })
+  assert.equal(
+    await page.locator('.status .notice').textContent(),
+    'Nothing copied. Select notes, then “Copy”.',
+  )
+  await openFrom(page, 'Note')
+  await menu.getByRole('button', { name: 'Copy' }).click()
+  await openFrom(page, 'Note')
+  assert.deepEqual(await dimmed(), [
+    'One note',
+    'Next inversion',
+    'Previous inversion',
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('a tool keeps its place in the editing bar in every mode, and one the mode does not offer says where it works', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1024, height: 800 })

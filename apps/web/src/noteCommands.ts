@@ -2,16 +2,16 @@
 
 import { STEPS, type DurationBase } from '@gakufu/core'
 import { pitchAlter, pitchOctave, pitchSteps, remove, slur } from './changes.ts'
-import { copy, cut, paste } from './clipboard.ts'
+import { copy, copyNeeds, cut, paste, pasteNeeds } from './clipboard.ts'
 import { NOTE_MARK_COMMANDS } from './noteMarkCommands.ts'
 import { halve, holdThrough, oneVoice } from './restChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
 import { BOTH_STAVES, selectBothStaves } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
 import { MOVING_COMMANDS } from './movingCommands.ts'
-import { invertSelected } from './chordShapes.ts'
+import { invertNeeds, invertSelected } from './chordShapes.ts'
 import { setBase, toggleDot, toggleTriplet } from './lengths.ts'
-import { addAbove, pickStep } from './chordNotes.ts'
+import { addAbove, pickNeeds, pickStep } from './chordNotes.ts'
 import { tie, typeChordNote } from './entry.ts'
 import { lengthPicture, TRIPLET_PICTURE } from './pictures.ts'
 
@@ -149,6 +149,7 @@ export const NOTE_COMMANDS: Command[] = [
     typed: 'next inversion',
     key: 'Shift+I',
     edit: (e) => invertSelected(e, 1),
+    idle: invertNeeds,
     act: (shell) => shell.hearSelected(),
   },
   {
@@ -162,6 +163,7 @@ export const NOTE_COMMANDS: Command[] = [
     typed: 'previous inversion',
     key: 'Shift+Q',
     edit: (e) => invertSelected(e, -1),
+    idle: invertNeeds,
     act: (shell) => shell.hearSelected(),
   },
   {
@@ -270,6 +272,7 @@ export const NOTE_COMMANDS: Command[] = [
     key: ';',
     hint: 'one note',
     edit: (e) => pickStep(e, 1),
+    idle: pickNeeds,
   },
   {
     kind: 'moving',
@@ -282,6 +285,7 @@ export const NOTE_COMMANDS: Command[] = [
     key: ',',
     hint: 'one note',
     edit: (e) => pickStep(e, -1),
+    idle: pickNeeds,
   },
   {
     kind: 'moving',
@@ -332,6 +336,7 @@ export const NOTE_COMMANDS: Command[] = [
     title: 'Copy',
     key: 'Ctrl+C',
     edit: copy,
+    idle: copyNeeds,
   },
   {
     kind: 'notes',
@@ -343,6 +348,7 @@ export const NOTE_COMMANDS: Command[] = [
     key: 'Ctrl+X',
     once: true,
     edit: cut,
+    idle: copyNeeds,
   },
   {
     kind: 'notes',
@@ -354,5 +360,6 @@ export const NOTE_COMMANDS: Command[] = [
     title: 'Paste',
     key: 'Ctrl+V',
     edit: paste,
+    idle: pasteNeeds,
   },
 ]
