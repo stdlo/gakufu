@@ -32,6 +32,7 @@ import {
   holdAsking,
   holdSends,
   kept,
+  keptByItself,
   leaveCopy,
   makeList,
   makeScore,
@@ -669,7 +670,7 @@ test('another device’s change to an open score waits while something is typed 
     await end()
     // The desk's own tab asks again, with nothing done to have it to.
     await untilFirstNote(desk, 'Aria', note)
-    await kept(second, 'Aria')
+    await keptByItself(second, 'Aria')
     await synced(second)
     was = note
   }
@@ -715,7 +716,7 @@ test('a duplicate and a part made a new score are new at the place, and a duplic
 
   await desk.getByRole('button', { name: 'More for Aria' }).click()
   await desk.getByRole('menuitem', { name: 'Duplicate' }).click()
-  await kept(desk, 'Copy of Aria')
+  await keptByItself(desk, 'Copy of Aria')
   assert.equal((await stored(desk, 'Copy of Aria')).rev, 1)
   assert.equal((await stored(desk, 'Aria')).rev, rev)
   await assertListed(desk)

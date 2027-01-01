@@ -21,6 +21,7 @@ import {
   getBack,
   inPanel,
   kept,
+  keptByItself,
   makeList,
   makeScore,
   nameServer,
@@ -374,7 +375,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await inList('Aria').waitFor({ state: 'detached' })
   await inList('Bourrée').waitFor()
   await phone.getByRole('button', { name: 'Undo' }).click()
-  await kept(phone, 'Aria')
+  await keptByItself(phone, 'Aria')
   await syncDesk()
   await inList('Aria').waitFor()
   assert.deepEqual(await desk.locator('ol.rows .title').allTextContents(), [
