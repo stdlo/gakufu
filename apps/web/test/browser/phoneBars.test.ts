@@ -87,6 +87,14 @@ test('“+” says what it is, has only what the kit’s mode offers under plain
   const sheet = page.getByRole('dialog', { name: 'More' })
   const more = page.getByRole('button', { name: 'More to put on or do' })
   await more.tap()
+  // It comes clear at its full size, so that it is measured as it opens.
+  const opening = await sheet.evaluate((element) =>
+    element.getAnimations().map((motion) => ({
+      name: motion instanceof CSSAnimation && motion.animationName,
+      takes: motion.effect?.getComputedTiming().endTime,
+    })),
+  )
+  assert.deepEqual(opening, [{ name: 'come-clear', takes: 110 }])
   await assertUsable(page, 'What “+” has')
   assert.deepEqual(await sheet.getByRole('heading').allTextContents(), [
     'More',

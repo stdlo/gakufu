@@ -384,6 +384,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- A menu, the list of every command, the sheet of a phone's kit, and what opens over the page come clear in a tenth of a second, and the library's rows slide to where a delete or another order puts them. Nothing waits for a motion, and none is shown where the system asks for less.
 - A new look, Sheer, is round and see-through as a phone's own bars are, in two kinds chosen beside its picture in Options: Vellum, frosted, and Glass, clearer. A phone and a tablet that chose no look start in it, and a computer stays in Label.
 - A score's row in the library has the sign of its instrument in place of a note.
 - The looks Plain and Treatise are gone. Whoever wore one has Label, with everything else as it was chosen.

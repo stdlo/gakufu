@@ -459,6 +459,170 @@ test('on a phone the search opens where its button is: the row at the foot turns
   assert.deepEqual(errors, [])
 })
 
+// What moves on the page now: each motion's name, how long it takes, and what
+// of the element it changes. A row that slides has no name.
+function motions(page: Page) {
+  return page.evaluate(() =>
+    document.getAnimations().map((motion) => {
+      const effect = motion.effect as KeyframeEffect
+      const moved = effect.getKeyframes().flatMap((frame) => Object.keys(frame))
+      const isPart = (name: string) =>
+        !['offset', 'computedOffset', 'easing', 'composite'].includes(name)
+      return {
+        name: motion instanceof CSSAnimation ? motion.animationName : '',
+        takes: effect.getComputedTiming().endTime,
+        moves: [...new Set(moved.filter(isPart))].toSorted(),
+      }
+    }),
+  )
+}
+
+// Whether nothing on the page moves or is left part of the way.
+function isAtRest(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.getAnimations().length === 0)
+}
+
+test('on a phone the search grows out of its button, and a menu and Options come clear at their full size, in under a fifth of a second, moving what the browser moves by itself, and not at all where less motion is asked for', async () => {
+  const { page, errors } = await openLibrary(PHONE)
+  const search = page.getByRole('button', { name: 'Search', exact: true })
+  const clear = { name: 'come-clear', takes: 110, moves: ['opacity'] }
+  const opens = [
+    {
+      open: () => search.tap(),
+      name: 'come',
+      takes: 140,
+      moves: ['opacity', 'scale'],
+    },
+    {
+      open: () => page.getByRole('button', { name: /^Order/ }).tap(),
+      ...clear,
+    },
+    {
+      open: () => page.getByRole('button', { name: 'Options' }).tap(),
+      ...clear,
+    },
+  ]
+  for (const { open, ...motion } of opens) {
+    await open()
+    const all = await motions(page)
+    assert.deepEqual(
+      all.find(({ name }) => name === motion.name),
+      motion,
+    )
+    // A look's own opening apart, nothing else moves: the row's buttons
+    // only come clear or go, and are out of reach once they are gone.
+    const others = all.filter(
+      ({ name }) => name !== motion.name && name !== 'open-over',
+    )
+    for (const { takes, moves } of others) {
+      assert.ok(Number(takes) <= 200)
+      assert.ok(['opacity', 'visibility'].includes(moves.join()), `${moves}`)
+    }
+  }
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Close search' }).tap()
+  await page.waitForTimeout(250)
+  assert.equal(await isAtRest(page), true)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const { open } of opens) {
+    await open()
+    assert.equal(await isAtRest(page), true)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('a motion keeps no press waiting, and two that follow fast leave nothing part of the way: the search is typed in as it opens and closed and opened again, and a menu is chosen from as it opens', async () => {
+  const { page, errors } = await openLibrary(PHONE)
+  const search = page.getByRole('button', { name: 'Search', exact: true })
+  const box = page.getByRole('searchbox', { name: 'Search the library' })
+  // Each press is made with no wait for what moves to stand still.
+  const now = { force: true, noWaitAfter: true }
+  await search.tap(now)
+  await page.keyboard.type('ode')
+  await page.keyboard.press('Escape')
+  await search.tap(now)
+  await page.keyboard.press('Escape')
+  await search.tap(now)
+  await page.keyboard.type('jin')
+  assert.equal((await motions(page)).length > 0, true)
+  assert.deepEqual(await rows(page), ['Jingle Bells'])
+  await page.getByRole('button', { name: /^Order/ }).tap(now)
+  await page.getByRole('menuitemradio', { name: 'A to Z' }).tap(now)
+  await page.getByRole('button', { name: 'Close search' }).tap(now)
+  await page.waitForTimeout(250)
+  assert.equal(await isAtRest(page), true)
+  assert.equal(await box.isVisible(), false)
+  assert.equal(
+    await search.evaluate((button) => getComputedStyle(button).opacity),
+    '1',
+  )
+  assert.deepEqual(await rows(page), [
+    'Jingle Bells',
+    'Ode to Joy',
+    'Study in A minor',
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('the rows slide to where another order puts them, from where they were, a row is opened by a press while it slides, and rows that are searched stand at once', async () => {
+  const { page, errors } = await openLibrary()
+  const [, , last = ''] = await rows(page)
+  await openAndLeave(page, new RegExp(`^${last}`))
+  const order = page.getByRole('button', { name: /^Order: / })
+  const list = page.locator('main > .rows > li')
+  // Where each row is drawn, by its name.
+  const drawn = () =>
+    list.evaluateAll((all) =>
+      all.map((row) => ({
+        name: row.querySelector('.title')?.textContent,
+        top: Math.round(row.getBoundingClientRect().top),
+      })),
+    )
+  await page.waitForTimeout(250)
+  const before = await drawn()
+  await order.click()
+  await page.getByRole('menuitemradio', { name: 'A to Z' }).click()
+  // In its first frame every row is still drawn where it was.
+  const [sliding, slides] = await Promise.all([drawn(), motions(page)])
+  const byName = (rowsDrawn: typeof before) =>
+    Object.fromEntries(rowsDrawn.map(({ name, top }) => [name, top]))
+  assert.deepEqual(byName(sliding), byName(before))
+  const moved = slides.filter(({ name }) => name === '')
+  assert.ok(moved.length > 0)
+  for (const slide of moved) {
+    assert.deepEqual(slide, { name: '', takes: 140, moves: ['translate'] })
+  }
+  // The rows are in their new order at once, whatever is drawn.
+  assert.deepEqual(await rows(page), [
+    'Jingle Bells',
+    'Ode to Joy',
+    'Study in A minor',
+  ])
+  await page.waitForTimeout(250)
+  assert.equal(await isAtRest(page), true)
+  const tops = (await drawn()).map(({ top }) => top)
+  assert.deepEqual(
+    tops,
+    tops.toSorted((a, b) => a - b),
+  )
+
+  // Another order, and a row is pressed while it is on its way.
+  await order.click()
+  await page.getByRole('menuitemradio', { name: 'Last added' }).click()
+  await page
+    .getByRole('link', { name: /^Ode to Joy/ })
+    .click({ force: true, noWaitAfter: true })
+  await page.locator('.systems svg').first().waitFor()
+  assert.match(page.url(), /#\/score\//)
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+
+  // Rows that are found by a word are there at once.
+  await page.getByRole('searchbox', { name: 'Search the library' }).fill('o')
+  assert.equal(await isAtRest(page), true)
+  assert.deepEqual(errors, [])
+})
+
 test('a phone that is turned upright keeps the search that its rows are found by', async () => {
   const { page, errors } = await openLibrary({
     ...PHONE,

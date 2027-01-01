@@ -34,6 +34,7 @@ import {
   type ScoreShown,
   type Things,
 } from './shelf.ts'
+import { useSlidRows } from './slidRows.ts'
 import { SongRow } from './song/SongRow.tsx'
 import { isOfNotes, markOf } from './stored.ts'
 import { Trash } from './Trash.tsx'
@@ -105,6 +106,7 @@ export function Shelf(props: {
     justDeleted: wereChosen ? [] : lastIds,
   }
   const { rows: shown, trash } = shelfOf(shelf, libraryOrder, search)
+  useSlidRows(rows, search)
   const chosenAndDeleted = wereChosen
     ? trash.filter(({ id }) => lastIds.includes(id))
     : []

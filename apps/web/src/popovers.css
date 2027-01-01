@@ -53,22 +53,6 @@
   flex-direction: column;
 }
 
-/* A look may have it open with a movement, by saying what it starts from.
-   The movement is one for all the looks, so that another look put on while
-   Options is open doesn't start its own. */
-@media screen and (prefers-reduced-motion: no-preference) {
-  .popover:popover-open {
-    animation: open-over 120ms ease-out;
-  }
-}
-
-@keyframes open-over {
-  from {
-    translate: var(--opens-from-place, none);
-    box-shadow: var(--opens-from-shadow, var(--over-shadow));
-  }
-}
-
 /* For text that is written or read in long lines. */
 .popover.wide {
   --popover-width: min(640px, var(--to) - var(--from));

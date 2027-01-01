@@ -2,19 +2,57 @@
    is over in under a fifth of a second, and is never waited for: what was
    pressed is done in the first frame, and the motion only follows it. Only
    `opacity` and the transforms move, which the browser does by itself however
-   busy the page is, and nothing moves for who asked the system for less. The
-   music, and what a key does to it, is there at once. */
+   busy the page is, and nothing moves for who asked the system for less. What
+   closes is gone at once, and the music, and what a key does to it, is there
+   at once. */
 :root {
   --motion: 140ms;
+  --motion-quick: 110ms;
   /* A little too far and back, as the circle of choices goes. */
   --motion-spring: cubic-bezier(0.25, 1.5, 0.5, 1);
+  /* Fast at first, and to rest without going past. */
+  --motion-rest: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* What opens comes out of what opened it, which its `transform-origin` says
-   the place of: a little smaller, and clear. */
+/* What opens comes clear where it stands, at its full size: what is in it is
+   as large as it will be from the first frame, for a finger and for whatever
+   reads where it is drawn. */
+@keyframes come-clear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* What takes the place of its button comes out of it, which its
+   `transform-origin` says the place of: a little smaller, and clear. */
 @keyframes come {
   from {
     opacity: 0;
     scale: 0.94;
+  }
+}
+
+/* A look may have what opens over the page start from a place of its own. */
+@keyframes open-over {
+  from {
+    translate: var(--opens-from-place, none);
+    box-shadow: var(--opens-from-shadow, var(--over-shadow));
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .menu [role='menu'],
+  .window-menu:popover-open,
+  .palette,
+  .plus-sheet {
+    animation: come-clear var(--motion-quick) var(--motion-rest);
+  }
+
+  /* The movement a look adds is one for all the looks, so that another look
+     put on while Options is open doesn't start its own. */
+  .popover:popover-open {
+    animation:
+      come-clear var(--motion-quick) var(--motion-rest),
+      open-over var(--motion-quick) var(--motion-rest);
   }
 }
