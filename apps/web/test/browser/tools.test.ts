@@ -1,10 +1,12 @@
-// The tuner and the metronome, and what is under them while they are open.
+// The tuner, the metronome, and the chords, and what is under them while they
+// are open.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Page } from 'playwright'
 import { address, libraryListed } from './app.ts'
 import {
+  chooseInWindow,
   microphoneByTheSpeakers,
   newRecorderScore,
   openApp,
@@ -253,6 +255,36 @@ test('the tuner finds which string is played, and says to tighten it, to loosen 
   await says(page, 'Loosen')
   await page.getByText('+100 cents').waitFor()
   await page.locator('[data-played][aria-label="String 6, E"]').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('Chords, among the tools, shows a typed chord on a guitar and a piano, as the fingering window’s look-up shows it', async () => {
+  const { page, errors } = await openApp()
+  await goTo(page, '#/tools/chords')
+  await page.getByText('Type the name of a chord.').waitFor()
+  assert.equal(await page.title(), 'Chords · Gakufu')
+  const shapes = (lookUp: string) =>
+    page
+      .locator(lookUp)
+      .getByRole('region', { name: 'Guitar' })
+      .locator('.ways')
+      .innerHTML()
+  await page.getByLabel('Name of the chord').fill('Am7')
+  const tool = page.getByRole('main')
+  assert.equal(await tool.locator('.looked-up').textContent(), 'Am7')
+  assert.deepEqual(await tool.locator('h4').allTextContents(), [
+    'Guitar',
+    'Piano',
+  ])
+  const inTools = await shapes('main')
+  assert.match(inTools, /<svg/)
+
+  await page.getByRole('link', { name: 'Back' }).click()
+  await openSample(page, 'Study in A minor')
+  await page.keyboard.press('p')
+  await chooseInWindow(page, 'Look up a chord')
+  await page.locator('#look-up').getByLabel('Name of the chord').fill('Am7')
+  assert.equal(await shapes('#look-up'), inTools)
   assert.deepEqual(errors, [])
 })
 

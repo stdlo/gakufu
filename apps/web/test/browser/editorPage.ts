@@ -163,7 +163,7 @@ export async function switchPiano(page: Page): Promise<void> {
 // Chooses something in the menu under the dots of the fingering window.
 export async function chooseInWindow(page: Page, name: string): Promise<void> {
   const shown = page.getByRole('complementary', { name: 'Fingering' })
-  await shown.getByRole('button', { name: 'Dock and settings' }).click()
+  await shown.getByRole('button', { name: 'Settings' }).click()
   await shown
     .getByRole('menu')
     .locator('[role^=menuitem]', { hasText: name })
@@ -177,7 +177,7 @@ export async function showAlso(
   ...instruments: ('guitar' | 'piano' | 'recorder')[]
 ): Promise<void> {
   const shown = page.getByRole('complementary', { name: 'Fingering' })
-  await shown.getByRole('button', { name: 'Dock and settings' }).click()
+  await shown.getByRole('button', { name: 'Settings' }).click()
   for (const item of await shown
     .getByRole('menuitemcheckbox', { name: /^On/ })
     .all()) {

@@ -170,7 +170,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.getByRole('region', { name: 'Test tones' }).waitFor()
   await look()
   await close()
-  await press(page, 'Fingering', 'Dock and settings')
+  await press(page, 'Fingering', 'Settings')
   await page.getByRole('menuitem', { name: 'Look up a chord' }).tap()
   await look()
   await close()

@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- “Chords” is a fourth tool: a chord typed by its name is shown on a guitar and a piano with no score open, as the fingering window's look-up shows it. The menu under a window's dots is named “Settings”.
 - The tuner's tuning is chosen on the tuner itself, over the strings, each with its notes: drop C, drop C♯, drop B, double drop D, a whole step down, and open E, A, and C are new.
 - `!` goes to the next unsure note in Record, as it opens Issues in a score, and `?` opens Help there as everywhere else.
 - A title is typed without a wait on a long take in Record.

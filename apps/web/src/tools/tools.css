@@ -331,3 +331,13 @@
     fill: Highlight;
   }
 }
+
+/* A chord's shapes can be longer than the screen: they start at its top, as
+   wide as it, and scroll. */
+.tools-screen > .chords-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  overflow-y: auto;
+}

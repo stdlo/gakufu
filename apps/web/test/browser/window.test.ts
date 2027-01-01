@@ -82,10 +82,8 @@ async function showFingering(page: Page): Promise<void> {
 }
 
 async function openDots(page: Page): Promise<Locator> {
-  await fingering(page)
-    .getByRole('button', { name: 'Dock and settings' })
-    .click()
-  const menu = page.getByRole('menu', { name: 'Dock and settings' })
+  await fingering(page).getByRole('button', { name: 'Settings' }).click()
+  const menu = page.getByRole('menu', { name: 'Settings' })
   await menu.waitFor()
   return menu
 }
@@ -853,7 +851,7 @@ test('the title of the fingering window has two buttons, and its settings, one s
       .evaluateAll((buttons) =>
         buttons.map((button) => button.getAttribute('aria-label')),
       ),
-    ['Dock and settings', 'Hide'],
+    ['Settings', 'Hide'],
   )
   const menu = await openDots(page)
   assert.deepEqual(await menu.locator('[role^=menuitem]').allTextContents(), [

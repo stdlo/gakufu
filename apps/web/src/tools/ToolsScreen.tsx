@@ -12,6 +12,7 @@ import { keepFocus } from '../keepFocus.ts'
 import { Options, OptionsOpener } from '../Options.tsx'
 import { Opener } from '../Popover.tsx'
 import { isInTools, PLAYED_IN, TOOLS } from './address.ts'
+import { Chords } from './Chords.tsx'
 import { Metronome, MetronomeSettings } from './Metronome.tsx'
 import { PlayedIn } from './record/PlayedIn.tsx'
 import { getPlayedIn } from './record/playedIn.ts'
@@ -25,8 +26,8 @@ type ToolShown = {
   name: string
   // Told `onBusy` while it is at something that is only stopped or left.
   Screen: ComponentType<{ onBusy: (isBusy: boolean) => void }>
-  // What it gives Options.
-  Settings: ComponentType
+  // What it gives Options, if it has anything to set.
+  Settings?: ComponentType
 }
 
 const TUNER: ToolShown = {
@@ -53,6 +54,7 @@ const ALL: ToolShown[] = [
     Screen: Metronome,
     Settings: MetronomeSettings,
   },
+  { path: 'chords', name: 'Chords', Screen: Chords },
   RECORD,
 ]
 
@@ -164,7 +166,8 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
         <Screen key={tool.path} onBusy={setBusy} />
       )}
       <Options
-        {...(!playedIn && { own: { name: tool.name, holds: <Settings /> } })}
+        {...(!playedIn &&
+          Settings && { own: { name: tool.name, holds: <Settings /> } })}
       />
       <HelpWithKeys isOff={isBusy} isOfTools />
     </div>

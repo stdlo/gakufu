@@ -232,12 +232,13 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     ],
   },
   tools: {
-    title: 'Tuner, metronome, and Record',
+    title: 'Tools',
     lines: [
-      '“Tools” has all three.',
+      '“Tools” has all four.',
       'Tuner: press “Start” and play one string. It says to tighten or loosen it.',
       '“Any note” names what it hears, for a voice or a recorder.',
       'Metronome: set the beats a minute, or press “Tap” in time.',
+      'Chords: type a chord’s name to see how a guitar and a piano play it.',
       'Record: press “Record” and play one tune, near the microphone, in a quiet room.',
       'Then mend the notes it heard: drag one up, down, or along.',
       'Set the beat, choose the key, and it is a score.',

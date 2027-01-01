@@ -644,7 +644,7 @@ for (const [width, height] of UPRIGHT) {
     assert.ok(diagram && panel)
     assert.ok(diagram.y >= panel.y)
     assert.ok(diagram.y + diagram.height <= panel.y + panel.height + 1)
-    await press(page, 'Dock and settings')
+    await press(page, 'Settings')
     await page.getByRole('menuitem', { name: 'Look up a chord' }).tap()
     await page.getByLabel('Name of the chord').fill('Am7')
     await page.getByRole('heading', { name: 'Am7', exact: true }).waitFor()

@@ -59,7 +59,7 @@ test('the piano opens by its button or its key, docks at the bottom under the sc
   assert.ok(score.y + score.height <= docked.y + 1)
   assert.equal(docked.width, page.viewportSize()?.width)
 
-  await piano.getByRole('button', { name: 'Dock and settings' }).click()
+  await piano.getByRole('button', { name: 'Settings' }).click()
   await piano.getByRole('menuitemradio', { name: 'Float' }).click()
   await page.keyboard.press('Escape')
   const floating = await piano.boundingBox()
@@ -186,7 +186,7 @@ function withMidi(): void {
 async function connectMidi(page: Page): Promise<void> {
   await switchPiano(page)
   const piano = pianoOf(page)
-  await piano.getByRole('button', { name: 'Dock and settings' }).click()
+  await piano.getByRole('button', { name: 'Settings' }).click()
   await piano.getByRole('menuitem', { name: 'Connect MIDI keyboard' }).click()
   await page
     .locator('.status')

@@ -1151,7 +1151,7 @@ test('Help has the entry of where it is opened, the others closed under it until
     'Lists',
     'Syncing',
     'Sounds',
-    'Tuner, metronome, and Record',
+    'Tools',
   ]
   await page.getByRole('button', { name: 'Help', exact: true }).click()
   await help.getByRole('heading', { name: 'The library' }).waitFor()

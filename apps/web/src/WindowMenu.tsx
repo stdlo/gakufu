@@ -76,7 +76,7 @@ export function WindowMenu(props: {
         className="tool window-more"
         popoverTarget={id}
         aria-haspopup="menu"
-        aria-label="Dock and settings"
+        aria-label="Settings"
         onPointerDown={keepFocus}
       >
         <Icon name="more" />
@@ -86,7 +86,7 @@ export function WindowMenu(props: {
         id={id}
         popover="auto"
         role="menu"
-        aria-label="Dock and settings"
+        aria-label="Settings"
         className="window-menu"
         data-lies-over="top"
         onBeforeToggle={({ newState, currentTarget }) => {
