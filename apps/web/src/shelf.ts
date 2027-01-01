@@ -228,6 +228,25 @@ export function thingsIn(chosen: ReadonlySet<string>, held: Held): Things {
   }
 }
 
+// The ids that can be chosen in some rows, those in an open book with them.
+export function idsIn(rows: Row[]): string[] {
+  const ids = rows.flatMap((row) => [
+    ...idsOf(row),
+    ...(row.kind === 'book' && row.isOpen ? row.rows.flatMap(idsOf) : []),
+  ])
+  return [...new Set(ids)]
+}
+
+// How many of some things have no row among those shown, as where a search leaves
+// out what was chosen before it. A book is one of them where not all of it that
+// would go is in sight.
+export function countHidden({ scores, lists }: Things, rows: Row[]): number {
+  const shown = new Set(idsIn(rows))
+  return [...scores, ...lists.map((id) => [id])].filter(
+    (ids) => !ids.every((id) => shown.has(id)),
+  ).length
+}
+
 // The pieces of a book that are looked for: by the book's name and their own
 // together, or where the book's name alone has every word, which finds the book,
 // by their own. One in a book that is found and open stands there already.

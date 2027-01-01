@@ -25,6 +25,7 @@ import type { useAtPlace } from './Place.tsx'
 import { ScoreRow } from './ScoreRow.tsx'
 import { useSettings } from './settings.ts'
 import {
+  countHidden,
   idsOf,
   shelfOf,
   thingsIn,
@@ -322,6 +323,7 @@ export function Shelf(props: {
           chosen={chosen}
           first={first}
           count={things.scores.length + things.lists.length}
+          hidden={countHidden(things, shown)}
           onChoose={(ids) => setChoosing({ chosen: ids, first })}
           onOpenBook={openBook}
           onDelete={() => void deleteChosen(things)}

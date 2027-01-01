@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Icon } from './icons.tsx'
 import { factsOf, RowWords } from './LibraryRow.tsx'
 import { countInWords } from './Lists.tsx'
-import { idsOf, type BookShown, type Row } from './shelf.ts'
+import { idsIn, idsOf, type BookShown, type Row } from './shelf.ts'
 
 // A box to tick. It is neither on nor off where only some of what it stands for
 // is chosen.
@@ -40,12 +40,14 @@ export function ChoosingRows(props: {
   first: string[]
   // How many things are chosen, a whole book being one.
   count: number
+  // How many of them no row stands for, as a search hides them.
+  hidden: number
   onChoose: (chosen: ReadonlySet<string>) => void
   onOpenBook: (id: string, isOpen: boolean) => void
   onDelete: () => void
   onCancel: () => void
 }) {
-  const { rows, chosen, first, count, onChoose } = props
+  const { rows, chosen, first, count, hidden, onChoose } = props
 
   // Ticks what stands for some ids.
   function tick(ids: string[]) {
@@ -122,11 +124,6 @@ export function ChoosingRows(props: {
     )
   }
 
-  const everyId = rows.flatMap((shown) => [
-    ...idsOf(shown),
-    ...(shown.kind === 'book' && shown.isOpen ? shown.rows.flatMap(idsOf) : []),
-  ])
-
   return (
     <div
       className="choosing"
@@ -137,7 +134,7 @@ export function ChoosingRows(props: {
       <ul className="rows">{rows.map((one) => row(one))}</ul>
       <div className="choosing-bar" role="group" aria-label="Selected">
         <label>
-          <Tick {...tick([...new Set(everyId)])} />
+          <Tick {...tick(idsIn(rows))} />
           All
         </label>
         <button onClick={props.onCancel}>Cancel</button>
@@ -147,6 +144,7 @@ export function ChoosingRows(props: {
           onClick={props.onDelete}
         >
           {count === 0 ? 'Delete' : `Delete ${count}`}
+          {hidden > 0 && `, ${hidden} not shown`}
         </button>
       </div>
     </div>

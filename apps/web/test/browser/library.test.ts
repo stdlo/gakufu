@@ -318,7 +318,7 @@ test('by touch several rows are chosen from the menu of one and deleted at once,
   assert.deepEqual(errors, [])
 })
 
-test('some pieces of a book are chosen and deleted each by itself, “All” is all that the search shows, and Escape chooses nothing', async () => {
+test('some pieces of a book are chosen and deleted each by itself, “All” is all that the search shows, what it hides is counted on the button, and Escape chooses nothing', async () => {
   const { page, errors } = await openLibrary()
   await putBook(page, 'Studies', 4)
   await page.getByText('Studies', { exact: true }).click()
@@ -345,7 +345,12 @@ test('some pieces of a book are chosen and deleted each by itself, “All” is 
   await page.getByRole('searchbox').fill('')
   await page.getByRole('button', { name: 'Delete 1', exact: true }).waitFor()
   await box('Jingle Bells').check()
-  await page.keyboard.press('Escape')
+  await page.getByRole('searchbox').fill('joy')
+  await page
+    .getByRole('button', { name: 'Delete 2, 1 not shown', exact: true })
+    .waitFor()
+  await box('Ode to Joy').press('Escape')
+  await page.getByRole('searchbox').fill('')
   assert.equal(await page.getByRole('checkbox').count(), 0)
   assert.equal(await inTrash(page).count(), 0)
   await openTrash(page)

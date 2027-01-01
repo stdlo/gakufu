@@ -8,6 +8,7 @@ import type { ScoreList } from '../src/lists.ts'
 import type { OpenedTimes } from '../src/opened.ts'
 import type { Settings } from '../src/settings.ts'
 import {
+  countHidden,
   idsOf,
   shelfOf,
   thingsIn,
@@ -365,6 +366,20 @@ test('what is chosen is deleted as a book where all of it is chosen, else score 
     scores: [['no3'], ['no1']],
     lists: [],
   })
+})
+
+test('what is chosen is hidden where no row stands for all of it: what a search leaves out, and a book of which it shows one piece', () => {
+  const held = { scores: [MINUET, WALTZ, ...PIECES], lists: [STUDIES] }
+  const things = thingsIn(
+    new Set(['minuet', 'waltz', 'all', 'no1', 'no2', 'no3']),
+    { ...NOTHING, ...held },
+  )
+  const hiddenBy = (search: string) =>
+    countHidden(things, shelf(held, 'name', search).rows)
+  assert.equal(hiddenBy(''), 0)
+  assert.equal(hiddenBy('minuet'), 2)
+  assert.equal(hiddenBy('studies'), 2)
+  assert.equal(hiddenBy('studies 3'), 3)
 })
 
 test('a list that is only taken for a book is deleted alone, and its scores stay', () => {

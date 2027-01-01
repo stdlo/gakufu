@@ -409,6 +409,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - A score, a song, or a book opened from the library is where you left it, until the tab is closed.
 - The library says of a score that was read from pages how many issues are left in it, and “No issues left” once you have settled each.
 - What is deleted, lists too, goes into “Trash”, one row at the foot of the library, where each thing says when it goes by itself and has “Put back” and “Delete for good”, and “Empty trash” deletes them all.
+- “Delete” in “Select” says how many of the ticked rows a search hides, as “Delete 2, 1 not shown”.
 - “Select”, in the menu of any row of the library, ticks as many rows as you like, or all that a search finds, and deletes them at once, with one Undo.
 - Undo of something deleted in the library goes by itself after ten seconds, and puts back all that was deleted last.
 - While viewing, the title, the composer, and the tempo in Options no longer look as if they could be typed in, and a tap on one names the button beside it that starts editing.
