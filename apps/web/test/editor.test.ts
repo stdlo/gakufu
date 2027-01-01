@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { describe, mock, test } from 'node:test'
 import {
   addNote,
+  deleteEvents,
   eventAt,
   isCompared,
   markUnsure,
@@ -177,6 +178,7 @@ import { wrongLength } from '../src/findings.ts'
 import { issuesOf } from '../src/issues.ts'
 import { choicesFound } from '../src/choices.ts'
 import {
+  compareSpan,
   comparedInWords,
   offerComparing,
   startComparing,
@@ -7638,6 +7640,48 @@ describe('comparing a score with its page', () => {
     const compared = { ...read(), score: setCompared(odeToJoy(), [2, 3], true) }
     const edited = pitchSteps(setEditing(goToMeasure(compared, 3), true), 1)
     assert.deepEqual(ticked(edited), [2])
+  })
+
+  // Sixteen measures of which the third has nothing but rests, every one
+  // ticked, with one or more of them being compared and the score edited.
+  const allTicked = (from: number, to: number): Editor => {
+    const whole = odeToJoy()
+    const places = [0, 1].map((staff) => ({ part: 0, staff, measure: 2 }))
+    const music = places.flatMap((place) =>
+      staffMeasureAt(whole, place).voices.flatMap(({ events }, voice) =>
+        events.map((_, event) => ({ ...place, voice, event })),
+      ),
+    )
+    const score = deleteEvents(whole, music)
+    const every = score.measures.map((_, measure) => measure)
+    const open: Editor = {
+      ...openScore(setCompared(score, every, true)),
+      comparing: 'off',
+    }
+    const compared = compareSpan(startComparing(open), from, to)
+    return setEditing(compared, true)
+  }
+
+  for (const [selected, editor] of [
+    ['one measure', allTicked(4, 4)],
+    ['some measures', allTicked(4, 6)],
+    ['every measure', allTicked(0, 15)],
+  ] as const) {
+    for (const semitones of [2, 12]) {
+      test(`transposing by ${semitones} with ${selected} compared drops every tick, and undo brings each back`, () => {
+        const transposed = transpose(editor, semitones)
+        assert.deepEqual(ticked(transposed), [])
+        const undone = undo(transposed)
+        assert.equal(comparedInWords(undone.score), 'True copy')
+        assert.deepEqual(ticked(redo(undone)), [])
+      })
+    }
+  }
+
+  test('a key set for the whole score drops the tick of the measure being compared with the others', () => {
+    const inD = typedLine(allTicked(0, 0), 'key D')
+    assert.equal(inD.score.measures[15]?.key.fifths, 2)
+    assert.deepEqual(ticked(inD), [])
   })
 
   test('undo takes back what was mended with its tick, and no other tick', () => {

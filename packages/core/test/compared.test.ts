@@ -73,7 +73,8 @@ describe('a measure loses its tick, and no other does,', () => {
   }
   for (const [when, edit] of Object.entries(edits)) {
     test(when, () => {
-      const changed = dropStaleCompared(edit(read(1, 2, 3)), [])
+      const score = read(1, 2, 3)
+      const changed = dropStaleCompared(score, edit(score))
       assert.deepEqual(ticked(changed), [1, 3])
       assert.equal(changed.measures[2]?.compared, undefined)
     })
@@ -98,14 +99,20 @@ test('a new time signature takes the tick off the one measure it is printed at',
   assert.deepEqual(ticked(inTwo), [1, 3])
 })
 
-test('a measure that is being compared keeps its tick as it is mended, and one beside it does not', () => {
-  const both = shiftSteps(read(1, 2), [TWO, { ...TWO, measure: 1 }], 1)
-  assert.deepEqual(ticked(dropStaleCompared(both, [2, 3])), [2])
+test('a measure that is being compared keeps its tick as it is mended, and not where others are changed with it', () => {
+  const score = read(1, 2)
+  const mended = shiftSteps(score, [TWO], 1)
+  assert.deepEqual(ticked(dropStaleCompared(score, mended, 2)), [1, 2])
+  assert.deepEqual(ticked(dropStaleCompared(score, mended, 1)), [1])
+  const both = shiftSteps(mended, [{ ...TWO, measure: 1 }], 1)
+  assert.deepEqual(ticked(dropStaleCompared(score, both, 2)), [])
+  const inG = setKey(score, 2, { fifths: 1, mode: 'major' })
+  assert.deepEqual(ticked(dropStaleCompared(score, inG, 2)), [1])
 })
 
 test('a score taken back to before an edit has the ticks set and taken off since then, but none on what the edit changed', () => {
   const before = read(1, 5)
-  const edited = dropStaleCompared(shiftSteps(before, [TWO], 1), [])
+  const edited = dropStaleCompared(before, shiftSteps(before, [TWO], 1))
   const now = setCompared(setCompared(edited, [2, 3], true), [5], false)
   assert.deepEqual(ticked(withComparedOf(before, now)), [1, 3])
 })

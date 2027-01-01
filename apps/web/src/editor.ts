@@ -24,6 +24,7 @@ import {
   staffMeasureAt,
   tiedChain,
   withComparedOf,
+  withoutTicks,
   type CopiedOctaveLine,
   type Cursor,
   type Duration,
@@ -88,6 +89,9 @@ type Snapshot = {
   // What the change made from here is called, where a command with a name made
   // it, for an undo of it to say what it took back.
   did?: string
+  // The change made from here took off the ticks of measures it left as they
+  // were too, for an undo of it to put them back.
+  dropsTicks?: true
 }
 
 // What the keys do. It is one value, so the editor is never in two modes
@@ -492,11 +496,17 @@ export function eventBefore(
 }
 
 // A changed score without what the change left stale or joined to nothing,
-// and what went that has to be told. The measures in `comparing` stay ticked.
-function settle(changed: Score, comparing: number[]) {
+// and what went that has to be told.
+function settle(editor: Editor, changed: Score) {
   const { score, lost } = settleLegatos(changed)
   const lined = settleOctaveLines(withoutStalePasses(dropStaleMarks(score)))
-  return { ...lined, score: dropStaleCompared(lined.score, comparing), lost }
+  const atHand = measuresCompared(editor)
+  const ticked = dropStaleCompared(
+    editor.score,
+    lined.score,
+    atHand.length === 1 ? atHand[0] : undefined,
+  )
+  return { ...lined, score: ticked, lost }
 }
 
 // The measures that are being compared with the original page.
@@ -526,7 +536,7 @@ export function commit(
   const settled =
     changed === editor.score
       ? { score: changed, removed: 0, lost: [] }
-      : settle(changed, measuresCompared(editor))
+      : settle(editor, changed)
   const { score } = settled
   const next = {
     ...editor,
@@ -597,15 +607,39 @@ export const VIEW_ONLY: Told = {
 // The same of a score from a link, whose changes nothing would save.
 export const KEEP_FIRST = 'Viewing. Keep the score to edit.'
 
-function didOf({ did }: Snapshot): Pick<Snapshot, 'did'> {
-  return did === undefined ? {} : { did }
+// What a step is known by beside the state it was made from.
+type StepFacts = Pick<Snapshot, 'did' | 'dropsTicks'>
+
+function factsOf({ did, dropsTicks }: Snapshot): StepFacts {
+  return {
+    ...(did !== undefined && { did }),
+    ...(dropsTicks && { dropsTicks }),
+  }
+}
+
+// Notes what is known of the change that `after` has and `before` had not yet,
+// if it has one.
+function noted(after: Editor, before: Editor, facts: StepFacts): Editor {
+  const last = after.past.at(-1)
+  if (!last || after.past.length <= before.past.length) return after
+  return { ...after, past: [...after.past.slice(0, -1), { ...last, ...facts }] }
 }
 
 // Names the change that `after` has and `before` had not yet, if it has one.
 export function named(after: Editor, before: Editor, did: string): Editor {
-  const last = after.past.at(-1)
-  if (!last || after.past.length <= before.past.length) return after
-  return { ...after, past: [...after.past.slice(0, -1), { ...last, did }] }
+  return noted(after, before, { did })
+}
+
+// Takes in a score that is no more what its page has, so that no measure of it
+// stays ticked as compared, whether the change left it as it was or not.
+export function commitAwayFromPage(
+  editor: Editor,
+  changed: Score,
+  change: Partial<Editor>,
+): Editor {
+  if (changed === editor.score) return commit(editor, changed, change)
+  const after = commit(editor, withoutTicks(changed), change)
+  return noted(after, editor, { dropsTicks: true })
 }
 
 // The editor unchanged but for saying something of what was done.
@@ -628,6 +662,12 @@ export function refuse(
   return { ...editor, notice: inWords(notice), offer }
 }
 
+// The score of a step gone back or on to, with the ticks there are now but
+// across a change that took them all off.
+function scoreOf({ score, dropsTicks }: Snapshot, now: Score): Score {
+  return dropsTicks ? score : withComparedOf(score, now)
+}
+
 export function undo(editor: Editor): Editor {
   if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const snapshot = editor.past.at(-1)
@@ -635,9 +675,9 @@ export function undo(editor: Editor): Editor {
   return restored({
     ...editor,
     ...snapshot,
-    score: withComparedOf(snapshot.score, editor.score),
+    score: scoreOf(snapshot, editor.score),
     past: editor.past.slice(0, -1),
-    future: [...editor.future, { ...snapshotOf(editor), ...didOf(snapshot) }],
+    future: [...editor.future, { ...snapshotOf(editor), ...factsOf(snapshot) }],
   })
 }
 
@@ -655,8 +695,8 @@ export function redo(editor: Editor): Editor {
   return restored({
     ...editor,
     ...snapshot,
-    score: withComparedOf(snapshot.score, editor.score),
-    past: [...editor.past, { ...snapshotOf(editor), ...didOf(snapshot) }],
+    score: scoreOf(snapshot, editor.score),
+    past: [...editor.past, { ...snapshotOf(editor), ...factsOf(snapshot) }],
     future: editor.future.slice(0, -1),
   })
 }

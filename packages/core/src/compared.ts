@@ -104,19 +104,47 @@ export function setCompared(
   })
 }
 
-// An edited score without the ticks of the measures the edit changed. Those in
-// `comparing` keep theirs: they are being compared, and mended by the page.
-export function dropStaleCompared(score: Score, comparing: number[]): Score {
-  const ticked = score.measures.flatMap(({ compared }, measure) =>
-    compared === undefined || isCompared(score, measure) ? [] : [measure],
-  )
-  const isMended = (measure: number) => comparing.includes(measure)
-  const dropped = setCompared(
+export function withoutTicks(score: Score): Score {
+  return setCompared(
     score,
-    ticked.filter((measure) => !isMended(measure)),
+    score.measures.map((_, measure) => measure),
     false,
   )
-  return setCompared(dropped, ticked.filter(isMended), true)
+}
+
+// Whether an edit changed what is printed of one measure alone.
+function changesOnly(before: Score, after: Score, measure: number): boolean {
+  return (
+    before.measures.length === after.measures.length &&
+    after.measures.every((meta, at) => {
+      const was = before.measures[at]
+      return (
+        at === measure ||
+        (was !== undefined &&
+          fingerprint(before, at, was) === fingerprint(after, at, meta))
+      )
+    })
+  )
+}
+
+// A score after an edit without the ticks of the measures the edit changed. The
+// measure at hand, which is being compared, keeps its tick where it alone was
+// changed: it was mended by the page. An edit that changes others too is no
+// mending of it.
+export function dropStaleCompared(
+  before: Score,
+  after: Score,
+  atHand?: number,
+): Score {
+  const stale = after.measures.flatMap(({ compared }, measure) =>
+    compared === undefined || isCompared(after, measure) ? [] : [measure],
+  )
+  const isMended =
+    atHand !== undefined &&
+    stale.includes(atHand) &&
+    changesOnly(before, after, atHand)
+  const dropped = setCompared(after, stale, false)
+  return isMended ? setCompared(dropped, [atHand], true) : dropped
 }
 
 // Whether another version of a score has a tick on the measure that is this

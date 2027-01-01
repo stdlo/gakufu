@@ -37,6 +37,7 @@ import {
   type Instrument,
   type Interval,
   type Note,
+  type Pitch,
   type PluckingFinger,
   type Score,
   type Stretch,
@@ -44,6 +45,7 @@ import {
 import {
   apply,
   commit,
+  commitAwayFromPage,
   eventBefore,
   EVENT_PLACE,
   firstEvent,
@@ -96,9 +98,13 @@ function editEvents(
 // Takes in a score whose notes may have other pitches, with the next note placed
 // near what the last one has become.
 function commitPitches(editor: Editor, score: Score): Editor {
+  return commit(editor, score, { lastPitch: lastPitchIn(editor, score) })
+}
+
+function lastPitchIn(editor: Editor, score: Score): Pitch | undefined {
   const head = editor.selection?.head
   const lastPitch = head && nearAfter(editor, eventAt(score, head), head)
-  return commit(editor, score, { lastPitch: lastPitch ?? editor.lastPitch })
+  return lastPitch ?? editor.lastPitch
 }
 
 // The note of a changed chord that the next one is placed near: the same as
@@ -218,13 +224,19 @@ export function pitchAlter(editor: Editor, by: 1 | -1): Editor {
 // is of whole measures, and otherwise the whole score, key signatures
 // included.
 export function transpose(editor: Editor, semitones: number): Editor {
+  const score = transposed(editor, semitones)
+  const lastPitch = lastPitchIn(editor, score)
+  return commitAwayFromPage(editor, score, { lastPitch })
+}
+
+function transposed(editor: Editor, semitones: number): Score {
+  const { score, mode } = editor
   const refs = selected(editor)
-  if (refs.length <= 1 && editor.mode.name !== 'measures') {
-    return commitPitches(editor, transposeScoreBy(editor.score, semitones))
+  if (refs.length <= 1 && mode.name !== 'measures') {
+    return transposeScoreBy(score, semitones)
   }
-  const key = measureMetaAt(editor.score, refs[0]?.measure ?? 0).key
-  const interval = intervalForSemitones(semitones, key)
-  return commitPitches(editor, transposeEvents(editor.score, refs, interval))
+  const { key } = measureMetaAt(score, refs[0]?.measure ?? 0)
+  return transposeEvents(score, refs, intervalForSemitones(semitones, key))
 }
 
 export function articulate(editor: Editor, articulation: Articulation): Editor {

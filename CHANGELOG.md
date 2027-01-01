@@ -276,6 +276,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- Transposing takes every tick of “Compare with the page” off, also in the measure being compared, and a new key or another change to more than that measure no longer leaves its tick.
 - “Compare with the page”, one of the “Beta features”, goes through a score beside its original page: one key or tap ticks a measure as the same and goes to the next, and the library says how many are compared.
 - Whole books of PDFs are read into notes on your own computer with `pnpm books <folder>`: each piece is a Gakufu file with its page, and each place that may be wrong is an issue. `tools/books-to-notes` says how often it is wrong.
 - A measure read from a page that has more than two voices on a staff, whose other notes a score has no room for, is in “Issues”, and the report names each such measure.
