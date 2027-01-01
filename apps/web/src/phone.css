@@ -17,6 +17,21 @@
     white-space: nowrap;
   }
 
+  /* Find is its sign alone there, as wide as a tool. */
+  .tool.find-field {
+    justify-content: center;
+    width: var(--control);
+    padding: 0;
+  }
+
+  .find-field > :is(span, kbd) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   /* How many issues there are stands over the word, as wide as a tool. */
   :is(.bar.top, .cells) > .issue-count {
     flex-direction: column;

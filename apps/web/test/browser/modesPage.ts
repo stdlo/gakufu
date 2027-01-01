@@ -184,7 +184,8 @@ export const THROUGH_THE_MODES: {
   { click: 'Notes', word: 'Notes' },
   { click: 'Measures', word: 'Measures' },
   { click: 'Words', word: 'Words' },
-  { click: 'View', word: 'View' },
+  // Edit, pressed while it is on, goes back to viewing.
+  { click: 'Edit', word: 'View' },
 ]
 
 // A tune in 3/4 to put words under: G, then A and B under a slur; A, G,
@@ -281,10 +282,8 @@ export function topWords(page: Page): Promise<string[]> {
 }
 
 // The words the top bar can do without, the least needed first.
-export const LEAST_NEEDED = [
-  ...['issues', 'Help', 'Find', 'Full screen', 'Piano'],
-  ...['Fingering', 'Options', 'View', 'Edit'],
-]
+// Find is a field, which keeps its word while the bar has words at all.
+export const LEAST_NEEDED = ['issues', 'Piano', 'Fingering', 'Edit', 'Find']
 
 // How far the brightness of the editing bar's ground at its right edge is from
 // that further in, from 0 to 255.

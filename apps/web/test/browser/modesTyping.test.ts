@@ -63,7 +63,7 @@ test('a mode begins at the first whole line on the screen where the selected not
   assert.deepEqual(errors, [])
 })
 
-test('while viewing, the selected note has a band over its whole staff, and the editing bar is dimmed but for the modes and says how to edit', async () => {
+test('while viewing, the selected note has a band over its whole staff, a key that changes it says how to edit, and a mode’s key turns editing on', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const band = await page.locator('.overlay .selected').boundingBox()
@@ -71,11 +71,9 @@ test('while viewing, the selected note has a band over its whole staff, and the 
   assert.ok(band && lines)
   assert.ok(band.y < lines.y)
   assert.ok(band.y + band.height > lines.y + lines.height)
-  const tie = page.getByRole('button', { name: 'Tie', exact: true })
-  assert.equal(await tie.getAttribute('aria-disabled'), 'true')
-  await tie.click({ force: true })
+  await page.keyboard.press('Backspace')
   await page.getByText('Viewing. E to edit.').waitFor()
-  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  await page.keyboard.press('n')
   assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
   assert.deepEqual(errors, [])
 })

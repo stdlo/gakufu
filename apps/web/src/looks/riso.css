@@ -285,6 +285,12 @@
       0 var(--riso-rule) 0 var(--riso-first);
   }
 
+  /* The strip that waits for the editing tools is bare desk. */
+  [data-look='riso'] .bar + .bar.edit[data-away] {
+    border-bottom-color: transparent;
+    box-shadow: none;
+  }
+
   [data-look='riso']
     :is(
       .status,

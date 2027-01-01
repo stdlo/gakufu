@@ -46,6 +46,57 @@
   display: contents;
 }
 
+/* Edit, Play, and Repeat stand together in the middle of the bar, with the
+   room that is left on either side of them. */
+.bar.top > .middle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-inline: auto;
+}
+
+.bar.top:has(> .middle) > .full-screen {
+  margin-left: 0;
+}
+
+/* Edit is framed, as the one switch of the bar, and while it is on it is
+   pressed as the look presses things. */
+.bar.top .edit-score > .tool:not([aria-pressed='true']) {
+  border-color: var(--edge);
+  background: var(--paper);
+}
+
+/* Find looks like the field it opens, with its key at its end. */
+.tool.find-field {
+  justify-content: start;
+  width: 13rem;
+  padding: 0 var(--space-8);
+  border-color: var(--field-edge);
+  color: var(--soft);
+  cursor: text;
+}
+
+.find-field > span {
+  flex: 1;
+  text-align: start;
+}
+
+.find-field > kbd {
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+/* Help, the full screen, and Options are their signs alone, which every app
+   has, and their words stay for a screen reader. */
+.bar.top > :is(.help-opener, .full-screen, .options-opener) > .icon + span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* While a finger changes the score, the kit at the foot has its tools. */
 .editor[data-mode]:not([data-mode='view']) .reading-tools {
   visibility: hidden;
@@ -234,6 +285,19 @@
     linear-gradient(to left, var(--shade), transparent) right / 24px 100%
       no-repeat scroll,
     var(--chrome);
+}
+
+/* While the score is viewed the strip is bare desk, as high as its tools make
+   it, so that the page stands where it stood once they come. */
+.bar.edit {
+  box-sizing: content-box;
+  min-height: var(--control);
+}
+
+.bar.edit[data-away] {
+  background: none;
+  border-bottom-color: transparent;
+  box-shadow: none;
 }
 
 .bar.edit .group {

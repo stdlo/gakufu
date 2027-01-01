@@ -708,7 +708,7 @@ test('a laptop with a touch screen has the bars of whichever was used last, with
   const page = await context.newPage()
   await page.goto(address)
   await openByClick(page, 'Ode to Joy')
-  const mouseTools = page.getByRole('group', { name: 'Viewing or editing' })
+  const mouseTools = page.getByRole('group', { name: 'Edit and play' })
   const touchTools = page.getByRole('toolbar', { name: 'Score' })
   const by = async (pointer: 'touch' | 'mouse', y: number) => {
     const { x } = await notehead(page, 1)

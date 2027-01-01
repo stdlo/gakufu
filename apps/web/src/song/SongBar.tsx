@@ -4,13 +4,8 @@ import type { Back } from '../BackLink.tsx'
 import { keepFocus } from '../keepFocus.ts'
 import { PieceBar, wordsOf } from '../PieceBar.tsx'
 
-// What the bar has words on, the least needed first.
-const leastNeededWords = wordsOf([
-  '.help-opener',
-  '.full-screen',
-  '.options-opener',
-  '.edit-text',
-])
+// What of the bar gives up its word where there is no room for it.
+const leastNeededWords = wordsOf(['.edit-text'])
 
 // The top bar of a song: the way back, its name, and what changes it.
 export function SongBar(props: {

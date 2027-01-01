@@ -186,7 +186,54 @@ test('the top bar is whole at every width with issues or none, and drops only th
       counts,
       counts.toSorted((a, b) => a - b),
     )
-    assert.equal(counts.at(-1), hasIssues ? 9 : 8)
+    assert.equal(counts.at(-1), hasIssues ? 5 : 4)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('while a score is viewed with a mouse the editing tools are not drawn, Edit is one switch, and no note moves as it is pressed, on a computer and a tablet', async () => {
+  const { page, errors } = await openApp()
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 820, height: 1180 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await openSample(page, 'Ode to Joy')
+    const size = `${viewport.width} wide`
+    const heads = () =>
+      page.locator('.systems .vf-notehead').evaluateAll((all) =>
+        all.map((head) => {
+          const { x, y } = head.getBoundingClientRect()
+          return [x, y]
+        }),
+      )
+    const editing = page.getByRole('toolbar', { name: 'Editing' })
+    const edit = page.getByRole('button', { name: 'Edit', exact: true })
+    assert.equal(await editing.count(), 0, size)
+    assert.equal(await page.locator('.bar.edit button').count(), 0, size)
+    assert.equal(await edit.getAttribute('aria-pressed'), 'false', size)
+    assert.equal(
+      await page.getByRole('button', { name: 'View', exact: true }).count(),
+      0,
+      size,
+    )
+    const viewed = await heads()
+    assert.notDeepEqual(viewed, [], size)
+
+    await edit.click()
+    await editing.getByRole('button', { name: 'Notes' }).waitFor()
+    assert.equal(await edit.getAttribute('aria-pressed'), 'true', size)
+    assert.deepEqual(await heads(), viewed, size)
+
+    await edit.click()
+    await editing.waitFor({ state: 'detached' })
+    assert.equal(
+      await page.locator('.status .mode').textContent(),
+      'View',
+      size,
+    )
+    assert.deepEqual(await heads(), viewed, size)
+    await page.getByRole('link', { name: 'Back to the library' }).click()
   }
   assert.deepEqual(errors, [])
 })

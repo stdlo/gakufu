@@ -342,8 +342,8 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
       }
     }
     await page.keyboard.press('Escape')
-    await openSample(page, 'Ode to Joy')
-    const pressed = page.getByRole('button', { name: 'View', exact: true })
+    await page.getByRole('button', { name: 'Tools', exact: true }).click()
+    const pressed = page.getByRole('button', { name: 'Tuner', exact: true })
     // The ring is for the keyboard, so a key is the last thing pressed.
     await page.keyboard.press('Shift')
     await pressed.focus()
@@ -485,7 +485,7 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
         .getByRole('button', { name, exact: true })
         .evaluate((button) => getComputedStyle(button).backgroundColor)
     for (const [on, off] of [
-      ['Edit', 'View'],
+      ['Edit', 'Repeat'],
       ['Normal', 'Notes'],
     ] as const) {
       assert.notEqual(await ground(on), await ground(off), `${look}: ${on}`)
@@ -716,7 +716,7 @@ test('in Riso a press moves the buttons printed out of register, and no tool of 
   assert.equal(await moved(page.getByRole('menuitem').first()), false)
   await page.keyboard.press('Escape')
   await openSample(page, 'Ode to Joy')
-  assert.equal(await moved(named('View')), false)
+  assert.equal(await moved(named('Edit')), false)
   assert.equal(await moved(named('Find')), false)
   await openFrom(page, 'Options')
   assert.equal(await moved(named('Share a link')), true)

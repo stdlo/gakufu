@@ -264,7 +264,7 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
         .locator('.issues')
         .getByRole('button', { name: 'Close' })
         .click()
-      await page.getByRole('button', { name: 'View', exact: true }).click()
+      await page.getByRole('button', { name: 'Edit', exact: true }).click()
     }
     assert.deepEqual(errors, [])
   })

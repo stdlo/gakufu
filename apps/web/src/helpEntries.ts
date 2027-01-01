@@ -248,7 +248,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     title: 'Editing',
     lines: [
       'Press a note to select it, then change it: its pitch, its length, a sharp, a mark.',
-      '“Notes” writes new ones. “View” ends editing, and so does Esc.',
+      '“Notes” writes new ones. “Edit” again ends editing, and so does Esc.',
     ],
     keys: [
       { does: 'From note to note', runs: [['previous'], ['next']] },

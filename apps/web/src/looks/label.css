@@ -153,6 +153,12 @@
   }
 
   [data-look='label'] .stage > .bar.under,
+  /* The strip that waits for the editing tools keeps the rule's room and
+     draws none, so that the desk starts under the top bar. */
+  [data-look='label'] .editor > .bar.edit[data-away] {
+    border-bottom-color: transparent;
+  }
+
   [data-look='label'] .foot > :first-child:not(:empty),
   [data-look='label'] .foot > :first-child:empty + :not(.circle-layer) {
     border-top: var(--label-rule) solid var(--ink);

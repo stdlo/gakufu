@@ -4,13 +4,8 @@ import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
 import { PieceBar, wordsOf } from '../PieceBar.tsx'
 
-// What the bar has words on, the least needed first.
-const leastNeededWords = wordsOf([
-  '.help-opener',
-  '.full-screen',
-  '.options-opener',
-  '.write',
-])
+// What of the bar gives up its word where there is no room for it.
+const leastNeededWords = wordsOf(['.write'])
 
 // The top bar of a score that is pages: what of the bar of any score works
 // without notes.

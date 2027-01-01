@@ -3,8 +3,8 @@ import type { Back } from './BackLink.tsx'
 import { Icon } from './icons.tsx'
 import { Opener } from './Popover.tsx'
 import { buttonWord, commandById } from './lookup.ts'
-import { refuseWhileViewing } from './editor.ts'
-import { update, useEditor } from './store.ts'
+import { keyName } from './keyNames.ts'
+import { useEditor } from './store.ts'
 import { DotTool, FLAT, LengthTools, SHARP } from './noteTools.tsx'
 import { issuesOf } from './issues.ts'
 import type { Command } from './command.ts'
@@ -20,23 +20,17 @@ import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
 // What the top bar has words on, the least needed first: the count is told by
-// its number, and Help, Find, and the full screen by signs that
-// every app has. Options, which has what is done to the score, keeps its word
-// longer.
+// its number, and Edit is the last to lose its word. Help, the full screen,
+// and Options are signs that every app has, and never have one.
 const leastNeededWords = wordsOf([
   '.issue-count',
-  '.help-opener',
-  '.find-opener',
-  '.full-screen',
   '.piano',
   '.fingering',
-  '.options-opener',
   '.edit-score',
-  '.segmented',
 ])
 
-// The bar over every score. While it is worked on with a mouse it says whether
-// the score is viewed or edited and has the way to everything else. A finger,
+// The bar over every score. With a mouse it has Edit, which is on while the
+// score is changed, what plays it, and the way to everything else. A finger,
 // and a score that is read, have the few tools that go with reading, and those
 // that change it are a press on “Edit” away.
 export function TopBar(props: {
@@ -139,6 +133,46 @@ function ReadingTools(props: { run: Run; sidePanel: boolean; piano: boolean }) {
   )
 }
 
+// The one switch between viewing and editing: on while the score is changed,
+// and a press then goes back to viewing, as Escape does from Normal.
+function EditSwitch(props: { run: Run }) {
+  const viewing = useEditor((editor) => editor.mode.name === 'view')
+  const command = commandById(viewing ? 'edit' : 'view')
+  return (
+    <div className="edit-score">
+      <button
+        className="tool"
+        aria-pressed={!viewing}
+        title={hint(command)}
+        onPointerDown={keepFocus}
+        onClick={() => props.run(command)}
+      >
+        <Icon name="pencil" />
+        <span>Edit</span>
+      </button>
+    </div>
+  )
+}
+
+// Find as a field that shows its key: a press opens the line it is typed on.
+function FindField(props: { run: Run; finding: boolean }) {
+  const command = commandById('find')
+  return (
+    <button
+      className="tool find-field"
+      aria-label="Find"
+      aria-expanded={props.finding}
+      title={hint(command)}
+      onPointerDown={keepFocus}
+      onClick={() => props.run(command)}
+    >
+      <Icon name="search" />
+      <span>Find</span>
+      {command.alsoKey && <kbd>{keyName(command.alsoKey)}</kbd>}
+    </button>
+  )
+}
+
 function WorkingTools(props: {
   run: Run
   playing: boolean
@@ -147,48 +181,22 @@ function WorkingTools(props: {
   finding: boolean
 }) {
   const { run } = props
-  const viewing = useEditor((editor) => editor.mode.name === 'view')
   const isRepeating = useEditor((editor) => editor.passage !== undefined)
   return (
     <>
-      <div className="segmented" role="group" aria-label="Viewing or editing">
-        <button
-          aria-pressed={viewing}
-          aria-description={hint(commandById('view'))}
-          onPointerDown={keepFocus}
-          onClick={() => run(commandById('view'))}
-        >
-          <Icon name="eye" />
-          <span>View</span>
-        </button>
-        <button
-          aria-pressed={!viewing}
-          aria-description={hint(commandById('edit'))}
-          onPointerDown={keepFocus}
-          onClick={() => viewing && run(commandById('edit'))}
-        >
-          <Icon name="pencil" />
-          <span>Edit</span>
-        </button>
-      </div>
-      <PlayTool run={run} />
-      <Tool
-        id="repeat"
-        run={run}
-        icon="repeat"
-        pressed={props.playing && isRepeating}
-      />
-      <FingeringTool run={run} sidePanel={props.sidePanel} />
-      <PianoTool run={run} piano={props.piano} />
-      <div className="find-opener">
+      <div className="middle" role="group" aria-label="Edit and play">
+        <EditSwitch run={run} />
+        <PlayTool run={run} />
         <Tool
-          id="find"
+          id="repeat"
           run={run}
-          icon="search"
-          text="Find"
-          opened={props.finding}
+          icon="repeat"
+          pressed={props.playing && isRepeating}
         />
       </div>
+      <FingeringTool run={run} sidePanel={props.sidePanel} />
+      <PianoTool run={run} piano={props.piano} />
+      <FindField run={run} finding={props.finding} />
     </>
   )
 }
@@ -225,8 +233,9 @@ function ModeTools(props: { run: Run }) {
   )
 }
 
-// The bar for changing the score. It is there while viewing too, with every
-// tool dimmed, so that nothing on the screen moves as editing starts and ends.
+// The bar for changing the score. While the score is viewed its tools are not
+// drawn, and its strip stays, as bare desk, so that nothing on the screen moves
+// as editing starts and ends.
 // Every tool has one place, whatever the mode: undo, the modes, the length of
 // the next note, and what most notes are given, which some modes dim. What is
 // wanted less often is in the menus its last buttons open.
@@ -235,6 +244,7 @@ export function EditBar(props: { run: Run }) {
   const viewing = useEditor((editor) => editor.mode.name === 'view')
   const canUndo = useEditor((editor) => editor.past.length > 0)
   const canRedo = useEditor((editor) => editor.future.length > 0)
+  if (viewing) return <div className="bar edit" data-away />
   return (
     <div className="bar edit" role="toolbar" aria-label="Editing">
       <div className="group">
@@ -253,39 +263,13 @@ export function EditBar(props: { run: Run }) {
         <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
-        {viewing ? <ShutMenu>Marks</ShutMenu> : <PictureOpener menu="marks" />}
+        <PictureOpener menu="marks" />
       </div>
       <div className="group">
-        {viewing ? (
-          <>
-            <ShutMenu>Measure</ShutMenu>
-            <ShutMenu>Note</ShutMenu>
-          </>
-        ) : (
-          <>
-            <PictureOpener menu="measure" />
-            <PictureOpener menu="more" />
-          </>
-        )}
+        <PictureOpener menu="measure" />
+        <PictureOpener menu="more" />
       </div>
     </div>
-  )
-}
-
-// What stands for the button of a menu while viewing, when nothing in the menu
-// can be done: a press says so, as one on any tool there does.
-function ShutMenu({ children: name }: { children: string }) {
-  return (
-    <button
-      type="button"
-      className="tool"
-      aria-disabled
-      aria-description={`${name}, while editing`}
-      onPointerDown={keepFocus}
-      onClick={() => update(refuseWhileViewing)}
-    >
-      <span>{name}</span>
-    </button>
   )
 }
 
