@@ -149,7 +149,7 @@ export function songCommands(on: {
     {
       title: 'Options',
       words: 'title artist strum look dark',
-      keys: [],
+      keys: ['Ctrl+,'],
       run: on.showOptions,
     },
     { title: 'Help', keys: ['?', 'F1'], run: on.openHelp },

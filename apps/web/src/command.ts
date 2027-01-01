@@ -213,6 +213,9 @@ export type Command = {
   // Whether what is selected has it already: the mark, or of a choice this
   // answer. A press then takes a mark off.
   isInForce?: (editor: Editor) => boolean
+  // The key every application has for it, which is answered on every
+  // screen and wherever the keys are going (`appKeys.ts`).
+  appKey?: string
   // The key that runs it, as `keyOf` writes keys: 'Ctrl+Shift+Z'.
   key?: string
   // A second key for it, nearer the hand than the first.

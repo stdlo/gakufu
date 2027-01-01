@@ -1,18 +1,14 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { appKeyOf } from './appKeys.ts'
 
 // What is typed in, dragged, or opened where it is pressed.
 const TAKES_THE_PRESS =
   'input:not([type=checkbox], [type=radio]), select, textarea'
 
-// Ctrl+S, or with Command on a Mac, which saves a copy wherever the keys go.
-function savesCopy({ key, ctrlKey, metaKey }: KeyboardEvent): boolean {
-  return (ctrlKey || metaKey) && key.toLowerCase() === 's'
-}
-
 // A field with no button to press after it. What was typed is taken at Enter, as
-// the field is left, and before anything else is done: before a button acts or a
-// copy is saved, before another screen comes, and before the page goes. Where it
+// the field is left, and before anything else is done: before a button acts or the
+// key that saves, before another screen comes, and before the page goes. Where it
 // can't be, the field is as it was, and nothing else is done by that press, so
 // that why is still there to be read.
 export function TypedField(props: {
@@ -74,7 +70,7 @@ export function TypedField(props: {
       if (!isIn) takeBefore(event)
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (savesCopy(event)) takeBefore(event)
+      if (appKeyOf(event) === 'save') takeBefore(event)
     }
     const listening = new AbortController()
     const { signal } = listening

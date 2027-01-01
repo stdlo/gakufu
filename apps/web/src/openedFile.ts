@@ -65,14 +65,39 @@ export async function saveWithOriginal(
   await saveScore(score)
 }
 
+// What was opened: a score, with what importing it dropped or changed, or a
+// song, with what reading it left out.
+type Opened =
+  | { id: string; report?: ImportReport }
+  | { id: string; told: Told[] }
+
+// Saves the one score in the files that were chosen or dropped, or says why
+// not. An .mxl file may come with the .omr file made with it.
+export async function openChosen(
+  files: File[],
+): Promise<Opened | { refusal: string }> {
+  const projects = files.filter(isProjectFile)
+  const [file, ...others] = files.filter((chosen) => !isProjectFile(chosen))
+  if (!file) {
+    return { refusal: 'An .omr file needs its .mxl file. Choose both at once.' }
+  }
+  if (others.length > 0 || projects.length > 1) {
+    return { refusal: 'One score at a time: a file, or an .mxl with its .omr.' }
+  }
+  try {
+    return await saveOpened(file, projects[0])
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error)
+    return { refusal: `${file.name} could not be opened. ${why}` }
+  }
+}
+
 // Saves the score or the song in `file`, and with a project file the pages
 // beside a score.
 export async function saveOpened(
   file: File,
   project: File | undefined,
-): Promise<
-  { id: string; report?: ImportReport } | { id: string; told: Told[] }
-> {
+): Promise<Opened> {
   const { readFile, readPages } = await loadReaders()
   const read = readFile(await readScoreFile(file), newId())
   const fallback = file.name.replace(/\.[^.]+$/, '')

@@ -1059,3 +1059,19 @@ test('on paper a song has no control, black letters on white, and as many column
   })
   assert.deepEqual(errors, [])
 })
+
+test('in a song the key that saves says that it is saved and saves no copy, and Ctrl with F opens Find', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  let copies = 0
+  page.on('download', () => copies++)
+  await page.keyboard.press('Control+s')
+  await page
+    .getByRole('status')
+    .getByText('Saved. Every change is kept as you make it.')
+    .waitFor()
+  assert.equal(copies, 0)
+  await page.keyboard.press('Control+f')
+  await page.locator('.find-line').waitFor()
+  assert.deepEqual(errors, [])
+})

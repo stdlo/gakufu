@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BrowserContextOptions, Page } from 'playwright'
 import { address, libraryListed, newContext } from './app.ts'
+import { minuetScore } from './editorPage.ts'
 import { showKeyboard } from './phonePage.ts'
 import { putBook } from './savedScore.ts'
 import { emptyTrash, inTrash, openTrash, trashOf } from './trash.ts'
@@ -814,5 +815,70 @@ test('the down arrow goes to the first row and on from row to row, the up arrow 
   await page.keyboard.press('Enter')
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await page.title(), 'Ode to Joy · Gakufu')
+  assert.deepEqual(errors, [])
+})
+
+test('Ctrl with O, F, the comma, and S is never left to the browser: in the library, over a score, while something is typed there, in a song, and in the tools', async () => {
+  const { page, errors } = await openLibrary()
+  // Each of the keys that the page did not answer itself.
+  await page.evaluate(() => {
+    window.addEventListener('keydown', ({ key, defaultPrevented }) => {
+      const left = document.documentElement.dataset.left ?? ''
+      if (!defaultPrevented && 'ofs,'.includes(key)) {
+        document.documentElement.dataset.left = left + key
+      }
+    })
+  })
+  const pressAll = async (where: string) => {
+    for (const key of ['o', 'f', ',', 's']) {
+      await page.keyboard.press(`Control+${key}`)
+      // What a key opened is closed before the next.
+      await page.keyboard.press('Escape')
+    }
+    assert.equal(
+      await page.evaluate(() => document.documentElement.dataset.left),
+      undefined,
+      where,
+    )
+  }
+  await pressAll('in the library')
+  await page.getByRole('link', { name: /^Ode to Joy/ }).click()
+  await page.locator('.systems svg').first().waitFor()
+  await pressAll('over a score')
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('textbox', { name: 'Title' }).focus()
+  await pressAll('in a field of a score')
+  await page.goto(`${address}#/tools/metronome`)
+  await page.locator('.tools-over').waitFor()
+  await pressAll('in the tools')
+  await page.goto(`${address}#/`)
+  await page.getByRole('button', { name: 'New score' }).click()
+  await page.getByLabel('Title').fill('Paper Kites')
+  await page.getByText('Song', { exact: true }).click()
+  await page.getByRole('button', { name: 'Make a song' }).click()
+  await page.locator('.song').waitFor()
+  await pressAll('in a song, while its text is typed')
+  assert.deepEqual(errors, [])
+})
+
+test('in the library Ctrl with O opens the file chooser of Import, whose file is opened, Ctrl with F goes to the search, and Ctrl with the comma opens Options', async () => {
+  const { page, errors } = await openLibrary()
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.keyboard.press('Control+o'),
+  ])
+  assert.equal(chooser.isMultiple(), true)
+  await chooser.setFiles(minuetScore)
+  await page.locator('.systems svg').first().waitFor()
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await libraryListed(page)
+
+  await page.keyboard.press('Control+f')
+  await page.keyboard.type('ode')
+  const box = page.getByRole('searchbox', { name: 'Search the library' })
+  assert.equal(await box.inputValue(), 'ode')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+,')
+  await page.getByRole('dialog', { name: 'Options' }).waitFor()
   assert.deepEqual(errors, [])
 })

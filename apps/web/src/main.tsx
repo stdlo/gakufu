@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
+import { keepAppKeys } from './appKeys.ts'
 import { Failure } from './Failure.tsx'
 import { keepOffKeyboard } from './keyboardRoom.ts'
 import { closeOnPressOutside } from './leaving.ts'
@@ -44,6 +45,7 @@ closeOnPressOutside()
 followPointer()
 keepOffKeyboard()
 keepLinksIn()
+keepAppKeys()
 keepPageSize()
 startPlace()
 

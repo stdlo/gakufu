@@ -7,7 +7,8 @@ import {
 } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { useUnsaved } from './autosave.ts'
+import { appKeyOf, useAppKey } from './appKeys.ts'
+import { KEEP_TO_SAVE, SAVED, saveNow, useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
 import { ChangeBar } from './circle/ChangeBar.tsx'
 import type { Held } from './circle/circles.ts'
@@ -36,7 +37,6 @@ import {
   commandById,
   commandFor,
   isOffered,
-  keyOf,
   keysOf,
   refuseUnoffered,
   whereOf,
@@ -50,6 +50,7 @@ import {
   NORMAL,
   partAtSelection,
   refuse,
+  say,
 } from './editor.ts'
 import { Fingering } from './Fingering.tsx'
 import { ImportedChanges } from './ImportedChanges.tsx'
@@ -580,16 +581,23 @@ export function EditorScreen(props: {
     }
   }
 
+  useAppKey('find', () => run(commandById('find')))
+  // The key that saves has nothing left to do but to say so: the score is
+  // stored once more first, and what the browser refuses to store is said
+  // over the score.
+  useAppKey('save', () => {
+    if (isUnkept()) update((editor) => refuse(editor, KEEP_TO_SAVE))
+    else {
+      void saveNow().then(
+        () => update((editor) => say(editor, SAVED)),
+        () => undefined,
+      )
+    }
+  })
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      // Saving a copy works wherever the keys are going, a text box
-      // included, in place of the browser saving the page.
-      const save = commandById('saveCopy')
-      if (keyOf(event) === save.key) {
-        event.preventDefault()
-        run(save)
-        return
-      }
+      if (appKeyOf(event)) return
       // Escape does one thing. It ends a take or step entry, or one that is
       // starting, wherever the keys are going, and does nothing while a take
       // is put right; or else what the control with the focus has it do; or

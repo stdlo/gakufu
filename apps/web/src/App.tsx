@@ -1,6 +1,7 @@
 import { isSharedLink, LinkError, type ImportReport } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useAppKey } from './appKeys.ts'
 import { bookAt } from './book/address.ts'
 import { loadPiece } from './book/books.ts'
 import {
@@ -14,6 +15,7 @@ import {
 import { loadReport, loadScore, type KeptReport } from './db.ts'
 import { isFullScreen, setFullScreen } from './fullScreen.ts'
 import { Fetched } from './Fetched.tsx'
+import { useFilesDropped } from './filesDropped.ts'
 import { keepReport } from './keepReport.ts'
 import { Library } from './Library.tsx'
 import {
@@ -27,6 +29,8 @@ import type { ReadIn } from './ListBar.tsx'
 import { listAddress, listedAt } from './lists.ts'
 import { Opening } from './Opening.tsx'
 import { noteOpened } from './opened.ts'
+import { openChosen } from './openedFile.ts'
+import { OPTIONS } from './Options.tsx'
 import { askFirst, holdOpen, type Held } from './place.ts'
 import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
@@ -386,6 +390,28 @@ export function App() {
     showImported(id, report)
   }
 
+  // Off the library, a file that is chosen or dropped is opened as the
+  // library opens one, and one that can't be goes back there, which says
+  // why.
+  const isOffLibrary = Boolean(list || book || address)
+  const chooser = useRef<HTMLInputElement>(null)
+  async function openFiles(files: File[]) {
+    if (files.length === 0) return
+    const opened = await openChosen(files)
+    if ('refusal' in opened) {
+      setRefusal(opened.refusal)
+      location.hash = '#/'
+    } else if ('told' in opened) showRead(opened.id, opened.told)
+    else if (opened.report) void openImported(opened.id, opened.report)
+    else location.hash = `#/score/${encodeURIComponent(opened.id)}`
+  }
+  const openOffLibrary = isOffLibrary
+    ? (files: File[]) => void openFiles(files)
+    : undefined
+  useFilesDropped(openOffLibrary)
+  useAppKey('open', isOffLibrary ? () => chooser.current?.click() : undefined)
+  useAppKey('options', () => document.getElementById(OPTIONS)?.showPopover())
+
   async function showTools() {
     const { ToolsScreen } = await loadTools()
     return <ToolsScreen from={from} />
@@ -489,6 +515,18 @@ export function App() {
       <div className="under-tools" inert={isTooling}>
         {screen()}
       </div>
+      {isOffLibrary && (
+        <input
+          ref={chooser}
+          type="file"
+          multiple
+          hidden
+          onChange={({ target }) => {
+            void openFiles([...(target.files ?? [])])
+            target.value = ''
+          }}
+        />
+      )}
     </>
   )
 }

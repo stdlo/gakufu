@@ -16,7 +16,8 @@ import {
   useSyncExternalStore,
   type CSSProperties,
 } from 'react'
-import { saveNow, useUnsaved } from '../autosave.ts'
+import { useAppKey } from '../appKeys.ts'
+import { KEEP_TO_SAVE, SAVED, saveNow, useUnsaved } from '../autosave.ts'
 import { keepAwake } from '../awake.ts'
 import type { Named } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
@@ -363,6 +364,19 @@ export function SongScreen(props: {
     },
     openHelp: () => showPopover('help'),
   }
+  useAppKey('find', on.openFind)
+  // The key that saves has nothing left to do but to say so: the song is
+  // stored once more first, and what the browser refuses to store is said
+  // over the song.
+  useAppKey('save', () => {
+    if (isLinked) setNotice(KEEP_TO_SAVE)
+    else {
+      void saveNow().then(
+        () => setNotice(SAVED),
+        () => undefined,
+      )
+    }
+  })
   const commands = songCommands({
     ...on,
     song,
@@ -385,7 +399,6 @@ export function SongScreen(props: {
       else if (isFull) setFullScreen(false)
       else if (back) goBackTo(back.to)
     },
-    saveCopy: () => saveSongCopy(song),
     print,
   })
 

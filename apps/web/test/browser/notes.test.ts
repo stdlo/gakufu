@@ -1057,7 +1057,7 @@ test('“This score” is there while viewing, and what changes the score there 
   assert.deepEqual(errors, [])
 })
 
-test('what is still being typed in Options is taken before one of its buttons acts, before a copy is saved, as a press outside closes it, and before the browser goes back or loads the page again', async () => {
+test('what is still being typed in Options is taken before one of its buttons acts, before the key that saves, as a press outside closes it, and before the browser goes back or loads the page again', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
@@ -1073,8 +1073,8 @@ test('what is still being typed in Options is taken before one of its buttons ac
   const midi = menu.getByRole('button', { name: 'Export MIDI' })
   assert.equal(await file(() => midi.click()), 'One.mid')
   await title.fill('Two')
-  const copy = () => page.keyboard.press('Control+s')
-  assert.equal(await file(copy), 'Two.gakufu')
+  await page.keyboard.press('Control+s')
+  assert.equal(await page.title(), 'Two · Gakufu')
 
   await title.fill('Outside')
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }

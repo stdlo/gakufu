@@ -130,12 +130,14 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Kept')
   for (const key of ['g', 'a']) await page.keyboard.press(key)
+  await openFrom(page, 'Options')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.keyboard.press('Control+s'),
+    page.getByRole('button', { name: 'Save a copy' }).click(),
   ])
   assert.equal(download.suggestedFilename(), 'Kept.gakufu')
   const file = await download.path()
+  await page.keyboard.press('Escape')
 
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await libraryListed(page)
@@ -996,19 +998,18 @@ test('undone back to what is stored, a score is not said to be unsaved', async (
   assert.deepEqual(errors, [])
 })
 
-test('the save key saves a copy while a lyric is being typed', async () => {
+test('the key that saves says that the score is saved, saves no copy, and leaves a lyric that is being typed in its box', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Sung twice')
   await page.keyboard.press('g')
   await page.keyboard.press('Escape')
   await page.keyboard.press('w')
   await page.keyboard.type('la')
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.keyboard.press('Control+s'),
-  ])
-  assert.equal(download.suggestedFilename(), 'Sung twice.gakufu')
-  assert.match(await readFile(await download.path(), 'utf8'), /"text":"la"/)
+  let copies = 0
+  page.on('download', () => copies++)
+  await page.keyboard.press('Control+s')
+  await page.getByText('Saved. Every change is kept as you make it.').waitFor()
+  assert.equal(copies, 0)
   // The box still has the keyboard, with the word as it was.
   await page.keyboard.type('ment')
   await page.keyboard.press('Enter')
@@ -1074,5 +1075,62 @@ test('an .omr file alone is told to need its .mxl file', async () => {
     await page.getByRole('alert').textContent(),
     'An .omr file needs its .mxl file. Choose both at once.',
   )
+  assert.deepEqual(errors, [])
+})
+
+test('a score from a link is said by the key that saves not to be kept', async () => {
+  const { page, errors } = await openLink(linkTo(odeToJoy()))
+  await page.locator('.systems svg').first().waitFor()
+  await page.keyboard.press('Control+s')
+  await page.getByText('Not kept. Keep it to save it.').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('over a score Ctrl with F opens Find, Ctrl with the comma Options, and Ctrl with O the file chooser, whose file is opened in the score’s place', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.keyboard.press('Control+f')
+  await page.locator('.find-line').waitFor()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+,')
+  await page.getByRole('dialog', { name: 'Options' }).waitFor()
+  await page.keyboard.press('Escape')
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.keyboard.press('Control+o'),
+  ])
+  await chooser.setFiles(minuetScore)
+  await page.getByRole('heading', { name: 'Minuet', level: 1 }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+// Drops a file with these words in it on the page.
+function dropFile(page: Page, name: string, words: string): Promise<void> {
+  return page.evaluate(
+    ([name, words]) => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File([words], name))
+      document.body.dispatchEvent(
+        new DragEvent('drop', {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer,
+        }),
+      )
+    },
+    [name, words] as const,
+  )
+}
+
+test('a file dropped on an open score is opened in its place, and one that is no music goes back to the library, which says why', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Open now')
+  const kept = scoreToFile({ ...odeToJoy(), id: 'dropped', title: 'Dropped' })
+  await dropFile(page, 'dropped.gakufu', kept)
+  await page.getByRole('heading', { name: 'Dropped', level: 1 }).waitFor()
+
+  await dropFile(page, 'notes.txt', 'Not music')
+  await libraryListed(page)
+  await page.getByRole('alert').getByText('notes.txt could not be').waitFor()
   assert.deepEqual(errors, [])
 })

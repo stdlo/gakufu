@@ -164,6 +164,7 @@ export const SCORE_COMMANDS: Command[] = [
     words: 'commands every key search typed palette',
     key: ':',
     alsoKey: 'Ctrl+K',
+    appKey: 'Ctrl+F',
     act: (shell) => shell.openFind(),
   },
   {
@@ -175,7 +176,7 @@ export const SCORE_COMMANDS: Command[] = [
     title: 'Options',
     words:
       'bigger smaller size zoom theme dark light settings how the app looks',
-    key: 'Ctrl+,',
+    appKey: 'Ctrl+,',
     act: (shell) => shell.openOptions(),
   },
   {
@@ -488,7 +489,6 @@ export const SCORE_COMMANDS: Command[] = [
     in: 'any',
     title: 'Save a copy',
     words: 'as a gakufu file',
-    key: 'Ctrl+S',
     act: (shell) => shell.saveCopy(),
   },
   {

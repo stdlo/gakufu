@@ -16,9 +16,12 @@ import { keyName } from './keyNames.ts'
 import { isReading, isTyping } from './modes.ts'
 import { pressedBy } from './pointer.ts'
 
-// A command's keys, the first before the one nearer the hand.
+// A command's keys: its own, the first before the one nearer the hand, and
+// then the one every application has for it.
 export function keysOf(command: Command): string[] {
-  return [command.key, command.alsoKey].filter((key) => key !== undefined)
+  return [command.key, command.alsoKey, command.appKey].filter(
+    (key) => key !== undefined,
+  )
 }
 
 // A command's keys as the arrows are read, which is what the app shows: those

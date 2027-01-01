@@ -1,18 +1,20 @@
 import { sampleScores, type ImportReport } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
 import { useEffect, useRef, useState } from 'react'
+import { useAppKey } from './appKeys.ts'
 import { CUT_SHORT, wasCutShort } from './cutShort.ts'
 import { clearDeleted, storeScore } from './db.ts'
 import { openHeld, readHeld, type Held } from './held.ts'
 import { Help, useHelpEntries, useHelpKeys } from './HelpPopover.tsx'
+import { useFilesDropped } from './filesDropped.ts'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import { loadEditingWhenIdle, loadIssueCounts } from './lazy.ts'
 import { LibraryHeader } from './LibraryHeader.tsx'
-import { useRowKeys } from './libraryKeys.ts'
 import { NewList, NewListOpener } from './Lists.tsx'
 import { NewScore } from './NewScore.tsx'
-import { isProjectFile, saveOpened } from './openedFile.ts'
+import { useRowKeys } from './libraryKeys.ts'
+import { openChosen } from './openedFile.ts'
 import { bringInFolder } from './openedFolder.ts'
 import { useAtPlace } from './Place.tsx'
 import { onSynced, useSyncProblem } from './place.ts'
@@ -107,7 +109,6 @@ export function Library(props: {
   const { Entries, fetchEntries } = useHelpEntries(refuse)
   const refusingHelp = refusing('help')
   useHelpKeys()
-  useRowKeys()
 
   useEffect(() => {
     void isKept().then((kept) => setAtRisk(!kept))
@@ -164,29 +165,14 @@ export function Library(props: {
     picker.click()
   }
 
-  // Opens one score. An .mxl file may come with the .omr file made with it.
   async function openFiles(files: File[]) {
     if (files.length === 0) return
     setProblem(undefined)
-    const projects = files.filter(isProjectFile)
-    const [file, ...others] = files.filter((chosen) => !isProjectFile(chosen))
-    if (!file) {
-      return refuse('An .omr file needs its .mxl file. Choose both at once.')
-    }
-    if (others.length > 0 || projects.length > 1) {
-      return refuse('One score at a time: a file, or an .mxl with its .omr.')
-    }
-    try {
-      const opened = await saveOpened(file, projects[0])
-      if ('told' in opened) props.onSongRead(opened.id, opened.told)
-      else if (opened.report) props.onImported(opened.id, opened.report)
-      else openScore(opened.id)
-    } catch (error) {
-      refuse(
-        `${file.name} could not be opened. ` +
-          (error instanceof Error ? error.message : String(error)),
-      )
-    }
+    const opened = await openChosen(files)
+    if ('refusal' in opened) refuse(opened.refusal)
+    else if ('told' in opened) props.onSongRead(opened.id, opened.told)
+    else if (opened.report) props.onImported(opened.id, opened.report)
+    else openScore(opened.id)
   }
 
   async function openFolder(files: File[]) {
@@ -205,25 +191,9 @@ export function Library(props: {
     await listAll()
   }
 
-  // Files may be dropped anywhere on the page, where the browser would
-  // otherwise leave the app to show or download them.
-  useEffect(() => {
-    const allow = (event: DragEvent) => {
-      if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
-    }
-    const drop = (event: DragEvent) => {
-      const files = [...(event.dataTransfer?.files ?? [])]
-      if (files.length === 0) return
-      event.preventDefault()
-      void openFiles(files)
-    }
-    window.addEventListener('dragover', allow)
-    window.addEventListener('drop', drop)
-    return () => {
-      window.removeEventListener('dragover', allow)
-      window.removeEventListener('drop', drop)
-    }
-  })
+  useFilesDropped((files) => void openFiles(files))
+  useAppKey('open', () => choose('files'))
+  useRowKeys()
 
   // The sample scores that are not in the library, as in one that was begun
   // before a sample was added to the app: “New score” has them.

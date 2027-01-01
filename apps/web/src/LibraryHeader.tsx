@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { useAppKey } from './appKeys.ts'
 import { Icon } from './icons.tsx'
 import { isUnderTools } from './leaving.ts'
 import { OrderMenu } from './OrderMenu.tsx'
@@ -93,6 +94,7 @@ export function LibraryHeader(props: {
     flushSync(() => setOpen(true))
     box.current?.focus()
   }
+  useAppKey('find', open)
 
   // Where the box has room in the row it stays there, and so does the keyboard,
   // as a button that is not shown takes no focus. Where the box stood in the

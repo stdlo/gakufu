@@ -14,6 +14,7 @@ import {
   firstVoice,
   newRecorderScore,
   openApp,
+  openFrom,
   openSample,
   openVersesAsText,
   versesBox,
@@ -682,14 +683,18 @@ test('the words of an open text are kept when the score is left, reloaded, or sa
   await openTuneToSing(page)
   await openVersesAsText(page)
   await page.keyboard.type('Ho-ly')
+  await openFrom(page, 'Options')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.keyboard.press('Control+s'),
+    page.getByRole('button', { name: 'Save a copy' }).click(),
   ])
   assert.match(await readFile(await download.path(), 'utf8'), /"text":"Ho"/)
+  // The first leaves the box of the note, and the second Options.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
   assert.equal(await page.locator('.verse-text').count(), 0)
 
-  await page.keyboard.press('Shift+Enter')
+  await openVersesAsText(page)
   await page.keyboard.press('Control+End')
   await page.keyboard.type(' ho-ly')
   assert.equal(await wordsSaved(page), 'Ho- ly ho- | ly . . | . . . | .')

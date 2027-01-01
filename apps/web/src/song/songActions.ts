@@ -24,7 +24,7 @@ export const SONG_ACTIONS: SongAction[] = [
   {
     does: 'saveCopy',
     label: 'Save a copy',
-    keys: ['Ctrl+s'],
+    keys: [],
     words: 'file backup download',
   },
   MAKE_SCORE,

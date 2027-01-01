@@ -390,7 +390,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- `Ctrl+F` opens Find, and in the library goes to the search; `Ctrl+O` opens a file from anywhere; `Ctrl+,` opens Options on every screen; and `Ctrl+S` says that the score or the song is saved, where it saved a copy. The browser answers none of them.
 - The down and up arrows go from row to row in the library, and Enter opens the row.
+- A file dropped on an open score, a song, or a book is opened, where the browser left the app to show it.
 - `Ctrl` with the wheel, and a pinch on a trackpad, make the music larger where the pointer is, and never the whole page.
 - The app starts in the colours of your theme, light or dark, where it flashed white first, and the bar of the installed window is the theme's, where it was red.
 - The browser's tooltips are gone. A score's status line names the button under the pointer, with its key, and says why a dimmed one does nothing.

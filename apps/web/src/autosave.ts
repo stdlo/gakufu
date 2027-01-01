@@ -41,6 +41,11 @@ export function isUnsaved(): boolean {
   return unsaved
 }
 
+// What the key that saves says, as there is nothing left for it to do, and
+// what it says of a score or a song from a link, which is kept nowhere.
+export const SAVED = 'Saved. Every change is kept as you make it.'
+export const KEEP_TO_SAVE = 'Not kept. Keep it to save it.'
+
 export function useUnsaved(): boolean {
   return useSyncExternalStore((listener) => {
     listeners.add(listener)
