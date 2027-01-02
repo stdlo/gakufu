@@ -122,5 +122,6 @@ export function versionFor({
   return duration === undefined ? 1 : SONG_VERSION
 }
 
-// Where a chord stands in a song.
-export type ChordPlace = { section: number; line: number; chord: number }
+// Where a line stands in a song, and where a chord does.
+export type LinePlace = { section: number; line: number }
+export type ChordPlace = LinePlace & { chord: number }

@@ -4,7 +4,14 @@ import { movedChordName, type KeySignature } from '@gakufu/core/chordText'
 import { isChordName } from './chordNames.ts'
 import { inOctave, keyMoved, keyOf, semitonesAbove } from './key.ts'
 import { chordsOf, lineWithNames, type NewNames } from './chords.ts'
-import { SongError, type ChordPlace, type Song, type Unmoved } from './song.ts'
+import {
+  SongError,
+  type ChordPlace,
+  type Line,
+  type LinePlace,
+  type Song,
+  type Unmoved,
+} from './song.ts'
 import { createTeller, type Told } from './told.ts'
 
 // The highest fret a capo goes to.
@@ -222,22 +229,71 @@ export function renameChordAt(song: Song, place: ChordPlace, to: string): Song {
   if (!line || !chordsOf(line)[place.chord]) {
     throw new RangeError('No chord at this place of the song')
   }
-  const names: NewNames = {
-    chord: (name, index) => (index === place.chord ? to : name),
+  return withLine(song, place, lineWithNames(line, nameAt(place.chord, to)))
+}
+
+// Another name for one chord of a line, by its number among them.
+function nameAt(chord: number, to: string): NewNames {
+  return {
+    chord: (name, index) => (index === chord ? to : name),
     odd: (name) => name,
     left: () => {},
   }
+}
+
+// The song with another line at a place, or with none there. A section that has
+// no line left goes with it, since one that is only named is another played again.
+function withLine(song: Song, place: LinePlace, line?: Line): Song {
   return {
     ...song,
-    sections: song.sections.map((section, sectionIndex) =>
-      sectionIndex === place.section
-        ? {
-            ...section,
-            lines: section.lines.map((other, lineIndex) =>
-              lineIndex === place.line ? lineWithNames(other, names) : other,
-            ),
-          }
-        : section,
-    ),
+    sections: song.sections.flatMap((section, index) => {
+      if (index !== place.section) return [section]
+      const lines = section.lines.toSpliced(
+        place.line,
+        1,
+        ...(line ? [line] : []),
+      )
+      return lines.length > 0 ? [{ ...section, lines }] : []
+    }),
   }
+}
+
+// The chord at one place so many semitones higher, or lower for a number below 0,
+// spelled for the key the song is in.
+export function moveChordAt(
+  song: Song,
+  place: ChordPlace,
+  semitones: number,
+): Song {
+  const line = song.sections[place.section]?.lines[place.line]
+  const chord = line && chordsOf(line)[place.chord]
+  if (!chord) throw new RangeError('No chord at this place of the song')
+  const to = movedName(chord.name, semitones, keyOfNames(song))
+  return renameChordAt(song, place, to)
+}
+
+// The song without the chord at one place. Chords that stand alone have no line
+// once the last of them is gone.
+export function withoutChordAt(song: Song, place: ChordPlace): Song {
+  const line = song.sections[place.section]?.lines[place.line]
+  if (!line || !chordsOf(line)[place.chord]) {
+    throw new RangeError('No chord at this place of the song')
+  }
+  if (line.kind !== 'words' && line.kind !== 'chords') {
+    return withLine(song, place, lineWithNames(line, nameAt(place.chord, '')))
+  }
+  const chords = line.chords.toSpliced(place.chord, 1)
+  const isNothing = line.kind === 'chords' && chords.length === 0
+  // The spaces up to a chord that stood last are for it alone.
+  const end = Math.max(chords.at(-1)?.at ?? 0, line.text.trimEnd().length)
+  const text = line.text.slice(0, end)
+  return withLine(
+    song,
+    place,
+    isNothing ? undefined : { ...line, text, chords },
+  )
+}
+
+export function withoutLine(song: Song, place: LinePlace): Song {
+  return withLine(song, place)
 }

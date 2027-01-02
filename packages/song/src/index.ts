@@ -9,6 +9,7 @@ export {
   type ChordShape,
   type ChordsLine,
   type Line,
+  type LinePlace,
   type PlacedChord,
   type PlacedText,
   type Riff,
@@ -20,12 +21,15 @@ export {
 export {
   heldName,
   HIGHEST_CAPO,
+  moveChordAt,
   renameChord,
   renameChordAt,
   shownName,
   shownSong,
   transposeSong,
   withCapo,
+  withoutChordAt,
+  withoutLine,
 } from './change.ts'
 export { isChordName } from './chordNames.ts'
 export { songToChordPro } from './chordPro.ts'
@@ -60,5 +64,5 @@ export {
   type Stroke,
   type StrumPattern,
 } from './strum.ts'
-export { songText, withText } from './text.ts'
+export { placeInText, songText, withText } from './text.ts'
 export type { Told } from './told.ts'

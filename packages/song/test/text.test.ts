@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   newSong,
+  placeInText,
+  readSong,
   SongError,
   songText,
   withText,
@@ -112,6 +114,21 @@ for (const [what, lines, text] of HARD_LINES) {
     assert.deepEqual(withText(song, text).song, song)
   })
 }
+
+test('a line of a song is found in its text with the chords over it, in a first section with no name too', () => {
+  const song = readSong(
+    'G   Em\nla  la\n\n[Chorus]\nF\nHigher\nHigher still',
+    'song',
+  ).song
+  const text = songText(song)
+  const written = (section: number, line: number) => {
+    const { start, end } = placeInText(song, { section, line })
+    return text.slice(start, end)
+  }
+  assert.equal(written(0, 0), 'G   Em\nla  la')
+  assert.equal(written(1, 0), 'F\nHigher')
+  assert.equal(written(1, 1), 'Higher still')
+})
 
 test('a section with no name or with one that no section has is written so that it reads back', () => {
   const words: Line[] = [{ kind: 'words', text: 'la la', chords: [] }]

@@ -4,6 +4,7 @@ import {
   chordNames,
   keyOf,
   heldName,
+  moveChordAt,
   newSong,
   readSong,
   renameChord,
@@ -17,6 +18,8 @@ import {
   transposeSong,
   withCapo,
   withFields,
+  withoutChordAt,
+  withoutLine,
   withText,
   type Song,
 } from '../src/index.ts'
@@ -238,6 +241,43 @@ test('one chord is made another at one place, with the signs round it', () => {
   assert.throws(
     () => renameChordAt(song, place, 'loud'),
     new SongError('“loud” is no chord’s name. Write it as “Fmaj7”.'),
+  )
+})
+
+test('the chord at one place moves by a semitone, spelled for the key, and every other stays', () => {
+  const song = songOf('Key: F\n\nF   Gm/Bb\nla  la')
+  const place = { section: 0, line: 0, chord: 1 }
+  assert.deepEqual(chordNames(moveChordAt(song, place, 1)), ['F', 'Abm/B'])
+  assert.deepEqual(chordNames(moveChordAt(song, place, -2)), ['F', 'Fm/Ab'])
+  assert.throws(
+    () => moveChordAt(song, { ...place, chord: 2 }, 1),
+    new RangeError('No chord at this place of the song'),
+  )
+})
+
+test('the chord at one place is taken away over words, among chords alone, and over a riff', () => {
+  const song = songOf(
+    '[Verse]\nG   Em\nla  la\n\n[Intro]\nC  D\n\n[Riff]\nAm  G\ne|-0-2-|\nB|-1-3-|',
+  )
+  const without = (section: number, chord: number) =>
+    songText(withoutChordAt(song, { section, line: 0, chord }))
+  assert.match(without(0, 0), /^\[Verse\]\n {4}Em\nla {2}la\n/)
+  assert.match(without(1, 1), /\[Intro\]\nC *\n/)
+  assert.match(without(2, 0), /\[Riff\]\n {4}G\ne\|-0-2-\|\n/)
+})
+
+test('chords that stand alone have no line once the last is taken away, and a section none once its last line is', () => {
+  const song = songOf('[Verse]\nla la\nlo lo\n\n[Intro]\nC\n\n[Verse 2]\nle le')
+  const intro = { section: 1, line: 0 }
+  const names = ({ sections }: Song) => sections.map(({ name }) => name)
+  assert.deepEqual(names(withoutChordAt(song, { ...intro, chord: 0 })), [
+    'Verse',
+    'Verse 2',
+  ])
+  assert.deepEqual(names(withoutLine(song, intro)), ['Verse', 'Verse 2'])
+  assert.equal(
+    songText(withoutLine(song, { section: 0, line: 0 })),
+    '[Verse]\nlo lo\n\n[Intro]\nC\n\n[Verse 2]\nle le',
   )
 })
 

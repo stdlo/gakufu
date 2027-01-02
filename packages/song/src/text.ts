@@ -18,7 +18,14 @@ import { linesOfText } from './read/line.ts'
 import { withRiffs } from './read/riffs.ts'
 import { orSongError } from './refusals.ts'
 import { areSame } from './same.ts'
-import type { ChordsLine, Line, Section, Song, WordsLine } from './song.ts'
+import type {
+  ChordsLine,
+  Line,
+  LinePlace,
+  Section,
+  Song,
+  WordsLine,
+} from './song.ts'
 import { createTeller, type Told } from './told.ts'
 
 function read(text: string): { sections: Section[]; told: Told[] } {
@@ -136,12 +143,38 @@ function headOf(section: Section): string {
   return isPlain ? plain : writtenSection(section)
 }
 
+// What a section is written as: its name over it, which the first may be without,
+// and its lines.
+function writtenIn(section: Section, index: number) {
+  const isBare =
+    index === 0 && section.name === undefined && section.times === undefined
+  return {
+    heads: isBare ? [] : [headOf(section)],
+    lines: writeLines(section.lines),
+  }
+}
+
 export function songText({ sections }: Pick<Song, 'sections'>): string {
-  const pieces = sections.map((section, index) => {
-    const isBare =
-      index === 0 && section.name === undefined && section.times === undefined
-    const lines = writeLines(section.lines)
-    return (isBare ? lines : [headOf(section), ...lines]).join('\n')
-  })
-  return pieces.join('\n\n')
+  return sections
+    .map(writtenIn)
+    .map(({ heads, lines }) => [...heads, ...lines].join('\n'))
+    .join('\n\n')
+}
+
+// Where a line of the song starts and ends in its text. One with chords over its
+// words is two lines there.
+export function placeInText(
+  { sections }: Pick<Song, 'sections'>,
+  { section, line }: LinePlace,
+): { start: number; end: number } {
+  const over = songText({ sections: sections.slice(0, section) })
+  const own = sections[section]
+  const { heads, lines } = own
+    ? writtenIn(own, section)
+    : { heads: [], lines: [] }
+  const before = [...heads, ...lines.slice(0, line)]
+    .map((written) => `${written}\n`)
+    .join('')
+  const start = (over && `${over}\n\n`).length + before.length
+  return { start, end: start + (lines[line]?.length ?? 0) }
 }
