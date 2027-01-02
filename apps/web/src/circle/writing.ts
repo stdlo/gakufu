@@ -55,6 +55,11 @@ export function goOnWriting(editor: Editor, writing: Editor): Editor {
     lastPitch,
   }
   if (editor.score === score) return goingOn
+  // With measures put in or taken out its place is that of other music, or of
+  // none, and it goes on from what was changed.
+  if (editor.score.measures.length !== score.measures.length) {
+    return { ...editor, mode, duration, isLengthChosen }
+  }
   const changed = editor.selection?.head
   const last =
     selection && eventAtTick(editor.score, cursorAt(score, selection.head))

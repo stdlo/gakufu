@@ -10,7 +10,7 @@ import {
   TICKS_PER_QUARTER,
   type EventRef,
 } from '@gakufu/core'
-import { remove } from '../src/changes.ts'
+import { remove, removeMeasures } from '../src/changes.ts'
 import { addAbove } from '../src/chordNotes.ts'
 import {
   choiceAt,
@@ -237,6 +237,17 @@ function madeAt(
   const holding = { ...select(writing, eventOf(event)), mode: NORMAL }
   return goOnWriting(change(holding), writing)
 }
+
+test('after the measure that is held is deleted, writing goes on in the one that takes its place', () => {
+  const ode = setEditing(openScore(odeToJoy()), true)
+  const last = { ...eventOf(0), measure: ode.score.measures.length - 1 }
+  const writing = toggleNotes(select(ode, last))
+  const deleted = madeAt(writing, 0, removeMeasures)
+  assert.equal(deleted.score.measures.length, writing.score.measures.length - 1)
+  assert.equal(deleted.mode.name, 'notes')
+  assert.deepEqual([deleted.cursor.measure, deleted.cursor.tick], [0, 0])
+  assert.deepEqual(deleted.selection?.head, eventOf(0))
+})
 
 test('after a choice, and after an undo of it, writing goes on where it was', () => {
   const ode = setEditing(openScore(odeToJoy()), true)
