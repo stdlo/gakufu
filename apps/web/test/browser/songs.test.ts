@@ -274,6 +274,33 @@ test('a press on a chord shows its shape there and plays it, and a new name goes
   assert.deepEqual(errors, [])
 })
 
+test('a chord’s new name that is being typed is taken by the key that saves, as Enter takes it, and as the browser goes back, and one that is no chord’s is refused where it is', async () => {
+  const { page, errors } = await openApp()
+  await paste(page)
+  const popover = page.getByRole('dialog', { name: 'Chord' })
+  const name = popover.getByLabel('Make it')
+  const verse = sheet(page).locator('section').nth(1)
+  await button(verse, 'Em').click()
+  await name.fill('H9')
+  await page.keyboard.press('Control+s')
+  await popover.getByText('“H9” is no chord’s name.').waitFor()
+  assert.equal(await name.inputValue(), 'H9')
+  await name.fill('Am7')
+  await page.keyboard.press('Control+s')
+  await page
+    .getByRole('status')
+    .getByText('Saved. Every change is kept as you make it.')
+    .waitFor()
+  await button(verse, 'F').last().click()
+  await name.fill('Dm')
+  await page.goBack()
+  await openRow(page, 'Paper Kites')
+  assert.deepEqual((await chords(page)).slice(2, 7), [
+    ...['G', 'Am7', 'F', 'Dm', 'G/B'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('a chord of a section that is named again says that its new name goes to the repeats too', async () => {
   const { page, errors } = await openApp()
   await paste(page)

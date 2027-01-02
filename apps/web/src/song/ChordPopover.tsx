@@ -10,6 +10,7 @@ import {
 } from '@gakufu/song'
 import { useRef, useState } from 'react'
 import { Popover } from '../Popover.tsx'
+import { useTakenBefore } from '../takenBefore.ts'
 import { ChordPicture } from './ChordPicture.tsx'
 import { instrumentFor, namesFor, shapeOf, type Shapes } from './chordShapes.ts'
 
@@ -39,12 +40,16 @@ function isRepeated(song: Song, { place }: ChordHeld): boolean {
   return shown.length > 1
 }
 
+// The box waits for Enter or a button, since the new name may be for this chord
+// alone or for every one of its name, and a press outside or Escape leaves the
+// chord as it was. What would take the box away unasked has the name taken as
+// Enter has it.
 function Rename(props: {
   song: Song
   held: ChordHeld
   name: string
   shapes: Shapes
-  onChange: (change: (song: Song) => Song) => void
+  onChange: (change: (song: Song) => Song) => boolean
 }) {
   const { song, held, name, shapes } = props
   const [problem, setProblem] = useState<string>()
@@ -52,23 +57,28 @@ function Rename(props: {
   const times = timesOf(song, name)
   const only = times > 1 ? 'Here' : 'Change'
 
-  function rename(isEverywhere: boolean) {
-    const typed = input.current?.value.trim() ?? ''
+  const typedNow = () => input.current?.value.trim() ?? ''
+
+  // Whether the chord has the name that was typed.
+  function rename(isEverywhere: boolean): boolean {
+    const typed = typedNow()
     if (!isChordName(typed)) {
       setProblem(
         typed ? `“${typed}” is no chord’s name.` : 'Type the new name first.',
       )
       input.current?.focus()
-      return
+      return false
     }
     const to = heldName(song, namesFor(shapes))(typed)
-    props.onChange((song) =>
+    const isRenamed = props.onChange((song) =>
       isEverywhere
         ? renameChord(song, name, to)
         : renameChordAt(song, held.place, to),
     )
     document.getElementById(CHORD_POPOVER)?.hidePopover()
+    return isRenamed
   }
+  useTakenBefore(() => typedNow() === '' || rename(false))
 
   return (
     <form
@@ -118,7 +128,7 @@ export function ChordPopover(props: {
   held: ChordHeld | undefined
   onPlay: (name: string) => void
   // Not given for a song from a link, whose chords stay as they are.
-  onChange: ((change: (song: Song) => Song) => void) | undefined
+  onChange: ((change: (song: Song) => Song) => boolean) | undefined
   onClose: () => void
 }) {
   const { song, shapes, held } = props
