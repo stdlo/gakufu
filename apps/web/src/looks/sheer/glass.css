@@ -27,5 +27,57 @@
       0 10px 30px var(--shadow-over);
     --sheer-ink: var(--sheer-light);
     --sheer-soft: var(--sheer-light);
+    /* White notes under white words need most of the bars' colour between them,
+       and a whole panel of that would be no glass. So the panel is as clear as
+       one that holds no words, and what is read on it has a plate of its own. */
+    --sheer-under-words: color-mix(in srgb, var(--chrome) 80%, transparent);
+
+    [data-lies-over]:not(.circle-plate) {
+      background: var(--sheer-clear);
+    }
+
+    [data-lies-over]:not(.circle-plate, [role='menu'])::before {
+      content: '';
+      position: absolute;
+      inset: var(--space-4);
+      z-index: -1;
+      border-radius: inherit;
+      background: var(--sheer-under-words);
+    }
+
+    .menu
+      [role^='menuitem']:not(
+        :hover,
+        :active,
+        [aria-checked='true'],
+        [aria-expanded='true']
+      ) {
+      background: var(--sheer-under-words);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    [data-look='sheer'][data-sheer='glass'][data-dark][data-pointer='mouse'] {
+      .pod::before {
+        background: var(--sheer-clear);
+      }
+
+      .pod
+        :is(.tool, .score-name):not(
+          :hover,
+          :active,
+          [aria-pressed='true'],
+          [aria-expanded='true']
+        ),
+      .bar .find-field:not(:hover, :active, [aria-expanded='true']) {
+        background: var(--sheer-under-words);
+      }
+
+      .pod .score-name {
+        align-self: stretch;
+        align-items: center;
+        border-radius: var(--round);
+      }
+    }
   }
 }
