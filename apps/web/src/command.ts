@@ -2,7 +2,7 @@
 // and the modes it is offered in.
 
 import type { Instrument, Sound } from '@gakufu/core'
-import type { Editor, EditingMode, ModeName } from './editor.ts'
+import type { Editor, ModeName } from './editor.ts'
 import type { Picture } from './pictures.ts'
 
 // What a command can do besides change the editor.
@@ -26,14 +26,17 @@ export type Shell = {
   hearSelected: () => void
   // Opens the look-up of a chord by its name.
   openLookUp: () => void
-  openOptions: () => void
+  // Opens the sheet about the score, at the page that this way goes to.
+  openMore: (...way: string[]) => void
   openPlayIn: () => void
   print: () => void
-  // Shows or hides the list of issues.
+  // Shows the strip that the issues are gone through in, or puts it away.
   toggleIssues: () => void
+  // Shows it at the issue that was gone to.
+  showIssues: () => void
   toggleSource: () => void
-  // Shows the original pages, where the score has them.
-  showSource: () => void
+  // Puts the whole original pages away for the line of them in the strip.
+  foldSource: () => void
   detachSource: () => void
   exportMusicXml: () => void
   exportMidi: () => void
@@ -78,10 +81,10 @@ export type Kind =
   | 'score'
   | 'app'
 
-// Where a command's button stands: in a bar, in what a button of a bar opens,
-// or on the piano's window. `more` is the menu called Note: what has a `group`
-// there is one of its pictures, and the rest is listed under them by its plain
-// name, while the mode offers it.
+// Where a command's button stands: in a bar, on the piano's window, or in a
+// sheet, that about the score or `more`, which is about what is selected. What
+// has a `group` there is one of its pictures, and the rest is listed under them by
+// its plain name, while the mode offers it.
 export type Place =
   | 'top'
   | 'piano'
@@ -90,7 +93,6 @@ export type Place =
   | 'measure'
   | 'score'
   | 'marks'
-  | 'transpose'
   | 'compare'
 
 // What a command stands with in a menu of pictures. `menus.ts` says which
@@ -124,23 +126,6 @@ export type Answer = {
   meaning?: string
 }
 
-// The modes that a finger writes in with the keyboard. Notes and measures that are
-// written already are changed by the circle, which `circles.ts` has the choices of.
-type KeyboardMode = Exclude<EditingMode['name'], 'normal' | 'measures'>
-
-// Where a finger has a button besides on the keyboard: on a bar over the page or under
-// it, in “This score” or at the foot of Options, or in “More”: first there, among
-// what is added to the music, among what changes it, or among what is done with
-// the whole score. What has no place is found by the search there.
-export type TouchPlace =
-  | 'bar'
-  | 'score'
-  | 'options'
-  | 'first'
-  | 'putOn'
-  | 'around'
-  | 'whole'
-
 export type Command = {
   // A name to find the command by: the toolbar's, and Help's for its key.
   id?: string
@@ -157,10 +142,10 @@ export type Command = {
   // The instruments whose staff the command is for, when it is not for
   // every one: a piano's fingers are not a guitar's.
   on?: Instrument | Instrument[]
-  // It is offered only while Options has the keys that go from staff to
+  // It is offered only while the settings have the keys that go from staff to
   // staff go through a chord's notes first.
   chordKeys?: 'staff'
-  // It is offered only while Options has the browser's key to load the page
+  // It is offered only while the settings have the browser's key to load the page
   // again redo.
   redoKey?: 'reload'
   // Its key is typed as text in a lyric of several words. Its button does there
@@ -191,12 +176,6 @@ export type Command = {
   isRare?: true
   // What it puts on the page.
   picture?: Picture
-  // The tabs of the keyboard a finger has its button with, each by its mode.
-  keyboard?: KeyboardMode[]
-  // Where else a finger has its button. One in “More” is there wherever the
-  // keyboard or the circle has none for it. One with neither is in the menu that
-  // `button` names, or else is found by the search there.
-  touch?: TouchPlace
   // The command whose button does the same for a pointer, when this one
   // has no button of its own.
   via?: string

@@ -1,45 +1,62 @@
 // What is done with a song as it is, wherever it is from: one list, which its
-// row in the library, its own menu, and Find all read.
+// row in the library, its own sheet, and Find all read.
+
+import type { IconName } from '../icons.tsx'
 
 export type SongAction = {
   does: 'shareLink' | 'saveCopy' | 'makeScore' | 'saveChordPro' | 'print'
+  // What it is called in Find, and where its heading says the rest.
+  title: string
   label: string
-  // The kind of file it exports to another program, if it does.
-  format?: string
+  picture: IconName
   // Its keys, and what Find finds it by besides.
   keys: string[]
   words: string
 }
 
-// What makes a score of the song, which stays as it is.
-export const MAKE_SCORE: SongAction = {
-  does: 'makeScore',
-  label: 'Make sheet music',
+export const SHARE: SongAction = {
+  does: 'shareLink',
+  title: 'Share',
+  label: 'Share',
+  picture: 'share',
   keys: [],
-  words: 'score staff notes lead melody convert',
+  words: 'send give a link',
 }
 
-export const SONG_ACTIONS: SongAction[] = [
-  { does: 'shareLink', label: 'Share a link', keys: [], words: 'send give' },
+// The files a song is made into.
+export const SONG_COPIES: SongAction[] = [
   {
     does: 'saveCopy',
-    label: 'Save a copy',
+    title: 'Save a copy as a Gakufu file',
+    label: 'Gakufu file',
+    picture: 'import',
     keys: [],
-    words: 'file backup download',
+    words: 'backup download',
   },
-  MAKE_SCORE,
   {
     does: 'saveChordPro',
-    label: 'Export ChordPro',
-    format: 'ChordPro',
+    title: 'Save a copy as ChordPro',
+    label: 'ChordPro',
+    picture: 'song',
     keys: [],
-    words: 'file save cho chopro',
+    words: 'export file cho chopro',
   },
   {
     does: 'print',
-    label: 'Export PDF',
-    format: 'PDF',
+    title: 'Save a copy as PDF, or print',
+    label: 'PDF, or print',
+    picture: 'sheet',
     keys: ['Ctrl+p'],
-    words: 'print paper save',
+    words: 'export paper',
   },
 ]
+
+// What makes a score of the song, which stays as it is.
+export const MAKE_SCORE: SongAction = {
+  does: 'makeScore',
+  title: 'Turn into sheet music',
+  label: 'Sheet music',
+  picture: 'sheet',
+  keys: [],
+  words: 'make score staff notes lead melody convert',
+}

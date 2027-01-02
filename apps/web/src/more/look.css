@@ -1,23 +1,10 @@
-/* The app's own part of Options. */
+/* The page of the sheet that says how Gakufu looks. */
 
-/* A setting that is not offered keeps its room: the score of a dark page while
-   the page is light, and light or dark in a look with a ground of its own. */
-#options fieldset[hidden],
-.by-look > [hidden] {
+/* A setting that is not offered keeps its room: the score of a dark page in a look
+   with a ground of its own. */
+.more fieldset[hidden] {
   display: block;
   visibility: hidden;
-}
-
-/* What only some looks offer has one place, under the looks: light or dark,
-   or how Riso is printed. */
-.by-look {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.by-look > * {
-  grid-area: 1 / 1;
-  align-self: center;
 }
 
 /* Each setting's choices are pictures of what they give, side by side in
@@ -265,24 +252,4 @@
    score of a dark page half the row, as the paper's pictures are wide. */
 [data-setting='darkScore'] .pictures > label {
   max-width: calc((100% - 2 * var(--space-8)) / 3);
-}
-
-/* Syncing, and bringing the app up to date, are a row each: how that stands at
-   the left, and its button at the right. The round label is at the end where
-   there is one. */
-#options .last-line {
-  display: flex;
-  align-items: center;
-  gap: 0 var(--space-16);
-}
-
-#options .up-to-date {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-/* The round label is in Options on a phone alone, whose library has no room
-   for it: there it says which build it is. */
-#options .sticker {
-  display: none;
 }

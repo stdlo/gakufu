@@ -1,30 +1,23 @@
 import type { Back } from './BackLink.tsx'
 import { Icon } from './icons.tsx'
-import { Opener } from './Popover.tsx'
-import { buttonWord, commandById } from './lookup.ts'
+import { commandById } from './lookup.ts'
 import { keyName } from './keyNames.ts'
 import { useEditor } from './store.ts'
-import { isStacking } from './modes.ts'
-import { DotTool, LengthTools } from './noteTools.tsx'
 import { issuesOf } from './issues.ts'
-import type { Command } from './command.ts'
 import { IssueCount } from './Issues.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { PieceBar, wordsOf } from './PieceBar.tsx'
-import { FLAT, REST, SHARP } from './pictures.ts'
 import { usePlaying, useWaiting } from './playback.ts'
-import { PictureOpener } from './PictureMenu.tsx'
 import type { ReadIn } from './ListSteps.tsx'
 import { PlayTool } from './PlayTool.tsx'
 import { usePointer } from './pointer.ts'
 import { StepTools } from './StepTools.tsx'
-import { TABS, type Tab } from './tabs.ts'
-import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
+import { hint, Tool, type Run } from './Tool.tsx'
 import { step } from './useUndoTaps.ts'
 
 // What the top bar has words on, the least needed first: the count is told by
 // its number, and Edit is the last to lose its word. Help, the full screen,
-// and Options are signs that every app has, and never have one.
+// and ••• are signs that every app has, and never have one.
 const leastNeededWords = wordsOf([
   '.issue-count',
   '.piano',
@@ -32,7 +25,7 @@ const leastNeededWords = wordsOf([
   '.edit-score',
 ])
 
-// What a finger has beside Options once there is something to undo or redo. While
+// What a finger has beside ••• once there is something to undo or redo. While
 // the score is viewed it asks first, since nothing pressed there changes it.
 function TouchSteps({ run }: { run: Run }) {
   const isViewing = useEditor(({ mode }) => mode.name === 'view')
@@ -267,102 +260,5 @@ function WorkingTools(props: {
       </div>
       <FindField run={run} finding={props.finding} />
     </>
-  )
-}
-
-// A button that goes to a mode, pressed while it is on. A press then leaves the
-// mode, as Escape does.
-function ModeTool(props: {
-  run: Run
-  mode: Exclude<Tab, 'marks'> | 'measures'
-  word: string
-}) {
-  const { mode, word } = props
-  const isOn = useEditor((editor) => editor.mode.name === mode)
-  return (
-    <Tool
-      id={isOn ? 'normal' : mode}
-      run={props.run}
-      text={word}
-      pressed={isOn}
-    />
-  )
-}
-
-// The five tabs of the keyboard. The marks are pictures, which open under
-// theirs.
-function TabTools({ run }: { run: Run }) {
-  return TABS.map(({ tab, word }) =>
-    tab === 'marks' ? (
-      <PictureOpener key={tab} menu="marks" />
-    ) : (
-      <ModeTool key={tab} run={run} mode={tab} word={word} />
-    ),
-  )
-}
-
-// The bar for changing the score. While the score is viewed its tools are not
-// drawn, and its strip stays, as bare desk, so that nothing on the screen moves
-// as editing starts and ends. Every tool has one place, whatever the mode, in
-// groups that are joined where they are one choice: undo, the tabs of what is
-// written, the length of the next note with the rest and Chord, and what most notes are
-// given, which some modes dim. What is wanted less often is in the menus its
-// last buttons open.
-export function EditBar(props: { run: Run }) {
-  const { run } = props
-  const viewing = useEditor((editor) => editor.mode.name === 'view')
-  const stacking = useEditor(isStacking)
-  if (viewing) return <div className="bar edit" data-away />
-  return (
-    <div className="bar edit" role="toolbar" aria-label="Editing">
-      <div className="pod group">
-        <StepTools run={run} />
-      </div>
-      <div className="pod group">
-        <div className="joined modes" role="group" aria-label="What to write">
-          <TabTools run={run} />
-        </div>
-        <ModeTool run={run} mode="measures" word="Whole measure" />
-      </div>
-      <div className="pod group">
-        <div className="joined" role="group" aria-label="Length">
-          <LengthTools run={run} />
-          <DotTool run={run} />
-          <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
-        </div>
-        <Tool id="stacking" run={run} text="Chord" pressed={stacking} />
-      </div>
-      <div className="pod group">
-        <Tool id="sharpen" run={run} glyph={SHARP} glyphKind="centred" />
-        <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
-        <Tool id="tie" run={run} text="Tie" />
-        <Tool id="slur" run={run} text="Slur" />
-      </div>
-      <div className="pod group">
-        <PictureOpener menu="more" />
-        <PictureOpener menu="measure" />
-      </div>
-    </div>
-  )
-}
-
-// The button of a command that the table lists in “+”. Play in opens a panel,
-// which stands where its opener does.
-export function ListedTool(props: { command: Command; run: Run }) {
-  const { command, run } = props
-  if (command.id !== 'playIn') {
-    return (
-      <CommandTool command={command} run={run} text={buttonWord(command)} />
-    )
-  }
-  return (
-    <Opener
-      popover="play-in"
-      className="tool"
-      says={hint(command)}
-      onPointerDown={keepFocus}
-    >
-      {buttonWord(command)}
-    </Opener>
   )
 }

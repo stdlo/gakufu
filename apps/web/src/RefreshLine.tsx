@@ -4,7 +4,7 @@ import { refresh, REFRESHING, useCanRefresh, wait } from './refreshing.ts'
 // How long what came of it is said, in milliseconds. It may not hold later.
 const SAID_FOR = 8000
 
-// The line of Options that brings the app up to date at once, and says how that
+// The row that brings the app up to date at once, and says how that
 // ended.
 export function RefreshLine() {
   const canRefresh = useCanRefresh()
@@ -23,9 +23,15 @@ export function RefreshLine() {
   }
 
   return (
-    <div className="setting refresh-line">
-      <p role="status">{says}</p>
-      <button onClick={isBusy ? undefined : () => void run()}>Sync now</button>
-    </div>
+    <button
+      type="button"
+      className="setting"
+      onClick={isBusy ? undefined : () => void run()}
+    >
+      <span>Sync now</span>
+      <span className="detail" role="status">
+        {says}
+      </span>
+    </button>
   )
 }

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import {
   answersFound,
   choicesFound,
@@ -12,19 +12,19 @@ import {
   type Question,
 } from './choices.ts'
 import type { Group } from './command.ts'
-import { FoundRows, listing, rowId, rowOf, scrolledTo } from './FoundRows.tsx'
+import { rowOf } from './choiceRow.ts'
+import { FIND, FoundRows, listing, rowId, scrolledTo } from './FoundRows.tsx'
 import { nextInGrid } from './gridKeys.ts'
 import type { HelpEntry } from './helpEntries.ts'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { keyName } from './keyNames.ts'
-import { closingFirst, CommandGroup, commandsAt } from './CommandMenu.tsx'
-import { KIND_WORD } from './kinds.ts'
 import { isOffered, offeredWhen, whereOf, type Where } from './lookup.ts'
 import {
   commandsIn,
   commandsOf,
   MENUS,
+  type Menu,
   type MenuName,
   menuId,
 } from './menus.ts'
@@ -62,6 +62,9 @@ export function PictureOpener({ menu }: { menu: MenuName }) {
     </Opener>
   )
 }
+
+// What a sheet finds by typing that has no pictures of its own.
+const EVERYTHING: Menu = { title: 'Everything', groups: [] }
 
 // What unfolds the rest of a group, which stands last in it.
 type Unfolder = { unfolds: Group; count: number }
@@ -168,33 +171,21 @@ function Looked(props: { choice: Choice; where: Where }) {
   )
 }
 
-// What Note has under its pictures: what is done to what is selected, and the
-// keys of the mode at hand, each by its plain name, since none of them puts a
-// mark of its own on the page. Only what the mode offers is listed.
-function Named(props: { where: Where; run: Run }) {
-  const offered = commandsAt('more').filter(
-    (command) => !command.group && isOffered(command, props.where),
-  )
-  return [...Map.groupBy(offered, ({ kind }) => kind)].map(
-    ([kind, commands]) => (
-      <CommandGroup
-        key={kind}
-        legend={KIND_WORD[kind]}
-        commands={commands}
-        onRun={props.run}
-      />
-    ),
-  )
-}
-
 // What is in a menu while it is open: a field that finds a thing by any word
-// for it, and under it the menu's own things as pictures, or what was found.
+// for it, and under it the menu's own things as pictures, or what was found. A
+// sheet begins with the same, and has its own rows round the pictures, if it has
+// any.
 // What asks which opens its answers in their place, with the field taking any
 // other. The keyboard stays in the field: the arrows go from one to the next,
 // and Enter chooses. What is looked at is shown on the music.
-export function Pictures(props: { menu: MenuName; run: Run }) {
-  const { menu } = props
-  const { groups, search } = MENUS[menu]
+export function Pictures(props: {
+  menu?: MenuName | undefined
+  run: Run
+  // What stands over the pictures, and under them.
+  over?: ReactNode
+  children?: ReactNode
+}) {
+  const { title, groups } = props.menu ? MENUS[props.menu] : EVERYTHING
   const { arrows } = useSettings()
   const editor = useEditor((editor) => editor)
   const isByTouch = usePointer() === 'touch'
@@ -264,7 +255,7 @@ export function Pictures(props: { menu: MenuName; run: Run }) {
 
   function run({ command, answer }: Deed) {
     noteUsed(typedName(command))
-    document.getElementById(menuId(menu))?.hidePopover()
+    input.current?.closest<HTMLElement>('[popover]')?.hidePopover()
     props.run(command, answer)
   }
 
@@ -313,7 +304,9 @@ export function Pictures(props: { menu: MenuName; run: Run }) {
       onChoose={() => choose(index)}
     />
   )
-  const asks = question?.asks ?? search
+  const asks = question?.asks ?? FIND
+
+  const isAtRest = !question && !isTyped
 
   return (
     <div className="picture-menu">
@@ -329,6 +322,7 @@ export function Pictures(props: { menu: MenuName; run: Run }) {
             <Icon name="back" />
           </button>
         )}
+        {!question && <Icon name="search" />}
         <input
           {...listing(list, at)}
           ref={input}
@@ -347,12 +341,15 @@ export function Pictures(props: { menu: MenuName; run: Run }) {
             setLooked(undefined)
           }}
         />
-        <p className="looked" role="status">
-          {/* A row that was found says the rest itself. */}
-          {why ??
-            (choice && !isTyped && <Looked choice={choice} where={where} />)}
-        </p>
+        {(items.length > 0 || groups.length > 0) && (
+          <p className="looked" role="status">
+            {/* A row that was found says the rest itself. */}
+            {why ??
+              (choice && !isTyped && <Looked choice={choice} where={where} />)}
+          </p>
+        )}
       </div>
+      {isAtRest && props.over}
       {isTyped ? (
         <FoundRows
           id={list}
@@ -363,12 +360,12 @@ export function Pictures(props: { menu: MenuName; run: Run }) {
           chosen={at}
           onChoose={choose}
         />
-      ) : (
+      ) : items.length === 0 ? null : (
         <div
           id={list}
           className="tiles"
           role="listbox"
-          aria-label={question?.title ?? MENUS[menu].title}
+          aria-label={question?.title ?? title}
           onPointerDown={keepFocus}
           onPointerLeave={() => setLooked(undefined)}
         >
@@ -386,7 +383,7 @@ export function Pictures(props: { menu: MenuName; run: Run }) {
                 key={group}
                 className="tile-group"
                 role="group"
-                aria-label={heading ?? MENUS[menu].title}
+                aria-label={heading ?? title}
               >
                 {heading && <h3 aria-hidden="true">{heading}</h3>}
                 {own.map((item) => tile(item, items.indexOf(item)))}
@@ -395,9 +392,7 @@ export function Pictures(props: { menu: MenuName; run: Run }) {
           )}
         </div>
       )}
-      {menu === 'more' && !question && !isTyped && (
-        <Named where={where} run={closingFirst(menuId(menu), props.run)} />
-      )}
+      {isAtRest && props.children}
     </div>
   )
 }

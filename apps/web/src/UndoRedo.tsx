@@ -37,7 +37,7 @@ export function UndoRedo(props: Steps) {
   )
 }
 
-// The same for a finger, beside Options, once there is something to undo or redo.
+// The same for a finger, beside •••, once there is something to undo or redo.
 export function StepsByTouch(props: Steps) {
   if (!props.canUndo && !props.canRedo) return null
   return (

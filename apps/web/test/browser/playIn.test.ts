@@ -7,15 +7,17 @@ import { test } from 'node:test'
 import { address } from './app.ts'
 import { savedScore } from './savedScore.ts'
 import {
-  openScript,
+  chooseIn,
   chooseInWindow,
+  LENGTHS_PAGE,
   newPianoScore,
   newRecorderScore,
   openApp,
-  openPanel,
-  openOptions,
+  openMore,
   openPlayIn,
   openSample,
+  openScript,
+  openSelected,
   playAt,
   staffMeasures,
 } from './editorPage.ts'
@@ -28,7 +30,6 @@ import {
   goToScore,
   isPressed,
   namesAndLengths,
-  openTranspose,
   playTwoHands,
   press,
   putInScore,
@@ -79,7 +80,7 @@ test('closing the panel ends what was started from it', async () => {
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByText('Counting in').waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
-  await openPanel(page, 'Play in')
+  await chooseIn(page, LENGTHS_PAGE, 'Play in')
   await page.getByRole('button', { name: 'Start' }).waitFor()
   await page.getByRole('button', { name: 'Close' }).click()
   // The score is its own again: a typed note is written.
@@ -354,7 +355,7 @@ test('opening another popover does not end a take, and Escape then does', async 
   await page.getByRole('button', { name: 'Start' }).click()
   const stop = page.getByRole('button', { name: 'Stop' })
   await stop.waitFor()
-  for (const open of [openTranspose, openOptions]) {
+  for (const open of [openMore, openSelected]) {
     await open(page)
     assert.equal(await stop.isVisible(), true)
   }
@@ -441,7 +442,7 @@ test('a MIDI take on a piano part goes to the selected staff, or to both when as
   await putInScore(page)
   assert.deepEqual(await firstNotes(), ['C3+C5', ''])
   await page.keyboard.press('Control+z')
-  await openPanel(page, 'Play in')
+  await chooseIn(page, LENGTHS_PAGE, 'Play in')
   await playTwoHands(page)
   await press(page, 'Both, split at middle C')
   await putInScore(page)
@@ -461,7 +462,7 @@ test('with measures selected on both staves, a take goes to both unless told oth
   await page.keyboard.press('e')
   await page.keyboard.press('m')
   await page.keyboard.press('m')
-  await openPanel(page, 'Play in')
+  await chooseIn(page, LENGTHS_PAGE, 'Play in')
   await playTwoHands(page)
   assert.equal(await isPressed(page, 'Both, split at middle C'), 'true')
   assert.deepEqual(errors, [])

@@ -52,7 +52,7 @@
 /* The score is a sheet of paper on a desk. The room under it lets its end be
    scrolled up the screen. It is the page's own, since padding of the desk
    would keep that from being less high beside a panel. The sheet is dressed
-   for itself, as a picture in Options is, since a dark theme may leave it
+   for itself, as a picture in Look is, since a dark theme may leave it
    light: its ink is its own, and so are the colours of what is laid over the
    music. */
 .page {
@@ -542,7 +542,7 @@
   outline: 2px solid var(--accent);
 }
 
-/* What stands beside the score: the list of its issues, and the fingering. */
+/* The fingering, which stands beside the score. */
 .side {
   background: var(--chrome);
 }
@@ -562,89 +562,6 @@
 
 .work > :is([data-at='bottom'], [data-under]) {
   border-top: var(--line) solid var(--edge);
-}
-
-/* The issues: a line for each, and under the one looked at, what can be done
-   about it. The lines scroll under the heading, whose buttons stay in
-   sight. */
-.issues {
-  grid-area: issues;
-  display: flex;
-  flex-direction: column;
-  padding: var(--space-12) 0 0;
-  overflow: hidden;
-}
-
-.issues .lines {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  margin-top: var(--space-8);
-  padding: 0 var(--space-12) var(--space-12);
-}
-
-.issues header {
-  padding: 0 var(--space-12);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-}
-
-.issues :is(h2, p) {
-  margin: 0;
-}
-
-/* The way from the score to the original pages and back, where they take
-   turns: phone.css shows it. */
-.issues .original {
-  display: none;
-}
-
-/* What came of the import, which is only to know. */
-.issues .imported {
-  margin-top: var(--space-12);
-  border-top: var(--line) solid var(--edge);
-  color: var(--soft);
-  font-size: var(--text-small);
-}
-
-.issues .imported h2 {
-  font-size: inherit;
-}
-
-.issues ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.issues ol > li {
-  border-top: var(--line) solid var(--edge);
-}
-
-.issues li[aria-current] {
-  background: var(--paper);
-}
-
-.issue-line {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-8);
-  width: 100%;
-  padding: var(--space-8) var(--space-4);
-  border: 0;
-  border-radius: 0;
-  background: none;
-  text-align: left;
-}
-
-.issues .fixes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-6);
-  padding: 0 var(--space-4) var(--space-12);
 }
 
 /* One note of a chord that is picked to be changed alone: a line in the

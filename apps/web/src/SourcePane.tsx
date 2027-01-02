@@ -4,7 +4,7 @@ import { useInSight } from './inSight.ts'
 import { enlargeByPinch } from './larger.ts'
 import { select } from './selection.ts'
 import { SourcePage } from './SourcePage.tsx'
-import { turnToScore, type OpenSource } from './source.ts'
+import type { OpenSource } from './source.ts'
 import { issuesOf } from './issues.ts'
 import { update, useEditor } from './store.ts'
 
@@ -12,8 +12,7 @@ function showCurrent(pane: HTMLElement): void {
   pane.querySelector('.current')?.scrollIntoView({ block: 'center' })
 }
 
-// The pages the score was recognized from, beside the score or, on a small
-// screen, in its place. The measure being edited is outlined on its page and
+// The pages the score was recognized from, beside the score. The measure being edited is outlined on its page and
 // kept in sight, the measures the engine was unsure of are tinted and say so
 // when pointed at, and a click on a measure goes to it in the score.
 export function SourcePane(props: {
@@ -43,12 +42,11 @@ export function SourcePane(props: {
     if (index === -1) return
     const first = { part: 0, staff: 0, measure: index, voice: 0, event: 0 }
     update((editor) => select(editor, first))
-    turnToScore()
   }
 
   return (
     <aside
-      className={source.isInFront ? 'source in-front' : 'source'}
+      className="source"
       aria-label="Original pages"
       data-at={props.at}
       ref={pane}

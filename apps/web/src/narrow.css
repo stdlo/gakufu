@@ -56,39 +56,6 @@
   .bar.top .ends > .issue-count {
     order: 0;
   }
-
-  /* Options is whole on the screen, however the page's room is chosen. */
-  #options {
-    --room: 0.75;
-  }
-
-  /* The round label stands in Options, and says there which
-     build it is. */
-  #options .sticker {
-    display: grid;
-    margin-left: auto;
-  }
-
-  #options .build {
-    display: none;
-  }
-
-  /* Its groups stand closer, so that a score's part is whole on the screen. */
-  #options .part {
-    gap: var(--space-2);
-    padding-block: var(--space-4) var(--space-8);
-  }
-
-  /* The two rows that are left stand side by side, with no rule over them, so
-     that the part is whole on the screen. */
-  #options .about {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-16);
-  }
-
-  #options .about > .setting {
-    border-top: none;
-  }
 }
 
 @media screen and (max-width: 520px) {
@@ -167,7 +134,7 @@
     padding: var(--space-4) var(--space-12);
   }
 
-  /* The open list says it already. */
+  /* The open strip says it already. */
   .editor[data-issues] .status .issue {
     display: none;
   }
@@ -210,15 +177,6 @@
     max-height: calc(
       100dvh - var(--opener-bottom, 0px) - 4px - var(--inset-bottom)
     );
-  }
-
-  /* Room is left under it for a phone's keyboard. */
-  .palette {
-    top: 8px;
-  }
-
-  .palette .found {
-    max-height: 40dvh;
   }
 }
 

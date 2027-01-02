@@ -15,8 +15,6 @@ import { CircleTools } from './circle/CircleTools.tsx'
 import { heldAtUsualPlace } from './circle/holding.ts'
 import { saidOver } from './circle/saidOver.ts'
 import { NOTHING } from './clearOfWork.ts'
-import { CompareBar } from './CompareBar.tsx'
-import { ComparePane } from './ComparePane.tsx'
 import { endComparing, offerComparing } from './comparing.ts'
 import { useTried } from './features.ts'
 import { FindLine } from './FindLine.tsx'
@@ -25,11 +23,15 @@ import { Help } from './HelpPopover.tsx'
 import { setFullScreen, useFullScreen } from './fullScreen.ts'
 import { useSaysGaveWay } from './givingWay.ts'
 import { goBackTo } from './goingBack.ts'
-import { EditBar, TopBar } from './Bars.tsx'
+import { TopBar } from './Bars.tsx'
+import { EditBar } from './EditBar.tsx'
 import type { KeptReport, Named } from './db.ts'
 import { arrange, type Side } from './desk.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
-import { OPTIONS, showOptions } from './Options.tsx'
+import { ScoreSheet, SOUND_PAGE } from './more/ScoreSheet.tsx'
+import { ScanStrip } from './ScanStrip.tsx'
+import { SelectedSheet } from './more/SelectedSheet.tsx'
+import { MORE, showMore } from './more/Sheet.tsx'
 import { useScoreDress, useSettings } from './settings.ts'
 import type { Command, Shell } from './command.ts'
 import {
@@ -40,7 +42,7 @@ import {
   refuseUnoffered,
   whereOf,
 } from './lookup.ts'
-import { goToIssue } from './issueActions.ts'
+import { currentIssue, goToIssue, stepIssue } from './issueActions.ts'
 import {
   byApp,
   type Editor,
@@ -79,7 +81,6 @@ import {
   touch,
 } from './modes.ts'
 import { duplicate } from './newScores.ts'
-import { Palette } from './Palette.tsx'
 import { Pasting } from './Pasting.tsx'
 import { Repeating } from './Repeating.tsx'
 import { ScoreBar } from './ScoreBar.tsx'
@@ -109,17 +110,14 @@ import { prepareToShare, shareLink, type SharedAs } from './sharing.ts'
 import { ScoreSurface } from './ScoreSurface.tsx'
 import {
   detachSource,
-  showSource,
-  showSourceBeside,
+  foldSource,
   toggleSourceShown,
   useSource,
 } from './source.ts'
 import { SourcePane } from './SourcePane.tsx'
 import { Saying, StatusLine } from './StatusLine.tsx'
-import { ThisScore } from './ThisScore.tsx'
 import { askBox } from './textBox.ts'
 import { hearSelected } from './trying.ts'
-import { IssuesPanel } from './Issues.tsx'
 import { issuesOf, type Issue } from './issues.ts'
 import { VerseText } from './VerseText.tsx'
 import {
@@ -129,7 +127,6 @@ import {
   shownScore,
 } from './verseText.ts'
 import { tabOf } from './tabs.ts'
-import { TransposePanel } from './Transpose.tsx'
 import { goToMeasure } from './selection.ts'
 import { isOfSound } from './soundNotices.ts'
 import { getEditor, setEditor, update, useEditor } from './store.ts'
@@ -169,14 +166,13 @@ function keepTyped(): void {
   if (openText(getEditor())) update(keepVerseText)
 }
 
-// Goes to an issue that was pressed, in the score and on the original pages
-// where it has them. While viewing, Change is then a tap away.
+// Goes to an issue that was pressed in the score. While viewing, Change is then a
+// tap away.
 function goTo(issue: Issue): void {
   keepingTyped((editor) => touch(goToIssue(editor, issue), NORMAL))
-  showSource()
 }
 
-// Does what a button of the list of issues says. While viewing nothing else
+// Does what a button of the strip over the music says. While viewing nothing else
 // changes the score: this turns editing on as well, which has Undo at the top.
 function fix(change: (editor: Editor) => Editor): void {
   keepingTyped((editor) => change(setEditing(touch(editor, NORMAL), true)))
@@ -298,6 +294,15 @@ export function EditorScreen(props: {
     if (isPhone) for (const close of Object.values(change)) close(false)
     change[one](isShown)
   }
+  // The strip begins with the line of the scan, and the whole page is a press away.
+  function openStrip() {
+    foldSource()
+    show('issues', true)
+  }
+  function stopChecking() {
+    update(endComparing)
+    show('issues', false)
+  }
   const settings = useSettings()
   const hasKeyboard = useHasKeyboard()
   // A score that has its original pages can be compared with them.
@@ -306,12 +311,10 @@ export function EditorScreen(props: {
     setEditor(offerComparing(getEditor(), canCompare))
   }, [id, canCompare])
   const isComparing = useEditor((editor) => editor.comparing === 'on')
-  const showsPages = (source?.shown === true || isComparing) && !isFull
-  // A phone has no room for the list beside a page that is compared, which tells
-  // of the issues of its measure.
-  const isIssuesOn = hasIssues && !(isPhone && isComparing)
-  const showsIssues = isIssuesOn && !isFull
-  const isFingeringOn = hasFingering && !(isPhone && isIssuesOn)
+  const showsPages = source?.shown === true && !isFull
+  const isChecking = hasIssues || isComparing
+  const showsStrip = isChecking && !isFull
+  const isFingeringOn = hasFingering && !(isPhone && isChecking)
   const showsFingering = isFingeringOn && !isFull
   // What is held has the circle of choices open by touch, and what a right click
   // is on its menu.
@@ -330,10 +333,12 @@ export function EditorScreen(props: {
     useEditor(({ passage }) => passage !== undefined) && playing
   const scoreDress = useScoreDress()
   const issueCount = useEditor((editor) => issuesOf(editor.score).length)
-  // The import report is a way in to the list until the list is open.
-  const isWayIn = !isIssuesOn && issueCount > 0
+  // What came of the import is a way in to the strip, and gives way to it.
+  const isWayIn = issueCount > 0
   const hasReport =
-    !isShortOfRoom && (isWayIn || (props.report?.items.length ?? 0) > 0)
+    !isShortOfRoom &&
+    !isChecking &&
+    (isWayIn || (props.report?.items.length ?? 0) > 0)
   const unsaved = useUnsaved()
   const print = usePrint(sayRefused)
   useUndoTaps(run)
@@ -375,8 +380,7 @@ export function EditorScreen(props: {
 
   // What is open beside the score or under it was asked for, and would go with
   // the bars.
-  const isAccompanied =
-    showsPages || showsIssues || showsFingering || showsPiano
+  const isAccompanied = showsPages || showsStrip || showsFingering || showsPiano
   // The bars go as a score is read on: its page is turned, or it plays.
   function readOn() {
     if (isReading(getEditor()) && !isAccompanied) setFullScreen(true)
@@ -440,20 +444,26 @@ export function EditorScreen(props: {
     fetchSound: (sound) => void fetchSound(sound),
     importSound: () => {
       // Its sounds are listed there.
-      const options = document.getElementById(OPTIONS)
-      if (!options?.matches(':popover-open')) options?.showPopover()
-      options?.querySelector('.sounds')?.setAttribute('open', '')
+      showMore(SOUND_PAGE)
       document.getElementById(SOUNDFONT_FILE)?.click()
     },
     openFind: () => {
+      if (!hasKeyboard) return showMore()
       prepareToShare()
       setFinding(true)
     },
     toggleSidePanel: () => show('fingering', !isFingeringOn),
     toggleIssues: () => {
-      if (!isIssuesOn && issueCount > 0) showSourceBeside()
-      if (isPhone) update(endComparing)
-      show('issues', !isIssuesOn)
+      if (isChecking) return stopChecking()
+      openStrip()
+      update((editor) =>
+        currentIssue(editor) || issueCount === 0
+          ? editor
+          : stepIssue(editor, 1),
+      )
+    },
+    showIssues: () => {
+      if (!isChecking && issueCount > 0) openStrip()
     },
     // A finger writes notes with the piano alone, so closing it is “Done”.
     togglePiano: () => {
@@ -463,17 +473,21 @@ export function EditorScreen(props: {
     showPiano: () => show('piano', true),
     hearSelected,
     openLookUp: () => document.getElementById(LOOK_UP)?.showPopover(),
-    openOptions: showOptions,
-    openPlayIn: () => document.getElementById('play-in')?.showPopover(),
+    openMore: showMore,
+    // It stands where what is checked would be, and takes its place.
+    openPlayIn: () => {
+      stopChecking()
+      document.getElementById('play-in')?.showPopover()
+    },
     print,
     toggleSource: toggleSourceShown,
-    showSource,
+    foldSource,
     detachSource: () => void detachSource(),
     exportMusicXml: () => void orSayWhy(saveMusicXml),
     exportMidi: () => void orSayWhy(saveMidi),
     shareLink: () => {
       // What came of it is said over the score, where the panel would cover it.
-      document.getElementById(OPTIONS)?.hidePopover()
+      document.getElementById(MORE)?.hidePopover()
       void shareLink(getEditor().score).then(setSharedAs)
     },
     saveCopy: () => saveCopy(getEditor().score),
@@ -539,7 +553,7 @@ export function EditorScreen(props: {
   // A take or step entry ends with the score it is played into.
   useEffect(() => dropPlayIn, [])
 
-  // Where a key or a command is run: where the editor is, and how Options
+  // Where a key or a command is run: where the editor is, and how Look
   // has one note of a chord reached, the arrow keys read, and Ctrl+R used.
   const whereNow = () => ({
     ...whereOf(getEditor()),
@@ -672,8 +686,6 @@ export function EditorScreen(props: {
     return arrange({
       ...screen,
       pages: showsPages,
-      issues: showsIssues,
-      comparing: isComparing,
       fingering:
         showsFingering && fingering !== 'float' ? fingering : undefined,
       fingeringWidth,
@@ -708,7 +720,7 @@ export function EditorScreen(props: {
       data-help={isByTouch ? 'touch' : mode}
       data-full-screen={isFull || undefined}
       data-typing={typing || undefined}
-      data-issues={showsIssues || undefined}
+      data-issues={showsStrip || undefined}
     >
       <TopBar
         run={run}
@@ -722,7 +734,7 @@ export function EditorScreen(props: {
         onFull={toggleFull}
         sidePanel={isFingeringOn}
         piano={showsPiano}
-        issues={isIssuesOn}
+        issues={isChecking}
         finding={finding}
       />
       {!isByTouch && !reading && <EditBar run={run} />}
@@ -757,28 +769,16 @@ export function EditorScreen(props: {
           onClose={props.onReportClosed}
         />
       )}
-      <div
-        className="work"
-        data-turns={desk.takesTurns || undefined}
-        style={{ gridTemplate: desk.template }}
-      >
-        {source && showsPages && !isComparing && (
+      {showsStrip && <ScanStrip run={run} onFix={fix} onClose={stopChecking} />}
+      <div className="work" style={{ gridTemplate: desk.template }}>
+        {source && showsPages && (
           <SourcePane source={source} at={desk.at.pages} />
-        )}
-        {source && isComparing && (
-          <ComparePane
-            source={source}
-            at={desk.at.pages}
-            run={run}
-            onFix={fix}
-          />
         )}
         <div className="stage">
           <ScoreSurface
             run={run}
             onIssue={(issue) => {
-              // While the score is compared, the page's pane tells of it.
-              if (!isComparing) show('issues', true)
+              if (!isChecking) openStrip()
               goTo(issue)
             }}
             keepsPlace={props.linked === undefined}
@@ -804,16 +804,6 @@ export function EditorScreen(props: {
             {isByTouch && isRepeating && <Repeating run={run} />}
           </div>
         </div>
-        {showsIssues && (
-          <IssuesPanel
-            at={desk.at.issues}
-            isUnder={desk.under.includes('issues')}
-            report={props.keptReport}
-            onGo={goTo}
-            onFix={fix}
-            onClose={() => show('issues', false)}
-          />
-        )}
         {showsFingering && (
           <Fingering
             room={room}
@@ -866,7 +856,6 @@ export function EditorScreen(props: {
                 onChange={(button) => setHeld(heldAtUsualPlace(button))}
               />
             )}
-            {isComparing && !isShortOfRoom && <CompareBar run={run} />}
           </div>
         )}
         {(isByTouch || held?.place === 'pointer') && !isTextOpen && (
@@ -885,32 +874,23 @@ export function EditorScreen(props: {
       {mode !== 'view' && (
         <>
           <PictureMenu menu="marks" run={run} about="marks" />
-          <PictureMenu menu="measure" run={run} />
           <PictureMenu menu="start" run={run} />
-          <PictureMenu menu="more" run={run} />
         </>
       )}
-      <TransposePanel run={run} />
       <Help where={whereNow()} Entries={HelpEntries} />
       <PlayIn />
       <LookUp />
-      <ThisScore
+      <ScoreSheet
         run={run}
         isLinked={props.linked !== undefined}
-        issues={isIssuesOn}
+        report={props.keptReport}
       />
+      <SelectedSheet run={run} />
       <PartAsScore
         open={partAsScore.open}
-        standsUnder={OPTIONS}
+        standsUnder={MORE}
         onMade={openStored}
       />
-      {finding && !hasKeyboard && (
-        <Palette
-          where={whereNow()}
-          onRun={run}
-          onClose={() => setFinding(false)}
-        />
-      )}
     </div>
   )
 }

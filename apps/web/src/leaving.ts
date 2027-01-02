@@ -3,8 +3,7 @@ import { noteScreen } from './helpOn.ts'
 import { hearsBack, useSystemBack } from './systemBack.ts'
 
 // What has the keyboard while it is open over the page.
-const COVERS =
-  '[popover=auto]:popover-open, .menu [role=menu], .palette, .find-line, .plus-sheet'
+const COVERS = '[popover=auto]:popover-open, .menu [role=menu], .find-line'
 // What a press outside it closes: all of those, and with a menu its button.
 const CLOSED_FROM_OUTSIDE = `${COVERS}, .menu:has([role=menu])`
 

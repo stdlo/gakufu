@@ -80,16 +80,18 @@ async function openCircle(page: Page): Promise<void> {
 // is a keyboard: “More” opens in its place, and is closed.
 export async function closeCircle(page: Page): Promise<void> {
   await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
-  const more = page.getByRole('dialog', { name: 'More' })
+  const more = page.locator('#more-selected')
   await more.getByRole('button', { name: 'Close' }).tap()
   // A choice that is made falls into the page, and lies over it till then.
   await page.locator('.circle.is-chosen').waitFor({ state: 'detached' })
 }
 
 const TABS = ['Notes', 'Words', 'Chords', 'Fingers', 'Marks']
+const IN_SIGHT = [...TABS, 'Copy', 'Paste', 'Repeat', 'This measure']
 
 // Goes to changing the score with a finger, with nothing open over it, or to
-// something else by its name: a tab of the keyboard, or what More has.
+// something else by its name: a tab of the keyboard, or what More has, where what
+// is not in sight is found by typing.
 export async function change(page: Page, what?: string): Promise<void> {
   const mode = await modeNow(page)
   if (!what) {
@@ -101,13 +103,16 @@ export async function change(page: Page, what?: string): Promise<void> {
   const keyboard = page.getByRole('toolbar', { name: 'Writing' })
   if (await keyboard.isVisible()) {
     if (TABS.includes(what)) return press(page, what)
-    await press(page, mode === 'notes' ? 'More' : 'Done')
+    await press(page, mode === 'notes' ? 'More for this note' : 'Done')
   }
   if (mode !== 'notes') await chooseOnCircle(page, 'More')
-  await page
-    .getByRole('dialog', { name: 'More' })
-    .getByRole('button', { name: what, exact: true })
-    .tap()
+  const more = page.locator('#more-selected')
+  if (IN_SIGHT.includes(what)) {
+    const row = more.getByRole('button', { name: new RegExp(`^${what}`) })
+    return row.first().tap()
+  }
+  await more.getByRole('combobox', { name: 'Find anything' }).fill(what)
+  await more.getByRole('option', { name: what }).first().tap()
 }
 
 // Taps choices of the circle one after another, and opens it first where it is
@@ -121,6 +126,12 @@ export async function chooseOnCircle(
     if (!(await circle.isVisible())) await openCircle(page)
     await circle.getByLabel(name, { exact: true }).tap()
   }
+}
+
+// Looks for something in the sheet about what is open.
+export async function find(page: Page, words: string): Promise<void> {
+  await press(page, 'More')
+  await page.getByRole('combobox', { name: 'Find anything' }).fill(words)
 }
 
 // Copies the note that is picked or selected, which its circle has in More.
@@ -351,7 +362,9 @@ export function troubles(page: Page): Promise<string[]> {
         ''
       if (name === '') found.push(`no name: ${control.outerHTML}`)
       const target = (label ?? control).getBoundingClientRect()
-      if (target.width < 44 || target.height < 44) {
+      // The browser lays out in sixty-fourths of a pixel, and may be one short.
+      const [width, height] = [target.width, target.height].map(Math.round)
+      if (Number(width) < 44 || Number(height) < 44) {
         found.push(`${name} is ${target.width} by ${target.height}`)
       }
       const isText = control.matches('input, select, textarea')
@@ -395,9 +408,7 @@ export async function assertUsable(page: Page, shown: string): Promise<void> {
 // What can be slid in what is open over the page: sideways never, and up
 // and down only when it is taller than the screen leaves it.
 export function slides(page: Page, id: string) {
-  // The part of Options that is in sight scrolls, and all of any other.
-  const body = `#${id} :is(.part:not([data-off]), .popover-body:not(:has(.part)))`
-  return page.locator(body).evaluate((body) => ({
+  return page.locator(`#${id} > .popover-body`).evaluate((body) => ({
     sideways: body.scrollWidth > body.clientWidth,
     upAndDown: body.scrollHeight > body.clientHeight,
   }))

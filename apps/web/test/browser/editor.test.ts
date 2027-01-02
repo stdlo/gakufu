@@ -9,15 +9,15 @@ import { begin } from './begun.ts'
 import { drawnAtWidth, laidOut } from './laidOut.ts'
 import { savedScore, storedScore } from './savedScore.ts'
 import {
-  openScript,
   firstVoice,
   focusedName,
   newRecorderScore,
   openApp,
   openFrom,
-  openPanel,
-  openOptions,
+  openMore,
+  openPlayIn,
   openSample,
+  openScript,
   popoversOpen,
 } from './editorPage.ts'
 
@@ -156,7 +156,7 @@ test('a command run from Find transposes the score', async () => {
   await newRecorderScore(page, 'Moved')
   await page.keyboard.press('c')
   await page.keyboard.press('Control+k')
-  await page.getByRole('combobox', { name: 'Find' }).fill('transpose up a tone')
+  await page.getByRole('combobox', { name: 'Find' }).fill('transpose 2')
   await page.keyboard.press('Enter')
 
   const score = await savedScore(page, 'Moved')
@@ -209,20 +209,17 @@ test('what an import left out is read again under the list of issues, once its b
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
   assert.equal(await bar.count(), 0)
-  await page.keyboard.press('!')
-  const list = page.getByLabel('Issues', { exact: true })
-  await list.getByText('Import report').click()
-  const tidied = list.getByText(
-    'Voices that take turns, now one voice, in measures 1 to 3',
-  )
-  assert.equal(await tidied.isVisible(), true)
+  await openMore(page, 'Import report')
+  await page
+    .getByText('Voices that take turns, now one voice, in measures 1 to 3')
+    .waitFor()
+  await page.keyboard.press('Escape')
 
-  // A score that no import made has no such line.
+  // A score that no import made has no such row.
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await openSample(page, 'Ode to Joy')
-  await page.keyboard.press('!')
-  await list.waitFor()
-  assert.equal(await list.getByText('Import report').count(), 0)
+  await openMore(page)
+  assert.equal(await page.getByText('Import report').count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -353,7 +350,7 @@ test('transposing a long score from its middle leaves the lines on the screen wh
       return over.map((system) => system.getBoundingClientRect().height)
     })
   const heightsBefore = await heights()
-  await openPanel(page, 'Transpose')
+  await openMore(page)
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   assert.deepEqual(await place(), before)
   await laidOut(page)
@@ -509,7 +506,7 @@ test('narrowing the window before a transposed long score is laid out again leav
   const before = await topOfSelectedLine(page)
   assert.ok(before !== undefined)
   await holdIdle(page, true)
-  await openPanel(page, 'Transpose')
+  await openMore(page)
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 800, height: 720 })
@@ -550,12 +547,15 @@ test('a row shown or hidden under the staves of a long score is drawn on the lin
       })
       return { first: height(systems[0]), onScreen: height(onScreen) }
     })
-  await page.getByRole('button', { name: 'Options' }).click()
-  for (const row of ['Guitar tablature', 'Recorder fingerings', 'Note names']) {
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  for (const row of ['Guitar tab', 'Recorder', 'Note names']) {
     for (const turn of ['shown', 'hidden']) {
       const was = await heights()
       await holdIdle(page, true)
-      await page.getByLabel(row, { exact: true }).click()
+      await page
+        .getByRole('group', { name: 'Show' })
+        .getByRole('button', { name: row, exact: true })
+        .click()
       const atOnce = await heights()
       assert.notEqual(atOnce.onScreen, was.onScreen, `${row}, ${turn}`)
       assert.equal(atOnce.first, was.first, `${row}, ${turn}`)
@@ -718,16 +718,16 @@ test('a press on the music that closes something open over it changes nothing', 
   await page.setViewportSize({ width: 1600, height: 900 })
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'Home', 'n']) await page.keyboard.press(key)
-  await page.getByRole('button', { name: 'Flat' }).click()
+  await page.getByRole('button', { name: 'Flat', exact: true }).click()
   const before = await savedScore(page, 'Ode to Joy')
   assert.notDeepEqual(before.parts, odeToJoy().parts)
   const { x, y } = await overNote(page, 1)
   const covers: [open: () => Promise<void>, cover: string][] = [
-    [() => openOptions(page), '#options:popover-open'],
+    [() => openMore(page, 'Gakufu'), '#more:popover-open'],
     [() => page.keyboard.press('Control+k'), '.find-line'],
   ]
   // A tool that would change the score, and that stands first in its bar: how
-  // much of the bar Options covers goes by the letters the browser has.
+  // much of the bar the sheet covers goes by the letters the browser has.
   const undo = page.getByRole('button', { name: 'Undo', exact: true })
   for (const [open, cover] of covers) {
     for (const press of [
@@ -780,7 +780,7 @@ test('what a button of the library opens is alone, under it, and takes and gives
     ['New', 'Piano'],
     ['Paste a tab', 'Tab or chord sheet'],
     ['Import', 'Choose files'],
-    ['Options', 'Label'],
+    ['Gakufu', 'Find anything'],
     // What Help holds is fetched when it is opened, and its search is
     // there before that.
     ['Help', 'Search Help'],
@@ -789,7 +789,8 @@ test('what a button of the library opens is alone, under it, and takes and gives
     // One that is opened from inside another stands where that one stood.
     const isInside = name === 'Paste a tab'
     if (isInside) await openFrom(page, 'Import')
-    await page.getByRole('button', { name, exact: true }).click()
+    const opener = name === 'Gakufu' ? 'More' : name
+    await page.getByRole('button', { name: opener, exact: true }).click()
     assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
     assert.equal(await focusedName(page), first)
   }
@@ -812,7 +813,7 @@ test('what a button of the library opens is alone, under it, and takes and gives
   assert.deepEqual(errors, [])
 })
 
-test('Tab goes round inside a popover of the page, and out of a menu, which it closes', async () => {
+test('Tab goes round inside a popover of the page', async () => {
   const { page, errors } = await openApp()
   await openFrom(page, 'New')
   // The keyboard starts on the first thing that can be begun.
@@ -824,52 +825,36 @@ test('Tab goes round inside a popover of the page, and out of a menu, which it c
   assert.equal(await focusedName(page), 'Close')
   assert.equal((await popoversOpen(page)).length, 1)
   await page.keyboard.press('Escape')
-
-  await page.getByRole('button', { name: 'More for Study in A minor' }).click()
-  await page.getByRole('menu').waitFor()
-  await page.keyboard.press('Tab')
-  await page.getByRole('menu').waitFor({ state: 'detached' })
-  // Samples that were stored in the same moment are in the order of their names.
-  const row = page.locator('.column > .rows > li', {
-    hasText: 'Study in A minor',
-  })
-  const after = row.locator('+ li').getByRole('link')
-  assert.equal(await focusedName(page), await after.textContent())
   assert.deepEqual(errors, [])
 })
 
-test('a press that closes a menu does not open the score it falls on', async () => {
+test('a press that closes a sheet does not open the score it falls on', async () => {
   const { page, errors } = await openApp()
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  const menu = page.getByRole('menu')
-  await menu.waitFor()
-  await page.getByText('Ode to Joy', { exact: true }).click()
-  await menu.waitFor({ state: 'detached' })
+  const sheet = page.locator('.more:popover-open')
+  await sheet.waitFor()
+  await page.locator('a').getByText('Ode to Joy', { exact: true }).click()
+  await sheet.waitFor({ state: 'detached' })
   // A link is followed within the press on it, so this one was not.
   assert.equal(new URL(page.url()).hash, '')
   assert.deepEqual(errors, [])
 })
 
-test('Transpose and Play in stay open while the score is worked on, one at a time, and leave it its keys', async () => {
+test('Play in stays open while the score is worked on and leaves it its keys, and a sheet takes its place', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
   const names = async () => (await popoversOpen(page)).map(({ name }) => name)
-  for (const name of ['Transpose', 'Play in'] as const) {
-    await openPanel(page, name)
-    assert.deepEqual(await popoversOpen(page), [{ name, isUnder: true }])
-    assert.equal(await focusedName(page), null)
-    const { x, y } = await overNote(page, 60)
-    await page.mouse.click(x, y)
-    assert.deepEqual(await names(), [name])
-  }
-  await openOptions(page)
-  assert.deepEqual(await names(), ['Options'])
-  await page.keyboard.press('Escape')
-  await openPanel(page, 'Transpose')
+  await openPlayIn(page)
+  assert.equal(await focusedName(page), null)
+  const { x, y } = await overNote(page, 60)
+  await page.mouse.click(x, y)
   await page.keyboard.press('n')
   assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
+  assert.deepEqual(await names(), ['Play in'])
+  await openMore(page)
+  assert.deepEqual(await names(), ['Ode to Joy'])
   await page.keyboard.press('Escape')
   assert.deepEqual(await names(), [])
   assert.equal(await page.locator('.status .mode').textContent(), 'Notes')
@@ -1016,7 +1001,7 @@ test('the question mark opens Help at the mode it is pressed in, with the keys t
     'Full screen R',
     'Round and round %',
     'Fingering, piano P Y',
-    'Edit E',
+    'Write, or change E',
     'Find anything else :',
   ])
   await page.keyboard.press('Escape')

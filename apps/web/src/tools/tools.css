@@ -63,7 +63,7 @@
   }
 }
 
-/* Every tool's name and Options are whole on the narrowest phone: the names
+/* Every tool's name and ••• are whole on the narrowest phone: the names
    share the room that is left, and give up their margins for it. */
 .tools-screen > .bar > .segmented {
   flex: 0 1 auto;
@@ -89,8 +89,8 @@
   }
 }
 
-/* Options is at the end of every bar. */
-.tools-screen > .bar .options-opener {
+/* ••• is at the end of every bar. */
+.tools-screen > .bar .more-opener {
   margin-left: auto;
 }
 

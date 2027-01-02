@@ -1,16 +1,14 @@
 import { keyName } from '../keyNames.ts'
-import { commandById, keysOf } from '../lookup.ts'
+import { keysOf } from '../lookup.ts'
 import { MenuAt, type MenuChoice, type MenuItem } from '../Menu.tsx'
 import type { Choice, Held } from './circles.ts'
 import { SignOf } from './SignOf.tsx'
 
 function lineOf(choice: Choice, choose: (choice: Choice) => void): MenuChoice {
-  const isMore = !choice.command
-  const command = choice.command ?? commandById('find')
-  const key = isMore ? command.alsoKey : keysOf(command)[0]
+  const key = choice.command && keysOf(choice.command)[0]
   return {
-    label: isMore ? 'More…' : choice.word,
-    picture: isMore ? 'search' : <SignOf sign={choice.sign} />,
+    label: choice.word,
+    picture: <SignOf sign={choice.sign} />,
     keys: key && keyName(key),
     isOn: choice.isOn,
     idle: choice.idle,
@@ -20,8 +18,7 @@ function lineOf(choice: Choice, choose: (choice: Choice) => void): MenuChoice {
 }
 
 // The choices as the lines of a menu, for a pointer, each with its sign, its name,
-// and its key. Those of a choice are lines that take the menu's place, and “More”
-// is the search of every command.
+// and its key. Those of a choice are lines that take the menu's place.
 function linesOf(
   choices: Choice[],
   choose: (choice: Choice) => void,

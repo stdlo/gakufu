@@ -322,7 +322,7 @@ test('what a tab that is gone had not sent is sent by another that is open', asy
   await keptByItself(desk, 'Aria')
 })
 
-test('Sync now in Options syncs at once, and says why it could not', async () => {
+test('Sync now in the app’s page syncs at once, and says why it could not', async () => {
   const phone = await device()
   const words = await startKeeping(phone)
   const desk = await device()
@@ -334,7 +334,9 @@ test('Sync now in Options syncs at once, and says why it could not', async () =>
 
   await options(phone).click()
   const sync = phone.getByRole('button', { name: 'Sync now' })
-  const said = phone.locator('.refresh-line').getByRole('status')
+  const said = phone
+    .getByRole('button', { name: /^Sync now/ })
+    .getByRole('status')
   await sync.click()
   await said.getByText('Up to date.').waitFor()
   await row(phone, 'Aria').waitFor()

@@ -17,7 +17,6 @@ export const MOVING_COMMANDS: Command[] = [
   {
     kind: 'moving',
     id: 'previous',
-    keyboard: ['fingers', 'chords'],
     in: 'any',
     title: 'Previous note',
     key: 'ArrowLeft',
@@ -28,7 +27,6 @@ export const MOVING_COMMANDS: Command[] = [
   {
     kind: 'moving',
     id: 'next',
-    keyboard: ['notes', 'fingers', 'chords'],
     in: 'any',
     title: 'Next note',
     key: 'ArrowRight',

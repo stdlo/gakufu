@@ -23,7 +23,8 @@ import { isOfPages, openChosen } from './openedFile.ts'
 import { bringInFolder } from './openedFolder.ts'
 import { useAtPlace } from './Place.tsx'
 import { onSynced, useSyncProblem } from './place.ts'
-import { Options } from './Options.tsx'
+import { AppSheet } from './more/AppSheet.tsx'
+import { MORE } from './more/Sheet.tsx'
 import {
   PasteTab,
   usePastedTab,
@@ -332,14 +333,7 @@ export function Library(props: {
         />
       </Popover>
       <PartAsScore open={partAsScore.open} onMade={openScore} />
-      <Options
-        ways={
-          <Opener popover="help" className="tool">
-            Help
-          </Opener>
-        }
-        {...refusing('options')}
-      />
+      <AppSheet {...refusing(MORE)} />
       <Help
         Entries={Entries}
         underPdf={

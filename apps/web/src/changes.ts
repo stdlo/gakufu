@@ -224,19 +224,23 @@ export function pitchAlter(editor: Editor, by: 1 | -1): Editor {
 // is of whole measures, and otherwise the whole score, key signatures
 // included.
 export function transpose(editor: Editor, semitones: number): Editor {
-  const score = transposed(editor, semitones)
-  const lastPitch = lastPitchIn(editor, score)
-  return commitAwayFromPage(editor, score, { lastPitch })
-}
-
-function transposed(editor: Editor, semitones: number): Score {
   const { score, mode } = editor
   const refs = selected(editor)
   if (refs.length <= 1 && mode.name !== 'measures') {
-    return transposeScoreBy(score, semitones)
+    return transposeScore(editor, semitones)
   }
   const { key } = measureMetaAt(score, refs[0]?.measure ?? 0)
-  return transposeEvents(score, refs, intervalForSemitones(semitones, key))
+  const interval = intervalForSemitones(semitones, key)
+  return withTransposed(editor, transposeEvents(score, refs, interval))
+}
+
+export function transposeScore(editor: Editor, semitones: number): Editor {
+  return withTransposed(editor, transposeScoreBy(editor.score, semitones))
+}
+
+function withTransposed(editor: Editor, score: Score): Editor {
+  const lastPitch = lastPitchIn(editor, score)
+  return commitAwayFromPage(editor, score, { lastPitch })
 }
 
 export function articulate(editor: Editor, articulation: Articulation): Editor {

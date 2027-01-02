@@ -6,7 +6,7 @@ import { copy, copyNeeds, cut, paste, pasteNeeds } from './clipboard.ts'
 import { NOTE_MARK_COMMANDS } from './noteMarkCommands.ts'
 import { halve, holdThrough, oneVoice } from './restChanges.ts'
 import { NOTE_CHANGING, type Command } from './command.ts'
-import { BOTH_STAVES, selectBothStaves } from './selection.ts'
+import { BOTH_HANDS, selectBothStaves } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
 import { MOVING_COMMANDS } from './movingCommands.ts'
 import { invertNeeds, invertSelected } from './chordShapes.ts'
@@ -32,21 +32,6 @@ const BASES: DurationBase[] = [
   'whole',
 ]
 
-// Where a finger has each length: those most notes are written in are in the
-// keyboard, and “More” has them for what is written already.
-const LENGTH_BY_TOUCH: Record<
-  DurationBase,
-  Pick<Command, 'keyboard' | 'touch'>
-> = {
-  '64th': {},
-  '32nd': { touch: 'putOn' },
-  '16th': { keyboard: ['notes'], touch: 'putOn' },
-  eighth: { keyboard: ['notes'], touch: 'putOn' },
-  quarter: { keyboard: ['notes'], touch: 'putOn' },
-  half: { keyboard: ['notes'], touch: 'putOn' },
-  whole: { keyboard: ['notes'], touch: 'putOn' },
-}
-
 // What is done to every selected note, a run of them in Normal or whole
 // measures in Measures.
 const OVER_SELECTION: ModeName[] = ['normal', 'measures']
@@ -57,7 +42,6 @@ export const NOTE_COMMANDS: Command[] = [
     button: index < 2 ? 'more' : 'edit',
     ...(index < 2 && { group: 'more', picture: lengthPicture(base) }),
     id: `length-${base}`,
-    ...LENGTH_BY_TOUCH[base],
     // In Measures 1 and 2 are the endings, so the two shortest are not
     // offered there.
     in: index < 2 ? ['normal', 'notes'] : NOTE_CHANGING,
@@ -72,8 +56,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'lengths',
     button: 'edit',
     id: 'dot',
-    keyboard: ['notes'],
-    touch: 'putOn',
     in: ['normal', 'notes'],
     title: 'Dot',
     words: 'dotted longer half more',
@@ -148,7 +130,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'notes',
     button: 'more',
     id: 'octaveUp',
-    touch: 'around',
     in: NOTE_CHANGING,
     title: 'An octave higher',
     formerly: ['Up an octave'],
@@ -160,7 +141,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'notes',
     button: 'more',
     id: 'octaveDown',
-    touch: 'around',
     in: NOTE_CHANGING,
     title: 'An octave lower',
     formerly: ['Down an octave'],
@@ -200,7 +180,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'notes',
     button: 'edit',
     id: 'sharpen',
-    touch: 'putOn',
     in: NOTE_CHANGING,
     title: 'Sharp',
     formerly: ['Sharpen'],
@@ -212,7 +191,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'notes',
     button: 'edit',
     id: 'flatten',
-    touch: 'putOn',
     in: NOTE_CHANGING,
     title: 'Flat',
     formerly: ['Flatten'],
@@ -224,7 +202,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'lengths',
     button: 'edit',
     id: 'tie',
-    touch: 'putOn',
     in: ['normal', 'notes', 'fingers'],
     title: 'Tie',
     words: 'join hold longer',
@@ -264,7 +241,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'marks',
     button: 'edit',
     id: 'slur',
-    touch: 'putOn',
     title: 'Slur',
     words: 'legato phrase smooth curve connected',
     key: 'S',
@@ -276,7 +252,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'notes',
     button: 'more',
     id: 'delete',
-    keyboard: ['notes'],
     in: NOTE_CHANGING,
     title: 'Delete',
     words: 'erase remove clear',
@@ -288,7 +263,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'chords',
     button: 'more',
     id: 'addAbove',
-    touch: 'putOn',
     in: 'normal',
     title: 'Add a note',
     words: 'above the others chord rest',
@@ -321,17 +295,16 @@ export const NOTE_COMMANDS: Command[] = [
   {
     kind: 'moving',
     id: 'bothStaves',
-    title: 'Select both staves',
+    title: 'Select both hands',
     words: 'go to measures selected',
-    name: BOTH_STAVES,
-    byTouch: 'Both staves',
+    name: BOTH_HANDS,
+    byTouch: 'Both hands',
     edit: selectBothStaves,
   },
   {
     kind: 'app',
     button: 'edit',
     id: 'undo',
-    touch: 'bar',
     title: 'Undo',
     key: 'Ctrl+Z',
     alsoKey: 'U',
@@ -342,7 +315,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'app',
     button: 'edit',
     id: 'redo',
-    touch: 'bar',
     title: 'Redo',
     key: 'Shift+U',
     alsoKey: 'Ctrl+Shift+Z',
@@ -353,7 +325,7 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'app',
     via: 'redo',
     redoKey: 'reload',
-    title: 'Redo, once on in Options',
+    title: 'Redo, once on under Look',
     key: 'Ctrl+R',
     edit: redo,
   },
@@ -361,7 +333,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'notes',
     button: 'more',
     id: 'copy',
-    touch: 'around',
     in: 'any',
     title: 'Copy',
     key: 'Ctrl+C',
@@ -372,7 +343,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'notes',
     button: 'more',
     id: 'cut',
-    touch: 'around',
     in: NOTE_CHANGING,
     title: 'Cut',
     key: 'Ctrl+X',
@@ -384,7 +354,6 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'notes',
     button: 'more',
     id: 'paste',
-    touch: 'around',
     in: NOTE_CHANGING,
     title: 'Paste',
     key: 'Ctrl+V',

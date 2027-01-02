@@ -283,7 +283,7 @@ test('a take that is recorded can only be stopped or left, and is the one that i
   const help = page.getByRole('dialog', { name: 'Help' })
   await page.keyboard.press('F1')
   assert.equal(await help.isVisible(), false)
-  const options = page.getByRole('dialog', { name: 'Options' })
+  const options = page.locator('#more:popover-open')
   await page.keyboard.press('Control+,')
   assert.equal(await options.isVisible(), false)
   await page.evaluate(() => {

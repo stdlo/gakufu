@@ -2,10 +2,16 @@
 // keys.
 
 import type { Song } from '@gakufu/song'
+import { APP_PAGES } from '../more/appPages.ts'
 import { CHOICES, chooseSetting } from '../settings.ts'
 import type { RiffPlace } from './conversions.ts'
 import type { Going } from './going.ts'
-import { SONG_ACTIONS, type SongAction } from './songActions.ts'
+import {
+  MAKE_SCORE,
+  SHARE,
+  SONG_COPIES,
+  type SongAction,
+} from './songActions.ts'
 import { ASKED, inSemitones, TRANSPOSE, type Changed } from './songLine.ts'
 import { SHAPE_NAMES } from './SongTools.tsx'
 import { changeSize } from './wordSize.ts'
@@ -40,7 +46,7 @@ export function songCommands(on: {
   takeRiff: (riff: RiffPlace) => void
   duplicate: () => void
   openNeighbour: (direction: 1 | -1) => void
-  showOptions: () => void
+  showMore: (...way: string[]) => void
   openHelp: () => void
 }): SongCommand[] {
   const { song } = on
@@ -128,14 +134,14 @@ export function songCommands(on: {
       keys: ['Shift+PageUp'],
       run: () => on.openNeighbour(-1),
     },
-    ...SONG_ACTIONS.map((action) => ({
-      title: action.label,
+    ...[SHARE, ...SONG_COPIES, MAKE_SCORE].map((action) => ({
+      title: action.title,
       words: action.words,
       keys: action.keys,
       run: () => on.give(action),
     })),
     ...on.riffs.map((riff) => ({
-      title: `Make a score of the riff: ${riff.name}`,
+      title: `Score of the riff: ${riff.name}`,
       words: 'tab guitar convert',
       keys: [],
       run: () => on.takeRiff(riff),
@@ -147,11 +153,17 @@ export function songCommands(on: {
       run: () => chooseSetting('songColumns', columns),
     })),
     {
-      title: 'Options',
-      words: 'title artist strum look dark',
+      title: 'More',
+      words: 'options title artist strum',
       keys: ['Ctrl+,'],
-      run: on.showOptions,
+      run: () => on.showMore(),
     },
+    ...APP_PAGES.map(({ title, words, way }) => ({
+      title,
+      ...(words && { words }),
+      keys: [],
+      run: () => on.showMore(...way),
+    })),
     { title: 'Help', keys: ['?', 'F1'], run: on.openHelp },
   ]
 }

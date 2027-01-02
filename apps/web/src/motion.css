@@ -41,14 +41,12 @@
 }
 
 @media screen and (prefers-reduced-motion: no-preference) {
-  .menu [role='menu'],
-  .palette,
-  .plus-sheet {
+  .menu [role='menu'] {
     animation: come-clear var(--motion-quick) var(--motion-rest);
   }
 
   /* The movement a look adds is one for all the looks, so that another look
-     put on while Options is open doesn't start its own. */
+     put on while the sheet is open doesn't start its own. */
   .popover:popover-open {
     animation:
       come-clear var(--motion-quick) var(--motion-rest),

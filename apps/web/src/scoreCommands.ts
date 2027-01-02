@@ -1,7 +1,12 @@
 // What is set for the score, and what the app does with the whole of it.
 
 import { partAt, setPickup, type Part } from '@gakufu/core'
-import { addMeasure, removeMeasures, transpose } from './changes.ts'
+import {
+  addMeasure,
+  removeMeasures,
+  transpose,
+  transposeScore,
+} from './changes.ts'
 import {
   changeRecorderSize,
   changeStaffCount,
@@ -20,6 +25,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { INSTRUMENTS } from './instrument.ts'
+import { APP_PAGES } from './more/appPages.ts'
 import { LINE_COMMANDS } from './lineCommands.ts'
 import { tooLongFor } from './names.ts'
 import { PAGE_TEXT_COMMANDS } from './pageTextCommands.ts'
@@ -34,8 +40,8 @@ import { atMeasure, SIGNATURE_COMMANDS } from './signatureCommands.ts'
 import { rehearsal, rehearsalAnswers, rehearsalAt } from './wordChanges.ts'
 import { detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 
-// The distances a score is transposed by, in semitones, and their names.
-export const DISTANCES = new Map([
+// How far a score is usually transposed, in semitones, and what that is called.
+const DISTANCES: [semitones: number, name: string][] = [
   [1, 'a semitone'],
   [2, 'a tone'],
   [3, '3 semitones'],
@@ -43,7 +49,33 @@ export const DISTANCES = new Map([
   [5, '5 semitones'],
   [6, '6 semitones'],
   [12, 'an octave'],
-])
+]
+const FURTHEST = 12
+
+// A score is put in another key to be read as often as to be written, so
+// transposing one that is viewed turns editing on first, which puts Undo in
+// sight.
+function transposeAsked(editor: Editor, answer: string): Editor {
+  const semitones = Number(answer.trim() || NaN)
+  const isNear = Number.isInteger(semitones) && Math.abs(semitones) <= FURTHEST
+  if (!isNear || semitones === 0) {
+    return refuse(
+      editor,
+      `Type how many semitones, from -${FURTHEST} to ${FURTHEST}.`,
+    )
+  }
+  return transpose(setEditing(editor, true), semitones)
+}
+
+// The same for the whole score, whatever is selected in it, as the sheet about
+// the score has it.
+export const TRANSPOSE_SCORE: Command = {
+  kind: 'score',
+  in: 'any',
+  title: 'Transpose',
+  edit: (editor, answer) =>
+    transposeScore(setEditing(editor, true), Number(answer)),
+}
 
 function rename(editor: Editor, answer: string): Editor {
   const title = answer.trim()
@@ -90,7 +122,6 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'playing',
     button: 'top',
     id: 'play',
-    touch: 'bar',
     in: 'any',
     title: 'Play or pause',
     words: 'listen hear sound stop',
@@ -102,8 +133,6 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'playing',
     via: 'play',
     id: 'playFrom',
-    keyboard: ['notes', 'fingers', 'lyrics', 'chords'],
-    touch: 'bar',
     in: 'any',
     title: 'Play from the selected note',
     byTouch: 'From here',
@@ -114,7 +143,6 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'playing',
     button: 'top',
     id: 'repeat',
-    touch: 'first',
     in: 'any',
     title: 'Repeat',
     words: 'loop practise practice passage round again over selected',
@@ -129,7 +157,6 @@ export const SCORE_COMMANDS: Command[] = [
     group: 'more',
     picture: PLAY_IN_PICTURE,
     id: 'playIn',
-    touch: 'whole',
     title: 'Play in',
     words: 'from a midi instrument microphone record',
     act: (shell) => shell.openPlayIn(),
@@ -138,7 +165,6 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'fingers',
     button: 'top',
     id: 'panel',
-    touch: 'bar',
     in: 'any',
     title: 'Fingering',
     words: 'panel show hide',
@@ -158,7 +184,6 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'app',
     button: 'top',
     id: 'find',
-    touch: 'options',
     in: 'any',
     title: 'Find',
     formerly: ['Command list', 'Type a line'],
@@ -171,20 +196,26 @@ export const SCORE_COMMANDS: Command[] = [
   {
     kind: 'app',
     button: 'top',
-    id: 'options',
-    touch: 'bar',
+    id: 'more',
     in: 'any',
-    title: 'Options',
-    words:
-      'bigger smaller size zoom theme dark light settings how the app looks',
+    title: 'More',
+    formerly: ['Options'],
+    words: 'everything about the score',
     appKey: 'Ctrl+,',
-    act: (shell) => shell.openOptions(),
+    act: (shell) => shell.openMore(),
   },
+  ...APP_PAGES.map(({ title, words, way }): Command => ({
+    kind: 'app',
+    button: 'top',
+    in: 'any',
+    title,
+    words,
+    act: (shell) => shell.openMore(...way),
+  })),
   {
     kind: 'app',
     button: 'top',
     id: 'help',
-    touch: 'options',
     in: 'any',
     title: 'Help',
     words: 'how what keys manual',
@@ -257,20 +288,22 @@ export const SCORE_COMMANDS: Command[] = [
     once: true,
     edit: removeMeasures,
   },
-  // A score is put in another key to be read as often as to be written, so
-  // transposing one that is viewed turns editing on first, which puts Undo in
-  // sight.
-  ...[...DISTANCES].flatMap(([semitones, distance]) =>
-    [1, -1].map((direction) => ({
-      kind: 'score' as const,
-      button: 'transpose' as const,
-      id: `transpose${direction > 0 ? '+' : '-'}${semitones}`,
-      in: 'any' as const,
-      title: `Transpose ${direction > 0 ? 'up' : 'down'} ${distance}`,
-      edit: (editor: Editor) =>
-        transpose(setEditing(editor, true), semitones * direction),
-    })),
-  ),
+  {
+    kind: 'score',
+    id: 'transpose',
+    in: 'any',
+    button: 'more',
+    title: 'Transpose',
+    typed: 'transpose',
+    ask: 'Semitones, as 2 or -3',
+    answers: () =>
+      DISTANCES.flatMap(([semitones, name]) => [
+        { answer: String(semitones), name: `up ${name}` },
+        { answer: String(-semitones), name: `down ${name}` },
+      ]),
+    words: 'key higher lower half steps',
+    edit: transposeAsked,
+  },
   ...SIGNATURE_COMMANDS,
   ...LINE_COMMANDS,
   ...INSTRUMENTS.map((instrument): Command => ({
@@ -290,7 +323,8 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'score',
     id: 'partAsScore',
     in: 'any',
-    title: 'Part as a new score',
+    title: 'Turn into a one-part score',
+    formerly: ['Part as a new score'],
     words: 'extract take arrange one hand voice staff instrument recorder',
     act: (shell) => shell.takePart(),
   },
@@ -299,7 +333,8 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'score',
     id: 'makeSong',
     in: 'any',
-    title: 'Make a song',
+    title: 'Turn into a song',
+    formerly: ['Make a song'],
     words: 'sheet of its words lyrics and chord names convert',
     act: (shell) => shell.makeSong(),
   },
@@ -416,19 +451,19 @@ export const SCORE_COMMANDS: Command[] = [
     in: 'any',
     kind: 'files',
     button: 'score',
-    title: 'Print, or export PDF',
+    title: 'Save a copy as PDF, or print',
+    formerly: ['Print, or export PDF'],
     key: 'Ctrl+P',
     act: (shell) => shell.print(),
   },
   {
     id: 'issues',
-    touch: 'score',
     in: 'any',
     kind: 'files',
     button: 'score',
     title: 'Issues',
     words:
-      'check debug show hide list problems errors mistakes that may be wrong',
+      'check scan debug show hide list problems errors mistakes that may be wrong',
     key: '!',
     act: (shell) => shell.toggleIssues(),
   },
@@ -441,7 +476,7 @@ export const SCORE_COMMANDS: Command[] = [
     words: 'problem error',
     key: 'F8',
     edit: (editor) => stepIssue(editor, 1),
-    act: (shell) => shell.showSource(),
+    act: (shell) => shell.showIssues(),
   },
   {
     id: 'previousIssue',
@@ -452,13 +487,14 @@ export const SCORE_COMMANDS: Command[] = [
     words: 'problem error',
     key: 'Shift+F8',
     edit: (editor) => stepIssue(editor, -1),
-    act: (shell) => shell.showSource(),
+    act: (shell) => shell.showIssues(),
   },
   {
+    id: 'passIssue',
     kind: 'files',
     via: 'issues',
-    title: 'Fine as written',
-    words: 'right pass this issue and go to the next',
+    title: 'It’s right',
+    words: 'fine as written pass this issue and go to the next',
     key: 'Enter',
     edit: passIssue,
   },
@@ -484,8 +520,9 @@ export const SCORE_COMMANDS: Command[] = [
     in: 'any',
     kind: 'files',
     button: 'score',
-    title: 'Share a link',
-    words: 'send url that holds the score',
+    title: 'Share',
+    formerly: ['Share a link'],
+    words: 'a link send url that holds the score',
     act: (shell) => shell.shareLink(),
   },
   {
@@ -493,8 +530,8 @@ export const SCORE_COMMANDS: Command[] = [
     button: 'score',
     id: 'saveCopy',
     in: 'any',
-    title: 'Save a copy',
-    words: 'as a gakufu file',
+    title: 'Save a copy as a Gakufu file',
+    formerly: ['Save a copy'],
     act: (shell) => shell.saveCopy(),
   },
   {
@@ -511,7 +548,8 @@ export const SCORE_COMMANDS: Command[] = [
     in: 'any',
     kind: 'files',
     button: 'score',
-    title: 'Export MusicXML',
+    title: 'Save a copy as MusicXML',
+    formerly: ['Export MusicXML'],
     act: (shell) => shell.exportMusicXml(),
   },
   {
@@ -519,7 +557,8 @@ export const SCORE_COMMANDS: Command[] = [
     in: 'any',
     kind: 'files',
     button: 'score',
-    title: 'Export MIDI',
+    title: 'Save a copy as MIDI',
+    formerly: ['Export MIDI'],
     act: (shell) => shell.exportMidi(),
   },
   {
@@ -527,7 +566,6 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'files',
     button: 'top',
     title: 'Back to the library',
-    touch: 'bar',
     act: (shell) => shell.closeScore(),
   },
 ]

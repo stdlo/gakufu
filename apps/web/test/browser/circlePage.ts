@@ -315,7 +315,7 @@ export function roomOnPage(page: Page) {
       .querySelector('.foot-margin')
       ?.checkVisibility({ opacityProperty: true })
     return {
-      buttons: Math.max(box('.way-back').bottom, box('.options-opener').bottom),
+      buttons: Math.max(box('.way-back').bottom, box('.more-opener').bottom),
       title: box('.heading h2').top,
       composer: box('.heading p').top,
       music: box('.systems svg').top,

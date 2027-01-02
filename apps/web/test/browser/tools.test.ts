@@ -10,6 +10,7 @@ import {
   microphoneByTheSpeakers,
   newRecorderScore,
   openApp,
+  openMore,
   openSample,
   settled,
   startFromMicrophone,
@@ -140,8 +141,7 @@ test('“Tools” on the library’s top line has them in a menu for a mouse and
 test('a tool in a window has its keys while it is pressed or has just opened, and every other key is the score’s', async () => {
   const { page, errors } = await openApp(microphoneByTheSpeakers)
   await openSample(page, 'Ode to Joy')
-  await button(page, 'Options').click()
-  await chooseTool(page, 'Metronome')
+  await openMore(page, 'Tools', 'Metronome')
   const metronome = page.getByRole('complementary', { name: 'Metronome' })
   const start = metronome.getByRole('button', { name: 'Start' })
   const stop = metronome.getByRole('button', { name: 'Stop' })
@@ -173,8 +173,7 @@ test('a tool in a window goes on as the score under it is left, has the whole sc
   await metronome.getByRole('button', { name: 'Hide' }).click()
   await metronome.waitFor({ state: 'detached' })
 
-  await button(page, 'Options').click()
-  await chooseTool(page, 'Tuner')
+  await openMore(page, 'Tools', 'Tuner')
   const tuner = page.getByRole('complementary', { name: 'Tuner' })
   await tuner.getByRole('button', { name: 'Settings' }).click()
   await tuner.getByRole('menuitem', { name: 'Over the whole screen' }).click()
@@ -186,7 +185,7 @@ test('a tool in a window goes on as the score under it is left, has the whole sc
   assert.deepEqual(errors, [])
 })
 
-test('the bar of every tool has all the tools’ names and Options whole, with Options at its end, down to the narrowest phone, in every look', async () => {
+test('the bar of every tool has all the tools’ names and ••• whole, with ••• at its end, down to the narrowest phone, in every look', async () => {
   const looks = ['label', 'material', 'riso', 'sheer']
   const devices = [
     { widths: [1280, 820], options: {} },
@@ -214,7 +213,7 @@ test('the bar of every tool has all the tools’ names and Options whole, with O
         for (const width of widths) {
           await page.setViewportSize({ width, height: 844 })
           const at = `${tool}, ${look}, ${width} wide`
-          const box = await button(page, 'Options')
+          const box = await button(page, 'More')
             .filter({ visible: true })
             .boundingBox()
           const end = width - (box ? box.x + box.width : 0)
@@ -231,19 +230,18 @@ test('the bar of every tool has all the tools’ names and Options whole, with O
   }
 })
 
-test('“Tools” at the foot of a score’s Options opens them, and one press of Back is the score again, with Options closed', async () => {
+test('“Tools” near the foot of a score’s sheet opens them, and one press of Back is the score again, with ••• closed', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const score = page.url()
-  const options = page.getByRole('dialog', { name: 'Options' })
-  await button(page, 'Options').click()
-  await chooseTool(page, 'Chords')
+  const options = page.locator('#more:popover-open')
+  await openMore(page, 'Tools', 'Chords')
   await page.getByRole('group', { name: 'Tools' }).waitFor()
   await options.waitFor({ state: 'hidden' })
-  // The tools are open already, so their own Options has no way to them.
-  await button(page, 'Options').click()
+  // The tools are open already, so their own ••• has no way to them.
+  await button(page, 'More').click()
   await options.waitFor()
-  assert.equal(await options.getByRole('button', { name: 'Tools' }).count(), 0)
+  assert.equal(await options.getByRole('button', { name: /^Tools/ }).count(), 0)
   await page.keyboard.press('Escape')
   await page.goBack()
   await page.locator('.sheet').waitFor()
@@ -659,15 +657,15 @@ test('no block is more than a quarter of the screen, from one beat in a measure 
   assert.deepEqual(errors, [])
 })
 
-test('the metronome’s sound is chosen on it and kept, and Options over a tool is the app’s alone', async () => {
+test('the metronome’s sound is chosen on it and kept, and ••• over a tool is the app’s alone', async () => {
   const { page, errors } = await openTool('metronome')
   await button(page, 'Wood').click()
   await page.reload()
   await page.locator('[aria-pressed=true]').getByText('Wood').waitFor()
   for (const tool of ['Tuner', 'Metronome', 'Record']) {
     await button(page, tool).click()
-    await button(page, 'Options').click()
-    const options = page.locator('#options:popover-open')
+    await button(page, 'More').click()
+    const options = page.locator('#more:popover-open')
     await options.waitFor()
     assert.equal(await options.getByRole('tab').count(), 0)
     await button(page, 'Close').click()

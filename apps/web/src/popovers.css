@@ -1,6 +1,5 @@
 /* What opens over the page: one ground, one edge, one shadow. */
 .popover,
-.palette,
 .menu [role='menu'],
 .update {
   background: var(--paper);
@@ -68,8 +67,9 @@
   border-bottom: 2px solid transparent;
 }
 
-/* The cross that closes it: small, square, and with no box round it. */
-.popover-heading > .closes {
+/* The cross that closes it, and the way back: small, square, and with no box round
+   them. */
+.popover-heading > :is(.closes, .goes-back) {
   flex: none;
   display: grid;
   place-items: center;
@@ -80,7 +80,7 @@
   box-shadow: none;
 }
 
-:is(.popover-body, .part) {
+.popover-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-12);
@@ -116,12 +116,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-}
-
-/* One that can't be typed in now has no edge to say that it can. */
-#options .field > :is(input, textarea)[readonly] {
-  background: none;
-  border-color: transparent;
 }
 
 /* How fast the score is played: the slider as long as the row leaves it, and
@@ -271,16 +265,16 @@
 
 /* What is folded: a line as tall as a button, with what is chosen in it at
    the other end. */
-:is(.popover-body, .part, .done-with, .people > li) > details {
+:is(.popover-body, .people > li) > details {
   display: grid;
 }
 
-:is(.popover-body, .part, .done-with, .people > li) > details > summary {
+:is(.popover-body, .people > li) > details > summary {
   min-height: var(--control);
   align-content: center;
 }
 
-:is(.popover-body, .part, .done-with) > details > summary > .detail {
+.popover-body > details > summary > .detail {
   float: inline-end;
   line-height: 1lh;
 }
@@ -288,10 +282,6 @@
 /* A part's sounds: each on a row of its own, the button that chooses it
    with its name at one end and its size at the other, and beside it the
    button that plays it. */
-.sounds > .folded {
-  gap: var(--space-4);
-}
-
 .sound {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -346,15 +336,6 @@
   gap: var(--space-8);
 }
 
-/* A pair of opposites takes the width between them. */
-#transpose > .segmented {
-  display: flex;
-}
-
-#transpose > .segmented > button {
-  flex: 1 1 auto;
-}
-
 /* The answers of a choice stand beside its name, and under it, on as many lines
    as they need, where letters are too large for that. */
 .field.beside {
@@ -377,20 +358,6 @@
   flex: 1 1 auto;
 }
 
-/* Every command, searched by typing. */
-.palette {
-  position: fixed;
-  inset: 12dvh auto auto 50%;
-  translate: -50%;
-  width: min(560px, 92vw);
-  margin: 0;
-  padding: var(--space-8);
-}
-
-.palette input {
-  width: 100%;
-}
-
 /* What was found by typing, the best first: each with its picture, its name,
    when it can be done, its keys, and what is typed for it. */
 .found {
@@ -399,11 +366,6 @@
   padding: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
-}
-
-.palette .found {
-  margin-top: var(--space-6);
-  max-height: 50dvh;
 }
 
 .found li {
@@ -499,15 +461,15 @@ kbd {
 
 /* A menu of pictures: a field that finds, which stays in sight, and under it
    the pictures in groups. */
-.popover:has(.picture-menu) {
+.popover:not(.more):has(.picture-menu) {
   --popover-width: min(584px, var(--to) - var(--from));
 }
 
-.popover-body:has(.picture-menu) {
+.popover-body:has(.finder) {
   padding-top: 0;
 }
 
-.picture-menu .finder {
+.finder {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -518,13 +480,30 @@ kbd {
   background: var(--paper);
 }
 
-.picture-menu .finder input {
+.finder input {
   grid-column-end: -1;
   width: 100%;
 }
 
-.picture-menu .finder input:first-child {
+.finder > input:is(:first-child, .icon + *) {
   grid-column-start: 1;
+}
+
+/* Its sign stands in the field. */
+.finder > .icon {
+  grid-area: 1 / 1;
+  z-index: 1;
+  align-self: center;
+  width: 1rem;
+  height: 1rem;
+  margin-left: var(--space-12);
+  color: var(--soft);
+  pointer-events: none;
+
+  + input {
+    grid-row: 1;
+    text-indent: 1.5rem;
+  }
 }
 
 /* What is looked at, on a line that is there with nothing on it too, so that
@@ -538,6 +517,18 @@ kbd {
   overflow: hidden;
   color: var(--ink);
   font-size: var(--text-small);
+}
+
+/* One line, so that no picture moves from under the pointer that looks at it. */
+.looked > * {
+  flex: none;
+  white-space: nowrap;
+}
+
+.looked > code {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tiles {

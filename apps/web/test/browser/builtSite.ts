@@ -24,7 +24,7 @@ import type { Browser, Locator, Page } from 'playwright'
 import { build } from 'vite'
 import type { Changelog } from '../../src/changelog.ts'
 import { builtApp } from './builtApp.ts'
-import { openPanel, openSounds } from './editorPage.ts'
+import { chooseIn, LENGTHS_PAGE, openSounds } from './editorPage.ts'
 import { chooseInImport } from './madeBook.ts'
 
 const TYPES: Record<string, string> = {
@@ -248,7 +248,7 @@ export function askedLater(): string[] {
 export async function playIn(page: Page): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('e')
-  await openPanel(page, 'Play in')
+  await chooseIn(page, LENGTHS_PAGE, 'Play in')
   await page.getByLabel('From').selectOption('microphone')
   await page.getByRole('button', { name: 'Start' }).click()
   await page.getByRole('dialog').getByText('Playing in.').waitFor()
@@ -367,7 +367,7 @@ export async function timePasses(
   await page.clock.fastForward(milliseconds)
 }
 
-// Opens “This score” with the page's clock and the bytes that reach it in
+// Opens the sounds of a score with the page's clock and the bytes that reach it in
 // the test's hands, and the recorder's recordings sent as the test says.
 export async function openSlowRecorder(t: TestContext): Promise<{
   page: Page
@@ -388,7 +388,7 @@ export async function openSlowRecorder(t: TestContext): Promise<{
   await page.locator('.systems svg').first().waitFor()
   await countBytes(page)
   await openSounds(page)
-  const panel = page.getByRole('dialog', { name: 'Options' })
+  const panel = page.locator('#more')
   const hear = page.getByRole('button', { name: 'Hear Baroque recorder' })
   return { page, panel, hear }
 }

@@ -52,13 +52,11 @@ export async function device(
 }
 
 export const options = (page: Page) =>
-  page.getByRole('button', { name: 'Options' })
+  page.getByRole('button', { name: 'More', exact: true })
 
 export async function openPanel(page: Page): Promise<void> {
   await options(page).click()
-  await page
-    .getByRole('button', { name: /^(Turn on syncing|Syncing)$/ })
-    .click()
+  await page.getByRole('button', { name: /^Syncing/ }).click()
 }
 
 // Names the server to sync with, the test's own unless another is given, in
@@ -78,15 +76,15 @@ export async function closePanel(page: Page): Promise<void> {
 export const inPanel = (page: Page, words: string) =>
   page.locator('#place').getByText(words)
 
-// How syncing stands, in Options.
+// How syncing stands, in the app's sheet.
 export const syncLine = (page: Page, words: RegExp) =>
-  page.locator('[data-setting="place"]').filter({ hasText: words })
+  page.getByRole('button', { name: /^Syncing/ }).filter({ hasText: words })
 
 // What the foot of the library says is wrong with syncing.
 export const footSays = (page: Page, words: string) =>
   page.locator('footer').getByText(words)
 
-// Has the device sync until Options says that everything is synced.
+// Has the device sync until the app's sheet says that everything is synced.
 export async function synced(page: Page): Promise<void> {
   await options(page).click()
   await syncedUntil(page, () => syncLine(page, /Synced\./).isVisible())
@@ -430,7 +428,7 @@ export async function writeFirstNote(
 
 export async function deleteScore(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: `More for ${title}` }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByText(`Deleted “${title}”.`).waitFor()
 }
 
@@ -496,7 +494,7 @@ export async function chooseFor(
   choice: string,
 ): Promise<void> {
   await page.getByRole('button', { name: `More for ${title}` }).click()
-  await page.getByRole('menuitem', { name: choice, exact: true }).click()
+  await page.getByRole('button', { name: choice, exact: true }).click()
 }
 
 export const openBook = (page: Page, title: string) =>

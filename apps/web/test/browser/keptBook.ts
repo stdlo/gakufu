@@ -83,8 +83,8 @@ export async function openMenu(page: Page): Promise<Locator> {
   if (await page.locator('.editor[data-full-screen]').count()) {
     await page.keyboard.press('Escape')
   }
-  await button(page, 'Options').tap()
-  const menu = page.locator('#options')
+  await button(page, 'More').tap()
+  const menu = page.locator('#more')
   await menu.waitFor()
   return menu
 }

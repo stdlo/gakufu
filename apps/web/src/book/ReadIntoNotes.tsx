@@ -51,8 +51,8 @@ export function ReadIntoNotes(props: {
   }
 
   return (
-    <details>
-      <summary>Read into notes</summary>
+    <fieldset>
+      <legend>Notes</legend>
       <div className="form">
         <p>{READING_TAKES}</p>
         {asksInstrument && (
@@ -85,6 +85,6 @@ export function ReadIntoNotes(props: {
           </button>
         )}
       </div>
-    </details>
+    </fieldset>
   )
 }

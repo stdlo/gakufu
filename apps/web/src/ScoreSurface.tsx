@@ -55,12 +55,12 @@ import { openText, shownScore } from './verseText.ts'
 // the sheet and is as large as the screen's width allows.
 const FULL_LINE = 1036
 
-// The smallest the music is drawn on a screen, as a share of the size chosen in
-// Options, for a line to hold the measures that the score says it holds: a
+// The smallest the music is drawn on a screen, as a share of the size chosen
+// under Look, for a line to hold the measures that the score says it holds: a
 // staff is then as high as in a pocket score on a phone held as a book is.
 const SMALLEST = 2 / 3
 
-// How much larger than the size chosen in Options the music is while a measure of
+// How much larger than the size chosen under Look the music is while a measure of
 // it is compared with the original page: at most this, and less in a window that is
 // lower than this many pixels for each time, where a piano's staves would not fit.
 const COMPARED = 1.4

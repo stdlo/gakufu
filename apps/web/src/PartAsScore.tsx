@@ -42,7 +42,7 @@ export function PartAsScore(props: {
 }) {
   const { open, standsUnder, onMade } = props
   return (
-    <Popover id={ID} title="Part as a new score" standsUnder={standsUnder}>
+    <Popover id={ID} title="A one-part score" standsUnder={standsUnder}>
       {open && (
         <open.Form key={open.number} asked={open.asked} onMade={onMade} />
       )}

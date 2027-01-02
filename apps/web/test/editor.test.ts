@@ -1137,7 +1137,7 @@ test('N after Escape goes on after the note written last, however it was changed
   ])
 })
 
-test('Ctrl+R redoes once Options has it, and is otherwise the browser’s', () => {
+test('Ctrl+R redoes once it is chosen under Look, and is otherwise the browser’s', () => {
   const reload = press('r', { ctrl: true })
   for (const mode of ['view', 'normal', 'notes', 'measures'] as const) {
     const off = { ...at(mode), redoKey: 'own' } as const
@@ -1162,7 +1162,7 @@ test('the status line says in Measures, on one staff or both, that a change goes
   )
   assert.equal(
     statusOf(keyed(one, 'm'), 'keys').detail,
-    '1 of 4 · both staves · changes go to the whole measure',
+    '1 of 4 · both hands · changes go to the whole measure',
   )
 })
 
@@ -1560,7 +1560,7 @@ test('while reading, the keys a page-turning pedal sends turn the page', () => {
   for (const key of ['PageUp', 'ArrowLeft', 'ArrowUp']) {
     assert.equal(titleAt(reading, key), 'Previous screen', key)
   }
-  // A pedal knows nothing of how Options has the arrows read.
+  // A pedal knows nothing of how the arrows are chosen to be read.
   const asLetters: Where = { ...reading, arrows: 'letters' }
   assert.equal(titleAt(asLetters, 'ArrowRight'), 'Next screen')
   assert.equal(titleAt(reading, 'Escape'), 'Bars, then back to the list')
@@ -1592,7 +1592,7 @@ test('while reading, no key but E changes, selects, or goes to a mode, and one t
 test('a key that works only once it is switched on is listed with the switch it needs', () => {
   const switched = COMMANDS.filter(({ redoKey }) => redoKey === 'reload')
   assert.deepEqual(
-    switched.map(({ key, title }) => [key, title.includes('on in Options')]),
+    switched.map(({ key, title }) => [key, title.includes('on under Look')]),
     [['Ctrl+R', true]],
   )
 })
@@ -4157,6 +4157,10 @@ test('text is written over and under the music, taken away by an empty answer, a
 })
 
 test('a line typed in Find runs the command its words name, and says which before Enter', () => {
+  // An answer is read by its number and in words.
+  for (const line of ['transpose 2', 'transpose up a tone']) {
+    assert.equal(readLine(line, piano()).says, 'Transpose: up a tone')
+  }
   assert.equal(readLine('time 3/4', piano()).says, 'Time from here: 3/4')
   assert.equal(
     readLine('  Key   bb ', piano()).says,
@@ -5524,7 +5528,7 @@ test('with the keys of the staves going through a chord, K and J pick its notes 
   // From one note, as the melody's are, they go straight to the staff.
   const melody = select(editingOde(), eventOf(0, 0))
   assert.equal(stepThroughChord(melody, -1).selection?.head.staff, 1)
-  // The keys are theirs only where Options has them so.
+  // The keys are theirs only where they are chosen so.
   const where = { ...at('normal', 'piano'), chordKeys: 'staff' } as const
   assert.equal(
     commandFor(press('k'), where)?.title,
@@ -5884,7 +5888,7 @@ test('while V holds selecting on, a press in another voice, a double press, and 
   assert.equal(selected(selectMeasureTowards(on, eventOf(1, 1))).length, 8)
 
   const measures = keyed(editingOde(), 'm', 'v', 'l', 'm', 'l')
-  assert.equal(measuresDetail(measures), '1 to 3 of 16 · both staves')
+  assert.equal(measuresDetail(measures), '1 to 3 of 16 · both hands')
   const staves = keyed(selectBothStaves(five), 'l')
   assert.equal(staves.selection?.anchor.measure, 1)
 })
@@ -6151,10 +6155,7 @@ test('where the main pointer is a finger, what is said names the button a finger
   )
   assert.equal(refused.offer, 'fingers')
   const voiceless = setVoice(ode, 1)
-  assert.equal(
-    voiceless.notice,
-    'Voice 2 is empty. Find it with “More” in “Notes”, then “Search”.',
-  )
+  assert.equal(voiceless.notice, 'Voice 2 is empty. Write it in “Notes”.')
   assert.equal(voiceless.offer, 'notes')
 })
 
@@ -6335,7 +6336,7 @@ test('both staves are offered wherever the button for them works, and a mode it 
   for (const [mode, notice, offer] of [
     ['normal', 'press M twice for both.', 'bothStaves'],
     ['fingers', 'press M twice for both.', 'bothStaves'],
-    ['lyrics', '“Measures: both staves” takes both.', 'bothStaves'],
+    ['lyrics', '“Measures: both hands” takes both.', 'bothStaves'],
     ['measures', 'press M for both.', 'bothStaves'],
   ] as const) {
     const told = selectTowards(goTo(editingOde(), mode), left)
@@ -6347,7 +6348,7 @@ test('both staves are offered wherever the button for them works, and a mode it 
   const viewing = selectTowards(openScore(odeToJoy()), left)
   assert.equal(viewing.notice, 'A selection stays on one staff while viewing.')
   assert.equal(viewing.offer, undefined)
-  assert.equal(commandById('bothStaves').name, 'Measures: both staves')
+  assert.equal(commandById('bothStaves').name, 'Measures: both hands')
   assert.equal(commandById('selectAll').name, 'Measures: all')
 })
 
@@ -6560,15 +6561,15 @@ test('a To Coda that leads nowhere is an issue where it stands, with no jump in 
   ])
 })
 
-test('each issue offers what can be done about it, and last to leave it as it is', () => {
+test('each issue offers what can be done about it, and one that only a person can judge offers nothing', () => {
   assert.deepEqual(fixes(everyKind()), [
-    ['Fill with rests', 'Make a pickup', 'Fine as written'],
-    ['Fine as written'],
-    ['Fine as written'],
-    ['Fine as written'],
-    ['Remove it', 'Keep it'],
-    ['An octave higher', 'Fine as written'],
-    ['Fine as written'],
+    ['Fill with rests', 'Make a pickup'],
+    [],
+    [],
+    [],
+    ['Remove it'],
+    ['An octave higher'],
+    [],
   ])
 })
 
@@ -6621,9 +6622,7 @@ test('measures in a row that are as short as one another are one line, which off
     score,
   )
   assert.deepEqual(lines(short), ['Measures 2 to 4: 3 beats, not 4.'])
-  assert.deepEqual(fixes(short), [
-    ['Set 3/4 from here', 'Fill with rests', 'Fine as written'],
-  ])
+  assert.deepEqual(fixes(short), [['Set 3/4 from here', 'Fill with rests']])
   const editor = stepIssue({ ...quarters(4), score: short }, 1)
   const set = pressed(editor, 'Set 3/4 from here')
   assert.deepEqual(lines(set.score), [])
@@ -6678,13 +6677,13 @@ test('groups printed with no figure are played as groups in every measure that t
       fixesFor(issue, score).map(({ label }) => label),
     ]),
     [
-      [2, ['Six to a beat, 3 measures', 'Fine as written']],
-      [3, ['Six to a beat, 3 measures', 'Fine as written']],
-      [3, ['Six to a beat, 3 measures', 'Fine as written']],
-      [4, ['Three to a beat', 'Fine as written']],
-      [5, ['Six to a beat, 3 measures', 'Fine as written']],
-      [6, ['3 and 6 a beat', 'Fine as written']],
-      [7, ['Fine as written']],
+      [2, ['Six to a beat, 3 measures']],
+      [3, ['Six to a beat, 3 measures']],
+      [3, ['Six to a beat, 3 measures']],
+      [4, ['Three to a beat']],
+      [5, ['Six to a beat, 3 measures']],
+      [6, ['3 and 6 a beat']],
+      [7, []],
     ],
   )
   const editor = stepTo(score, sixes[0] ?? '')
@@ -6699,7 +6698,7 @@ test('a measure passed as fine is not played as groups with the others', () => {
   const score = pageAsRead(FULL, SIXES, FULL, SIXES)
   const first = 'Measure 2, right hand: 4.5 beats, not 4.'
   const passed = passIssue(stepTo(score, first))
-  assert.deepEqual(fixes(passed.score), [['Six to a beat', 'Fine as written']])
+  assert.deepEqual(fixes(passed.score), [['Six to a beat']])
   const played = pressed(stepIssue(passed, 1), 'Six to a beat')
   assert.deepEqual(writtenIn(played.score, 1), ['6×s q h', 'w'])
   assert.deepEqual(writtenIn(played.score, 3), ['6×s6 q h', 'w'])
@@ -6725,9 +6724,9 @@ test('a measure whose groups are not sure leaves the others of its stretch their
     sixes,
   )
   assert.deepEqual(fixes(score), [
-    ['Six to a beat, 4 measures', 'Set 6/4 from here', 'Fine as written'],
-    ['Fine as written'],
-    ['Six to a beat, 4 measures', 'Set 6/4 from here', 'Fine as written'],
+    ['Six to a beat, 4 measures', 'Set 6/4 from here'],
+    [],
+    ['Six to a beat, 4 measures', 'Set 6/4 from here'],
   ])
 })
 
@@ -6745,10 +6744,7 @@ test('eighths that are no group in the file’s beams are not made one once the 
   )
   const most = 'Measures 1 to 5: most have 3 beats, not 4/4.'
   const right = pressed(stepTo(score, most), 'Make it 3/4')
-  assert.deepEqual(fixes(right.score), [
-    ['Fine as written'],
-    ['Six to a beat', 'Fine as written'],
-  ])
+  assert.deepEqual(fixes(right.score), [[], ['Six to a beat']])
 })
 
 test('a time signature that no measure fits is one line, and one press makes it the time they add up to', () => {
@@ -6762,7 +6758,7 @@ test('a time signature that no measure fits is one line, and one press makes it 
   )
   const says = 'Measures 1 to 4: all have 3 beats, not 4/4.'
   assert.deepEqual(lines(score), [says])
-  assert.deepEqual(fixes(score), [['Make it 3/4', 'Fine as written']])
+  assert.deepEqual(fixes(score), [['Make it 3/4']])
   const editor = stepTo(score, says)
   const made = pressed(editor, 'Make it 3/4')
   assert.deepEqual(lines(made.score), [])
@@ -6835,7 +6831,7 @@ test('F8 and Enter walk a score with four issues down to none, saying how many a
   const start = fourIssues()
   assert.equal(issuesOf(start.score).length, 4)
   const first = keyed(start, 'F8')
-  assert.equal(first.notice, 'Issue 1 of 4. Enter: fine as written.')
+  assert.equal(first.notice, 'Issue 1 of 4. Enter: it’s right.')
   assert.equal(currentIssue(first)?.says, 'Measure 2: 3 beats, not 4.')
   assert.equal(keyed(first, 'Shift+F8').selection?.head.measure, 7)
   const second = keyed(first, 'Enter')
@@ -7801,20 +7797,23 @@ describe('comparing a score with its page', () => {
     assert.deepEqual(ticked(redo(undone)), [1, 2])
   })
 
-  test('a tick settles no issue, and an issue passed in the measure ticks nothing and stays there', () => {
-    const place = { part: 0, staff: 0, measure: 2 }
-    const doubted = markUnsure(odeToJoy(), [place], 'page')
+  test('a tick settles what is in doubt in that measure alone, and an issue passed there ticks nothing', () => {
+    const places = [2, 5].map((measure) => ({ part: 0, staff: 0, measure }))
+    const doubted = markUnsure(odeToJoy(), places, 'page')
     const comparing = goToMeasure(
       startComparing({ ...read(), score: doubted }),
       2,
     )
-    const issue = currentIssue(comparing)
-    assert.ok(issue)
+    const left = press(comparing, '=')
+    assert.deepEqual(ticked(left), [2])
+    assert.deepEqual(
+      issuesOf(left.score).map(({ first }) => first),
+      [5],
+    )
+    assert.equal(left.mode.name, 'view')
     const passed = passIssue(setEditing(comparing, true))
     assert.deepEqual([ticked(passed), at(passed)], [[], 2])
-    assert.equal(issuesOf(passed.score).length, 0)
     assert.equal(passIssue(passed).notice, 'No issue in this measure.')
-    assert.equal(issuesOf(press(comparing, '=').score).length, 1)
   })
 
   test('Escape ends it from viewing, and so does reading', () => {

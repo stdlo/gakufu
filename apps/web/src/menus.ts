@@ -7,10 +7,8 @@ import type { Where } from './lookup.ts'
 
 export type MenuName = 'marks' | 'measure' | 'start' | 'more'
 
-type Menu = {
+export type Menu = {
   title: string
-  // What its field says it finds, by the words that a person may have for it.
-  search: string
   // Its groups, each with its heading, or with none where it has one group.
   groups: { group: Group; heading?: string }[]
 }
@@ -18,7 +16,6 @@ type Menu = {
 export const MENUS: Record<MenuName, Menu> = {
   marks: {
     title: 'Marks',
-    search: 'Find: short, louder, hold',
     groups: [
       { group: 'played', heading: 'How it is played' },
       { group: 'loud', heading: 'How loud' },
@@ -32,7 +29,6 @@ export const MENUS: Record<MenuName, Menu> = {
   },
   measure: {
     title: 'Measure',
-    search: 'Find: again, slower, sharps',
     groups: [
       { group: 'measures', heading: 'Measures' },
       { group: 'signature', heading: 'From here on' },
@@ -44,10 +40,12 @@ export const MENUS: Record<MenuName, Menu> = {
   // What the head of the first line says, which a press there opens.
   start: {
     title: 'Key, time, and instrument',
-    search: 'Find: flats, 3/4, guitar',
     groups: [{ group: 'signature' }, { group: 'instrument' }],
   },
-  more: { title: 'Note', search: 'Find anything', groups: [{ group: 'more' }] },
+  more: {
+    title: 'Lengths, voices, and rests',
+    groups: [{ group: 'more' }],
+  },
 }
 
 // The popover that a menu opens in.

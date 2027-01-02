@@ -9,18 +9,30 @@ import {
 } from '@gakufu/song'
 import { useState } from 'react'
 import { Transpose } from '../chords/Transpose.tsx'
-import { Fold } from '../Fold.tsx'
+import { found } from '../finding.ts'
+import { AppRow, MoreAbout } from '../more/AppSheet.tsx'
+import { Finder } from '../more/Finder.tsx'
+import { Items, Onward, pagesOf } from '../more/rows.tsx'
+import { MORE } from '../more/Sheet.tsx'
+import { nameOfKey } from '../musicKeys.ts'
 import { OpenKeptMark } from '../OpenKeptMark.tsx'
-import { Options, WaysByTouch } from '../Options.tsx'
-import { usePointer } from '../pointer.ts'
+import { pieceItems } from '../pieceItems.ts'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
-import { ToolsButton } from '../ToolsButton.tsx'
+import { Switch } from '../Setting.tsx'
+import { Speed } from '../Speed.tsx'
+import { TOOLS_PAGE, ToolsRow } from '../ToolsButton.tsx'
 import { commonStrums } from './commonStrums.ts'
 import type { RiffPlace } from './conversions.ts'
 import type { Goer, Going } from './going.ts'
-import { HowPlayed, Sounds } from './HowPlayed.tsx'
+import { Sounds, TimeFields } from './HowPlayed.tsx'
 import { Names, type Change } from './Names.tsx'
-import { SONG_ACTIONS, type SongAction } from './songActions.ts'
+import {
+  MAKE_SCORE,
+  SHARE,
+  SONG_COPIES,
+  type SongAction,
+} from './songActions.ts'
+import type { SongCommand } from './songCommands.ts'
 import { TRANSPOSE } from './songLine.ts'
 import { transposedBy, WordSizes } from './SongTools.tsx'
 import { StrumArrows } from './StrumArrows.tsx'
@@ -32,7 +44,7 @@ function Capo({ song, onChange }: { song: Song; onChange: Change }) {
   const [fret, setFret] = useState(capo)
   return (
     <form
-      className="asked"
+      className="capo"
       onSubmit={(event) => {
         event.preventDefault()
         onChange((song) => withCapo(song, fret, 'sound'))
@@ -86,7 +98,8 @@ function StrumPatterns({ song, onChange }: { song: Song; onChange: Change }) {
   }
 
   return (
-    <Fold name="Strum pattern">
+    <fieldset>
+      <legend>Strum pattern</legend>
       <div className="strum-choices">
         {strums.map((pattern, index) => (
           <div key={index} className="strum-kept">
@@ -128,7 +141,7 @@ function StrumPatterns({ song, onChange }: { song: Song; onChange: Change }) {
           </button>
         ))}
       </div>
-    </Fold>
+    </fieldset>
   )
 }
 
@@ -153,11 +166,20 @@ function Columns() {
   )
 }
 
-type ThisSongProps = {
+// The pages of the sheet, each by the name of the row that goes there.
+const NAMED = 'Name, artist, and tempo'
+const SOUND = 'Sound and strumming'
+const LAYOUT = 'Lines and layout'
+
+// The sheet about the open song: what is done with it, and what is set for it that
+// is not on its page. A song from a link has only what works while it is not kept.
+export function SongMore(props: {
   song: Song
   isLinked: boolean
   goer: Goer
   going: Going
+  // Everything that is found by typing.
+  commands: SongCommand[]
   // What was last said, which its foot would say behind this.
   notice: string | undefined
   onChange: Change
@@ -169,114 +191,72 @@ type ThisSongProps = {
   onHear: (sound: Sound) => void
   // Says why nothing was done, or with nothing that this is over.
   onNotice: (notice: string | undefined) => void
-  onFind: () => void
-}
-
-// How the song is played, and for a finger how large its words are and its key,
-// which the mouse has over the sheet, what is done with it, each a plain button, and under
-// that what is set for it. A song from a link has only what works while it is
-// not kept.
-function SongPart(props: ThisSongProps & { isOpen: boolean }) {
-  const { song, isLinked, isOpen, onChange, onDo } = props
-  const isByTouch = usePointer() === 'touch'
-  return (
-    <>
-      <HowPlayed
+}) {
+  const { song, isLinked, goer, going, notice, onChange, onNotice } = props
+  const [isOpen, setOpen] = useState(false)
+  const itemOf = (action: SongAction) => ({
+    label: action.label,
+    picture: action.picture,
+    run: () => props.onDo(action),
+  })
+  const items = pieceItems({
+    share: () => props.onDo(SHARE),
+    copies: SONG_COPIES.map(itemOf),
+    turns: [
+      itemOf(MAKE_SCORE),
+      ...props.riffs.map((riff) => ({
+        label: `Score of the riff: ${riff.name}`,
+        picture: 'guitar' as const,
+        run: () => props.onRiff(riff),
+      })),
+    ],
+    duplicate: isLinked ? undefined : props.onDuplicate,
+  })
+  const named = (
+    <div className="settings">
+      <Names song={song} onChange={onChange} onRefused={onNotice} />
+      <TimeFields
         song={song}
-        goer={props.goer}
-        going={props.going}
         onChange={onChange}
         onDuration={props.onDuration}
-        onRefused={props.onNotice}
+        onRefused={onNotice}
       />
-      {isByTouch && (
-        <fieldset className="settings own-settings">
-          <legend>Words and key</legend>
-          <div className="setting">
-            <span>Size of the words</span>
-            <WordSizes />
-          </div>
-          <Transpose
-            semitones={transposedBy(song)}
-            onChange={(to) => {
-              const by = String(to - transposedBy(song))
-              const { change } = TRANSPOSE.read(by, song)
-              if (change) onChange(change)
-            }}
-          />
-        </fieldset>
-      )}
-      <div className="actions">
-        {SONG_ACTIONS.map((action) => (
-          <button
-            key={action.does}
-            className="tool"
-            onClick={() => onDo(action)}
-          >
-            {action.label}
-          </button>
-        ))}
-        {!isLinked && (
-          <button className="tool" onClick={props.onDuplicate}>
-            Duplicate
-          </button>
-        )}
+    </div>
+  )
+  const sound = (
+    <>
+      <div className="settings">
+        <Switch
+          name="Count-in"
+          isOn={going.countsIn}
+          onTurn={goer.setCountsIn}
+        />
       </div>
-      <fieldset className="settings">
-        <legend>
-          This song
-          <OpenKeptMark id={song.id} />
-        </legend>
-        {!isLinked && (
-          <Names song={song} onChange={onChange} onRefused={props.onNotice} />
-        )}
-        {/* A fret that was chosen and not set is not the capo once it closes. */}
-        <Capo key={`${song.capo} ${isOpen}`} song={song} onChange={onChange} />
-        <Columns />
-        {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
-        <Sounds onHear={props.onHear} />
-        {props.riffs.length > 0 && (
-          <Fold name="Make a score of a riff">
-            <div className="actions">
-              {props.riffs.map((riff) => (
-                <button
-                  key={`${riff.section} ${riff.line}`}
-                  className="tool"
-                  onClick={() => props.onRiff(riff)}
-                >
-                  {riff.name}
-                </button>
-              ))}
-            </div>
-          </Fold>
-        )}
-      </fieldset>
+      <Sounds onHear={props.onHear} />
+      {!isLinked && <StrumPatterns song={song} onChange={onChange} />}
     </>
   )
-}
-
-// What the open song gives Options: everything about it that is not on its
-// sheet.
-export function ThisSong(props: ThisSongProps) {
-  const { notice, onNotice } = props
-  const [isOpen, setOpen] = useState(false)
+  const layout = (
+    <div className="settings">
+      <div className="setting">
+        <span>Size of the words</span>
+        <WordSizes />
+      </div>
+      <Columns />
+    </div>
+  )
 
   return (
-    <Options
-      own={{
-        name: 'This song',
-        holds: <SongPart {...props} isOpen={isOpen} />,
-      }}
-      ways={
-        <>
-          <WaysByTouch>
-            <button className="tool" onClick={props.onFind}>
-              Find
-            </button>
-          </WaysByTouch>
-          <ToolsButton />
-        </>
-      }
+    <MoreAbout
+      title={song.title}
+      beside={<OpenKeptMark id={song.id} />}
+      pages={[
+        ...pagesOf(items),
+        ...(isLinked ? [] : [{ name: NAMED, holds: named }]),
+        { name: SOUND, holds: sound },
+        { name: LAYOUT, holds: layout },
+        TOOLS_PAGE,
+      ]}
       refusal={
         isOpen &&
         notice && (
@@ -293,6 +273,40 @@ export function ThisSong(props: ThisSongProps) {
         setOpen(true)
       }}
       onClose={() => setOpen(false)}
-    />
+    >
+      <Finder
+        find={(text) =>
+          found(props.commands, text).map((command) => ({
+            thing: command,
+            row: { title: command.title, keys: command.keys },
+            asks: command.ask,
+          }))
+        }
+        onRun={(command, answer) => {
+          document.getElementById(MORE)?.hidePopover()
+          command.run(answer)
+        }}
+      >
+        <Items items={items} />
+        <div className="settings">
+          <Transpose
+            semitones={transposedBy(song)}
+            named={song.key && nameOfKey(song.key)}
+            onChange={(to) => {
+              const by = String(to - transposedBy(song))
+              const { change } = TRANSPOSE.read(by, song)
+              if (change) onChange(change)
+            }}
+          />
+          <Capo key={song.capo} song={song} onChange={onChange} />
+          <Speed speed={going.speed} onChange={goer.setSpeed} />
+          {!isLinked && <Onward page={NAMED} />}
+          <Onward page={SOUND} />
+          <Onward page={LAYOUT} />
+          <ToolsRow />
+          <AppRow />
+        </div>
+      </Finder>
+    </MoreAbout>
   )
 }

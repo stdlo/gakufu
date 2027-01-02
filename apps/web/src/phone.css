@@ -36,7 +36,8 @@
     flex-direction: column;
     gap: 0;
     padding: 0;
-    line-height: 1.1;
+    border-radius: var(--round-small);
+    line-height: 1;
   }
 
   .bar.top .ends > .issue-count > span {
@@ -46,25 +47,6 @@
 
   .bar .score-name {
     min-width: 0;
-  }
-}
-
-/* A phone, upright or on its side, has no room for the score and the original
-   page beside the list of issues. They take turns in one place, and
-   the one that waits keeps its size and where it was scrolled to. */
-.work[data-turns] {
-  > .source {
-    grid-area: score;
-    border: none;
-  }
-
-  > .source:not(.in-front),
-  > .in-front + .stage {
-    visibility: hidden;
-  }
-
-  .issues .original {
-    display: block;
   }
 }
 
@@ -120,20 +102,12 @@
     bottom: calc(100dvh - var(--seen-bottom) + 4px);
     max-height: calc(var(--seen-height) - 8px);
   }
-
-  :root[data-keyboard] .palette {
-    top: calc(var(--seen-top) + 8px);
-  }
-
-  :root[data-keyboard] .palette .found {
-    max-height: calc(var(--seen-height) - var(--control) - 3rem);
-  }
 }
 
 @media screen {
   /* A finger needs more room than a mouse. */
   :root[data-pointer='touch'],
-  [data-pointer='touch'] #options {
+  [data-pointer='touch'] .popover.more {
     --control: max(var(--touch), 2.25rem);
     --switch-width: 51px;
     --switch-height: 31px;
@@ -178,7 +152,6 @@
     }
 
     .check,
-    .palette li,
     .text-entry,
     .find-line input,
     summary {
@@ -187,10 +160,6 @@
 
     summary {
       padding-block: var(--space-12);
-    }
-
-    .palette li {
-      align-items: center;
     }
 
     /* Over the bars that are under the score. */

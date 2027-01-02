@@ -22,6 +22,8 @@ import {
 } from './playIn.ts'
 import { TAKING } from './playInRefusal.ts'
 import { usePlayIn, type PlayInState } from './playInState.ts'
+import { MORE_SELECTED } from './more/SelectedSheet.tsx'
+import { MORE } from './more/Sheet.tsx'
 import { Popover } from './Popover.tsx'
 import { useSettings } from './settings.ts'
 import { useEditor } from './store.ts'
@@ -147,6 +149,7 @@ export function PlayIn() {
     instruments.some(({ id }) => id === chosenSource)
   // A finger is not offered what its browser can't hear, as on an iPad.
   const isByTouch = usePointer() === 'touch'
+  const isEditing = useEditor(({ mode }) => mode.name !== 'view')
   const offersMidi = hasMidi() || !isByTouch
   const source = isThere ? chosenSource : offersMidi ? '' : MICROPHONE
   const isMicrophone = source === MICROPHONE || source === VOICE
@@ -174,7 +177,8 @@ export function PlayIn() {
       title="Play in"
       staysOpen
       isHeld={!isIdle}
-      standsUnder="menu-more"
+      // The row of tools is clear of it while the score is worked on.
+      standsUnder={isEditing && !isByTouch ? MORE_SELECTED : MORE}
       about="playIn"
       onOpen={() => void findInstruments()}
       onClose={stopPlayIn}

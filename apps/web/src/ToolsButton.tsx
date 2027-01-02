@@ -1,6 +1,7 @@
 import { Icon } from './icons.tsx'
-import { Menu, type MenuItem } from './Menu.tsx'
-import { OPTIONS } from './Options.tsx'
+import { Menu, type MenuChoice } from './Menu.tsx'
+import { Items, Onward } from './more/rows.tsx'
+import { MORE, type Page } from './more/Sheet.tsx'
 import { usePointer } from './pointer.ts'
 import { TOOLS } from './tools/address.ts'
 import {
@@ -21,19 +22,44 @@ function asWindow(name: ToolWindow, open: ToolWindow[]) {
     run: () => {
       if (!hasRoomForTools()) return goTo(name)
       // What the tool stands over is then in sight.
-      document.getElementById(OPTIONS)?.hidePopover()
+      document.getElementById(MORE)?.hidePopover()
       toggleToolWindow(name)
     },
   }
 }
 
-// The way to the tools: in the library with its sign, and at the
-// foot of Options where a score, a song, or a book is open, in words. A mouse
-// has a menu of them, whose tuner and metronome are windows over what is open,
-// and a finger goes to the screen that they are on.
-export function ToolsButton({ hasIcon = false }: { hasIcon?: boolean }) {
-  const isByTouch = usePointer() === 'touch'
+// The tools. The tuner and the metronome are windows over what is open where the
+// screen has room, and the others have the whole of it.
+function useTools(): MenuChoice[] {
   const { open } = useToolWindows()
+  return [
+    { label: 'Tuner', picture: 'tuner', ...asWindow('tuner', open) },
+    {
+      label: 'Metronome',
+      picture: 'metronome',
+      ...asWindow('metronome', open),
+    },
+    { label: 'Chords', picture: 'guitar', run: () => goTo('chords') },
+    { label: 'Record', picture: 'microphone', run: () => goTo('record') },
+  ]
+}
+
+function ToolRows() {
+  return <Items items={useTools()} />
+}
+
+// The tools in the sheet about what is open.
+export const TOOLS_PAGE: Page = { name: 'Tools', holds: <ToolRows /> }
+
+export function ToolsRow() {
+  return <Onward page={TOOLS_PAGE.name} detail="tuner, metronome…" />
+}
+
+// The way to the tools from the library: a menu of them for a mouse, and for a
+// finger the screen that they are on.
+export function ToolsButton() {
+  const isByTouch = usePointer() === 'touch'
+  const tools = useTools()
   if (isByTouch) {
     return (
       <button
@@ -44,29 +70,14 @@ export function ToolsButton({ hasIcon = false }: { hasIcon?: boolean }) {
           location.hash = TOOLS
         }}
       >
-        {hasIcon && <Icon name="metronome" />}
+        <Icon name="metronome" />
         <span>Tools</span>
       </button>
     )
   }
-  const items: MenuItem[] = [
-    { label: 'Tuner', picture: 'tuner', ...asWindow('tuner', open) },
-    {
-      label: 'Metronome',
-      picture: 'metronome',
-      ...asWindow('metronome', open),
-    },
-    { label: 'Chords', picture: 'guitar', run: () => goTo('chords') },
-    { label: 'Record', picture: 'microphone', run: () => goTo('record') },
-  ]
   return (
-    <Menu
-      label="Tools"
-      className={hasIcon ? 'tools-opener' : 'tool'}
-      items={items}
-      isOfWindow={!hasIcon}
-    >
-      {hasIcon && <Icon name="metronome" />}
+    <Menu label="Tools" className="tools-opener" items={tools}>
+      <Icon name="metronome" />
       <span>Tools</span>
       <Icon name="fold" />
     </Menu>

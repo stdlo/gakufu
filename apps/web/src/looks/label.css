@@ -87,15 +87,15 @@
     background-image: var(--desk-grain);
   }
 
-  /* The words on a button are small print. A menu's commands are read as a
-     list, an issue's line and a word of a line of the library as a sentence,
+  /* The words on a button are small print. A menu's commands and a
+     sheet's rows are read as a list, and a word of a line of the library as a sentence,
      and a note's letter, a chord's name, and a finger's are music: those keep
      their own letters. */
   [data-look='label']
     :is(button, .button, .tool):not(
       .glyph,
       .play,
-      .issue-line,
+      .close-up,
       :is(.at-risk, .or-folder) > *,
       [role^='menuitem'],
       .menu > :not(button),
@@ -111,7 +111,8 @@
         )
         *,
       .popover-body :is(.choices, .pieces) *,
-      .plus-sheet *
+      .more-tiles *,
+      .setting
     ),
   [data-look='label'] :is(.cells, .tab-keys, .tabs) .tool:has(> span),
   [data-look='label'] .segmented > label > span {
@@ -196,7 +197,7 @@
 
   /* What opens over the page has an edge in ink, and its heading stands
      over the rule. */
-  [data-look='label'] :is(.popover, .palette, .menu [role='menu'], .update) {
+  [data-look='label'] :is(.popover, .menu [role='menu'], .update) {
     border-color: var(--ink);
   }
 
@@ -305,7 +306,7 @@
     }
   }
 
-  /* Its picture in Options. */
+  /* Its picture in Look. */
   .miniature[data-look='label'] .mini-bar {
     border-bottom: var(--label-rule) solid var(--ink);
   }

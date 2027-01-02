@@ -115,8 +115,8 @@ export async function openTwoOctaves(page: Page): Promise<void> {
       buffer: Buffer.from(scoreToFile(score)),
     })
   await page.locator('.systems svg').first().waitFor()
-  await press(page, 'Options', 'Find')
-  await page.getByRole('combobox', { name: 'Find' }).fill('piano')
+  await press(page, 'More')
+  await page.getByRole('combobox', { name: 'Find anything' }).fill('piano')
   await page.getByRole('option', { name: 'Piano', exact: true }).tap()
   await page.locator('.entry-piano').waitFor()
 }
@@ -143,17 +143,17 @@ export async function openMinuet(page: Page): Promise<void> {
   await page.locator('.source-page img').waitFor()
 }
 
-// Opens the list of the issues of a score, from “This score”.
+// Opens the issues of a score, from its sheet.
 export async function openIssues(page: Page): Promise<void> {
-  await press(page, 'Options')
+  await press(page, 'More')
   await page.getByRole('button', { name: /^Issues \d+$/ }).tap()
 }
 
-// Opens it with the list of its issues.
+// Opens it with what is in doubt in it.
 export async function checkMinuet(page: Page): Promise<Locator> {
   await openMinuet(page)
   await openIssues(page)
-  return page.getByLabel('Issues', { exact: true })
+  return page.getByRole('region', { name: 'Issues' })
 }
 
 // Whether a finger in the middle of a thing would touch it.
@@ -169,8 +169,7 @@ export function isInReach(thing: Locator): Promise<boolean> {
 }
 
 // Where everything is once a tap has been drawn. The browser says that a box has
-// another size as it draws, and the list of issues brings its line into sight
-// then, which a test can be ahead of.
+// another size as it draws, which a test can be ahead of.
 export async function drawnPlaces(page: Page): Promise<Record<string, number>> {
   await page.evaluate(
     () =>

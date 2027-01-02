@@ -285,7 +285,7 @@ function changed(): void {
 
 // The system's scheme is part of how the settings show. The page is dressed
 // again, and whatever draws by the settings draws again, as a picture of a
-// choice in Options does.
+// choice does.
 prefersDark.addEventListener('change', () => {
   current = { ...current }
   changed()
@@ -304,7 +304,7 @@ export function getSettings(): Settings {
 }
 
 // The attributes that dress an element as the page is dressed, with some
-// of the settings changed: a picture of a choice in Options has them.
+// of the settings changed: a picture of a choice has them.
 export function dressedAs(settings: Settings): Record<
   `data-${'look' | 'accent' | 'paper'}`,
   string

@@ -16,6 +16,7 @@ import {
   change,
   chooseOnCircle,
   closeCircle,
+  find,
   modeNow,
   press,
   type Point,
@@ -28,7 +29,7 @@ import {
   tapWith,
   UPRIGHT,
 } from './phonePage.ts'
-import { answer, unfold } from './editorPage.ts'
+import { answer, chooseInRow, goOn, LENGTHS_PAGE } from './editorPage.ts'
 
 // Where the selection is laid over the music, which a zoom does not move.
 function selectionPlaces(page: Page): Promise<(string | null)[]> {
@@ -314,10 +315,10 @@ test(
     ]
     // Each finger slips as far as one that taps does.
     await tapWith(page, two, 8)
-    await page.getByText('Undid: Up a step').waitFor()
+    await page.getByText('Undid: Higher').waitFor()
     assert.equal(await first(), 'E4 quarter')
     await tapWith(page, [...two, { x: 300, y: 250 }], 8)
-    await page.getByText('Redid: Up a step').waitFor()
+    await page.getByText('Redid: Higher').waitFor()
     assert.equal(await first(), 'F4 quarter')
 
     await tapWith(page, two, 30)
@@ -342,7 +343,7 @@ test(
       { from: { x: 215, y: 400 }, to: { x: 255, y: 400 } },
     )
     assert.equal(await first(), 'F4 quarter')
-    assert.equal(await page.getByText('Undid: Up a step').count(), 0)
+    assert.equal(await page.getByText('Undid: Higher').count(), 0)
     assert.deepEqual(errors, [])
   },
 )
@@ -412,11 +413,10 @@ test('a pen that scrolls the music selects nothing, and one that taps selects', 
   assert.deepEqual(errors, [])
 })
 
-test('a menu stays open through a tap that gives its item no focus, as in Safari', async () => {
+test('a sheet stays open through a tap that gives its item no focus, as in Safari', async () => {
   const { page, errors } = await openApp()
-  await press(page, 'More for Study in A minor')
-  await page.getByRole('menuitem', { name: 'Turn into…' }).tap()
-  const item = page.getByRole('menuitem', { name: 'Change to piano' })
+  await chooseInRow(page, 'Study in A minor', 'Turn into')
+  const item = page.getByRole('button', { name: 'A piano score' })
   // Safari takes the focus from what had it and gives it to nothing.
   await item.evaluate((button) => {
     button.addEventListener('mousedown', (event) => event.preventDefault())
@@ -427,19 +427,16 @@ test('a menu stays open through a tap that gives its item no focus, as in Safari
   await item.tap({ timeout: 2000 })
   await page.getByText('piano · 8 measures').waitFor()
 
-  await press(page, 'More for Ode to Joy')
-  await press(page, 'Options')
-  assert.equal(await page.getByRole('menu').count(), 0)
+  assert.equal(await page.locator('.more:popover-open').count(), 0)
   assert.deepEqual(errors, [])
 })
 
 test('a saved copy opens again whatever ending the phone gave it, and the picker greys none out', async () => {
   const { page, errors } = await openApp()
-  await press(page, 'More for Ode to Joy')
-  await page.getByRole('menuitem', { name: 'Export…' }).tap()
+  await chooseInRow(page, 'Ode to Joy', 'Save a copy as')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('menuitem', { name: 'Save a copy' }).tap(),
+    page.getByRole('button', { name: 'Gakufu file' }).tap(),
   ])
   const buffer = await readFile(await download.path())
   await press(page, 'Import')
@@ -457,7 +454,7 @@ test('a saved copy opens again whatever ending the phone gave it, and the picker
   assert.deepEqual(errors, [])
 })
 
-test("every export in a score's menu saves its file within the tap, and the file outlasts the next two", async () => {
+test("every copy made from a score's sheet saves its file within the tap, and the file outlasts the next two", async () => {
   const { page, errors } = await openApp()
   // Safari may refuse a file saved after the tap, and reads one only once
   // its question is answered.
@@ -471,15 +468,14 @@ test("every export in a score's menu saves its file within the tap, and the file
     }
   })
   for (const [item, name] of [
-    ['Save a copy', 'Ode to Joy.gakufu'],
-    ['Export MusicXML', 'Ode to Joy.musicxml'],
-    ['Export MIDI', 'Ode to Joy.mid'],
+    ['Gakufu file', 'Ode to Joy.gakufu'],
+    ['MusicXML', 'Ode to Joy.musicxml'],
+    ['MIDI', 'Ode to Joy.mid'],
   ] as const) {
-    await press(page, 'More for Ode to Joy')
-    await page.getByRole('menuitem', { name: 'Export…' }).tap()
+    await chooseInRow(page, 'Ode to Joy', 'Save a copy as')
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: item }).tap(),
+      page.getByRole('button', { name: item }).tap(),
     ])
     assert.equal(download.suggestedFilename(), name)
   }
@@ -500,11 +496,10 @@ test("every export in a score's menu saves its file within the tap, and the file
     { during: 'click', type: 'audio/midi', starts: 'MThd\0' },
   ])
   // With one more, the oldest is no longer held in memory.
-  await press(page, 'More for Ode to Joy')
-  await page.getByRole('menuitem', { name: 'Export…' }).tap()
+  await chooseInRow(page, 'Ode to Joy', 'Save a copy as')
   await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('menuitem', { name: 'Save a copy' }).tap(),
+    page.getByRole('button', { name: 'Gakufu file' }).tap(),
   ])
   const held = await page.evaluate(() =>
     Promise.all(
@@ -538,8 +533,7 @@ test('a link goes to the share sheet within the tap, and the one opened from it 
   })
   for (let time = 0; time < 2; time += 1) {
     assert.equal(await page.locator('.row-note').count(), 0)
-    await press(page, 'More for Ode to Joy')
-    await page.getByRole('menuitem', { name: 'Share a link' }).tap()
+    await chooseInRow(page, 'Ode to Joy', 'Share')
   }
   await page.getByText('Link shared: 720 characters.').waitFor()
   const { during, title, url } = JSON.parse(
@@ -571,7 +565,7 @@ test('a link goes to the share sheet within the tap, and the one opened from it 
   assert.deepEqual(errors, [])
 })
 
-test('Escape closes a menu and Find when nothing has the focus', async () => {
+test('Escape closes a sheet when nothing has the focus', async () => {
   const { page, errors } = await openApp()
   await press(page, 'More for Ode to Joy')
   // Safari leaves it so after a tap on a button.
@@ -583,46 +577,32 @@ test('Escape closes a menu and Find when nothing has the focus', async () => {
     })
   await loseFocus()
   await page.keyboard.press('Escape')
-  assert.equal(await page.getByRole('menu').count(), 0)
+  const sheet = page.locator('.more:popover-open')
+  assert.equal(await sheet.count(), 0)
 
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Search')
+  await change(page)
+  await find(page, 'later')
   await loseFocus()
   await page.keyboard.press('Escape')
-  assert.equal(await page.getByRole('combobox', { name: 'Find' }).count(), 0)
-  // It closes the list and no more: the score is still being edited.
+  assert.equal(await sheet.count(), 0)
+  // It closes the sheet and no more: the score is still being edited.
   assert.equal(await modeNow(page), 'normal')
   assert.deepEqual(errors, [])
 })
 
-test('Find outlives the keyboard being put away, and closes at a tap outside it', async () => {
+test('what is found outlives the keyboard being put away, and the sheet closes at a tap outside it', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Search')
-  const search = page.getByRole('combobox', { name: 'Find' })
-  await search.fill('add a measure before')
-  await search.blur()
+  await change(page)
+  await find(page, 'add a measure before')
+  await page.getByRole('combobox', { name: 'Find anything' }).blur()
   await page.getByRole('option', { name: 'Add a measure before' }).tap()
   assert.deepEqual(await stored(page, 'Ode to Joy'), ['rest whole'])
 
-  await change(page, 'Search')
+  await find(page, 'later')
   await page.touchscreen.tap(195, 800)
-  assert.equal(await page.getByRole('dialog', { name: 'Find' }).count(), 0)
-  assert.deepEqual(errors, [])
-})
-
-test('Options and Transpose have a button that closes them', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  for (const name of ['Options', 'Transpose']) {
-    if (name === 'Transpose') await change(page, name)
-    else await press(page, name)
-    await page.getByRole('heading', { name, exact: true }).waitFor()
-    await press(page, 'Close')
-    await page
-      .getByRole('heading', { name, exact: true })
-      .waitFor({ state: 'hidden' })
-  }
+  assert.equal(await page.locator('.more:popover-open').count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -649,9 +629,9 @@ test('an option is applied where the browser refuses to store it', async () => {
       throw new DOMException('Refused', 'QuotaExceededError')
     }
   })
-  await press(page, 'Options')
+  await press(page, 'More')
   await answer(page, 'Light or dark', 'Dark')
-  await unfold(page, 'Colour and paper')
+  await goOn(page, 'Look')
   await page.getByRole('radio', { name: 'Teal' }).check()
   assert.deepEqual(
     await page.evaluate(() => ({
@@ -660,6 +640,7 @@ test('an option is applied where the browser refuses to store it', async () => {
     })),
     { accent: 'teal', dark: true },
   )
+  await press(page, 'Back')
   assert.equal(
     await page.getByRole('radio', { name: 'Dark' }).isChecked(),
     true,
@@ -675,7 +656,7 @@ for (const width of PHONES) {
     const { page, errors } = await openApp(width)
     await assertUsable(page, 'The library')
     for (const panels of [
-      ...[['New'], ['Import'], ['Options']],
+      ...[['New'], ['Import'], ['More']],
       ['Import', 'Paste a tab'],
     ]) {
       await press(page, ...panels)
@@ -683,7 +664,7 @@ for (const width of PHONES) {
       await press(page, 'Close')
     }
     await press(page, 'More for Ode to Joy')
-    await assertUsable(page, 'The menu')
+    await assertUsable(page, 'The sheet of a row')
     assert.deepEqual(errors, [])
   })
 
@@ -695,20 +676,22 @@ for (const width of PHONES) {
     await assertUsable(page, 'Fingering')
     await change(page, 'Notes')
     await assertUsable(page, 'Writing notes')
-    await change(page, 'Transpose')
-    await assertUsable(page, 'Transpose')
+    await press(page, 'More for this note')
+    await assertUsable(page, 'The sheet of a note')
+    await goOn(page, LENGTHS_PAGE)
+    await assertUsable(page, LENGTHS_PAGE)
     await press(page, 'Close')
     await change(page, 'Play in')
     await assertUsable(page, 'Play in')
     await page.getByLabel('From').selectOption('microphone')
     await assertUsable(page, 'Play in from the microphone')
-    await press(page, 'Close', 'Done', 'Options')
-    await assertUsable(page, 'This score')
-    await page.getByRole('tab', { name: 'Gakufu' }).tap()
-    await assertUsable(page, 'Options')
-    await page.getByRole('button', { name: 'Pressing dev' }).tap()
+    await press(page, 'Close', 'Done', 'More')
+    await assertUsable(page, 'The sheet of a score')
+    await goOn(page, 'Gakufu')
+    await assertUsable(page, 'The page of the app')
+    await page.getByRole('button', { name: /^What’s new/ }).tap()
     await page.locator('#changelog li').first().waitFor()
-    await assertUsable(page, 'What changed')
+    await assertUsable(page, 'What’s new')
     assert.deepEqual(errors, [])
   })
 }

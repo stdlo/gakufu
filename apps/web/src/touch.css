@@ -12,8 +12,7 @@
   .verse-text > .actions,
   .popover-heading,
   .library > header,
-  .issues header,
-  .compare > header,
+  .scan-strip > .says,
   .window > header,
   .song-text > :not(textarea)
 ) {
@@ -173,7 +172,7 @@
     background: none;
     pointer-events: none;
 
-    :is(.cells, .writing, .plus-sheet) {
+    :is(.cells, .writing) {
       pointer-events: auto;
     }
   }
@@ -366,96 +365,5 @@
     min-width: 4ch;
     font-variant-numeric: tabular-nums;
     text-align: center;
-  }
-}
-
-/* What the keyboard has no room for: a sheet that lies over the foot of the screen,
-   the bar there too. `PlusSheet.tsx` has how much room
-   there is for it. */
-.plus-sheet {
-  position: absolute;
-  z-index: 4;
-  inset: auto 0 0;
-  display: flex;
-  flex-direction: column;
-  max-height: min(
-    75vh,
-    var(--sheet-room, 75vh) - max(var(--space-8), var(--inset-top))
-  );
-  padding-bottom: var(--inset-foot);
-  background: var(--chrome);
-  border-top: var(--line) solid var(--edge);
-  outline: none;
-}
-
-/* All of the foot is under it, whose ground would show through one that is
-   see-through. */
-.foot:has(.plus-sheet) {
-  background: none;
-}
-
-/* A finger draws it down by its heading, and from anywhere on it where there is
-   nothing in it to scroll. */
-.plus-sheet > .popover-heading,
-.plus-sheet[data-fits] {
-  touch-action: none;
-}
-
-/* What it has scrolls where the page is low, and its heading stays. */
-.plus-body {
-  display: grid;
-  gap: var(--space-12);
-  padding: var(--space-12);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-/* What it is, with the way out, under a grip that says it can be drawn down. */
-.plus-sheet > .popover-heading {
-  position: relative;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: var(--space-16);
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: var(--space-8) 0 auto;
-    width: 36px;
-    height: 4px;
-    margin-inline: auto;
-    border-radius: var(--round-small);
-    background: var(--edge);
-  }
-
-  > h2 {
-    font-size: 1rem;
-  }
-}
-
-.plus-sheet section > h2 {
-  margin: 0 0 var(--space-6);
-  font-size: var(--text-small);
-  font-weight: 600;
-}
-
-.plus-sheet section > div {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.plus-sheet .tool {
-  min-width: 0;
-  padding: 0 var(--space-2);
-  border-color: var(--edge);
-  font-size: min(var(--text-small), 3.4vw);
-}
-
-@media (min-width: 700px) {
-  .plus-sheet section > div {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }

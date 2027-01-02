@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
-import type { Command } from '../command.ts'
+import { flushSync } from 'react-dom'
 import type { Editor } from '../editor.ts'
-import { commandById } from '../lookup.ts'
 import { setEditing } from '../modes.ts'
-import { PlusSheet } from '../PlusSheet.tsx'
+import { MORE_SELECTED } from '../more/SelectedSheet.tsx'
+import { MORE } from '../more/Sheet.tsx'
+import { openFrom } from '../Popover.tsx'
 import { useSettings } from '../settings.ts'
 import { getEditor, update, useEditor } from '../store.ts'
 import type { Run } from '../Tool.tsx'
@@ -44,18 +45,15 @@ function placedOf(choices: Choice[]): (Choice & Placed)[] {
 }
 
 // The circle while something is held, or at the pointer of a right click the menu
-// of the same choices, the list that “More” opens, and what is said once
-// something was taken away. With a pointer “More” is the search of every command,
-// and nothing is said over the music: the line under it has Undo's key.
+// of the same choices, and what is said once something was taken away. With a
+// pointer nothing is said over the music: the line under it has Undo's key. The
+// last choice of either opens the sheet about what is held.
 export function CircleTools(props: {
   run: Run
   held: Held | undefined
   onHold: (held: Held | undefined) => void
 }) {
   const { run, held, onHold } = props
-  // What the circle that “More” was chosen on offers itself, while its list is
-  // open, which then leaves that out.
-  const [more, setMore] = useState<string[]>()
   const [taken, setTaken] = useState<Taken>()
   // The writing that goes on once what is held has been changed.
   const writing = useRef<Editor>(undefined)
@@ -89,29 +87,30 @@ export function CircleTools(props: {
     isAtPointer &&
     (rightClick === 'menu' || !hasCircle(held.kind))
 
-  function choose({ command, takesAway }: Choice, stays: boolean) {
+  function choose(
+    { command, takesAway }: Choice,
+    stays: boolean,
+    button?: HTMLElement,
+  ) {
     if (!held) return
     if (!stays) letGo()
-    // A choice for the page leaves the score as it is read.
-    if (!isOfThePage(held.kind)) {
+    const begin = () => {
+      // A choice for the page leaves the score as it is read.
+      if (isOfThePage(held.kind)) return
       update((now) => {
         const editing = setEditing(now, true)
         return { ...editing, mode: modeFor(held, editing) }
       })
     }
-    if (!command && isAtPointer) {
-      writing.current = undefined
-      run(commandById('find'))
-      return
-    }
     if (!command) {
-      setMore(
-        placedOf(choices).flatMap(({ command: { id } = {} }) =>
-          id ? [id] : [],
-        ),
-      )
+      // A menu has no button of its own that the sheet could come from: it comes
+      // from the one that the row of tools has once the score is changed.
+      if (button) begin()
+      else flushSync(begin)
+      openMore(isOfThePage(held.kind) ? MORE : MORE_SELECTED, button)
       return
     }
+    begin()
     const { score } = getEditor()
     run(command)
     goOn()
@@ -122,22 +121,16 @@ export function CircleTools(props: {
     }
   }
 
-  // A menu that “More” opened, and the search of every command, are for what
-  // was held as well. Writing goes on once the menu is closed, and is left for
-  // the search.
-  function closeMore(chosen?: Command) {
-    setMore(undefined)
-    const menu = document.querySelector<HTMLElement>(
-      '[popover=auto]:popover-open',
-    )
-    if (chosen?.id === 'find') writing.current = undefined
-    else if (menu) {
-      menu.addEventListener('toggle', function onToggle({ newState }) {
-        if (newState !== 'closed') return
-        menu.removeEventListener('toggle', onToggle)
-        goOn()
-      })
-    } else goOn()
+  // The sheet is for what was held as well. Writing goes on once it is closed.
+  function openMore(id: string, from: HTMLElement | undefined) {
+    const sheet = document.getElementById(id)
+    if (from) openFrom(id, from)
+    else sheet?.showPopover()
+    sheet?.addEventListener('toggle', function onToggle({ newState }) {
+      if (newState !== 'closed') return
+      sheet.removeEventListener('toggle', onToggle)
+      goOn()
+    })
   }
 
   // What the middle takes has its circle where that of the note stood, so that
@@ -163,7 +156,6 @@ export function CircleTools(props: {
 
   return (
     <>
-      {more && <PlusSheet run={run} besides={more} onClose={closeMore} />}
       {taken && (
         <Said taken={taken} run={run} onClose={() => setTaken(undefined)} />
       )}

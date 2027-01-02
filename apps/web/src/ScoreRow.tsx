@@ -1,6 +1,6 @@
 import { setInstrument, type Instrument, type Score } from '@gakufu/core'
 import type { Told } from '@gakufu/song'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   changeList,
   changeScore,
@@ -25,15 +25,12 @@ import {
   withScore as listWith,
   type ScoreList,
 } from './lists.ts'
-import {
-  Menu,
-  useMenuAtPointer,
-  type MenuChoice,
-  type MenuItem,
-} from './Menu.tsx'
+import { useMenuAtPointer, type MenuChoice } from './Menu.tsx'
+import { RowMore } from './more/RowMore.tsx'
 import { duplicate } from './newScores.ts'
 import { printWhenOpen } from './print.ts'
-import { libraryActions, type ScoreAction } from './scoreActions.ts'
+import { pieceItems } from './pieceItems.ts'
+import { SCORE_COPIES, turnsOfScore, type ScoreAction } from './scoreActions.ts'
 import { SharedNote } from './SharedNote.tsx'
 import { prepareToShare, shareLink, type SharedAs } from './sharing.ts'
 
@@ -48,7 +45,7 @@ function withInstrument(score: Score, instrument: Instrument): Score {
   return changed
 }
 
-// One score of the library: a link that opens it, and a menu of what
+// One score of the library: a link that opens it, and the sheet of what
 // else is done with a score from here. What a choice did, or why it did
 // nothing, is said in the row.
 export function ScoreRow(props: {
@@ -71,21 +68,21 @@ export function ScoreRow(props: {
 }) {
   const { listed, face, onChanged, onRead, onDeleted, onTakePart } = props
   const { id, instruments } = listed
-  // The read of the score that began when the menu last opened. The
+  // The read of the score that began when the sheet last opened. The
   // library lists the scores without reading them, and another tab may have
-  // changed this one since. It begins as the menu opens and not at a choice
+  // changed this one since. It begins as the sheet opens and not at a choice
   // from it, since a phone may refuse a file that is not saved, and a link
   // that is not shared, within the tap that asks for it.
-  const reading = useRef<Promise<Stored | undefined>>(undefined)
+  const [reading, setReading] = useState<Promise<Stored | undefined>>()
   const [note, setNote] = useState<{ text: string; isProblem?: boolean }>()
-  // What came of the last “Share a link” and the score it was for, until
+  // What came of the last “Share” and the score it was for, until
   // something else is done.
   const [shared, setShared] = useState<{ as: SharedAs; score: Score }>()
   // The last instrument change, while it can still be taken back.
   const [change, setChange] = useState<Change>()
   // The copy last made of the score, while it can still be taken back.
   const [copy, setCopy] = useState<string>()
-  // The lists there were as the menu last opened, for the score to be added to.
+  // The lists there were as the sheet last opened, for the score to be added to.
   const [lists, setLists] = useState<ScoreList[]>([])
 
   // The work starts at once, within the press that asked for it.
@@ -157,15 +154,16 @@ export function ScoreRow(props: {
   }
 
   async function readAgain() {
-    reading.current = loadScore(id)
-    await onRead(await reading.current)
+    const read = loadScore(id)
+    setReading(read)
+    await onRead(await read)
   }
 
-  // Does something with the score as the menu's read finds it: at once when
+  // Does something with the score as the sheet's read finds it: at once when
   // that is done, and else when it is.
   function withScore(work: (score: Score) => void | Promise<void>) {
     return run(async () => {
-      const stored = await (reading.current ?? loadScore(id)).catch(() => {
+      const stored = await (reading ?? loadScore(id)).catch(() => {
         throw new Error(UNREAD)
       })
       if (!stored) throw new Error(GONE)
@@ -190,81 +188,40 @@ export function ScoreRow(props: {
 
   function itemOf(action: ScoreAction): MenuChoice {
     const { label, picture } = action
-    switch (action.does) {
-      case 'shareLink':
-        return {
-          label,
-          picture,
-          run: () =>
-            withScore(async (from) => {
-              const as = await shareLink(from)
-              setShared(as && { as, score: from })
-            }),
-        }
-      case 'save':
-        return { label, picture, run: () => withScore(action.save) }
-      case 'print':
-        return { label, picture, run: () => printWhenOpen(id) }
-      case 'changeTo':
-        return {
-          label,
-          picture,
-          run: () => withScore((score) => changeTo(score, action.instrument)),
-        }
-      case 'takePart':
-        return {
-          label,
-          picture,
-          run: () => withScore((score) => onTakePart(score)),
-        }
-      case 'makeSong':
-        return { label, picture, run: () => withScore(makeSong) }
-      case 'duplicate':
-        return { label, picture, run: () => withScore(makeCopy) }
+    const does = () => {
+      switch (action.does) {
+        case 'save':
+          return withScore(action.save)
+        case 'print':
+          return printWhenOpen(id)
+        case 'changeTo':
+          return withScore((score) => changeTo(score, action.instrument))
+        case 'takePart':
+          return withScore((score) => onTakePart(score))
+        case 'makeSong':
+          return withScore(makeSong)
+      }
     }
+    return { label, picture, run: () => void does() }
   }
 
-  const items = libraryActions(instruments).flatMap((action): MenuItem[] => {
-    const { label, picture } = action
-    if ('holds' in action) {
-      return [{ label, picture, holds: action.holds.map(itemOf) }]
-    }
-    switch (action.does) {
-      case 'addToList': {
-        const own = lists.filter((list) => !list.book)
-        const holds = [
-          ...own.map((list) => ({
-            label: list.name,
-            picture: 'list' as const,
-            run: () => run(() => addTo(list)),
-          })),
-          {
-            label: 'New list…',
-            picture: 'plus' as const,
-            run: () => run(addToNew),
-          },
-        ]
-        return [{ label, picture, holds }]
-      }
-      case 'select':
-        return [{ label, picture, run: props.onSelect }]
-      case 'delete':
-        return [
-          {
-            label,
-            picture,
-            isApart: true,
-            run: () =>
-              run(async () => {
-                await deleteScore(id)
-                await onDeleted([id])
-              }),
-          },
-        ]
-      default:
-        return [itemOf(action)]
-    }
-  })
+  function share() {
+    void withScore(async (from) => {
+      const as = await shareLink(from)
+      setShared(as && { as, score: from })
+    })
+  }
+
+  const listsToAddTo: MenuChoice[] = [
+    ...lists
+      .filter((list) => !list.book)
+      .map((list) => ({
+        label: list.name,
+        picture: 'list' as const,
+        run: () => void run(() => addTo(list)),
+      })),
+    { label: 'New list…', picture: 'plus', run: () => void run(addToNew) },
+  ]
 
   const isCompareOffered = useTried('compareMeasures')
   // The scan it was read from may be on this device only, or not on it.
@@ -279,11 +236,31 @@ export function ScoreRow(props: {
         facts={[...factsOf(listed, isCompareOffered), here.where]}
         isKept={props.isKept}
       />
-      <Menu
+      <RowMore
         ref={atPointer.menu}
-        label={`More for ${face.name}`}
-        items={[...here.keeping, ...items]}
-        // When the score can't be read, the menu is for it as the row lists
+        name={face.name}
+        items={[
+          ...pieceItems({
+            share,
+            copies: SCORE_COPIES.map(itemOf),
+            turns: turnsOfScore(instruments).map(itemOf),
+            duplicate: () => void withScore(makeCopy),
+          }),
+          { label: 'Add to a list…', picture: 'list', holds: listsToAddTo },
+          ...here.keeping,
+          { label: 'Select', picture: 'select', run: props.onSelect },
+          {
+            label: 'Delete',
+            picture: 'erase',
+            isApart: true,
+            run: () =>
+              void run(async () => {
+                await deleteScore(id)
+                await onDeleted([id])
+              }),
+          },
+        ]}
+        // When the score can't be read, the sheet is for it as the row lists
         // it, and a choice that needs it says that it could not be read.
         onOpen={() => {
           prepareToShare()

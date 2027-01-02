@@ -3,6 +3,7 @@ import { factsOf } from '../LibraryRow.tsx'
 import { PlainRow, useRowActions, type RowProps } from '../PlainRow.tsx'
 import { bookAddress } from './address.ts'
 import { loadBook, loadPiece } from './books.ts'
+import { pageItems } from './pageItems.ts'
 import { useHere } from './useHere.tsx'
 import { usePdfExport } from './usePdfExport.tsx'
 
@@ -41,15 +42,14 @@ export function PagesRow(props: RowProps & { isInBook: boolean }) {
       ]}
       isKept={here.isSynced}
       items={[
-        {
-          label: 'Cut into pieces',
-          run: () =>
+        ...pageItems({
+          savePdf: () => void run(pdf.start),
+          cut: () =>
             void run(async () => {
               location.hash = bookAddress((await read()).book.id)
             }),
-        },
-        duplicating,
-        { label: 'Export PDF', run: () => void run(pdf.start) },
+          duplicate: duplicating,
+        }),
         ...here.keeping,
         ...here.removing,
         selecting,

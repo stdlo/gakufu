@@ -145,7 +145,9 @@ test('transposing changes what is shown and calls nothing', async () => {
   const page = await openLookUp('C E G')
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   assert.equal(await title(page), 'Db')
-  await page.getByRole('button', { name: 'Transposed +1, reset to 0' }).click()
+  await page
+    .getByRole('button', { name: /Transposed \+1, reset to 0$/ })
+    .click()
   assert.equal(await title(page), 'C')
   const { played, inserted } = await page.evaluate(() => window.lookUp)
   assert.deepEqual([played, inserted], [[], []])

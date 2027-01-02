@@ -55,8 +55,8 @@ export function CircleMenu<One extends Placed>(props: {
   choices: One[]
   // What is chosen, and what a tap on that takes, where it takes anything.
   chosen: { name: string; next?: string | undefined }
-  // Whether the circle stays open for another.
-  onChoose: (choice: One, stays: boolean) => void
+  // Whether the circle stays open for another, and the button that was chosen.
+  onChoose: (choice: One, stays: boolean, button?: HTMLElement) => void
   // Given where the middle stands, for what is taken to have its circle there.
   onTake: (middle: Point) => void
   onClose: () => void
@@ -128,8 +128,11 @@ export function CircleMenu<One extends Placed>(props: {
       props.onChoose(choice, true)
       return
     }
+    const button = circle.current?.querySelector<HTMLElement>(
+      `[data-way="${choice.way}"]`,
+    )
     go(() => middleOfSelected() ?? held.at, choice)
-    props.onChoose(choice, false)
+    props.onChoose(choice, false, button ?? undefined)
   }
 
   function close() {

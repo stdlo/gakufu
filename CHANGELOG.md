@@ -78,6 +78,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A score is transposed by − and + with its key named between them, as a song is, in •••.
+- On a computer the second bar has the circle's own choices for a note, several notes, and a measure, with the same words, signs, and order, and what each tab writes with while it is on.
+- ••• in the circle and on the computer's second bar opens a sheet about what is selected: copy, paste, tie, and slur, the words, the chord, the finger, and the marks there, an octave, and the measure it is in. It takes the place of “More”, Note, and Measure.
 - What changes a note has one name on every screen: Higher and Lower, Sharp and Flat, and An octave higher or lower. “Up a step”, “Sharpen”, and the other names of before still find them.
 - While a score is changed its title and composer are typed over where they stand on the page, and a press on the clef, the key, or the time at its start opens one menu of its key, its time, and its instrument.
 - By touch Write brings up one keyboard with five tabs, Notes, Words, Chords, Fingers, and Marks, in place of a row of tools for each, and a tap on the music leaves the tab that is on as it is.
@@ -316,6 +319,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- Issues and “Compare with the page” are one strip over the music, with the line of the scan that a measure was read from, what may be wrong there, “It’s right”, and “Next”. A press on the line opens the whole page. Ticking a measure while comparing settles what was in doubt in it, and several measures are compared at once by selecting them in the score, no longer by drawing over the page.
 - A file that can't be opened leaves the score, the song, or the tool that is open as it is, with why said over it. A PDF dropped there has “Import it”, and no file dropped while notes are read or a take is recorded ends either.
 - A long score shows its first line sooner as it opens, and answers a press while the rest of the screen comes.
 - Import has one way in for every file, “Choose files”, with “open a folder” in the line under it, and “Paste a tab”. A PDF, or photos of pages, that is chosen or dropped is asked one thing: “Read the notes” or “Keep the pages”. Reading one with a script or a service is in Help, under “Reading a PDF”.
@@ -434,8 +438,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- ••• at the top right is about what is open, and on a row of the library about that piece, and opens one kind of sheet on every screen. It begins with “Find anything”, then Share, Save a copy as, Turn into, and Duplicate. It takes the place of Options, “+”, a row's own menu, and a score's, a song's, and a book's panels.
+- Settings are few and in sight: light or dark and syncing by “Gakufu”, the last row of •••, and every look, colour, paper, and size a page further, under “Look”.
 - An installed Gakufu is a plain window of the system’s: its own title bar, the shortcuts on its icon, and opening a file with it from the desktop are gone. Import, or a file dropped on the library, opens one.
-- “Same as page” is at the right end of the bar that a score is compared by, as the filled button is on every bar, with “Before” and “After” side by side.
 - “New” has no form: Piano, Recorder, Guitar, Song, and List each make one at a press, called “New tune”, “New song”, or “New list” until it is named, and a tune has 16 measures of 4/4 in C.
 - A list's own page has the frame of a score: the way back, its name, and Options at the top, with Read and Add, which opens the rest of the library to add from, on the bar at the foot by touch.
 - By touch the pages of a book have the frame of a score: the way back, Undo, Redo, and Options at the top, and one bar at the foot with Previous, Next, Full screen, and Write, which the inks, “Eraser”, “Clear”, and “Done” take the place of. With a mouse Undo and Redo are on the top bar.

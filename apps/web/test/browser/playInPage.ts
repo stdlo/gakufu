@@ -4,16 +4,7 @@
 import { type Score } from '@gakufu/core'
 import type { Page } from 'playwright'
 import { libraryListed } from './app.ts'
-import {
-  EMPTY_MEASURE,
-  firstVoice,
-  openPanel,
-  openPlayIn,
-} from './editorPage.ts'
-
-export function openTranspose(page: Page): Promise<void> {
-  return openPanel(page, 'Transpose')
-}
+import { EMPTY_MEASURE, firstVoice, openPlayIn } from './editorPage.ts'
 
 // The time on the page's audio clock, which a take is played and heard by.
 export function audioTime(page: Page): Promise<number> {

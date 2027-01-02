@@ -196,13 +196,13 @@
   white-space: nowrap;
 }
 
-/* Help and Options are their signs alone, which every app has, a little
+/* Help and ••• are their signs alone, which every app has, a little
    apart from what makes and brings music. */
 .library > .top-line > [popovertarget='help'] {
   margin-left: var(--space-8);
 }
 
-/* What has no word in sight keeps it for a screen reader: Help and Options
+/* What has no word in sight keeps it for a screen reader: Help and •••
    always, and what the row has no room for the words of, in the order
    `LibraryHeader.tsx` says. */
 .library > .top-line[data-short] > [popovertarget='import'] > span,
@@ -278,14 +278,6 @@
   }
 
   .library > header > [popovertarget='help'] {
-    display: none;
-  }
-}
-
-/* Help is in Options where the row has no room for it, which is on a narrow
-   window and on a phone and a tablet, and there alone. */
-@media (width > 560px) and (pointer: fine) {
-  .library #options .ways {
     display: none;
   }
 }
@@ -545,14 +537,13 @@
   grid-area: 1 / 1 / 2 / 3;
 }
 
-.library .book > .menu {
+/* It stands over the row, which is pressed beside it. */
+.library .book > .row-more {
+  position: relative;
   grid-area: 1 / 2;
   align-self: start;
-  margin-right: var(--space-4);
-}
-
-.library .book > .menu > button {
   min-height: var(--row);
+  margin-right: var(--space-4);
 }
 
 .library .book > .row-note {
@@ -921,7 +912,7 @@
   border-color: var(--accent);
 }
 
-/* A finger has the app's name and Options at the top, and the bar at the foot, by
+/* A finger has the app's name and ••• at the top, and the bar at the foot, by
    the thumb, which stays while the scores scroll under it. The list starts under
    the name. */
 :root[data-pointer='touch'] .library {

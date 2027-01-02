@@ -15,23 +15,23 @@ import {
   answer,
   dropFile,
   focusedName,
+  goOn,
   openApp,
   openFrom,
-  openOptions,
+  openMore,
   openSample,
+  openSelected,
   popoversOpen,
-  unfold,
-  unfoldKeys,
 } from './editorPage.ts'
 import { coverEdges, notehead } from './phonePage.ts'
 import { paste } from './songPage.ts'
 
 test('an appearance option is applied at once and kept after a reload', async () => {
   const { page, errors } = await openApp()
-  await page.getByRole('button', { name: 'Options' }).click()
-  await unfold(page, 'Colour and paper')
-  await page.getByRole('radio', { name: 'Teal' }).check()
+  await openMore(page)
   await answer(page, 'Light or dark', 'Dark')
+  await goOn(page, 'Look')
+  await page.getByRole('radio', { name: 'Teal' }).check()
   const applied = () =>
     page.evaluate(() => ({
       look: document.documentElement.dataset.look,
@@ -291,8 +291,8 @@ function tooClose(page: Page): Promise<string[]> {
 test('in every look, on every ground, paper, and colour, words read and the modes are told apart', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  // Options has a picture of each look, and so every look's stylesheet.
-  await openOptions(page)
+  // The page Look has a picture of each look, and so every look's stylesheet.
+  await openMore(page, 'Gakufu', 'Look')
   for (const look of ['label', 'material', 'riso', 'sheer']) {
     await page.locator(`.miniature[data-look=${look}] .mini-bar`).waitFor()
   }
@@ -347,28 +347,27 @@ function ringShown(page: Page, variable: string) {
 async function openWithKeys(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('dialog', { name }).waitFor()
   // Its button looks pressed a moment after it is open.
   await page
     .getByRole('button', { name, exact: true, expanded: true })
     .waitFor()
 }
 
-test('in every look the keyboard has a ring on each setting of Options, and inside a pressed button', async () => {
+test('in every look the keyboard has a ring on each setting of a sheet, and inside a pressed button', async () => {
   const ring = { isDrawn: true, isInColour: true }
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
-    await openWithKeys(page, 'Options')
+    await openWithKeys(page, 'More')
+    await goOn(page, 'Look')
     // The ring is for the keyboard, so a key is the last thing pressed.
     await page.keyboard.press('Shift')
-    await unfold(page, 'Colour and paper')
-    const options = page.locator('#options')
-    // A choice of pictures, a switch, and a row that unfolds.
+    const options = page.locator('#more')
+    // A choice of pictures, a switch, and a button.
     for (const [setting, control] of [
       ['Look', options.locator('input[name=look]:checked')],
       ['Colour', options.locator('[data-setting=accent] input:checked')],
       ['Measure numbers', options.getByRole('switch').first()],
-      ['Keys', options.locator('summary').filter({ hasText: 'Keys' })],
+      ['Back', options.getByRole('button', { name: 'Back' })],
     ] as const) {
       await page.keyboard.press('Shift')
       await control.focus()
@@ -394,7 +393,7 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
   }
 })
 
-// Presses a choice of Options in its middle, and says what was more than a
+// Presses a choice of the sheet in its middle, and says what was more than a
 // pixel from its place in any frame until the page wears what is chosen.
 async function movedByPress(
   page: Page,
@@ -403,7 +402,7 @@ async function movedByPress(
 ): Promise<string[]> {
   const watch = await choice.evaluateHandle((control) => {
     const panel = control.closest('.popover')
-    const body = control.closest('.part')
+    const body = control.closest('.popover-body')
     if (!panel || !body) throw new Error('The choice is not in a popover')
     const places = () => {
       const box = panel.getBoundingClientRect()
@@ -444,7 +443,7 @@ async function movedByPress(
   return watch.evaluate(async ({ end }) => {
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
     const chosen = document.querySelector<HTMLElement>(
-      '#options input:checked ~ .miniature',
+      '#more input:checked ~ .miniature',
     )
     const root = document.documentElement
     while (root.dataset.look !== chosen?.dataset.look) await frame()
@@ -464,15 +463,14 @@ for (const [screen, options] of Object.entries({
     hasTouch: true,
     isMobile: true,
   },
-  // Options is longer than this one is high, and scrolls.
+  // The page is longer than this one is high, and scrolls.
   'a low window': { viewport: { width: 1440, height: 600 } },
 })) {
-  test(`on ${screen}, no choice in Options moves the panel, its scroll place, or what is pressed, in any look`, async () => {
+  test(`on ${screen}, no choice in Look moves the sheet, its scroll place, or what is pressed, in any look`, async () => {
     const { page, errors } = await openWith({ theme: 'light' }, options)
     // By what presses the choices too, since all of it grows for a finger.
-    const opener = page.getByRole('button', { name: 'Options' })
-    await ('hasTouch' in options ? opener.tap() : opener.click())
-    const panel = page.locator('#options')
+    await openMore(page, 'Look')
+    const panel = page.locator('#more')
     await panel.locator('.miniature[data-look=riso] .mini-bar').waitFor()
     const moves: string[] = []
     let worn = ''
@@ -482,18 +480,22 @@ for (const [screen, options] of Object.entries({
       moves.push(...moved.map((what) => `${worn}, ${name}: ${what}`))
     }
     const named = (name: string) =>
-      panel.locator('label').filter({ hasText: new RegExp(`^${name}$`) })
-    // Riso, which is not dark, is pressed whole and then simple.
+      panel
+        .locator('label')
+        .filter({ has: page.getByText(name, { exact: true }) })
+    // Riso is pressed whole and then simple.
     for (const [look, ...prints] of [
-      ['Label', 'Dark'],
-      ['Riso', 'Riso', 'Simpler print'],
+      ['Label', 'Label'],
+      ['Riso', 'Full', 'Simple'],
     ] as const) {
       await press(named(look))
       for (const print of prints) {
         worn = `${look}, ${print}`
         await press(named(print))
+        // The looks and their kinds are what is gone through here.
         for (const setting of await panel
           .locator('fieldset')
+          .filter({ hasNot: page.locator('.kinds') })
           .filter({ visible: true })
           .all()) {
           const choices = setting.locator('label').filter({ visible: true })
@@ -531,25 +533,15 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
     ] as const) {
       assert.notEqual(await ground(on), await ground(off), `${look}: ${on}`)
     }
-    await openWithKeys(page, 'Options')
-    // The button is told that its popover opened a moment after it shows.
-    await page
-      .getByRole('button', { name: 'Options', exact: true, expanded: true })
-      .waitFor()
-    assert.equal(await ground('Options'), await ground('Edit'), look)
-    const groundOf = (name: string) =>
-      page
-        .getByRole('tab', { name })
-        .evaluate((tab) => getComputedStyle(tab).backgroundColor)
-    assert.equal(await groundOf('This score'), await ground('Edit'), look)
-    assert.notEqual(await groundOf('Gakufu'), await ground('Edit'), look)
-    await page.keyboard.press('ArrowRight')
-    // Past the cross, into the part.
+    await openWithKeys(page, 'More')
+    assert.equal(await ground('More'), await ground('Edit'), look)
+    await goOn(page, 'Gakufu', 'Look')
+    // Past the cross, into the page.
     await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     const outlineOf = (selector: string) =>
       page
-        .locator(`#options ${selector}`)
+        .locator(`#more ${selector}`)
         .first()
         .evaluate((one) => {
           const { outlineStyle, outlineWidth } = getComputedStyle(one)
@@ -567,7 +559,7 @@ test('with forced colours, what is pressed, chosen, and focused differs from wha
     // An answer of a joined choice is told by its ground.
     const sizeGround = (state: string) =>
       page
-        .locator(`#options [data-setting=scoreSize] input${state} + span`)
+        .locator(`#more [data-setting=scoreSize] input${state} + span`)
         .first()
         .evaluate((answer) => getComputedStyle(answer).backgroundColor)
     assert.notEqual(
@@ -817,16 +809,15 @@ test('in Riso a press moves the buttons printed out of register, and no tool of 
   }
   const named = (name: string) =>
     page.getByRole('button', { name, exact: true })
-  assert.equal(await moved(named('Options')), true)
-  await named('More for Ode to Joy').click()
-  assert.equal(await moved(page.getByRole('menuitem').first()), false)
+  assert.equal(await moved(named('New')), true)
   await page.keyboard.press('Escape')
   await openSample(page, 'Ode to Joy')
   assert.equal(await moved(named('Edit')), false)
   assert.equal(await moved(named('Find')), false)
-  await openFrom(page, 'Options')
-  assert.equal(await moved(named('Share a link')), true)
+  await openMore(page)
+  assert.equal(await moved(named('Share')), true)
   // Dimmed while viewing.
+  await goOn(page, 'Instrument and sound')
   assert.equal(await moved(named('Guitar')), false)
   assert.deepEqual(errors, [])
 })
@@ -910,49 +901,6 @@ test('the round label covers nothing and makes no page wider, from a tablet up, 
         `${look} at ${width}`,
       )
     }
-    assert.deepEqual(errors, [])
-    await page.close()
-  }
-})
-
-test('the build’s date is whole on the small round label where it is longest, in every look', async () => {
-  // Of the languages a browser has, Bulgarian writes the widest.
-  const longest = '30.12.26 г.'
-  const looks = [
-    ...LOOKS.map((look) => ({ look })),
-    { look: 'riso', riso: 'simple' },
-  ]
-  for (const settings of looks) {
-    const { page, errors } = await openWith(settings, {
-      locale: 'bg-BG',
-      viewport: { width: 390, height: 844 },
-    })
-    await page.locator(`:root[data-look=${settings.look}]`).waitFor()
-    await page.evaluate(() => document.fonts.ready)
-    await page.getByRole('button', { name: 'Options' }).click()
-    const date = page.locator('#options .sticker time')
-    assert.match(await date.innerText(), /^\d{1,2}\.\d{1,2}\.\d\d г\.$/i)
-    const { width, reach } = await date.evaluate((time, text) => {
-      time.textContent = text
-      const label = time.closest('.sticker')
-      if (!label) throw new Error('There is no label')
-      const disc = label.getBoundingClientRect()
-      const print = document.createRange()
-      print.selectNodeContents(time)
-      const { left, right, top, bottom } = print.getBoundingClientRect()
-      const across = Math.max(
-        disc.x + disc.width / 2 - left,
-        right - disc.x - disc.width / 2,
-      )
-      const down = Math.max(
-        disc.y + disc.height / 2 - top,
-        bottom - disc.y - disc.height / 2,
-      )
-      return { width: disc.width, reach: Math.hypot(across, down) }
-    }, longest)
-    const worn = Object.values(settings).join(' ')
-    assert.equal(width, 92, worn)
-    assert.ok(reach <= 46, `${worn} reaches ${reach}`)
     assert.deepEqual(errors, [])
     await page.close()
   }
@@ -1042,8 +990,8 @@ function wordedButtons(page: Page): Promise<string[]> {
 }
 
 test('the top of the library is one row with no name on it, on a phone with a button in place of the search and only New in words, and nothing in it touches, in every look', async () => {
-  const wide = [['Search', 'New', 'Import', 'Tools', 'Help', 'Options']]
-  const phone = [['New', 'Import', 'Search', 'Tools', 'Options']]
+  const wide = [['Search', 'New', 'Import', 'Tools', 'Help', 'More']]
+  const phone = [['New', 'Import', 'Search', 'Tools', 'More']]
   for (const look of LOOKS) {
     const { page, errors } = await openWith({ look })
     await page.locator(`:root[data-look=${look}]`).waitFor()
@@ -1200,8 +1148,8 @@ test('no screen shows a “?”, nor two buttons for Help', async () => {
           .map((button) => button.textContent),
       )
   assert.deepEqual(await seen(), ['Help'])
-  for (const name of ['New', 'Import', 'Options']) {
-    await page.getByRole('button', { name }).click()
+  for (const name of ['New', 'Import', 'More']) {
+    await page.getByRole('button', { name, exact: true }).click()
     assert.deepEqual(await seen(), ['Help'])
     await page.keyboard.press('Escape')
   }
@@ -1213,11 +1161,10 @@ test('no screen shows a “?”, nor two buttons for Help', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Words as text, or More', async () => {
+test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, or Words as text', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  // A name that a mode, a menu, or a command had. Help's list of its other
-  // entries is headed “More”, which is no menu.
+  // A name that a mode, a menu, or a command had.
   const old = () =>
     page
       .locator(
@@ -1226,10 +1173,8 @@ test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Wo
       .evaluateAll((named) =>
         named
           .filter((one) => one.checkVisibility())
-          .filter(
-            (one) =>
-              /\b(stack|lyrics|as text)\b/i.test(one.textContent.trim()) ||
-              (one.matches('button') && one.textContent.trim() === 'More'),
+          .filter((one) =>
+            /\b(stack|lyrics|as text)\b/i.test(one.textContent.trim()),
           )
           .map((one) => one.textContent),
       )
@@ -1249,12 +1194,12 @@ test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Wo
     assert.equal(await mode.textContent(), word)
     assert.deepEqual(await old(), [], word)
   }
-  for (const menu of ['Marks', 'Measure', 'Note']) {
-    await openFrom(page, menu)
-    await page.getByRole('dialog', { name: menu }).waitFor()
-    assert.deepEqual(await old(), [], menu)
-    await page.keyboard.press('Escape')
-  }
+  await openFrom(page, 'Marks')
+  assert.deepEqual(await old(), [], 'Marks')
+  await page.keyboard.press('Escape')
+  await openSelected(page)
+  assert.deepEqual(await old(), [], 'the sheet of a note')
+  await page.keyboard.press('Escape')
   await page.keyboard.press('?')
   await page.getByRole('dialog', { name: 'Help' }).locator('section').waitFor()
   await page.getByText('Words and chord names').click()
@@ -1267,64 +1212,28 @@ test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Wo
   assert.deepEqual(errors, [])
 })
 
-test('“This score” has a recorder’s choices for a recorder part alone, each named once', async () => {
+test('a score’s sheet has a recorder’s choices for a recorder part alone', async () => {
   const { page, errors } = await openApp()
-  const panel = page.getByRole('tabpanel', { name: 'This score' })
+  const sizes = page
+    .locator('#more')
+    .getByRole('group', { name: 'Recorder', exact: true })
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: 'Options' }).click()
-  await panel.getByRole('textbox', { name: 'Title' }).waitFor()
-  const sizes = panel.getByRole('group', { name: 'Recorder', exact: true })
+  await openMore(page, 'Instrument and sound')
+  await page.getByRole('switch', { name: 'Count-in' }).waitFor()
   assert.equal(await sizes.count(), 0)
   await page.keyboard.press('Escape')
   await page.goBack()
   await openSample(page, 'Jingle Bells')
-  await page.keyboard.press('e')
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openMore(page, 'Instrument and sound')
   assert.deepEqual(await sizes.getByRole('button').allTextContents(), [
     'Soprano',
     'Alto',
   ])
-  // How it is fingered is with the rest of how it is drawn.
-  await panel.getByText('Layout', { exact: true }).click()
-  await panel
+  await page
+    .locator('#more')
     .getByRole('group', { name: 'Fingering' })
     .getByRole('button', { name: 'German' })
     .waitFor()
-  assert.deepEqual(errors, [])
-})
-
-test('“Layout” in “This score” has the line breaks and the text of every score, and the staves of a piano’s alone', async () => {
-  const { page, errors } = await openApp()
-  const panel = page.getByRole('tabpanel', { name: 'This score' })
-  const inLayout = async (sample: string) => {
-    await openSample(page, sample)
-    await page.keyboard.press('e')
-    await page.getByRole('button', { name: 'Options' }).click()
-    await panel.getByText('Layout', { exact: true }).click()
-    const fold = panel.locator('details').filter({ hasText: 'Layout' })
-    await fold.locator('.field').first().waitFor()
-    return fold
-      .locator(':is(.field, .setting) > span:first-child')
-      .allTextContents()
-  }
-  assert.deepEqual(await inLayout('Ode to Joy'), [
-    'Line breaks',
-    'Piano staves',
-    'Text above the music',
-    'Text below the music',
-  ])
-  await panel
-    .getByRole('combobox', { name: 'Line breaks' })
-    .selectOption('Every 3 measures')
-  // The number at the start of the second line is of its first measure.
-  await page.locator('.systems svg').getByText('4', { exact: true }).waitFor()
-  await page.goBack()
-  assert.deepEqual(await inLayout('Jingle Bells'), [
-    'Line breaks',
-    'Fingering',
-    'Text above the music',
-    'Text below the music',
-  ])
   assert.deepEqual(errors, [])
 })
 
@@ -1332,10 +1241,12 @@ test('a look with a ground of its own offers no choice of light or dark, and is 
   const context = await newContext({ colorScheme: 'dark' })
   const page = await context.newPage()
   await page.goto(address)
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openMore(page)
   const theme = page.getByRole('radiogroup', { name: 'Light or dark' })
   await theme.waitFor()
+  await goOn(page, 'Look')
   await page.getByRole('radio', { name: 'Riso' }).check()
+  await page.getByRole('button', { name: 'Back' }).click()
   await theme.waitFor({ state: 'detached' })
   await page.locator(':root[data-look=riso]').waitFor()
   assert.equal(
@@ -1344,15 +1255,17 @@ test('a look with a ground of its own offers no choice of light or dark, and is 
     ),
     false,
   )
+  await goOn(page, 'Look')
   await page.getByRole('radio', { name: 'Label' }).check()
+  await page.getByRole('button', { name: 'Back' }).click()
   await theme.waitFor()
   await page.locator(':root[data-dark]').waitFor()
 })
 
-test('Riso has a switch for its simpler print, which is kept, and no other look has one', async () => {
+test('Riso has a simpler print, which is kept, and no other look has one', async () => {
   const { page, errors } = await openApp()
-  await page.getByRole('button', { name: 'Options' }).click()
-  const simpler = page.getByRole('switch', { name: 'Simpler print' })
+  await openMore(page, 'Look')
+  const simpler = page.getByRole('radio', { name: 'Simple' })
   assert.equal(await simpler.count(), 0)
   await page.getByRole('radio', { name: 'Riso' }).check()
   await page.locator(':root[data-look=riso]').waitFor()
@@ -1364,12 +1277,12 @@ test('Riso has a switch for its simpler print, which is kept, and no other look 
     }))
   assert.equal(await simpler.isChecked(), false)
   assert.deepEqual(await printed(), { print: 'full', screen: true })
-  await simpler.check()
+  await page.getByText('Simple', { exact: true }).click()
   assert.deepEqual(await printed(), { print: 'simple', screen: false })
   await page.reload()
   await page.locator(':root[data-look=riso]').waitFor()
   assert.deepEqual(await printed(), { print: 'simple', screen: false })
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openMore(page, 'Look')
   assert.equal(await simpler.isChecked(), true)
   await page.getByRole('radio', { name: 'Label' }).check()
   await page.locator(':root[data-look=label]').waitFor()
@@ -1418,7 +1331,7 @@ test('Sheer has its two kinds beside its picture, each fetched when it is first 
     const [name] = /(sheer|vellum|glass)[^/]*\.css$/.exec(response.url()) ?? []
     if (name) fetched.push(name.replace(/-[^.]*\.css$/, ''))
   })
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openMore(page, 'Look')
   const kinds = page.getByRole('radiogroup', { name: 'Kind' })
   assert.equal(await kinds.count(), 0)
   await page.getByRole('radio', { name: 'Sheer' }).check()
@@ -1431,7 +1344,7 @@ test('Sheer has its two kinds beside its picture, each fetched when it is first 
   assert.deepEqual(fetched.toSorted(), ['sheer', 'vellum'])
   const frost = () =>
     page
-      .locator('#options')
+      .locator('#more')
       .evaluate((box) => getComputedStyle(box).backdropFilter)
   assert.equal(await frost(), 'blur(18px) saturate(1.4)')
   await kinds.getByText('Glass').click()
@@ -1440,7 +1353,7 @@ test('Sheer has its two kinds beside its picture, each fetched when it is first 
   assert.equal(await frost(), 'blur(5px) saturate(1.8)')
   await page.reload()
   await page.locator(':root[data-look=sheer][data-sheer=glass]').waitFor()
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openMore(page, 'Look')
   assert.equal(
     await kinds.getByRole('radio', { name: 'Glass' }).isChecked(),
     true,
@@ -1553,33 +1466,33 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
         PHONE,
       )
       await page.locator(`:root[data-sheer=${sheer}]`).waitFor()
-      await page.getByRole('button', { name: 'Options' }).tap()
+      await page.getByRole('button', { name: 'More', exact: true }).tap()
       assert.deepEqual(
-        await faintOnSheer(page, '#options'),
+        await faintOnSheer(page, '#more'),
         [],
-        `Options, ${worn}`,
+        `The sheet, ${worn}`,
       )
       await page.getByRole('button', { name: 'Close' }).tap()
       await page
         .getByRole('button', { name: /^More for/ })
         .first()
         .tap()
-      const rowMenu = '.menu [role="menu"]'
-      await page.locator(rowMenu).waitFor()
+      const rowSheet = '.more:popover-open'
+      await page.locator(rowSheet).waitFor()
       assert.deepEqual(
-        await faintOnSheer(page, rowMenu),
+        await faintOnSheer(page, rowSheet),
         [],
-        `the menu of a row, ${worn}`,
+        `the sheet of a row, ${worn}`,
       )
       await page.touchscreen.tap(195, 400)
-      await page.locator(rowMenu).waitFor({ state: 'detached' })
+      await page.locator(rowSheet).waitFor({ state: 'detached' })
       await page.getByRole('link', { name: /Ode to Joy/ }).tap()
       await page.locator('.systems svg').first().waitFor()
-      await page.getByRole('button', { name: 'Options' }).tap()
+      await page.getByRole('button', { name: 'More', exact: true }).tap()
       assert.deepEqual(
-        await faintOnSheer(page, '#options'),
+        await faintOnSheer(page, '#more'),
         [],
-        `This score, ${worn}`,
+        `the sheet of the score, ${worn}`,
       )
       await page.getByRole('button', { name: 'Close' }).tap()
       const tapNote = async () => {
@@ -1598,16 +1511,15 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
       )
       await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
       assert.deepEqual(
-        await faintOnSheer(page, '.plus-sheet'),
+        await faintOnSheer(page, '#more-selected'),
         [],
-        `More, ${worn}`,
+        `the sheet of a note, ${worn}`,
       )
-      await page.getByRole('button', { name: 'Marks', exact: true }).tap()
-      await page.getByRole('dialog', { name: 'Marks' }).waitFor()
+      await goOn(page, 'Marks')
       assert.deepEqual(
-        await faintOnSheer(page, '#menu-marks'),
+        await faintOnSheer(page, '#more-selected'),
         [],
-        `Marks, ${worn}`,
+        `the marks, ${worn}`,
       )
       await page.getByRole('button', { name: 'Close' }).tap()
       // What a finger is told over the foot, and where it took something away.
@@ -1660,11 +1572,11 @@ test('in both kinds of Sheer, light and dark, what is on a computer’s bars and
         `a menu, ${worn}`,
       )
       await page.keyboard.press('Escape')
-      await page.getByRole('button', { name: 'Options' }).click()
+      await page.getByRole('button', { name: 'More', exact: true }).click()
       assert.deepEqual(
-        await faintOnSheer(page, '#options'),
+        await faintOnSheer(page, '#more'),
         [],
-        `Options, ${worn}`,
+        `The sheet, ${worn}`,
       )
       assert.deepEqual(errors, [])
       await page.close()
@@ -1817,13 +1729,13 @@ for (const size of [PHONE.viewport, { width: 1180, height: 820 }]) {
       .getByRole('button', { name: /^More for/ })
       .last()
       .tap()
-    await look('the menu of a row', page.getByRole('menu'))
+    await look('the sheet of a row', page.locator('.more:popover-open'))
     await page.keyboard.press('Escape')
 
     await page.getByRole('link', { name: /Ode to Joy/ }).tap()
     await page.locator('.systems svg').first().waitFor()
-    await button('Options').tap()
-    await look('Options', dialog('Options'))
+    await button('More').tap()
+    await look('the sheet', page.locator('#more'))
     await page.keyboard.press('Escape')
     const note = await notehead(page, 1)
     await page.touchscreen.tap(note.x, note.y)
@@ -1833,12 +1745,10 @@ for (const size of [PHONE.viewport, { width: 1180, height: 820 }]) {
     )
     await look('the circle', plate)
     await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
-    await look('More', dialog('More'))
-    await button('Marks').tap()
-    await look('Marks', dialog('Marks'))
+    await look('the sheet of a note', page.locator('#more-selected'))
     await page.keyboard.press('Escape')
-    await button('Options').tap()
-    await look('Options while changing', dialog('Options'))
+    await button('More').tap()
+    await look('the sheet while changing', page.locator('#more'))
     assert.deepEqual(shown, [])
     assert.deepEqual(errors, [])
   })
@@ -2043,22 +1953,24 @@ test('whoever chose a look that is gone wears Label, with everything else as it 
       },
       look,
     )
-    await page.getByRole('button', { name: 'Options' }).click()
-    await unfold(page, 'Colour and paper')
-    for (const name of ['Label', 'Dark', 'Teal', 'Cream', 'Large']) {
-      const choice = page.getByRole('radio', { name, exact: true })
-      assert.equal(await choice.isChecked(), true, `${look}: ${name}`)
+    await openMore(page)
+    const isChosen = (name: string) =>
+      page.getByRole('radio', { name, exact: true }).isChecked()
+    assert.equal(await isChosen('Dark'), true, look)
+    await goOn(page, 'Look')
+    for (const name of ['Label', 'Teal', 'Cream', 'Large']) {
+      assert.equal(await isChosen(name), true, `${look}: ${name}`)
     }
     assert.deepEqual(errors, [])
     await page.close()
   }
 })
 
-test('when the system goes dark while the page is open, the page and the pictures of Options follow it', async () => {
+test('when the system goes dark while the page is open, the page and the pictures of the looks follow it', async () => {
   const context = await newContext({ colorScheme: 'light' })
   const page = await context.newPage()
   await page.goto(address)
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openMore(page, 'Look')
   const picture = page.locator('.miniature[data-look=label]')
   await picture.locator('.mini-bar').waitFor()
   const dark = async () => ({
@@ -2077,7 +1989,7 @@ test('a theme chosen against the system’s stays when the system’s scheme cha
   const page = await context.newPage()
   await page.goto(address)
   await page.locator(':root[data-dark]').waitFor()
-  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   await answer(page, 'Light or dark', 'Light')
   const shown = () =>
     page.evaluate(() => ({
@@ -2116,10 +2028,10 @@ function sheetShown(page: Page) {
   })
 }
 
-test('a dark theme leaves the score on its light paper where Options says so, with the app dark around it, and the choice is kept', async () => {
+test('a dark theme leaves the score on its light paper where Look says so, with the app dark around it, and the choice is kept', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await openOptions(page)
+  await openMore(page, 'Gakufu')
   await answer(page, 'Light or dark', 'Dark')
   assert.deepEqual(await sheetShown(page), {
     desk: 'rgb(9, 9, 9)',
@@ -2128,7 +2040,7 @@ test('a dark theme leaves the score on its light paper where Options says so, wi
     music: 'invert(1) hue-rotate(180deg)',
     playhead: 'rgb(229, 98, 61)',
   })
-  await unfold(page, 'Colour and paper')
+  await goOn(page, 'Look')
   const choice = page.getByRole('group', { name: 'Score when dark' })
   assert.equal(await choice.getByLabel('As the app').isChecked(), true)
   await choice.getByLabel('On its paper').check()
@@ -2141,7 +2053,6 @@ test('a dark theme leaves the score on its light paper where Options says so, wi
   }
   assert.deepEqual(await sheetShown(page), light)
   // The paper chosen is the score's, and its picture shows it.
-  await unfold(page, 'Colour and paper')
   await page.getByRole('radio', { name: 'Cream' }).check()
   const cream = { ...light, paper: 'rgb(241, 230, 204)' }
   assert.deepEqual(await sheetShown(page), cream)
@@ -2153,9 +2064,13 @@ test('a dark theme leaves the score on its light paper where Options says so, wi
   )
   // A light theme has nothing to leave light, and what is chosen for a dark
   // one waits for it.
+  await page.getByRole('button', { name: 'Back' }).click()
   await answer(page, 'Light or dark', 'Light')
+  await goOn(page, 'Look')
   assert.equal(await choice.getByLabel('On its paper').isChecked(), true)
+  await page.getByRole('button', { name: 'Back' }).click()
   await answer(page, 'Light or dark', 'Dark')
+  await goOn(page, 'Look')
   assert.equal(await choice.getByLabel('On its paper').isChecked(), true)
   await page.reload()
   await page.locator('.systems svg').first().waitFor()
@@ -2200,9 +2115,8 @@ test('a score is printed as ink on white paper in every look', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   for (const look of ['Label', 'Riso']) {
-    await openOptions(page)
+    await openMore(page, 'Gakufu', 'Look')
     await page.getByRole('radio', { name: look }).check()
-    await unfold(page, 'Colour and paper')
     await page.getByRole('radio', { name: 'Cream' }).check()
     await page.keyboard.press('Escape')
     await page.emulateMedia({ media: 'print' })
@@ -2234,74 +2148,46 @@ test('a score is printed as ink on white paper in every look', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('an open score’s part of Options offers what its menu in the library does under its six lines, but Select and Delete, and the app’s part has nothing of the score', async () => {
+test('a score has the same things under ••• in the library and open, and the page of the app has nothing of the score', async () => {
   const { page, errors } = await openApp()
-  await page.setViewportSize({ width: 1440, height: 900 })
+  const sheet = page.locator('.more:popover-open')
+  const names = (selector: string) =>
+    sheet
+      .locator(`.more-page:not([hidden]) ${selector}`)
+      .filter({ visible: true })
+      .allTextContents()
+  const tiles = ['Share', 'Save a copy as…', 'Turn into…', 'Duplicate']
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  const lines = () => page.getByRole('menuitem').allTextContents()
-  const line = (name: string) => page.getByRole('menuitem', { name })
-  assert.deepEqual(await lines(), [
-    'Share a link',
-    'Export…',
-    'Duplicate',
-    'Turn into…',
+  assert.deepEqual(await names('.more-tiles button'), tiles)
+  assert.deepEqual(await names('.setting'), [
     'Add to a list…',
     'Select',
     'Delete',
   ])
-  await line('Export…').click()
-  assert.deepEqual(await lines(), [
-    'Save a copy',
-    'Export MusicXML',
-    'Export MIDI',
-    'Export PDF',
-    'Back',
-  ])
-  await line('Back').click()
-  await line('Turn into…').click()
-  assert.deepEqual(await lines(), [
-    'Change to recorder',
-    'Change to guitar',
-    'Part as a new score',
-    'Make a song',
-    'Back',
+  await goOn(page, 'Turn into…')
+  assert.deepEqual(await names('.setting'), [
+    'A recorder score',
+    'A guitar score',
+    'A one-part score',
+    'A song',
   ])
   await page.keyboard.press('Escape')
   await openSample(page, 'Ode to Joy')
-  await openFrom(page, 'Options')
-  const menu = page.getByRole('tabpanel', { name: 'This score' })
-  // What holds more shows it in the buttons' own place, as the menu does.
-  const shown = () =>
-    menu.locator('.actions button').filter({ visible: true }).allTextContents()
-  assert.deepEqual(await shown(), [
-    'Transpose',
-    'Share a link',
-    'Export…',
-    'Duplicate',
-    'Turn into…',
-    'Issues None',
-  ])
-  const placed = () => menu.locator('.done-with').boundingBox()
-  const before = await placed()
-  await menu.getByRole('button', { name: 'Export…' }).click()
-  assert.deepEqual(await shown(), [
-    'Save a copy',
+  await openMore(page)
+  assert.deepEqual(await names('.more-tiles button'), tiles)
+  await goOn(page, 'Save a copy as…')
+  assert.deepEqual(await names('.setting'), [
+    'Gakufu file',
     'MusicXML',
     'MIDI',
-    'PDF',
-    'Back',
+    'PDF, or print',
   ])
-  assert.deepEqual(await placed(), before)
-  await menu.getByRole('button', { name: 'Back' }).click()
-  await menu.getByRole('button', { name: 'Turn into…' }).click()
-  assert.deepEqual(await shown(), [
-    'Part as a new score',
-    'Make a song',
-    'Back',
-  ])
-  assert.deepEqual(await placed(), before)
-  await menu.getByRole('button', { name: 'Back' }).click()
-  const instruments = menu.getByRole('group', { name: 'Instrument' })
+  await sheet.getByRole('button', { name: 'Back' }).click()
+  await goOn(page, 'Turn into…')
+  assert.deepEqual(await names('.setting'), ['A one-part score', 'A song'])
+  await sheet.getByRole('button', { name: 'Back' }).click()
+  await goOn(page, 'Instrument and sound')
+  const instruments = sheet.getByRole('group', { name: 'Instrument' })
   assert.deepEqual(await instruments.getByRole('button').allTextContents(), [
     'Piano',
     'Recorder',
@@ -2311,106 +2197,64 @@ test('an open score’s part of Options offers what its menu in the library does
     await instruments.getByRole('button', { pressed: true }).textContent(),
     'Piano',
   )
-  // While viewing, a change is refused, and the panel says so itself. A
+  // While viewing, a change is refused, and the sheet says so itself. A
   // dimmed answer is still pressed, to be told why.
   await instruments
     .getByRole('button', { name: 'Guitar' })
     .click({ force: true })
-  await page
-    .getByRole('dialog', { name: 'Options' })
+  await sheet
     .getByRole('status')
     .getByText(/E to edit/)
     .waitFor()
   await page.keyboard.press('Escape')
   await page.keyboard.press('e')
-  await openFrom(page, 'Options')
+  await openMore(page, 'Instrument and sound')
   await instruments.getByRole('button', { name: 'Recorder' }).click()
   // A part that can't be changed whole is asked what to take of it instead.
-  const part = page.getByRole('dialog', { name: 'Part as a new score' })
+  const part = page.getByRole('dialog', { name: 'A one-part score' })
   assert.equal(await part.getByLabel('Instrument').inputValue(), 'recorder')
-  await openOptions(page)
-  assert.deepEqual(await popoversOpen(page), [
-    { name: 'Options', isUnder: true },
-  ])
-  const app = page.getByRole('tabpanel', { name: 'Gakufu' })
-  // Each row by its name, under the names of the groups.
-  const names = app
-    .locator(
-      'legend, .setting:not(.build) > span:first-child, summary > span:first-child',
-    )
-    .filter({ visible: true })
-  assert.deepEqual(await names.allTextContents(), [
+  await openMore(page, 'Gakufu')
+  assert.deepEqual(await names('.setting > span:first-child'), [
     'Look',
     'Light or dark',
-    'Music size',
-    'On every score',
-    'Measure numbers',
-    'Small 8 on the clef',
     'Syncing',
-    'Colour and paper',
-    'Keys and mouse',
-    'Gakufu',
+    'Sync now',
+    'What’s new ',
     'Source',
     'Licences',
   ])
+  await goOn(page, 'Look')
   // A switch of the open score's would be one more here: a new one that is
   // the app's own is counted in.
-  const switches = app.getByRole('switch')
-  const ofTheApp = 'The app’s part of Options has another count of switches'
-  assert.equal(await switches.count(), 2, ofTheApp)
-  // What only who has keys needs is folded.
-  await unfoldKeys(page)
-  assert.equal(await switches.count(), 7, ofTheApp)
+  assert.equal(await sheet.getByRole('switch').count(), 7)
   assert.deepEqual(errors, [])
 })
 
-test('Options opens on the part of what is open, each part a tab that the keys go to, and going from one to the other moves nothing outside them', async () => {
+test('a sheet opens at its first page, goes on to another and back to the same row by the keys, and has Find as its first line', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await openWithKeys(page, 'Options')
-  const options = page.getByRole('dialog', { name: 'Options' })
-  const part = (name: string) => options.getByRole('tabpanel', { name })
-  assert.deepEqual(await options.getByRole('tab').allTextContents(), [
-    'This score',
-    'Gakufu',
-  ])
-  assert.equal(await focusedName(page), 'This score')
-  const places = () =>
-    options.evaluate((panel) =>
-      [panel, ...panel.querySelectorAll('[role=tab], footer')].map((one) => {
-        const { left, right, top, bottom } = one.getBoundingClientRect()
-        return [left, right, top, bottom]
-      }),
-    )
-  const before = await places()
-  for (const [key, shown, hidden] of [
-    ['ArrowRight', 'Gakufu', 'This score'],
-    ['ArrowRight', 'This score', 'Gakufu'],
-    ['End', 'Gakufu', 'This score'],
-    ['Home', 'This score', 'Gakufu'],
-    ['ArrowLeft', 'Gakufu', 'This score'],
-  ] as const) {
-    await page.keyboard.press(key)
-    assert.equal(await focusedName(page), shown, key)
-    await part(shown).waitFor()
-    assert.equal(await part(hidden).count(), 0, key)
-  }
-  assert.deepEqual(await places(), before)
-  // Tab goes past the cross into the part in sight, and round from the foot.
-  await page.keyboard.press('Tab')
-  assert.equal(await focusedName(page), 'Close')
-  await page.keyboard.press('Tab')
-  assert.equal(await focusedName(page), 'Label')
-  await options.getByRole('button', { name: 'Tools' }).focus()
-  await page.keyboard.press('Tab')
+  await openWithKeys(page, 'More')
+  const sheet = page.locator('#more')
+  const row = sheet.getByRole('button', { name: 'Gakufu', exact: true })
+  await row.focus()
+  await page.keyboard.press('Enter')
+  await sheet.getByRole('heading', { name: 'Gakufu' }).waitFor()
+  assert.equal(await focusedName(page), 'Back')
+  await page.keyboard.press('Enter')
+  await sheet.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
   assert.equal(await focusedName(page), 'Gakufu')
+  await page.keyboard.press('Enter')
   await page.keyboard.press('Escape')
-  await openFrom(page, 'Options')
-  await part('This score').waitFor()
+  await openWithKeys(page, 'More')
+  await sheet.getByRole('heading', { name: 'Ode to Joy' }).waitFor()
+  await page.keyboard.type('colour')
+  await sheet.getByRole('combobox', { name: 'Find anything' }).waitFor()
+  await sheet.getByRole('option', { name: /^Look/ }).click()
+  await sheet.getByRole('radio', { name: 'Teal' }).waitFor()
   assert.deepEqual(errors, [])
 })
 
-test('the library’s Options has the app’s part alone, and at its end the one way to the source', async () => {
+test('the library’s sheet is the app’s page, with the one way to the source', async () => {
   const { page, errors } = await openApp()
   const atSource = page.getByRole('link', { name: 'Source' })
   const label = page.getByRole('complementary', {
@@ -2418,16 +2262,8 @@ test('the library’s Options has the app’s part alone, and at its end the one
   })
   assert.equal(await label.getByRole('link').count(), 0)
   assert.equal(await label.getByRole('button').count(), 1)
-  await openFrom(page, 'Options')
-  const options = page.getByRole('dialog', { name: 'Options' })
-  assert.equal(await options.getByRole('tab').count(), 0)
-  await options.getByRole('group', { name: 'Look' }).waitFor()
-  const [build = '', ...others] = await options
-    .locator('.about :is(button, a)')
-    .filter({ visible: true })
-    .allTextContents()
-  assert.match(build, /^Build dev\b/)
-  assert.deepEqual(others, ['Source', 'Licences'])
+  await openMore(page)
+  await page.locator('#more').getByText('Build dev').waitFor()
   assert.deepEqual(
     await atSource.evaluate((way) =>
       ['href', 'target', 'rel'].map((name) => way.getAttribute(name)),
@@ -2443,7 +2279,7 @@ test('a press on the build opens what changed, and Escape gives the keyboard bac
   const pressing = page.getByRole('button', { name: 'Pressing dev' })
   await pressing.focus()
   await page.keyboard.press('Enter')
-  const changes = page.getByRole('dialog', { name: 'What changed' })
+  const changes = page.getByRole('dialog', { name: 'What’s new' })
   await changes.getByText('This is build dev').waitFor()
   await changes.getByRole('listitem').first().waitFor()
   await page.keyboard.press('Escape')
@@ -2452,26 +2288,26 @@ test('a press on the build opens what changed, and Escape gives the keyboard bac
     await pressing.evaluate((label) => label === document.activeElement),
     true,
   )
-  // From the foot of Options it opens in its place, and closed it gives the
-  // keyboard to the button of Options.
-  await page.getByRole('button', { name: 'Options' }).focus()
+  // From its row in the sheet it opens in the sheet's place, and closed it gives
+  // the keyboard to the button of the sheet.
+  await page.getByRole('button', { name: 'More', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'build dev' }).focus()
+  await page.getByRole('button', { name: /^What’s new/ }).focus()
   await page.keyboard.press('Enter')
   await changes.getByRole('listitem').first().waitFor()
   assert.deepEqual(
     (await popoversOpen(page)).map(({ name }) => name),
-    ['What changed'],
+    ['What’s new'],
   )
   const [stands, options] = await Promise.all([
     changes.boundingBox(),
-    page.getByRole('button', { name: 'Options' }).boundingBox(),
+    page.getByRole('button', { name: 'More', exact: true }).boundingBox(),
   ])
   assert.ok(stands && options)
   assert.ok(Math.abs(stands.x + stands.width - options.x - options.width) < 1)
   await page.keyboard.press('Escape')
   await changes.waitFor({ state: 'hidden' })
-  assert.equal(await focusedName(page), 'Options')
+  assert.equal(await focusedName(page), 'More')
   assert.deepEqual(errors, [])
 })
 
@@ -2547,7 +2383,7 @@ async function openThreeDays(before?: Build) {
   )
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: /^Pressing dev/ }).click()
-  const changes = page.getByRole('dialog', { name: 'What changed' })
+  const changes = page.getByRole('dialog', { name: 'What’s new' })
   await changes.getByRole('listitem').first().waitFor()
   return {
     page,
@@ -2758,8 +2594,8 @@ test('in every look, light and dark, what is held down differs from what the poi
       same.push(...found.map((control) => `${part}: ${control}`))
     }
     await look('.library')
-    await openFrom(page, 'Options')
-    await look('#options')
+    await openMore(page)
+    await look('#more')
     await page.keyboard.press('Escape')
     await openSample(page, 'Ode to Joy')
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -2776,7 +2612,7 @@ test('in every look, light and dark, what is held down differs from what the poi
   }
 })
 
-test('on a phone the Options button over a score is a sign that is seen while Options is open, in Label and Riso, light and dark', async () => {
+test('on a phone the button ••• over a score is a sign that is seen while its sheet is open, in Label and Riso, light and dark', async () => {
   for (const [look, theme] of [
     ['label', 'light'],
     ['label', 'dark'],
@@ -2784,9 +2620,9 @@ test('on a phone the Options button over a score is a sign that is seen while Op
   ] as const) {
     const { page, errors } = await openWith({ look, theme }, PHONE)
     await openSample(page, 'Ode to Joy')
-    const opener = page.locator('.options-opener')
+    const opener = page.locator('.more-opener')
     await opener.tap()
-    await page.getByRole('dialog', { name: 'Options' }).waitFor()
+    await page.locator('#more').waitFor()
     // How far apart the sign and its ground are, by the measure of the web's
     // guidelines: 3 to 1 is the least for a sign.
     const apart = await opener.evaluate((button) => {
@@ -2861,7 +2697,7 @@ test('a button that is a word of a line is underlined, with nothing of a button 
 
 test('the pointer is the arrow on everything that is pressed, and the hand on a link that leaves the app', async () => {
   const { page, errors } = await openApp()
-  await openFrom(page, 'Options')
+  await openMore(page)
   assert.deepEqual(await handed(page), [])
   const pointerOn = (name: string) =>
     page
@@ -2892,14 +2728,16 @@ test('the status line says what the button under the pointer does, with its key,
     'Undo (Ctrl+Z or U)',
   )
   assert.equal(await status.locator('.hints').isVisible(), false)
-  // A rest is written in Notes alone, and its tool is dimmed elsewhere.
+  // With nothing copied there is nothing to paste.
+  await page.getByRole('button', { name: 'Measure 1', exact: true }).click()
   await page
-    .getByRole('button', { name: 'Rest', exact: true })
+    .getByRole('button', { name: 'Paste', exact: true })
     .hover({ force: true })
-  assert.equal(
-    await status.locator('.described').textContent(),
-    'Rest (0), in Notes',
+  assert.match(
+    (await status.locator('.described').textContent()) ?? '',
+    /^Paste \(.*\)[.,] /,
   )
+  await page.keyboard.press('Escape')
   await music.hover()
   assert.equal(await status.locator('.described').count(), 0)
   assert.equal(await status.locator('.hints').textContent(), hints)
@@ -2920,8 +2758,8 @@ test('what is pointed at takes the place of a notice on the status line while th
   await notice.getByText('Not in Edit: R is').waitFor()
   const place = [await status.boundingBox(), await offer.boundingBox()]
 
-  await page.getByRole('button', { name: 'Tie', exact: true }).hover()
-  await described.getByText('Tie (T)', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Delete', exact: true }).hover()
+  await described.getByText(/^Delete \(/).waitFor()
   assert.equal(await drawn(), '0')
   assert.deepEqual(
     [await status.boundingBox(), await offer.boundingBox()],
@@ -2932,9 +2770,9 @@ test('what is pointed at takes the place of a notice on the status line while th
   await described.waitFor({ state: 'detached' })
   assert.equal(await drawn(), '1')
 
-  const rest = page.getByRole('button', { name: 'Rest', exact: true })
-  await rest.hover({ force: true })
-  await described.getByText('Rest (0), in Notes').waitFor()
+  const undo = page.getByRole('button', { name: 'Undo', exact: true })
+  await undo.hover({ force: true })
+  await described.getByText(/^Undo \(/).waitFor()
   await page.mouse.down()
   await page.mouse.up()
   await described.waitFor({ state: 'detached' })
@@ -2971,7 +2809,7 @@ test('where there is no status line, a button that is a sign alone says its name
   await page.goto(`${address}#/tools/record`)
   await page.getByRole('group', { name: 'Tools' }).waitFor()
   assert.equal(await pointsAt('link', 'Back'), 'Back')
-  assert.equal(await pointsAt('button', 'Options'), 'Options (Ctrl+,)')
+  assert.equal(await pointsAt('button', 'More'), 'More (Ctrl+,)')
   await page
     .getByRole('main')
     .getByRole('button', { name: 'Record', exact: true })
@@ -3020,7 +2858,7 @@ test('the bar of what scrolls is thin and in the look’s ink, light and dark', 
     scrollbarColor:
       'color(srgb 0.0823529 0.0823529 0.0784314 / 0.45) rgba(0, 0, 0, 0)',
   })
-  await openFrom(page, 'Options')
+  await openMore(page)
   await answer(page, 'Light or dark', 'Dark')
   assert.deepEqual(await bar(), {
     scrollbarWidth: 'thin',

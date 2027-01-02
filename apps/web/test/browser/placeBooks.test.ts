@@ -15,6 +15,7 @@ import {
 import { makeList } from './begun.ts'
 import { address } from './app.ts'
 import { BOOK, photosOf } from './bookPages.ts'
+import { goOn } from './editorPage.ts'
 import { printedPdf } from './madeBook.ts'
 import { deleteForGood, inTrash, openTrash } from './trash.ts'
 import {
@@ -332,6 +333,7 @@ test('what is on this device only, what waits, and what the server can’t be as
     await desk.getByRole('button', { name: 'Remove from this device' }).count(),
     0,
   )
+  await goOn(desk, 'Pages')
   await desk.getByRole('button', { name: 'Page 1', exact: true }).click()
   await desk.getByText('Cleaning it again…').waitFor()
   await desk.getByText('Cleaning it again…').waitFor({ state: 'detached' })
@@ -367,6 +369,7 @@ test('a page that another device turned comes to the device that took the book b
   await drawn(phone, 1)
   await phone.keyboard.press('Escape')
   await options(phone).click()
+  await goOn(phone, 'Pages')
   await phone.getByRole('button', { name: 'Page 1', exact: true }).click()
   await phone.getByText('Cleaning it again…').waitFor()
   await phone.getByText('Cleaning it again…').waitFor({ state: 'detached' })
@@ -524,7 +527,7 @@ test('a book that was cut is on the other device with its pieces in their list, 
   await isSynced(pieceRow(phone, 'No. 3'))
   assert.equal((await everyOf(phone, 'books')).length, 1)
   await pieceRow(phone, 'No. 2').getByRole('button').click()
-  await phone.getByRole('menuitem', { name: 'Delete' }).click()
+  await phone.getByRole('button', { name: 'Delete', exact: true }).click()
   await phone.getByText('Deleted “Studies, No. 2”.').waitFor()
   await until(async () => {
     await askNow(desk)
@@ -557,7 +560,8 @@ test('a page that is turned on one device is turned on the other', async () => {
   await openBook(desk, 'Finger book')
   await drawn(desk, 1)
   await desk.keyboard.press('Escape')
-  await desk.getByRole('button', { name: 'Options' }).click()
+  await desk.getByRole('button', { name: 'More', exact: true }).click()
+  await goOn(desk, 'Pages')
   await desk.getByRole('button', { name: 'Page 1', exact: true }).click()
   await until(() => isTurned(desk))
   await desk.keyboard.press('Escape')

@@ -1,13 +1,19 @@
 import type { ImportReport } from '@gakufu/core'
 import type { Song, Told } from '@gakufu/song'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { loadSongs } from '../lazy.ts'
 import { factsOf } from '../LibraryRow.tsx'
+import { pieceItems } from '../pieceItems.ts'
 import { PlainRow, useRowActions, type RowProps } from '../PlainRow.tsx'
 import { printWhenOpen } from '../print.ts'
 import { SharedNote } from '../SharedNote.tsx'
 import type { SharedAs } from '../sharing.ts'
-import { SONG_ACTIONS, type SongAction } from './songActions.ts'
+import {
+  MAKE_SCORE,
+  SHARE,
+  SONG_COPIES,
+  type SongAction,
+} from './songActions.ts'
 import { loadSong } from './songs.ts'
 
 type Songs = Awaited<ReturnType<typeof loadSongs>>
@@ -37,9 +43,9 @@ export function SongRow(
     props,
     duplicate,
   )
-  // What gives the song away and the song itself, read as the menu opens: a
+  // What gives the song away and the song itself, read as the sheet opens: a
   // phone may refuse a file and a link that come later than the tap.
-  const reading = useRef<ReturnType<typeof read>>(undefined)
+  const [reading, setReading] = useState<ReturnType<typeof read>>()
   const [shared, setShared] = useState<{
     as: SharedAs
     onSaveCopy: () => void
@@ -48,7 +54,7 @@ export function SongRow(
 
   async function give({ does }: SongAction) {
     if (does === 'print') return printWhenOpen(id)
-    const { songs, song } = await (reading.current ?? read(id))
+    const { songs, song } = await (reading ?? read(id))
     if (does === 'saveCopy') songs.saveSongCopy(song)
     else if (does === 'makeScore') {
       const { id, report } = await songs.makeSheetMusic(song)
@@ -60,12 +66,19 @@ export function SongRow(
     }
   }
 
+  const itemOf = (action: SongAction) => ({
+    label: action.label,
+    picture: action.picture,
+    run: () => void run(() => give(action)),
+  })
+
   function makeReady() {
     setShared(undefined)
     setTold([])
-    reading.current = read(id)
+    const now = read(id)
     // The item that needs it says why it was not read.
-    reading.current.catch(() => undefined)
+    now.catch(() => undefined)
+    setReading(now)
   }
 
   return (
@@ -75,11 +88,12 @@ export function SongRow(
       facts={factsOf(listed)}
       isKept={isKept}
       items={[
-        duplicating,
-        ...SONG_ACTIONS.map((action) => ({
-          label: action.label,
-          run: () => void run(() => give(action)),
-        })),
+        ...pieceItems({
+          share: () => void run(() => give(SHARE)),
+          copies: SONG_COPIES.map(itemOf),
+          turns: [itemOf(MAKE_SCORE)],
+          duplicate: duplicating,
+        }),
         selecting,
         deleting,
       ]}

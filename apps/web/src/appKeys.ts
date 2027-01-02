@@ -7,12 +7,12 @@
 import { useEffect } from 'react'
 import { isUnderTools } from './leaving.ts'
 
-export type AppKey = 'open' | 'find' | 'options' | 'save'
+export type AppKey = 'open' | 'find' | 'more' | 'save'
 
 const KEYS = new Map<string, AppKey>([
   ['o', 'open'],
   ['f', 'find'],
-  [',', 'options'],
+  [',', 'more'],
   ['s', 'save'],
 ])
 
@@ -27,13 +27,13 @@ export function appKeyOf(event: KeyboardEvent): AppKey | undefined {
 }
 
 // Starts answering the app's keys. The screen under the tools answers none
-// of them, and Options is then the tools' own.
+// of them, and ••• is then the tools' own.
 export function keepAppKeys(): void {
   window.addEventListener('keydown', (event) => {
     const key = appKeyOf(event)
     if (!key) return
     event.preventDefault()
-    if (event.repeat || (key !== 'options' && isUnderTools())) return
+    if (event.repeat || (key !== 'more' && isUnderTools())) return
     answers.get(key)?.()
   })
 }

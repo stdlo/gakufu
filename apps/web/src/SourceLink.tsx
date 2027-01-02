@@ -3,7 +3,7 @@ import { Icon } from './icons.tsx'
 // Where the code that Gakufu is made of is, with its manual.
 export const SOURCE = 'https://github.com/stdlo/gakufu'
 
-// The way to the code that Gakufu is made of, as a row of Options.
+// The way to the code that Gakufu is made of, as a row.
 export function SourceLink() {
   return (
     <a

@@ -42,12 +42,12 @@ async function openMinuet(
 const compareButton = (page: Page) =>
   page.getByRole('button', { name: /^Compare with the page/ })
 
-const pane = (page: Page) =>
-  page.getByRole('complementary', { name: 'Compare with the page' })
+const strip = (page: Page) =>
+  page.getByRole('region', { name: 'Compare with the page' })
 
 // The first of the minuet's measures is a pickup, which has no number.
 const named = (page: Page, name: string) =>
-  pane(page).getByRole('heading', { name, exact: true })
+  strip(page).getByText(name, { exact: true })
 
 // The measures ticked in the score as it is stored, counted from 0.
 async function ticked(page: Page): Promise<number[]> {
@@ -87,10 +87,10 @@ const SCREENS: [string, BrowserContextOptions][] = [
 for (const [screen, options] of SCREENS) {
   test(`on ${screen} one press ticks a measure and goes to the next, which is whole on the page and in the score`, async () => {
     const page = await openMinuet(true, options)
-    await page.getByRole('button', { name: 'Options' }).click()
+    await page.getByRole('button', { name: 'More', exact: true }).click()
     await compareButton(page).click()
     for (const next of [1, 2, 3, 4, 5]) {
-      await page.getByRole('button', { name: 'Same as page' }).click()
+      await page.getByRole('button', { name: 'It’s right' }).click()
       await named(page, `Measure ${next}`).waitFor()
       assert.equal(
         await isInSight(page, '.close-up .current', '.close-up'),
@@ -99,7 +99,7 @@ for (const [screen, options] of SCREENS) {
       assert.equal(await isInSight(page, '.overlay .comparing', '.sheet'), true)
     }
     assert.deepEqual(await ticked(page), [0, 1, 2, 3, 4])
-    await pane(page).getByText('5 of 30 compared').waitFor()
+    await strip(page).getByText('5 of 30 compared').waitFor()
   })
 }
 
@@ -108,9 +108,11 @@ test('keys go through the measures, take a tick back, and tick several at once, 
   for (const key of ['=', '=', '=']) await page.keyboard.press(key)
   await named(page, 'Measure 2').waitFor()
   await page.keyboard.press('ArrowLeft')
-  await pane(page).getByText('✓ Compared').waitFor()
+  await strip(page)
+    .getByRole('button', { name: 'It’s right', pressed: true })
+    .waitFor()
   await page.keyboard.press('Backspace')
-  await pane(page).getByText('1 of 30 compared').waitFor()
+  await strip(page).getByText('1 of 30 compared').waitFor()
   await page.keyboard.press('Shift+ArrowRight')
   await named(page, 'Measures 1–2').waitFor()
   await page.keyboard.press('=')
@@ -126,48 +128,24 @@ test('keys go through the measures, take a tick back, and tick several at once, 
   await page.keyboard.press('=')
   await named(page, 'Measure 3').waitFor()
   for (let left = 27; left > 0; left -= 1) await page.keyboard.press('=')
-  await pane(page).getByText('True copy').waitFor()
+  await strip(page).getByText('True copy').waitFor()
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await row.getByText('True copy · 30 measures').waitFor()
 })
 
-test('a pointer drawn over measures of the page has all of them compared at once', async () => {
-  const page = await openMinuet(true)
-  await page.keyboard.press('=')
-  await named(page, 'Pickup measure').waitFor()
-  const middle = async (measure: number) => {
-    const at = await page.locator(`[data-measure="${measure}"]`).boundingBox()
-    assert.ok(at)
-    return [at.x + at.width / 2, at.y + at.height / 2] as const
-  }
-  await page.mouse.move(...(await middle(1)))
-  await page.mouse.down()
-  await page.mouse.move(...(await middle(2)))
-  await page.mouse.up()
-  await named(page, 'Measures 1–2').waitFor()
-  await page.keyboard.press('=')
-  await named(page, 'Measure 3').waitFor()
-  assert.deepEqual(await ticked(page), [1, 2])
-})
-
-test('an issue of the measure that is compared is told and settled there, which ticks nothing, and a tick settles no issue', async () => {
+test('what is in doubt in the measure that is compared is told there, and settled as it is ticked', async () => {
   const page = await openMinuet(true)
   const left = (count: number) =>
     page.getByRole('button', { name: `${count} issues`, exact: true })
   await page.keyboard.press('=')
-  await named(page, 'Pickup measure').waitFor()
-  const doubt = pane(page).getByText('Pickup measure: notes may be misread.')
+  const doubt = strip(page).getByText('Pickup measure: notes may be misread.')
   await doubt.waitFor()
   await left(4).waitFor()
-  await page.keyboard.press('=')
-  await doubt.waitFor({ state: 'detached' })
-  await left(4).waitFor()
-  await page.keyboard.press('ArrowLeft')
-  await page.keyboard.press('Backspace')
-  await pane(page).getByRole('button', { name: 'Fine as written' }).click()
+  await strip(page).getByRole('button', { name: 'It’s right' }).click()
+  await named(page, 'Measure 1').waitFor()
   await doubt.waitFor({ state: 'detached' })
   await left(3).waitFor()
-  assert.deepEqual(await ticked(page), [])
+  assert.deepEqual(await ticked(page), [0])
 })
 
 test('nothing of comparing is printed, and whoever is not offered it sees none of it in a score that keeps its ticks', async () => {
@@ -179,7 +157,7 @@ test('nothing of comparing is printed, and whoever is not offered it sees none o
     page
       .locator(what)
       .evaluateAll((all) => all.filter((one) => one.checkVisibility()).length)
-  const marks = '.compare, .cells.comparing, .comparing, .tick'
+  const marks = '.scan-strip, .comparing, .tick'
   assert.notEqual(await seen(marks), 0)
   await page.emulateMedia({ media: 'print' })
   assert.equal(await seen(marks), 0)
@@ -190,8 +168,8 @@ test('nothing of comparing is printed, and whoever is not offered it sees none o
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('=')
   assert.equal(await page.locator(marks).count(), 0)
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'Share a link' }).waitFor()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Share', exact: true }).waitFor()
   assert.equal(await compareButton(page).count(), 0)
   assert.deepEqual(await ticked(page), [0, 1])
   await page.keyboard.press('Escape')

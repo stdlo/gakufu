@@ -1,0 +1,89 @@
+/* The strip over the music while a score is checked: what is looked at, what can
+   be done about it, and the line of the scan that it was read from. What is ticked
+   as compared with its page is marked in the score too. `print.css` leaves all of
+   it out. */
+
+.scan-strip {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6) var(--space-12);
+  padding: var(--space-6) var(--space-12);
+  background: var(--chrome);
+  border-bottom: var(--line) solid var(--edge);
+}
+
+.scan-strip > .says {
+  flex: 1 1 16rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-8);
+  margin: 0;
+}
+
+.scan-strip > .does {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-6);
+}
+
+/* The box that the page is laid behind, which its size is read from. */
+.close-up {
+  container-type: size;
+  position: relative;
+  flex: 1 1 100%;
+  height: clamp(5rem, 18vh, 11rem);
+  padding: 0;
+  overflow: hidden;
+  background: none;
+}
+
+.close-up > .source-page {
+  position: absolute;
+  margin: 0;
+}
+
+/* The measure that is looked at has the same ring on the page and in the
+   score, whichever mode it is mended in. */
+.close-up .current,
+.overlay .comparing {
+  outline: 2px solid var(--accent);
+  border-radius: var(--round-small);
+}
+
+.close-up > .notice {
+  position: absolute;
+  inset: auto 0 0;
+  padding: var(--space-6) var(--space-12);
+  background: var(--chrome);
+}
+
+/* A measure that is ticked, by the end of it, where no note stands. */
+.close-up .tick {
+  position: absolute;
+  right: var(--space-4);
+  bottom: 0;
+  color: var(--accent);
+  font-size: 1.25rem;
+}
+
+.overlay .tick {
+  display: flex;
+  justify-content: end;
+  color: var(--soft);
+}
+
+/* On a phone the strip is as low as it can be, for the music under it. */
+@media (max-width: 660px) {
+  .scan-strip > .does {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .close-up {
+    height: clamp(4rem, 12vh, 7rem);
+  }
+}

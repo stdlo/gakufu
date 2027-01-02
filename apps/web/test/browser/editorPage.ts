@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { type Score } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
-import type { Page } from 'playwright'
+import type { Page, Locator } from 'playwright'
 import { openEmptyScore } from './begun.ts'
 import { address, libraryListed, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
@@ -112,67 +112,80 @@ export function popoversOpen(page: Page) {
   )
 }
 
+// Presses a button as whoever has the page would: a click on a phone would have
+// the app take it that there is a mouse.
+async function pressOn(page: Page, button: Locator): Promise<void> {
+  const isByTouch = await page.evaluate(() => navigator.maxTouchPoints > 0)
+  await (isByTouch ? button.tap() : button.click())
+}
+
 // Presses a button that opens a popover, until the button says it has.
 export async function openFrom(page: Page, name: string): Promise<void> {
-  const opener = page.getByRole('button', { name, exact: true })
-  await opener.click()
+  await pressOn(page, page.getByRole('button', { name, exact: true }))
   await page
     .getByRole('button', { name, exact: true, expanded: true })
     .waitFor()
 }
 
-// Opens a panel that stays open while the score is worked on, from the menu
-// that has it.
-export async function openPanel(
-  page: Page,
-  name: 'Transpose' | 'Play in',
-): Promise<void> {
-  if (name === 'Play in') await chooseIn(page, 'Note', name)
-  else {
-    await openFrom(page, 'Options')
-    await page
-      .getByRole('dialog', { name: 'Options' })
-      .getByRole('button', { name, exact: true })
-      .click()
+// The page of the sheet about what is selected that has what is wanted less often.
+export const LENGTHS_PAGE = 'Lengths, voices, and rests'
+
+// Goes on in the sheet that is open by the rows or the tiles of these names. A row
+// says what is chosen on its page after its name.
+export async function goOn(page: Page, ...names: string[]): Promise<void> {
+  const sheet = page.locator('.more:popover-open')
+  for (const name of names) {
+    const row = sheet.getByRole('button', { name: new RegExp(`^${name}`) })
+    await pressOn(page, row.first())
   }
 }
 
-// Opens a menu of pictures from the editing bar and presses one picture after
-// another in it: a thing, or a question and then its answer.
+// Opens the sheet about what is open, at its first page or at one further in.
+export async function openMore(page: Page, ...way: string[]): Promise<void> {
+  await openFrom(page, 'More')
+  await goOn(page, ...way)
+}
+
+// Opens the sheet about what is selected, which the editing bar has last, and
+// goes on in it.
+export async function openSelected(
+  page: Page,
+  ...way: string[]
+): Promise<void> {
+  await page.getByRole('button', { name: /^More for th/ }).click()
+  await page.locator('#more-selected:popover-open').waitFor()
+  await goOn(page, ...way)
+}
+
+// Opens the marks from their tab, or the page of that name of the sheet about what
+// is selected, and presses one picture after another there: a thing, or a question
+// and then its answer.
 export async function chooseIn(
   page: Page,
-  menu: string,
-  ...names: string[]
+  name: string,
+  ...pictures: string[]
 ): Promise<void> {
-  await openFrom(page, menu)
-  for (const name of names) {
+  if (name === 'Marks') await openFrom(page, name)
+  else await openSelected(page, name)
+  for (const picture of pictures) {
     await page
-      .getByRole('dialog', { name: menu })
-      .getByRole('option', { name, exact: true })
+      .locator('.popover:popover-open')
+      .getByRole('option', { name: picture, exact: true })
       .click()
   }
 }
 
-// Presses what the Note menu lists by name under its pictures.
-export async function pressInNote(page: Page, name: string): Promise<void> {
-  await openFrom(page, 'Note')
+// Does one thing after another from the sheet that ••• opens on a row of the
+// library.
+export async function chooseInRow(
+  page: Page,
+  title: string,
+  ...names: string[]
+): Promise<void> {
   await page
-    .getByRole('dialog', { name: 'Note' })
-    .getByRole('button', { name, exact: true })
+    .getByRole('button', { name: `More for ${title}`, exact: true })
     .click()
-}
-
-// Opens the app's part of Options from an open score.
-export async function openOptions(page: Page): Promise<void> {
-  await openFrom(page, 'Options')
-  await page.getByRole('tab', { name: 'Gakufu' }).click()
-}
-
-// Unfolds what the app's part of Options has folded for whoever has keys, as it
-// keeps it once it is.
-export async function unfoldKeys(page: Page): Promise<void> {
-  const folded = page.locator('#options .for-keys:not([open]) > summary')
-  if (await folded.isVisible()) await folded.click()
+  await goOn(page, ...names)
 }
 
 // Shows the piano's window, or puts it away.
@@ -209,12 +222,9 @@ export async function showAlso(
   await page.keyboard.press('Escape')
 }
 
-// Opens “This score” with its sounds unfolded, as it keeps them once they
-// have been.
-export async function openSounds(page: Page): Promise<void> {
-  await openFrom(page, 'Options')
-  const folded = page.locator('.sounds:not([open]) > summary')
-  if (await folded.isVisible()) await folded.click()
+// Opens the sounds of the open score.
+export function openSounds(page: Page): Promise<void> {
+  return openMore(page, 'Instrument and sound')
 }
 
 // Opens Help at the state of the sound until the recordings it holds are
@@ -238,14 +248,14 @@ export async function soundStateSays(page: Page, said: string): Promise<void> {
   }
 }
 
-// Sets how fast the open score is played, in “This score”.
+// Sets how fast the open score is played.
 export async function playAt(page: Page, speed: string): Promise<void> {
-  await openFrom(page, 'Options')
+  await openMore(page)
   await page.getByRole('slider', { name: 'Speed' }).fill(speed)
   await page.keyboard.press('Escape')
 }
 
-// Presses an answer of a joined choice of Options, by the choice's name.
+// Presses an answer of a joined choice of a sheet, by the choice's name.
 export function answer(
   page: Page,
   choice: string,
@@ -255,20 +265,6 @@ export function answer(
     .getByRole('radiogroup', { name: choice })
     .getByText(name, { exact: true })
     .click()
-}
-
-// Opens a row of Options that unfolds where it stands, if it is closed.
-export async function unfold(page: Page, name: string): Promise<void> {
-  const fold = page
-    .locator('#options details')
-    .filter({ has: page.locator('summary', { hasText: name }) })
-  const isOpen = await fold.evaluate((one: HTMLDetailsElement) => one.open)
-  if (isOpen) return
-  const summary = fold.locator('> summary')
-  // A click where there is a finger would have the app go by a mouse, whose
-  // controls are smaller.
-  const isTouched = await page.evaluate(() => navigator.maxTouchPoints > 0)
-  await (isTouched ? summary.tap() : summary.click())
 }
 
 // Opens the script that reads a PDF, from Help's entry on reading one, in the
@@ -451,7 +447,7 @@ declare global {
 export async function openPlayIn(page: Page): Promise<void> {
   const mode = await page.locator('.editor').getAttribute('data-mode')
   if (mode === 'view') await page.keyboard.press('e')
-  await openPanel(page, 'Play in')
+  await chooseIn(page, LENGTHS_PAGE, 'Play in')
   await page.getByRole('heading', { name: 'Play in' }).waitFor()
 }
 

@@ -5,7 +5,7 @@ import type { Picked } from './usePicking.ts'
 export type SongChoice = Placed & {
   // Whether it leaves the song as it is.
   isForReading?: true
-  run: () => void
+  run: (button?: HTMLElement) => void
 }
 
 // What can be done with a chord or a line, as one table for the circle and for the
@@ -21,7 +21,8 @@ export function songChoices(
     // Opens the text at the line, or at a new one before or after it.
     write: (where: 'here' | 'before' | 'after') => void
     remove: () => void
-    openFind: () => void
+    // Opens what there is for the whole song, from the button that was pressed.
+    openMore: (button?: HTMLElement) => void
   },
 ): SongChoice[] {
   const ofAny: SongChoice[] = [
@@ -39,7 +40,7 @@ export function songChoices(
       sign: { symbol: '•••' },
       isApart: true,
       isForReading: true,
-      run: on.openFind,
+      run: on.openMore,
     },
   ]
   if (chord !== undefined) {

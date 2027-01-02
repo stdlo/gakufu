@@ -5,35 +5,26 @@ import { useMemo } from 'react'
 import { CHOICES, chooseSetting } from '../settings.ts'
 import { SoundRow } from '../SoundRow.tsx'
 import { detailOf, SOUND_NAMES } from '../sounds.ts'
-import { Fold } from '../Fold.tsx'
-import { Switch } from '../Setting.tsx'
-import { Speed } from '../Speed.tsx'
 import { TypedField } from '../TypedField.tsx'
-import type { Goer, Going } from './going.ts'
 import { TEMPO, type Changed } from './songLine.ts'
 import { useTimbre } from './useGoer.ts'
 
-// How a song is played and scrolls. Its tempo and how long it takes are kept
-// with it, and the rest is as ever each time it is opened.
-export function HowPlayed(props: {
+// How fast a song goes and how long it takes, which are kept with it.
+export function TimeFields(props: {
   song: Song
-  goer: Goer
-  going: Going
   // Each says whether it was done.
   onChange: (change: (song: Song) => Changed) => boolean
   onDuration: (duration: number | undefined) => boolean
   onRefused: (why: string) => void
 }) {
-  const { song, goer, going, onRefused } = props
+  const { song, onRefused } = props
   const { tempo, duration } = song
   const guess = useMemo(
     () => durationText(secondsToPlay({ ...song, duration: undefined })),
     [song],
   )
   return (
-    <fieldset className="settings">
-      <legend>Playing</legend>
-      <Speed speed={going.speed} onChange={goer.setSpeed} />
+    <>
       <TypedField
         label="Tempo"
         placeholder="None"
@@ -59,8 +50,7 @@ export function HowPlayed(props: {
           return props.onDuration(seconds)
         }}
       />
-      <Switch name="Count-in" isOn={going.countsIn} onTurn={goer.setCountsIn} />
-    </fieldset>
+    </>
   )
 }
 
@@ -70,7 +60,8 @@ export function Sounds({ onHear }: { onHear: (sound: Sound) => void }) {
   const { on, sound } = useTimbre()
   const setting = on === 'piano' ? 'songPiano' : 'songGuitar'
   return (
-    <Fold name="Sound" chosen={SOUND_NAMES[sound]} className="sounds">
+    <fieldset className="sounds">
+      <legend>Sound of the chords</legend>
       {CHOICES[setting].map((choice) => (
         <SoundRow
           key={choice}
@@ -81,6 +72,6 @@ export function Sounds({ onHear }: { onHear: (sound: Sound) => void }) {
           onHear={() => onHear(choice)}
         />
       ))}
-    </Fold>
+    </fieldset>
   )
 }

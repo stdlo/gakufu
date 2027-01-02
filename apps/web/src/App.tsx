@@ -33,7 +33,7 @@ import { listAddress, listedAt } from './lists.ts'
 import { Opening } from './Opening.tsx'
 import { noteOpened } from './opened.ts'
 import { isOfPages, openChosen } from './openedFile.ts'
-import { showOptions } from './Options.tsx'
+import { showMore } from './more/Sheet.tsx'
 import { askFirst, holdOpen, type Held } from './place.ts'
 import { PointedAt } from './PointedAt.tsx'
 import { ScrollBox } from './ScrollBox.tsx'
@@ -437,7 +437,7 @@ export function App() {
   }
   useAppKey('open', isOffLibrary ? chooseFile : undefined)
   // The tools answer it themselves.
-  useAppKey('options', isTooling ? undefined : showOptions)
+  useAppKey('more', isTooling ? undefined : () => showMore())
 
   async function showTools() {
     const { ToolsScreen } = await loadTools()

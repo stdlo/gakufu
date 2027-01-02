@@ -22,7 +22,7 @@
   flex: none;
 }
 
-/* Options is the last of every bar, at its end, and beside it is the button for
+/* ••• is the last of every bar, at its end, and beside it is the button for
    the full screen. */
 .bar.top .full-screen {
   margin-left: auto;
@@ -87,13 +87,9 @@
   white-space: nowrap;
 }
 
-/* Help, the full screen, and Options are their signs alone, which every app
+/* Help, the full screen, and ••• are their signs alone, which every app
    has, and their words stay for a screen reader. */
-.bar.top
-  .ends
-  > :is(.help-opener, .full-screen, .options-opener)
-  > .icon
-  + span {
+.bar.top .ends > :is(.help-opener, .full-screen, .more-opener) > .icon + span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -318,7 +314,7 @@
 
 /* Closer together where the window is narrower than the whole bar, so that
    “More”, its last, is still in sight on a small computer. */
-@media screen and (max-width: 1180px) {
+@media screen and (max-width: 1240px) {
   .bar.edit .group {
     padding: 0 var(--space-4);
   }
@@ -329,6 +325,17 @@
 
   .bar.edit .tool:not(.glyph) {
     padding: 0 var(--space-4);
+  }
+
+  /* Their signs tell what can be done, as on a circle, and the words stay for a
+     screen reader. */
+  .bar.edit .tool > .menu-picture + span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -351,6 +358,10 @@
 
 .bar.edit .joined > .tool + .tool {
   border-left: var(--line) solid var(--edge);
+}
+
+.bar.edit .takings {
+  margin-right: var(--space-8);
 }
 
 .bar.edit .joined > .tool:focus-visible {
@@ -659,7 +670,7 @@
   margin: var(--space-6) 0;
 }
 
-:is(.report, .imported) summary {
+.report summary {
   min-height: var(--control);
   align-content: center;
 }
@@ -735,7 +746,7 @@
 }
 
 /* By touch the bar is a few round buttons over the page: the way back at one end,
-   Options at the other, with Undo and Redo beside it once there is something to
+   ••• at the other, with Undo and Redo beside it once there is something to
    undo, and between them the way through a list. It takes no room, so the page
    has the screen and nothing moves as they come and go. The page starts under the
    buttons, with a margin that leaves them room, and only what is scrolled goes
@@ -777,7 +788,7 @@
 .bar.top[data-bare]
   :is(
     .way-back,
-    .options-opener,
+    .more-opener,
     .full-screen,
     .steps > .tool,
     .list-steps > .tool
@@ -812,12 +823,12 @@
   }
 }
 
-.bar.top[data-bare] .options-opener[aria-expanded='true'] {
+.bar.top[data-bare] .more-opener[aria-expanded='true'] {
   background: var(--accent-soft);
 }
 
 .bar.top[data-bare] .score-name,
-.bar.top[data-bare] :is(.way-back, .options-opener, .full-screen) > span {
+.bar.top[data-bare] :is(.way-back, .more-opener, .full-screen) > span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -856,10 +867,29 @@
 
   .editor
     > .bar.top[data-bare]
-    + .report
+    + :is(.report, .scan-strip)
     ~ *
     :is(.sheet.full .page, .song > .page)::before {
     display: none;
+  }
+
+  /* The strip's words stand between them. */
+  .editor > .bar.top[data-bare] + .scan-strip {
+    padding-top: max(var(--space-8), var(--inset-top));
+
+    > .says {
+      flex-basis: 100%;
+      align-content: center;
+      justify-content: center;
+      max-width: calc(100% - 2 * (var(--touch) + var(--space-12)));
+      min-height: var(--touch);
+      margin-inline: auto;
+    }
+
+    > .does {
+      flex-basis: 100%;
+      justify-content: center;
+    }
   }
 
   .editor > .bar.top[data-bare] ~ :is(.work > .stage, .song-work)::before {

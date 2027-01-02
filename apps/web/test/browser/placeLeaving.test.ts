@@ -80,8 +80,8 @@ test('leaving a place ends the send another tab has under way, and lets no tab s
   // Left in one tab, the place is left in the other, and a score made or
   // changed in either goes nowhere.
   await second.bringToFront()
-  await second.getByRole('button', { name: 'Options' }).click()
-  await second.getByRole('button', { name: 'Turn on syncing' }).waitFor()
+  await second.getByRole('button', { name: 'More', exact: true }).click()
+  await second.getByRole('button', { name: /^Syncing/ }).waitFor()
   await second.keyboard.press('Escape')
   await openScore(second, 'Aria')
   await writeFirstNote(second, 'g')
@@ -241,7 +241,7 @@ test('a device that began with an earlier Gakufu goes on syncing: one with the w
   await getBack(phone, words)
   await asKeptEarlier(phone, true)
   const told = phone.getByText(
-    'Passkeys are gone. Options, “Syncing”: check your words.',
+    'Passkeys are gone. •••, “Syncing”: check your words.',
   )
   await told.waitFor()
   await openScore(phone, 'Aria')

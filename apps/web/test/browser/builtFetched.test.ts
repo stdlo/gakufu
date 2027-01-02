@@ -14,7 +14,7 @@ import { builtPackages } from './builtApp.ts'
 import {
   answer,
   focusedName,
-  openOptions,
+  openMore,
   openScript,
   openSounds,
   recordingsReady,
@@ -106,7 +106,7 @@ test(
     const flute = page.getByRole('button', { name: 'Flute, Loads 1.8 MB' })
     await flute.click()
     const refusal = page
-      .getByRole('dialog', { name: 'Options' })
+      .locator('#more')
       .getByText('didn’t load. Check the network, then try again.')
     await refusal.waitFor()
     await page.context().setOffline(false)
@@ -187,7 +187,7 @@ test('a sound one of whose recordings never came is fetched afresh after a reloa
   await page.locator('.systems svg').first().waitFor()
   await openSounds(page)
   await page.getByRole('button', { name: 'Hear Baroque recorder' }).click()
-  const panel = page.getByRole('dialog', { name: 'Options' })
+  const panel = page.locator('#more')
   await panel.getByText('“Baroque recorder” is loading.').waitFor()
   await panel
     .getByText('“Baroque recorder” is loading.')
@@ -270,11 +270,11 @@ test(
 test('what keeps scores at a place is fetched when its panel is first opened, not before, and opens again with no network', async () => {
   asked.length = 0
   const page = await openControlled()
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'Turn on syncing' }).waitFor()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: /^Syncing/ }).waitFor()
   assert.deepEqual(askedLater(), [])
 
-  await page.getByRole('button', { name: 'Turn on syncing' }).click()
+  await page.getByRole('button', { name: /^Syncing/ }).click()
   await page.getByLabel('Invite code').waitFor()
   assert.deepEqual(
     askedLater(),
@@ -297,16 +297,16 @@ test('what keeps scores at a place is fetched when its panel is first opened, no
 
   await page.context().setOffline(true)
   await page.reload()
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'Turn on syncing' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: /^Syncing/ }).click()
   await page.getByLabel('Invite code').waitFor()
   await page.context().close()
 })
 
-test('the licences, opened from Options, name every package in the app with the licence it came with', async () => {
+test('the licences, opened from the sheet’s page about the app, name every package in the app with the licence it came with', async () => {
   const page = await openControlled()
   asked.length = 0
-  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   const [opened] = await Promise.all([
     page.waitForEvent('popup'),
     page.getByRole('link', { name: 'Licences' }).click(),
@@ -411,10 +411,10 @@ test('the pictures a device takes when the app is installed are served, and not 
 test('what changed is the changelog, fetched when it is first opened, and opens again with no network', async () => {
   asked.length = 0
   const page = await openControlled()
-  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   assert.deepEqual(askedLater(), [])
-  await page.getByRole('button', { name: 'build dev' }).click()
-  const changes = page.getByRole('dialog', { name: 'What changed' })
+  await page.getByRole('button', { name: /^What’s new/ }).click()
+  const changes = page.getByRole('dialog', { name: 'What’s new' })
   await changes.getByLabel('New since').selectOption('Everything')
   assert.deepEqual(askedLater(), ['later/changelog/changelog.json'])
 
@@ -435,8 +435,8 @@ test('what changed is the changelog, fetched when it is first opened, and opens 
 
   await page.context().setOffline(true)
   await page.reload()
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'build dev' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: /^What’s new/ }).click()
   await changes.getByRole('listitem').first().waitFor()
   await page.context().close()
 })
@@ -450,17 +450,17 @@ test(
   async () => {
     const page = await openControlled()
     await page.context().setOffline(true)
-    await page.getByRole('button', { name: 'Options' }).click()
-    await page.getByRole('button', { name: 'build dev' }).click()
-    const changes = page.getByRole('dialog', { name: 'What changed' })
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('button', { name: /^What’s new/ }).click()
+    const changes = page.getByRole('dialog', { name: 'What’s new' })
     await changes
       .getByRole('alert')
       .getByText('The list didn’t load.')
       .waitFor()
     await page.keyboard.press('Escape')
     await page.context().setOffline(false)
-    await page.getByRole('button', { name: 'Options' }).click()
-    await page.getByRole('button', { name: 'build dev' }).click()
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('button', { name: /^What’s new/ }).click()
     await changes.getByRole('listitem').first().waitFor()
     await page.context().close()
   },
@@ -469,7 +469,8 @@ test(
 test("a look's font is fetched when the look is first worn, not before, and is there with no network", async () => {
   asked.length = 0
   const page = await openControlled()
-  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: /^Look/ }).click()
   await page.locator('.miniature[data-look=riso] .mini-bar').waitFor()
   assert.deepEqual(askedLater(), [])
   await page.getByRole('radio', { name: 'Riso' }).check()
@@ -610,7 +611,7 @@ test('the built page and its music are light or dark as chosen, or as the system
     await page.goto(address)
     await page.getByRole('link', { name: /Ode to Joy/ }).click()
     await page.locator('.systems svg').first().waitFor()
-    await openOptions(page)
+    await openMore(page, 'Gakufu')
     await answer(page, 'Light or dark', chosen)
     assert.deepEqual(
       await page.evaluate(() => {
@@ -658,10 +659,10 @@ test('a tab is told when a newer build is published, and reloads into it', async
   await page.getByText('Pressing dev').waitFor()
   await publishNewer(page)
   await page.getByText('A newer Gakufu is ready.').waitFor()
-  // What changed says so too, with what the newer build brings and the same
+  // What’s new says so too, with what the newer build brings and the same
   // reload.
   await page.getByRole('button', { name: 'Pressing dev' }).click()
-  const changes = page.getByRole('dialog', { name: 'What changed' })
+  const changes = page.getByRole('dialog', { name: 'What’s new' })
   await changes.getByText('A newer Gakufu is ready.').waitFor()
   const brought = changes.getByRole('group').getByRole('listitem')
   await brought.first().waitFor()
@@ -678,7 +679,7 @@ test('a newer build is looked for from what changed, which says what was found',
   const page = await openControlled()
   await page.setViewportSize({ width: 1400, height: 800 })
   await page.getByRole('button', { name: 'Pressing dev' }).click()
-  const changes = page.getByRole('dialog', { name: 'What changed' })
+  const changes = page.getByRole('dialog', { name: 'What’s new' })
   const look = changes.getByRole('button', { name: 'Look for a newer one' })
   await look.click()
   await changes.getByText('This is the newest.').waitFor()
@@ -729,13 +730,16 @@ test(
   },
 )
 
-test('Sync now in Options looks for a newer build, says how that ended, and offers one again without loading it', async (t) => {
+test('Sync now in the app’s page looks for a newer build, says how that ended, and offers one again without loading it', async (t) => {
   firstBuildAfter(t)
   const page = await openControlled()
-  const openSync = () => page.getByRole('button', { name: 'Options' }).click()
+  const openSync = () =>
+    page.getByRole('button', { name: 'More', exact: true }).click()
   await openSync()
   const refresh = page.getByRole('button', { name: 'Sync now' })
-  const said = page.locator('.refresh-line').getByRole('status')
+  const said = page
+    .getByRole('button', { name: /^Sync now/ })
+    .getByRole('status')
   await refresh.press('Enter')
   await said.getByText('Up to date.').waitFor()
 
@@ -760,7 +764,7 @@ test('Sync now in Options looks for a newer build, says how that ended, and offe
 })
 
 test(
-  'Sync now in Options says that there is no network',
+  'Sync now in the app’s page says that there is no network',
   skippedIn(
     ['firefox'],
     'Playwright takes the network from a page of Firefox and not from its service worker, which fetches for the page',
@@ -768,9 +772,11 @@ test(
   async () => {
     const page = await openControlled()
     await page.context().setOffline(true)
-    await page.getByRole('button', { name: 'Options' }).click()
+    await page.getByRole('button', { name: 'More', exact: true }).click()
     await page.getByRole('button', { name: 'Sync now' }).click()
-    const said = page.locator('.refresh-line').getByRole('status')
+    const said = page
+      .getByRole('button', { name: /^Sync now/ })
+      .getByRole('status')
     await said.getByText('No network.', { exact: true }).waitFor()
     await page.context().close()
   },
@@ -865,8 +871,8 @@ test('a part of the app that the server has no longer, a newer build being there
     'Reload for the new build.',
   )
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'Turn on syncing' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: /^Syncing/ }).click()
   assert.equal(
     await page.locator('#place').getByRole('alert').textContent(),
     'Reload for the new build.',

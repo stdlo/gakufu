@@ -1,6 +1,7 @@
 // Every field of the app, on a phone: Safari there zooms the whole page into
 // one whose letters are under 16 pixels.
 
+import { chooseInRow, goOn, openMore } from './editorPage.ts'
 import assert from 'node:assert/strict'
 import { glob, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
@@ -26,10 +27,7 @@ const LOOKS = ['label', 'material', 'riso', 'sheer']
 // Where on the page the fields of each file that has any are found. A file
 // that gets its first field gets a line here, and `walk` a way to it.
 const FIELDS: Record<string, string> = {
-  'AppOptions.tsx': '#options [data-setting]',
   'ChoosingRows.tsx': '.rows [type=checkbox]',
-  'CommandList.tsx': '.palette > input',
-  'CommandMenu.tsx': '.popover .kind',
   'HelpPopover.tsx': '#help',
   'ImportedSounds.tsx': '[aria-label="Find a sound"]',
   'InstrumentsShown.tsx': '.instruments-shown',
@@ -45,25 +43,27 @@ const FIELDS: Record<string, string> = {
   'ReadElsewhere.tsx': '[name=endpoint]',
   'ReadInPage.tsx': '#import-pdf [name=pages]',
   'SharedNote.tsx': '.report [aria-label=Link]',
-  'Setting.tsx': '#options .setting',
-  'Speed.tsx': '#options .speed',
+  'Setting.tsx': '#more .setting',
+  'Speed.tsx': '#more .speed',
   'TextEntry.tsx': '.text-entry',
-  'ThisScore.tsx': '.editor[data-mode] #options',
-  'TypedField.tsx': '#options .field',
+  'TypedField.tsx': '#more .field',
   'VerseText.tsx': '.verse-text',
   'WhatChanged.tsx': '.since',
   'book/CutHead.tsx': '[aria-label="Name of the book"]',
   'book/CutPiece.tsx': '[aria-label="Number or name"]',
   'book/KeepPages.tsx': '#import-pdf [name=composer]',
   'book/OneStaffField.tsx': '.one-staff',
-  'book/PagesScore.tsx': '[data-help=pages] #options',
+  'book/PagesScore.tsx': '[data-help=pages] #more',
   'chords/ChordLookUp.tsx': '.chord-look-up',
+  'more/Finder.tsx': '.more .finder',
+  'more/Look.tsx': '#more [data-setting]',
+  'more/ScoreSheet.tsx': '.editor[data-mode] #more select',
   'place/PlacePanel.tsx': '#place',
   'place/ScanCode.tsx': '#place [name=code]',
   'place/panelParts.tsx': '#place [name=words]',
   'song/ChordPopover.tsx': '.chord-held',
+  'song/SongMore.tsx': '[data-help=song] #more select',
   'song/SongText.tsx': '.song-text',
-  'song/ThisSong.tsx': '[data-help=song] #options',
   'tools/Metronome.tsx': '.tempo',
   'tools/NumberInput.tsx': '.stepper',
   'tools/record/ScoreStep.tsx': '.take-title',
@@ -86,7 +86,7 @@ async function filesWithFields(): Promise<string[]> {
 // Has the stylesheets of every look on the page, which are fetched as each is
 // chosen.
 async function fetchLooks(page: Page): Promise<void> {
-  await press(page, 'Options')
+  await openMore(page, 'Look')
   for (const look of LOOKS) {
     await page.getByRole('radio', { name: new RegExp(look, 'i') }).check()
     await page.locator(`:root[data-look=${look}]`).waitFor()
@@ -107,36 +107,32 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
     await close()
   }
   const pickFor = async (title: string, ...lines: string[]) => {
-    await press(page, `More for ${title}`)
-    for (const line of lines) {
-      await page.getByRole('menuitem', { name: line }).tap()
-    }
+    await chooseInRow(page, title, ...lines)
   }
 
   await fetchLooks(page)
   await press(page, 'Search')
   await look()
   await press(page, 'Close search')
-  await lookIn('Options')
-  await press(page, 'Options')
-  await page
-    .locator('#options .sticker')
-    .getByRole('button', { name: /^Pressing/ })
-    .tap()
+  await lookIn('More')
+  await openMore(page, 'Look')
+  await look()
+  await close()
+  await openMore(page, 'What’s new')
   await page.locator('.since select').waitFor()
   await look()
   await close()
-  await lookIn('Options', 'Help')
+  await lookIn('More', 'Help')
   await lookIn('New')
   await lookIn('Import', 'Paste a tab')
   // By touch alone: a key would turn Find into a line.
-  await press(page, 'Options', 'Help')
+  await press(page, 'More', 'Help')
   await page.locator('#help-pdf > summary').tap()
   await press(page, 'A script, for lyrics too')
   await page.locator('[name=endpoint]').waitFor({ state: 'attached' })
   await look()
   await close()
-  await press(page, 'Options', 'Turn on syncing')
+  await openMore(page, 'Syncing')
   await page.locator('#place').getByText('Another server').tap()
   await look()
   await press(page, 'Scan a code')
@@ -148,7 +144,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await pickFor('Ode to Joy', 'Select')
   await look()
   await press(page, 'Cancel')
-  await pickFor('Ode to Joy', 'Turn into…', 'Part as a new score')
+  await pickFor('Ode to Joy', 'Turn into…', 'A one-part score')
   await look()
   await close()
   // A link that can't be copied is shown to be copied by hand.
@@ -160,19 +156,19 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await look()
 
   await openSample(page, 'Ode to Joy')
-  // Until a key is pressed, Find is a list over the page.
-  await press(page, 'Options', 'Find')
-  await page.locator('.palette').waitFor()
-  await look()
-  await page.keyboard.press('Escape')
   await page.keyboard.press('e')
   await page.keyboard.press(':')
   await page.locator('.find-line').waitFor()
   await look()
   await page.keyboard.press('Escape')
   await page.keyboard.press('z')
-  await press(page, 'Options')
-  await page.locator('.sounds > summary').tap()
+  await openMore(page, 'Name, composer')
+  await look()
+  await press(page, 'Back')
+  await goOn(page, 'Lines and layout')
+  await look()
+  await press(page, 'Back')
+  await goOn(page, 'Instrument and sound')
   await page.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
   await page.getByRole('region', { name: 'Test tones' }).waitFor()
   await look()
@@ -190,7 +186,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.locator('.verse-text').waitFor()
   await look()
   await press(page, 'Cancel')
-  await change(page, 'Measure')
+  await change(page, 'This measure')
   await look()
   await close()
   await change(page, 'Play in')
@@ -211,9 +207,12 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await press(page, 'Keep')
   await page.locator('.pages canvas[data-drawn]').first().waitFor()
   await page.keyboard.press('Escape')
-  await lookIn('Options')
+  await lookIn('More')
+  await openMore(page, 'Turn into…')
+  await look()
+  await close()
   await page.getByRole('link', { name: 'Back to the library' }).tap()
-  await pickFor('Printed', 'Cut into pieces')
+  await pickFor('Printed', 'Turn into…', 'Cut into pieces')
   await page.getByLabel('Name of the book').waitFor()
   await look()
 
@@ -221,7 +220,12 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   await fetchLooks(page)
   await newSong(page)
-  await lookIn('Options')
+  await lookIn('More')
+  for (const name of ['Name, artist, and tempo', 'Sound and strumming']) {
+    await openMore(page, name)
+    await look()
+    await close()
+  }
   await page.locator('.song section').getByRole('button').first().tap()
   await press(page, 'Change')
   await page.getByRole('menu').getByLabel('Shape', { exact: true }).tap()
@@ -235,7 +239,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await look()
   await press(page, 'Tuner')
   await look()
-  await lookIn('Options')
+  await lookIn('More')
   await press(page, 'Record')
   const record = page.getByRole('main')
   await record

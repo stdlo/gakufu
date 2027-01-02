@@ -8,7 +8,7 @@ import type { Page } from 'playwright'
 import { breakableSound } from './breakableSound.ts'
 import {
   openApp,
-  openOptions,
+  openMore,
   openSample,
   openSounds,
   pianoNoted,
@@ -82,7 +82,7 @@ test('% repeats nothing in the library, in a lyric box, which takes it as text, 
   const { page, errors } = await openApp()
   await page.keyboard.press('%')
   await openSample(page, 'Ode to Joy')
-  await openOptions(page)
+  await openMore(page, 'Gakufu')
   await page.keyboard.press('%')
   await page.keyboard.press('Escape')
   await page.keyboard.press('e')
@@ -221,7 +221,7 @@ test('“Count-in” counts one measure before the first round and none before t
     }
   })
   await openSample(page, 'Ode to Joy')
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openMore(page, 'Instrument and sound')
   const countIn = page.getByRole('switch', { name: 'Count-in' })
   assert.equal(await countIn.isChecked(), false)
   await countIn.check()

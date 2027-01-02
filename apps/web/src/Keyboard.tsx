@@ -1,69 +1,18 @@
-import { fingersOf, PLUCKING_FINGERS } from '@gakufu/core'
-import { useState } from 'react'
 import { refuse } from './editor.ts'
 import { FINGERS_OF } from './fingers.ts'
-import { FootBar, FootButton } from './FootBar.tsx'
+import { FootBar } from './FootBar.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { keepingTyped } from './keepingTyped.ts'
 import { commandById, whereOf } from './lookup.ts'
+import { MoreSelectedOpener } from './more/SelectedSheet.tsx'
 import { enterMarks, isStacking } from './modes.ts'
-import { DotTool, LengthTools } from './noteTools.tsx'
 import { Pictures } from './PictureMenu.tsx'
-import { REST } from './pictures.ts'
 import { PlayTool } from './PlayTool.tsx'
-import { PlusSheet } from './PlusSheet.tsx'
 import { update, useEditor } from './store.ts'
+import { FingerKeys, LengthKeys } from './tabKeys.tsx'
 import { TABS, type Tab } from './tabs.ts'
 import { Tool, type Run } from './Tool.tsx'
 import { WordTools } from './WordTools.tsx'
-
-// What the next note gets, over a guitar's neck or the piano in a window, where
-// those have none of it.
-function LengthKeys({ run }: { run: Run }) {
-  return (
-    <>
-      <LengthTools run={run} />
-      <DotTool run={run} />
-      <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
-    </>
-  )
-}
-
-// The fingers of the staff's instrument: a hand's five on a piano, and on a
-// guitar the fretting hand's and then the plucking hand's. None takes off the one
-// that a note has.
-function FingerKeys({ run }: { run: Run }) {
-  const instrument = useEditor((editor) => whereOf(editor).instrument)
-  const isOtherSide = useEditor(
-    ({ mode }) => mode.name === 'fingers' && mode.otherSide,
-  )
-  const isGuitar = instrument === 'guitar'
-  return (
-    <>
-      {fingersOf(instrument).map((finger) => (
-        <Tool
-          key={finger}
-          id={`${isGuitar ? 'fret' : 'finger'}-${finger}`}
-          run={run}
-          symbol={String(finger)}
-        />
-      ))}
-      {isGuitar ? (
-        PLUCKING_FINGERS.map((pluck) => (
-          <Tool key={pluck} id={`pluck-${pluck}`} run={run} symbol={pluck} />
-        ))
-      ) : (
-        <Tool
-          id="otherSide"
-          run={run}
-          text="Other side"
-          pressed={isOtherSide}
-        />
-      )}
-      <Tool id="noFinger" run={run} text="None" />
-    </>
-  )
-}
 
 // What writes with the tab that is on, where that is neither the piano, which
 // stands over the keyboard, nor the phone's own keys.
@@ -122,7 +71,7 @@ function Tabs(props: { run: Run; tab: Tab }) {
 }
 
 // What goes from note to note, or for notes writes on.
-function Ways(props: { run: Run; tab: Tab; onMore: () => void }) {
+function Ways(props: { run: Run; tab: Tab }) {
   const { run, tab } = props
   const stacking = useEditor(isStacking)
   if (tab === 'notes') {
@@ -137,7 +86,7 @@ function Ways(props: { run: Run; tab: Tab; onMore: () => void }) {
           pressed={stacking}
         />
         <Tool id="delete" run={run} icon="erase" text="Erase" />
-        <FootButton icon="more" word="More" onPress={props.onMore} />
+        <MoreSelectedOpener />
       </>
     )
   }
@@ -165,8 +114,8 @@ function Ways(props: { run: Run; tab: Tab; onMore: () => void }) {
 
 // What a finger writes the score with, at the foot of the screen: the keys of the
 // tab that is on, the five tabs, which stay where they are whichever that is, and
-// the bar, with Done at its end. The note that is written next has a few things
-// more, which “More” has.
+// the bar, with Done at its end. What the note at hand can be given besides is in
+// •••.
 export function Keyboard(props: {
   run: Run
   tab: Tab
@@ -174,15 +123,13 @@ export function Keyboard(props: {
   hasPiano: boolean
 }) {
   const { tab, run } = props
-  const [hasMore, setHasMore] = useState(false)
   return (
     <div className="writing">
-      {hasMore && <PlusSheet run={run} onClose={() => setHasMore(false)} />}
       <TabKeys run={run} tab={tab} hasPiano={props.hasPiano} />
       <Tabs run={run} tab={tab} />
       <FootBar label="Writing">
         <PlayTool run={run} hasWord fromHere />
-        <Ways run={run} tab={tab} onMore={() => setHasMore(true)} />
+        <Ways run={run} tab={tab} />
         <Tool id="view" run={run} icon="check" text="Done" isMain />
       </FootBar>
     </div>

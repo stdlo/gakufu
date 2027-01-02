@@ -19,14 +19,11 @@ import {
 } from '@gakufu/core'
 import { commit, holdsSelecting, refuse, type Editor } from './editor.ts'
 import { isInRange } from './findings.ts'
-import { inWords, type Told } from './pointer.ts'
+import { inWords } from './pointer.ts'
 import { goToMeasure, select } from './selection.ts'
 import { isUnsureKind, issuesOf, type Issue, type IssueKind } from './issues.ts'
 
 export const NO_ISSUES = 'No issues.'
-
-// What is said after which issue is gone to. A finger has the list's button.
-const PASSES: Told = { keys: ' Enter: fine as written.', touch: '' }
 
 // While measures are compared with their page, the issues looked at are theirs,
 // though the cursor in Notes has gone on.
@@ -70,9 +67,13 @@ export function goToIssue(editor: Editor, issue: Issue): Editor {
   const there = at ? goneTo(editor, at) : editor
   const list = issuesOf(editor.score)
   const place = list.findIndex(({ key }) => key === issue.key) + 1
-  const passes = editor.mode.name === 'view' ? '' : inWords(PASSES)
-  const notice = `Issue ${place} of ${list.length}.${passes}`
-  return { ...there, issue: issue.key, notice }
+  const passes = editor.mode.name === 'view' ? '' : ' Enter: it’s right.'
+  // A finger has the strip over the music, which says it, with its button.
+  const told = inWords({
+    keys: `Issue ${place} of ${list.length}.${passes}`,
+    touch: '',
+  })
+  return { ...there, issue: issue.key, notice: told || undefined }
 }
 
 // Goes to the next issue or the one before, round from the end to the start.
@@ -88,7 +89,15 @@ export function stepIssue(editor: Editor, direction: 1 | -1): Editor {
   return next ? goToIssue(editor, next) : refuse(editor, NO_ISSUES)
 }
 
-// Passes the issue being looked at as fine as it is written, which takes it off
+// Takes an issue as right as it is written.
+export function settle(editor: Editor, issue: Issue): Editor {
+  const settled = isUnsureKind(issue.kind)
+    ? clearUnsure(editor.score, issue.at)
+    : passAsRight(editor.score, issue.passes)
+  return commit(editor, settled, {})
+}
+
+// Passes the issue being looked at as right as it is written, which takes it off
 // the list, and goes to the next. With no issue where the selection is, it only
 // goes to the next. While the score is compared with its page it stays at the
 // measure that is.
@@ -100,10 +109,7 @@ export function passIssue(editor: Editor): Editor {
       ? refuse(editor, 'No issue in this measure.')
       : stepIssue(editor, 1)
   }
-  const passed = isUnsureKind(issue.kind)
-    ? clearUnsure(editor.score, issue.at)
-    : passAsRight(editor.score, issue.passes)
-  const done = commit(editor, passed, {})
+  const done = settle(editor, issue)
   if (done.score === editor.score) return done
   const left = issuesOf(done.score)
   const next = left.find(({ first }) => first >= issue.first) ?? left[0]
@@ -170,8 +176,7 @@ function groupsFix(score: Score, groups: UnsaidGroups): Fix {
   }
 }
 
-// What can be done about an issue, each as a button: the changes that put it
-// right, then leaving it as it is.
+// The changes that put an issue right, each as a button.
 export function fixesFor(issue: Issue, score: Score): Fix[] {
   const { kind, first, last, time, groups, misread } = issue
   const one = first === last
@@ -222,8 +227,7 @@ export function fixesFor(issue: Issue, score: Score): Fix[] {
       does: (editor) => fixed(editor, octaveMoved(editor.score, issue, by)),
     })
   }
-  const label = kind === 'guess' ? 'Keep it' : 'Fine as written'
-  return [...fixes, { label, does: passIssue }]
+  return fixes
 }
 
 // The word a mark on the page carries, so that no two kinds look alike.

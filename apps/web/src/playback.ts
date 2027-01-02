@@ -352,6 +352,10 @@ export function useSpeed(): number {
   )
 }
 
+export function isCountedIn(): boolean {
+  return countsIn
+}
+
 export function setCountIn(isOn: boolean): void {
   countsIn = isOn
 }

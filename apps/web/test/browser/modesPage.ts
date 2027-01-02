@@ -151,7 +151,7 @@ export const LONG_SCORE = fileURLToPath(
 // Every way from viewing to editing, from mode to mode, and back.
 export const THROUGH_THE_MODES: {
   press?: string
-  click?: string
+  click?: string | RegExp
   word: string
 }[] = [
   { press: 'e', word: 'Edit' },
@@ -182,7 +182,8 @@ export const THROUGH_THE_MODES: {
   { press: 'Escape', word: 'View' },
   { click: 'Edit', word: 'Edit' },
   { click: 'Notes', word: 'Notes' },
-  { click: 'Whole measure', word: 'Measures' },
+  { press: 'Escape', word: 'Edit' },
+  { click: /^Measure \d+$/, word: 'Measures' },
   { click: 'Words', word: 'Words' },
   // Edit, pressed while it is on, goes back to viewing.
   { click: 'Edit', word: 'View' },
@@ -366,7 +367,7 @@ export async function deleteScores(
 ): Promise<void> {
   for (const title of titles) {
     await page.getByRole('button', { name: `More for ${title}` }).click()
-    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
     await page.getByText(`Deleted “${title}”.`).waitFor()
   }
 }

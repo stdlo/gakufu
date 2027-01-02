@@ -1,26 +1,26 @@
-// The place in the interface: its line in Options, the popover that opens
+// The place in the interface: its row in the sheet, the popover that opens
 // from there, and the small mark of a score a place has kept. What the
 // popover holds is fetched when it is first opened.
 
 import { useEffect, useState, type ComponentType } from 'react'
 import { listEntries, onLibraryChange } from './db.ts'
 import { loadFeaturesPanel, loadPeoplePanel, loadPlacePanel } from './lazy.ts'
+import { Icon } from './icons.tsx'
 import { onSynced, usePlace } from './place.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { isBesideKept, isKeptAtPlace, markOf } from './stored.ts'
 
-// The line of Options that turns syncing on, or says how it stands. It is
-// not one of the settings, which are each a choice.
+// The row that turns syncing on, or says how it stands. It is not one of the
+// settings, which are each a choice.
 export function SyncLine() {
   const { address, says } = usePlace()
   const isOff = address === undefined
   return (
-    <div className="setting sync-line" data-setting="place">
-      <p>{says ?? (isOff ? 'Off.' : '')}</p>
-      <Opener popover="place" label={isOff ? 'Turn on syncing' : undefined}>
-        {isOff ? 'Turn on' : 'Syncing'}
-      </Opener>
-    </div>
+    <Opener popover="place" className="setting sync-line">
+      <span>Syncing</span>
+      <span className="detail">{says ?? (isOff ? 'Off' : '')}</span>
+      <Icon name="opensOn" />
+    </Opener>
   )
 }
 

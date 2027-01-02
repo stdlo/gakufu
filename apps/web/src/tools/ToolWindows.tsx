@@ -45,8 +45,6 @@ function OpenTool(props: {
   const desk = arrange({
     ...useWindowSize(),
     pages: false,
-    issues: false,
-    comparing: false,
     fingering: undefined,
     fingeringWidth: 0,
     piano: false,

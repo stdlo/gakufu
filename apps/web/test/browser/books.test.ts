@@ -1,6 +1,7 @@
 // Books kept as their own pages, from a PDF or photos: taking them, and reading
 // them on a music stand. How one is cut is in `cutting.test.ts`.
 
+import { goOn, openMore } from './editorPage.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
@@ -244,6 +245,7 @@ test('a scan is shown on white paper, as it was while it is held or O is, and st
   await shows(page, 'Page 1')
 
   const menu = await openMenu(page)
+  await goOn(page, 'Pages')
   await menu.getByLabel('Page 1').tap()
   await until(async () => (await paperOf(page)) < 235)
   await menu.getByLabel('Whole book').tap()
@@ -253,7 +255,9 @@ test('a scan is shown on white paper, as it was while it is held or O is, and st
   await page.keyboard.press('PageDown')
   await shows(page, 'Page 2')
   assert.ok((await paperOf(page)) < 235)
-  await (await openMenu(page)).getByLabel('Whole book').tap()
+  await openMenu(page)
+  await goOn(page, 'Pages')
+  await menu.getByLabel('Whole book').tap()
   await until(async () => (await paperOf(page)) > 253)
 })
 
@@ -303,7 +307,9 @@ function turns(page: Page): Promise<unknown> {
   )
 }
 
-async function turnPage(menu: Locator, name: string): Promise<void> {
+async function turnPage(page: Page, name: string): Promise<void> {
+  const menu = await openMenu(page)
+  await goOn(page, 'Pages')
   await menu.getByRole('button', { name, exact: true }).tap()
   await menu.getByText('Cleaning it again…').waitFor()
   await menu.getByText('Cleaning it again…').waitFor({ state: 'detached' })
@@ -316,7 +322,7 @@ test('a page that came upside down is turned the right way up, and one press tur
     photoOf(madePage({ space: 9, seed: 2 }), 'two.png', { slant: 178 }),
   ])
   assert.deepEqual(await turns(page), [0, 2])
-  await turnPage(await openMenu(page), 'Page 1')
+  await turnPage(page, 'Page 1')
   assert.deepEqual(await turns(page), [1, 2])
 })
 
@@ -339,7 +345,7 @@ test('a picture in colour that came on its side is turned, and stays in colour',
   }
   await keepPages(page, pictureOf(cover, 'cover.png'))
   assert.deepEqual(await turns(page), [undefined])
-  await turnPage(await openMenu(page), 'Page 1')
+  await turnPage(page, 'Page 1')
   assert.deepEqual(await turns(page), ['1 as it was'])
   const canvas = inSight(page).locator('canvas')
   const looks = () =>
@@ -359,38 +365,38 @@ test('what only notes can do is not there on a score that is pages, and its name
   await keepPages(page, printedPdf(2))
   const menu = await openMenu(page)
   const names = await page
-    .locator('.editor > .bar button, .foot button, #options button:not(.build)')
+    .locator('.editor > .bar button, .foot button, #more button')
     .evaluateAll((all) =>
       all.map(
         (one) =>
           one.getAttribute('aria-description') ??
           one.getAttribute('aria-label') ??
-          one.textContent.trim(),
+          (
+            [...one.children].find(({ textContent }) => textContent !== '') ??
+            one
+          ).textContent.trim(),
       ),
     )
   assert.deepEqual(names.toSorted(), [
     'Close',
-    'Cut into pieces',
     'Duplicate',
-    'Export PDF',
     'Full screen',
     'Gakufu',
-    'Help',
-    'Options (Ctrl+,)',
-    'Read',
-    'Sync now',
+    'More (Ctrl+,)',
+    'Name and composer',
+    'Save a copy as…',
     'The page after',
     'The page before',
-    'This book',
-    'Tuner, metronome, and more',
-    'Turn on syncing',
-    'What changed',
+    'Tools',
+    'Turn into…',
     'Write',
   ])
+  await goOn(page, 'Name and composer')
   await menu.getByLabel('Title').fill('Sonatina')
   await menu.getByLabel('Composer').fill('A. Teacher')
   await menu.getByLabel('Composer').blur()
   await page.getByRole('heading', { name: 'Sonatina' }).waitFor()
+  await menu.getByRole('button', { name: 'Back' }).tap()
   await menu.getByRole('button', { name: 'Duplicate' }).tap()
   await page.waitForFunction(
     () => document.title === 'Copy of Sonatina · Gakufu',
@@ -404,23 +410,28 @@ test('what only notes can do is not there on a score that is pages, and its name
 
   await toLibrary(page)
   await button(page, 'More for Copy of Sonatina').tap()
-  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByRole('button', { name: 'Delete', exact: true }).tap()
   await page.getByText('Undo').waitFor()
   await page.reload()
   await page.getByRole('link', { name: /^Sonatina/ }).waitFor()
   assert.equal(await page.getByRole('link', { name: /Copy of/ }).count(), 0)
 })
 
-test('what is still being typed about a book is taken before one of its buttons acts, and an empty title is refused, said on the page once Options is closed', async () => {
+test('what is still being typed about a book is taken before one of its buttons acts, and an empty title is refused, said on the page once the sheet is closed', async () => {
   const { page, errors } = await openApp()
   await keepPages(page, printedPdf(2), 'Etudes')
   const menu = await openMenu(page)
   const title = menu.getByLabel('Title')
+  await goOn(page, 'Name and composer')
   await title.fill('Studies')
+  await button(page, 'Back').tap()
+  await goOn(page, 'Save a copy as')
   const download = page.waitForEvent('download')
-  await menu.getByRole('button', { name: 'Export PDF' }).tap()
+  await menu.getByRole('button', { name: 'PDF', exact: true }).tap()
   assert.equal((await download).suggestedFilename(), 'Studies.pdf')
 
+  await menu.getByRole('button', { name: 'Back' }).tap()
+  await goOn(page, 'Name and composer')
   await title.fill('')
   await button(page, 'Close').tap()
   await menu.getByText('A score needs a title.').waitFor()
@@ -429,8 +440,9 @@ test('what is still being typed about a book is taken before one of its buttons 
   await page.keyboard.press('Escape')
   await page.getByRole('alert').getByText('A score needs a title.').waitFor()
 
-  await openMenu(page)
+  await openMore(page, 'Name and composer')
   await title.fill('Exercises')
+  await menu.getByRole('button', { name: 'Back' }).tap()
   await menu.getByRole('button', { name: 'Duplicate' }).tap()
   await page.waitForFunction(
     () => document.title === 'Copy of Exercises · Gakufu',
@@ -452,7 +464,7 @@ test('the pages of a book, and what is written on them, are cleared with the las
   async function deleteAndWait(title: string) {
     await toLibrary(page)
     await button(page, `More for ${title}`).tap()
-    await page.getByRole('menuitem', { name: 'Delete' }).tap()
+    await page.getByRole('button', { name: 'Delete', exact: true }).tap()
     await page.getByText('Undo').waitFor()
     now += 15 * day
     await page.clock.setFixedTime(now)
@@ -480,7 +492,7 @@ test('the pages of a book, and what is written on them, are cleared with the las
 // Deletes a score from its menu in the library.
 async function deleteRow(page: Page, title: string): Promise<void> {
   await button(page, `More for ${title}`).tap()
-  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByRole('button', { name: 'Delete', exact: true }).tap()
   await page.getByText(`Deleted “${title}”.`).waitFor()
 }
 
@@ -630,9 +642,10 @@ test('print is exported as the file it came as, and a scan as a PDF of its clean
   const printed = printedPdf(3)
   await keepPages(page, printed)
   async function exported(from: Locator): Promise<Buffer> {
+    await goOn(page, 'Save a copy as')
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      from.getByRole('button', { name: 'Export PDF' }).tap(),
+      from.getByRole('button', { name: 'PDF', exact: true }).tap(),
     ])
     assert.match(download.suggestedFilename(), /\.pdf$/)
     const chunks: Buffer[] = []

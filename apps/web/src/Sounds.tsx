@@ -3,7 +3,6 @@ import { isImported } from '@gakufu/playback'
 import { useEffect, useState } from 'react'
 import { listSoundfonts, type KeptSoundfont } from './db.ts'
 import { partAtSelection } from './editor.ts'
-import { Fold } from './Fold.tsx'
 import { ImportedSounds } from './ImportedSounds.tsx'
 import { partInWords } from './instrument.ts'
 import { commandById } from './lookup.ts'
@@ -13,8 +12,8 @@ import { detailOf, SOUND_CHOICES, SOUND_NAMES } from './sounds.ts'
 import { useEditor } from './store.ts'
 import type { Run } from './Tool.tsx'
 
-// The sound of the part the selection is in, by its instrument, folded: that it
-// holds for all of the score, and each of the app's, with a button that chooses
+// The sound of the part the selection is in, by its instrument, for all of the
+// score: each of the app's, with a button that chooses
 // it and one that plays a few notes in it first, and those of the soundfonts
 // the user has imported. It is one of the score's own settings.
 export function Sounds(props: { run: Run }) {
@@ -34,12 +33,8 @@ export function Sounds(props: { run: Run }) {
     void listSoundfonts().then(setKept)
   }, [])
   return (
-    <Fold
-      name={`Sound of the ${player}`}
-      chosen={isImported(sound) ? sound.name : SOUND_NAMES[sound]}
-      className="sounds"
-    >
-      <p className="detail">For the whole score</p>
+    <fieldset className="sounds">
+      <legend>Sound of the {player}</legend>
       {imported && (
         <SoundRow
           name={imported.name}
@@ -70,6 +65,6 @@ export function Sounds(props: { run: Run }) {
         kept={kept ?? []}
         list={() => listSoundfonts().then(setKept)}
       />
-    </Fold>
+    </fieldset>
   )
 }

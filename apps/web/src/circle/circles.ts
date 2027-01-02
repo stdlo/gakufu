@@ -248,13 +248,13 @@ const LOWER: Choice = {
   command: commandById('down'),
   isRepeated: true,
 }
-const FLATTER: Choice = {
+export const FLATTER: Choice = {
   word: 'Flat',
   sign: { glyph: FLAT, kind: 'centred' },
   command: commandById('flatten'),
   isRepeated: true,
 }
-const SHARPER: Choice = {
+export const SHARPER: Choice = {
   word: 'Sharp',
   sign: { glyph: SHARP, kind: 'centred' },
   command: commandById('sharpen'),
@@ -347,7 +347,7 @@ function severalChoices(editor: Editor): Choice[] {
 function measureChoices({ score, selection, mode }: Editor): Choice[] {
   const part = partAt(score, selection?.head.part ?? 0)
   const bothStaves: Choice = {
-    word: 'Both staves',
+    word: 'Both hands',
     sign: { symbol: '{' },
     isOn: mode.name === 'measures' && mode.staves === 'part',
     command: commandById('staves'),
@@ -498,6 +498,17 @@ export function choicesFor(editor: Editor, chosen: Chosen): Choice[] {
     ...choice,
     idle: choice.command?.idle?.(editor),
   }))
+}
+
+// The places of a circle in the order that a row has them, where each of a pair
+// stands on the side that it is for: what makes less before what makes more.
+const ALONG_A_ROW: Way[] = ['nw', 'ne', 's', 'n', 'w', 'e', 'sw', 'se']
+
+// What a circle has, side by side.
+export function inARow(choices: Choice[]): Choice[] {
+  return ALONG_A_ROW.flatMap((way) =>
+    choices.filter((choice) => choice.way === way),
+  )
 }
 
 // What is selected: a word, a chord name, or a finger where that was touched while

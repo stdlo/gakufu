@@ -39,6 +39,7 @@ export function tryOut(deed: Deed, editor: Editor): Tried {
   return {
     says: isDone ? says : (tried.notice ?? ALREADY),
     isDone,
+    offer: isDone ? undefined : tried.offer,
     editor: tried,
   }
 }

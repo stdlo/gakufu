@@ -20,19 +20,20 @@ import { barsNoted, noteBars } from './phonePage.ts'
 import { savedScore, storedScore } from './savedScore.ts'
 import { inTrash, openTrash } from './trash.ts'
 import {
-  openScript,
   assertPageShown,
   clickAfter,
   dropFile,
   firstVoice,
+  goOn,
   linkTo,
   minuetPages,
   minuetScore,
   newRecorderScore,
   openApp,
-  openFrom,
   openLink,
+  openMore,
   openSample,
+  openScript,
   openSounds,
   openVersesAsText,
   settled,
@@ -131,11 +132,13 @@ test('a score saved as a Gakufu file opens again as a second score', async () =>
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Kept')
   for (const key of ['g', 'a']) await page.keyboard.press(key)
-  await openFrom(page, 'Options')
-  await page.getByRole('button', { name: 'Export…' }).click()
+  await openMore(page)
+  await page
+    .getByRole('button', { name: 'Save a copy as…', exact: true })
+    .click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Save a copy' }).click(),
+    page.getByRole('button', { name: 'Gakufu file' }).click(),
   ])
   assert.equal(download.suggestedFilename(), 'Kept.gakufu')
   const file = await download.path()
@@ -313,7 +316,7 @@ test('a score too long for a link offers its file instead, in the library and in
 
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('button', { name: 'More for Long' }).click()
-  await page.getByRole('menuitem', { name: 'Share a link' }).click()
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
   assert.equal(await saved(), 'Long.gakufu')
   assert.deepEqual(errors, [])
 })
@@ -385,48 +388,42 @@ test('a score in an imported sound that comes by a link says the soundfont is no
   await page
     .getByRole('button', { name: 'Pluck, Not in this browser' })
     .waitFor()
-  await page.getByRole('button', { name: 'Export…' }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await goOn(page, 'Save a copy as')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Save a copy' }).click(),
+    page.getByRole('button', { name: 'Gakufu file' }).click(),
   ])
   const copy = scoreFromFile(await readFile(await download.path(), 'utf8'), 'a')
   assert.deepEqual(copy.parts, imported.parts)
   assert.deepEqual(errors, [])
 })
 
-test('“This score” offers for a score from a link only what works without keeping it, and shares it', async () => {
+test('the sheet of a score from a link has only what works without keeping it, and shares it', async () => {
   const link = linkTo({ ...odeToJoy(), id: 'linked', title: 'Linked' })
   const { page, errors } = await openLink(link)
   await page.context().grantPermissions(clipboardPermissions)
   await page.locator('.systems svg').first().waitFor()
-  await openFrom(page, 'Options')
-  const menu = page.getByRole('tabpanel', { name: 'This score' })
-  const shown = () =>
-    menu.locator('.actions button').filter({ visible: true }).allTextContents()
-  assert.deepEqual(await shown(), ['Share a link', 'Export…', 'Issues None'])
-  await menu.getByRole('button', { name: 'Export…' }).click()
-  assert.deepEqual(await shown(), [
-    'Save a copy',
-    'MusicXML',
-    'MIDI',
-    'PDF',
-    'Back',
+  await openMore(page)
+  const sheet = page.locator('#more')
+  const names = (selector: string) =>
+    sheet
+      .locator(`.more-page:not([hidden]) ${selector}`)
+      .filter({ visible: true })
+      .allTextContents()
+  assert.deepEqual(await names('.more-tiles button'), [
+    'Share',
+    'Save a copy as…',
   ])
-  await menu.getByRole('button', { name: 'Back' }).click()
-  assert.equal(await menu.getByRole('textbox').count(), 0)
-  await menu.getByText('Layout', { exact: true }).click()
-  assert.deepEqual(
-    await menu
-      .locator('details :is(.field, .setting) > span:first-child')
-      .allTextContents(),
-    ['Line breaks'],
-  )
-  assert.equal(await menu.getByRole('textbox').count(), 0)
-  await menu.getByRole('button', { name: 'Share a link' }).click()
-  // The menu gives way to what came of it, which is said over the score.
+  assert.equal(await sheet.getByRole('group', { name: 'Transpose' }).count(), 0)
+  await goOn(page, 'Lines and layout')
+  assert.deepEqual(await names('.setting > span:first-child'), ['Line breaks'])
+  assert.equal(await sheet.getByRole('textbox').count(), 0)
+  await sheet.getByRole('button', { name: 'Back' }).click()
+  await sheet.getByRole('button', { name: 'Share', exact: true }).click()
+  // The sheet gives way to what came of it, which is said over the score.
   await page.getByText(/^Link copied: /).waitFor()
-  assert.equal(await menu.isVisible(), false)
+  assert.equal(await sheet.isVisible(), false)
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link)
   assert.deepEqual(errors, [])
 })
@@ -458,7 +455,7 @@ test('a score from a link is kept once, whatever is pressed twice or done in ano
 test('a link to a score that was deleted here is kept as a new one, and the deleted one can still be put back', async () => {
   const { page, errors } = await openApp()
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByText('Deleted “Ode to Joy”.').waitFor()
   await page.goto(linkTo({ ...odeToJoy(), title: 'Theirs' }))
   await page.getByRole('button', { name: 'Keep in my library' }).click()
@@ -507,7 +504,7 @@ test('where the browser neither shares nor copies, the link is there to be copie
     Object.defineProperty(navigator, 'clipboard', { value: undefined })
   })
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  await page.getByRole('menuitem', { name: 'Share a link' }).click()
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
   await page.getByText('Copy this link: 720 characters.').waitFor()
   const field = page.getByRole('textbox', { name: 'Link', exact: true })
   assert.equal(await field.inputValue(), linkTo(odeToJoy()))
@@ -546,8 +543,10 @@ test('a score exported as MIDI, from the library or the editor, opens again as a
       await page
         .getByRole('button', { name: 'More for Study in A minor' })
         .click()
-      await page.getByRole('menuitem', { name: 'Export…' }).click()
-      await page.getByRole('menuitem', { name: 'Export MIDI' }).click()
+      await page
+        .getByRole('button', { name: 'Save a copy as…', exact: true })
+        .click()
+      await page.getByRole('button', { name: 'MIDI', exact: true }).click()
     })(),
   ])
   assert.equal(fromLibrary.suggestedFilename(), 'Study in A minor.mid')
@@ -555,7 +554,7 @@ test('a score exported as MIDI, from the library or the editor, opens again as a
   await newRecorderScore(page, 'Whistled')
   for (const key of ['g', 'a', '6', 'b']) await page.keyboard.press(key)
   await page.keyboard.press('Control+k')
-  await page.keyboard.type('Export MIDI')
+  await page.keyboard.type('copy as MIDI')
   const [fromEditor] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Enter'),
@@ -565,7 +564,7 @@ test('a score exported as MIDI, from the library or the editor, opens again as a
   // The first is deleted, so the only one of its name is the one opened.
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('button', { name: 'More for Whistled' }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page
     .getByRole('link', { name: /^Whistled/ })
     .waitFor({ state: 'detached' })
@@ -653,8 +652,10 @@ test('MusicXML whose writer cannot be fetched is not exported, the score’s row
   const page = await openWithout('export')
   const choose = async () => {
     await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-    await page.getByRole('menuitem', { name: 'Export…' }).click()
-    await page.getByRole('menuitem', { name: 'Export MusicXML' }).click()
+    await page
+      .getByRole('button', { name: 'Save a copy as…', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'MusicXML', exact: true }).click()
   }
   await choose()
   await page
@@ -1051,7 +1052,7 @@ test('a deleted score that is put back has its original pages again', async () =
   const title = await page.locator('.score-name h1').innerText()
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('button', { name: `More for ${title}` }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('button', { name: 'Undo' }).click()
   await page.getByRole('link', { name: new RegExp(title) }).click()
   await assertPageShown(page)
@@ -1099,14 +1100,14 @@ test('a score from a link is said by the key that saves not to be kept', async (
   assert.deepEqual(errors, [])
 })
 
-test('over a score Ctrl with F opens Find, Ctrl with the comma Options, and Ctrl with O the file chooser, whose file is opened in the score’s place', async () => {
+test('over a score Ctrl with F opens Find, Ctrl with the comma the sheet about it, and Ctrl with O the file chooser, whose file is opened in the score’s place', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('Control+f')
   await page.locator('.find-line').waitFor()
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+,')
-  await page.getByRole('dialog', { name: 'Options' }).waitFor()
+  await page.locator('#more').waitFor()
   await page.keyboard.press('Escape')
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),

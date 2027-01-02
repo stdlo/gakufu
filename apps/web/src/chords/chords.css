@@ -19,7 +19,6 @@
 }
 
 .chord-look-up .controls,
-.transpose,
 .names {
   display: flex;
   flex-wrap: wrap;
@@ -38,11 +37,6 @@
 
 .chord-look-up button:disabled {
   color: var(--soft);
-}
-
-.transpose button {
-  min-width: var(--touch);
-  font-variant-numeric: tabular-nums;
 }
 
 .chord-look-up h4 {

@@ -1,6 +1,6 @@
 /* The riso look, after a print from a risograph: two inks on warm paper,
    each laid down as flat shapes that never quite meet, and a third
-   colour wherever they cross. The colour chosen in Options picks the pair
+   colour wherever they cross. The colour chosen in Look picks the pair
    of inks. Nothing has an outline but a field; what is pressed or chosen
    is flooded with the first ink, and the second shows at an edge, out of
    register. The paper owns the ground, so the look has no dark page. Its
@@ -69,7 +69,7 @@
   --riso-halftone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 900'%3E%3Cdefs%3E%3Cpattern id='p0' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='1.0'/%3E%3C/pattern%3E%3Cpattern id='p1' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='1.7'/%3E%3C/pattern%3E%3Cpattern id='p2' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='2.4'/%3E%3C/pattern%3E%3Cpattern id='p3' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='3.1'/%3E%3C/pattern%3E%3Cpattern id='p4' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='3.9'/%3E%3C/pattern%3E%3Cpattern id='p5' width='13' height='13' patternUnits='userSpaceOnUse' patternTransform='rotate(22)'%3E%3Ccircle cx='6.5' cy='6.5' r='4.7'/%3E%3C/pattern%3E%3C/defs%3E%3Ccircle cx='900' r='900' fill='url(%23p0)'/%3E%3Ccircle cx='900' r='760' fill='url(%23p1)'/%3E%3Ccircle cx='900' r='620' fill='url(%23p2)'/%3E%3Ccircle cx='900' r='480' fill='url(%23p3)'/%3E%3Ccircle cx='900' r='340' fill='url(%23p4)'/%3E%3Ccircle cx='900' r='200' fill='url(%23p5)'/%3E%3C/svg%3E");
 }
 
-/* The page's words alone. A picture of the look in Options has none, and
+/* The page's words alone. A picture of the look in Look has none, and
    Firefox and Safari fetch the font of a box that names one, words or not. */
 :root[data-look='riso'] {
   font-family: 'Bricolage Grotesque', system-ui, sans-serif;
@@ -173,7 +173,7 @@
     :where(
       :is(button, .button):not(
         .tool,
-        .issue-line,
+        .close-up,
         .issue-mark,
         .cut,
         .menu > *,
@@ -200,7 +200,7 @@
     background: var(--riso-slab);
   }
 
-  [data-look='riso'] :is(.popover, .palette, .update, .report, .side) {
+  [data-look='riso'] :is(.popover, .update, .report, .side) {
     --riso-slab: var(--riso-wash);
   }
 
@@ -284,7 +284,7 @@
     box-shadow: none;
   }
 
-  [data-look='riso'] :is(.status, .find-line, .plus-sheet) {
+  [data-look='riso'] :is(.status, .find-line) {
     border-top: var(--riso-rule) solid var(--riso-second);
     border-bottom: none;
     box-shadow: 0 calc(0px - var(--riso-rule)) 0 var(--riso-first);
@@ -293,11 +293,6 @@
   [data-look='riso'] .bar.edit .group + .group {
     border-left-width: 2px;
     border-left-color: var(--riso-second);
-  }
-
-  [data-look='riso'] .plus-sheet .tool {
-    border: 2px solid var(--ink);
-    border-radius: 0;
   }
 
   /* A piano's key is square, so that all of its place presses it. */
@@ -346,7 +341,7 @@
   /* What opens over the page is a card on a flood of the second ink, with
      a band of the first, screened, behind its heading. Its box is as large
      as in every look, so half of its edge is drawn round it. */
-  [data-look='riso'] :is(.popover, .palette, .menu [role='menu'], .update) {
+  [data-look='riso'] :is(.popover, .menu [role='menu'], .update) {
     border-color: var(--ink);
     outline: var(--line) solid var(--ink);
     --over-shadow: calc(var(--riso-askew) * 8px) 8px 0 var(--riso-second);
@@ -384,7 +379,7 @@
     border-radius: 999px;
   }
 
-  /* Its picture in Options, and a colour as its pair of inks. */
+  /* Its picture in Look, and a colour as its pair of inks. */
   .miniature[data-look='riso'] .mini-bar {
     border-bottom: 2px solid var(--riso-second);
   }

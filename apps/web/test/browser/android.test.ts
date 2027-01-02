@@ -1,6 +1,7 @@
 // The app on an Android phone and tablet: the look it starts in, the size of
 // what a finger presses, and the system's own way back.
 
+import { openMore } from './editorPage.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
@@ -54,7 +55,7 @@ test('an Android phone, and a large Android tablet that calls itself a computer,
 
 test('a look chosen on an Android phone stays, and Material is not fetched for it', async () => {
   const { page, errors } = await openAndroid()
-  await press(page, 'Options')
+  await openMore(page, 'Look')
   await page.getByRole('radio', { name: 'Riso' }).check()
   await page.locator(':root[data-look=riso]').waitFor()
   const fetched: string[] = []
@@ -137,21 +138,16 @@ test(
     const { page, errors } = await openAndroid()
     await openSample(page, 'Ode to Joy')
     const score = page.url()
-    await press(page, 'Options')
-    const options = page.getByRole('dialog', { name: 'Options' })
+    await press(page, 'More')
+    const options = page.locator('#more')
     await options.waitFor()
     await goBack(page)
     await options.waitFor({ state: 'hidden' })
     await chooseOnCircle(page, 'More')
-    const more = page.locator('.plus-sheet')
-    await more.waitFor()
+    const ofNote = page.locator('#more-selected')
+    await ofNote.waitFor()
     await goBack(page)
-    await more.waitFor({ state: 'detached' })
-    await change(page, 'Transpose')
-    const transpose = page.getByRole('dialog', { name: 'Transpose' })
-    await transpose.waitFor()
-    await goBack(page)
-    await transpose.waitFor({ state: 'hidden' })
+    await ofNote.waitFor({ state: 'hidden' })
     assert.equal(page.url(), score)
     assert.deepEqual(errors, [])
   },
@@ -175,15 +171,15 @@ test(
 )
 
 test(
-  'the way back on Android closes a song’s menu and the search of the library',
+  'the way back on Android closes the sheet of a row and the search of the library',
   hearsBack,
   async () => {
     const { page, errors } = await openAndroid()
     await page.getByRole('button', { name: 'More for Ode to Joy' }).tap()
-    const menu = page.getByRole('menu')
-    await menu.waitFor()
+    const sheet = page.locator('.more:popover-open')
+    await sheet.waitFor()
     await goBack(page)
-    await menu.waitFor({ state: 'hidden' })
+    await sheet.waitFor({ state: 'hidden' })
     await press(page, 'Search')
     const search = page.getByRole('searchbox')
     await search.waitFor()

@@ -6,15 +6,16 @@ import { newScore, scoreToFile, writeTake } from '@gakufu/core'
 import { libraryListed } from './app.ts'
 import { savedScore } from './savedScore.ts'
 import {
+  audioSession,
   EMPTY_MEASURE,
   EMPTY_STAVES,
-  audioSession,
   microphoneByTheSpeakers,
   newPianoScore,
   newRecorderScore,
   openApp,
-  openOptions,
+  openMore,
   openPlayIn,
+  openSelected,
   settled,
   staffMeasures,
   startFromMicrophone,
@@ -30,7 +31,6 @@ import {
   audioTime,
   microphoneAskedTwice,
   namesAndLengths,
-  openTranspose,
   press,
   putInScore,
   putOnBothStaves,
@@ -303,12 +303,12 @@ test('a passage recorded from the microphone is written with its chords on both 
   assert.deepEqual(errors, [])
 })
 
-test('opening Options and Transpose while a take is recorded leaves it going, and Escape then ends it', async () => {
+test('opening the sheet and Transpose while a take is recorded leaves it going, and Escape then ends it', async () => {
   const { page, errors } = await openApp(microphoneByTheSpeakers)
   await page.setViewportSize({ width: 1440, height: 900 })
   await newPianoScore(page, 'Kept on')
   const downbeat = await recordTwoMeasures(page)
-  for (const open of [openTranspose, openOptions]) {
+  for (const open of [openMore, openSelected]) {
     await open(page)
     assert.equal(
       await page

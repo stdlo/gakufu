@@ -1,34 +1,49 @@
 const FURTHEST = 11
 
-type Props = { semitones: number; onChange: (semitones: number) => void }
-
-// Moves what is shown, and says how far it is moved.
-export function Transpose({ semitones, onChange }: Props) {
+// Moves what is shown by a semitone down or up. Between the two stands the key it
+// is in, or where none is known how far it was moved, and a press there takes it
+// back to where it was.
+export function Transpose(props: {
+  // How far it was moved, where that is known.
+  semitones?: number
+  // The key it is in, or what one step is.
+  named?: string | undefined
+  onChange: (semitones: number) => void
+}) {
+  const { semitones = 0, named, onChange } = props
   const moved = semitones > 0 ? `+${semitones}` : String(semitones)
   return (
-    <div className="transpose" role="group" aria-label="Transpose">
-      <span className="detail">Transpose</span>
-      <button
-        aria-label="Down a semitone"
-        disabled={semitones <= -FURTHEST}
-        onClick={() => onChange(semitones - 1)}
-      >
-        −
-      </button>
-      <button
-        aria-label={`Transposed ${moved}, reset to 0`}
-        disabled={semitones === 0}
-        onClick={() => onChange(0)}
-      >
-        {moved}
-      </button>
-      <button
-        aria-label="Up a semitone"
-        disabled={semitones >= FURTHEST}
-        onClick={() => onChange(semitones + 1)}
-      >
-        +
-      </button>
+    <div className="setting transpose" role="group" aria-label="Transpose">
+      <span>Transpose</span>
+      <div className="stepped">
+        <button
+          type="button"
+          aria-label="Down a semitone"
+          disabled={semitones <= -FURTHEST}
+          onClick={() => onChange(semitones - 1)}
+        >
+          −
+        </button>
+        {semitones === 0 ? (
+          <span>{named ?? moved}</span>
+        ) : (
+          <button
+            type="button"
+            aria-label={`${named ?? ''} Transposed ${moved}, reset to 0`.trim()}
+            onClick={() => onChange(0)}
+          >
+            {named ?? moved}
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="Up a semitone"
+          disabled={semitones >= FURTHEST}
+          onClick={() => onChange(semitones + 1)}
+        >
+          +
+        </button>
+      </div>
     </div>
   )
 }

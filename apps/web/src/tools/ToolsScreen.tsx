@@ -10,12 +10,8 @@ import { goBack, pageBefore } from '../goingBack.ts'
 import { HelpWithKeys } from '../HelpPopover.tsx'
 import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
-import {
-  Options,
-  OptionsOpener,
-  showOptions,
-  WaysByTouch,
-} from '../Options.tsx'
+import { AppSheet } from '../more/AppSheet.tsx'
+import { MoreOpener, showMore } from '../more/Sheet.tsx'
 import { usePointer } from '../pointer.ts'
 import { Opener } from '../Popover.tsx'
 import { isInTools, PLAYED_IN, TOOLS } from './address.ts'
@@ -89,7 +85,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
   )
   const screen = useRef<HTMLDivElement>(null)
   const [isBusy, setBusy] = useState(false)
-  // A finger has Help in Options, where its bars have it on every screen.
+  // A finger has Help in •••, as on every screen.
   const isByTouch = usePointer() === 'touch'
 
   useEffect(() => {
@@ -110,7 +106,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
     document.title = `${playedIn ? 'Play in' : tool.name} · Gakufu`
   }, [tool, playedIn])
 
-  useAppKey('options', isBusy ? undefined : showOptions)
+  useAppKey('more', isBusy ? undefined : () => showMore())
 
   const { Screen } = tool
   return (
@@ -154,7 +150,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
               <span>Help</span>
             </Opener>
           )}
-          <OptionsOpener isNamed isOff={isBusy} />
+          <MoreOpener isOff={isBusy} />
         </div>
       </header>
       {playedIn ? (
@@ -162,7 +158,7 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
       ) : (
         <Screen key={tool.path} onBusy={setBusy} />
       )}
-      <Options ways={<WaysByTouch />} />
+      <AppSheet />
       <HelpWithKeys isOff={isBusy} isOfTools />
     </div>
   )

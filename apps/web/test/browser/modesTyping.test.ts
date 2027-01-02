@@ -13,12 +13,13 @@ import {
   firstLine,
   firstVoice,
   focusedName,
+  LENGTHS_PAGE,
   newRecorderScore,
   openApp,
-  openFrom,
+  openMore,
   openSample,
+  openSelected,
   openVersesAsText,
-  pressInNote,
   versesBox,
 } from './editorPage.ts'
 import {
@@ -334,7 +335,7 @@ test('a Shift-click shows the same selecting block as V does, and a click while 
   assert.deepEqual(await shown(), ['Select', '3 notes'])
   await page.mouse.click(fifth.x, fifth.y)
   assert.deepEqual(await shown(), ['Select', '5 notes'])
-  await pressInNote(page, 'Select')
+  await openSelected(page, LENGTHS_PAGE, 'Select')
   assert.deepEqual(await shown(), ['Edit'])
   assert.deepEqual(errors, [])
 })
@@ -557,7 +558,7 @@ test('over the verses’ text Help opens at what its marks mean, and Escape then
   await page.getByRole('button', { name: 'Help', exact: true }).click()
   const entry = page.locator('#help-words')
   await entry.waitFor()
-  assert.match((await entry.textContent()) ?? '', /_ holds a word/)
+  assert.match((await entry.textContent()) ?? '', /_ holds it/)
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#help').isVisible(), false)
   assert.equal(await versesBox(page).inputValue(), 'Ho-ly')
@@ -760,15 +761,11 @@ test('the words of an open text are kept when the score is left, reloaded, or sa
   await openTuneToSing(page)
   await openVersesAsText(page)
   await page.keyboard.type('Ho-ly')
-  await openFrom(page, 'Options')
-  await page.getByRole('button', { name: 'Export…' }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Save a copy' }).click(),
+    openMore(page, 'Save a copy as…', 'Gakufu file'),
   ])
   assert.match(await readFile(await download.path(), 'utf8'), /"text":"Ho"/)
-  // The first leaves the box of the note, and the second Options.
-  await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.verse-text').count(), 0)
 

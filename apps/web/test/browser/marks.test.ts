@@ -1,5 +1,6 @@
 // Writing on the pages of a book, with a pencil and without one.
 
+import { goOn } from './editorPage.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
@@ -630,6 +631,7 @@ test(
     assert.ok((await lightUnder()) < 100, 'on its side')
     await page.setViewportSize(UPRIGHT)
     const menu = await openMenu(page)
+    await goOn(page, 'Pages')
     await menu.getByRole('button', { name: 'Page 1', exact: true }).tap()
     await menu.getByText('Cleaning it again…').waitFor()
     await menu.getByText('Cleaning it again…').waitFor({ state: 'detached' })
@@ -700,6 +702,7 @@ test(
     }
     async function cutAgain(): Promise<void> {
       const menu = await openMenu(page)
+      await menu.getByRole('button', { name: 'Turn into…' }).tap()
       await menu.getByRole('button', { name: 'Cut into pieces' }).tap()
       await page.getByLabel('Name of the book').waitFor()
     }
@@ -799,7 +802,7 @@ test('a score that is read into notes is read from its pages with nothing that i
     })
   async function read(): Promise<void> {
     const menu = await openMenu(page)
-    await menu.getByText('Read into notes').tap()
+    await goOn(page, 'Turn into')
     await menu.getByRole('button', { name: 'Read', exact: true }).tap()
     await page.locator('.systems svg').first().waitFor()
   }
@@ -832,7 +835,8 @@ test(
     await pencil.press('Red')
     await pencil.rest()
     const menu = await openMenu(page)
-    await menu.getByRole('button', { name: 'Export PDF' }).tap()
+    await goOn(page, 'Save a copy as')
+    await menu.getByRole('button', { name: 'PDF', exact: true }).tap()
     await menu.getByRole('button', { name: 'With marks' }).waitFor()
     // Written while the question stands.
     await page.keyboard.press('Escape')
@@ -856,7 +860,8 @@ test(
       ([, colour]) => colour,
     )
     assert.deepEqual(colours, ['0.106 0.106 0.106', '0.761 0.094 0.122'])
-    await menu.getByRole('button', { name: 'Export PDF' }).tap()
+    await goOn(page, 'Save a copy as')
+    await menu.getByRole('button', { name: 'PDF', exact: true }).tap()
     assert.ok((await exported('Without marks')).equals(printed.buffer))
   },
 )

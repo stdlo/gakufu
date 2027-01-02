@@ -1,6 +1,7 @@
 // Song sheets: words with chords over them, from the library to the sheet that
 // is played from, and what changes one.
 
+import { chooseInRow, openMore } from './editorPage.ts'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
@@ -46,10 +47,10 @@ test('a pasted song is in the library as a song and by whom, is found by either,
 
   const more = page.getByRole('button', { name: 'More for Paper Kites' })
   await more.click()
-  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
   await row(page, 'Copy of Paper Kites').waitFor()
   await more.click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await row(page, 'Paper Kites').waitFor({ state: 'detached' })
   await page
     .getByRole('listitem')
@@ -403,17 +404,17 @@ test('a song moves by half steps and by a capo from the sheet and from Find, and
   assert.match((await facts(page)) ?? '', /= 120$/)
 
   // The other way to move a capo leaves the chords as they are.
-  await button(page, 'Options').click()
-  const song = page.getByRole('tabpanel', { name: 'This song' })
+  await button(page, 'More').click()
+  const song = page.locator('#more')
   await song.getByLabel('Capo').selectOption('Fret 1')
   await button(song, 'Same chords').click()
   assert.deepEqual(await inVerse(), ['F', 'Dm', 'Eb'])
   assert.match((await facts(page)) ?? '', / · Capo 1 · /)
-  // The browser tells that a popover closed a moment after it has, and Options
+  // The browser tells that a popover closed a moment after it has, and the sheet
   // then clears what was said. Nobody types a whole line within that moment.
   const closed = page.evaluate(() =>
     new Promise((resolve) => {
-      const panel = document.querySelector('#options')
+      const panel = document.querySelector('#more')
       panel?.addEventListener('toggle', resolve, { once: true })
     }).then(() => true),
   )
@@ -517,9 +518,8 @@ test('a strum pattern is on the sheet only once one is added, for the whole song
   await paste(page)
   const strums = sheet(page).getByRole('list', { name: 'Strum patterns' })
   assert.equal(await strums.count(), 0)
-  await button(page, 'Options').click()
-  const song = page.getByRole('tabpanel', { name: 'This song' })
-  await song.getByText('Strum pattern', { exact: true }).click()
+  await openMore(page, 'Sound and strumming')
+  const song = page.locator('#more')
   const add = song.getByRole('button', { name: /^1 down, / })
   await add.first().click()
   await strums.getByText('Whole song', { exact: true }).waitFor()
@@ -645,11 +645,11 @@ test('how to play a song stands over it, folded to a line, and who typed it stan
   assert.deepEqual(errors, [])
 })
 
-test('a song is renamed in “This song”, and its row has the new name', async () => {
+test('a song is renamed in its sheet, and its row has the new name', async () => {
   const { page, errors } = await openApp()
   await paste(page)
-  await button(page, 'Options').click()
-  const song = page.getByRole('tabpanel', { name: 'This song' })
+  await openMore(page, 'Name, artist, and tempo')
+  const song = page.locator('#more')
   await song.getByLabel('Title').fill('Kites of Paper')
   await song.getByLabel('Artist').fill('The Cellar')
   await song.getByLabel('Artist').press('Enter')
@@ -660,15 +660,15 @@ test('a song is renamed in “This song”, and its row has the new name', async
   assert.deepEqual(errors, [])
 })
 
-test('what is still being typed in “This song” is taken before one of its buttons acts, and what can’t be is as it was, with why', async () => {
+test('what is still being typed about a song is taken before one of its buttons acts, and what can’t be is as it was, with why', async () => {
   const { page, errors } = await openApp()
   await paste(page)
-  await button(page, 'Options').click()
-  const options = page.getByRole('dialog', { name: 'Options' })
+  await openMore(page, 'Name, artist, and tempo')
+  const options = page.locator('#more')
   const title = options.getByLabel('Title')
   const said = options.getByRole('status')
   await options.getByLabel('Tempo').fill('fast')
-  await button(options, 'Duplicate').click()
+  await button(options, 'Back').click()
   await said.getByText('Type beats a minute, up to 400').waitFor()
   assert.equal(await options.getByLabel('Tempo').inputValue(), '96')
   await title.fill('')
@@ -677,9 +677,10 @@ test('what is still being typed in “This song” is taken before one of its bu
   assert.equal(await title.inputValue(), 'Paper Kites')
 
   await title.fill('Kites')
+  await button(options, 'Back').click()
   await button(options, 'Duplicate').click()
   await page.waitForFunction(() => document.title === 'Copy of Kites · Gakufu')
-  await button(page, 'Options').click()
+  await openMore(page, 'Name, artist, and tempo')
   await title.fill('Kites Again')
   await page.goBack()
   await page.waitForFunction(() => document.title === 'Kites · Gakufu')
@@ -688,16 +689,14 @@ test('what is still being typed in “This song” is taken before one of its bu
   assert.deepEqual(errors, [])
 })
 
-test('a fret that is chosen for the capo and not set is not there when “This song” is opened again', async () => {
+test('a fret that is chosen for the capo and not set is not there when the sheet is opened again', async () => {
   const { page, errors } = await openApp()
   await paste(page)
-  await button(page, 'Options').click()
-  const capo = page
-    .getByRole('tabpanel', { name: 'This song' })
-    .getByLabel('Capo')
+  await button(page, 'More').click()
+  const capo = page.locator('#more').getByLabel('Capo')
   await capo.selectOption('Fret 5')
   await page.keyboard.press('Escape')
-  await button(page, 'Options').click()
+  await button(page, 'More').click()
   assert.equal(await capo.inputValue(), '2')
   assert.deepEqual(errors, [])
 })
@@ -765,7 +764,7 @@ test(
     const { page, errors } = await openApp(PHONE)
     await paste(page)
     const inVerse = async () => (await chords(page)).slice(2, 5)
-    await button(page, 'Options').tap()
+    await button(page, 'More').tap()
     await button(page, 'Down a semitone').tap()
     await button(page, 'Down a semitone').tap()
     await page.keyboard.press('Escape')
@@ -926,8 +925,8 @@ test('a link that holds a song opens it to be read and moved, and to be edited o
     .context()
     .grantPermissions(clipboardPermissions, { origin: address })
   await paste(page)
-  await button(page, 'Options').click()
-  await button(page, 'Share a link').click()
+  await button(page, 'More').click()
+  await button(page, 'Share').click()
   await page.getByText(/^Link copied: /).waitFor()
   const link = await page.evaluate(() => navigator.clipboard.readText())
 
@@ -978,15 +977,13 @@ test('a song is saved as a file of its own and as ChordPro from its row, and eit
   await paste(page)
   const all = await chords(page)
   await toLibrary(page)
-  const more = page.getByRole('button', { name: 'More for Paper Kites' })
   const choose = (item: string) =>
     saved(page, async () => {
-      await more.click()
-      await page.getByRole('menuitem', { name: item }).click()
+      await chooseInRow(page, 'Paper Kites', 'Save a copy as', item)
     })
-  const copy = await choose('Save a copy')
+  const copy = await choose('Gakufu file')
   assert.equal(copy.name, 'Paper Kites.gakufu')
-  const chordPro = await choose('Export ChordPro')
+  const chordPro = await choose('ChordPro')
   assert.equal(chordPro.name, 'Paper Kites.cho')
   assert.match(chordPro.text, /^\{title: Paper Kites\}\n\{artist: The Attic\}/)
   assert.match(chordPro.text, /\[G\]Paper kites \[Em\]above the lane/)
@@ -1048,7 +1045,7 @@ test('select all in a song takes its words, which are its writer’s own, and no
   const all = await page.evaluate(() => getSelection()?.toString() ?? '')
   assert.match(all, /^Paper Kites/)
   assert.match(all, /garden chair/)
-  assert.doesNotMatch(all, /Options|Back to the library/)
+  assert.doesNotMatch(all, /More|Back to the library/)
   assert.deepEqual(errors, [])
 })
 

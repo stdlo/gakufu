@@ -13,7 +13,7 @@ export function RoundLabel() {
       <Opener
         popover="changelog"
         label={`Pressing ${BUILD_NAME}${isUnseen ? ', new' : ''}`}
-        says="What changed"
+        says="What’s new"
       >
         <svg viewBox={KANJI_BOX} aria-hidden="true">
           <path d={KANJI_PATH} />

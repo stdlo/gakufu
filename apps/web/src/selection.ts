@@ -154,7 +154,7 @@ function oneStaff({ name }: Mode): string {
   const twice = name === 'measures' ? '' : ' twice'
   return inWords({
     keys: isTyping
-      ? `A selection stays on one staff: “${BOTH_STAVES}” takes both.`
+      ? `A selection stays on one staff: “${BOTH_HANDS}” takes both.`
       : `A selection stays on one staff: press M${twice} for both.`,
     touch: 'One staff at a time. “Whole measure” has both.',
   })
@@ -172,8 +172,8 @@ const ONE_VOICE_GROWS: Told = {
   touch: 'One voice at a time. “Stop” ends selecting.',
 }
 
-// What the button is called that goes to Measures with both staves selected.
-export const BOTH_STAVES = 'Measures: both staves'
+// What the button is called that goes to Measures with both hands selected.
+export const BOTH_HANDS = 'Measures: both hands'
 
 // Selects an event, as a click does; with `extend`, selects from the
 // current selection's anchor to it when both are in one voice, and says when
@@ -328,7 +328,7 @@ export function setVoice(editor: Editor, voice: number): Editor {
           editor,
           {
             keys: `Voice ${voice + 1} has nothing here yet: it is written in Notes.`,
-            touch: `Voice ${voice + 1} is empty. Find it with “More” in “Notes”, then “Search”.`,
+            touch: `Voice ${voice + 1} is empty. Write it in “Notes”.`,
           },
           editor.mode.name === 'view' ? 'edit' : 'notes',
         )

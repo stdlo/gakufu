@@ -76,6 +76,7 @@ const PATHS = {
   // The names of chords over the words that are sung to them.
   song: 'M5 5h4M14 5h4M4 10h16M5 15h4M4 20h12',
   slur: 'M3 15c4-9 14-9 18 0',
+  tie: 'M4 10c3 6 13 6 16 0',
   share: 'M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2',
   // One thing made into another.
   turnInto: 'M4 9h14M15 6l3 3-3 3M20 15H6M9 12l-3 3 3 3',

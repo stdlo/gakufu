@@ -38,33 +38,20 @@
 
   /* With nothing at the foot but the row, the row itself keeps clear of what
      covers that, as the library's does, and over anything else it has none of
-     that to keep clear of. The circle, what it says, and the sheet of “More” lie
+     that to keep clear of. The circle and what it says lie
      over the page and take no room there. */
-  .foot:not(
-    :has(> :not(:empty, .under-score, .circle-layer, .circle-said, .plus-sheet))
-  ) {
+  .foot:not(:has(> :not(:empty, .under-score, .circle-layer, .circle-said))) {
     padding-bottom: 0;
   }
 
-  .foot:has(
-    > :not(:empty, .under-score, .circle-layer, .circle-said, .plus-sheet)
-  ) {
+  .foot:has(> :not(:empty, .under-score, .circle-layer, .circle-said)) {
     --inset-bottom: 0px;
   }
 
   /* Where the music has the screen to its end, what lies over its foot keeps
      clear of what covers that. */
   .editor:not(
-    :has(
-      > .foot
-        > :not(
-          :empty,
-          [data-over-page],
-          .circle-layer,
-          .circle-said,
-          .plus-sheet
-        )
-    )
+    :has(> .foot > :not(:empty, [data-over-page], .circle-layer, .circle-said))
   ) {
     --foot-room: max(var(--space-12), var(--inset-bottom));
   }
@@ -81,10 +68,7 @@
   .find-line,
   .verse-text,
   .report,
-  .plus-sheet > *,
-  .issues header,
-  .issues .lines,
-  .compare > header,
+  .scan-strip,
   .work > .window > header,
   .work > .window .each-hand,
   .editor > .status,
@@ -110,8 +94,8 @@
    window that floats at none. */
 @media screen {
   .work > :is([data-at='right'], [data-at='float']),
-  .work:not([data-turns]) > [data-at='left'] ~ .stage,
-  .work:not([data-turns]) > .stage:has(~ [data-at='left']) {
+  .work > [data-at='left'] ~ .stage,
+  .work > .stage:has(~ [data-at='left']) {
     --inset-left: 0px;
   }
 

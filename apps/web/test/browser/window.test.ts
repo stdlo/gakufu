@@ -12,7 +12,8 @@ import {
   minuetScore,
   openApp,
   openFrom,
-  openPanel,
+  openMore,
+  openPlayIn,
   openSample,
   showAlso,
   switchPiano,
@@ -180,7 +181,7 @@ async function overlapping(page: Page): Promise<string[]> {
       fingering: '.window[data-name=fingering]',
       tuner: '.window[data-name=tuner]',
       metronome: '.window[data-name=metronome]',
-      issues: '.issues',
+      issues: '.scan-strip',
       pages: '.source',
       piano: '.window[data-name=piano]',
       status: '.status',
@@ -230,7 +231,7 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
         assert.deepEqual(await overlapping(page), [], `${what}, ${at}`)
       await putAt(page, at)
       await isClear('viewing')
-      for (const menu of ['Options', 'Help']) {
+      for (const menu of ['More', 'Help']) {
         await openFrom(page, menu)
         // It stands under its button, which is on the bar over the other.
         assert.deepEqual(
@@ -241,23 +242,19 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
         await page.keyboard.press('Escape')
       }
       await page.keyboard.press('!')
-      await page.locator('.issues').waitFor()
+      await page.locator('.scan-strip').waitFor()
       await isClear('with the issues')
 
       await page.keyboard.press('e')
       await page.locator('.systems .vf-notehead').first().click({ force: true })
-      await openPanel(page, 'Transpose')
-      await isClear('with Transpose')
+      await openPlayIn(page)
+      await isClear('with Play in')
       await page.keyboard.press('Escape')
       await switchPiano(page)
       await page.locator('.entry-piano').waitFor()
       await isClear('with the piano')
 
       await switchPiano(page)
-      await page
-        .locator('.issues')
-        .getByRole('button', { name: 'Close' })
-        .click()
       await page.getByRole('button', { name: 'Edit', exact: true }).click()
     }
     assert.deepEqual(errors, [])
@@ -265,9 +262,7 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
 }
 
 async function openTool(page: Page, tool: string): Promise<void> {
-  await openFrom(page, 'Options')
-  await page.getByRole('button', { name: 'Tools' }).click()
-  await page.getByRole('menu', { name: 'Tools' }).getByText(tool).click()
+  await openMore(page, 'Tools', tool)
   await page.getByRole('complementary', { name: tool }).waitFor()
 }
 
@@ -348,7 +343,7 @@ test('a window that is put where it leaves another no place stays there, and the
 test('a box that stays open makes way for a window that is docked where it is, and one that floats keeps clear of the box', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
   await page.keyboard.press('e')
-  await openPanel(page, 'Transpose')
+  await openPlayIn(page)
   for (const at of ['right', 'float', 'left', 'bottom'] as const) {
     await putAt(page, at)
     assert.deepEqual(await overlapping(page), [], at)
@@ -889,14 +884,14 @@ test('a fingering window made too large to leave a line of music beside it is lo
 test('once the browser is too narrow for the fingering beside the issues, its button is off, and P shows it', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
   await page.keyboard.press('!')
-  await page.locator('.issues').waitFor()
+  await page.locator('.scan-strip').waitFor()
   await page.setViewportSize({ width: 780, height: 720 })
   await fingering(page).waitFor({ state: 'detached' })
   const button = page.getByRole('button', { name: 'Fingering', exact: true })
   assert.equal(await button.getAttribute('aria-pressed'), 'false')
   await page.keyboard.press('p')
   await fingering(page).waitFor()
-  assert.equal(await page.locator('.issues').count(), 0)
+  assert.equal(await page.locator('.scan-strip').count(), 0)
   assert.equal(await button.getAttribute('aria-pressed'), 'true')
   assert.deepEqual(errors, [])
 })
@@ -986,21 +981,21 @@ test('a phone has the fingering at the bottom, by turns with the issues, with no
   assert.equal(await page.locator('.window-edge').count(), 0)
   assert.equal(await title(page).getAttribute('tabindex'), null)
   await page.keyboard.press('!')
-  await page.locator('.issues').waitFor()
+  await page.locator('.scan-strip').waitFor()
   assert.equal(await fingering(page).count(), 0)
   assert.deepEqual(errors, [])
 })
 
-test('a menu on a phone has the whole screen, with the original pages open too', async () => {
+test('a sheet on a phone is whole from the top bar down, with the original pages open too', async () => {
   const { page, errors } = await openByTouch(390, 844)
   await page
     .locator('input[type=file]')
     .setInputFiles([minuetPages, minuetScore])
   await assertPageShown(page)
-  await press(page, 'Options')
-  const menu = await boxOf(page.getByRole('dialog', { name: 'Options' }))
+  await press(page, 'More')
+  const menu = await boxOf(page.locator('#more'))
   assert.ok(menu.y < 60, `from ${menu.y}`)
-  assert.ok(menu.height > 700, `${menu.height} high`)
+  assert.ok(menu.y + menu.height <= 844, `${menu.height} high`)
   assert.deepEqual(errors, [])
 })
 

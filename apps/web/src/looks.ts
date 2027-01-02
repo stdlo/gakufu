@@ -77,7 +77,7 @@ export async function wearLook(look: LookName, kind: SheerKind): Promise<void> {
   if (font) await loadFonts([font])
 }
 
-// Fetches every look's stylesheet, for the pictures of them in Options.
+// Fetches every look's stylesheet, for the pictures of them.
 export function loadEveryLook(kind: SheerKind): Promise<void[]> {
   return Promise.all(LOOK_NAMES.map((look) => loadLook(look, kind)))
 }

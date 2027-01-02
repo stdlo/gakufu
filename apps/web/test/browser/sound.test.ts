@@ -17,16 +17,17 @@ import { savedScore } from './savedScore.ts'
 import {
   audioSession,
   firstVoice,
+  goOn,
   openApp,
   openFrom,
-  openPanel,
+  openMore,
   openSample,
   openSounds,
   recordingsReady,
-  switchPiano,
   settled,
   soundStateSays,
   stopClockIn,
+  switchPiano,
 } from './editorPage.ts'
 
 // Opens the sample score in a browser whose sound `standIn` has changed, and
@@ -131,7 +132,7 @@ function chosenSound(page: Page): Promise<string | null> {
     .getAttribute('aria-label')
 }
 
-test('a sound is heard and then chosen in “This score”, its recordings fetched only then, and the part plays from them after a reload', async () => {
+test('a sound is heard and then chosen in the score’s sheet, its recordings fetched only then, and the part plays from them after a reload', async () => {
   const { page, errors } = await openApp(notesCounted)
   const asked = recordingsAsked(page)
   await openSample(page, 'Ode to Joy')
@@ -195,7 +196,7 @@ test('a sound whose recordings cannot be fetched says so where it was chosen and
   await page.route('**/later/sounds/**', (route) => route.abort())
   await openSample(page, 'Ode to Joy')
   await openSounds(page)
-  const menu = page.getByRole('dialog', { name: 'Options' })
+  const menu = page.locator('#more')
   await page.getByRole('button', { name: 'Hear Flute' }).click()
   await menu
     .getByRole('status')
@@ -282,7 +283,7 @@ const TONES = fileURLToPath(
   ),
 )
 
-// Opens “This score” and chooses a soundfont's file there, as a press on
+// Chooses a soundfont's file in the score's sheet, as a press on
 // “Import a sound” does.
 async function importFile(
   page: Page,
@@ -339,7 +340,7 @@ test("a soundfont that is removed leaves its name on the part, which plays in th
   assert.equal(await listed.count(), 0)
   await page.getByRole('button', { name: 'Hear Pluck' }).click()
   await page
-    .getByRole('dialog', { name: 'Options' })
+    .locator('#more')
     .getByRole('status')
     .getByText('An imported sound isn’t here. The app’s own plays.')
     .waitFor()
@@ -416,7 +417,7 @@ test('a file that is no soundfont, a damaged one, and one there is no room for a
       Promise.resolve({ quota: 5_010_000, usage: 5_000_000 })
   })
   await openSample(page, 'Ode to Joy')
-  const said = page.getByRole('dialog', { name: 'Options' })
+  const said = page.locator('#more')
   const whole = await readFile(TONES)
   for (const [name, buffer, words] of [
     [
@@ -446,7 +447,7 @@ test('a file that is no soundfont, a damaged one, and one there is no room for a
   assert.deepEqual(errors, [])
 })
 
-test('“Import a sound” in Find opens Options and asks for the file', async () => {
+test('“Import a sound” in Find opens the sheet and asks for the file', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   // The browser hands choosers to the test only from a moment after it is
@@ -847,19 +848,6 @@ test('the sound of a score that was closed is there for the next one that has it
   assert.deepEqual(errors, [])
 })
 
-test('“Sound” says which instrument it is chosen for, and that it holds for the whole score', async () => {
-  const { page, errors } = await openApp()
-  await openSample(page, 'Ode to Joy')
-  await openSounds(page)
-  const panel = page.locator('.sounds')
-  assert.match(
-    (await panel.locator('summary').textContent()) ?? '',
-    /^Sound of the piano/,
-  )
-  await panel.getByText('For the whole score').waitFor()
-  assert.deepEqual(errors, [])
-})
-
 test('an imported sound plays on through another output when the first is dead, and is let go of once no part has it', async () => {
   const { page, errors } = await openApp(breakableSound)
   await page.evaluate(notesCounted)
@@ -916,13 +904,13 @@ test('a sound changed ten times in a row while the score plays leaves Play worki
   assert.deepEqual(errors, [])
 })
 
-test('“This score” has the speed the score plays at and the tempo it opens at', async () => {
+test('the score’s sheet has the speed the score plays at and the tempo it opens at', async () => {
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  await openFrom(page, 'Options')
-  const panel = page.getByRole('tabpanel', { name: 'This score' })
+  await openMore(page)
+  const panel = page.locator('#more')
   const speed = panel.getByRole('slider', { name: 'Speed' })
   assert.equal(await speed.inputValue(), '1')
   await speed.fill('0.6')
@@ -931,8 +919,9 @@ test('“This score” has the speed the score plays at and the tempo it opens a
   // The tempo is the first measure's, whatever is selected.
   await page.keyboard.press('Escape')
   await page.keyboard.press('$')
-  await openFrom(page, 'Options')
+  await openMore(page)
   assert.equal(await speed.inputValue(), '0.6')
+  await goOn(page, 'Name, composer')
   await panel.getByRole('textbox', { name: 'Tempo' }).fill('72')
   await page.keyboard.press('Enter')
   const { measures } = await savedScore(page, 'Ode to Joy')
@@ -941,18 +930,23 @@ test('“This score” has the speed the score plays at and the tempo it opens a
   assert.deepEqual(errors, [])
 })
 
-test('the Transpose button moves the whole piece and its key', async () => {
+test('a piece’s sheet moves all of it and its key by a half step, and names the key', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await page.keyboard.press('e')
-  await openPanel(page, 'Transpose')
-  await page.getByRole('button', { name: 'Up a tone' }).click()
+  await openMore(page)
+  const sheet = page.locator('#more')
+  await sheet.getByText('C major').waitFor()
+  await sheet.getByRole('button', { name: 'Up a semitone' }).click()
+  await sheet.getByRole('button', { name: 'Up a semitone' }).click()
+  await sheet.getByText('D major').waitFor()
   const score = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(score.measures[0]?.key, { fifths: 2, mode: 'major' })
   assert.deepEqual(firstVoice(score, 0)?.[0]?.notes, [
     { step: 'F', alter: 1, octave: 4 },
   ])
-  // Undo works with the popover still open.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+z')
   await page.keyboard.press('Control+z')
   const undone = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(undone.measures[0]?.key, { fifths: 0, mode: 'major' })
@@ -973,8 +967,10 @@ test("Export PDF in a score's menu prints the score with every line drawn", asyn
   })
   await page.setViewportSize({ width: 1280, height: 400 })
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  await page.getByRole('menuitem', { name: 'Export…' }).click()
-  await page.getByRole('menuitem', { name: 'Export PDF' }).click()
+  await page
+    .getByRole('button', { name: 'Save a copy as…', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'PDF, or print', exact: true }).click()
   await page.locator('body[data-printed="4 lines"]').waitFor()
   assert.deepEqual(errors, [])
 })
@@ -1022,7 +1018,7 @@ test('a slash plays the chord named over it, the next one with no name the same,
     .waitFor({ state: 'attached' })
 
   await page.keyboard.press('Control+k')
-  await page.keyboard.type('Export MIDI')
+  await page.keyboard.type('copy as MIDI')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Enter'),

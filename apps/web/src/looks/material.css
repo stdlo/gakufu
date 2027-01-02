@@ -140,7 +140,7 @@
   }
 
   /* What opens over the page. */
-  [data-look='material'] :is(.popover, .palette, .menu [role='menu'], .update) {
+  [data-look='material'] :is(.popover, .menu [role='menu'], .update) {
     --paper: var(--material-sheet);
     --over-shadow: var(--material-raised-high);
     border-color: var(--material-rim);
@@ -163,23 +163,6 @@
     font-family: var(--title-font);
     font-size: 1.35rem;
     font-weight: 400;
-  }
-
-  /* A sheet at the foot, with the handle it is drawn down by. */
-  [data-look='material'] .plus-sheet {
-    --chrome: var(--material-sheet);
-    border-color: var(--material-rim);
-    border-radius: var(--round-large) var(--round-large) 0 0;
-    box-shadow: var(--material-raised-high);
-  }
-
-  [data-look='material'] .plus-sheet .tool {
-    background: var(--paper);
-  }
-
-  [data-look='material'] .plus-sheet > .popover-heading::before {
-    width: 32px;
-    background: var(--soft);
   }
 
   /* What is said where something was. */
@@ -210,7 +193,7 @@
     .bar.top[data-bare]
     :is(
       .way-back,
-      .options-opener,
+      .more-opener,
       .full-screen,
       .steps > .tool,
       .list-steps > .tool
@@ -267,7 +250,7 @@
     color: var(--material-on-raised);
   }
 
-  /* Its picture in Options. */
+  /* Its picture in Look. */
   .miniature[data-look='material'] :is(.mini-bar, .mini-foot) {
     border-color: transparent;
   }

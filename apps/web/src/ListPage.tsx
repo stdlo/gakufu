@@ -14,7 +14,8 @@ import {
   type ScoreList,
 } from './lists.ts'
 import { typedOver } from './names.ts'
-import { Options, OptionsOpener, WaysByTouch } from './Options.tsx'
+import { AppSheet } from './more/AppSheet.tsx'
+import { MoreOpener } from './more/Sheet.tsx'
 import { onSynced } from './place.ts'
 import { keepPlace } from './places.ts'
 import { usePointer } from './pointer.ts'
@@ -189,7 +190,7 @@ export function ListPage(props: { id: string }) {
             {add}
           </>
         )}
-        <OptionsOpener isNamed />
+        <MoreOpener />
       </header>
       <ScrollBox>
         {problem && (
@@ -270,7 +271,7 @@ export function ListPage(props: { id: string }) {
           ))}
         </ul>
       </Popover>
-      <Options ways={<WaysByTouch />} />
+      <AppSheet />
       <HelpWithKeys />
     </main>
   )

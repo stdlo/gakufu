@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
-import { stopClockIn } from './editorPage.ts'
+import { goOn, openMore, stopClockIn } from './editorPage.ts'
 import {
   assertUsable,
   coverEdges,
@@ -372,16 +372,16 @@ test('under a camera cut into the screen the round buttons are under it', async 
   assert.deepEqual(errors, [])
 })
 
-test('the bar stays beside an open Options on an iPad held upright, and on a phone is under it', async () => {
-  for (const [width, height, isInSight] of [
-    [820, 1180, true],
-    [390, 844, false],
+test('the bar stays clear of an open sheet, on an iPad held upright and on a phone', async () => {
+  for (const [width, height] of [
+    [820, 1180],
+    [390, 844],
   ] as const) {
     const { page, errors } = await openApp(width, height)
     await press(page, 'Play')
     await page.getByRole('button', { name: 'Pause' }).waitFor()
-    await press(page, 'Options')
-    const isOver = await page
+    await press(page, 'More')
+    const isInReach = await page
       .getByRole('toolbar', { name: 'Score' })
       .getByRole('button', { name: 'Pause' })
       .evaluate((pause) => {
@@ -389,7 +389,7 @@ test('the bar stays beside an open Options on an iPad held upright, and on a pho
         const there = document.elementFromPoint(x + width / 2, y + height / 2)
         return pause.contains(there)
       })
-    assert.equal(isOver, isInSight, `${width} wide`)
+    assert.equal(isInReach, true, `${width} wide`)
     assert.deepEqual(errors, [])
   }
 })
@@ -723,8 +723,8 @@ test('the circle does all of it by taps alone, and shows the length that each wa
   assert.equal((await stored(page, ODE))[1], 'D4 eighth')
   assert.deepEqual(await signs(), ['\uE1D9', dottedEighth])
   await choice(page, 'More').tap()
-  const more = page.getByRole('dialog', { name: 'More' })
-  await more.getByRole('button', { name: 'Marks' }).waitFor()
+  const more = page.getByRole('dialog', { name: 'This note' })
+  await more.getByRole('button', { name: /^Marks/ }).waitFor()
   assert.deepEqual(errors, [])
 })
 
@@ -816,9 +816,8 @@ for (const [screen, width, height, insets] of [
       return
     }
     assert.ok(x > width / 2)
-    await press(page, 'Options')
-    await page.getByRole('tab', { name: 'Gakufu' }).tap()
-    await page.locator('#options .for-touch > summary').tap()
+    await press(page, 'More')
+    await goOn(page, 'Gakufu', 'Look')
     await page.getByLabel('Circle on the left').tap()
     await press(page, 'Close', 'Done')
     await openAt(page, 0)
@@ -830,10 +829,10 @@ for (const [screen, width, height, insets] of [
 
 test('Help in a score says how the circle is opened, and no key', async () => {
   const { page, errors } = await openApp()
-  await press(page, 'Options', 'Help')
+  await openMore(page, 'Gakufu', 'Help')
   const help = page.getByRole('dialog', { name: 'Help' })
   await help.getByRole('heading', { name: 'By touch' }).waitFor()
-  await help.getByText('Tap a note, then “Change”, or hold it').waitFor()
+  await help.getByText('Hold a note, or tap it and then “Change”').waitFor()
   assert.equal(await help.getByRole('list', { name: 'Keys here' }).count(), 0)
   assert.deepEqual(errors, [])
 })

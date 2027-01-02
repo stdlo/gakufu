@@ -85,6 +85,13 @@ export function Opener(props: {
   )
 }
 
+// Opens a popover from something that is no `Opener`, and which may be gone once it
+// is open.
+export function openFrom(id: string, from: HTMLElement): void {
+  pressed = from
+  document.getElementById(id)?.showPopover()
+}
+
 // The button for a popover that a command opened: its own opener that is in
 // sight, or else that of the popover that has its opener.
 function openerInSight(box: HTMLElement): HTMLElement | null {
@@ -209,6 +216,19 @@ function placeUnder(box: HTMLElement, opener: HTMLElement): void {
   style.setProperty('--free-foot', isHigh ? `${place.bottom}px` : '100dvh')
 }
 
+// What a popover stands under. By touch the sheets that ••• opens have one place,
+// under the one at the top right, whatever they are opened from: the hand that
+// opens one in the middle of the music would have the music under it.
+function standsUnder(
+  box: HTMLElement,
+  { opener }: Opening,
+): HTMLElement | null {
+  const isByTouch = document.documentElement.dataset.pointer === 'touch'
+  if (!isByTouch || !box.matches('.more')) return opener
+  const atTop = document.querySelector<HTMLElement>('.more-opener')
+  return atTop?.checkVisibility() ? atTop : opener
+}
+
 // Sends Tab from the last control of a popover round to its first, and with
 // Shift from the first to the last, as in any dialog that covers the page.
 function keepTabInside(event: React.KeyboardEvent<HTMLElement>): void {
@@ -241,8 +261,9 @@ function keepTabInside(event: React.KeyboardEvent<HTMLElement>): void {
 export function Popover(props: {
   id: string
   title: string
-  // It holds long lines of text.
+  // It holds long lines of text, or it is the sheet of what ••• stands on.
   isWide?: boolean
+  isMore?: boolean
   // It is worked with alongside the score, so a press outside it leaves it
   // open, and opened with a pointer it leaves the keyboard to the score.
   staysOpen?: boolean
@@ -259,6 +280,8 @@ export function Popover(props: {
   about?: HelpEntry
   // What stands in its heading, between its name and the cross.
   beside?: ReactNode
+  // Goes back from a page one further in it, whose name it then has.
+  onBack?: (() => void) | undefined
   // Why what was asked for from it was not done, always in sight.
   refusal?: ReactNode
   // Called as it is about to open, so that what it shows first is already
@@ -315,7 +338,8 @@ export function Popover(props: {
       const isWithScore = staysOpen && document.activeElement === document.body
       const opening = openingOf(box, by)
       opened.set(box, opening)
-      if (opening.opener) placeUnder(box, opening.opener)
+      const over = standsUnder(box, opening)
+      if (over) placeUnder(box, over)
       props.onOpening?.()
       // The browser gives the focus to what is marked for it as it opens the
       // popover, before the next key, so it has to be there by then.
@@ -340,7 +364,9 @@ export function Popover(props: {
       ref={outer}
       id={props.id}
       popover={staysOpen ? 'manual' : 'auto'}
-      className={props.isWide ? 'popover wide' : 'popover'}
+      className={['popover', props.isWide && 'wide', props.isMore && 'more']
+        .filter(Boolean)
+        .join(' ')}
       role="dialog"
       aria-label={props.title}
       data-held={isHeld || undefined}
@@ -362,6 +388,16 @@ export function Popover(props: {
       }}
     >
       <header className="popover-heading">
+        {props.onBack && (
+          <button
+            type="button"
+            className="goes-back"
+            aria-label="Back"
+            onClick={props.onBack}
+          >
+            <Icon name="back" />
+          </button>
+        )}
         <h2>{props.title}</h2>
         {props.beside}
         <button

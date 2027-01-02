@@ -1,5 +1,5 @@
-// The changes to a song that are asked for by a number: in Find, and in “This
-// song” of Options.
+// The changes to a song that are asked for by a number: in Find, and in the
+// sheet about the song.
 
 import {
   HIGHEST_CAPO,

@@ -17,7 +17,7 @@ export function SongCircle(props: {
   chordName: string | undefined
   isReading: boolean
   choices: SongChoice[]
-  onChoose: (choice: SongChoice, stays: boolean) => void
+  onChoose: (choice: SongChoice, stays: boolean, button?: HTMLElement) => void
   onTake: (picked: Picked, middle: Point) => void
   onClose: () => void
 }) {

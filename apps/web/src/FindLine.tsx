@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { isQuestion, typedName, type Choice, type Deed } from './choices.ts'
 import type { Command } from './command.ts'
-import { rowOf } from './FoundRows.tsx'
+import { rowOf } from './choiceRow.ts'
 import { lineOffers, readLine } from './line.ts'
 import { LineBox, type LineOffer, type LineRead } from './LineBox.tsx'
 import type { Where } from './lookup.ts'

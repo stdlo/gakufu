@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { deleteScores, type Listed } from './db.ts'
 import type { IconName } from './icons.tsx'
 import { RowLink, type Face } from './LibraryRow.tsx'
-import { Menu, useMenuAtPointer, type MenuItem } from './Menu.tsx'
+import { useMenuAtPointer, type MenuChoice, type SheetItem } from './Menu.tsx'
+import { RowMore } from './more/RowMore.tsx'
 
 type Changes = {
   onChanged: () => Promise<void>
@@ -18,7 +19,7 @@ export type RowProps = Changes & {
   isKept: boolean
 }
 
-// What the menu of a row of several scores does with them all, and what is said
+// What the sheet of a row of several scores does with them all, and what is said
 // under it of the last thing that was done. `duplicate` stores a copy of each
 // and resolves with what takes them back.
 export function useActionsOn(
@@ -40,22 +41,18 @@ export function useActionsOn(
     }
   }
 
-  const duplicating: MenuItem = {
-    label: 'Duplicate',
-    picture: 'copy',
-    run: () =>
-      void run(async () => {
-        const undo = await duplicate()
-        setTakeBack(() => undo)
-        await onChanged()
-      }),
-  }
-  const selecting: MenuItem = {
+  const duplicating = () =>
+    void run(async () => {
+      const undo = await duplicate()
+      setTakeBack(() => undo)
+      await onChanged()
+    })
+  const selecting: MenuChoice = {
     label: 'Select',
     picture: 'select',
     run: onSelect,
   }
-  const deleting: MenuItem = {
+  const deleting: MenuChoice = {
     label: 'Delete',
     picture: 'erase',
     isApart: true,
@@ -104,7 +101,7 @@ export function useRowActions(
 }
 
 // The row of something in the library that is no score of notes, as any
-// score's is: a link that opens it, and a menu of what else is done with it
+// score's is: a link that opens it, and the sheet of what else is done with it
 // from here. What was done is said under it.
 export function PlainRow(props: {
   face: Face
@@ -112,9 +109,9 @@ export function PlainRow(props: {
   facts: (string | undefined)[]
   // Whether a place has it as it is here.
   isKept?: boolean | undefined
-  items: MenuItem[]
-  // The menu was opened, which some of its items make ready for.
-  onOpen?: () => void
+  items: SheetItem[]
+  // The sheet was opened, which some of its items make ready for.
+  onOpen?: (() => void) | undefined
   children: ReactNode
 }) {
   const { face, sign, facts, isKept, items } = props
@@ -122,11 +119,11 @@ export function PlainRow(props: {
   return (
     <li onContextMenu={atPointer.onContextMenu}>
       <RowLink face={face} sign={sign} facts={facts} isKept={isKept} />
-      <Menu
+      <RowMore
         ref={atPointer.menu}
-        label={`More for ${face.name}`}
+        name={face.name}
         items={items}
-        onOpen={() => props.onOpen?.()}
+        onOpen={props.onOpen}
       />
       {props.children}
     </li>

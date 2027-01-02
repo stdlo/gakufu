@@ -180,7 +180,7 @@ test('a piece in the trash is put back as it was left when its folder is brought
   await bringIn(page, folder)
   await settle(page, 'Book, No. 1')
   await page.getByRole('button', { name: 'More for Book, No. 1' }).click()
-  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByText('Deleted “Book, No. 1”').waitFor()
   await bringIn(page, folder)
   await rowOf(page, 'Book, No. 1')

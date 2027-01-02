@@ -37,16 +37,35 @@ export type MenuChoice = {
   keys?: string | undefined
   // Whether it stands apart from what is over it, as what takes away does.
   isApart?: boolean
+  // Whether a sheet has it among the tiles at its top, and not as a row.
+  isTile?: boolean
 }
 
 type MenuPicture = IconName | ReactElement
+
+// An item's picture, which its name says already.
+export function PictureOfItem({ picture }: { picture: MenuPicture }) {
+  return (
+    <span className="menu-picture" aria-hidden>
+      {typeof picture === 'string' ? <Icon name={picture} /> : picture}
+    </span>
+  )
+}
 
 // An item of a menu: a choice, one that holds choices, which take the menu's
 // place once it is chosen, or a few choices side by side, as a picture each.
 export type MenuItem =
   | MenuChoice
-  | { label: string; picture?: MenuPicture; holds: MenuChoice[] }
+  | {
+      label: string
+      picture?: MenuPicture
+      isTile?: boolean
+      holds: MenuChoice[]
+    }
   | { label: string; across: MenuChoice[] }
+
+// An item that a sheet has too, which has no choices side by side.
+export type SheetItem = Exclude<MenuItem, { across: unknown }>
 
 // Where a menu opens away from a button: at the pointer of a right click.
 export type MenuPoint = { x: number; y: number }
@@ -61,7 +80,7 @@ const BACK = 'Back'
 const FROM_EDGE = 8
 const FROM_BUTTON = 4
 
-function roleOf(item: Exclude<MenuItem, { across: unknown }>): string {
+function roleOf(item: SheetItem): string {
   if ('holds' in item) return 'menuitem'
   if (item.isChosen !== undefined) return 'menuitemradio'
   return item.isOn === undefined ? 'menuitem' : 'menuitemcheckbox'
@@ -69,10 +88,7 @@ function roleOf(item: Exclude<MenuItem, { across: unknown }>): string {
 
 // One line of a menu: its picture, its name, and at its end its key, or a tick
 // where it is on.
-function MenuLine(props: {
-  item: Exclude<MenuItem, { across: unknown }>
-  onChoose: () => void
-}) {
+function MenuLine(props: { item: SheetItem; onChoose: () => void }) {
   const { item } = props
   const choice = 'holds' in item ? undefined : item
   return (
@@ -92,15 +108,7 @@ function MenuLine(props: {
         }}
         onClick={props.onChoose}
       >
-        {item.picture !== undefined && (
-          <span className="menu-picture" aria-hidden>
-            {typeof item.picture === 'string' ? (
-              <Icon name={item.picture} />
-            ) : (
-              item.picture
-            )}
-          </span>
-        )}
+        {item.picture !== undefined && <PictureOfItem picture={item.picture} />}
         <span>{item.label}</span>
         {choice?.isOn && <Icon name="check" />}
         {choice?.keys && <kbd aria-hidden>{choice.keys}</kbd>}
@@ -201,7 +209,7 @@ function OpenMenu(props: {
     if (!item.idle) item.run()
   }
 
-  const lineOf = (item: Exclude<MenuItem, { across: unknown }>) => (
+  const lineOf = (item: SheetItem) => (
     <MenuLine key={item.label} item={item} onChoose={() => choose(item)} />
   )
   return (

@@ -2,7 +2,8 @@ import { useHere } from './book/useHere.tsx'
 import { deleteList } from './db.ts'
 import { RowLink } from './LibraryRow.tsx'
 import { listAddress } from './lists.ts'
-import { Menu, useMenuAtPointer, type MenuItem } from './Menu.tsx'
+import { useMenuAtPointer, type MenuChoice } from './Menu.tsx'
+import { RowMore } from './more/RowMore.tsx'
 import { keepPlace } from './places.ts'
 import type { ListShown } from './shelf.ts'
 import type { Listed } from './stored.ts'
@@ -33,7 +34,7 @@ export function deletingList(
     onDeleted: (ids: string[]) => Promise<void>
     onRefused: (why: string) => void
   },
-): MenuItem {
+): MenuChoice {
   return {
     label: 'Delete',
     picture: 'erase',
@@ -47,7 +48,7 @@ export function deletingList(
 }
 
 // A list in the library: a link that opens its first score to be read through,
-// with its own page and deleting it in a menu.
+// with its own page and deleting it in its sheet.
 export function ListRow(props: {
   shown: ListShown
   time: number | undefined
@@ -78,9 +79,9 @@ export function ListRow(props: {
         // A list is read from its start.
         onOpen={() => scores[0] && keepPlace(scores[0].id, undefined)}
       />
-      <Menu
+      <RowMore
         ref={atPointer.menu}
-        label={`More for ${name}`}
+        name={name}
         items={[
           {
             label: 'Edit',
@@ -94,7 +95,6 @@ export function ListRow(props: {
           { label: 'Select', picture: 'select', run: props.onSelect },
           deletingList(id, props),
         ]}
-        onOpen={() => undefined}
       />
       {here.said}
     </li>

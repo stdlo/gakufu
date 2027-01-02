@@ -1,4 +1,4 @@
-// The lists of “What changed”, fetched when it is first opened: what is new in
+// The lists of “What’s new”, fetched when it is first opened: what is new in
 // this build, or since another, and what a newer build that is ready brings.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'

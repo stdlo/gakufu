@@ -81,6 +81,8 @@ function answersOf(command: Command, editor: Editor): Deed[] {
     title: `${title}: ${one.name}`,
     label: one.name,
     typed: `${typedName(command)} ${one.answer}`,
+    // It is read in words too, as “transpose up a tone”.
+    formerly: [`${typedName(command)} ${one.name}`],
     words: one.meaning ?? one.words,
     meaning: one.meaning,
     picture: one.picture,

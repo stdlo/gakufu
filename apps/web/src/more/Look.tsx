@@ -1,16 +1,8 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import { BUILD_NAME } from './buildName.ts'
-import { Fold } from './Fold.tsx'
-import { Icon } from './icons.tsx'
-import { loadEveryLook, LOOKS, type SheerKind } from './looks.ts'
-import { Measure } from './Measure.tsx'
-import { NewsMark } from './NewsMark.tsx'
-import { SyncLine } from './Place.tsx'
-import { Opener } from './Popover.tsx'
-import { RefreshLine } from './RefreshLine.tsx'
-import { RoundLabel } from './RoundLabel.tsx'
-import { Choice, Switch } from './Setting.tsx'
+import { loadEveryLook, LOOKS, type SheerKind } from '../looks.ts'
+import { Measure } from '../Measure.tsx'
+import { Choice, Switch } from '../Setting.tsx'
 import {
   CHOICES,
   chooseSetting,
@@ -18,15 +10,8 @@ import {
   ofTheScore,
   useSettings,
   type Settings,
-} from './settings.ts'
-import { SourceLink } from './SourceLink.tsx'
-import { NARROW, useWindowSize } from './useWindowSize.ts'
-
-const THEME_NAMES: Record<Settings['theme'], string> = {
-  system: 'Auto',
-  light: 'Light',
-  dark: 'Dark',
-}
+} from '../settings.ts'
+import { NARROW, useWindowSize } from '../useWindowSize.ts'
 
 const DARK_SCORE_NAMES: Record<Settings['darkScore'], string> = {
   dark: 'As the app',
@@ -153,29 +138,64 @@ const SHEER_NAMES: Record<SheerKind, string> = {
   glass: 'Glass',
 }
 
-// The two kinds of the see-through look, beside its picture while it is worn.
-// They keep their room while another look is, so that no choice of a look
-// moves what is under them.
-function SheerKinds({ settings }: { settings: Settings }) {
+// The name of the look that is worn, which is that of its kind where it has any.
+export function lookInWords({ look, sheer }: Settings): string {
+  return look === 'sheer' ? SHEER_NAMES[sheer] : LOOKS[look].name
+}
+
+const PRINT_NAMES: Record<Settings['riso'], string> = {
+  full: 'Full',
+  simple: 'Simple',
+}
+
+// The two kinds of a look that has kinds, one over the other.
+function Kinds<Kind extends 'sheer' | 'riso'>(props: {
+  setting: Kind
+  label: string
+  settings: Settings
+  names: Record<Settings[Kind], string>
+}) {
+  const { setting, settings, names } = props
+  const kinds: readonly Settings[Kind][] = CHOICES[setting]
   return (
-    <div
-      className="segmented kinds"
-      role="radiogroup"
-      aria-label="Kind"
-      data-away={settings.look !== 'sheer' || undefined}
-    >
-      {CHOICES.sheer.map((kind) => (
-        <label key={kind} data-setting="sheer">
+    <div className="segmented kinds" role="radiogroup" aria-label={props.label}>
+      {kinds.map((kind) => (
+        <label key={kind} data-setting={setting}>
           <input
             type="radio"
-            name="sheer"
-            checked={settings.sheer === kind}
-            onChange={() => chooseSetting('sheer', kind)}
+            name={setting}
+            checked={settings[setting] === kind}
+            onChange={() => chooseSetting(setting, kind)}
           />
-          <span>{SHEER_NAMES[kind]}</span>
+          <span>{names[kind]}</span>
         </label>
       ))}
     </div>
+  )
+}
+
+// The kinds of the look that is worn, beside the pictures. Their room is kept
+// while a look has none, so that no choice of a look moves what is under it.
+function KindsWorn({ settings }: { settings: Settings }) {
+  if (settings.look === 'sheer') {
+    return (
+      <Kinds
+        setting="sheer"
+        label="Kind"
+        settings={settings}
+        names={SHEER_NAMES}
+      />
+    )
+  }
+  return settings.look === 'riso' ? (
+    <Kinds
+      setting="riso"
+      label="Print"
+      settings={settings}
+      names={PRINT_NAMES}
+    />
+  ) : (
+    <div className="kinds" />
   )
 }
 
@@ -254,7 +274,7 @@ function PaperPictures({ settings }: OfSettings) {
 }
 
 // Whether the look has a light and a dark page to choose from.
-function hasThemes({ look }: Settings): boolean {
+export function hasThemes({ look }: Settings): boolean {
   return LOOKS[look].ground === 'either'
 }
 
@@ -278,46 +298,21 @@ function Switches(props: {
   ))
 }
 
-// What the app itself is, a row each: its build, which opens what changed, the
-// way to its source, and the licences of what is in it.
-function AboutRows() {
-  return (
-    <fieldset className="settings about">
-      <legend>Gakufu</legend>
-      <Opener popover="changelog" className="setting build">
-        <span>
-          Build {BUILD_NAME} <NewsMark />
-        </span>
-        <span className="detail">What changed</span>
-        <Icon name="fold" />
-      </Opener>
-      <SourceLink />
-      <a className="setting" href="licences.txt" target="_blank">
-        <span>Licences</span>
-        <Icon name="leaves" />
-      </a>
-    </fieldset>
-  )
-}
-
-// How Gakufu looks and works on this device, whatever is open, as rows: the
-// looks as pictures, then light or dark and the size of the music, what is
-// drawn on every score, and syncing; folded, what few people change, which is
-// the colour, the paper, and the score of a dark page, and the few things about
-// the keys and a finger, each for whoever has those; and last what the app
-// itself is. The pictures of the looks have every look's stylesheet fetched, so
-// that waits until they are in sight.
-export function AppOptions({ isInSight }: { isInSight: boolean }) {
+// How Gakufu looks, and the few things about the keys, the mouse, and a finger
+// that are set once, each for whoever has those: the looks as pictures, the
+// colour, the paper, and the score of a dark page, the size of the music and what
+// is drawn on every score. The pictures of the looks have every look's stylesheet
+// fetched.
+export function Look() {
   const settings = useSettings()
   const isWide = useWindowSize().width > NARROW
   const [hasLooks, setHasLooks] = useState(false)
   useEffect(() => {
-    if (!isInSight) return
     void loadEveryLook(settings.sheer).then(
       () => setHasLooks(true),
       () => undefined,
     )
-  }, [isInSight, settings.sheer])
+  }, [settings.sheer])
   return (
     <>
       <Pictures
@@ -338,29 +333,21 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
             <span className="miniature" />
           )
         }
-        beside={<SheerKinds settings={settings} />}
+        beside={<KindsWorn settings={settings} />}
       />
+      <Pictures
+        setting="accent"
+        choices={CHOICES.accent}
+        chosen={settings.accent}
+        label="Colour"
+        names={ACCENT_NAMES}
+        picture={(accent) => (
+          <span className="swatch" {...dressedAs({ ...settings, accent })} />
+        )}
+      />
+      <PaperPictures settings={settings} />
+      <DarkScorePictures settings={settings} />
       <div className="settings">
-        <div className="by-look">
-          <div hidden={!hasThemes(settings)}>
-            <Choice
-              name="Light or dark"
-              setting="theme"
-              answers={CHOICES.theme}
-              chosen={settings.theme}
-              names={THEME_NAMES}
-              onChoose={(theme) => chooseSetting('theme', theme)}
-            />
-          </div>
-          {settings.look === 'riso' && (
-            <Switch
-              setting="riso"
-              name="Simpler print"
-              isOn={settings.riso === 'simple'}
-              onTurn={(isOn) => chooseSetting('riso', isOn ? 'simple' : 'full')}
-            />
-          )}
-        </div>
         <Choice
           name="Music size"
           setting="scoreSize"
@@ -369,50 +356,19 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
           names={SIZE_NAMES}
           onChoose={(size) => chooseSetting('scoreSize', size)}
         />
-      </div>
-      <fieldset className="settings">
-        <legend>On every score</legend>
         <Switches settings={settings} of={ON_THE_SCORE} />
-      </fieldset>
-      <fieldset className="settings syncing">
-        <legend>Syncing</legend>
-        <div className="last-line">
-          <div className="up-to-date">
-            <SyncLine />
-            <RefreshLine />
-          </div>
-          <RoundLabel />
-        </div>
-      </fieldset>
-      <div className="settings">
-        <Fold name="Colour and paper">
-          <Pictures
-            setting="accent"
-            choices={CHOICES.accent}
-            chosen={settings.accent}
-            label="Colour"
-            names={ACCENT_NAMES}
-            picture={(accent) => (
-              <span
-                className="swatch"
-                {...dressedAs({ ...settings, accent })}
-              />
-            )}
-          />
-          <PaperPictures settings={settings} />
-          <DarkScorePictures settings={settings} />
-        </Fold>
-        <Fold name="Keys and mouse" className="for-keys">
-          <Switches settings={settings} of={OF_THE_KEYS} />
-          <Switches settings={settings} of={OF_THE_MOUSE} />
-        </Fold>
-        {isWide && (
-          <Fold name="Touch" className="for-touch">
-            <Switches settings={settings} of={OF_TOUCH} />
-          </Fold>
-        )}
       </div>
-      <AboutRows />
+      <fieldset className="settings for-keys">
+        <legend>Keys and mouse</legend>
+        <Switches settings={settings} of={OF_THE_KEYS} />
+        <Switches settings={settings} of={OF_THE_MOUSE} />
+      </fieldset>
+      {isWide && (
+        <fieldset className="settings for-touch">
+          <legend>Touch</legend>
+          <Switches settings={settings} of={OF_TOUCH} />
+        </fieldset>
+      )}
     </>
   )
 }

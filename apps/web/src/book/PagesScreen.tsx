@@ -28,7 +28,7 @@ import {
   wayBack,
   type ReadIn,
 } from '../ListSteps.tsx'
-import { Options } from '../Options.tsx'
+import { AppSheet } from '../more/AppSheet.tsx'
 import { onSynced } from '../place.ts'
 import { keepPlace, leftAt } from '../places.ts'
 import { useScoreDress } from '../settings.ts'
@@ -127,7 +127,7 @@ export function PagesScreen(props: {
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [place, setPlace] = useState(() => placeLeft(id))
   const [problem, setProblem] = useState<string>()
-  // What Options had refused as it closed over it, until a page is turned.
+  // What its sheet had refused as it closed over it, until a page is turned.
   const [refusal, setRefusal] = useState<string>()
   // Whether the key that shows the page as it was is down.
   const [isAsked, setAsked] = useState(false)
@@ -534,7 +534,7 @@ export function PagesScreen(props: {
           onClosed={setRefusal}
         />
       ) : (
-        <Options />
+        <AppSheet />
       )}
     </div>
   )

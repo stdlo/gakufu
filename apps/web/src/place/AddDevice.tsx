@@ -67,7 +67,7 @@ export function AddDevice(props: { server?: string }) {
   if (!code) return <p role="status">Making a code.</p>
   return (
     <>
-      <p>On the new device: Options, “Turn on syncing”, “Scan a code”.</p>
+      <p>On the new device: •••, “Syncing”, “Scan a code”.</p>
       <img className="shown-code" src={code.picture} alt="The code to scan" />
       <p className="shown-letters">{code.letters}</p>
       {server && (

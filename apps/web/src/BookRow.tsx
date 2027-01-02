@@ -6,7 +6,9 @@ import { addressIn, RowText } from './LibraryRow.tsx'
 import { Icon } from './icons.tsx'
 import { listAddress } from './lists.ts'
 import { deletingList } from './Lists.tsx'
-import { Menu, useMenuAtPointer } from './Menu.tsx'
+import { useMenuAtPointer } from './Menu.tsx'
+import { RowMore } from './more/RowMore.tsx'
+import { TURN_INTO } from './pieceItems.ts'
 import { useActionsOn } from './PlainRow.tsx'
 import type { BookShown } from './shelf.ts'
 
@@ -79,9 +81,9 @@ export function BookRow(props: {
         )}
         {isOpen && <ul className="in-book">{props.children}</ul>}
       </details>
-      <Menu
+      <RowMore
         ref={atPointer.menu}
-        label={`More for ${name}`}
+        name={name}
         items={[
           {
             label: 'Edit',
@@ -93,15 +95,21 @@ export function BookRow(props: {
           ...(canCut
             ? [
                 {
-                  label: 'Cut into pieces',
-                  picture: 'split' as const,
-                  run: () => {
-                    location.hash = bookAddress(id)
-                  },
+                  label: TURN_INTO,
+                  picture: 'turnInto' as const,
+                  holds: [
+                    {
+                      label: 'Cut into pieces',
+                      picture: 'split' as const,
+                      run: () => {
+                        location.hash = bookAddress(id)
+                      },
+                    },
+                  ],
                 },
               ]
             : []),
-          duplicating,
+          { label: 'Duplicate', picture: 'copy', run: duplicating },
           ...here.keeping,
           ...here.removing,
           selecting,
@@ -109,7 +117,6 @@ export function BookRow(props: {
             ? deletingList(id, props)
             : { ...deleting, label: `Delete ${pieces} pieces` },
         ]}
-        onOpen={() => undefined}
       />
       {said}
       {here.said}

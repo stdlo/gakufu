@@ -60,7 +60,8 @@ function middleOf(numbers: number[]): number {
 
 // The page's size and place in the box, which is a container that its size is
 // read from. Its lines of music are as high as the box, and so are as large from
-// one measure to the next, but where the measures would then not fit in it.
+// one measure to the next, but where the measures would then not fit in it. The
+// measures are in its middle, but by an edge of the page, which stays at the box's.
 export function closeUp(page: PageLayout, boxes: MeasureBox[]): CSSProperties {
   const { width, height, measures } = page
   const left = Math.min(...boxes.map((box) => box.left))
@@ -75,10 +76,11 @@ export function closeUp(page: PageLayout, boxes: MeasureBox[]): CSSProperties {
   // of the page's width.
   const across = (left + right) / 2 / width
   const down = (top + bottom) / 2 / width
+  const inMiddle = `50cqw - ${across} * ${size}`
   return {
     aspectRatio: `${width} / ${height}`,
     width: size,
-    left: `calc(50cqw - ${across} * ${size})`,
+    left: `clamp(min(0px, 100cqw - ${size}), ${inMiddle}, max(0px, 100cqw - ${size}))`,
     top: `calc(50cqh - ${down} * ${size})`,
   }
 }

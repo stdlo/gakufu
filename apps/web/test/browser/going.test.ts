@@ -1,6 +1,7 @@
 // A song that goes by itself: its sheet scrolls, or its chords are played and
 // followed.
 
+import { openMore } from './editorPage.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
@@ -147,20 +148,20 @@ test('a song scrolls so that all of it goes by in the time it is said to take, s
   assert.deepEqual(errors, [])
 })
 
-test('a song without a time of its own starts from a guess at its tempo, and one typed in “This song” comes before that until it is taken away', async () => {
+test('a song without a time of its own starts from a guess at its tempo, and one that is typed comes before that until it is taken away', async () => {
   const { page, errors } = await openApp()
   // Forty-four chords of two seconds each.
   await paste(page, songOf(10).replace('480', '120'))
   await button(page, 'Scroll').click()
   const time = going(page).getByRole('status')
   assert.equal(await time.textContent(), '1:28')
-  await button(page, 'Options').click()
+  await openMore(page, 'Name, artist, and tempo')
   const field = page.getByRole('textbox', { name: 'Scrolls in' })
   assert.equal(await field.getAttribute('placeholder'), '1:28')
   await field.fill('soon')
   await field.press('Enter')
   await page
-    .getByRole('dialog', { name: 'Options' })
+    .locator('#more')
     .getByText('Type minutes and seconds, as 3:20.')
     .waitFor()
   await field.fill('3:05')
@@ -282,7 +283,7 @@ test('a song is counted in before it scrolls, once that is asked for', async () 
   const { page, errors } = await openApp()
   // A measure of four beats takes two seconds.
   await paste(page, songOf(20, '{duration: 1:00}').replace('480', '120'))
-  await button(page, 'Options').click()
+  await openMore(page, 'Sound and strumming')
   await page.getByLabel('Count-in').check()
   await page.keyboard.press('Escape')
   await button(page, 'Scroll').click()
@@ -371,8 +372,7 @@ test('a song is strummed in its pattern, and on a piano while its shapes are sho
   // The six strings of a G, and the five of an Am.
   assert.equal(await struck('guitar'), 11)
 
-  await button(page, 'Options').click()
-  await page.getByText('Strum pattern', { exact: true }).click()
+  await openMore(page, 'Sound and strumming')
   await page.locator('.strum-choices > button').first().click()
   await page.keyboard.press('Escape')
   await playedOnce()
@@ -388,8 +388,7 @@ test('a song is strummed in its pattern, and on a piano while its shapes are sho
 test('a press on a strum pattern plays it by itself with the step that sounds marked, and another press stops it', async () => {
   const { page, errors } = await openApp()
   await paste(page, 'Short Song\nTempo: 240\n\nG  Am\nla la')
-  await button(page, 'Options').click()
-  await page.getByText('Strum pattern', { exact: true }).click()
+  await openMore(page, 'Sound and strumming')
   await page.locator('.strum-choices > button').nth(1).click()
   await page.keyboard.press('Escape')
   const pattern = page
@@ -450,8 +449,7 @@ test('a song waits for its sound to come before it plays, and is strummed in tha
     await route.continue()
   })
   await paste(page, 'Short Song\nTempo: 480\n\nG  Am\nla la')
-  await button(page, 'Options').click()
-  await page.locator('.sounds > summary').click()
+  await openMore(page, 'Sound and strumming')
   await page
     .getByRole('button', { name: 'Steel-string guitar, Loads 0.8 MB' })
     .click()

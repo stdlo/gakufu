@@ -2,7 +2,9 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { EXPORTS, libraryActions, SHARE_LINK } from '../src/scoreActions.ts'
+import type { Instrument } from '@gakufu/core'
+import { pieceItems } from '../src/pieceItems.ts'
+import { SCORE_COPIES, turnsOfScore } from '../src/scoreActions.ts'
 import { aboutLink } from '../src/sharing.ts'
 
 // A link of so many characters on a page.
@@ -49,35 +51,30 @@ test('a link to this computer or this network says that it opens nowhere else', 
 // A link's id can be that of a score of whoever opens it, and what works by
 // an id would then change that one.
 test('nothing offered for a score from a link works on the library', () => {
-  const works = [SHARE_LINK, ...EXPORTS].map(({ command }) => command)
-  assert.deepEqual(works, [
-    'shareLink',
-    'saveCopy',
-    'exportMusicXml',
-    'exportMidi',
-    'print',
-  ])
+  const works = SCORE_COPIES.map(({ command }) => command)
+  assert.deepEqual(works, ['saveCopy', 'exportMusicXml', 'exportMidi', 'print'])
 })
 
-test('the library offers seven things for a score, the files it is made into under one and what is made of it under another', () => {
-  const lines = libraryActions(['piano']).map((action) =>
-    'holds' in action
-      ? [action.label, ...action.holds.map(({ label }) => label)]
-      : [action.label],
-  )
-  assert.deepEqual(lines, [
-    ['Share a link'],
-    ['Export…', 'Save a copy', 'Export MusicXML', 'Export MIDI', 'Export PDF'],
-    ['Duplicate'],
-    [
-      'Turn into…',
-      'Change to recorder',
-      'Change to guitar',
-      'Part as a new score',
-      'Make a song',
-    ],
-    ['Add to a list…'],
-    ['Select'],
-    ['Delete'],
+test('a score of one part is turned into one for each other instrument, and one of several is not', () => {
+  const of = (instruments: Instrument[]) =>
+    turnsOfScore(instruments).map(({ label }) => label)
+  assert.deepEqual(of(['piano']), [
+    'A recorder score',
+    'A guitar score',
+    'A one-part score',
+    'A song',
   ])
+  assert.deepEqual(of(['recorder', 'piano']), ['A one-part score', 'A song'])
+})
+
+test('a whole piece is shared, saved, turned into something else, and duplicated, and what it has none of is left out', () => {
+  const run = () => undefined
+  const some = [{ label: 'PDF', run }]
+  const names = (of: Parameters<typeof pieceItems>[0]) =>
+    pieceItems(of).map(({ label }) => label)
+  assert.deepEqual(
+    names({ share: run, copies: some, turns: some, duplicate: run }),
+    ['Share', 'Save a copy as…', 'Turn into…', 'Duplicate'],
+  )
+  assert.deepEqual(names({ copies: some, turns: [] }), ['Save a copy as…'])
 })

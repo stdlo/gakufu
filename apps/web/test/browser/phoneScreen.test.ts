@@ -26,7 +26,7 @@ import {
   showKeyboard,
   stored,
 } from './phonePage.ts'
-import { unfold } from './editorPage.ts'
+import { goOn } from './editorPage.ts'
 import {
   DOWN,
   LEFT,
@@ -57,8 +57,8 @@ test('a choice is stored beside those made before, and one that only an older ve
   await page.reload()
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   assert.deepEqual(await sizes(page), { letters: 14, control: 58 })
-  await press(page, 'Options')
-  await unfold(page, 'Colour and paper')
+  await press(page, 'More')
+  await goOn(page, 'Look')
   await page.getByRole('radio', { name: 'Teal' }).check()
   assert.deepEqual(
     await page.evaluate(() => localStorage.getItem('gakufu.settings')),
@@ -70,8 +70,8 @@ test('a choice is stored beside those made before, and one that only an older ve
 test("a part's sounds, an imported soundfont's among them, fit a phone: each on a row of its own, as high as a finger, with nothing to slide sideways", async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Options')
-  await page.locator('.sounds > summary').tap()
+  await press(page, 'More')
+  await goOn(page, 'Instrument and sound')
   await page.locator('input[accept=".sf2,.sf3"]').setInputFiles(TONES)
   const imported = page.getByRole('region', { name: 'Test tones' })
   await imported.waitFor()
@@ -95,7 +95,7 @@ test("a part's sounds, an imported soundfont's among them, fit a phone: each on 
     assert.ok(row.left >= 0 && row.right <= 390)
     assert.equal(row.isOneRow, true)
   }
-  const body = page.locator('#options .part:not([data-off])')
+  const body = page.locator('#more .popover-body')
   assert.equal(
     await body.evaluate((box) => box.scrollWidth <= box.clientWidth),
     true,
@@ -107,26 +107,6 @@ test("a part's sounds, an imported soundfont's among them, fit a phone: each on 
     (await savedScore(page, 'Ode to Joy')).parts[0]?.sound,
     'steel-guitar',
   )
-  assert.deepEqual(errors, [])
-})
-
-test('Options on a phone has the round label, in the form each look gives it, which opens what changed', async () => {
-  const { page, errors } = await openApp()
-  for (const look of ['Label', 'Riso']) {
-    await press(page, 'Options')
-    await page.getByRole('radio', { name: look }).check()
-    await page.locator(`:root[data-look=${look.toLowerCase()}]`).waitFor()
-    const label = page.locator('#options .sticker')
-    // Its own size, since a look may turn it a little.
-    const size = await label.evaluate((disc) =>
-      disc instanceof HTMLElement ? [disc.offsetWidth, disc.offsetHeight] : [],
-    )
-    assert.deepEqual(size, [92, 92], look)
-    await label.getByRole('button', { name: 'Pressing dev' }).tap()
-    const changes = page.getByRole('dialog', { name: 'What changed' })
-    await changes.getByText('This is build dev').waitFor()
-    await press(page, 'Close')
-  }
   assert.deepEqual(errors, [])
 })
 
@@ -168,10 +148,10 @@ test(
   chromiumOnly('Only Chromium lets a test draw a finger across the screen'),
   async () => {
     const { page, errors } = await openApp(320, 320)
-    await press(page, 'Options')
+    await press(page, 'More')
     const start = await places(page)
-    const body = '#options .popover-body'
-    await swipeOn(page, '#options .popover-heading', UP)
+    const body = '#more .popover-body'
+    await swipeOn(page, '#more .popover-heading', UP)
     assert.deepEqual(moved(start, await places(page)), [])
     await swipeOn(page, body, LEFT)
     assert.deepEqual(moved(start, await places(page)), [])
@@ -284,9 +264,7 @@ for (const [width, height] of [
           })
           .map((box) => box.className),
       )
-    for (const names of [
-      ...[['New'], ['Import', 'Paste a tab'], ['Options']],
-    ]) {
+    for (const names of [...[['New'], ['Import', 'Paste a tab'], ['More']]]) {
       await press(page, ...names)
       assert.deepEqual(await wrong(), [], names.join(', '))
       await press(page, 'Close')
@@ -295,8 +273,8 @@ for (const [width, height] of [
     assert.deepEqual(await wrong(), [], 'View')
     await press(page, 'Guitar')
     for (const what of [
-      ...['Fingers', 'Words', 'Chords', 'Whole measure', 'Notes'],
-      ...['Transpose', 'Play in', 'Search'],
+      ...['Fingers', 'Words', 'Chords', 'Notes', 'Whole measure'],
+      'Play in',
     ]) {
       await change(page, what)
       assert.deepEqual(await wrong(), [], what)
@@ -307,15 +285,13 @@ for (const [width, height] of [
   })
 }
 
-test("a score's menu that opens at the foot of the screen is scrolled into sight whole", async () => {
+test('the sheet of a score at the foot of a low screen is in sight whole', async () => {
   const { page, errors } = await openApp(390, 480)
-  await page.getByRole('button', { name: 'More for Ode to Joy' }).tap()
-  await page.getByRole('button', { name: 'More for Ode to Joy' }).tap()
   await page
     .getByRole('button', { name: /^More for/ })
     .last()
     .tap()
-  const box = await page.getByRole('menu').boundingBox()
+  const box = await page.locator('.more:popover-open').boundingBox()
   assert.ok(box && box.y >= 0 && box.y + box.height <= 480)
   assert.deepEqual(errors, [])
 })
@@ -414,8 +390,8 @@ for (const [held, width, height, insets] of [
       const withPlate = { edges: [0, 0, 0], under: insets.bottom + 6 }
 
       assert.deepEqual(await covered(), [], 'the library')
-      await press(page, 'Options')
-      assert.deepEqual(await covered(), [], 'Options')
+      await press(page, 'More')
+      assert.deepEqual(await covered(), [], 'the sheet')
       await press(page, 'Close')
       await openSample(page, 'Study in A minor')
       assert.deepEqual(await covered(), [], 'viewing')
@@ -722,19 +698,23 @@ for (const width of [390, 320]) {
       })
       const isWhole = (popover: string) =>
         page
-          .locator(`${popover} .part:not([data-off])`)
+          .locator(`${popover} .popover-body`)
           .evaluate((body) => body.scrollWidth <= body.clientWidth)
-      await press(page, 'Options')
-      assert.equal(await isWhole('#options'), true, `Options in ${look}`)
-      await assertUsable(page, `Options in ${look}`)
+      await press(page, 'More')
+      assert.equal(await isWhole('#more'), true, `The sheet in ${look}`)
+      await assertUsable(page, `The sheet in ${look}`)
       await press(page, 'Close')
       await openSample(page, 'Ode to Joy')
       await assertUsable(page, `View in ${look}`)
-      await press(page, 'Options')
-      assert.equal(await isWhole('#options'), true, `This score in ${look}`)
-      await assertUsable(page, `This score in ${look}`)
-      await page.getByRole('tab', { name: 'Gakufu' }).tap()
-      assert.equal(await isWhole('#options'), true, `Gakufu in ${look}`)
+      await press(page, 'More')
+      assert.equal(
+        await isWhole('#more'),
+        true,
+        `The sheet of a score in ${look}`,
+      )
+      await assertUsable(page, `The sheet of a score in ${look}`)
+      await goOn(page, 'Gakufu')
+      assert.equal(await isWhole('#more'), true, `Gakufu in ${look}`)
       await press(page, 'Close')
       await change(page)
       await assertUsable(page, `A note in ${look}`)

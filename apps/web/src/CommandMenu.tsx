@@ -1,9 +1,5 @@
 import type { Command, Place } from './command.ts'
 import { COMMANDS } from './commands.ts'
-import { isOffered, offeredWhen, whereOf } from './lookup.ts'
-import { Opener } from './Popover.tsx'
-import { useEditor } from './store.ts'
-import { keepFocus } from './keepFocus.ts'
 import { CommandTool, type Run } from './Tool.tsx'
 
 // The commands whose button stands in a place, as the table has them.
@@ -11,39 +7,9 @@ export function commandsAt(place: Place): Command[] {
   return COMMANDS.filter((command) => command.button === place)
 }
 
-// The name of the menu of a place, for the button that opens it.
-function menuId(place: Place): string {
-  return `menu-${place}`
-}
-
 // What a command is called on a button.
 function nameOf({ name, title }: Command): string {
   return name ?? title
-}
-
-// A button of a bar that opens the menu of a place, with the menu's name on
-// it. Like a tool, it keeps its place and is dimmed where the mode offers
-// nothing of its menu, and says where the menu's commands work; it still
-// opens.
-export function MenuOpener(props: { place: Place; children: string }) {
-  const { children: name } = props
-  const commands = commandsAt(props.place)
-  const [first] = commands
-  const offered = useEditor((editor) =>
-    commands.some((command) => isOffered(command, whereOf(editor))),
-  )
-  const where = first && !offered ? offeredWhen(first) : undefined
-  return (
-    <Opener
-      popover={menuId(props.place)}
-      className="tool"
-      says={where && `${name}, ${where}`}
-      dimmed={!offered}
-      onPointerDown={keepFocus}
-    >
-      <span>{name}</span>
-    </Opener>
-  )
 }
 
 // Commands that are for one thing, as buttons.

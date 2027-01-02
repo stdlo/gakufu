@@ -95,7 +95,7 @@
   }
 
   /* A link is told by its line under it: the colour alone would not read. */
-  [data-look='sheer'] :is(.popover, .palette, .update) a {
+  [data-look='sheer'] :is(.popover, .update) a {
     color: var(--ink);
   }
 
@@ -141,7 +141,7 @@
     .bar.top[data-bare]
     :is(
       .way-back,
-      .options-opener,
+      .more-opener,
       .full-screen,
       .steps > .tool,
       .list-steps > .tool
@@ -153,7 +153,7 @@
     color: var(--sheer-ink);
   }
 
-  /* Its picture in Options: a bar that floats clear of the edges. */
+  /* Its picture in Look: a bar that floats clear of the edges. */
   .miniature[data-look='sheer'] .mini-bar {
     margin: var(--space-2);
     border-radius: var(--round-small);

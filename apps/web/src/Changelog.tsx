@@ -45,7 +45,7 @@ export function Changelog() {
   return (
     <Popover
       id="changelog"
-      title="What changed"
+      title="What’s new"
       isWide
       onOpen={() => setOpen(true)}
       onClose={() => {

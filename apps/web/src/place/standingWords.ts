@@ -50,7 +50,7 @@ const STANDING_WORDS: Record<Standing, string | (() => string)> = {
   wrong: 'The server gave a wrong answer. Ask who runs it.',
   newer: 'Not synced. Reload for a newer Gakufu.',
   older: 'The server is too old for this Gakufu. Ask who runs it.',
-  noWords: 'Passkeys are gone. Options, “Syncing”: check your words.',
+  noWords: 'Passkeys are gone. •••, “Syncing”: check your words.',
   failed: 'Syncing failed. Reload the page.',
 }
 

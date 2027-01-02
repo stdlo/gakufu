@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Page } from 'playwright'
-import { openApp, openOptions, openSample, unfoldKeys } from './editorPage.ts'
+import { openApp, openMore, openSample } from './editorPage.ts'
 import { notehead, type Point } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
 
@@ -58,7 +58,7 @@ test('a right click on a note opens its menu at the pointer, with the choices of
     'Copy · Ctrl+C',
     'Paste · Ctrl+V',
     'Delete · ⌫',
-    'More… · Ctrl+K',
+    'More',
   ])
   await page.getByRole('menuitem', { name: 'Higher' }).click()
   await page.getByRole('menu').waitFor({ state: 'detached' })
@@ -66,7 +66,7 @@ test('a right click on a note opens its menu at the pointer, with the choices of
   assert.deepEqual(errors, [])
 })
 
-test('“Speed” holds the speeds, “More…” is the search of every command, and Escape closes a menu with nothing done', async () => {
+test('“Speed” holds the speeds, “More” opens the sheet about what was pressed, and Escape closes a menu with nothing done', async () => {
   const { page, errors } = await openApp()
   await openSample(page, ODE)
   await rightClick(page, BESIDE)
@@ -79,8 +79,8 @@ test('“Speed” holds the speeds, “More…” is the search of every command
   await page.keyboard.press('Escape')
   await page.getByRole('menu').waitFor({ state: 'detached' })
   await rightClick(page, await notehead(page, 2))
-  await page.getByRole('menuitem', { name: 'More…' }).click()
-  await page.locator('.find-line input').waitFor()
+  await page.getByRole('menuitem', { name: 'More' }).click()
+  await page.locator('#more-selected:popover-open').waitFor()
   assert.deepEqual(await letters(page), 'E E F G')
   assert.deepEqual(errors, [])
 })
@@ -125,11 +125,10 @@ test('the finger that is right-clicked on a chord is taken away by itself', asyn
   assert.deepEqual(errors, [])
 })
 
-test('with the circle chosen for it in Options a right click on a note opens the circle round the pointer, and a click chooses from it', async () => {
+test('with the circle chosen for it under Look a right click on a note opens the circle round the pointer, and a click chooses from it', async () => {
   const { page, errors } = await openApp()
   await openSample(page, ODE)
-  await openOptions(page)
-  await unfoldKeys(page)
+  await openMore(page, 'Gakufu', 'Look')
   await page.getByLabel('Right click opens the circle').click()
   await page.keyboard.press('Escape')
   await rightClick(page, await notehead(page, 2))

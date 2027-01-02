@@ -2,7 +2,7 @@ import { useRef, type RefObject } from 'react'
 import { FootBar } from './FootBar.tsx'
 import { Icon } from './icons.tsx'
 import { keyName } from './keyNames.ts'
-import { OptionsOpener } from './Options.tsx'
+import { MoreOpener } from './more/Sheet.tsx'
 import { OrderMenu } from './OrderMenu.tsx'
 import { Opener } from './Popover.tsx'
 import { useSearchBox } from './searchBox.ts'
@@ -96,26 +96,23 @@ export function LibraryHeader(props: Searched) {
       >
         <Icon name="search" />
       </button>
-      <ToolsButton hasIcon />
+      <ToolsButton />
       <Opener popover="help" says="Help (?)">
         <Icon name="help" />
         <span>Help</span>
       </Opener>
-      <Opener popover="options" says={`Options (${keyName('Ctrl+,')})`}>
-        <Icon name="sliders" />
-        <span>Options</span>
-      </Opener>
+      <MoreOpener />
     </header>
   )
 }
 
-// What a finger has over the library: the app's name, and Options where it is on
+// What a finger has over the library: the app's name, and ••• where it is on
 // every screen.
 export function LibraryTop() {
   return (
     <header className="bar top" data-bare>
       <h1 className="app-name">Gakufu</h1>
-      <OptionsOpener isNamed />
+      <MoreOpener />
     </header>
   )
 }
@@ -134,7 +131,7 @@ export function LibraryFoot(props: Searched) {
         <Icon name="import" />
         <span>Import</span>
       </Opener>
-      <ToolsButton hasIcon />
+      <ToolsButton />
       <Opener popover="new-score" className="tool primary">
         <Icon name="plus" />
         <span>New</span>

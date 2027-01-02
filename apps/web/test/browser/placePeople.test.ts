@@ -197,10 +197,10 @@ test('an admin has a feature off, on for themselves, or on for everyone, and eac
     const help = on.getByRole('dialog', { name: 'Help' })
     await help.getByRole('searchbox', { name: 'Search Help' }).fill('ticks it')
     await help
-      .getByText(/Same as page|Nothing here has those words/)
+      .getByText(/One measure at a time|Nothing here has those words/)
       .first()
       .waitFor()
-    const count = await help.getByText('Same as page').count()
+    const count = await help.getByText('One measure at a time').count()
     await on.keyboard.press('Escape')
     return count > 0
   }
@@ -258,7 +258,7 @@ test('a feature turned off while a score is open is there until the score is clo
     localStorage['gakufu.features'].includes('false'),
   )
   await compare.click()
-  await other.getByRole('button', { name: 'Same as page' }).click()
+  await other.getByRole('button', { name: 'It’s right' }).click()
 
   await toLibrary(other)
   await openScore(other, 'Minuet in A minor')

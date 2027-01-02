@@ -48,8 +48,8 @@ test('with no place chosen the app asks no other host for anything, and fetches 
   await page.keyboard.press('n')
   await page.keyboard.press('g')
   await toLibrary(page)
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByRole('button', { name: 'Turn on syncing' }).waitFor()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: /^Syncing/ }).waitFor()
 
   assert.deepEqual(
     made.filter(({ origin }) => origin !== new URL(address).origin),

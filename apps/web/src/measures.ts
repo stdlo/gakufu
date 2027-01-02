@@ -89,7 +89,7 @@ export function measuresDetail(editor: Editor): string {
   const span = first === last ? first : `${first} to ${last}`
   const staves = new Set(selectedMeasures(editor).map(({ staff }) => staff))
   return (
-    `${span} of ${numbers.at(-1)}` + (staves.size > 1 ? ' · both staves' : '')
+    `${span} of ${numbers.at(-1)}` + (staves.size > 1 ? ' · both hands' : '')
   )
 }
 

@@ -39,8 +39,9 @@ import {
   wayBack,
   type ReadIn,
 } from '../ListSteps.tsx'
-import { OPTIONS } from '../Options.tsx'
-import { isHandheld, usePointer } from '../pointer.ts'
+import { MORE, showMore } from '../more/Sheet.tsx'
+import { nameOfKey } from '../musicKeys.ts'
+import { isHandheld, useHasKeyboard, usePointer } from '../pointer.ts'
 import { tellRowHeight } from '../rowHeight.ts'
 import { takePrintRequest, usePrint } from '../print.ts'
 import { useScoreDress, useSettings } from '../settings.ts'
@@ -78,6 +79,7 @@ import type { SongAction } from './songActions.ts'
 import { saveChordPro, saveSongCopy, shareSong } from './songFiles.ts'
 import { TRANSPOSE, type Changed } from './songLine.ts'
 import { Names } from './Names.tsx'
+import { openFrom } from '../Popover.tsx'
 import { SongBar } from './SongBar.tsx'
 import { songChoices } from './songChoices.ts'
 import { SongCircle } from './SongCircle.tsx'
@@ -90,7 +92,7 @@ import { SongText, type Caret } from './SongText.tsx'
 import { SongTools, transposedBy } from './SongTools.tsx'
 import { useStaying } from './staying.ts'
 import { hearSound, hush, playChord, playPatternOn } from './sounding.ts'
-import { ThisSong } from './ThisSong.tsx'
+import { SongMore } from './SongMore.tsx'
 import { useGoer, useTimbre } from './useGoer.ts'
 import { useFingerTaps } from '../fingerTaps.ts'
 import { usePicking, type Picked } from './usePicking.ts'
@@ -147,6 +149,7 @@ export function SongScreen(props: {
   const { songSize, songShapes, songColumns } = useSettings()
   const dress = useScoreDress()
   const isByTouch = usePointer() === 'touch'
+  const hasKeyboard = useHasKeyboard()
   // In a list, and on a phone or a tablet, the words are as large as for reading
   // all the time, so that the bars come and go with no word moved. They then go
   // by themselves as the song is read on.
@@ -378,7 +381,7 @@ export function SongScreen(props: {
         picking.letGo()
         setNotice('Deleted.')
       },
-      openFind: on.openFind,
+      openMore: (button) => (button ? openFrom(MORE, button) : showMore()),
     }).filter(({ isForReading }) => isForReading || !isLinked)
 
   function doneChanging() {
@@ -417,7 +420,7 @@ export function SongScreen(props: {
   // Gives the song away as it is now. What came of it is said over the sheet,
   // where the panel would cover it.
   function give({ does }: SongAction) {
-    document.getElementById(OPTIONS)?.hidePopover()
+    document.getElementById(MORE)?.hidePopover()
     setNotice(undefined)
     setSharedAs(undefined)
     if (does === 'print') print()
@@ -470,6 +473,7 @@ export function SongScreen(props: {
     togglePlaying: goer.togglePlaying,
     toggleScrolling: goer.toggleScrolling,
     openFind() {
+      if (!hasKeyboard) return showMore()
       // The line stands with the bars.
       setFullScreen(false)
       setFinding(true)
@@ -501,7 +505,7 @@ export function SongScreen(props: {
     riffs,
     takeRiff,
     duplicate: () => void duplicate(),
-    showOptions: () => showPopover(OPTIONS),
+    showMore,
   })
   useSongKeys({
     ...on,
@@ -544,6 +548,7 @@ export function SongScreen(props: {
   const tools = (
     <SongTools
       semitones={transposedBy(song)}
+      named={song.key && nameOfKey(song.key)}
       does={going.does}
       isWaiting={going.isWaiting}
       onPlay={goer.togglePlaying}
@@ -709,10 +714,10 @@ export function SongScreen(props: {
           chordName={chordShown(picked)}
           isReading={!isEditing}
           choices={choicesFor(picked)}
-          onChoose={({ isForReading, run }, stays) => {
+          onChoose={({ isForReading, run }, stays, button) => {
             if (!stays) picking.close()
             if (isByTouch && !isForReading) setChanging(true)
-            run()
+            run(button)
           }}
           onTake={picking.take}
           onClose={isByTouch ? picking.close : picking.letGo}
@@ -730,7 +735,8 @@ export function SongScreen(props: {
         }
         onClose={() => setHeld(undefined)}
       />
-      <ThisSong
+      <SongMore
+        commands={commands}
         song={song}
         isLinked={isLinked}
         goer={goer}
@@ -747,7 +753,6 @@ export function SongScreen(props: {
           void hearSound(sound, timbre, setNotice)
         }}
         onNotice={setNotice}
-        onFind={on.openFind}
       />
       <Help Entries={HelpEntries} />
     </div>

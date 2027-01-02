@@ -57,8 +57,8 @@ test('a guitar score shows its notes on the neck, and its tablature can be hidde
   const firstSystem = () =>
     document.querySelector('.systems svg')?.innerHTML.length ?? 0
   const withTab = await page.evaluate(firstSystem)
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.getByLabel('Guitar tablature').uncheck()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Guitar tab', exact: true }).click()
   // The first system is drawn again without its tablature staff.
   await page.waitForFunction(
     (before) =>
@@ -669,28 +669,32 @@ test('two voices struck together are on the neck and in the tablature as one han
   assert.deepEqual(errors, [])
 })
 
-test('each row under the staff is switched on from “This score” and kept after a reload', async () => {
+test('each row under the staff is switched on from the score’s sheet and kept after a reload', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   const rows = [
-    ['Guitar tablature', '.vf-tabnote'],
-    ['Recorder fingerings', '.vf-fingering'],
+    ['Guitar tab', '.vf-tabnote'],
+    ['Recorder', '.vf-fingering'],
     ['Note names', '.vf-note-name'],
   ] as const
   const drawn = (kind: string) =>
     page.locator(`.systems svg >> nth=0 >> ${kind}`).first()
-  await page.getByRole('button', { name: 'Options' }).click()
+  const shown = (label: string) =>
+    page
+      .getByRole('group', { name: 'Show' })
+      .getByRole('button', { name: label, exact: true })
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   for (const [label, kind] of rows) {
     assert.equal(await page.locator(kind).count(), 0)
-    await page.getByLabel(label).check()
+    await shown(label).click()
     await drawn(kind).waitFor({ state: 'attached' })
   }
   await savedScore(page, 'Ode to Joy')
   await page.reload()
-  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   for (const [label, kind] of rows) {
     await drawn(kind).waitFor({ state: 'attached' })
-    assert.equal(await page.getByLabel(label).isChecked(), true)
+    assert.equal(await shown(label).getAttribute('aria-pressed'), 'true')
   }
   assert.deepEqual(errors, [])
 })
@@ -783,7 +787,10 @@ for (const [beside, kept] of [
         const way = `${press ?? click} to ${word}, ${share} of the way down`
         if (press) await page.keyboard.press(press)
         else
-          await page.getByRole('button', { name: click, exact: true }).click()
+          await page
+            .getByRole('button', { name: click, exact: true })
+            .first()
+            .click()
         await page.locator('.status .mode', { hasText: word }).waitFor()
         assert.deepEqual(await placesOnScreen(page), before, way)
       }

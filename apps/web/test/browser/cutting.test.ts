@@ -16,7 +16,7 @@ import {
   photosOf,
   standInForReader,
 } from './bookPages.ts'
-import { dropFile } from './editorPage.ts'
+import { chooseInRow, dropFile, goOn, openMore } from './editorPage.ts'
 import { chooseInImport } from './madeBook.ts'
 import { swipe } from './phonePage.ts'
 import { keptOf, scoreDeleted, storedScore } from './savedScore.ts'
@@ -569,13 +569,13 @@ test('a reading cancelled while its score is being saved leaves none in the libr
   await context.close()
 })
 
-test('a score that is pages is read into notes from “This score”, under its own name and with its own part of the pages as its original', async () => {
+test('a score that is pages is read into notes from its sheet, under its own name and with its own part of the pages as its original', async () => {
   const { page, errors } = await keepBook()
   await button(page, 'Keep 3').click()
   await page.getByRole('link', { name: /Studies, No. 3/ }).click()
-  await button(page, 'Options').click()
-  const menu = page.locator('#options')
-  await menu.getByText('Read into notes').click()
+  await button(page, 'More').click()
+  const menu = page.locator('#more')
+  await goOn(page, 'Turn into')
   assert.equal(
     await menu.getByLabel('Lines of one staff').inputValue(),
     'Piano',
@@ -633,8 +633,7 @@ async function openInLibrary(page: Page): Promise<void> {
 // Opens the cuts of the book from the library.
 async function cutAgain(page: Page, name = 'Studies'): Promise<void> {
   await page.goto(address)
-  await button(page, `More for ${name}`).click()
-  await page.getByRole('menuitem', { name: 'Cut into pieces' }).click()
+  await chooseInRow(page, name, 'Turn into…', 'Cut into pieces')
   await page.getByLabel('Name of the book').waitFor()
 }
 
@@ -644,7 +643,7 @@ test('a book that was cut opens as it was cut, and what is changed there is chan
   await button(page, 'Move Studies, No. 1').waitFor()
   // A title that a score was given by itself stays.
   await page.getByRole('link', { name: /Studies, No. 1/ }).click()
-  await button(page, 'Options').click()
+  await openMore(page, 'Name and composer')
   await page.getByLabel('Title').fill('Air')
   await page.getByLabel('Title').press('Enter')
   await page.getByRole('heading', { name: 'Air' }).waitFor()
@@ -776,7 +775,7 @@ test('a book that an older app stored as a plain list is one row again, and its 
   ])
 
   await button(page, 'More for Lesson').click()
-  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByLabel('Name', { exact: true }).fill('Evening')
   await page.keyboard.press('Enter')
   await button(page, 'Move Evening, No. 1').waitFor()
@@ -827,7 +826,7 @@ async function deleteWhole(
   title: string,
 ): Promise<void> {
   await button(page, `More for ${row}`).click()
-  await page.getByRole('menuitem', { name: /^Delete/ }).click()
+  await page.getByRole('button', { name: /^Delete/ }).click()
   await deleteForGood(page, title)
 }
 
@@ -950,11 +949,11 @@ test('a page that is turned is whole in every piece that has it, and one that a 
   await page.getByLabel('Title').fill('Studies')
   await button(page, 'Keep').click()
   await button(page, 'Keep 4').click()
-  const menu = page.locator('#options')
+  const menu = page.locator('#more')
   const openMenu = async (name: string) => {
     await openInLibrary(page)
     await page.getByRole('link', { name: new RegExp(`^${name}`) }).click()
-    await button(page, 'Options').click()
+    await openMore(page, 'Pages')
   }
   const turn = menu.getByRole('button', { name: 'Page 1', exact: true })
   await button(page, 'Move Studies, No. 4').waitFor()
@@ -972,6 +971,7 @@ test('a page that is turned is whole in every piece that has it, and one that a 
   await menu
     .getByText('A piece is cut on it. Join the pieces, then turn it.')
     .waitFor()
+  await menu.getByRole('button', { name: 'Back' }).click()
   await menu.getByRole('button', { name: 'Duplicate' }).click()
   await page.waitForFunction(() => document.title.startsWith('Copy of'))
   // With the cut taken away, only the copy has a part of the page.

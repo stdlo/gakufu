@@ -746,21 +746,6 @@
   display: grid;
 }
 
-/* The key is moved in a row as every other setting is. */
-.own-settings > .transpose {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-
-  > :first-child {
-    flex: 1;
-    color: inherit;
-    font: inherit;
-    letter-spacing: normal;
-    text-transform: none;
-  }
-}
-
 /* What a finger has picked: a chord, or all of a line. */
 .song [data-picked] {
   border-radius: var(--round-small);

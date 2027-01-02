@@ -774,7 +774,7 @@ test('an open score that another device’s change waits for is duplicated as it
   })
   await desk.mouse.up()
 
-  await desk.getByRole('button', { name: 'Options' }).click()
+  await desk.getByRole('button', { name: 'More', exact: true }).click()
   await desk.getByRole('button', { name: 'Duplicate' }).click()
   await desk.locator('.score-name h1').getByText('Copy of Aria').waitFor()
   await desk.clock.resume()
@@ -795,7 +795,7 @@ test('a duplicate and a part made a new score are new at the place, and a duplic
   assert.ok(rev > 1)
 
   await desk.getByRole('button', { name: 'More for Aria' }).click()
-  await desk.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await desk.getByRole('button', { name: 'Duplicate', exact: true }).click()
   await keptByItself(desk, 'Copy of Aria')
   assert.equal((await stored(desk, 'Copy of Aria')).rev, 1)
   assert.equal((await stored(desk, 'Aria')).rev, rev)
@@ -811,9 +811,11 @@ test('a duplicate and a part made a new score are new at the place, and a duplic
   await inTrash(phone, 'Copy of Aria').waitFor()
 
   await desk.getByRole('button', { name: 'More for Aria' }).first().click()
-  await desk.getByRole('menuitem', { name: 'Turn into…' }).click()
-  await desk.getByRole('menuitem', { name: 'Part as a new score' }).click()
-  const form = desk.getByRole('dialog', { name: 'Part as a new score' })
+  await desk.getByRole('button', { name: 'Turn into…', exact: true }).click()
+  await desk
+    .getByRole('button', { name: 'A one-part score', exact: true })
+    .click()
+  const form = desk.getByRole('dialog', { name: 'A one-part score' })
   await form.getByLabel('Instrument').selectOption('Piano')
   await form.getByRole('button', { name: 'Make a score' }).click()
   await desk.locator('.score-name h1').getByText('Aria (piano)').waitFor()
@@ -887,7 +889,7 @@ test('a page that is hidden sends an edit at once, and a change made in the libr
   await toLibrary(desk)
   await turnsOver(desk)
   await desk.getByRole('button', { name: 'More for Aria' }).click()
-  await desk.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await desk.getByRole('button', { name: 'Duplicate', exact: true }).click()
   await row(desk, 'Copy of Aria').waitFor()
   const copy = sent()
   await turnTo(false)

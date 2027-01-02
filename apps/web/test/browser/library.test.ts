@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import type { BrowserContextOptions, Page } from 'playwright'
 import { addToList, begin, makeList } from './begun.ts'
 import { address, libraryListed, newContext } from './app.ts'
-import { minuetScore } from './editorPage.ts'
+import { chooseInRow, minuetScore, openMore } from './editorPage.ts'
 import { showKeyboard } from './phonePage.ts'
 import { putBook } from './savedScore.ts'
 import { emptyTrash, inTrash, openTrash, trashOf } from './trash.ts'
@@ -104,7 +104,7 @@ test('a book from before is one row, opens in place in its order, goes on where 
 // Adds a score to the book that is called Studies, on its page.
 async function addToBook(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: 'More for Studies' }).click()
-  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await addToList(page, title)
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.locator('.book').waitFor()
@@ -116,8 +116,7 @@ test('a book is duplicated and deleted whole, and each comes undone with one pre
   await addToBook(page, 'Ode to Joy')
   const book = page.locator('.book')
   const choose = async (item: string) => {
-    await page.getByRole('button', { name: 'More for Studies' }).click()
-    await page.getByRole('menuitem', { name: item }).click()
+    await chooseInRow(page, 'Studies', item)
   }
   await choose('Duplicate')
   await page.getByText('Copy of Studies', { exact: true }).waitFor()
@@ -146,7 +145,7 @@ test('a list that may be a person’s own is deleted without its scores, though 
   await putBook(page, 'Studies', 2, true)
   await page.locator('.book').waitFor()
   await page.getByRole('button', { name: 'More for Studies' }).click()
-  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('link', { name: /^Studies, No. 1/ }).waitFor()
   await page.getByRole('link', { name: /^Studies, No. 2/ }).waitFor()
   await page
@@ -167,7 +166,7 @@ test('a duplicate of a piece stands after it in its book, and a piece deleted th
     await page
       .getByRole('button', { name: 'More for No. 1', exact: true })
       .click()
-    await page.getByRole('menuitem', { name: item, exact: true }).click()
+    await page.getByRole('button', { name: item, exact: true }).click()
   }
   await choose('Duplicate')
   await page.getByText('3 pieces').waitFor()
@@ -181,12 +180,6 @@ test('a duplicate of a piece stands after it in its book, and a piece deleted th
   assert.deepEqual(errors, [])
 })
 
-// Chooses an item from the menu of a row.
-async function choose(page: Page, row: string, item: string): Promise<void> {
-  await page.getByRole('button', { name: `More for ${row}` }).click()
-  await page.getByRole('menuitem', { name: item }).click()
-}
-
 async function keepList(page: Page, name: string): Promise<void> {
   await makeList(page, name, 'Ode to Joy')
   await page.getByRole('link', { name: 'Back to the library' }).click()
@@ -198,9 +191,9 @@ test('a score, a book, and a list that were deleted are in the trash, each as on
   await putBook(page, 'Studies', 3)
   await keepList(page, 'Evening')
   assert.equal(await trashOf(page).count(), 0)
-  await choose(page, 'Jingle Bells', 'Delete')
-  await choose(page, 'Evening', 'Delete')
-  await choose(page, 'Studies', 'Delete 3 pieces')
+  await chooseInRow(page, 'Jingle Bells', 'Delete')
+  await chooseInRow(page, 'Evening', 'Delete')
+  await chooseInRow(page, 'Studies', 'Delete 3 pieces')
   await trashOf(page).getByText('3 things').waitFor()
   await page.reload()
 
@@ -229,7 +222,7 @@ test('a score, a book, and a list that were deleted are in the trash, each as on
 test('Undo goes by itself after ten seconds, but not from under the keyboard, nor while a menu or the trash is open, and what was deleted is then in the trash alone', async () => {
   const { page, errors } = await openLibrary()
   await page.clock.install()
-  await choose(page, 'Ode to Joy', 'Delete')
+  await chooseInRow(page, 'Ode to Joy', 'Delete')
   const undo = page.getByRole('button', { name: 'Undo' })
   await undo.waitFor()
   await page.getByRole('button', { name: 'More for Jingle Bells' }).click()
@@ -250,11 +243,11 @@ test('Undo goes by itself after ten seconds, but not from under the keyboard, no
   await inTrash(page, 'Ode to Joy').waitFor()
   await trashOf(page).locator('summary').click()
 
-  // “Delete” is the last of the menu, one press up from the first.
+  // The keyboard goes to Find as the sheet opens, which has “Delete” by its name.
   await page.getByRole('button', { name: 'More for Jingle Bells' }).focus()
-  for (const key of ['Enter', 'ArrowUp', 'Enter']) {
-    await page.keyboard.press(key)
-  }
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Delete')
+  await page.keyboard.press('Enter')
   await undo.waitFor()
   await page.clock.runFor(30_000)
   assert.equal(
@@ -272,13 +265,13 @@ test('a deleted list can be put back for 14 days, and nothing of it is kept once
   const kept = () =>
     page.evaluate(() => localStorage.getItem('gakufu.deletedLists'))
   await keepList(page, 'Evening')
-  await choose(page, 'Evening', 'Delete')
+  await chooseInRow(page, 'Evening', 'Delete')
   await emptyTrash(page)
   await trashOf(page).waitFor({ state: 'detached' })
   assert.equal(await kept(), null)
 
   await keepList(page, 'Morning')
-  await choose(page, 'Morning', 'Delete')
+  await chooseInRow(page, 'Morning', 'Delete')
   await trashOf(page).waitFor()
   const visitAfter = async (hours: number) => {
     await page.clock.setFixedTime(Date.now() + hours * 60 * 60 * 1000)
@@ -299,7 +292,7 @@ test('by touch several rows are chosen from the menu of one and deleted at once,
   await putBook(page, 'Studies', 3)
   const before = await rows(page)
   await page.getByRole('button', { name: 'More for Ode to Joy' }).tap()
-  await page.getByRole('menuitem', { name: 'Select' }).tap()
+  await page.getByRole('button', { name: 'Select', exact: true }).tap()
   const box = (name: string) =>
     page.getByRole('checkbox', { name: new RegExp(`^${name}`) })
   assert.equal(await box('Ode to Joy').isChecked(), true)
@@ -320,7 +313,7 @@ test('some pieces of a book are chosen and deleted each by itself, “All” is 
   const { page, errors } = await openLibrary()
   await putBook(page, 'Studies', 4)
   await page.getByText('Studies', { exact: true }).click()
-  await choose(page, 'No. 1', 'Select')
+  await chooseInRow(page, 'No. 1', 'Select')
   const box = (name: string) => page.getByRole('checkbox', { name })
   await box('No. 3').check()
   const isPartly = () =>
@@ -337,7 +330,7 @@ test('some pieces of a book are chosen and deleted each by itself, “All” is 
   assert.deepEqual(await inBook(page), ['No. 2', 'No. 4'])
 
   await page.getByRole('searchbox').fill('joy')
-  await choose(page, 'Ode to Joy', 'Select')
+  await chooseInRow(page, 'Ode to Joy', 'Select')
   await box('Ode to Joy').uncheck()
   await box('All').check()
   await page.getByRole('searchbox').fill('')
@@ -370,7 +363,7 @@ test('a piece in a closed book is found, and shown with the name of its book', a
   // One that is deleted there is put back there.
   await page.getByRole('searchbox').fill('etudes 12')
   await page.getByRole('button', { name: 'More for No. 12' }).click()
-  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByText('Deleted “Études, No. 12”.').waitFor()
   await page.getByRole('button', { name: 'Undo' }).click()
   await page.getByRole('link', { name: /^No. 12\s*Études · / }).waitFor()
@@ -389,7 +382,7 @@ test('a song comes first once it is opened, and goes in a list but not in a book
 
   const add = page.getByRole('button', { name: 'Add Paper Kites' })
   await page.getByRole('button', { name: 'More for Studies' }).click()
-  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('button', { name: 'Add Ode to Joy' }).waitFor()
   assert.equal(await add.count(), 0)
@@ -428,7 +421,7 @@ test('on a phone the search opens where its button is: the bar at the foot turns
     await page.keyboard.type('ode')
     assert.deepEqual(await rows(page), ['Ode to Joy'])
     // It stays while something is typed in it, wherever else is pressed.
-    await page.getByRole('button', { name: 'Options' }).tap()
+    await page.getByRole('button', { name: 'More', exact: true }).tap()
     await page.keyboard.press('Escape')
     assert.equal(await box.inputValue(), 'ode')
     await box.tap()
@@ -495,7 +488,7 @@ function isAtRest(page: Page): Promise<boolean> {
   return page.evaluate(() => document.getAnimations().length === 0)
 }
 
-test('on a phone the search grows out of its button, and a menu and Options come clear at their full size, in under a fifth of a second, moving what the browser moves by itself, and not at all where less motion is asked for', async () => {
+test('on a phone the search grows out of its button, and a menu and the sheet come clear at their full size, in under a fifth of a second, moving what the browser moves by itself, and not at all where less motion is asked for', async () => {
   const { page, errors } = await openLibrary(PHONE)
   const search = page.getByRole('button', { name: 'Search', exact: true })
   const clear = { name: 'come-clear', takes: 110, moves: ['opacity'] }
@@ -511,7 +504,7 @@ test('on a phone the search grows out of its button, and a menu and Options come
       ...clear,
     },
     {
-      open: () => page.getByRole('button', { name: 'Options' }).tap(),
+      open: () => page.getByRole('button', { name: 'More', exact: true }).tap(),
       ...clear,
     },
   ]
@@ -683,7 +676,7 @@ test('“/” goes to the search from anywhere in the library, but not from wher
 })
 
 // Checks that the app's name is a heading at the left of the top with nothing
-// to press, in letters larger than a row's, on one line with Options at the
+// to press, in letters larger than a row's, on one line with ••• at the
 // right, and that the list starts under both.
 async function assertHeads(page: Page, worn: string): Promise<void> {
   const name = page.getByRole('heading', { name: 'Gakufu', level: 1 })
@@ -696,19 +689,19 @@ async function assertHeads(page: Page, worn: string): Promise<void> {
     return { left, right, middle: (top + bottom) / 2, size }
   })
   const options = await page
-    .getByRole('button', { name: 'Options', exact: true })
+    .getByRole('button', { name: 'More', exact: true })
     .boundingBox()
   const first = await page.locator('.library .rows > li').first().boundingBox()
   assert.ok(options && first, worn)
   assert.ok(left >= 8 && left <= 16, `${worn}: the name is ${left} in`)
   assert.ok(right < options.x, worn)
   const off = Math.abs(middle - options.y - options.height / 2)
-  assert.ok(off <= 2, `${worn}: the name is ${off} off the line of Options`)
+  assert.ok(off <= 2, `${worn}: the name is ${off} off the line of •••`)
   assert.ok(size >= 24, `${worn}: letters of ${size}`)
   assert.ok(first.y >= options.y + options.height, worn)
 }
 
-test('a tablet’s library has the app’s name at the left of Options and the list under both, held either way, in every look', async () => {
+test('a tablet’s library has the app’s name at the left of ••• and the list under both, held either way, in every look', async () => {
   for (const look of ['label', 'material', 'riso', 'sheer']) {
     const { page, errors } = await openLibrary({
       ...PHONE,
@@ -728,7 +721,7 @@ test('a tablet’s library has the app’s name at the left of Options and the l
   }
 })
 
-test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, each with its word, and the app’s name at the left of Options, on the narrowest too, in every look', async () => {
+test('a phone’s library has its buttons in one line at the foot and ••• at the top, each as large as a fingertip and named, each with its word, and the app’s name at the left of •••, on the narrowest too, in every look', async () => {
   for (const [look, width] of [
     ['label', 320],
     ['material', 320],
@@ -747,7 +740,7 @@ test('a phone’s library has its buttons in one line at the foot and Options at
     await page.locator(`:root[data-look=${look}]`).waitFor()
     await page.evaluate(() => document.fonts.ready)
     const worn = `${look}, ${width} wide`
-    const names = ['New', 'Import', 'Search', 'Tools', 'Options']
+    const names = ['New', 'Import', 'Search', 'Tools', 'More']
     const boxes = await Promise.all(
       names.map((name) =>
         page.getByRole('button', { name, exact: true }).boundingBox(),
@@ -916,7 +909,7 @@ test('Ctrl with O, F, the comma, and S is never left to the browser: in the libr
   await page.getByRole('link', { name: /^Ode to Joy/ }).click()
   await page.locator('.systems svg').first().waitFor()
   await pressAll('over a score')
-  await page.getByRole('button', { name: 'Options' }).click()
+  await openMore(page, 'Name, composer')
   await page.getByRole('textbox', { name: 'Title' }).focus()
   await pressAll('in a field of a score')
   await page.goto(`${address}#/tools/metronome`)
@@ -947,19 +940,17 @@ test('in the library Ctrl with O opens the file chooser of Import, whose file is
   assert.equal(await box.inputValue(), 'ode')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+,')
-  await page.getByRole('dialog', { name: 'Options' }).waitFor()
+  await page.locator('#more').waitFor()
   assert.deepEqual(errors, [])
 })
 
 test('“New list…” under “Add to a list…” makes a list that holds the score, before any list is made, and opens it to be named', async () => {
   const { page, errors } = await openLibrary()
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  await page.getByRole('menuitem', { name: 'Add to a list…' }).click()
-  assert.deepEqual(await page.getByRole('menuitem').allTextContents(), [
-    'New list…',
-    'Back',
-  ])
-  await page.getByRole('menuitem', { name: 'New list…' }).click()
+  await page
+    .getByRole('button', { name: 'Add to a list…', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'New list…', exact: true }).click()
   const name = page.getByLabel('Name', { exact: true })
   assert.equal(await name.getAttribute('placeholder'), 'New list')
   assert.deepEqual(await page.locator('ol.rows .title').allTextContents(), [
@@ -967,18 +958,22 @@ test('“New list…” under “Add to a list…” makes a list that holds the
   ])
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('button', { name: 'More for Ode to Joy' }).click()
-  await page.getByRole('menuitem', { name: 'Add to a list…' }).click()
-  assert.deepEqual(await page.getByRole('menuitem').allTextContents(), [
-    'New list',
-    'New list…',
-    'Back',
-  ])
+  await page
+    .getByRole('button', { name: 'Add to a list…', exact: true })
+    .click()
+  assert.deepEqual(
+    await page
+      .locator('.more:popover-open .setting')
+      .filter({ visible: true })
+      .allTextContents(),
+    ['New list', 'New list…'],
+  )
   assert.deepEqual(errors, [])
 })
 
 test('with a mouse a button of the library’s row says its name and its key under itself, once the pointer has rested on it, and no more once it is pressed', async () => {
   const { page, errors } = await openLibrary()
-  const options = page.getByRole('button', { name: 'Options' })
+  const options = page.getByRole('button', { name: 'More', exact: true })
   const said = page.locator('.pointed-at')
   await options.hover()
   const waits = await said.evaluate((words) => {
@@ -986,7 +981,7 @@ test('with a mouse a button of the library’s row says its name and its key und
     return { animationDelay, visibility }
   })
   assert.deepEqual(waits, { animationDelay: '0.6s', visibility: 'hidden' })
-  await said.getByText('Options (Ctrl+,)').waitFor()
+  await said.getByText('More (Ctrl+,)').waitFor()
   const [button, words] = [
     await options.boundingBox(),
     await said.boundingBox(),

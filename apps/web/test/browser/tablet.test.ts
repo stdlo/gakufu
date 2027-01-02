@@ -464,8 +464,10 @@ test('a score is added to a list from its row’s menu, at the list’s end and 
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   for (const title of ['Jingle Bells', 'Jingle Bells', 'Study in A minor']) {
     await page.getByRole('button', { name: `More for ${title}` }).tap()
-    await page.getByRole('menuitem', { name: 'Add to a list…' }).tap()
-    await page.getByRole('menuitem', { name: 'Lesson' }).tap()
+    await page
+      .getByRole('button', { name: 'Add to a list…', exact: true })
+      .tap()
+    await page.getByRole('button', { name: 'Lesson', exact: true }).tap()
     await page
       .getByRole('listitem')
       .filter({ hasText: title })
@@ -546,7 +548,7 @@ test('a score deleted from the library is left out of its list, and a deleted li
   await makeList(page, 'Evening', 'Ode to Joy', 'Jingle Bells')
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await tap(page, 'More for Ode to Joy')
-  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByRole('button', { name: 'Delete', exact: true }).tap()
   await page.getByText('Deleted “Ode to Joy”.').waitFor()
 
   // The list opens at what is left of it.
@@ -561,7 +563,7 @@ test('a score deleted from the library is left out of its list, and a deleted li
 
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await tap(page, 'More for Evening')
-  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByRole('button', { name: 'Delete', exact: true }).tap()
   await page.getByText('Deleted “Evening”.').waitFor()
   assert.equal(await page.getByRole('link', { name: /Evening/ }).count(), 0)
   await page.getByRole('link', { name: /Jingle Bells/ }).waitFor()
@@ -583,7 +585,7 @@ test('a list opened at a score that was deleted, or with no score left, shows it
   await page.getByRole('link', { name: 'Back to the list' }).tap()
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await tap(page, 'More for Ode to Joy')
-  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByRole('button', { name: 'Delete', exact: true }).tap()
   await page.getByText('Deleted “Ode to Joy”.').waitFor()
 
   const isEmpty = async () => {

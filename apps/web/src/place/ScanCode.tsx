@@ -52,7 +52,7 @@ export function ScanCode(props: {
 
   return (
     <>
-      <p>On your synced device: Options, “Syncing”, “Add a device”.</p>
+      <p>On your synced device: •••, “Syncing”, “Add a device”.</p>
       <video
         ref={video}
         className="scanner"

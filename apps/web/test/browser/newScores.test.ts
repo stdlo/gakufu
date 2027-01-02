@@ -16,13 +16,14 @@ import {
 import type { Page } from 'playwright'
 import {
   assertPageShown,
+  chooseInRow,
   linkTo,
   listed,
   minuetPages,
   minuetScore,
   openApp,
-  openFrom,
   openLink,
+  openMore,
 } from './editorPage.ts'
 import { openApp as openPhone, press } from './phonePage.ts'
 import { savedScore, scoreDeleted, storedScore } from './savedScore.ts'
@@ -33,7 +34,7 @@ function unnamed({ id: _, title: __, ...music }: Score) {
 }
 
 function form(page: Page) {
-  return page.getByRole('dialog', { name: 'Part as a new score' })
+  return page.getByRole('dialog', { name: 'A one-part score' })
 }
 
 // What a list to choose from offers.
@@ -60,18 +61,9 @@ function titled(page: Page, title: string): Promise<void> {
   return page.locator('.heading h2').getByText(title).waitFor()
 }
 
-// Chooses a line of a score's menu in the library, after the line that holds
-// it where one does.
-async function chooseFor(page: Page, title: string, ...lines: string[]) {
-  await page.getByRole('button', { name: `More for ${title}` }).click()
-  for (const line of lines) {
-    await page.getByRole('menuitem', { name: line }).click()
-  }
-}
-
 test('a score duplicated in the library stands beside it, equal and apart, until Undo', async () => {
   const { page, errors } = await openApp()
-  await chooseFor(page, 'Ode to Joy', 'Duplicate')
+  await chooseInRow(page, 'Ode to Joy', 'Duplicate')
   const copy = page.getByRole('link', { name: /^Copy of Ode to Joy/ })
   await copy.waitFor()
   assert.equal(
@@ -94,7 +86,7 @@ test('a score duplicated in the library stands beside it, equal and apart, until
   assert.deepEqual(await savedScore(page, 'Ode to Joy'), original)
 
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await chooseFor(page, 'Jingle Bells', 'Duplicate')
+  await chooseInRow(page, 'Jingle Bells', 'Duplicate')
   const row = page.getByRole('listitem').filter({ hasText: 'Duplicated.' })
   await row.getByRole('button', { name: 'Undo' }).click()
   await scoreDeleted(page, 'Copy of Jingle Bells')
@@ -125,9 +117,9 @@ test('a duplicate keeps an imported sound by its name, and a guitar’s slides a
     mimeType: 'application/json',
     buffer: Buffer.from(scoreToFile(score)),
   })
-  // The library has an Options of its own until the score is open.
+  // The library has a ••• of its own until the score is open.
   await titled(page, 'Study in A minor')
-  await openFrom(page, 'Options')
+  await openMore(page)
   await page.getByRole('button', { name: 'Duplicate' }).click()
   await titled(page, 'Copy of Study in A minor')
   const copy = await savedScore(page, 'Copy of Study in A minor')
@@ -142,7 +134,7 @@ test('a copy made from the open score opens, with the pages the score was read f
     .setInputFiles([minuetPages, minuetScore])
   await assertPageShown(page)
   const title = await page.locator('.score-name h1').innerText()
-  await openFrom(page, 'Options')
+  await openMore(page)
   await page.getByRole('button', { name: 'Duplicate' }).click()
   await titled(page, `Copy of ${title}`)
   await assertPageShown(page)
@@ -165,9 +157,9 @@ test('a new score whose place in the library’s list the browser refuses to sto
     }
   })
   const refusal = page.getByText('The browser refused to store the score.')
-  await chooseFor(page, 'Ode to Joy', 'Duplicate')
+  await chooseInRow(page, 'Ode to Joy', 'Duplicate')
   await refusal.waitFor()
-  await chooseFor(page, 'Ode to Joy', 'Turn into…', 'Part as a new score')
+  await chooseInRow(page, 'Ode to Joy', 'Turn into…', 'A one-part score')
   await form(page).getByLabel('Instrument').selectOption('Recorder')
   await form(page).getByRole('button', { name: 'Make a score' }).click()
   await form(page).getByText('The browser refused').waitFor()
@@ -180,7 +172,7 @@ test('a new score whose place in the library’s list the browser refuses to sto
 test('both are in Find, and a score from a link is to be kept before either', async () => {
   const { page, errors } = await openLink(linkTo(odeToJoy()))
   await page.locator('.systems svg').first().waitFor()
-  for (const command of ['Duplicate', 'Part as a new score']) {
+  for (const command of ['Duplicate', 'Turn into a one-part score']) {
     await page.keyboard.press('Control+k')
     await page.getByRole('combobox').fill(command)
     assert.equal((await listed(page))[0]?.startsWith(command), true)
@@ -194,7 +186,7 @@ test('both are in Find, and a score from a link is to be kept before either', as
 
 test('a piano score that can’t be changed whole is asked what a recorder takes of it, and is left as it was', async () => {
   const { page, errors } = await openApp()
-  await chooseFor(page, 'Ode to Joy', 'Turn into…', 'Change to recorder')
+  await chooseInRow(page, 'Ode to Joy', 'Turn into…', 'A recorder score')
   const before = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(await choices(page, 'Take'), ['Right hand', 'Left hand'])
   assert.deepEqual(await choices(page, 'Pitch'), [
@@ -214,7 +206,10 @@ test('a piano score that can’t be changed whole is asked what a recorder takes
   ])
   // The note that still doesn't fit is an issue.
   await page.getByRole('button', { name: '1 issue' }).click()
-  await page.getByText('1 note too low for the recorder.').waitFor()
+  await page
+    .getByRole('region', { name: 'Issues' })
+    .getByText('1 note too low for the recorder.')
+    .waitFor()
   await page.getByRole('link', { name: 'Back to the library' }).click()
   assert.deepEqual(await savedScore(page, 'Ode to Joy'), before)
   assert.deepEqual(errors, [])
@@ -222,7 +217,7 @@ test('a piano score that can’t be changed whole is asked what a recorder takes
 
 test('a pitch chosen in the form goes back to the best once another answer is changed', async () => {
   const { page, errors } = await openApp()
-  await chooseFor(page, 'Ode to Joy', 'Turn into…', 'Change to recorder')
+  await chooseInRow(page, 'Ode to Joy', 'Turn into…', 'A recorder score')
   const pitch = form(page).getByLabel('Pitch')
   const best = await pitch.inputValue()
   for (const [field, answer, bestThen] of [
@@ -246,9 +241,11 @@ test('the form opened from a row by the keyboard stands at the row, and Escape g
   const more = page.getByRole('button', { name: 'More for Ode to Joy' })
   await more.focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('menuitem', { name: 'Turn into…' }).focus()
+  await page.getByRole('button', { name: 'Turn into…', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('menuitem', { name: 'Part as a new score' }).focus()
+  await page
+    .getByRole('button', { name: 'A one-part score', exact: true })
+    .focus()
   await page.keyboard.press('Enter')
   await form(page).waitFor()
   const [button, box] = await Promise.all([
@@ -273,7 +270,7 @@ test('by touch, on a phone, the left hand of an open piano score becomes a recor
   const { page, errors } = await openPhone()
   await page.getByRole('link', { name: /Ode to Joy/ }).tap()
   await page.locator('.systems svg').first().waitFor()
-  await press(page, 'Options', 'Turn into…', 'Part as a new score')
+  await press(page, 'More', 'Turn into…', 'A one-part score')
   await form(page).getByLabel('Take').selectOption('Left hand')
   await form(page).getByLabel('Of a chord').selectOption('Lowest note')
   await form(page).getByText('Left out: right hand, chord notes.').waitFor()

@@ -18,6 +18,8 @@ import { kindSelected, modeFor, type Chosen, type HeldKind } from './circles.ts'
 const NOTE: Chosen = { kind: 'note', verse: 1 }
 export const MEASURE: Chosen = { kind: 'measure', verse: 1 }
 
+const BOTH_HANDS = 'Both hands'
+
 const TAKEN: Partial<Record<HeldKind, string>> = {
   note: 'note',
   rest: 'rest',
@@ -62,10 +64,40 @@ export function takingOf(
   }
   const takes = kindSelected({ ...editor, mode: NORMAL }) ?? NOTE
   return {
-    name: staves > 1 ? 'Both hands' : name,
+    name: staves > 1 ? BOTH_HANDS : name,
     next: TAKEN[takes.kind] ?? 'note',
     takes,
   }
+}
+
+// All that can be taken of what is selected, each by its name, for a row that has
+// them side by side.
+export function takingsOf(
+  editor: Editor,
+): { name: string; takes: Chosen; isTaken: boolean }[] {
+  const { score, selection, mode } = editor
+  const note = kindSelected({ ...editor, mode: NORMAL })
+  if (!note) return []
+  const hasTwo = partAt(score, selection?.head.part ?? 0).staves.length > 1
+  const isMeasure = mode.name === 'measures'
+  const isOnEveryStaff = isMeasure && mode.staves === 'part'
+  return [
+    { name: nameOfChosen(editor, note.kind), takes: note, isTaken: !isMeasure },
+    {
+      name: nameOfChosen(editor, 'measure'),
+      takes: MEASURE,
+      isTaken: isMeasure && !isOnEveryStaff,
+    },
+    ...(hasTwo
+      ? [
+          {
+            name: BOTH_HANDS,
+            takes: { ...MEASURE, isOnEveryStaff: true },
+            isTaken: isOnEveryStaff,
+          },
+        ]
+      : []),
+  ]
 }
 
 // Takes something else of what is selected, which the page then marks. While

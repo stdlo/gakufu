@@ -1,82 +1,99 @@
-/* Options is as large whatever is chosen in it, and all that is in it
-   stays where it is, so that nothing moves under the hand that chooses.
-   What the looks change elsewhere is therefore set here once: the room
-   between things, the height of a control, and that of a line, whichever
+/* What ••• opens, on every screen: a heading, the field that finds anything, a
+   few tiles, and a row for each thing. It is as large whatever look is chosen in
+   it, and all that is in it stays where it is, so that nothing moves under the
+   hand that chooses. What the looks change elsewhere is therefore set here once:
+   the room between things, the height of a control, and that of a line, whichever
    letters stand on it. */
-#options {
+.popover.more {
   --room: 1;
   --control: max(34px, 2.25rem);
-  --options-line: 1.3rem;
-  line-height: var(--options-line);
+  line-height: 1.3rem;
 }
 
-/* A low window has all of it in less room between things. */
+/* A low window has all of it in less room between things, and a phone on its side
+   has it wider. */
 @media screen and (max-height: 760px) {
-  #options {
+  .popover.more {
     --room: 0.75;
   }
 }
 
-/* Which part is in sight and what the app is stay in sight, and the part
-   itself scrolls between them where it is too long for the window. */
-#options > .popover-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
+@media screen and (max-height: 500px) {
+  .popover.more {
+    --room: 0.5;
+    --popover-width: min(560px, var(--to) - var(--from));
+  }
 }
 
-/* Both parts stand in one place, which is as high as the higher of them, so
-   that the panel is as large with either in sight. */
-.parts {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-}
-
-.parts > .part {
-  grid-area: 1 / 1;
-}
-
-.part[data-off] {
-  visibility: hidden;
-}
-
-:is(.parts, .part) {
-  min-height: 0;
-}
-
-.part {
-  align-content: start;
-}
-
-/* The parts are one joined choice in the heading, between the panel's name,
-   which leaves it the room, and the cross. */
-#options > .popover-heading > h2 {
+/* Its name is cut short before the signs beside it are. */
+.more > .popover-heading > h2 {
   flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* The tabs go under the name where letters are set too large for one line. */
-#options > .popover-heading {
-  flex-wrap: wrap;
+.more > .popover-heading:has(> .goes-back) {
+  padding-left: var(--space-8);
 }
 
-#options .tabs > button[aria-selected='true'] {
-  background: var(--accent-soft);
-  color: var(--on-pressed);
+.more > .popover-body {
+  padding-top: var(--space-4);
 }
 
-#options .tabs > button[aria-selected='true']:focus-visible {
-  outline-color: var(--on-pressed);
+/* A finger sees where it is without the ring that the keyboard has. */
+:root:not([data-keys]) .more :is(.goes-back, .setting):focus-visible {
+  outline: none;
 }
 
-/* The ways to the rest of the app are one row at the foot. */
-#options .ways {
-  flex: none;
-  display: flex;
+/* It scrolls with the rest, on the sheet's own ground, which a look may shade. */
+.more .finder {
+  position: static;
+  padding-block: 0;
+  background: none;
+}
+
+.more .picture-menu,
+.more-page:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+}
+
+/* A few things side by side, four to a line, each its sign over its word, and
+   fewer to a line where letters are so large that a fourth holds no word. */
+.more-tiles {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(4.6rem, (100% - 3 * var(--space-8)) / 4), 1fr)
+  );
   gap: var(--space-8);
-  padding: var(--space-8) var(--space-16);
-  border-top: var(--line) solid var(--edge);
+
+  > button {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    min-height: calc(var(--control) + 1.5rem);
+    padding: var(--space-8) var(--space-2);
+    background: var(--paper);
+    border: var(--line) solid var(--edge);
+    font-size: var(--text-small);
+    line-height: 1.15;
+    text-align: center;
+  }
+}
+
+/* Five pictures to a row where their names have the room for it. */
+.more .tiles {
+  container-type: inline-size;
+}
+
+.more .tile-group {
+  --tile: max(62px, (100cqw - 4 * var(--space-2)) / 5);
 }
 
 /* A group of settings: its name in small letters, and under it a row each,
@@ -93,7 +110,7 @@
 /* One setting is one row: its name at the left and what is set at the right. A
    field that is typed in and a row that opens are rows too. */
 .setting,
-#options .field:not(.long),
+.more .field:not(.long),
 .fold > summary {
   display: flex;
   align-items: center;
@@ -109,7 +126,8 @@
 
 /* A row's name is read as a line, in ordinary letters: the small print is the
    name of its group, over it. */
-:is(.setting, #options .field:not(.long), .fold > summary) > :first-child {
+:is(.setting, .more .field:not(.long), .fold > summary)
+  > :first-child:not(.menu-picture) {
   flex: 1 1 auto;
   min-width: 0;
   color: inherit;
@@ -118,10 +136,67 @@
   text-transform: none;
 }
 
-:is(.settings, .folded, .up-to-date)
-  > :is(.setting, .field, .fold, .by-look)
-  + * {
+:is(.settings, .folded) > :is(.setting, .field, .fold) + * {
   border-top: var(--line) solid var(--edge);
+}
+
+/* A row that is pressed is a row like the others, with no box round it: its sign,
+   where it has one, its name, and at its end what is chosen or its key, and the
+   arrow of one that goes on. */
+:is(button, a).setting {
+  flex-wrap: nowrap;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border-inline: none;
+  border-bottom: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  text-decoration: none;
+  text-transform: none;
+
+  &:not(* + *) {
+    border-top: none;
+  }
+
+  > .menu-picture {
+    flex: none;
+
+    + span {
+      flex: 1 1 auto;
+    }
+  }
+
+  > .icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--soft);
+  }
+
+  &[aria-pressed='true'] > span {
+    font-weight: 600;
+  }
+
+  &:active {
+    background: color-mix(in srgb, var(--ink) 20%, var(--paper));
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:active) {
+      background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+    }
+  }
+}
+
+/* One that leaves what the sheet is about, or takes it away, stands apart. */
+.settings > .setting.apart {
+  border-top: 2px solid var(--ink);
+  font-weight: 600;
 }
 
 /* A button stands at its row's end while nothing is said before it. */
@@ -130,14 +205,16 @@
 }
 
 /* What is typed in takes the wider part of its row, as a choice may. */
-#options .field:not(.long) > :is(input, select),
+.more .field:not(.long) > :is(input, select),
 .setting > select {
   flex: 0 1 60%;
   min-width: 0;
 }
 
-.setting > .segmented {
-  max-width: 70%;
+/* One that can't be typed in now has no edge to say that it can. */
+.more .field > :is(input, textarea)[readonly] {
+  background: none;
+  border-color: transparent;
 }
 
 /* A row with a joined choice has room for the thickest edge a look draws round
@@ -152,9 +229,52 @@
   min-height: var(--control);
 }
 
+/* A word too long for its share of the row, where letters are set large, breaks. */
+.setting > .segmented {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .setting > .segmented > :is(button, label) {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* Less at the left, more at the right, and between them what it is now, as wide
+   whatever that is. */
+.stepped {
+  flex: 0 1 auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 6.5rem) auto;
+  align-items: center;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+
+  > button {
+    min-width: var(--control);
+    padding: 0 var(--space-4);
+  }
+
+  > button:not(:first-child, :last-child) {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  > :nth-child(2) {
+    font-weight: 600;
+  }
+}
+
+/* The lengths as one joined choice over the pictures. */
+.more .lengths {
+  display: flex;
+
+  > .tool {
+    flex: 1 1 0;
+    min-width: 0;
+    border-color: var(--edge);
+  }
 }
 
 /* A switch: a track with a knob at its off end, and at the other end, on the
@@ -209,117 +329,19 @@ input[role='switch']:disabled {
   display: none;
 }
 
-:is(.fold > summary, .about > .setting) > .icon {
+.fold > summary > .icon {
   flex: none;
   width: 1rem;
   height: 1rem;
   color: var(--soft);
 }
 
-:is(.fold:not([open]) > summary, .about > .build) > .icon {
+.fold:not([open]) > summary > .icon {
   rotate: -90deg;
 }
 
 .fold > .folded {
   padding: var(--space-4) 0 var(--space-12) var(--space-12);
-}
-
-/* A row that leaves the panel, for what changed or for another site, is a row
-   like the others, with no box round it. */
-#options .about > .setting {
-  padding: 0;
-  background: none;
-  border-inline: none;
-  border-bottom: none;
-  border-radius: 0;
-  box-shadow: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: start;
-  text-decoration: none;
-  text-transform: none;
-}
-
-/* Under the pointer and held down it is told as any button is. */
-@media (hover: hover) {
-  #options .about > .setting:hover {
-    background: color-mix(in srgb, var(--ink) 9%, var(--paper));
-  }
-}
-
-#options .about > .setting:active {
-  background: color-mix(in srgb, var(--ink) 20%, var(--paper));
-}
-
-/* A low screen, as a phone's on its side, has no room to keep the foot in sight.
-   It scrolls with the part, under tabs that stay, so that what is done with the
-   open score is there as the panel opens. The panel is wider for the same. */
-@media screen and (max-height: 500px) {
-  #options {
-    --room: 0.5;
-    --popover-width: min(640px, var(--to) - var(--from));
-  }
-
-  #options > .popover-body {
-    display: block;
-    overflow: hidden auto;
-  }
-
-  #options .part {
-    overflow: visible;
-  }
-
-  /* The other part would have the foot under it as far down as its own end. */
-  #options .part[data-off] {
-    display: none;
-  }
-
-  /* What is done with what is open comes first, so that it is in sight as the
-     panel opens. */
-  #options .done-with {
-    order: -1;
-  }
-}
-
-/* What is done with what is open: buttons side by side, three to a line, each
-   as wide as the others, and fewer to a line where letters are so large that a
-   third holds no word. What one of them holds stands in their place, so that
-   the panel is as high with either in sight. */
-.done-with {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.done-with > .actions {
-  grid-area: 1 / 1;
-  align-content: start;
-}
-
-.actions {
-  display: grid;
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(max(5.5rem, (100% - 2 * var(--space-8)) / 3), 1fr)
-  );
-  gap: var(--space-8);
-}
-
-.actions[data-off] {
-  visibility: hidden;
-}
-
-/* Words on two lines have the room for them, with a mouse too. */
-.actions .tool {
-  height: auto;
-  min-height: var(--control);
-  padding-inline: var(--space-4);
-  line-height: 1.15;
-}
-
-:is(.actions, .import-sound, .ways) .tool:not([aria-expanded='true']) {
-  background: var(--paper);
-  border-color: var(--edge);
 }
 
 /* The 24 words that bring the secret back, numbered, three abreast. */
@@ -412,4 +434,16 @@ input[role='switch']:disabled {
 /* The mark of a score that a place has kept. */
 .kept-mark {
   margin-left: var(--space-4);
+}
+
+/* The fret has a row, and under it stand the two ways to put the capo there. */
+.capo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--space-6);
+  padding-bottom: var(--space-6);
+
+  > .setting {
+    grid-column: 1 / -1;
+  }
 }

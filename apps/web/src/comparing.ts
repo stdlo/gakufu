@@ -12,12 +12,15 @@ import { TRUE_COPY } from './comparedWords.ts'
 import {
   byApp,
   measuresCompared,
+  NORMAL,
   refuse,
   selectedSpan,
   VIEW,
   withSelection,
   type Editor,
 } from './editor.ts'
+import { settle } from './issueActions.ts'
+import { issuesOf } from './issues.ts'
 import { goToMeasure, select } from './selection.ts'
 
 // How far comparing a score has come: '12 of 40 compared'.
@@ -68,13 +71,16 @@ export function endComparing(editor: Editor): Editor {
 
 const ALL_COMPARED = 'Every measure is compared.'
 
-// Ticks the measures that are compared, and goes on to the next that is not
-// ticked. One that is ticked stays so, so that a press too many takes nothing
-// back.
+// Ticks the measures that are compared, settles what was in doubt in those alone,
+// and goes on to the next that is not ticked. One that is ticked stays so, so that
+// a press too many takes nothing back.
 export function tickCompared(editor: Editor): Editor {
-  const { last } = selectedSpan(editor)
-  const score = setCompared(editor.score, measuresCompared(editor), true)
-  const ticked = { ...withSelection(editor), mode: VIEW, score }
+  const { first, last } = selectedSpan(editor)
+  const settled = issuesOf(editor.score)
+    .filter((issue) => first <= issue.first && issue.last <= last)
+    .reduce(settle, { ...editor, mode: NORMAL })
+  const score = setCompared(settled.score, measuresCompared(settled), true)
+  const ticked = { ...withSelection(settled), mode: VIEW, score }
   const next = nextToCompare(score, last + 1)
   return next === undefined
     ? refuse(ticked, ALL_COMPARED)

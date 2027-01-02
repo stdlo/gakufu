@@ -4,13 +4,13 @@ import { HelpOpener } from './Help.tsx'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { ListSteps, type ReadIn } from './ListSteps.tsx'
-import { OptionsOpener } from './Options.tsx'
+import { MoreOpener } from './more/Sheet.tsx'
 import { usePointer } from './pointer.ts'
 import { useScoreDress } from './settings.ts'
 import { useWholeRow } from './wholeRow.ts'
 
 // The bar over what is open, whatever kind it is: the way back, its name, the
-// tools of its kind, and at the end the button for the full screen and Options.
+// tools of its kind, and at the end the button for the full screen and •••.
 // It keeps its room while the screen is full, so that nothing under it moves.
 // The way back and the button that brings the rest again stay in sight there,
 // each in its place, on the paper of the page. What belongs together is a `pod`,
@@ -29,7 +29,7 @@ export function PieceBar(props: {
   // What stands between Help and the button for the full screen.
   beforeEnd?: React.ReactNode
   // Whether it is a few round buttons over the page, which has the screen. What
-  // ends the full screen then stands where Options does.
+  // ends the full screen then stands where ••• does.
   isBare?: boolean
   children: React.ReactNode
 }) {
@@ -37,7 +37,7 @@ export function PieceBar(props: {
   const bar = useRef<HTMLElement>(null)
   useWholeRow(bar, props.leastNeeded)
   const dress = useScoreDress()
-  // A finger has Help in Options.
+  // A finger has Help in the app's page of •••.
   const isByTouch = usePointer() === 'touch'
   const toggles = isFull ? 'Show the bars' : 'Full screen'
   return (
@@ -71,7 +71,7 @@ export function PieceBar(props: {
             <span>Full screen</span>
           </button>
         )}
-        {!(props.isBare && isFull) && <OptionsOpener isNamed />}
+        {!(props.isBare && isFull) && <MoreOpener />}
       </div>
     </header>
   )

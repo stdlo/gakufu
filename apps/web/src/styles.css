@@ -12,13 +12,13 @@
    attribute and not `light-dark()`, which the build rewrites into rules
    that follow the system alone. No colour is set before the attributes
    are, so a page still loading has the browser's own ground, light or
-   dark as the system is. A picture of a choice in Options carries the
+   dark as the system is. A picture of a choice in Look carries the
    same attributes, so the rules that set variables name no element. */
 :root {
   color-scheme: light dark;
   /* Every gap, padding, and margin is one of these steps, in pixels as wide
      as its name says, and the wider ones, below, a quarter less but in
-     Options. */
+     •••. */
   --room: 0.75;
   --space-2: 2px;
   --space-4: 4px;
@@ -83,9 +83,9 @@
   --touch: 48px;
 }
 
-/* Worked out for the page, and again for Options, whose room is its own. */
+/* Worked out for the page, and again for the sheets, whose room is their own. */
 :root,
-#options {
+.popover.more {
   --space-8: calc(8px * var(--room));
   --space-12: calc(12px * var(--room));
   --space-16: calc(16px * var(--room));

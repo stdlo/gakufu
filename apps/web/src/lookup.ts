@@ -90,7 +90,7 @@ export type KeyPress = Pick<
 // Where a key is pressed, as far as it decides what the key does: the
 // mode, the instrument of the part the selection is in, in Lyrics whether
 // the note has several words already, as those of a chord sheet do, how
-// Options has one note of a chord reached, the arrow keys read, and the
+// the settings have one note of a chord reached, the arrow keys read, and the
 // browser's key to load the page again used, whether the score is being
 // read, whether the letters are a piano's keys, and whether the score is
 // compared with its original page, for one that can be.
@@ -112,7 +112,7 @@ export function isPlayed(key: string, where: Where): boolean {
   return where.isTyping === true && /^[A-Z;']$/.test(key)
 }
 
-// What an arrow key counts as while Options has the arrows do what the
+// What an arrow key counts as while the settings have the arrows do what the
 // letters under the right hand do: alone it moves as its letter does, and
 // with Shift, up and down change the pitch as Shift with K and J do.
 const ARROWS_AS_LETTERS: Record<string, string> = {
@@ -238,7 +238,7 @@ export function isThere({ comparing }: Command, where: Where): boolean {
   return !comparing || comparing === where.comparing
 }
 
-// Whether a command's key is one that Options has on, or is no choice there.
+// Whether a command's key is one that the settings have on, or is no choice there.
 export function isChosen(command: Command, where: Where): boolean {
   const { chordKeys, redoKey } = command
   return (

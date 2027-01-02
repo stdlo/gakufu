@@ -47,13 +47,15 @@ export function WordSizes() {
 export function SongTools(props: {
   // How far the song is from the key it was written in.
   semitones: number
+  // The key it is in, where it has one.
+  named?: string | undefined
   does: Going['does']
   isWaiting: boolean
   onTranspose: (semitones: number) => void
   onPlay: () => void
   onScroll: () => void
 }) {
-  const { semitones, does, isWaiting, onTranspose } = props
+  const { semitones, named, does, isWaiting, onTranspose } = props
   const isPlaying = does === 'playing'
   const starts = isPlaying ? 'Pause' : 'Play'
   const { songShapes } = useSettings()
@@ -67,6 +69,7 @@ export function SongTools(props: {
       <WordSizes />
       <Transpose
         semitones={semitones}
+        named={named}
         onChange={(to) => onTranspose(to - semitones)}
       />
       <div className="goes" role="group" aria-label="Playing">

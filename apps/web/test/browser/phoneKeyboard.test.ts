@@ -1,6 +1,7 @@
 // The app on a phone's screen: the keyboard a finger changes a score with, and
 // what stays in reach beside them.
 
+import { goOn, openMore } from './editorPage.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
@@ -12,10 +13,10 @@ import { drawnAtWidth } from './laidOut.ts'
 import { printedPdf } from './madeBook.ts'
 import { putBook, savedScore } from './savedScore.ts'
 import {
+  find,
   UPRIGHT,
   assertUsable,
   fingerOn,
-  moved,
   newScore,
   newSong,
   notehead,
@@ -34,11 +35,9 @@ import {
 import {
   barsOnTheWay,
   checkMinuet,
-  drawnPlaces,
   isInReach,
   namedBar,
   openIssues,
-  openMinuet,
   pianoKey,
 } from './phoneScreenPage.ts'
 
@@ -47,14 +46,12 @@ test('on a phone the piano keys are asked for from Find, are there while notes a
   await openSample(page, 'Ode to Joy')
   const keys = page.locator('.entry-piano button')
   const ask = async () => {
-    await page.getByRole('combobox', { name: 'Find' }).fill('piano')
+    await find(page, 'piano')
     await page.getByRole('option', { name: 'Piano', exact: true }).tap()
   }
-  await press(page, 'Options', 'Find')
   await ask()
   await keys.first().waitFor()
   await page.locator('.entry-piano [data-midi="69"]').tap()
-  await change(page, 'Search')
   await ask()
   assert.equal(await keys.count(), 0)
   assert.deepEqual(await stored(page, 'Ode to Joy'), [
@@ -203,10 +200,11 @@ test(
 test('Help in a score tells a finger what a tap does, and no mode or key', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Options', 'Help')
+  await press(page, 'More')
+  await goOn(page, 'Gakufu', 'Help')
   const help = page.getByRole('dialog', { name: 'Help' })
   await help.getByRole('heading', { name: 'By touch' }).waitFor()
-  await help.getByText('Tap a note, then “Change”, or hold it').waitFor()
+  await help.getByText('Hold a note, or tap it and then “Change”').waitFor()
   assert.equal(
     await help.getByRole('heading', { name: 'Keys here' }).count(),
     0,
@@ -238,11 +236,11 @@ test('the circle’s More pastes once more what was copied and pasted', async ()
   assert.deepEqual(errors, [])
 })
 
-test('a change “This score” refuses while viewing has the Change button beside it in the menu, which stays open for the change', async () => {
+test('a change a score’s sheet refuses while viewing has the Change button beside it, and the sheet stays open for the change', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Jingle Bells')
-  await press(page, 'Options')
-  const menu = page.getByRole('dialog', { name: 'Options' })
+  await openMore(page, 'Instrument and sound')
+  const menu = page.locator('#more')
   const change = menu.getByRole('button', { name: 'Piano', exact: true })
   // A dimmed tool is still pressed, to be told why.
   await change.tap({ force: true })
@@ -252,7 +250,7 @@ test('a change “This score” refuses while viewing has the Change button besi
     .waitFor()
   const offer = menu.locator('.offer').getByRole('button')
   assert.equal(await offer.textContent(), 'Change')
-  await assertUsable(page, 'This score, with what it refused')
+  await assertUsable(page, 'The sheet of a score, with what it refused')
   await offer.tap()
   assert.equal(await modeNow(page), 'normal')
   assert.equal(await menu.isVisible(), true)
@@ -263,18 +261,19 @@ test('a change “This score” refuses while viewing has the Change button besi
   assert.deepEqual(errors, [])
 })
 
-test('a title, a composer, and a recorder’s size refused while viewing are said so in Options, and set there after Change', async () => {
+test('a title, a composer, and a recorder’s size refused while viewing are said so in the sheet, and set there after Change', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Jingle Bells')
-  const menu = page.getByRole('dialog', { name: 'Options' })
+  const menu = page.locator('#more')
   const refusal = menu.getByRole('status').getByText('Viewing.')
   const title = menu.getByRole('textbox', { name: 'Title' })
   const alto = menu.getByRole('button', { name: 'Alto' })
-  await press(page, 'Options')
+  await openMore(page, 'Instrument and sound')
   // A dimmed answer is still pressed, to be told why.
   await alto.tap({ force: true })
   await refusal.waitFor()
-  await press(page, 'Close', 'Options')
+  await press(page, 'Close')
+  await openMore(page, 'Name, composer')
   await refusal.waitFor({ state: 'detached' })
   // Nor does the field look as if it could be typed in.
   const edge = () =>
@@ -286,6 +285,8 @@ test('a title, a composer, and a recorder’s size refused while viewing are sai
   assert.notEqual(await edge(), 'rgba(0, 0, 0, 0)')
   await title.fill('Bells')
   await menu.getByRole('textbox', { name: 'Composer' }).fill('Pierpont')
+  await press(page, 'Back')
+  await goOn(page, 'Instrument and sound')
   await alto.tap()
   const { composer, parts } = await savedScore(page, 'Bells')
   assert.equal(composer, 'Pierpont')
@@ -294,14 +295,15 @@ test('a title, a composer, and a recorder’s size refused while viewing are sai
 })
 
 for (const [width, height] of UPRIGHT) {
-  test(`“This score” has the speed and the tempo at the start, on a screen ${width} wide`, async () => {
+  test(`a score’s sheet has the speed and the tempo at the start, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
-    await press(page, 'Options')
-    const menu = page.getByRole('dialog', { name: 'Options' })
+    await press(page, 'More')
+    const menu = page.locator('#more')
     await menu.getByRole('slider', { name: 'Speed' }).fill('0.7')
     await menu.getByText('70%', { exact: true }).waitFor()
-    await assertUsable(page, 'This score')
+    await assertUsable(page, 'The sheet of a score')
+    await goOn(page, 'Name, composer')
     const tempo = menu.getByRole('textbox', { name: 'Tempo' })
     await tempo.tap()
     await menu.locator('.offer').getByRole('button').tap()
@@ -340,8 +342,8 @@ test(
   async () => {
     const { page, errors } = await openApp()
     await openSample(page, 'Ode to Joy')
-    await press(page, 'Options')
-    const menu = page.getByRole('dialog', { name: 'Options' })
+    await press(page, 'More')
+    const menu = page.locator('#more')
     const slider = menu.getByRole('slider', { name: 'Speed' })
     const box = await slider.boundingBox()
     assert.ok(box)
@@ -374,7 +376,7 @@ test(
 test('under a finger a press selects no words and flashes nothing grey, but where words are typed', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Options')
+  await press(page, 'More')
   const pressed = (shown: Locator) =>
     shown.first().evaluate((element) => {
       const style = getComputedStyle(element)
@@ -384,9 +386,10 @@ test('under a finger a press selects no words and flashes nothing grey, but wher
       ]
     })
   const none = ['none', 'rgba(0, 0, 0, 0)']
-  for (const selector of ['.heading', '.speed', '#options button', 'a']) {
+  for (const selector of ['.heading', '.speed', '#more button', 'a']) {
     assert.deepEqual(await pressed(page.locator(selector)), none, selector)
   }
+  await goOn(page, 'Name, composer, and tempo')
   const tempo = page.getByRole('textbox', { name: 'Tempo' })
   assert.deepEqual(await pressed(tempo), ['text', 'rgba(0, 0, 0, 0)'])
   assert.deepEqual(errors, [])
@@ -394,18 +397,18 @@ test('under a finger a press selects no words and flashes nothing grey, but wher
 
 test('Help, the menus, and the button a notice offers are named and large enough on a screen 360 wide', async () => {
   const { page, errors } = await openApp(360)
-  await press(page, 'Options', 'Help')
+  await press(page, 'More', 'Help')
   await assertUsable(page, 'Help on the library')
   await press(page, 'Close')
   await openSample(page, 'Ode to Joy')
-  await press(page, 'Options')
-  await assertUsable(page, 'This score')
-  await press(page, 'Help')
+  await press(page, 'More')
+  await assertUsable(page, 'The sheet of a score')
+  await goOn(page, 'Gakufu', 'Help')
   await page.getByRole('searchbox', { name: 'Search Help' }).fill('rest')
   await assertUsable(page, 'Help, searched')
   await press(page, 'Close')
   await change(page)
-  for (const menu of ['Measure', 'Marks']) {
+  for (const menu of ['This measure', 'Marks']) {
     await change(page, menu)
     await assertUsable(page, menu)
     await press(page, 'Close')
@@ -421,155 +424,86 @@ test('on a phone a score with four issues is walked down to none by taps', async
   await page.locator('input[type=file]').setInputFiles(FOUR_ISSUES)
   await page.locator('.systems svg').first().waitFor()
   await openIssues(page)
-  const list = page.getByLabel('Issues', { exact: true })
-  const lines = list.locator('.issue-line')
-  assert.equal(await lines.count(), 4)
+  const strip = page.getByRole('region', { name: 'Issues' })
+  const pressIt = (name: string) => strip.getByRole('button', { name }).tap()
+  await strip.getByText('1 of 4').waitFor()
 
-  // A tap on a mark on the page goes to it, and its line has the buttons.
+  // A tap on a mark on the page goes to it.
+  await pressIt('Next')
+  await strip.getByText('2 of 4').waitFor()
   await page.locator('.overlay .issue-mark', { hasText: 'short' }).tap()
   assert.equal(await modeNow(page), 'view')
-  await list.getByRole('button', { name: 'Fill with rests' }).tap()
-  assert.equal(await lines.count(), 3)
+  await pressIt('Fill with rests')
+  await strip.getByText('3 issues are left.').waitFor()
   // That turned editing on, and Undo is in sight for it.
   assert.equal(await modeNow(page), 'normal')
   await stepWith(page, 'Undo')
-  assert.equal(await lines.count(), 4)
-  await list.getByRole('button', { name: 'Fill with rests' }).tap()
-  assert.equal(await lines.count(), 3)
-  await lines.first().tap()
-  await list.getByRole('button', { name: 'Fine as written' }).tap()
-  await list.getByRole('button', { name: 'Fine as written' }).tap()
-  assert.equal(await lines.count(), 1)
-  await list.getByRole('button', { name: 'Fine as written' }).tap()
-  await list.getByText('No issues.').waitFor()
+  await strip.getByText('1 of 4').waitFor()
+  await pressIt('Fill with rests')
+  await pressIt('Next')
+  for (const left of [3, 2, 1]) {
+    await strip.getByText(`1 of ${left}`).waitFor()
+    await pressIt('It’s right')
+  }
+  await strip.getByText('Nothing is in doubt.').waitFor()
   await press(page, 'Done')
   assert.equal(await page.locator('.overlay .issue-tag').count(), 0)
   assert.deepEqual(errors, [])
 })
 
-for (const [width, height, hasRoom] of [
-  [390, 844, false],
-  [820, 1180, true],
-] as const) {
-  test(`“Issues” in “This score” says how many there are and opens the list, ${hasRoom ? 'with the original page beside it' : 'over the score alone'}, on a screen ${width} wide`, async () => {
-    const { page, errors } = await openApp(width, height)
-    await openMinuet(page)
-    const pages = page.getByRole('complementary', { name: 'Original pages' })
-    await press(page, 'Options')
-    await page.getByRole('switch', { name: 'Original pages' }).tap()
-    await pages.waitFor({ state: 'detached' })
-    await page.getByRole('button', { name: /^Issues \d+$/ }).tap()
-    await page.getByLabel('Issues', { exact: true }).waitFor()
-    assert.equal(await page.locator('#options').isVisible(), false)
-    assert.equal(await page.locator('.sheet').isVisible(), true)
-    assert.equal(await pages.count(), hasRoom ? 1 : 0)
-    await assertUsable(page, 'The list of issues')
-    assert.deepEqual(errors, [])
-  })
-}
-
 for (const [width, height, music] of [
   [390, 844, 370],
-  [820, 1180, 390],
-  [1180, 820, 560],
+  [820, 1180, 800],
+  [1180, 820, 1160],
 ] as const) {
-  test(`while a score read from a page is checked, its music is at least ${music} pixels wide with a whole line in sight, and the line being checked and its measure in the score and on the page are in reach, on a screen ${width} by ${height}`, async () => {
+  test(`“Issues” in the score’s sheet goes through what is in doubt over the music, which keeps its width of ${music} and a whole line in sight, with the line of the scan over it, on a screen ${width} by ${height}`, async () => {
     const { page, errors } = await openApp(width, height)
-    const list = await checkMinuet(page)
-    const line = list.locator('.issue-line', { hasText: 'Measure 13,' })
-    const inScore = page.locator('.overlay .issue-tag.current')
-    const onPage = page.locator('.source-page .current')
-    const original = list.getByRole('button', { name: 'Original' })
-    await line.tap()
+    const strip = await checkMinuet(page)
+    assert.equal(await page.locator('#more').isVisible(), false)
+    await strip.getByText('1 of 4').waitFor()
+    await strip.getByRole('button', { name: 'Next' }).tap()
+    await strip.getByText('2 of 4').waitFor()
+    const inScore = page.locator('.overlay .issue-tag.current').first()
+    const onPage = strip.locator('.close-up .current').first()
+    await assertUsable(page, 'The strip')
     await change(page)
     // The piano keys leave the least room.
     for (const mode of ['normal', 'notes']) {
-      if (mode === 'notes') await change(page, 'Notes')
+      if (mode === 'notes') await press(page, 'Done', 'Write')
       await drawnAtWidth(page)
       const drawn = await page.locator('.systems').boundingBox()
       assert.ok(drawn && drawn.width >= music, `${drawn?.width} in ${mode}`)
       // A line of a piano's music is 170 pixels high with its two staves.
       const room = await page.locator('.sheet').boundingBox()
       assert.ok(room && room.height >= 200, `${room?.height} high in ${mode}`)
-      assert.equal(await isInReach(line), true, `the line in ${mode}`)
       assert.equal(await isInReach(inScore), true, `the score in ${mode}`)
-      // Where the page is not in sight, one tap brings it.
-      const isTurned = await original.isVisible()
-      assert.equal(isTurned, width === 390)
-      if (isTurned) await original.tap()
       assert.equal(await isInReach(onPage), true, `the page in ${mode}`)
-      assert.equal(await isInReach(line), true, `the line by the page`)
-      if (isTurned) await original.tap()
     }
     assert.deepEqual(await troubles(page), [])
     assert.deepEqual(errors, [])
   })
 }
 
-test('the measure on the page and the line being checked stay in reach when the list and the piano keys take room from them', async () => {
-  const { page, errors } = await openApp(1180, 820)
-  await openMinuet(page)
-  // Measure 28 is low on the page, and in the last line of the list.
-  await page.locator('.source-page > div').nth(28).tap()
-  await openIssues(page)
-  await change(page, 'Notes')
-  await drawnAtWidth(page)
-  await drawnPlaces(page)
-  assert.equal(await isInReach(page.locator('.source-page .current')), true)
-  const line = page.locator('.issues [aria-current] .issue-line')
-  assert.equal(await isInReach(line), true)
-  assert.deepEqual(errors, [])
-})
-
-test('on a phone “Original” puts the page in the score’s place and the score back where it was, and a tap on a measure of the page goes to it in the score', async () => {
+test('on a phone a tap on the line of the scan opens the whole page beside the score, a tap on a measure of it goes there, and “Whole page” folds it to the line again', async () => {
   const { page, errors } = await openApp()
-  const list = await checkMinuet(page)
-  const original = list.getByRole('button', { name: 'Original' })
-  const score = page.locator('.sheet')
+  const strip = await checkMinuet(page)
   const pages = page.getByRole('complementary', { name: 'Original pages' })
-  await list.locator('.issue-line', { hasText: 'Measure 13,' }).tap()
-  assert.deepEqual(
-    [await score.isVisible(), await pages.isVisible()],
-    [true, false],
-  )
-  const before = await drawnPlaces(page)
-  await original.tap()
-  assert.equal(await original.getAttribute('aria-pressed'), 'true')
-  assert.deepEqual(
-    [await score.isVisible(), await pages.isVisible()],
-    [false, true],
-  )
-  await original.tap()
-  assert.equal(await original.getAttribute('aria-pressed'), 'false')
-  assert.equal(await score.isVisible(), true)
-  assert.deepEqual(moved(before, await drawnPlaces(page)), [])
-
-  await original.tap()
-  await page.locator('.source-page > div').nth(3).tap()
-  assert.deepEqual(
-    [await score.isVisible(), await pages.isVisible()],
-    [true, false],
-  )
+  assert.equal(await pages.count(), 0)
+  await strip.getByRole('button', { name: 'Show the whole page' }).tap()
+  await pages.waitFor()
+  assert.equal(await page.locator('.sheet').isVisible(), true)
+  const third = page.locator('.source .source-page > div').nth(3)
+  await third.tap()
+  await page.locator('.source .source-page > div.current').waitFor()
   assert.equal(
-    await page
-      .locator('.source-page > div')
-      .nth(3)
-      .evaluate((measure) => measure.matches('.current')),
+    await third.evaluate((measure) => measure.matches('.current')),
     true,
   )
-
-  // Without the list both are in sight, and it opens with the score.
-  await original.tap()
-  await list.getByRole('button', { name: 'Close' }).tap()
-  assert.deepEqual(
-    [await score.isVisible(), await pages.isVisible()],
-    [true, true],
-  )
-  await openIssues(page)
-  assert.deepEqual(
-    [await score.isVisible(), await pages.isVisible()],
-    [true, false],
-  )
+  await strip.getByRole('button', { name: 'Whole page' }).tap()
+  await pages.waitFor({ state: 'detached' })
+  await strip.getByRole('button', { name: 'Show the whole page' }).waitFor()
+  await strip.getByRole('button', { name: 'Close' }).tap()
+  await strip.waitFor({ state: 'detached' })
   assert.deepEqual(errors, [])
 })
 
@@ -613,13 +547,13 @@ for (const [width, height] of UPRIGHT) {
     )
     await openSample(page, 'Ode to Joy')
     const aboutKeys = async () => {
-      await press(page, 'Options')
-      await page.getByRole('tab', { name: 'Gakufu' }).tap()
+      await press(page, 'More')
+      await goOn(page, 'Gakufu', 'Look')
       const shown = await page
-        .getByText('Keys and mouse', { exact: true })
+        .getByRole('switch', { name: 'Key hints' })
         .isVisible()
       await press(page, 'Close')
-      await press(page, 'Options', 'Find')
+      await find(page, 'tempo')
       const typed = await page.locator('[role=option] code').first().isVisible()
       await page.keyboard.press('Escape')
       return { shown, typed }
