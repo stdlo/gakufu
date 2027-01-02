@@ -12,6 +12,7 @@ import {
   newFolder,
   startOnNode,
 } from '../../../../services/place/test/testPlace.ts'
+import { makeList } from './begun.ts'
 import { address } from './app.ts'
 import { BOOK, photosOf } from './bookPages.ts'
 import { printedPdf } from './madeBook.ts'
@@ -37,7 +38,6 @@ import {
   keepChosen,
   kept,
   linesWhen,
-  makeList,
   notedRev,
   openBook,
   openPanel,
@@ -99,7 +99,7 @@ test('the pages of a book, or of all in a list, are kept on a device ahead, and 
     .getByText('Not on this device')
     .waitFor({ state: 'detached' })
 
-  await makeList(phone, 'Lesson', ['Finger book'])
+  await makeList(phone, 'Lesson', 'Finger book')
   await toLibrary(phone)
   await chooseFor(phone, 'Lesson', 'Remove from this device')
   await isAway.waitFor()

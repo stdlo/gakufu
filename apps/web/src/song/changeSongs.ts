@@ -32,14 +32,8 @@ export async function duplicateSong(song: Song): Promise<string> {
 }
 
 // Stores a song with no words yet, and resolves with its id.
-export async function beginSong(
-  title: string,
-  artist: string,
-): Promise<string> {
-  const song = withFields(newSong(newId()), {
-    title,
-    ...(artist && { artist }),
-  })
+export async function beginSong(title: string): Promise<string> {
+  const song = withFields(newSong(newId()), { title })
   await saveSong(song)
   return song.id
 }

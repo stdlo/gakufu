@@ -1,3 +1,4 @@
+import { CommandField } from './CommandField.tsx'
 import { partAt, printedLines } from '@gakufu/core'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { TransposeOpener } from './Transpose.tsx'
@@ -28,7 +29,6 @@ import { Speed } from './Speed.tsx'
 import { getEditor, update, useEditor } from './store.ts'
 import { hint, Tool, type Run } from './Tool.tsx'
 import { ToolsButton } from './ToolsButton.tsx'
-import { TypedField } from './TypedField.tsx'
 
 // What can be shown under the staves of a part, each with its command.
 const ROWS = [
@@ -70,28 +70,6 @@ const HELD = {
   'Turn into…': [PART_AS_SCORE, MAKE_SONG],
 }
 type Held = keyof typeof HELD
-
-// What a command sets, as a field.
-function CommandField({ command, run }: { command: Command; run: Run }) {
-  const { answered, ask, isLong, name, title } = command
-  const inForce = useEditor((editor) => answered?.(editor) ?? '')
-  const isHere = useEditor((editor) => isOffered(command, whereOf(editor)))
-  return (
-    <TypedField
-      label={name ?? title}
-      value={inForce}
-      isLong={isLong}
-      says={isHere ? ask : hint(command, isHere)}
-      onTyped={(typed) => {
-        const { score } = getEditor()
-        run(command, typed)
-        const now = getEditor()
-        return now.score !== score || now.notice === undefined
-      }}
-      refuse={isHere ? undefined : () => run(command)}
-    />
-  )
-}
 
 // What a choice says it is called: its title without the choice's name.
 function answerOf({ title }: Command): string {

@@ -668,8 +668,15 @@ test('a second tap soon after the first, on a note that the circle has opened ov
   await openAt(page, 1)
   const middle = await middleOf(page)
   // A note of the melody, and chords that are all their measure has.
-  for (const index of [34, 24, 40]) {
-    await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
+  // The last is scrolled clear of the bar at the foot.
+  for (const [index, top] of [
+    [34, 0],
+    [24, 0],
+    [40, 40],
+  ] as const) {
+    await page
+      .locator('.sheet')
+      .evaluate((sheet, top) => sheet.scrollTo(0, top), top)
     // Longer after the last tap than a second one comes.
     await page.waitForTimeout(400)
     const { x, y } = await notehead(page, index)

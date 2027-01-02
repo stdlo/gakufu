@@ -8,6 +8,7 @@ import { chromiumOnly } from '@gakufu/test-browser'
 import type { BrowserContextOptions, Locator, Page } from 'playwright'
 import type { Changelog } from '../../src/changelog.ts'
 import type { Build, Ran } from '../../src/lastBuild.ts'
+import { makeList } from './begun.ts'
 import { address, libraryListed, newContext } from './app.ts'
 import { builtApp } from './builtApp.ts'
 import {
@@ -2959,12 +2960,8 @@ test('where there is no status line, a button that is a sign alone says its name
     await pointsAt('button', 'More for Ode to Joy'),
     'More for Ode to Joy',
   )
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Sunday')
-  await page.getByRole('button', { name: 'Make a list' }).click()
-  const back = 'Back to the library'
-  assert.equal(await pointsAt('link', back), back)
+  await makeList(page, 'Sunday', 'Ode to Joy')
+  assert.equal(await pointsAt('button', 'Move Ode to Joy'), 'Drag, or ↑ and ↓')
 
   await dropFile(page, 'song.chopro', '{title: Sung}\n[C]La [G]la')
   await page.getByRole('heading', { name: 'Sung', level: 1 }).waitFor()

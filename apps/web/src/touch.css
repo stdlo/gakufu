@@ -133,6 +133,7 @@
   gap: var(--space-2);
   height: var(--cell);
   min-width: 0;
+  max-width: 7rem;
   padding-inline: var(--space-2);
 
   /* A word in two lines stands under a smaller sign. */
@@ -147,6 +148,7 @@
   /* As wide whatever is beside it, so that it stands in one place. */
   &.primary {
     flex: 0 0 20%;
+    margin-left: auto;
   }
 }
 

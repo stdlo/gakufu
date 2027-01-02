@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
 import { usePointer } from '../pointer.ts'
 import type { SongEditing } from './editing.ts'
 import { ToldItems } from './ToldBar.tsx'
@@ -21,6 +21,8 @@ export type Caret = { at: number }
 export function SongText(props: {
   text: NonNullable<SongEditing['text']>
   caret: Caret
+  // The boxes for what the song is called and whose it is.
+  names: ReactNode
   // What is to be known of the names of its chords, if anything is.
   note: string | undefined
   // Whether to ask if it is closed with some of it not in the song.
@@ -53,6 +55,7 @@ export function SongText(props: {
           <button onClick={props.onClose}>Close</button>
         </header>
       )}
+      <div className="names">{props.names}</div>
       <p>
         {props.note ??
           'Chords over the words, and a section’s name in brackets.'}

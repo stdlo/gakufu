@@ -890,7 +890,10 @@ test('the verses are typed as text with a button for each mark, which leaves the
     .locator('.systems')
     .getByText('ful', { exact: true })
     .tap({ force: true })
-  assert.equal(await page.getByRole('textbox').inputValue(), 'Joy-ful_ sing~it')
+  assert.equal(
+    await page.getByRole('textbox', { name: 'Paste a verse' }).inputValue(),
+    'Joy-ful_ sing~it',
+  )
   assert.deepEqual(await troubles(page), [])
   assert.deepEqual(await sliding(page), [])
   await press(page, 'Keep')

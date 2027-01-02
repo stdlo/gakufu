@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { BrowserContextOptions, Locator, Page } from 'playwright'
+import { addToList } from './begun.ts'
 import { address, libraryListed, newContext } from './app.ts'
 import {
   BOOK,
@@ -677,7 +678,7 @@ test('a book is renamed with its pieces, and the name, the order, and the scores
   await button(page, 'Keep 3').click()
   await button(page, 'Move Studies, No. 3').press('ArrowUp')
   await button(page, 'Remove Studies, No. 1').click()
-  await button(page, 'Add Ode to Joy').click()
+  await addToList(page, 'Ode to Joy')
   await page.getByLabel('Name', { exact: true }).fill('Lesson')
   await page.keyboard.press('Enter')
   await button(page, 'Move Lesson, No. 3').waitFor()
@@ -759,8 +760,10 @@ test('a book that an older app stored as a plain list is one row again, and its 
   await button(page, 'Keep 3').click()
   await button(page, 'Move Studies, No. 1').waitFor()
   // The score of all its pages is in it already.
+  await button(page, 'Add').click()
   await button(page, 'Add Ode to Joy').waitFor()
   assert.equal(await button(page, 'Add Studies').count(), 0)
+  await button(page, 'Close').click()
   await openInLibrary(page)
   await storeAsPlainList(page, 'Lesson')
   await page.reload()

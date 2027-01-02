@@ -1,11 +1,11 @@
-// The menus of pictures that the editing bar opens: what each has in it, by
-// what a person wants, and which commands stand there.
+// The menus of pictures that the editing bar and the page open: what each has in
+// it, by what a person wants, and which commands stand there.
 
 import type { Command, Group } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import type { Where } from './lookup.ts'
 
-export type MenuName = 'marks' | 'measure' | 'more'
+export type MenuName = 'marks' | 'measure' | 'start' | 'more'
 
 type Menu = {
   title: string
@@ -41,7 +41,18 @@ export const MENUS: Record<MenuName, Menu> = {
       { group: 'jumps', heading: 'Where to go' },
     ],
   },
+  // What the head of the first line says, which a press there opens.
+  start: {
+    title: 'Key, time, and instrument',
+    search: 'Find: flats, 3/4, guitar',
+    groups: [{ group: 'signature' }, { group: 'instrument' }],
+  },
   more: { title: 'Note', search: 'Find anything', groups: [{ group: 'more' }] },
+}
+
+// The popover that a menu opens in.
+export function menuId(menu: MenuName): string {
+  return `menu-${menu}`
 }
 
 // Whether a command is for the staff that the selection is on.

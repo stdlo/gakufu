@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { chromiumOnly, clipboardPermissions } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
+import { begin, makeList } from './begun.ts'
 import { address } from './app.ts'
 import { moved, places, swipe, swipeToRest, tapWith } from './phonePage.ts'
 import {
@@ -92,17 +93,12 @@ test('a tab under the names of its strings is a score, one longer than any song 
 
 test('“New” begins an empty song, with its text open to be typed, and what is typed is kept', async () => {
   const { page, errors } = await openApp()
-  await button(page, 'New').click()
-  await page.getByText('Song', { exact: true }).click()
-  await button(page, 'Make a song').click()
-  assert.equal(
-    await page.getByRole('alert').textContent(),
-    'A song needs a title.',
-  )
-  await page.getByLabel('Title').fill('Small Hours')
-  await page.getByLabel('Artist').fill('The Attic')
-  await button(page, 'Make a song').click()
+  await begin(page, 'Song')
   const text = page.getByLabel('Words, chords, and riffs')
+  await text.waitFor()
+  const named = page.getByRole('region', { name: 'Text of the song' })
+  await named.getByLabel('Title').fill('Small Hours')
+  await named.getByLabel('Artist').fill('The Attic')
   await text.fill('[Verse 1]\nAm       C\nThe clock is slow')
   // Each letter is on the sheet as it is typed.
   await sheet(page).getByRole('heading', { name: 'Verse 1' }).waitFor()
@@ -826,14 +822,7 @@ const LONG = [
 // Makes a list of these and opens the first of them, to be read.
 async function readList(page: Page, titles: string[]): Promise<void> {
   await toLibrary(page)
-  await press(button(page, 'New'))
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Evening')
-  await press(button(page, 'Make a list'))
-  for (const title of titles) {
-    await press(button(page, `Add ${title}`))
-    await button(page, `Move ${title}`).waitFor()
-  }
+  await makeList(page, 'Evening', ...titles)
   await press(button(page, 'Read'))
 }
 

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BrowserContextOptions, Page } from 'playwright'
+import { addToList, begin, makeList } from './begun.ts'
 import { address, libraryListed, newContext } from './app.ts'
 import { minuetScore } from './editorPage.ts'
 import { showKeyboard } from './phonePage.ts'
@@ -104,8 +105,7 @@ test('a book from before is one row, opens in place in its order, goes on where 
 async function addToBook(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: 'More for Studies' }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
-  await page.getByRole('button', { name: `Add ${title}` }).click()
-  await page.getByRole('button', { name: `Remove ${title}` }).waitFor()
+  await addToList(page, title)
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.locator('.book').waitFor()
 }
@@ -187,12 +187,8 @@ async function choose(page: Page, row: string, item: string): Promise<void> {
   await page.getByRole('menuitem', { name: item }).click()
 }
 
-async function makeList(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill(name)
-  await page.getByRole('button', { name: 'Make a list', exact: true }).click()
-  await page.getByRole('button', { name: 'Add Ode to Joy' }).click()
+async function keepList(page: Page, name: string): Promise<void> {
+  await makeList(page, name, 'Ode to Joy')
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('link', { name: new RegExp(`^${name}`) }).waitFor()
 }
@@ -200,7 +196,7 @@ async function makeList(page: Page, name: string): Promise<void> {
 test('a score, a book, and a list that were deleted are in the trash, each as one thing that says what it is, and nowhere else, and each is put back whole', async () => {
   const { page, errors } = await openLibrary()
   await putBook(page, 'Studies', 3)
-  await makeList(page, 'Evening')
+  await keepList(page, 'Evening')
   assert.equal(await trashOf(page).count(), 0)
   await choose(page, 'Jingle Bells', 'Delete')
   await choose(page, 'Evening', 'Delete')
@@ -275,13 +271,13 @@ test('a deleted list can be put back for 14 days, and nothing of it is kept once
   const { page, errors } = await openLibrary()
   const kept = () =>
     page.evaluate(() => localStorage.getItem('gakufu.deletedLists'))
-  await makeList(page, 'Evening')
+  await keepList(page, 'Evening')
   await choose(page, 'Evening', 'Delete')
   await emptyTrash(page)
   await trashOf(page).waitFor({ state: 'detached' })
   assert.equal(await kept(), null)
 
-  await makeList(page, 'Morning')
+  await keepList(page, 'Morning')
   await choose(page, 'Morning', 'Delete')
   await trashOf(page).waitFor()
   const visitAfter = async (hours: number) => {
@@ -384,11 +380,8 @@ test('a piece in a closed book is found, and shown with the name of its book', a
 test('a song comes first once it is opened, and goes in a list but not in a book', async () => {
   const { page, errors } = await openLibrary()
   await putBook(page, 'Studies', 2)
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.getByLabel('Title').fill('Paper Kites')
-  await page.getByText('Song', { exact: true }).click()
-  await page.getByRole('button', { name: 'Make a song' }).click()
-  await page.locator('.song').waitFor()
+  await begin(page, 'Song')
+  await page.getByLabel('Title').first().fill('Paper Kites')
   await page.getByRole('link', { name: 'Back to the library' }).click()
   const song = page.getByRole('link', { name: /^Paper Kites\s*Song · Today/ })
   await song.waitFor()
@@ -397,15 +390,13 @@ test('a song comes first once it is opened, and goes in a list but not in a book
   const add = page.getByRole('button', { name: 'Add Paper Kites' })
   await page.getByRole('button', { name: 'More for Studies' }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('button', { name: 'Add Ode to Joy' }).waitFor()
   assert.equal(await add.count(), 0)
+  await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Back to the library' }).click()
 
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Evening')
-  await page.getByRole('button', { name: 'Make a list', exact: true }).click()
-  await add.click()
+  await makeList(page, 'Evening', 'Paper Kites')
   await page.getByRole('link', { name: 'Back to the library' }).click()
   const list = page.getByRole('link', { name: /^Evening/ })
   await list.getByText(/^1 song/).waitFor()
@@ -682,10 +673,11 @@ test('“/” goes to the search from anywhere in the library, but not from wher
   await page.keyboard.press('Escape')
   assert.equal(await box.inputValue(), '')
 
-  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('button', { name: 'Paste a tab' }).click()
   await page.keyboard.type('1/2')
-  const title = page.getByRole('textbox', { name: 'Title' })
-  assert.equal(await title.inputValue(), '1/2')
+  const tab = page.getByRole('textbox', { name: 'Tab or chord sheet' })
+  assert.equal(await tab.inputValue(), '1/2')
   assert.equal(await box.inputValue(), '')
   assert.deepEqual(errors, [])
 })
@@ -931,10 +923,7 @@ test('Ctrl with O, F, the comma, and S is never left to the browser: in the libr
   await page.locator('.tools-over').waitFor()
   await pressAll('in the tools')
   await page.goto(`${address}#/`)
-  await page.getByRole('button', { name: 'New' }).click()
-  await page.getByLabel('Title').fill('Paper Kites')
-  await page.getByText('Song', { exact: true }).click()
-  await page.getByRole('button', { name: 'Make a song' }).click()
+  await begin(page, 'Song')
   await page.locator('.song').waitFor()
   await pressAll('in a song, while its text is typed')
   assert.deepEqual(errors, [])
@@ -972,7 +961,7 @@ test('“New list…” under “Add to a list…” makes a list that holds the
   ])
   await page.getByRole('menuitem', { name: 'New list…' }).click()
   const name = page.getByLabel('Name', { exact: true })
-  assert.equal(await name.inputValue(), 'New list')
+  assert.equal(await name.getAttribute('placeholder'), 'New list')
   assert.deepEqual(await page.locator('ol.rows .title').allTextContents(), [
     'Ode to Joy',
   ])

@@ -127,6 +127,65 @@
   font-style: italic;
 }
 
+/* A box over what is written there, in the same letters, with a line under it
+   that says that it can be typed in. What is under it keeps the page as it is. */
+.in-place {
+  position: relative;
+  display: block;
+
+  > .field {
+    position: absolute;
+    inset: 0;
+    display: grid;
+
+    > span {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+
+    > input {
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: none;
+      box-shadow: 0 1px 0 var(--edge);
+      font: inherit;
+      text-align: inherit;
+    }
+  }
+}
+
+@media screen {
+  .in-place > span {
+    color: transparent;
+  }
+}
+
+/* A finger has room to press each, the title above its letters and the composer
+   under theirs, whose letters are as large as Safari asks of a field. */
+:root[data-pointer='touch'] .heading {
+  p {
+    font-size: max(16px, 1rem);
+    line-height: 1.125;
+  }
+
+  .field {
+    min-height: var(--touch);
+  }
+
+  h2 .field {
+    top: auto;
+    align-content: end;
+  }
+
+  p .field {
+    bottom: auto;
+    align-content: start;
+  }
+}
+
 /* What the page says to the player, line by line as it was typed. */
 .page-text {
   margin: 0 0 var(--space-16);
@@ -163,6 +222,28 @@
 
 .printed {
   display: none;
+}
+
+/* Nothing of a button is seen over what the staff starts with until the mouse or
+   the keyboard is on it. */
+.starts > div {
+  position: absolute;
+
+  > button {
+    position: absolute;
+    inset: min(0px, (100% - var(--control)) / 2) 0;
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    border-color: transparent;
+    border-radius: var(--round-small);
+    background: none;
+    box-shadow: none;
+  }
+
+  > button:is(:hover, [aria-expanded='true']) {
+    border-color: var(--accent);
+  }
 }
 
 .overlay,

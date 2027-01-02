@@ -78,6 +78,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- While a score is changed its title and composer are typed over where they stand on the page, and a press on the clef, the key, or the time at its start opens one menu of its key, its time, and its instrument.
 - By touch Write brings up one keyboard with five tabs, Notes, Words, Chords, Fingers, and Marks, in place of a row of tools for each, and a tap on the music leaves the tab that is on as it is.
 - On a computer the modes have the same five names in the same order: “Chord names” is “Chords”, and Marks is one of them. Measures is the button “Whole measure”, and “Words as text” is “Paste a verse”. The old names still find them.
 - Marks by touch are pictures in sight, each put on the note that was touched and taken off by a second press, where they were a list in “+”.
@@ -433,6 +434,8 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- “New” has no form: Piano, Recorder, Guitar, Song, and List each make one at a press, called “New tune”, “New song”, or “New list” until it is named, and a tune has 16 measures of 4/4 in C.
+- A list's own page has the frame of a score: the way back, its name, and Options at the top, with Read and Add, which opens the rest of the library to add from, on the bar at the foot by touch.
 - By touch the pages of a book have the frame of a score: the way back, Undo, Redo, and Options at the top, and one bar at the foot with Previous, Next, Full screen, and Write, which the inks, “Eraser”, “Clear”, and “Done” take the place of. With a mouse Undo and Redo are on the top bar.
 - Where a piece stands in its list, as “1 of 2”, and the arrows to the one before and the next are in the middle of the top on every screen, and the bar they had at the foot is gone.
 - By touch the library's bar at the foot has Search, Import, Tools, and New, each with its word, drawn as the bar of a score is, where three of them were signs alone.

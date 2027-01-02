@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { BackLink } from './BackLink.tsx'
 import { changeList, listScores, loadList, type Listed } from './db.ts'
-import { goBack } from './goingBack.ts'
+import { FootBar } from './FootBar.tsx'
 import { HelpWithKeys } from './HelpPopover.tsx'
 import { Icon } from './icons.tsx'
 import { loadPages } from './lazy.ts'
@@ -12,14 +13,27 @@ import {
   withScoreAt,
   type ScoreList,
 } from './lists.ts'
+import { typedOver } from './names.ts'
+import { Options, OptionsOpener, WaysByTouch } from './Options.tsx'
 import { onSynced } from './place.ts'
 import { keepPlace } from './places.ts'
+import { usePointer } from './pointer.ts'
+import { Opener, Popover } from './Popover.tsx'
 import { ScrollBox } from './ScrollBox.tsx'
 import { useBoxesLeftBefore } from './takenBefore.ts'
 
-// A list's own page: its name, its scores in their order, each opened in the
-// list from here, moved by its handle, or taken out, and under them the rest
-// of the library, to add from.
+const ADD = 'add-to-list'
+
+// The name as its box holds it at first.
+function nameBox(name: string) {
+  const { value, ...rest } = typedOver(name)
+  return { ...rest, defaultValue: value }
+}
+
+// A list's own page: its name, and its scores in their order, each opened in the
+// list from here, moved by its handle, or taken out. Add has the rest of the
+// library, to add from, and Read opens the first. They stand in the one row at the
+// top, or for a finger on the bar at the foot, as on every screen.
 export function ListPage(props: { id: string }) {
   const { id } = props
   const [list, setList] = useState<ScoreList>()
@@ -31,6 +45,7 @@ export function ListPage(props: { id: string }) {
   // The score whose handle the keyboard is to stay on once it has moved.
   const moved = useRef<string>(undefined)
   useBoxesLeftBefore()
+  const isByTouch = usePointer() === 'touch'
 
   useEffect(() => {
     Promise.all([loadList(id), listScores()])
@@ -131,43 +146,50 @@ export function ListPage(props: { id: string }) {
     change((shown) => withScoreAt(shown, score.id, place.id))
   }
 
+  const read = first && (
+    <button
+      className="tool"
+      onClick={() => {
+        // A list is read from its start.
+        keepPlace(first.id, undefined)
+        location.hash = listAddress(id, first.id)
+      }}
+    >
+      <Icon name="book" />
+      <span>Read</span>
+    </button>
+  )
+  const add = (
+    <Opener popover={ADD} className="tool primary" isOff={others.length === 0}>
+      <Icon name="plus" />
+      <span>Add</span>
+    </Opener>
+  )
   return (
     <main className="library list-page" data-help="lists">
-      <header>
-        <a
-          className="tool"
-          href="#/"
-          aria-label="Back to the library"
-          onClick={goBack}
-        >
-          <Icon name="back" />
-        </a>
+      <header className="bar top" data-bare={isByTouch || undefined}>
+        <BackLink back={undefined} />
         <input
           aria-label="Name"
-          defaultValue={list.name}
+          {...nameBox(list.name)}
           maxLength={80}
           autoComplete="off"
           onBlur={(event) => {
             const name = event.target.value.trim()
-            if (!name) event.target.value = list.name
+            if (!name) event.target.value = nameBox(list.name).defaultValue
             else if (name !== list.name) void rename(name)
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur()
           }}
         />
-        {first && (
-          <button
-            className="primary"
-            onClick={() => {
-              // A list is read from its start.
-              keepPlace(first.id, undefined)
-              location.hash = listAddress(id, first.id)
-            }}
-          >
-            Read
-          </button>
+        {!isByTouch && (
+          <>
+            {read}
+            {add}
+          </>
         )}
+        <OptionsOpener isNamed />
       </header>
       <ScrollBox>
         {problem && (
@@ -221,27 +243,34 @@ export function ListPage(props: { id: string }) {
           ))}
         </ol>
         {scores.length === 0 && <p className="empty">Nothing here yet.</p>}
-        {others.length > 0 && (
-          <section aria-labelledby="add-to-list">
-            <h2 id="add-to-list">Add</h2>
-            <ul className="adding">
-              {others.map((stored) => (
-                <li key={stored.id}>
-                  <button
-                    aria-label={`Add ${stored.title}`}
-                    onClick={() =>
-                      change((shown) => withScore(shown, stored.id))
-                    }
-                  >
-                    <Icon name="plus" />
-                    <span>{stored.title}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
       </ScrollBox>
+      {isByTouch && (
+        <div className="foot">
+          <div className="under-score" data-over-page>
+            <FootBar label="List">
+              {read}
+              {add}
+            </FootBar>
+          </div>
+        </div>
+      )}
+      <Popover id={ADD} title="Add">
+        <ul className="pieces">
+          {others.map((stored) => (
+            <li key={stored.id}>
+              <button
+                className="tool"
+                aria-label={`Add ${stored.title}`}
+                onClick={() => change((shown) => withScore(shown, stored.id))}
+              >
+                <Icon name="plus" />
+                {stored.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Popover>
+      <Options ways={<WaysByTouch />} />
       <HelpWithKeys />
     </main>
   )

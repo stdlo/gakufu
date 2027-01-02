@@ -3,6 +3,7 @@
 
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
+import { openEmptyScore } from './begun.ts'
 import { address, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
 
@@ -138,12 +139,8 @@ export async function openSample(page: Page, title: string): Promise<void> {
   await page.locator('.systems svg').first().waitFor()
 }
 
-export async function newScore(page: Page, title: string): Promise<void> {
-  await press(page, 'New')
-  await page.getByLabel('Title').fill(title)
-  await page.getByLabel('Measures').fill('2')
-  await press(page, 'Make a score')
-  await page.locator('.systems svg').first().waitFor()
+export function newScore(page: Page, title: string): Promise<void> {
+  return openEmptyScore(page, title)
 }
 
 // Makes a song of words with chords over them, which opens it.

@@ -12,3 +12,20 @@ export function tooLongFor(
   const most = fits.length.toLocaleString('en')
   return `${kind === 'title' ? 'Title' : 'Composer'} too long. At most ${most} characters.`
 }
+
+// What is called so until somebody names it.
+export const UNNAMED = {
+  score: 'New tune',
+  song: 'New song',
+  list: 'New list',
+} as const
+
+// A name as a field holds it, which one that the app gave gives way in to the first
+// letter that is typed.
+export function typedOver(name: string): {
+  value: string
+  placeholder?: string
+} {
+  const isGiven = Object.values<string>(UNNAMED).includes(name)
+  return isGiven ? { value: '', placeholder: name } : { value: name }
+}

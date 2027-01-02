@@ -1,4 +1,4 @@
-import { textThatFits, type Sound } from '@gakufu/core'
+import type { Sound } from '@gakufu/core'
 import {
   HIGHEST_CAPO,
   timeOf,
@@ -15,48 +15,15 @@ import { Options, WaysByTouch } from '../Options.tsx'
 import { usePointer } from '../pointer.ts'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
 import { ToolsButton } from '../ToolsButton.tsx'
-import { TypedField } from '../TypedField.tsx'
 import { commonStrums } from './commonStrums.ts'
 import type { RiffPlace } from './conversions.ts'
 import type { Goer, Going } from './going.ts'
 import { HowPlayed, Sounds } from './HowPlayed.tsx'
+import { Names, type Change } from './Names.tsx'
 import { SONG_ACTIONS, type SongAction } from './songActions.ts'
-import { TRANSPOSE, type Changed } from './songLine.ts'
+import { TRANSPOSE } from './songLine.ts'
 import { transposedBy, WordSizes } from './SongTools.tsx'
 import { StrumArrows } from './StrumArrows.tsx'
-
-// Changes the song, and says whether it could.
-type Change = (change: (song: Song) => Changed) => boolean
-
-function Names(props: {
-  song: Song
-  onChange: Change
-  onRefused: (why: string) => void
-}) {
-  const { song, onChange, onRefused } = props
-  const name = (fields: { title: string } | { artist: string | undefined }) =>
-    onChange((song) => ({ song: withFields(song, fields), told: [] }))
-  return (
-    <>
-      <TypedField
-        label="Title"
-        value={song.title}
-        onTyped={(typed) => {
-          if (typed) return name({ title: textThatFits('title', typed) })
-          onRefused('A song needs a title.')
-          return false
-        }}
-      />
-      <TypedField
-        label="Artist"
-        value={song.artist ?? ''}
-        onTyped={(typed) =>
-          name({ artist: textThatFits('composer', typed) || undefined })
-        }
-      />
-    </>
-  )
-}
 
 // The capo is moved with other chords under it, for the same sound, or with the
 // same ones, which then sound higher or lower.

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { stat } from 'node:fs/promises'
 import { test } from 'node:test'
+import { makeList } from './begun.ts'
 import { address, newContext } from './app.ts'
 import { openSounds } from './editorPage.ts'
 import { storedScore } from './savedScore.ts'
@@ -22,7 +23,6 @@ import {
   inPanel,
   kept,
   keptByItself,
-  makeList,
   makeScore,
   nameServer,
   openPanel,
@@ -356,7 +356,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
   await kept(phone, 'Aria')
   await kept(phone, 'Bourrée')
 
-  await makeList(desk, 'Evening', ['Aria', 'Bourrée'])
+  await makeList(desk, 'Evening', 'Aria', 'Bourrée')
   const inList = (title: string) =>
     desk.getByRole('button', { name: `Move ${title}`, exact: true })
   const syncDesk = () =>

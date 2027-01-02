@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { odeToJoy, scoreToFile, type Score } from '@gakufu/core'
 import type { Page } from 'playwright'
+import { begin } from './begun.ts'
 import { drawnAtWidth, laidOut } from './laidOut.ts'
 import { savedScore, storedScore } from './savedScore.ts'
 import {
@@ -776,7 +777,7 @@ test('what a button of the library opens is alone, under it, and takes and gives
   const { page, errors } = await openApp()
   await page.setViewportSize({ width: 1440, height: 900 })
   const opened = [
-    ['New', 'Title'],
+    ['New', 'Piano'],
     ['Paste a tab', 'Tab or chord sheet'],
     ['Import', 'Choose files'],
     ['Options', 'Label'],
@@ -797,27 +798,28 @@ test('what a button of the library opens is alone, under it, and takes and gives
   assert.equal(await focusedName(page), 'Help')
 
   // A press outside closes a form too, and what was typed in it is kept.
-  const newScore = page.getByRole('button', { name: 'New', exact: true })
-  await newScore.click()
+  const openPaste = async () => {
+    await openFrom(page, 'Import')
+    await page.getByRole('button', { name: 'Paste a tab' }).click()
+  }
+  await openPaste()
   await page.keyboard.type('Morning')
   await page.mouse.click(40, 700)
   assert.deepEqual(await popoversOpen(page), [])
-  await newScore.click()
-  const title = page.getByRole('textbox', { name: 'Title' })
-  assert.equal(await title.inputValue(), 'Morning')
+  await openPaste()
+  const tab = page.getByRole('textbox', { name: 'Tab or chord sheet' })
+  assert.equal(await tab.inputValue(), 'Morning')
   assert.deepEqual(errors, [])
 })
 
 test('Tab goes round inside a popover of the page, and out of a menu, which it closes', async () => {
   const { page, errors } = await openApp()
   await openFrom(page, 'New')
-  // The keyboard starts on the title, under the kinds.
-  await page.keyboard.press('Shift+Tab')
-  assert.equal(await focusedName(page), 'Score')
+  // The keyboard starts on the first thing that can be begun.
   await page.keyboard.press('Shift+Tab')
   assert.equal(await focusedName(page), 'Close')
   await page.keyboard.press('Shift+Tab')
-  assert.equal(await focusedName(page), 'Make a score')
+  assert.equal(await focusedName(page), 'List')
   await page.keyboard.press('Tab')
   assert.equal(await focusedName(page), 'Close')
   assert.equal((await popoversOpen(page)).length, 1)
@@ -935,23 +937,45 @@ test('why a file was not opened is said in the popover that is open', async () =
   assert.deepEqual(errors, [])
 })
 
-test('a new score with no title, a title too long for a file, or no measures is refused beside its fields', async () => {
+test('“New” makes a tune at once, and its title, key, time, and instrument are changed by a press on each where it stands', async () => {
   const { page, errors } = await openApp()
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  const make = page.getByRole('button', { name: 'Make a score' })
-  const refusal = page.getByRole('alert')
-  await make.click()
-  assert.equal(await refusal.textContent(), 'A score needs a title.')
-  await page.getByLabel('Title').fill('a'.repeat(1001))
-  await make.click()
-  await refusal.getByText('Title too long. At most 1,000 characters.').waitFor()
-  await page.getByLabel('Title').fill('')
-  await page.keyboard.type('Empty')
-  await page.getByLabel('Measures').fill('0')
-  await make.click()
-  await refusal.getByText('Measures: a whole number, 1 or more.').waitFor()
-  assert.equal(await page.getByLabel('Title').inputValue(), 'Empty')
-  assert.equal(await page.locator('.library li').count(), 3)
+  await begin(page, 'Piano')
+  const title = page.locator('.heading').getByLabel('Title')
+  await title.click()
+  await page.keyboard.type('Morning')
+  await page.keyboard.press('Enter')
+  const start = page.getByRole('button', { name: 'Key, time, and instrument' })
+  // One for each staff of the piano.
+  await start.nth(1).waitFor()
+  for (const names of [
+    [/^Key/, /^D major/],
+    [/^Time/, /^3\/4/],
+    [/^Instrument/, /^recorder/],
+  ]) {
+    await start.first().click()
+    for (const name of names) await page.getByRole('option', { name }).click()
+  }
+  await start.nth(1).waitFor({ state: 'detached' })
+  const { parts, measures } = await savedScore(page, 'Morning')
+  const [first] = measures
+  assert.equal(measures.length, 16)
+  assert.deepEqual(
+    [first?.key.fifths, first?.time, parts[0]?.instrument],
+    [2, { beats: 3, beatType: 4 }, 'recorder'],
+  )
+  // Nothing was written by the presses.
+  const notes = parts.flatMap(({ staves }) =>
+    staves.flatMap((staff) =>
+      staff.measures.flatMap(({ voices }) =>
+        voices.flatMap(({ events }) => events.flatMap(({ notes }) => notes)),
+      ),
+    ),
+  )
+  assert.deepEqual(notes, [])
+  // While it is read none of it is there to be pressed.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await title.waitFor({ state: 'detached' })
+  assert.equal(await start.count(), 0)
   assert.deepEqual(errors, [])
 })
 

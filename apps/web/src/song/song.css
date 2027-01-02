@@ -645,6 +645,17 @@
   justify-content: space-between;
 }
 
+.song-text > .names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-8);
+
+  input {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
 .song-text > p {
   margin: 0;
   font-size: var(--text-small);

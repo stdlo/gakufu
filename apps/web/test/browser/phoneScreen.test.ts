@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { newScore as emptyScore, scoreToFile } from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
+import { makeList, openEmptyScore } from './begun.ts'
 import { address, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
 import {
@@ -240,17 +241,13 @@ test(
     await swipeOn(page, '.library .rows', DOWN)
     assert.deepEqual(moved(start, await places(page)), [])
 
-    await press(page, 'New')
-    await page.locator('#new-score').getByText('List', { exact: true }).tap()
-    await page.getByLabel('Name', { exact: true }).fill('Evening')
-    await press(page, 'Make a list')
-    const add = page.getByRole('button', { name: 'Add Ode to Joy' })
-    await add.waitFor()
+    await makeList(page, 'Evening', 'Ode to Joy')
     // Playwright listens on the window from its first tap on a page.
     await page.reload()
-    await add.waitFor()
+    await page
+      .getByRole('button', { name: 'Move Ode to Joy', exact: true })
+      .waitFor()
     assert.deepEqual(await howItScrolls(page), bounces)
-    await add.tap()
     const listed = await places(page)
     await swipeOn(page, '.library .cells', UP)
     assert.deepEqual(moved(listed, await places(page)), [])
@@ -448,12 +445,7 @@ for (const [held, width, height, insets] of [
 for (const width of [390, 360, 320]) {
   test(`a piano key writes its pitch in its octave, spelled in the key signature, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, 664)
-    await press(page, 'New')
-    await page.getByLabel('Title').fill('Keys')
-    await page.getByLabel('Key').selectOption('E♭ major')
-    await press(page, 'Make a score')
-    await page.locator('.systems svg').first().waitFor()
-    await change(page, 'Notes')
+    await openEmptyScore(page, 'Keys', { fifths: -3 })
     await assertUsable(page, 'Notes with the piano keys')
     // An empty staff opens at the octave in its middle, from C to B.
     const opened = await keysInSight(page)

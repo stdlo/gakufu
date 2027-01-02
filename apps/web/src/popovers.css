@@ -147,6 +147,22 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* What New has: a button for each thing that can be begun, its sign over its
+   word. */
+.begun {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: var(--space-8);
+
+  > button {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: var(--space-4);
+    min-height: 76px;
+  }
+}
+
 /* The form a popover holds, or the part of one a choice shows. */
 .form:not([hidden]) {
   display: grid;
@@ -536,6 +552,11 @@ kbd {
   flex-wrap: wrap;
   align-content: flex-start;
   gap: var(--space-2);
+}
+
+/* One with words for its pictures, in the middle of the pictures beside it. */
+.tile-group:not(:has(.pictured, h3)) {
+  align-content: center;
 }
 
 /* A heading makes its group no wider, so that small groups stand side by

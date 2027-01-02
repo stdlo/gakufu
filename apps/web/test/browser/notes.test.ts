@@ -18,6 +18,7 @@ import type { Command, Place } from '../../src/command.ts'
 import { COMMANDS } from '../../src/commands.ts'
 import { MODE_WORD, type ModeName } from '../../src/editor.ts'
 import { commandOn, isOffered, keysOf, type Where } from '../../src/lookup.ts'
+import { makeList } from './begun.ts'
 import { address, newContext } from './app.ts'
 import { FOUR_LINES, FOUR_ISSUES } from './fourIssues.ts'
 import { drawings, laidOut } from './laidOut.ts'
@@ -2016,14 +2017,7 @@ test('a library that lists its scores, from before scores were put in lists, is 
     sources,
   })
 
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Evening')
-  await page.getByRole('button', { name: 'Make a list', exact: true }).click()
-  await page.getByRole('button', { name: `Add ${title}` }).click()
-  await page
-    .getByRole('button', { name: `Move ${title}`, exact: true })
-    .waitFor()
+  await makeList(page, 'Evening', title)
   const { lists, ...others } = await libraryNow(page)
   assert.deepEqual(
     lists?.map(({ name, scores }) => ({ name, scores })),

@@ -103,7 +103,7 @@ test('Help has thirteen entries in its list, and is 1,500 words or so in all', (
   const words = Object.values(ENTRIES)
     .flatMap(({ title, lines }) => [title, ...lines])
     .flatMap((line) => line.match(/[\p{L}\p{N}][\p{L}\p{N}’.-]*/gu) ?? [])
-  assert.equal(words.length, 1537)
+  assert.equal(words.length, 1535)
 })
 
 test('what names an entry for Help to open at names one that Help has', async () => {

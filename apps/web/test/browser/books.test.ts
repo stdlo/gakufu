@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator, Page } from 'playwright'
+import { makeList } from './begun.ts'
 import { address } from './app.ts'
 import {
   button,
@@ -610,12 +611,7 @@ test('a library with a book in it from before scores had slashes opens with ever
   await page.waitForFunction(() => document.title.startsWith('Copy of'))
   await toLibrary(page)
   await deleteRow(page, 'Copy of Printed')
-  await button(page, 'New').tap()
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Evening')
-  await button(page, 'Make a list').tap()
-  await button(page, 'Add Printed').tap()
-  await button(page, 'Move Printed').waitFor()
+  await makeList(page, 'Evening', 'Printed')
 
   await page.goto(new URL('icon.svg', address).href)
   const before = await everything(page, true)
@@ -658,12 +654,7 @@ test('a list goes on from the last page of a score that is pages to a score of n
   const { page } = await openApp()
   await keepPages(page, printedPdf(2))
   await toLibrary(page)
-  await button(page, 'New').tap()
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Lesson')
-  await button(page, 'Make a list').tap()
-  await button(page, 'Add Printed').tap()
-  await button(page, 'Add Ode to Joy').tap()
+  await makeList(page, 'Lesson', 'Printed', 'Ode to Joy')
   await button(page, 'Read').tap()
   await shows(page, 'Page 1')
   await page.keyboard.press('PageDown')

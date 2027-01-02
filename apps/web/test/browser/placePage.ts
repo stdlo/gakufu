@@ -21,6 +21,7 @@ import {
   startOnNode,
   type TestPlace,
 } from '../../../../services/place/test/testPlace.ts'
+import { openEmptyScore } from './begun.ts'
 import { address, libraryListed, newContext } from './app.ts'
 import { photosOf, standInForReader } from './bookPages.ts'
 import {
@@ -153,12 +154,7 @@ export async function personOf(words: string): Promise<Identity> {
 }
 
 export async function makeScore(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.getByLabel('Title').fill(title)
-  await page.getByLabel('Instrument').selectOption('recorder')
-  await page.getByLabel('Measures').fill('2')
-  await page.getByRole('button', { name: 'Make a score' }).click()
-  await page.locator('.systems svg').first().waitFor()
+  await openEmptyScore(page, title, { instrument: 'recorder' })
 }
 
 export async function toLibrary(page: Page): Promise<void> {
@@ -430,24 +426,6 @@ export async function writeFirstNote(
 ): Promise<void> {
   for (const key of ['e', 'Home', 'n', letter]) await page.keyboard.press(key)
   await toLibrary(page)
-}
-
-// Makes a list of scores, from the library, and stays at the list's page.
-export async function makeList(
-  page: Page,
-  name: string,
-  titles: string[],
-): Promise<void> {
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill(name)
-  await page.getByRole('button', { name: 'Make a list', exact: true }).click()
-  for (const title of titles) {
-    await page.getByRole('button', { name: `Add ${title}` }).click()
-    await page
-      .getByRole('button', { name: `Move ${title}`, exact: true })
-      .waitFor()
-  }
 }
 
 export async function deleteScore(page: Page, title: string): Promise<void> {

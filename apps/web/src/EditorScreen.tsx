@@ -775,6 +775,7 @@ export function EditorScreen(props: {
         )}
         <div className="stage">
           <ScoreSurface
+            run={run}
             onIssue={(issue) => {
               // While the score is compared, the page's pane tells of it.
               if (!isComparing) show('issues', true)
@@ -885,6 +886,7 @@ export function EditorScreen(props: {
         <>
           <PictureMenu menu="marks" run={run} about="marks" />
           <PictureMenu menu="measure" run={run} />
+          <PictureMenu menu="start" run={run} />
           <PictureMenu menu="more" run={run} />
         </>
       )}

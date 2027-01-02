@@ -106,6 +106,7 @@ export type Group =
   | 'guitar'
   | 'measures'
   | 'signature'
+  | 'instrument'
   | 'speed'
   | 'repeats'
   | 'jumps'

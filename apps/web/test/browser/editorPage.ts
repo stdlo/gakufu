@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { type Score } from '@gakufu/core'
 import { scoreToLink } from '@gakufu/core/link'
 import type { Page } from 'playwright'
+import { openEmptyScore } from './begun.ts'
 import { address, libraryListed, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
 
@@ -54,12 +55,7 @@ export async function newRecorderScore(
   title: string,
   measures = 2,
 ): Promise<void> {
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.getByLabel('Title').fill(title)
-  await page.getByLabel('Instrument').selectOption('recorder')
-  await page.getByLabel('Measures').fill(String(measures))
-  await page.getByRole('button', { name: 'Make a score' }).click()
-  await page.locator('.systems svg').first().waitFor()
+  await openEmptyScore(page, title, { instrument: 'recorder', measures })
 }
 
 export function firstVoice(score: Score, measure: number) {
@@ -614,12 +610,7 @@ export function staffMeasures(score: Score) {
 }
 
 export async function newPianoScore(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.getByLabel('Title').fill(title)
-  await page.getByLabel('Instrument').selectOption('piano')
-  await page.getByLabel('Measures').fill('2')
-  await page.getByRole('button', { name: 'Make a score' }).click()
-  await page.locator('.systems svg').first().waitFor()
+  await openEmptyScore(page, title)
 }
 
 export const EMPTY_MEASURE = [['', 'whole']]

@@ -117,10 +117,10 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     title: 'Marks',
     lines: [
       '“Marks” has the signs that go on notes: short, loud, soft, slurs, trills, and more.',
-      'Select the notes, then press a picture. Press it again to take the mark off.',
+      'Select the notes, then press a picture. Press it again to take it off.',
       'Not sure what a sign is called? Type what it does in the box at the top.',
-      'Most marks are heard when you play. A few are only drawn, such as a breath mark.',
-      'Finger numbers go on with “Fingers”: press a number for each note.',
+      'Most marks are heard. A few, such as a breath mark, are only drawn.',
+      '“Fingers” puts a finger’s number on each note.',
     ],
   },
   measures: {
@@ -165,7 +165,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
       '“Import” takes a PDF of sheet music, or photos of its pages.',
       '“Read the notes” turns it into notes to change and play.',
       '“Keep the pages” keeps it as printed, to read and write on.',
-      'It is all done on your device. Nothing is sent anywhere.',
+      'Nothing leaves your device.',
       'The first time, about 200 MB is fetched, so use Wi-Fi.',
       'Reading makes mistakes. “Issues” lists where to look, beside the page.',
       'Words are read from a PDF that a music program made, not from a scan.',
@@ -200,9 +200,9 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     title: 'Lists',
     lines: [
       'A list is pieces to play in order: for a lesson, or a setlist.',
-      '“New”, then “List”, makes one. Add pieces, and drag them into order.',
+      '“New”, then “List”, makes one. “Add” adds pieces; drag them into order.',
       'A list opens at its first piece. The bar under it goes to the next.',
-      'Turning past the end of a piece opens the next one too.',
+      'Turning past the end of a piece opens the next one.',
       'The arrow at the top left goes back to the list.',
       'Taking a piece off a list deletes nothing.',
     ],
@@ -250,6 +250,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     lines: [
       'Press a note to select it, then change it: its pitch, its length, a sharp, a mark.',
       '“Notes” writes new ones. “Edit” again ends editing, and so does Esc.',
+      'Press the title, or the key and time at the start, to change them.',
     ],
     keys: [
       { does: 'From note to note', runs: [['previous'], ['next']] },

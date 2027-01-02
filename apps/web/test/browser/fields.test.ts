@@ -6,6 +6,7 @@ import { glob, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import type { Page } from 'playwright'
+import { makeList } from './begun.ts'
 import { address } from './app.ts'
 import { chooseFiles } from './keptBook.ts'
 import { printedPdf } from './madeBook.ts'
@@ -37,7 +38,6 @@ const FIELDS: Record<string, string> = {
   'LibraryHeader.tsx': '#search',
   'LineBox.tsx': '.find-line',
   'ListPage.tsx': '.list-page > header > input',
-  'NewScore.tsx': '#new-score',
   'PartForm.tsx': '#part-as-score',
   'PasteTab.tsx': '#paste-tab',
   'PictureMenu.tsx': '.picture-menu .finder',
@@ -200,12 +200,7 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   await fetchLooks(page)
-  await press(page, 'New')
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Lesson')
-  await look()
-  await press(page, 'Make a list')
-  await page.locator('.list-page').waitFor()
+  await makeList(page, 'Lesson')
   await look()
   await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
@@ -228,9 +223,11 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await newSong(page)
   await lookIn('Options')
   await page.locator('.song section').getByRole('button').first().tap()
+  await press(page, 'Change')
+  await page.getByRole('menu').getByLabel('Shape', { exact: true }).tap()
   await look()
   await close()
-  await press(page, 'Edit')
+  await press(page, 'Done', 'Write')
   await look()
 
   await page.goto(`${address}#/tools/metronome`)

@@ -21,7 +21,13 @@ import { keyName } from './keyNames.ts'
 import { closingFirst, CommandGroup, commandsAt } from './CommandMenu.tsx'
 import { KIND_WORD } from './kinds.ts'
 import { isOffered, offeredWhen, whereOf, type Where } from './lookup.ts'
-import { commandsIn, commandsOf, MENUS, type MenuName } from './menus.ts'
+import {
+  commandsIn,
+  commandsOf,
+  MENUS,
+  type MenuName,
+  menuId,
+} from './menus.ts'
 import { PictureOf } from './PictureOf.tsx'
 import { useHasKeyboard, usePointer } from './pointer.ts'
 import { Opener, Popover } from './Popover.tsx'
@@ -31,10 +37,6 @@ import { useEditor } from './store.ts'
 import { hint, type Run } from './Tool.tsx'
 import { tryOut } from './tryOut.ts'
 import { noteUsed } from './used.ts'
-
-function idOf(menu: MenuName): string {
-  return `menu-${menu}`
-}
 
 // A button of a bar that opens a menu of pictures, with the menu's name on it.
 // Like a tool, it keeps its place and is dimmed where the mode offers nothing of
@@ -50,7 +52,7 @@ export function PictureOpener({ menu }: { menu: MenuName }) {
   })
   return (
     <Opener
-      popover={idOf(menu)}
+      popover={menuId(menu)}
       className="tool"
       says={why && `${title}, ${why}`}
       dimmed={why !== undefined}
@@ -262,7 +264,7 @@ export function Pictures(props: { menu: MenuName; run: Run }) {
 
   function run({ command, answer }: Deed) {
     noteUsed(typedName(command))
-    document.getElementById(idOf(menu))?.hidePopover()
+    document.getElementById(menuId(menu))?.hidePopover()
     props.run(command, answer)
   }
 
@@ -394,7 +396,7 @@ export function Pictures(props: { menu: MenuName; run: Run }) {
         </div>
       )}
       {menu === 'more' && !question && !isTyped && (
-        <Named where={where} run={closingFirst(idOf(menu), props.run)} />
+        <Named where={where} run={closingFirst(menuId(menu), props.run)} />
       )}
     </div>
   )
@@ -410,7 +412,7 @@ export function PictureMenu(props: {
   const { menu, run } = props
   return (
     <Popover
-      id={idOf(menu)}
+      id={menuId(menu)}
       title={MENUS[menu].title}
       about={props.about}
       isFresh

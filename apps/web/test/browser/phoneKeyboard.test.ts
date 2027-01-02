@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Locator } from 'playwright'
+import { makeList, openEmptyScore } from './begun.ts'
 import { FOUR_ISSUES } from './fourIssues.ts'
 import { keepPages, toLibrary } from './keptBook.ts'
 import { drawnAtWidth } from './laidOut.ts'
@@ -73,12 +74,7 @@ test('on a phone the piano keys are asked for from Find, are there while notes a
 
 test("a recorder's piano keys are its own notes, and a guitar's give way to its neck", async () => {
   const { page, errors } = await openApp()
-  await press(page, 'New')
-  await page.getByLabel('Title').fill('Whistle')
-  await page.getByLabel('Instrument').selectOption('recorder')
-  await press(page, 'Make a score')
-  await page.locator('.systems svg').first().waitFor()
-  await change(page, 'Notes')
+  await openEmptyScore(page, 'Whistle', { instrument: 'recorder' })
   const keys = page.locator('.entry-piano button')
   assert.equal(await keys.first().getAttribute('aria-label'), 'C5')
   assert.equal(await keys.last().getAttribute('aria-label'), 'D7')
@@ -657,30 +653,27 @@ for (const [width, height] of UPRIGHT) {
     await toLibrary(page)
     await keepPages(page, printedPdf(1), 'Etude')
     await toLibrary(page)
-    await press(page, 'New')
-    await page.locator('#new-score').getByText('List', { exact: true }).click()
-    await page.getByLabel('Name', { exact: true }).fill('Evening')
-    await press(page, 'Make a list', 'Add Ode to Joy')
+    await makeList(page, 'Evening', 'Ode to Joy')
     const list = page.url()
     // It is read as it is stored.
     await press(page, 'Read')
     await page.locator('.list-steps').getByText('1 of 1').waitFor()
 
-    const ofScore = ['bar top', 'tool way-back', 'cells']
+    const same = ['bar top', 'tool way-back', 'cells']
     for (const [name, bars] of [
-      [/^Ode to Joy/, ofScore],
-      [/^Four issues/, ofScore],
-      [/^No. 1/, ofScore],
+      [/^Ode to Joy/, same],
+      [/^Four issues/, same],
+      [/^No. 1/, same],
       [/^No notes yet/, ['bar top', 'tool way-back', 'side window', 'cells']],
-      [/^Paper Kites/, ['bar top', 'tool way-back', 'bar song-tools']],
-      [/^Etude/, ['bar top', 'tool way-back']],
+      [/^Paper Kites/, same],
+      [/^Etude/, same],
     ] as const) {
       const [first, ...others] = await barsOnTheWay(page, name)
       assert.deepEqual(first?.map(namedBar), bars, String(name))
       assert.deepEqual(others, [], `${String(name)}: ${String(first)}`)
     }
     const [first, ...others] = await barsOnTheWay(page, /^Ode to Joy/, list)
-    assert.deepEqual(first?.map(namedBar), ofScore)
+    assert.deepEqual(first?.map(namedBar), same)
     assert.deepEqual(others, [])
     assert.deepEqual(errors, [])
   })

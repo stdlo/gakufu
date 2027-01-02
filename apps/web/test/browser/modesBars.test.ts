@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { guitarStudy, odeToJoy } from '@gakufu/core'
 import { engine } from '@gakufu/test-browser'
 import type { Download } from 'playwright'
+import { makeList } from './begun.ts'
 import { address, libraryListed, newContext } from './app.ts'
 import { FOUR_ISSUES } from './fourIssues.ts'
 import { laidOut } from './laidOut.ts'
@@ -706,12 +707,7 @@ test('a score is deleted for good once that is confirmed in its row, a double cl
     .getByRole('complementary', { name: 'Original pages' })
     .waitFor({ state: 'detached' })
   await page.getByRole('link', { name: 'Back to the library' }).click()
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Evening')
-  await page.getByRole('button', { name: 'Make a list', exact: true }).click()
-  await page.getByRole('button', { name: `Add ${title}` }).click()
-  await page.getByRole('button', { name: 'Add Ode to Joy' }).click()
+  await makeList(page, 'Evening', title, 'Ode to Joy')
   await page.getByRole('link', { name: 'Back to the library' }).click()
   await page.getByRole('button', { name: `More for ${title}` }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
@@ -885,7 +881,7 @@ test('“New” has each sample score the library lacks, and leaves the scores t
     .getByRole('group', { name: 'Sample scores' })
   const rows = page.locator('.library li')
   await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.getByRole('button', { name: 'Make a score' }).waitFor()
+  await page.getByRole('button', { name: 'Piano', exact: true }).waitFor()
   assert.equal(await samples.count(), 0)
   await page.keyboard.press('Escape')
 
@@ -919,7 +915,7 @@ test('“New” has each sample score the library lacks, and leaves the scores t
   await page.getByRole('link', { name: /^Jingle Bells/ }).waitFor()
   assert.equal(await rows.count(), 3)
   await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.getByRole('button', { name: 'Make a score' }).waitFor()
+  await page.getByRole('button', { name: 'Piano', exact: true }).waitFor()
   assert.equal(await samples.count(), 0)
   assert.deepEqual(errors, [])
 })

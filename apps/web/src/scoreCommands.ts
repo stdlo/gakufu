@@ -277,6 +277,7 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'score',
     button: 'score',
     id: `instrument-${instrument}`,
+    group: 'instrument',
     oneOf: 'Instrument',
     name: instrument,
     title: `Instrument: ${instrument}`,

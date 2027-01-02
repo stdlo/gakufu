@@ -923,22 +923,6 @@
   border-color: var(--accent);
 }
 
-.list-page .adding {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-  margin: var(--space-8) 0;
-  padding: 0;
-  list-style: none;
-}
-
-.list-page .adding button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  min-height: max(var(--touch), var(--control));
-}
-
 /* A finger has the app's name and Options at the top, and the bar at the foot, by
    the thumb, which stays while the scores scroll under it. The list starts under
    the name. */

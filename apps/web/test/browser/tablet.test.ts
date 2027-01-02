@@ -14,6 +14,7 @@ import {
 } from '@gakufu/core'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
+import { makeList } from './begun.ts'
 import { address, newContext } from './app.ts'
 import { drawings, laidOut } from './laidOut.ts'
 import { countScreenLocks, holds, screenLocks } from './screenLocks.ts'
@@ -82,24 +83,11 @@ async function tap(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).tap()
 }
 
-// Makes a list of scores that are in the library, and leaves its page open.
-async function makeList(
-  page: Page,
-  name: string,
-  titles: string[],
-): Promise<void> {
-  await tap(page, 'New')
-  await page.locator('#new-score').getByText('List', { exact: true }).click()
-  await page.getByLabel('Name', { exact: true }).fill(name)
-  await tap(page, 'Make a list')
-  for (const title of titles) await tap(page, `Add ${title}`)
-}
-
 // A list of three long scores, opened at its first and read on the full screen,
 // where a tap turns the page.
 async function readLesson(page: Page): Promise<void> {
   for (const title of ['First', 'Second', 'Third']) await addPiece(page, title)
-  await makeList(page, 'Lesson', ['First', 'Second', 'Third'])
+  await makeList(page, 'Lesson', 'First', 'Second', 'Third')
   await tap(page, 'Read')
   await numbered(page, '1 of 3')
   await page.locator('.systems svg').first().waitFor()
@@ -384,7 +372,7 @@ test('the screen is kept on while a list is read, and let go when the page is hi
   for (const title of ['First', 'Second']) await addPiece(page, title)
   // A score opened from the library for viewing holds nothing.
   assert.deepEqual(await screenLocks(page), { held: 0, letGo: 0 })
-  await makeList(page, 'Lesson', ['First', 'Second'])
+  await makeList(page, 'Lesson', 'First', 'Second')
   await tap(page, 'Read')
   await holds(page, 1)
 
@@ -459,7 +447,7 @@ test('a list is made from New and takes no room in the library until there is on
   await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'New list' }).count(), 0)
 
-  await makeList(page, 'Lesson', ['Ode to Joy'])
+  await makeList(page, 'Lesson', 'Ode to Joy')
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await page
     .getByRole('listitem')
@@ -472,7 +460,7 @@ test('a list is made from New and takes no room in the library until there is on
 test('a score is added to a list from its row’s menu, at the list’s end and once', async () => {
   const { page, errors } = await openApp(UPRIGHT)
   await page.getByRole('link', { name: /^Ode to Joy/ }).waitFor()
-  await makeList(page, 'Lesson', ['Ode to Joy'])
+  await makeList(page, 'Lesson', 'Ode to Joy')
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   for (const title of ['Jingle Bells', 'Jingle Bells', 'Study in A minor']) {
     await page.getByRole('button', { name: `More for ${title}` }).tap()
@@ -503,11 +491,13 @@ test('a score is added to a list from its row’s menu, at the list’s end and 
 
 test('a list is ordered from the keyboard, and a score taken out of it stays in the library', async () => {
   const { page, errors } = await openApp(UPRIGHT)
-  await makeList(page, 'Evening', [
+  await makeList(
+    page,
+    'Evening',
     'Ode to Joy',
     'Study in A minor',
     'Jingle Bells',
-  ])
+  )
   assert.deepEqual(await listed(page), [
     'Ode to Joy',
     'Study in A minor',
@@ -535,13 +525,15 @@ test('a list is ordered from the keyboard, and a score taken out of it stays in 
 
   await tap(page, 'Remove Ode to Joy')
   assert.deepEqual(await listed(page), ['Study in A minor', 'Jingle Bells'])
+  await tap(page, 'Add')
   await page.getByRole('button', { name: 'Add Ode to Joy' }).waitFor()
+  await tap(page, 'Close')
   assert.equal((await storedList(page, 'Evening')).length, 2)
 
   // A score can be in several lists, and the library lists both.
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
-  await makeList(page, 'Morning', ['Jingle Bells'])
+  await makeList(page, 'Morning', 'Jingle Bells')
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await page.getByRole('link', { name: /Morning/ }).waitFor()
   await page.getByRole('link', { name: /^Evening\s*2 scores/ }).waitFor()
@@ -551,7 +543,7 @@ test('a list is ordered from the keyboard, and a score taken out of it stays in 
 
 test('a score deleted from the library is left out of its list, and a deleted list can be put back', async () => {
   const { page, errors } = await openApp(UPRIGHT)
-  await makeList(page, 'Evening', ['Ode to Joy', 'Jingle Bells'])
+  await makeList(page, 'Evening', 'Ode to Joy', 'Jingle Bells')
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await tap(page, 'More for Ode to Joy')
   await page.getByRole('menuitem', { name: 'Delete' }).tap()
@@ -584,7 +576,7 @@ test('a score deleted from the library is left out of its list, and a deleted li
 
 test('a list opened at a score that was deleted, or with no score left, shows its own page', async () => {
   const { page, errors } = await openApp(UPRIGHT)
-  await makeList(page, 'Evening', ['Ode to Joy'])
+  await makeList(page, 'Evening', 'Ode to Joy')
   await tap(page, 'Read')
   await numbered(page, '1 of 1')
   const inList = page.url()
@@ -639,11 +631,13 @@ test(
   chromiumOnly('Only Chromium lets a test draw a finger across the screen.'),
   async () => {
     const { page, errors } = await openApp(UPRIGHT)
-    await makeList(page, 'Evening', [
+    await makeList(
+      page,
+      'Evening',
       'Ode to Joy',
       'Study in A minor',
       'Jingle Bells',
-    ])
+    )
     const middle = async (name: string) => {
       const box = await page
         .getByRole('button', { name, exact: true })
@@ -700,7 +694,7 @@ test(
 test('a turn past a score’s last line opens the next score of the list, one back from its top the score before, and neither leaves a score being edited', async () => {
   const { page, errors } = await openApp(ON_ITS_SIDE)
   for (const title of ['First', 'Second']) await addPiece(page, title, 4)
-  await makeList(page, 'Short', ['First', 'Second'])
+  await makeList(page, 'Short', 'First', 'Second')
   await tap(page, 'Read')
   await numbered(page, '1 of 2')
   await tap(page, 'Full screen')
@@ -757,7 +751,7 @@ function blankWithinTurn(page: Page, side: 'left' | 'right'): Promise<number> {
 test('a long score whose lines are not all laid out yet opens where it was left and is turned on and back as one that is, with no line blank', async () => {
   const { page, errors } = await openApp(UPRIGHT)
   await addPiece(page, 'Long', 400)
-  await makeList(page, 'One', ['Long'])
+  await makeList(page, 'One', 'Long')
   await tap(page, 'Read')
   await laidOut(page)
   await tap(page, 'Full screen')
@@ -815,7 +809,7 @@ test('the music is as large while viewing as while reading, so nothing is drawn 
   await tapPage(page, 'middle')
   await page.getByRole('link', { name: 'Back to the library' }).tap()
   await page.getByRole('link', { name: /Sizes/ }).waitFor()
-  await makeList(page, 'One', ['Sizes'])
+  await makeList(page, 'One', 'Sizes')
   await tap(page, 'Read')
   await laidOut(page)
   assert.deepEqual(await drawings(page), viewed)
@@ -825,7 +819,7 @@ test('the music is as large while viewing as while reading, so nothing is drawn 
 test('a long score’s page is turned from what is laid out, and draws only the lines that come into sight', async () => {
   const { page, errors } = await openApp(UPRIGHT)
   await addPiece(page, 'Long', 400)
-  await makeList(page, 'One', ['Long'])
+  await makeList(page, 'One', 'Long')
   await tap(page, 'Read')
   await laidOut(page)
   await tap(page, 'Full screen')
@@ -947,7 +941,7 @@ test('while reading, the page turns with a passage that does not fit the screen,
 test('a passage repeated while a list is read ends as the next score opens', async () => {
   const { page, errors } = await openApp(ON_ITS_SIDE)
   for (const title of ['First', 'Second']) await addPiece(page, title, 4)
-  await makeList(page, 'Short', ['First', 'Second'])
+  await makeList(page, 'Short', 'First', 'Second')
   // In the list's own page no score is open to repeat.
   await page.keyboard.press('%')
   await tap(page, 'Read')

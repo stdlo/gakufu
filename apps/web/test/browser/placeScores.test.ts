@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { placeOf } from '@gakufu/place'
 import type { Page } from 'playwright'
 import { seal } from '../../../../packages/place/src/sealing.ts'
+import { begin, makeList } from './begun.ts'
 import { address } from './app.ts'
 import { firstVoice, linkTo, openSample, stopClockIn } from './editorPage.ts'
 import { keptOf, storedScore } from './savedScore.ts'
@@ -36,7 +37,6 @@ import {
   kept,
   keptByItself,
   leaveCopy,
-  makeList,
   makeScore,
   notedCount,
   openScore,
@@ -60,10 +60,8 @@ import {
 test('a song is on the other device with its mark, and open there it takes a change that comes right after a press as soon as the press is over, which closes the chord that was pressed', async () => {
   const desk = await device()
   const words = await startKeeping(desk)
-  await desk.getByRole('button', { name: 'New', exact: true }).click()
-  await desk.getByLabel('Title').fill('Paper Kites')
-  await desk.getByText('Song', { exact: true }).click()
-  await desk.getByRole('button', { name: 'Make a song' }).click()
+  await begin(desk, 'Song')
+  await desk.getByLabel('Title').first().fill('Paper Kites')
   await desk
     .getByLabel('Words, chords, and riffs')
     .fill('[Verse]\nG\nPaper kites')
@@ -157,7 +155,7 @@ test('a new score whose first write reached the place with its answer lost, and 
   await toLibrary(desk)
   await desk.getByText('Not synced yet. Waiting for the network.').waitFor()
   const { id } = await storedScore(desk, 'Aria')
-  await makeList(desk, 'Evening', ['Aria'])
+  await makeList(desk, 'Evening', 'Aria')
   await toLibrary(desk)
   for (const title of ['Aria', 'Jingle Bells']) {
     await deleteScore(desk, title)

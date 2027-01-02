@@ -11,6 +11,7 @@ import {
 import { flushSync } from 'react-dom'
 import { setAtWork, workMoved } from './atWork.ts'
 import type { Held } from './circle/circles.ts'
+import { CommandInPlace } from './CommandField.tsx'
 import { HoldRing } from './circle/HoldRing.tsx'
 import { byApp, EVENT_PLACE, type ModeName } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
@@ -37,7 +38,10 @@ import { isFingerTaken } from './stillPage.ts'
 import { usePreviewed } from './preview.ts'
 import { getEditor, isBrought, update, useEditor } from './store.ts'
 import { useSwipe } from './swiping.ts'
+import { commandById } from './lookup.ts'
+import { placeStarts, StartOpeners } from './StartOpeners.tsx'
 import { TextEntry } from './TextEntry.tsx'
+import type { Run } from './Tool.tsx'
 import type { Issue } from './issues.ts'
 import type { Covered } from './windowBox.ts'
 import { lastScreen, turnedBack, turnedOn } from './turning.ts'
@@ -86,7 +90,11 @@ function coveredOf(scroller: HTMLElement): { over: number; under: number } {
   }
 }
 
+const TITLE = commandById('title')
+const COMPOSER = commandById('composer')
+
 export function ScoreSurface(props: {
+  run: Run
   // A press on the mark of an issue.
   onIssue: (issue: Issue) => void
   // Whether the place the page is left at is kept, and opened at again, as
@@ -131,6 +139,7 @@ export function ScoreSurface(props: {
   const sheet = useRef<HTMLDivElement>(null)
   const systems = useRef<HTMLDivElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
+  const starts = useRef<HTMLDivElement>(null)
   const textUnder = useRef<HTMLParagraphElement>(null)
   const playheadMark = useRef<HTMLDivElement>(null)
   const view = useRef<ScoreView>(undefined)
@@ -233,6 +242,7 @@ export function ScoreSurface(props: {
       if (overlay.current) {
         drawOverlay(created, overlay.current, editor, false, pressIssue)
       }
+      placeStarts(created, starts.current, editor.score)
       const { name } = editor.mode
       if (name === 'lyrics' || name === 'chords' || editor.passage) {
         setPlacings((count) => count + 1)
@@ -616,6 +626,12 @@ export function ScoreSurface(props: {
   }
 
   useLayoutEffect(() => {
+    if (view.current && width > 0) {
+      placeStarts(view.current, starts.current, score)
+    }
+  }, [mode, score, width, look])
+
+  useLayoutEffect(() => {
     const isTyping = mode.name === 'lyrics' || mode.name === 'chords'
     const at = isTyping ? selection?.head : undefined
     setTextBox(at && width > 0 ? view.current?.eventBox(at) : undefined)
@@ -714,8 +730,18 @@ export function ScoreSurface(props: {
       >
         <div className="page" {...dress}>
           <header className="heading">
-            <h2>{title}</h2>
-            {composer && <p>{composer}</p>}
+            <h2>
+              <CommandInPlace command={TITLE} run={props.run}>
+                {title}
+              </CommandInPlace>
+            </h2>
+            {composer && (
+              <p>
+                <CommandInPlace command={COMPOSER} run={props.run}>
+                  {composer}
+                </CommandInPlace>
+              </p>
+            )}
           </header>
           {score.textAbove && <p className="page-text">{score.textAbove}</p>}
           <div
@@ -726,6 +752,9 @@ export function ScoreSurface(props: {
             <div className="systems" ref={systems} />
             <div className="overlay" ref={overlay} />
             <div className="ghost" ref={ghost} hidden />
+            {mode.name !== 'view' && (
+              <StartOpeners score={score} openers={starts} />
+            )}
             {repeating.length > 0 && (
               <PassageMarks
                 lines={repeating}

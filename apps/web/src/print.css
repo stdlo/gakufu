@@ -13,6 +13,7 @@
   .popover:popover-open,
   .update,
   .tool-windows,
+  .in-place > .field,
   .sticker {
     display: none;
   }

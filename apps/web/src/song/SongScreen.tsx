@@ -77,6 +77,7 @@ import type { OpenSong } from './openSong.ts'
 import type { SongAction } from './songActions.ts'
 import { saveChordPro, saveSongCopy, shareSong } from './songFiles.ts'
 import { TRANSPOSE, type Changed } from './songLine.ts'
+import { Names } from './Names.tsx'
 import { SongBar } from './SongBar.tsx'
 import { songChoices } from './songChoices.ts'
 import { SongCircle } from './SongCircle.tsx'
@@ -186,6 +187,12 @@ export function SongScreen(props: {
   useEffect(() => {
     document.getElementById(CHORD_POPOVER)?.hidePopover()
   }, [song])
+  // A song with nothing in it yet is there to be written.
+  const isEmpty = song.sections.length === 0
+  const writeAtOnce = useEffectEvent(() => {
+    if (isEmpty && !isLinked) writeFrom(START)
+  })
+  useEffect(() => writeAtOnce(), [])
   useStaying(isUnread, () => setAsksToClose(true))
   useSaysGaveWay(setNotice)
   // A song opened by the library's “Export PDF” is printed at once.
@@ -642,6 +649,9 @@ export function SongScreen(props: {
           <SongText
             text={text}
             caret={caret}
+            names={
+              <Names song={song} onChange={change} onRefused={setNotice} />
+            }
             note={
               // The sheet has the names that sound, and the song those that
               // are held.
