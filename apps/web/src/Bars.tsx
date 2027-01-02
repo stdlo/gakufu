@@ -16,6 +16,7 @@ import { usePlaying, useWaiting } from './playback.ts'
 import { PictureOpener } from './PictureMenu.tsx'
 import { PlayTool } from './PlayTool.tsx'
 import { usePointer } from './pointer.ts'
+import { StepTools } from './StepTools.tsx'
 import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
@@ -33,7 +34,8 @@ const leastNeededWords = wordsOf([
 // The bar over every score. With a mouse it has Edit, which is on while the
 // score is changed, what plays it, and the way to everything else. A finger,
 // and a score that is read, have the few tools that go with reading, and those
-// that change it are a press on “Edit” away.
+// that change it are a press on “Edit” away. While a finger changes the score,
+// Undo and Redo stand in their place, beside Options, whatever is changed.
 export function TopBar(props: {
   run: Run
   back: Back
@@ -57,6 +59,7 @@ export function TopBar(props: {
   const composer = useEditor((editor) => editor.score.composer)
   const left = useEditor((editor) => issuesOf(editor.score).length)
   const isByTouch = usePointer() === 'touch'
+  const isChanging = useEditor(({ mode }) => mode.name !== 'view')
   return (
     <PieceBar
       back={props.back}
@@ -71,7 +74,11 @@ export function TopBar(props: {
         !bare && <IssueCount run={run} count={left} pressed={props.issues} />
       }
     >
-      {bare ? null : isByTouch || props.reading ? (
+      {isByTouch && isChanging ? (
+        <div className="steps" role="toolbar" aria-label="Undo and redo">
+          <StepTools run={run} />
+        </div>
+      ) : bare ? null : isByTouch || props.reading ? (
         <ReadingTools
           run={run}
           sidePanel={sidePanel}
@@ -126,8 +133,7 @@ function PianoTool(props: { run: Run; piano: boolean }) {
   )
 }
 
-// What goes with reading a score. While a finger changes it, the kit at the
-// foot has what is needed, and these keep their places.
+// What goes with reading a score.
 function ReadingTools(props: {
   run: Run
   sidePanel: boolean
@@ -262,15 +268,12 @@ function ModeTools(props: { run: Run }) {
 export function EditBar(props: { run: Run }) {
   const { run } = props
   const viewing = useEditor((editor) => editor.mode.name === 'view')
-  const canUndo = useEditor((editor) => editor.past.length > 0)
-  const canRedo = useEditor((editor) => editor.future.length > 0)
   const stacking = useEditor(isStacking)
   if (viewing) return <div className="bar edit" data-away />
   return (
     <div className="bar edit" role="toolbar" aria-label="Editing">
       <div className="group">
-        <Tool id="undo" run={run} icon="undo" disabled={!canUndo} />
-        <Tool id="redo" run={run} icon="redo" disabled={!canRedo} />
+        <StepTools run={run} />
       </div>
       <div className="group">
         <div className="joined modes" role="group" aria-label="Mode">

@@ -260,6 +260,15 @@ const CHORD_NAME_CIRCLE: Choice[] = [
   }),
 ]
 
+// Copy stands down right on every circle that has it, and Paste under the
+// middle.
+const COPY: Choice = {
+  way: 'se',
+  word: 'Copy',
+  sign: { icon: 'copy' },
+  command: commandById('copy'),
+}
+
 function noteCircle(editor: Editor): (Choice | undefined)[] {
   return [
     {
@@ -270,12 +279,7 @@ function noteCircle(editor: Editor): (Choice | undefined)[] {
     },
     joinOf(editor),
     lengthOf(editor),
-    {
-      way: 'se',
-      word: 'Word',
-      sign: { symbol: 'la' },
-      command: commandById('lyrics'),
-    },
+    COPY,
     {
       way: 's',
       word: 'Flat',
@@ -286,15 +290,6 @@ function noteCircle(editor: Editor): (Choice | undefined)[] {
     fingerOf(editor),
     DELETE,
   ]
-}
-
-// Copy stands down right on every circle that has it, and Paste under the
-// middle.
-const COPY: Choice = {
-  way: 'se',
-  word: 'Copy',
-  sign: { icon: 'copy' },
-  command: commandById('copy'),
 }
 
 function measureCircle(editor: Editor): (Choice | undefined)[] {

@@ -598,6 +598,12 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- What a finger copied stays in sight with “Paste” beside it: tap where it goes, then “Paste”. A whole measure goes over the measure that was tapped, at one tap.
+- What was pasted is selected, all of it, and not its last note alone. By touch Undo stands beside “Pasted.”.
+- “Copy” is on the bar under a note that was tapped while viewing, and on the circle of a note, where “Word” was. “Word” is in “More”.
+- Undo and Redo stand beside Options for as long as a score is changed by touch. “Tie” for a note being written is in “+”.
+- Two fingers tapped on a score that is only viewed, or three, ask before they undo or redo. They did nothing and said nothing.
+- With the circle on, what is said over the foot of a phone's page can be read. The page's margin lay over it.
 - The library’s top on a phone and a tablet has the name Gakufu at its left, on one line with Options.
 - The library and a list scroll and bounce as any list on the phone does, under a top that stands still. Pulling the library down no longer syncs: that goes by itself, and “Sync now” in Options does it at once.
 - A scroll of the library waits for nothing unless the list is at its top or its foot, and a scroll of a score waits for nothing on a device where no pencil was used.

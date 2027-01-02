@@ -60,6 +60,7 @@ import {
   showRecorderSystem,
 } from '../src/partChanges.ts'
 import { invertSelected, replaceChord } from '../src/chordShapes.ts'
+import { choosePlace, letGoOfCopied } from '../src/carrying.ts'
 import { cut, copy, paste } from '../src/clipboard.ts'
 import { changeInSight, setLooker } from '../src/placeInSight.ts'
 import { graceTyped } from '../src/graceChanges.ts'
@@ -6083,15 +6084,6 @@ test('where the main pointer is a finger, what is said names the button a finger
   mainPointer = 'coarse'
   const ode = editingOde()
   const run = select(select(ode, eventOf(0, 0)), eventOf(0, 1), true)
-  assert.equal(copy(run).notice, 'Copied 2 notes. Next: “Paste”.')
-  assert.equal(
-    cut(select(ode, eventOf(0, 0))).notice,
-    'Cut 1 note. Next: “Paste”.',
-  )
-  assert.equal(
-    copy(openScore(odeToJoy())).notice,
-    'Copied 1 note. Next: “Change”, “Paste”.',
-  )
   assert.equal(
     remove(openScore(odeToJoy())).notice,
     'Viewing. Tap a note, then “Change”.',
@@ -6113,6 +6105,53 @@ test('where the main pointer is a finger, what is said names the button a finger
     'Voice 2 is empty. “Piano keys”, “+”, then “Voice 2”.',
   )
   assert.equal(voiceless.offer, 'notes')
+})
+
+test('what a finger copies is carried to the place it taps, until it is pasted or let go', (t) => {
+  t.after(() => {
+    mainPointer = 'fine'
+  })
+  mainPointer = 'coarse'
+  const ode = editingOde()
+  const run = select(select(ode, eventOf(0, 0)), eventOf(0, 1), true)
+  const copied = copy(run)
+  assert.deepEqual(copied.carried, {
+    says: 'Copied 2 notes.',
+    mode: { name: 'normal' },
+    isPlaced: false,
+  })
+  assert.equal(copied.notice, undefined)
+  assert.equal(cut(select(ode, eventOf(0, 0))).carried?.says, 'Cut 1 note.')
+
+  const placed = choosePlace(copied, eventOf(2, 0))
+  assert.equal(placed.carried?.isPlaced, true)
+  const pasted = paste(placed)
+  assert.equal(pasted.carried, undefined)
+  assert.equal(pasted.notice, 'Pasted.')
+  assert.equal(pasted.offer, 'undo')
+  assert.deepEqual(pasted.selection?.anchor, eventOf(2, 0))
+  assert.deepEqual(pasted.selection?.head, eventOf(2, 1))
+  assert.equal(letGoOfCopied(copied).carried, undefined)
+})
+
+test('a measure copied while viewing is carried to the whole measure that is tapped', (t) => {
+  t.after(() => {
+    mainPointer = 'fine'
+  })
+  mainPointer = 'coarse'
+  const viewing = select(openScore(odeToJoy()), eventOf(0, 1))
+  const copied = copy(touch(viewing, { name: 'measures', staves: 'one' }))
+  assert.equal(copied.carried?.says, 'Copied 1 measure.')
+  const placed = choosePlace(copied, eventOf(2, 2))
+  assert.equal(placed.mode.name, 'view')
+  const pasted = paste(setEditing(placed, true))
+  const [first, third] = [0, 2].map(
+    (index) => pasted.score.parts[0]?.staves[0]?.measures[index]?.voices[0],
+  )
+  assert.deepEqual(
+    third?.events.map(({ notes }) => notes),
+    first?.events.map(({ notes }) => notes),
+  )
 })
 
 test('what a finger touches while viewing is the mode that Change opens, and nothing is touched once it is left', () => {

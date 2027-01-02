@@ -80,6 +80,7 @@ import {
 } from './modes.ts'
 import { duplicate } from './newScores.ts'
 import { Palette } from './Palette.tsx'
+import { Pasting } from './Pasting.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
 import { changeInstrument } from './partChanges.ts'
 import {
@@ -318,6 +319,10 @@ export function EditorScreen(props: {
   // With the circle, a score that is not read in a list has the screen: the
   // round button's circle has what the bar had.
   const isBare = hasCircle && !reading
+  const hasThumb =
+    isBare && !isTextOpen && mode !== 'lyrics' && mode !== 'chords'
+  const isCarrying = useEditor(({ carried }) => carried !== undefined)
+  const isPasting = isByTouch && isCarrying
   const scoreDress = useScoreDress()
   const issueCount = useEditor((editor) => issuesOf(editor.score).length)
   // The import report is a way in to the list until the list is open.
@@ -768,11 +773,18 @@ export function EditorScreen(props: {
             }}
           />
           <div className="window-room" ref={room} />
-          {(reading || (isByTouch && !hasKeyboard)) && <Saying run={run} />}
-          {isBare && !isTextOpen && mode !== 'lyrics' && mode !== 'chords' && (
-            <>
-              <div className="foot-margin" {...scoreDress} />
-              <div className="by-thumb" data-thumb={settings.thumb}>
+          {hasThumb && <div className="foot-margin" {...scoreDress} />}
+          <div
+            className="at-foot"
+            data-thumb={hasThumb ? settings.thumb : undefined}
+          >
+            {isPasting ? (
+              <Pasting run={run} />
+            ) : (
+              (reading || (isByTouch && !hasKeyboard)) && <Saying run={run} />
+            )}
+            {hasThumb && !isPasting && (
+              <div className="by-thumb">
                 {mode === 'view' && (
                   <div className="plays" data-going={playing || undefined}>
                     <PlayTool run={run} />
@@ -780,8 +792,8 @@ export function EditorScreen(props: {
                 )}
                 <CircleButton isOpen={held !== undefined} onHold={setHeld} />
               </div>
-            </>
-          )}
+            )}
+          </div>
         </div>
         {showsIssues && (
           <IssuesPanel
@@ -836,7 +848,12 @@ export function EditorScreen(props: {
               (hasCircle && (mode === 'normal' || mode === 'measures') ? (
                 <ChangeBar run={run} mode={mode} piano={showsPiano} />
               ) : (
-                <Kit run={run} mode={mode} hasPiano={showsPiano} />
+                <Kit
+                  run={run}
+                  mode={mode}
+                  hasPiano={showsPiano}
+                  hasSteps={!hasBar}
+                />
               ))}
             {isByTouch && mode === 'view' && (
               <TouchBar

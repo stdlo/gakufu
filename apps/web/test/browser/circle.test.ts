@@ -503,7 +503,7 @@ test('each kind of thing has a circle of its own, with what they share in the sa
   }
   assert.equal(
     await held(await note()),
-    'n Sharp, ne Slur, e Length, se Word, s Flat, sw More, w Finger, nw Delete',
+    'n Sharp, ne Slur, e Length, se Copy, s Flat, sw More, w Finger, nw Delete',
   )
   const { x, y } = await note()
   assert.equal(
@@ -511,7 +511,8 @@ test('each kind of thing has a circle of its own, with what they share in the sa
     'n Add after, ne Repeat sign, e Both staves, se Copy, s Paste, sw More, w From here, nw Delete',
   )
 
-  await finger.choose(await note(), 'Word')
+  await finger.choose(await note(), 'More')
+  await press(page, 'Word')
   await page.locator('textarea').fill('one two')
   await press(page, 'Keep', 'Done')
   assert.equal(

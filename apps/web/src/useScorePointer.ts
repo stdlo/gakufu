@@ -6,6 +6,7 @@ import { cursorAt } from '@gakufu/core'
 import { expectSound } from '@gakufu/playback'
 import type { Hit } from '@gakufu/render'
 import { useEffect, useRef } from 'react'
+import { choosePlace } from './carrying.ts'
 import type { Held } from './circle/circles.ts'
 import { canHold, HOLD_MS, STILL, takeHold, tapped } from './circle/holding.ts'
 import { usualPlace } from './circle/usualPlace.ts'
@@ -566,9 +567,26 @@ export function useScorePointer(
     )
   }
 
+  // A tap while something copied waits to be pasted is the place for it, and
+  // opens nothing. Says whether it was one.
+  function choosesPlace(event: React.MouseEvent): boolean {
+    const { carried, mode } = getEditor()
+    const hit = hitAt(event)
+    const at = hit && refAt(hit, undefined)
+    if (!carried || !at || (mode.name === 'view' && !isOnMusic(event))) {
+      return false
+    }
+    event.stopPropagation()
+    if (mode.name === 'notes') press(event)
+    goOnTo((editor) => choosePlace(editor, at))
+    onHold?.(undefined)
+    return true
+  }
+
   function onClick(event: React.MouseEvent) {
     // A mouse has already pressed, and a drag has selected or moved a note.
     if (!contact.current || contact.current.isSelecting) return
+    if (choosesPlace(event)) return
     // The next drag may sound a note, and only a tap may turn the sound on.
     if (onHold) expectSound()
     if (getEditor().mode.name === 'view') {

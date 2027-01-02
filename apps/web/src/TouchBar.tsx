@@ -25,6 +25,7 @@ export function TouchBar(props: { run: Run; onChange: () => void }) {
     <div className="cells" role="toolbar" aria-label="What was touched">
       <Tool id="playFrom" run={run} icon="play" text="From here" />
       <Tool id="repeat" run={run} icon="repeat" text="Repeat" />
+      <Tool id="copy" run={run} icon="copy" text="Copy" />
       <Tool
         id="edit"
         run={(command, answer) => {

@@ -264,19 +264,22 @@ test('Help in a score tells a finger what a tap does, and no mode or key', async
   assert.deepEqual(errors, [])
 })
 
-test('“+” copies the selected note and pastes it over the next', async () => {
+test('“+” pastes once more what the kit copied and a finger has pasted', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   await change(page)
   const third = await notehead(page, 2)
   await page.touchscreen.tap(third.x, third.y)
-  await change(page, 'Copy')
+  await press(page, 'Copy')
   const fourth = await notehead(page, 3)
   await page.touchscreen.tap(fourth.x, fourth.y)
+  await press(page, 'Paste')
+  const second = await notehead(page, 1)
+  await page.touchscreen.tap(second.x, second.y)
   await change(page, 'Paste')
   assert.deepEqual(await stored(page, 'Ode to Joy'), [
     'E4 quarter',
-    'E4 quarter',
+    'F4 quarter',
     'F4 quarter',
     'F4 quarter',
   ])

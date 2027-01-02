@@ -369,28 +369,16 @@
 }
 
 /* In the corner of the music at the thumb's side, over the bars at the foot and
-   under a notice: the round button in the corner itself, and beside it, while
-   the score is read, what plays it. `edges.css` has how far over the foot
-   they stand where the music has the screen to its end. */
+   beside what is said there: the round button in the corner itself, and beside
+   it, while the score is read, what plays it. */
 .by-thumb {
-  position: absolute;
-  bottom: var(--thumb-foot, var(--space-12));
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-12);
-  pointer-events: none;
 
-  &[data-thumb='right'] {
-    right: max(var(--space-12), var(--inset-right));
-  }
-
-  &[data-thumb='left'] {
-    left: max(var(--space-12), var(--inset-left));
+  [data-thumb='left'] > & {
     flex-direction: row-reverse;
-  }
-
-  > * {
-    pointer-events: auto;
   }
 }
 

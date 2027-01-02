@@ -97,9 +97,11 @@
   white-space: nowrap;
 }
 
-/* While a finger changes the score, the kit at the foot has its tools. */
-.editor[data-mode]:not([data-mode='view']) .reading-tools {
-  visibility: hidden;
+/* While a finger changes the score: Undo and Redo, beside Options. */
+.bar.top > .steps {
+  display: flex;
+  gap: var(--space-8);
+  margin-left: auto;
 }
 
 /* On a narrow screen a bar scrolls sideways; its buttons keep their
@@ -736,7 +738,12 @@
   pointer-events: none;
 }
 
-.bar.top[data-bare] > :is(.way-back, .options-opener) {
+.bar.top[data-bare] > .steps {
+  margin-right: var(--space-8);
+}
+
+.bar.top[data-bare] > :is(.way-back, .options-opener),
+.bar.top[data-bare] > .steps > .tool {
   flex: none;
   display: grid;
   place-content: center;

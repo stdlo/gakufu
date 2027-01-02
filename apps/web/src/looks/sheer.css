@@ -140,8 +140,9 @@
     color: var(--sheer-ink);
   }
 
-  /* The two round buttons over a score that is read by touch. */
-  [data-look='sheer'] .bar.top[data-bare] > :is(.way-back, .options-opener) {
+  /* The round buttons over a score by touch. */
+  [data-look='sheer'] .bar.top[data-bare] > :is(.way-back, .options-opener),
+  [data-look='sheer'] .bar.top[data-bare] > .steps > .tool {
     background: var(--sheer-material);
     backdrop-filter: var(--sheer-frost);
     border-color: var(--sheer-rim);

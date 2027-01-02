@@ -45,13 +45,15 @@ const LENGTHS = [
 ]
 
 for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
-  test(`a note tapped offers “From here”, “Repeat”, and “Change”, which puts the fourteen that change it in their place, on a screen ${width} wide`, async () => {
+  test(`a note tapped offers “From here”, “Repeat”, “Copy”, and “Change”, which puts the fourteen that change it in their place, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
     const { x, y } = await notehead(page, 2)
     await page.touchscreen.tap(x, y)
     const touched = page.getByRole('toolbar', { name: 'What was touched' })
-    assert.deepEqual(await namesIn(touched), ['From here', 'Repeat', 'Change'])
+    assert.deepEqual(await namesIn(touched), [
+      ...['From here', 'Repeat', 'Copy', 'Change'],
+    ])
     await assertUsable(page, 'A note tapped')
     await press(page, 'From here')
     await page.getByRole('button', { name: 'Pause' }).tap()
@@ -62,12 +64,13 @@ for (const [width, height] of [...UPRIGHT, [320, 568]] as const) {
       ...LENGTHS,
       ...['From here', 'More to put on or do'],
       ...['Up a step', 'Down a step', 'Sharpen', 'Flatten'],
-      ...['Delete', 'Undo', 'Done'],
+      ...['Delete', 'Copy', 'Done'],
     ])
-    // Besides those there are the way back, Full screen, and Options.
+    // Besides those there are the way back, Undo, Redo, Full screen, and
+    // Options.
     assert.equal(
       await page.locator(':is(button, a, input):visible').count(),
-      17,
+      19,
     )
     await assertUsable(page, 'The kit for a note')
     await press(page, 'Up a step')
@@ -309,7 +312,7 @@ for (const [width, height] of UPRIGHT) {
     const kit = page.getByRole('toolbar', { name: 'Changing the score' })
     assert.deepEqual(await namesIn(kit), [
       ...['Add', 'Delete', 'Copy', 'Paste', 'Repeat signs'],
-      ...['Measure', 'Both staves', 'Undo', 'More to put on or do', 'Done'],
+      ...['Measure', 'Both staves', 'More to put on or do', 'Done'],
     ])
     await assertUsable(page, 'The kit for a measure')
     await press(page, 'Repeat signs', 'Both staves', 'Copy')
@@ -329,7 +332,7 @@ test('while words are typed, the keys under the score move the box and change no
   const kit = page.getByRole('toolbar', { name: 'Changing the score' })
   assert.deepEqual(await namesIn(kit), [
     ...['Previous note', 'Next note', 'Carry word on with a hyphen'],
-    ...['Space', 'Undo', 'More to put on or do', 'Done'],
+    ...['Space', 'More to put on or do', 'Done'],
   ])
   await page.keyboard.insertText('Freu')
   await press(page, 'Next note')
@@ -365,11 +368,13 @@ test('on the narrowest phones nothing slides sideways, and the keys are as wide 
   assert.deepEqual(errors, [])
 })
 
-test('on a tablet what is said of copying names the button to tap', async () => {
+test('on a tablet what is said of copying has the button to tap beside it', async () => {
   const { page, errors } = await openApp(768, 1024)
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Copy')
-  await page.getByText('Copied 1 note. Next: “Paste”.').waitFor()
+  await change(page)
+  await press(page, 'Copy')
+  const said = page.locator('.saying', { hasText: 'Copied 1 note.' })
+  await said.getByRole('button', { name: 'Paste', exact: true }).waitFor()
   assert.deepEqual(errors, [])
 })
 

@@ -136,8 +136,9 @@ export function CircleTools(props: {
     const { score } = getEditor()
     run(command)
     goOn()
-    const { score: left } = getEditor()
-    if (takesAway && left !== score) {
+    // What the app has said of it itself is not said again.
+    const { score: left, notice } = getEditor()
+    if (takesAway && left !== score && !notice) {
       setTaken({ word: takesAway, at: held.at, score: left })
     }
   }

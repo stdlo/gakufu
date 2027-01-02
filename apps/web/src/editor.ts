@@ -155,6 +155,15 @@ export type CopiedLine = {
   octaveLines: CopiedOctaveLine[]
 }
 
+// What a finger has copied or cut and not pasted yet, which stays in sight until
+// it is: what that is in words, the mode in which its place is chosen, a note or
+// a whole measure, and whether one was.
+export type Carried = {
+  says: string
+  mode: EditingMode
+  isPlaced: boolean
+}
+
 export type CutPassage = { score: Score; passage: Passage; left: Passage }
 
 export type Editor = Snapshot & {
@@ -172,6 +181,7 @@ export type Editor = Snapshot & {
   // The instrument the copied notes were written for. Its fingers are not
   // another's, so they are pasted only into a part of the same instrument.
   copiedFrom: Instrument | undefined
+  carried: Carried | undefined
   // Why the last key press did nothing, when the score refused it.
   notice: string | undefined
   // The command that would have worked, named for the button the notice
@@ -219,6 +229,7 @@ export function openScore(score: Score): Editor {
     chord: undefined,
     clipboard: [],
     copiedFrom: undefined,
+    carried: undefined,
     notice: undefined,
     issue: undefined,
     past: [],
@@ -668,10 +679,15 @@ function scoreOf({ score, dropsTicks }: Snapshot, now: Score): Score {
   return dropsTicks ? score : withComparedOf(score, now)
 }
 
+export const NOTHING_TO = {
+  undo: 'Nothing to undo.',
+  redo: 'Nothing to redo.',
+}
+
 export function undo(editor: Editor): Editor {
   if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const snapshot = editor.past.at(-1)
-  if (!snapshot) return refuse(editor, 'Nothing to undo.')
+  if (!snapshot) return refuse(editor, NOTHING_TO.undo)
   return restored({
     ...editor,
     ...snapshot,
@@ -691,7 +707,7 @@ export function restored(editor: Editor): Editor {
 export function redo(editor: Editor): Editor {
   if (editor.mode.name === 'view') return refuseWhileViewing(editor)
   const snapshot = editor.future.at(-1)
-  if (!snapshot) return refuse(editor, 'Nothing to redo.')
+  if (!snapshot) return refuse(editor, NOTHING_TO.redo)
   return restored({
     ...editor,
     ...snapshot,

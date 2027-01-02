@@ -15,6 +15,7 @@ import {
 } from './noteTools.tsx'
 import { PlayTool } from './PlayTool.tsx'
 import { PlusSheet } from './PlusSheet.tsx'
+import { StepTools } from './StepTools.tsx'
 import { useEditor } from './store.ts'
 import { keepFocus } from './keepFocus.ts'
 import { Tool, type Run } from './Tool.tsx'
@@ -22,11 +23,6 @@ import { Tool, type Run } from './Tool.tsx'
 const LENGTHS: DurationBase[] = ['whole', 'half', 'quarter', 'eighth', '16th']
 // A note is seldom made a whole one, which “+” has for it.
 const LENGTHS_OF_A_NOTE = LENGTHS.filter((base) => base !== 'whole')
-
-export function UndoTool(props: { run: Run }) {
-  const canUndo = useEditor((editor) => editor.past.length > 0)
-  return <Tool id="undo" run={props.run} icon="undo" disabled={!canUndo} />
-}
 
 export function DoneTool(props: { run: Run }) {
   return <Tool id="view" run={props.run} text="Done" isMain />
@@ -46,7 +42,7 @@ function NoteKit(props: { run: Run; plus: React.ReactNode }) {
       <Tool id="sharpen" run={run} glyph={SHARP} glyphKind="centred" />
       <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
       <Tool id="delete" run={run} icon="erase" />
-      <UndoTool run={run} />
+      <Tool id="copy" run={run} icon="copy" />
       <DoneTool run={run} />
     </div>
   )
@@ -54,11 +50,13 @@ function NoteKit(props: { run: Run; plus: React.ReactNode }) {
 
 // What a finger writes notes with, under the piano, which has the lengths, or
 // without it under a guitar's neck. A tap on the page goes back to a note, so
-// only the way on, which a chord is ended with, has a button.
+// only the way on, which a chord is ended with, has a button. On a phone the bar
+// with Undo and Redo is away for the keys, so they are here.
 function WritingKit(props: {
   run: Run
   plus: React.ReactNode
   hasPiano: boolean
+  hasSteps: boolean
 }) {
   const { run } = props
   const stacking = useEditor(isStacking)
@@ -73,9 +71,8 @@ function WritingKit(props: {
       )}
       <div className="cells">
         <Tool id="next" run={run} icon="right" />
-        <Tool id="tie" run={run} text="Tie" />
         <Tool id="delete" run={run} icon="erase" />
-        <UndoTool run={run} />
+        {props.hasSteps && <StepTools run={run} />}
         <Tool id="stacking" run={run} text="Chord" pressed={stacking} />
         {props.plus}
         <DoneTool run={run} />
@@ -107,7 +104,6 @@ function FingersKit(props: { run: Run; plus: React.ReactNode }) {
         ))}
       <Tool id="previous" run={run} icon="left" />
       <Tool id="next" run={run} icon="right" />
-      <UndoTool run={run} />
       {props.plus}
       <DoneTool run={run} />
     </div>
@@ -125,7 +121,6 @@ function WordKit(props: { run: Run; plus: React.ReactNode }) {
       <Tool id="wordsOn" run={run} icon="right" label="Next note" />
       <Tool id="carryOn" run={run} symbol="-" />
       <Tool id="wordSpace" run={run} text="Space" />
-      <UndoTool run={run} />
       {props.plus}
       <DoneTool run={run} />
     </div>
@@ -138,7 +133,6 @@ function ChordNameKit(props: { run: Run; plus: React.ReactNode }) {
     <div className="cells">
       <Tool id="previous" run={run} icon="left" />
       <Tool id="next" run={run} icon="right" />
-      <UndoTool run={run} />
       {props.plus}
       <DoneTool run={run} />
     </div>
@@ -165,7 +159,6 @@ function MeasureKit(props: { run: Run; plus: React.ReactNode }) {
       {staves > 1 && (
         <Tool id="staves" run={run} text="Both staves" pressed={isBoth} />
       )}
-      <UndoTool run={run} />
       {props.plus}
       <DoneTool run={run} />
     </div>
@@ -180,6 +173,8 @@ export function Kit(props: {
   mode: Exclude<ModeName, 'view'>
   // Whether the piano is shown, over it or floating.
   hasPiano: boolean
+  // Whether it has Undo and Redo, where no bar over the page does.
+  hasSteps: boolean
 }) {
   const { mode, run } = props
   const [isAdding, setAdding] = useState(false)
@@ -205,7 +200,12 @@ export function Kit(props: {
     <div role="toolbar" aria-label="Changing the score">
       {isAdding && <PlusSheet run={run} onClose={() => setAdding(false)} />}
       {mode === 'notes' ? (
-        <WritingKit run={run} plus={plus} hasPiano={props.hasPiano} />
+        <WritingKit
+          run={run}
+          plus={plus}
+          hasPiano={props.hasPiano}
+          hasSteps={props.hasSteps}
+        />
       ) : (
         kits[mode]
       )}

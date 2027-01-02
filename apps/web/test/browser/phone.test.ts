@@ -63,8 +63,7 @@ for (const [width, height] of UPRIGHT) {
       'rest half',
     ])
 
-    await press(page, 'Undo')
-    await change(page, 'Redo')
+    await press(page, 'Undo', 'Redo')
     assert.equal((await stored(page, 'Tapped'))[2], 'rest half')
     assert.deepEqual(errors, [])
   })

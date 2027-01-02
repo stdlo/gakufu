@@ -102,6 +102,7 @@ const movedOctave = {
   lastPitch: undefined,
   clipboard: [],
   copiedFrom: undefined,
+  carried: undefined,
 }
 
 const CHANGES_CLEF = 'The part changes clef. Give it one clef first.'

@@ -117,10 +117,15 @@
   }
 }
 
-/* On a part of one staff the measures have a tool fewer, and Done its
-   place too. */
+/* Where a kit has a tool or two fewer than its rows have places, as the
+   measures of a part of one staff, Done has those too. */
 .cells.kit.fives > :last-child:nth-child(9) {
   grid-column: span 2;
+}
+
+.cells.kit.fives > :last-child:nth-child(8),
+.cells.kit.sevens > :last-child:nth-child(12) {
+  grid-column: span 3;
 }
 
 @media (min-width: 640px) {
@@ -167,12 +172,37 @@
   background: var(--paper);
 }
 
-/* What was refused, or what a tap does while selecting is held on. It lies
-   over the foot of the page, so that neither the page nor the bar under it
-   moves. */
-.saying {
+/* What lies over the foot of the page, so that neither the page nor the bar
+   under it moves: what is said there, and the round buttons by the thumb. */
+.at-foot {
   position: absolute;
   inset: auto 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+
+  /* By the round buttons there is a margin round it, and `edges.css` has how
+     far over the foot it stands where the music has the screen to its end. */
+  &[data-thumb] {
+    right: max(var(--space-12), var(--inset-right));
+    bottom: var(--thumb-foot, var(--space-12));
+    left: max(var(--space-12), var(--inset-left));
+    gap: var(--space-12);
+  }
+
+  &[data-thumb='left'] {
+    flex-direction: row-reverse;
+  }
+}
+
+/* What was refused, or what a tap does while selecting is held on. */
+.saying {
+  flex: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -182,6 +212,28 @@
   background: var(--chrome);
   color: var(--ink);
   border-top: var(--line) solid var(--edge);
+
+  /* Beside the round buttons it is a card of its own, no wider than it says. */
+  .at-foot[data-thumb] > & {
+    flex: 0 1 auto;
+    padding: var(--space-8) var(--space-12);
+    border: var(--line) solid var(--edge);
+    border-radius: var(--round);
+  }
+}
+
+/* What was copied, with the way to paste it. */
+.saying.pasting {
+  flex-wrap: nowrap;
+
+  > :first-child {
+    flex: 1;
+  }
+
+  > .tool {
+    flex: none;
+    border-color: var(--edge);
+  }
 }
 
 /* What the kit has no room for. It lies over the page from the top of the

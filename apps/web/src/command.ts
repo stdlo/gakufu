@@ -123,8 +123,8 @@ export type Answer = {
   meaning?: string
 }
 
-// Where a finger has a button besides in a kit: on the bar it has while
-// viewing, over that once something is touched, in “This score” or at the foot
+// Where a finger has a button besides in a kit: on the bar over the page, while
+// the score is viewed or changed, over that once something is touched, in “This score” or at the foot
 // of Options, or in a kit's “+”: first there, among what is added to the music,
 // among what changes it, or among what is done with the whole score. What has
 // no place is found by the search there.

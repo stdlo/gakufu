@@ -16,9 +16,10 @@ let held: string | undefined
 // The score another device's change put in the place of the open one.
 let brought: Score | undefined
 // What was last copied, which goes from one score to the next.
-let copied: Pick<Editor, 'clipboard' | 'copiedFrom'> = {
+let copied: Pick<Editor, 'clipboard' | 'copiedFrom' | 'carried'> = {
   clipboard: [],
   copiedFrom: undefined,
+  carried: undefined,
 }
 const listeners = new Set<() => void>()
 
@@ -36,7 +37,13 @@ export function setEditor(editor: Editor | undefined): void {
   if (editor === current) return
   current = editor
   if (editor) {
-    copied = { clipboard: editor.clipboard, copiedFrom: editor.copiedFrom }
+    const { clipboard, copiedFrom, carried } = editor
+    copied = {
+      clipboard,
+      copiedFrom,
+      // In another score its place is still to be chosen.
+      carried: carried && { ...carried, isPlaced: false },
+    }
   }
   if (!editor) {
     setUnkept(false)

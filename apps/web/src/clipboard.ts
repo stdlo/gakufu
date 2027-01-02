@@ -36,6 +36,7 @@ import {
   commit,
   eventBefore,
   justWritten,
+  NORMAL,
   partAtSelection,
   pickedNote,
   placeAfter,
@@ -49,7 +50,7 @@ import { attempt, DOES_NOT_FIT, writtenAt } from './entry.ts'
 import { NOTE_CHANGING } from './command.ts'
 import { keyInWords } from './keyNames.ts'
 import { countInWords } from './selection.ts'
-import type { Told } from './pointer.ts'
+import { pressedBy } from './pointer.ts'
 import { sayingReplaced } from './restChanges.ts'
 import { pitchUpTo } from './writingPlace.ts'
 
@@ -156,21 +157,37 @@ export function paste(editor: Editor): Editor {
     const from = { measure, tick }
     return withCopiedOctaveLines(before, { part, staff }, from, octaveLines)
   }, written.score)
-  // Of several voices, the first on the staff pasted at goes on. The last of
-  // what was pasted is selected, as a note just written is, and what is written
-  // or pasted next goes after it.
+  // Of several voices, the first on the staff pasted at goes on. What was pasted
+  // is selected, so that it is seen, and what is written or pasted next goes
+  // after it, as after a note just written. In Notes only its last is.
   const shown = places.findIndex(({ staff }) => staff === at.staff)
   const cursor = written.ends[shown] ?? at
   const last = eventBefore(lined, cursor)
-  return sayingReplaced(
-    editor,
-    commit(editor, lined, {
-      cursor,
-      selection: justWritten(last, editor.selection?.ahead),
-      lastPitch: last ? pitchUpTo(lined, last) : editor.lastPitch,
-    }),
-    written.removed,
+  const first = writtenAt(lined, places[shown] ?? at)
+  const selection = justWritten(last, editor.selection?.ahead)
+  const isAllSelected = first && editor.mode.name !== 'notes'
+  return sayingPasted(
+    sayingReplaced(
+      editor,
+      commit(editor, lined, {
+        cursor,
+        selection:
+          selection && isAllSelected
+            ? { ...selection, anchor: first }
+            : selection,
+        lastPitch: last ? pitchUpTo(lined, last) : editor.lastPitch,
+        carried: undefined,
+      }),
+      written.removed,
+    ),
   )
+}
+
+// A finger is told that it has pasted, with Undo beside that.
+function sayingPasted(editor: Editor): Editor {
+  return pressedBy() === 'touch'
+    ? { ...editor, notice: editor.notice ?? 'Pasted.', offer: 'undo' }
+    : editor
 }
 
 // An event as another instrument's part can have it: a finger's number and
@@ -314,9 +331,9 @@ export function pasteNeeds(editor: Editor): string | undefined {
   return editor.clipboard.length > 0 ? undefined : NOTHING_COPIED
 }
 
-// What was taken, and how it is put somewhere else.
-function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): Told {
-  const { clipboard, mode, score } = editor
+// What was taken, in words.
+function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): string {
+  const { clipboard, score } = editor
   const measures = new Set(
     selectedMeasures(editor).map(({ measure }) => measure),
   ).size
@@ -328,11 +345,22 @@ function takenInWords(editor: Editor, did: 'Copied' | 'Cut'): Told {
     measures > 0
       ? `${measures} ${measures === 1 ? 'measure' : 'measures'}`
       : countInWords(events)
-  const isHere = NOTE_CHANGING.includes(mode.name)
-  return {
-    keys: `${did} ${what}. ${keyInWords('Ctrl+V')} pastes${isHere ? '' : ' in Edit'}.`,
-    touch: `${did} ${what}. Next: ${isHere ? '' : '“Change”, '}“Paste”.`,
+  return `${did} ${what}.`
+}
+
+// Says what was taken from an editor and how it is put somewhere else. A finger
+// has it in sight until it is, with the button for that.
+function sayingTaken(editor: Editor, from: Editor, did: 'Copied' | 'Cut') {
+  const says = takenInWords(from, did)
+  const { mode } = from
+  if (pressedBy() === 'touch') {
+    const { name } = mode
+    const placed = name === 'measures' ? { name, staves: mode.staves } : NORMAL
+    return { ...editor, carried: { says, mode: placed, isPlaced: false } }
   }
+  const isHere = NOTE_CHANGING.includes(mode.name)
+  const pastes = `${keyInWords('Ctrl+V')} pastes${isHere ? '' : ' in Edit'}.`
+  return editor.notice ? editor : refuse(editor, `${says} ${pastes}`)
 }
 
 function taken(editor: Editor): Editor {
@@ -343,11 +371,14 @@ function taken(editor: Editor): Editor {
   }
 }
 
+// While viewing, what a finger touched is copied, which may be a whole measure.
 export function copy(editor: Editor): Editor {
-  const copied = taken(editor)
+  const { mode } = editor
+  const touched = mode.name === 'view' ? mode.touched : undefined
+  const copied = taken({ ...editor, mode: touched ?? mode, notice: undefined })
   return copied.clipboard.length === 0
     ? refuse(editor, NOTHING_SELECTED)
-    : refuse(copied, takenInWords(copied, 'Copied'))
+    : sayingTaken({ ...copied, mode }, copied, 'Copied')
 }
 
 // Copies, and turns what was copied into rests. While viewing it only
@@ -363,5 +394,5 @@ export function cut(editor: Editor): Editor {
   if (copied.clipboard.length === 0) return refuse(editor, NOTHING_SELECTED)
   const one = pickedNote(copied)
   const left = one ? removePicked(copied, one) : emptied(copied)
-  return left.notice ? left : refuse(left, takenInWords(copied, 'Cut'))
+  return sayingTaken(left, copied, 'Cut')
 }
