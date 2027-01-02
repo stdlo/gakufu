@@ -20,6 +20,7 @@ import {
   pressButton,
   stopMotion,
   straysOn,
+  written,
 } from './circlePage.ts'
 
 for (const look of LOOKS) {
@@ -57,10 +58,11 @@ for (const look of LOOKS) {
         await opened(page)
         assert.deepEqual(await straysOn(page), [], `Length, ${shown}`)
         await choice(page, 'Back').tap()
-        // Finger is where Back was, and a press there right after another is taken
-        // for the same one again.
-        await choice(page, 'Finger').waitFor()
-        await page.waitForTimeout(400)
+        await choice(page, 'More').tap()
+        await press(page, 'Finger', 'Finger 4', 'Done')
+        await finger.rest(await written(page, '4'))
+        await finger.up()
+        assert.deepEqual(await straysOn(page), [], `a finger, ${shown}`)
         await choice(page, 'Finger').tap()
         await choice(page, 'Finger 1').waitFor()
         await opened(page)
@@ -136,7 +138,7 @@ for (const look of LOOKS) {
       `open-circle, 150 ms, at ${placed(note)}`,
     ])
     await finger.by(0, -70)
-    await isLit(page, 'Sharp')
+    await isLit(page, 'Higher')
     await finger.up()
     await page.locator('.circle-parting').waitFor({ state: 'attached' })
     assert.deepEqual(

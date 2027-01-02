@@ -119,9 +119,9 @@ export function CircleTools(props: {
     onHold(undefined)
   }
 
-  function choose({ command, takesAway }: Choice) {
+  function choose({ command, takesAway }: Choice, stays: boolean) {
     if (!held) return
-    letGo()
+    if (!stays) letGo()
     // A choice for the page leaves the score as it is read.
     if (!isOfThePage(held.kind)) {
       update((editor) => ({

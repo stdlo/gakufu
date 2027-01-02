@@ -777,6 +777,7 @@ export function EditorScreen(props: {
           <div
             className="at-foot"
             data-thumb={hasThumb ? settings.thumb : undefined}
+            data-under-circle={held?.place === 'usual' ? '' : undefined}
           >
             {isPasting ? (
               <Pasting run={run} />

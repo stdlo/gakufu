@@ -21,6 +21,7 @@ import {
   type Editor,
 } from './editor.ts'
 import { attempt, DOES_NOT_FIT } from './entry.ts'
+import type { Told } from './pointer.ts'
 import { sayingReplaced } from './restChanges.ts'
 import { isFreeAt } from './writingPlace.ts'
 
@@ -66,10 +67,13 @@ function withDurations(
 }
 
 // What is said of a length that would take the place of a note after it.
-function runsOn(editor: Editor, measure: number): string {
+function runsOn(editor: Editor, measure: number): Told {
   const number = measureNumbers(editor.score.measures)[measure]
   const where = number === 0 ? 'the pickup' : `measure ${number}`
-  return `Doesn’t fit in ${where}.`
+  return {
+    keys: `Doesn’t fit in ${where}.`,
+    touch: `No room in ${where}. Delete what comes after first.`,
+  }
 }
 
 // Whether an event given a length would last into a note after it in its

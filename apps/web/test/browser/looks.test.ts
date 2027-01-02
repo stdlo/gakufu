@@ -1567,21 +1567,24 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
       await page.getByRole('button', { name: 'Close' }).tap()
       // What a finger is told over the foot, and where it took something away.
       await page.getByRole('button', { name: 'What to do' }).tap()
-      await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
-      await page.getByRole('button', { name: 'Copy', exact: true }).tap()
+      await page.getByRole('menuitem', { name: 'Copy', exact: true }).tap()
       await page.locator('.saying').waitFor()
-      // The circle that “More” was on goes as a picture of itself.
+      // The circle that Copy was on goes as a picture of itself.
       await page.locator('.circle-parting').waitFor({ state: 'detached' })
+      assert.deepEqual(
+        await faintOnSheer(page, '.saying'),
+        [],
+        `what was copied, ${worn}`,
+      )
+      await page.getByRole('button', { name: 'Don’t paste' }).tap()
       await page.getByRole('button', { name: 'What to do' }).tap()
-      await page.getByRole('menuitem', { name: 'Delete', exact: true }).tap()
+      await page.getByRole('menu').getByLabel('Delete', { exact: true }).tap()
       await page.locator('.circle-said').waitFor()
-      for (const said of ['.saying', '.circle-said']) {
-        assert.deepEqual(
-          await faintOnSheer(page, said),
-          [],
-          `what is said in ${said}, ${worn}`,
-        )
-      }
+      assert.deepEqual(
+        await faintOnSheer(page, '.circle-said'),
+        [],
+        `what was deleted, ${worn}`,
+      )
       assert.deepEqual(errors, [])
       await page.close()
     }
@@ -1658,7 +1661,7 @@ for (const size of [PHONE.viewport, { width: 1180, height: 820 }]) {
       '.circle-layer:not(.circle-parting) .circle-plate',
     )
     await look('the circle', plate)
-    await page.getByRole('menuitem', { name: 'Write' }).tap()
+    await page.getByRole('menuitem', { name: 'Edit' }).tap()
     await page.locator('.cells').waitFor()
     await page.locator('.circle-button').tap()
     await look('the circle while changing', plate)

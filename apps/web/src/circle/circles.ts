@@ -10,7 +10,6 @@ import {
   PLUCKING_FINGERS,
   setChordSymbol,
   setLyric,
-  toggleTie,
   type DurationBase,
 } from '@gakufu/core'
 import { finger, removePlucks } from '../changes.ts'
@@ -26,7 +25,8 @@ import {
 } from '../editor.ts'
 import type { IconName } from '../icons.tsx'
 import { commandById } from '../lookup.ts'
-import { DOT, FLAT, REPEAT_SIGNS, REST, SHARP } from '../noteTools.tsx'
+import { writeAfter } from '../modes.ts'
+import { DOT, REST } from '../noteTools.tsx'
 import { LENGTH_GLYPH } from '../pictures.ts'
 import {
   isPlaying,
@@ -109,6 +109,8 @@ export type Choice = {
   // What is said once it is made, for one that takes away what is written or
   // writes over it. A slide always has to come to rest on one of these.
   takesAway?: string
+  // A tap makes it and leaves the circle open at its usual place, for the next.
+  isRepeated?: true
   // The way back from the choices of a choice to the circle they came from.
   goesBack?: true
 }
@@ -152,20 +154,6 @@ function lengthOf(editor: Editor): Choice {
   }
 }
 
-// A tie where the note goes on to the same pitch, and otherwise a slur.
-function joinOf({ score, selection }: Editor): Choice {
-  const isTie =
-    selection !== undefined &&
-    sameEvent(selection.anchor, selection.head) &&
-    toggleTie(score, selection.head) !== score
-  return {
-    way: 'ne',
-    word: isTie ? 'Tie' : 'Slur',
-    sign: { icon: 'slur' },
-    command: commandById(isTie ? 'tie' : 'slur'),
-  }
-}
-
 // Takes away the finger that is held, and leaves the others of its chord. On a
 // guitar's page that is the plucking one, and the fretting one stays.
 function withoutFinger(editor: Editor): Editor {
@@ -205,17 +193,16 @@ function fingerOf(editor: Editor): Choice | undefined {
 
 // Near the left or the right edge the circle moves away from the finger, which is
 // then on the choice at that side, and a second tap on the note would make it.
-// So Delete stands at a slant, where neither edge leaves the finger, and at the
-// left is Finger, which changes nothing by itself.
+// So Delete stands at a slant, where neither edge leaves the finger.
 const DELETE: Choice = {
   way: 'nw',
   word: 'Delete',
-  sign: { icon: 'erase' },
+  sign: { icon: 'trash' },
   command: commandById('delete'),
   takesAway: 'Deleted',
 }
 
-const MORE: Choice = { way: 'sw', word: 'More', sign: { icon: 'plus' } }
+const MORE: Choice = { way: 'sw', word: 'More', sign: { symbol: '•••' } }
 
 function goTo(mode: EditingMode): (editor: Editor) => Editor {
   return (editor) => ({ ...editor, mode })
@@ -260,8 +247,8 @@ const CHORD_NAME_CIRCLE: Choice[] = [
   }),
 ]
 
-// Copy stands down right on every circle that has it, and Paste under the
-// middle.
+// Copy stands down right on every circle that has it. Paste is at the left once
+// something was copied, and nothing stands there before.
 const COPY: Choice = {
   way: 'se',
   word: 'Copy',
@@ -269,45 +256,78 @@ const COPY: Choice = {
   command: commandById('copy'),
 }
 
+function pasteIn({ clipboard }: Editor): Choice | undefined {
+  if (clipboard.length === 0) return undefined
+  return {
+    way: 'w',
+    word: 'Paste',
+    sign: { icon: 'paste' },
+    command: commandById('paste'),
+    takesAway: 'Pasted',
+  }
+}
+
+// Up is higher and down is lower, as on the staff. Whoever taps for a note goes
+// on by steps until it is the one.
+const HIGHER: Choice = {
+  way: 'n',
+  word: 'Higher',
+  sign: { icon: 'up' },
+  command: commandById('up'),
+  isRepeated: true,
+}
+const LOWER: Choice = {
+  way: 's',
+  word: 'Lower',
+  sign: { icon: 'down' },
+  command: commandById('down'),
+  isRepeated: true,
+}
+
+// What is added stands up right: a note after a note, one in the place of a
+// rest, and a measure after a measure.
+function addOf(word: string, command: Command): Choice {
+  return { way: 'ne', word, sign: { icon: 'plus' }, command }
+}
+
+// On a note, Delete leaves a rest.
 function noteCircle(editor: Editor): (Choice | undefined)[] {
   return [
-    {
-      way: 'n',
-      word: 'Sharp',
-      sign: { glyph: SHARP, kind: 'centred' },
-      command: commandById('sharpen'),
-    },
-    joinOf(editor),
+    HIGHER,
+    addOf('Add note', {
+      kind: 'modes',
+      title: 'Write after this note',
+      edit: writeAfter,
+    }),
     lengthOf(editor),
     COPY,
-    {
-      way: 's',
-      word: 'Flat',
-      sign: { glyph: FLAT, kind: 'centred' },
-      command: commandById('flatten'),
-    },
+    LOWER,
     MORE,
-    fingerOf(editor),
+    pasteIn(editor),
+    { ...DELETE, takesAway: 'Now it’s a rest' },
+  ]
+}
+
+function restCircle(editor: Editor): (Choice | undefined)[] {
+  return [
+    addOf('Add note', commandById('addAbove')),
+    lengthOf(editor),
+    MORE,
+    pasteIn(editor),
     DELETE,
   ]
+}
+
+// Several notes that a finger was drawn across: what is done to all of them.
+function severalCircle(editor: Editor): (Choice | undefined)[] {
+  return [HIGHER, lengthOf(editor), COPY, LOWER, MORE, pasteIn(editor), DELETE]
 }
 
 function measureCircle(editor: Editor): (Choice | undefined)[] {
   const { score, selection, mode } = editor
   const part = partAt(score, selection?.head.part ?? 0)
   return [
-    {
-      way: 'n',
-      word: 'Add after',
-      sign: { icon: 'plus' },
-      command: commandById('addMeasure'),
-    },
-    {
-      way: 'ne',
-      word: 'Repeat sign',
-      sign: { glyph: REPEAT_SIGNS, kind: 'tall' },
-      command: commandById('repeats'),
-    },
+    addOf('Add measure', commandById('addMeasure')),
     part.staves.length > 1
       ? {
           way: 'e',
@@ -318,55 +338,9 @@ function measureCircle(editor: Editor): (Choice | undefined)[] {
         }
       : undefined,
     COPY,
-    {
-      way: 's',
-      word: 'Paste',
-      sign: { icon: 'paste' },
-      command: commandById('paste'),
-      takesAway: 'Pasted',
-    },
     MORE,
-    {
-      way: 'w',
-      word: 'From here',
-      sign: { icon: 'play' },
-      command: commandById('playFrom'),
-    },
+    pasteIn(editor),
     { ...DELETE, command: commandById('deleteMeasures') },
-  ]
-}
-
-// Several notes that a finger was drawn across: what is done to all of them.
-function severalCircle(editor: Editor): Choice[] {
-  return [
-    {
-      way: 'n',
-      word: 'Octave up',
-      sign: { icon: 'up' },
-      command: commandById('octaveUp'),
-    },
-    {
-      way: 'ne',
-      word: 'Slur',
-      sign: { icon: 'slur' },
-      command: commandById('slur'),
-    },
-    lengthOf(editor),
-    COPY,
-    {
-      way: 's',
-      word: 'Octave down',
-      sign: { icon: 'down' },
-      command: commandById('octaveDown'),
-    },
-    MORE,
-    {
-      way: 'w',
-      word: 'Repeat',
-      sign: { icon: 'repeat' },
-      command: commandById('repeat'),
-    },
-    DELETE,
   ]
 }
 
@@ -413,10 +387,10 @@ function speedBy(step: number): Command {
   return speedTo(Math.round(speed * 20) / 20)
 }
 
-const FROM_THE_TOP: Command = {
+const FROM_THE_START: Command = {
   kind: 'playing',
   in: 'any',
-  title: 'Play from the top',
+  title: 'Play from the start',
   act: () => {
     stopPlayback()
     togglePlayback()
@@ -444,15 +418,15 @@ const PAGE_CIRCLE: Choice[] = [
   },
   {
     way: 'e',
-    word: 'Write',
+    word: 'Edit',
     sign: { icon: 'pencil' },
     command: commandById('edit'),
   },
   {
     way: 's',
-    word: 'From the top',
+    word: 'From the start',
     sign: { icon: 'play' },
-    command: FROM_THE_TOP,
+    command: FROM_THE_START,
   },
   MORE,
   {
@@ -463,12 +437,12 @@ const PAGE_CIRCLE: Choice[] = [
   },
   {
     way: 'nw',
-    word: 'Bare page',
+    word: 'Full screen',
     sign: { icon: 'expand' },
     command: {
       kind: 'playing',
       in: 'any',
-      title: 'Show the page bare',
+      title: 'Full screen',
       act: (shell) => shell.toggleFullScreen(),
     },
   },
@@ -498,9 +472,9 @@ function playingCircle(): Choice[] {
     },
     {
       way: 'w',
-      word: 'From the top',
+      word: 'From the start',
       sign: { icon: 'play' },
-      command: FROM_THE_TOP,
+      command: FROM_THE_START,
     },
     {
       way: 'nw',
@@ -513,20 +487,6 @@ function playingCircle(): Choice[] {
         act: stopPlayback,
       },
     },
-  ]
-}
-
-function restCircle(editor: Editor): Choice[] {
-  return [
-    {
-      way: 'n',
-      word: 'Note',
-      sign: { icon: 'note' },
-      command: commandById('addAbove'),
-    },
-    lengthOf(editor),
-    MORE,
-    DELETE,
   ]
 }
 

@@ -38,7 +38,7 @@ type ToolLook = {
   // A character of the music font to show. A note stands on its line of
   // text; an accidental or a rest is centred on it, a hairpin or the pedal's
   // mark is low over it, and a dot or a tuplet's number is small beside a
-  // note, so it is drawn larger.
+  // note, so it is drawn larger. Beside words it is a sign over them.
   glyph?: string
   glyphKind?: 'centred' | 'small'
   // Words on the button, which are then its name unless `label` names it.
@@ -69,14 +69,11 @@ export function CommandTool(props: ToolLook & { command: Command }) {
   })
   const idle = useEditor((editor) => command.idle?.(editor))
   const why = offered ? (props.idle ?? idle) : undefined
+  const signClass =
+    props.glyph && ['glyph', props.glyphKind].filter(Boolean).join(' ')
   return (
     <button
-      className={[
-        'tool',
-        props.glyph && 'glyph',
-        props.glyphKind,
-        props.isMain && 'primary',
-      ]
+      className={['tool', !props.text && signClass, props.isMain && 'primary']
         .filter(Boolean)
         .join(' ')}
       aria-label={props.label ?? (props.text ? undefined : command.title)}
@@ -91,7 +88,11 @@ export function CommandTool(props: ToolLook & { command: Command }) {
       onClick={() => props.run(command)}
     >
       {props.icon && <Icon name={props.icon} />}
-      {props.glyph}
+      {props.glyph && props.text ? (
+        <span className={signClass}>{props.glyph}</span>
+      ) : (
+        props.glyph
+      )}
       {props.symbol}
       {props.text && <span>{props.text}</span>}
     </button>

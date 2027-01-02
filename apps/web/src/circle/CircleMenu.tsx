@@ -83,7 +83,8 @@ export function CircleMenu(props: {
   held: Held
   label: string
   choices: Choice[]
-  onChoose: (choice: Choice) => void
+  // Whether the circle stays open for another.
+  onChoose: (choice: Choice, stays: boolean) => void
   onClose: () => void
 }) {
   const { held, choices } = props
@@ -156,8 +157,10 @@ export function CircleMenu(props: {
     )
   }
 
-  // A choice with choices of its own opens them in its circle's place.
-  function choose(choice: Choice) {
+  // A choice with choices of its own opens them in its circle's place. One that
+  // is made again and again is tapped on where the circle hides nothing of what
+  // it changes, and while notes are written each choice is the last.
+  function choose(choice: Choice, isTap: boolean) {
     if (choice.goesBack) {
       back()
       return
@@ -166,12 +169,16 @@ export function CircleMenu(props: {
       enter(choice, ring.middle)
       return
     }
+    if (choice.isRepeated && isTap && !isRoundFinger && !held.writing) {
+      props.onChoose(choice, true)
+      return
+    }
     // What is done to a note falls into it, and what is done for the page
     // goes back where the circle came from.
     const { origin } = ring ?? { origin: held.at }
     const changes = isOfThePage(held.kind) ? undefined : middleOfSelected
     go(() => changes?.() ?? origin, choice)
-    props.onChoose(choice)
+    props.onChoose(choice, false)
   }
 
   function close() {
@@ -284,7 +291,7 @@ export function CircleMenu(props: {
                 // A finger's press is read where it is lifted. A key, and a
                 // screen reader, click with no press.
                 onClick={({ detail }) => {
-                  if (detail === 0) choose(choice)
+                  if (detail === 0) choose(choice, true)
                 }}
               >
                 <SignOf sign={choice.sign} />

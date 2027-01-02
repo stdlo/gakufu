@@ -598,6 +598,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- The circle of a note has Higher, Lower, Add note, Length, Copy, More, and Delete, and Paste once something was copied. Sharp, Flat, Tie, and Slur are on the bar under it, each with its word, and Word, Finger, the octaves, and Repeat are in “More”.
+- Each tap on Higher or Lower is a step: the circle stays open for the next.
+- The circle of a measure has Add measure, Both staves, Copy, and Delete. Repeat signs are in “Measure”, under it.
+- On the page's circle “Write” is “Edit”, “Bare page” is “Full screen”, and “From the top” is “From the start”.
+- Delete on a note says that it is a rest now. A length that has no room, and a note that has none, say what to do about it.
 - What a finger copied stays in sight with “Paste” beside it: tap where it goes, then “Paste”. A whole measure goes over the measure that was tapped, at one tap.
 - What was pasted is selected, all of it, and not its last note alone. By touch Undo stands beside “Pasted.”.
 - “Copy” is on the bar under a note that was tapped while viewing, and on the circle of a note, where “Word” was. “Word” is in “More”.

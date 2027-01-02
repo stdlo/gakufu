@@ -128,7 +128,10 @@ function eventsToWrite(editor: Editor, event: Event): Event[] {
 }
 
 export const DOES_NOT_FIT = 'That length doesn’t fit here.'
-const NO_ROOM = 'No room before the next note. Go to it to write over it.'
+const NO_ROOM: Told = {
+  keys: 'No room before the next note. Go to it to write over it.',
+  touch: 'No room here. Tap a note to write over it.',
+}
 
 // The result of a write, or nothing when the score refuses it.
 export function attempt<T>(run: () => T): T | undefined {

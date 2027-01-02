@@ -341,6 +341,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     title: 'By touch',
     lines: [
       'Tap a note. “From here” plays from it, and “Change” opens what changes it.',
+      '“Copy” keeps what you tapped. Tap where it goes, then “Paste”.',
       'Two fingers tapped undo, and three redo. “Done” ends.',
     ],
   },
@@ -349,6 +350,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     lines: [
       'Hold a note, and a circle opens round your finger. Slide to a choice and let go.',
       'While you change a score, a tap opens it too. Two fingers tapped undo, and three redo.',
+      '“Copy” keeps what you tapped. Tap where it goes, then “Paste”.',
     ],
   },
   hands: {

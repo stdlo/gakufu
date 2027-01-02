@@ -256,9 +256,11 @@ test('a feature turned off while a score is open is there until the score is clo
     localStorage['gakufu.features'].includes('false'),
   )
   await circle.tap()
-  await phone.getByRole('menuitem', { name: 'Write' }).tap()
+  await phone.getByRole('menuitem', { name: 'Edit' }).tap()
   await circle.tap()
-  await phone.getByRole('menuitem', { name: 'Sharp' }).tap()
+  await phone.getByRole('menuitem', { name: 'Higher' }).tap()
+  // It stays open for the next step, and the button is there once it closes.
+  await phone.keyboard.press('Escape')
   assert.equal(await circle.count(), 1)
 
   await toLibrary(phone)
@@ -267,7 +269,7 @@ test('a feature turned off while a score is open is there until the score is clo
   assert.equal(await circle.count(), 0)
   const { parts } = await savedScore(phone, 'Ode to Joy')
   const [first] = parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
-  assert.equal(first?.notes[0]?.alter, 1)
+  assert.equal(first?.notes[0]?.step, 'F')
 })
 
 test('measures ticked as compared on two devices while apart are ticked on both, once whoever runs the server offers it', async (t) => {

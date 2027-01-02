@@ -360,6 +360,10 @@
   box-shadow: 0 4px 20px var(--shadow-over);
   color: var(--ink);
   white-space: nowrap;
+
+  > .tool {
+    border-color: var(--edge);
+  }
 }
 
 /* While the circle is open the button is the circle. It stays where it is for

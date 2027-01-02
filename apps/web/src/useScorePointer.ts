@@ -557,6 +557,8 @@ export function useScorePointer(
       else press(tap)
     }
     const held = tapped(under, tap, isTwice)
+    // The circle has what can be done here, and nothing need say it.
+    if (onHold && held) update((editor) => ({ ...editor, notice: undefined }))
     onHold?.(
       held && {
         ...held,

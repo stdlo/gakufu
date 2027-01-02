@@ -49,6 +49,13 @@ async function tapWithFingers(page: Page, count: 2 | 3): Promise<void> {
   await session.send(type, { type: 'touchEnd', touchPoints: [] })
 }
 
+// Moves the note that “Change” was pressed for a step up, with what there is for
+// it with the circle and without.
+async function raise(page: Page, circle: 'on' | 'off'): Promise<void> {
+  if (circle === 'off') await press(page, 'Up a step')
+  else await circleOn(page).getByLabel('Higher', { exact: true }).tap()
+}
+
 const what = (page: Page) => page.locator('.saying').getByRole('status')
 const paste = (page: Page) =>
   page.locator('.saying').getByRole('button', { name: 'Paste', exact: true })
@@ -128,6 +135,27 @@ test('a whole measure is pasted over the measure that one tap is in, wherever in
   assert.deepEqual(errors, [])
 })
 
+test('the circle has Paste once something was copied, for as many more times as it is wanted', async () => {
+  const { page, errors } = await openOde('on')
+  await tap(page, await notehead(page, 3))
+  await press(page, 'Change')
+  const onCircle = (name: string) =>
+    circleOn(page).getByLabel(name, { exact: true })
+  await onCircle('Copy').waitFor()
+  assert.equal(await onCircle('Paste').count(), 0)
+  await onCircle('Copy').tap()
+  await tap(page, await inThirdMeasure(page, 0))
+  await paste(page).tap()
+  await what(page).getByText('Pasted.').waitFor()
+  await tap(page, await inThirdMeasure(page, 2))
+  await onCircle('Paste').tap()
+  await what(page).getByText('Pasted.').waitFor()
+  assert.deepEqual(await stored(page, ODE, 2), [
+    ...['G4 quarter', 'C4 quarter', 'G4 quarter', 'E4 quarter'],
+  ])
+  assert.deepEqual(errors, [])
+})
+
 test('what is copied is pasted in another score, or let go of', async () => {
   const { page, errors } = await openOde('on')
   await tap(page, await notehead(page, 3))
@@ -153,7 +181,7 @@ for (const look of ['label', 'riso', 'sheer'] as const) {
     await openSample(page, ODE)
     await tap(page, await notehead(page, 1))
     await press(page, 'Change')
-    await press(page, 'Up a step')
+    await raise(page, 'on')
     await tapWithFingers(page, 2)
     await what(page).getByText('Undid: ').waitFor()
     // It is what the screen shows there, and nothing is drawn over it.
@@ -177,7 +205,8 @@ test(
     assert.equal(await modeNow(page), 'view')
     await tap(page, await notehead(page, 1))
     await press(page, 'Change')
-    await press(page, 'Up a step', 'Done')
+    await raise(page, 'on')
+    await press(page, 'Done')
     await tapWithFingers(page, 2)
     await what(page).getByText('Undo: Up a step?').waitFor()
     assert.equal((await stored(page, ODE))[1], 'F4 quarter')
@@ -204,7 +233,7 @@ for (const circle of ['on', 'off'] as const) {
       assert.equal(await steps.count(), 0)
       await tap(page, await notehead(page, 1))
       await press(page, 'Change')
-      await press(page, 'Up a step')
+      await raise(page, circle)
       await steps.getByRole('button', { name: 'Undo' }).tap()
       assert.deepEqual(await stored(page, ODE), FIRST)
       await steps.getByRole('button', { name: 'Redo' }).tap()

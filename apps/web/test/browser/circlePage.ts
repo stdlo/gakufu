@@ -113,11 +113,18 @@ export async function written(page: Page, text: string): Promise<Point> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-// How far the first staff's notes in the first measure are raised.
+// How many steps the first staff's notes in the first measure, which were E, E,
+// F, and G, stand over where they were.
 export async function raised(page: Page): Promise<number[]> {
   const { parts } = await savedScore(page, ODE)
   const events = parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
-  return events.map(({ notes }) => notes[0]?.alter ?? 0)
+  const were = ['E', 'E', 'F', 'G']
+  return events.map(({ notes: [note] }, index) => {
+    assert.ok(note)
+    const steps = 'CDEFGAB'
+    const from = steps.indexOf(were[index] ?? '')
+    return steps.indexOf(note.step) + 7 * (note.octave - 4) - from
+  })
 }
 
 // A pencil that is down on a place, as the browser's own input.

@@ -172,6 +172,29 @@
   background: var(--paper);
 }
 
+/* A bar of signs, each with its word under it. */
+.cells.signed > .tool {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding-inline: 0;
+
+  > :is(.icon, .glyph) {
+    height: 20px;
+  }
+
+  > .glyph {
+    font:
+      24px / 20px Bravura,
+      system-ui;
+  }
+
+  > span:last-child {
+    font-size: 11px;
+    line-height: 14px;
+  }
+}
+
 /* What lies over the foot of the page, so that neither the page nor the bar
    under it moves: what is said there, and the round buttons by the thumb. */
 .at-foot {
@@ -219,6 +242,13 @@
     padding: var(--space-8) var(--space-12);
     border: var(--line) solid var(--edge);
     border-radius: var(--round);
+  }
+
+  /* Over a circle that is open at its usual place, which reaches this far up. */
+  .at-foot[data-under-circle] > & {
+    position: absolute;
+    right: 0;
+    bottom: 276px;
   }
 }
 

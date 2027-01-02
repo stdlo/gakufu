@@ -106,8 +106,8 @@ export function useFinger(props: {
   layer: RefObject<HTMLElement | null>
   held: Held
   ring: Ring | undefined
-  // A choice the finger was lifted from.
-  onChoose: (choice: Choice) => void
+  // A choice the finger was lifted from, and whether it only tapped it.
+  onChoose: (choice: Choice, isTap: boolean) => void
   // One it goes on into the choices of, which open round a point.
   onEnter: (choice: Choice, middle: Point) => void
   // Lifted from the middle, where it gives up, or rested on the way back. It
@@ -122,6 +122,9 @@ export function useFinger(props: {
   const [rest, setRest] = useState<Rest>()
   const finger = useRef<Finger>(undefined)
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // What is held that a press on the circle has been for. The next one is for the
+  // circle too, however soon it comes.
+  const pressedFor = useRef<Held>(undefined)
 
   // The finger that opened the circle is on it from the first.
   useEffect(() => {
@@ -195,10 +198,11 @@ export function useFinger(props: {
     keepPageStill(event.target)
     takeFinger()
     const down = { pointerId: event.pointerId, from: at, at, rested: at }
-    if (isPressAgain(event)) {
+    if (isPressAgain(event) && pressedFor.current !== held) {
       finger.current = { ...down, isAgain: true }
       return
     }
+    pressedFor.current = held
     finger.current = { ...down, on }
     props.onLean(between(ring.middle, at))
     light(finger.current, on)
@@ -273,7 +277,7 @@ export function useFinger(props: {
       if (awayFrom(on.from, on.at) <= TAP_SLIP) held.onTapAgain?.(event)
       return
     }
-    if (on.lit) props.onChoose(on.lit)
+    if (on.lit) props.onChoose(on.lit, on.slide === undefined)
     // Let go where it opened, the circle stays open for a tap, and so it does
     // where a finger was on a choice that it had not come to rest on.
     else if (on.slide && (on.slide.kind === 'resting' || on.on)) return
