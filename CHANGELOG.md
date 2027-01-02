@@ -420,6 +420,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- The icon of an installed Gakufu has shortcuts: New score, Import, Tuner, and Metronome.
 - A new look, Material, is drawn as an Android device's own apps are, light and dark, in any of the colours. An Android phone or tablet that chose no look starts in it, where it started in Sheer.
 - Sheer on a computer: the bars are round plates that the music scrolls under, and the library's rows stand on one card.
 - Glass on a dark page is as clear as on a light one, with a plate just under its words.

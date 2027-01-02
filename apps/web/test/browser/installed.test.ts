@@ -1,5 +1,5 @@
 // The app installed as Chrome and Edge install it, in windows of its own: what
-// its files open.
+// its files and the shortcuts on its icon open.
 
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -11,6 +11,7 @@ import { odeToJoy, scoreToFile } from '@gakufu/core'
 import { chromiumOnly, launchIn } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
 import { address, libraryListed } from './app.ts'
+import { popoversOpen } from './editorPage.ts'
 
 const INSTALLS = chromiumOnly('Only Chromium can be made to install an app.')
 
@@ -96,5 +97,44 @@ test(
       const page = await opening
       await page.getByRole('alert').getByText(said).waitFor()
     }
+  },
+)
+
+test(
+  'the shortcuts on the icon are New score, Import, Tuner, and Metronome, and each opens what it names, once',
+  INSTALLS,
+  async (context) => {
+    const { browser, tab, system, app } = await install(context)
+    const shortcuts: { name: string; url: string }[] = await tab.evaluate(
+      async () =>
+        (await (await fetch('manifest.webmanifest')).json()).shortcuts,
+    )
+    const shown: Record<string, string> = {}
+    for (const { name, url } of shortcuts) {
+      const opening = browser.waitForEvent('page')
+      await system.send('PWA.launch', {
+        ...app,
+        url: new URL(url, address).href,
+      })
+      const page = await opening
+      await page
+        .locator('.popover:popover-open, .tools-screen')
+        .first()
+        .waitFor()
+      const [popover] = await popoversOpen(page)
+      shown[name] = popover
+        ? `“${popover.name}” over ${await page.title()}`
+        : await page.title()
+      if (!popover) continue
+      await page.reload()
+      await libraryListed(page)
+      assert.deepEqual(await popoversOpen(page), [], name)
+    }
+    assert.deepEqual(shown, {
+      'New score': '“New” over Gakufu',
+      Import: '“Import” over Gakufu',
+      Tuner: 'Tuner · Gakufu',
+      Metronome: 'Metronome · Gakufu',
+    })
   },
 )

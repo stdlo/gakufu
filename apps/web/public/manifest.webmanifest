@@ -35,5 +35,23 @@
       },
       "launch_type": "multiple-clients"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "New score",
+      "url": "./#/new"
+    },
+    {
+      "name": "Import",
+      "url": "./#/import"
+    },
+    {
+      "name": "Tuner",
+      "url": "./#/tools/tuner"
+    },
+    {
+      "name": "Metronome",
+      "url": "./#/tools/metronome"
+    }
   ]
 }
