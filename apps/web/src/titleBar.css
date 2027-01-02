@@ -1,0 +1,81 @@
+/* An installed Gakufu whose title bar is put away, as Chrome and Edge offer:
+   the page goes up to the window's edge, its top line is the title bar, and the
+   system's buttons lie over an end of it, or both. What is empty of the line
+   moves the window, as a title bar does. In a tab, and under a title bar of the
+   system's, none of this is so. */
+
+/* The ground of the line there, which the system's buttons have too. */
+:root {
+  --title-bar: var(--chrome);
+}
+
+@media screen and (display-mode: window-controls-overlay) {
+  /* How far in from each side the line starts clear of the system's buttons. */
+  :root {
+    --title-bar-left: calc(env(titlebar-area-x, 0px) + var(--space-8));
+    --title-bar-right: calc(
+      100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) +
+        var(--space-8)
+    );
+  }
+
+  .bar.top {
+    --inset-left: var(--title-bar-left);
+    --inset-right: var(--title-bar-right);
+    padding-right: max(var(--space-12), var(--inset-right));
+    padding-left: max(var(--space-12), var(--inset-left));
+    background: var(--title-bar);
+  }
+
+  .bar.top,
+  .library > header {
+    app-region: drag;
+  }
+
+  /* The system takes every press where the window is moved, whatever lies over
+     it there, so all that is pressed or lies over the page says it is not. */
+  :is(.bar.top, .library > header) :is(a, button, input, label),
+  [data-lies-over] {
+    app-region: no-drag;
+  }
+
+  /* What has no such line, as a library on a tablet, whose row is at its foot,
+     starts under the system's buttons. */
+  .failure,
+  .library {
+    --inset-top: env(titlebar-area-height, 0px);
+  }
+
+  .failure {
+    margin-top: var(--inset-top);
+  }
+}
+
+/* The library's row is a strip from side to side there, with what is on it in
+   line with the list. */
+@media screen and (display-mode: window-controls-overlay) and (not (pointer: coarse)) {
+  .library:has(> header) {
+    padding-top: 0;
+  }
+
+  .library > header {
+    --beside-list: calc(50vw - 410px + var(--space-16));
+    --inset-left: max(var(--title-bar-left), var(--beside-list));
+    --inset-right: max(var(--title-bar-right), var(--beside-list));
+    width: auto;
+    margin: 0;
+    padding: var(--space-6) max(var(--space-16), var(--inset-right))
+      var(--space-6) max(var(--space-16), var(--inset-left));
+    background: var(--title-bar);
+    border-bottom: var(--line) solid var(--edge);
+  }
+}
+
+/* The smallest window the system makes still has every tool on the line, each a
+   little narrower, beside the system's buttons. */
+@media screen and (display-mode: window-controls-overlay) and (max-width: 660px) {
+  :root[data-pointer='mouse'] .bar.top .tool {
+    min-width: calc(var(--control) - var(--space-4));
+    padding-inline: var(--space-2);
+  }
+}

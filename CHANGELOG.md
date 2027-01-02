@@ -420,6 +420,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Installed from Chrome or Edge, Gakufu's own top line can be the window's title bar: press “Hide title bar”, the small arrow beside the window's menu.
 - The icon of an installed Gakufu has shortcuts: New score, Import, Tuner, and Metronome.
 - A new look, Material, is drawn as an Android device's own apps are, light and dark, in any of the colours. An Android phone or tablet that chose no look starts in it, where it started in Sheer.
 - Sheer on a computer: the bars are round plates that the music scrolls under, and the library's rows stand on one card.

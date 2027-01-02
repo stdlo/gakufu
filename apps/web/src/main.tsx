@@ -31,6 +31,7 @@ import './phone.css'
 import './narrow.css'
 import './touch.css'
 import './edges.css'
+import './titleBar.css'
 import './forced.css'
 
 const root = document.getElementById('root')

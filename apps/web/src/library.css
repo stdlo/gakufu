@@ -50,12 +50,14 @@
   flex-direction: column;
 }
 
-/* Where a finger can reach the page the row stands still, and what is under it
-   is in a box of its own from side to side of the screen, which the system
-   scrolls and bounces. Nothing of that is handed on to the page behind it. */
-@media screen and (any-pointer: coarse) {
+/* Where a finger can reach the page, or the row is the window's title bar, the
+   row stands still, and what is under it is in a box of its own from side to
+   side of the screen, which the system scrolls and bounces. Nothing of that is
+   handed on to the page behind it. */
+@media screen and (any-pointer: coarse),
+  screen and (display-mode: window-controls-overlay) {
   .library {
-    height: var(--seen-height);
+    height: var(--seen-height, 100dvh);
     max-width: none;
     padding-inline: 0;
     padding-bottom: 0;

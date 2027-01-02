@@ -4,6 +4,7 @@
   "description": "A sheet music editor for piano, recorder, and guitar.",
   "start_url": "./",
   "display": "standalone",
+  "display_override": ["window-controls-overlay"],
   "background_color": "#dddbd0",
   "theme_color": "#eceae1",
   "icons": [
