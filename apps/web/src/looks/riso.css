@@ -230,7 +230,7 @@
   /* A button that is a drawing, as of a chord's shape, keeps the corners of
      a card. */
   [data-look='riso'] :is(.side, .chord-look-up) button:has(svg:not(.icon)),
-  [data-look='riso'] :is(.menu, .window-menu) [role^='menuitem'] {
+  [data-look='riso'] .menu [role^='menuitem'] {
     border-radius: var(--round);
   }
 
@@ -343,8 +343,7 @@
   /* What opens over the page is a card on a flood of the second ink, with
      a band of the first, screened, behind its heading. Its box is as large
      as in every look, so half of its edge is drawn round it. */
-  [data-look='riso']
-    :is(.popover, .palette, .menu [role='menu'], .window-menu, .update) {
+  [data-look='riso'] :is(.popover, .palette, .menu [role='menu'], .update) {
     border-color: var(--ink);
     outline: var(--line) solid var(--ink);
     --over-shadow: calc(var(--riso-askew) * 8px) 8px 0 var(--riso-second);

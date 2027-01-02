@@ -1,0 +1,170 @@
+/* What else is done with a thing: a quiet button on it, and the menu of it under
+   that, or at the pointer of a right click on the thing. */
+.menu {
+  position: relative;
+}
+
+/* One that has no button is its lines alone. */
+.menu.at-pointer {
+  display: contents;
+}
+
+.menu > button {
+  display: grid;
+  place-items: center;
+  min-width: var(--control);
+  padding: 0;
+  color: var(--soft);
+  background: none;
+  border-color: transparent;
+}
+
+/* Three dots drawn at a line's weight would be too faint to find. */
+.menu > button .icon {
+  stroke-width: 3.5;
+}
+
+.menu [role='menu'] {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 13rem;
+  /* On a screen no higher than the menu it scrolls. */
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+
+  /* `Menu` says the place of one that lies over everything. */
+  &[popover] {
+    position: fixed;
+    inset: auto;
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--space-8));
+    margin: 0;
+  }
+}
+
+.menu [role^='menuitem'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  text-align: start;
+  background: none;
+  border: none;
+  border-radius: var(--round-small);
+
+  &[aria-checked='true'] {
+    font-weight: 600;
+  }
+
+  &[role='menuitemradio'][aria-checked='true'] {
+    background: color-mix(in srgb, var(--ink) 12%, var(--paper));
+  }
+
+  &[aria-disabled='true'] {
+    color: var(--soft);
+  }
+
+  /* Its key, and the tick of what is on, stand at the end of the line. */
+  > :is(kbd, .icon) {
+    margin-left: auto;
+  }
+
+  > .icon + kbd {
+    margin-left: 0;
+  }
+}
+
+/* The line that the pointer or the keyboard is on is filled, as in any menu. */
+.menu [role^='menuitem']:focus-visible:not(:active, [aria-disabled='true']) {
+  background: var(--accent);
+  color: var(--on-accent);
+  outline: none;
+
+  :is(.menu-picture, kbd) {
+    color: inherit;
+  }
+}
+
+@media (hover: hover) {
+  .menu [role^='menuitem']:hover:not(:active, [aria-disabled='true']) {
+    background: var(--accent);
+    color: var(--on-accent);
+
+    :is(.menu-picture, kbd) {
+      color: inherit;
+    }
+  }
+}
+
+/* The pictures have one column, whatever each of them is. */
+.menu-picture {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--soft);
+
+  /* A note stands on its line of text and a barline hangs from it, so each is
+     moved to the middle. */
+  > .glyph {
+    font-family: Bravura, system-ui;
+    font-size: 1.3rem;
+    line-height: 1;
+    letter-spacing: 0;
+
+    &.note {
+      translate: 0 0.35em;
+    }
+
+    &.small {
+      font-size: 2.2rem;
+    }
+
+    &.tall {
+      translate: 0 0.5em;
+      font-size: 0.8rem;
+    }
+  }
+
+  > .symbol {
+    font-weight: 600;
+  }
+}
+
+/* Over what stands apart from the rest. */
+.menu hr {
+  margin: var(--space-4);
+  border: none;
+  border-top: var(--line) solid var(--edge);
+
+  &:first-child {
+    display: none;
+  }
+}
+
+/* A few choices side by side, each a picture with its name under it. */
+.menu-across {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin-bottom: var(--space-4);
+
+  > button {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-2);
+    height: auto;
+    padding: var(--space-6) var(--space-4);
+    font-size: var(--text-small);
+  }
+
+  .menu-picture {
+    color: inherit;
+  }
+}

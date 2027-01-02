@@ -78,7 +78,7 @@
   color: var(--soft);
 }
 
-.window > header > .window-more {
+.window > header > .menu {
   grid-area: menu;
 }
 
@@ -87,84 +87,9 @@
 }
 
 /* They are pressed where an edge reaches over them. */
-.window > header > button {
+.window > header > :is(button, .menu) {
   position: relative;
   z-index: 1;
-}
-
-/* Three dots drawn at a line's weight would be too faint to find. */
-.window-more > .icon {
-  stroke-width: 3.5;
-}
-
-/* What the dots open: a picture of each place that the window can stand in, side
-   by side, and what is chosen about what it shows, one under another. */
-.window-menu {
-  --menu-width: 15rem;
-  position: fixed;
-  inset: auto;
-  top: calc(var(--opener-bottom, 0px) + 4px);
-  left: clamp(
-    8px,
-    var(--opener-right, 0px) - var(--menu-width),
-    100vw - var(--menu-width) - 8px
-  );
-  width: var(--menu-width);
-  max-height: calc(100dvh - var(--opener-bottom, 0px) - 12px);
-  margin: 0;
-  padding: var(--space-4);
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-}
-
-.window-menu[data-over] {
-  top: auto;
-  bottom: calc(100dvh - var(--opener-top, 0px) + 4px);
-  max-height: calc(var(--opener-top, 100dvh) - 12px);
-}
-
-.window-menu:popover-open {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.window-menu button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  text-align: start;
-  border: none;
-  border-radius: var(--round-small);
-
-  &[aria-disabled='true'] {
-    color: var(--soft);
-  }
-
-  /* What is on has a tick at the end. */
-  > .icon:last-child {
-    margin-left: auto;
-  }
-}
-
-.window-menu > .places {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  margin-bottom: var(--space-4);
-
-  > button {
-    flex-direction: column;
-    justify-content: center;
-    gap: var(--space-2);
-    height: auto;
-    padding: var(--space-6) 0;
-    font-size: var(--text-small);
-
-    &[aria-checked='true'] {
-      background: color-mix(in srgb, var(--ink) 12%, var(--paper));
-      font-weight: 600;
-    }
-  }
 }
 
 .window-body {

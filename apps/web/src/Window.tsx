@@ -16,6 +16,7 @@ import type { HelpEntry } from './helpEntries.ts'
 import { useHeldHeight } from './heldHeight.ts'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
+import { Menu, useMenuAtPointer, type MenuChoice } from './Menu.tsx'
 import {
   clearOf,
   fitIn,
@@ -25,7 +26,7 @@ import {
   type Size,
 } from './windowBox.ts'
 import { WindowFits } from './windowFits.ts'
-import { WindowMenu, type WindowSetting } from './WindowMenu.tsx'
+import { itemsOf } from './windowItems.ts'
 import { useWindowMoves } from './windowMoves.ts'
 import { useWindowSize } from './useWindowSize.ts'
 import { usualFloatWidth, usualFootHeight } from './usualSizes.ts'
@@ -172,8 +173,8 @@ function useMeasured(
 export function Window(props: {
   name: WindowName
   title: string
-  // The name on the page of the menu on its title.
-  menu: string
+  // The name on the page of the button that opens its menu.
+  menuId?: string | undefined
   // What is worked with all the time, beside the title.
   tools?: ReactNode
   about: HelpEntry
@@ -185,8 +186,9 @@ export function Window(props: {
   // it would with this docked at an edge.
   desk: Desk
   deskWith: (side: Side) => Desk
-  // What is chosen about what it shows, in the menu on its title.
-  settings: WindowSetting[]
+  // What is chosen about what it shows, in the menu on its title. One that is
+  // on or off leaves the menu open for the next one.
+  settings: MenuChoice[]
   // The instruments that it has a drawing for, in order, where their number and
   // its size decide how it is arranged.
   drawn?: Instrument[]
@@ -310,6 +312,20 @@ export function Window(props: {
     at === 'float'
       ? place.size !== undefined
       : ownHeight !== undefined || (at !== 'bottom' && !!place.sideWidth)
+  const standing = isMovable
+    ? itemsOf({
+        at,
+        offered: PLACES[name],
+        isFitting: !isByHand,
+        putAt: moves.putAt,
+        fit: moves.fit,
+      })
+    : []
+  const settings = props.settings.map((one) => ({
+    ...one,
+    staysOpen: one.isOn !== undefined,
+  }))
+  const atPointer = useMenuAtPointer()
   return (
     <>
       <aside
@@ -327,26 +343,21 @@ export function Window(props: {
         ref={box}
         style={at === 'float' ? styleFloating() : styleDocked()}
       >
-        <header {...(isMovable && moves.title)}>
+        <header
+          {...(isMovable && moves.title)}
+          onContextMenu={atPointer.onContextMenu}
+        >
           <h2 {...(isMovable && { ...moves.keys, tabIndex: 0 })}>
             {isMovable && <Icon name="dots" />}
             <span>{title}</span>
           </h2>
           {props.tools}
-          <WindowMenu
-            id={props.menu}
-            standing={
-              isMovable
-                ? {
-                    at,
-                    offered: PLACES[name],
-                    isFitting: !isByHand,
-                    putAt: moves.putAt,
-                    fit: moves.fit,
-                  }
-                : undefined
-            }
-            settings={props.settings}
+          <Menu
+            ref={atPointer.menu}
+            id={props.menuId}
+            isOfWindow
+            label="Settings"
+            items={[...standing, ...settings]}
           />
           <button
             className="tool hide"

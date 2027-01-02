@@ -350,7 +350,7 @@ test('nothing in the fingering window moves as the notes go by', async () => {
       fingering(page).evaluate((shown) => {
         const { left, top } = shown.getBoundingClientRect()
         const kept =
-          'h2, button:not(.shapes *, .window-menu *), .shapes, .drawing, .drawing svg'
+          'h2, button:not(.shapes *, [role=menu] *), .shapes, .drawing, .drawing svg'
         const boxes = [...shown.querySelectorAll(kept)]
           .map((one) => one.getBoundingClientRect())
           .map(({ x, y, width, height }) =>
@@ -847,7 +847,7 @@ test('the title of the fingering window has two buttons, and its settings, one s
   await page.locator('.fretboard').waitFor()
   assert.deepEqual(
     await fingering(page)
-      .locator('header:not(.hand *) > button')
+      .locator(':scope > header button')
       .evaluateAll((buttons) =>
         buttons.map((button) => button.getAttribute('aria-label')),
       ),

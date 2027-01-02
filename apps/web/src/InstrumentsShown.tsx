@@ -3,7 +3,7 @@ import { setAlsoOn, useAlsoOn } from './alsoOn.ts'
 import { INSTRUMENT_NAMES, INSTRUMENTS } from './instrument.ts'
 import { ownInstruments } from './shownOn.ts'
 import { useEditor } from './store.ts'
-import type { WindowSetting } from './WindowMenu.tsx'
+import type { MenuChoice } from './Menu.tsx'
 
 // Every choice of some instruments from a few, none first and all last.
 function choicesOf(instruments: Instrument[]): Instrument[][] {
@@ -35,11 +35,11 @@ function useInstruments() {
 
 // Each instrument that the score is not for, to be shown or not, as the menu of
 // the fingering window has it.
-export function useOtherInstruments(): WindowSetting[] {
+export function useOtherInstruments(): MenuChoice[] {
   const { id, others, asked } = useInstruments()
   return others.map((one) => ({
     label: `On ${one} too`,
-    icon: one,
+    picture: one,
     isOn: asked.includes(one),
     run: () =>
       setAlsoOn(

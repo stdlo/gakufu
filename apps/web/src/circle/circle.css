@@ -12,8 +12,8 @@
   outline: none;
   pointer-events: none;
 
-  /* A press beside a circle round a finger closes it and does nothing else. */
-  &[data-place='finger'] {
+  /* A press beside a circle round a finger or a pointer closes it and does nothing else. */
+  &:not([data-place='usual']) {
     touch-action: none;
     pointer-events: auto;
   }

@@ -8,7 +8,7 @@ import { useEditor } from './store.ts'
 import { hear, putIn } from './trying.ts'
 
 export const LOOK_UP = 'look-up'
-// The menu of the fingering window, which has the way to it.
+// The button of the fingering window's menu, which has the way to it.
 export const FINGERING_MENU = 'fingering-menu'
 
 function LookedUp({ isOpen }: { isOpen: boolean }) {

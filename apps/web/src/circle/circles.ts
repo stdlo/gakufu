@@ -71,13 +71,15 @@ export function isOfThePage(kind: CircleKind): boolean {
 }
 
 // What a circle is opened for, and where: round the finger that holds it, which
-// is still down, or at its usual place, where the button is, for a tap.
+// is still down, at its usual place, where the button is, for a tap, or at the
+// pointer of a right click, where its choices are the lines of a menu unless
+// the circle is asked for there too.
 export type Held = {
   kind: CircleKind
   // The verse a word is in.
   verse: number
   at: Point
-  place: 'finger' | 'usual'
+  place: 'finger' | 'usual' | 'pointer'
   // The finger or the pencil that is down on it.
   by?: { pointerId: number }
   // What a second tap does, soon after the one that opened the circle and at
@@ -113,6 +115,11 @@ export type Choice = {
   isRepeated?: true
   // The way back from the choices of a choice to the circle they came from.
   goesBack?: true
+}
+
+// What a choice is called, where its sign says it to the eye alone.
+export function nameOf({ word, command }: Choice): string {
+  return word || (command?.title ?? '')
 }
 
 // The way back from Length has none of them, for a finger that goes back.
@@ -528,16 +535,22 @@ export function kindSelected(
   return { kind: isOnRest ? 'rest' : 'note', verse: 1 }
 }
 
+// What a right click beside the music is for: the page, or while the score
+// plays, the playing.
+export function kindOfPage(): Pick<Held, 'kind' | 'verse'> {
+  return { kind: isPlaying() ? 'playing' : 'page', verse: 1 }
+}
+
 // The circle the round button opens: the playing one while the score plays,
 // the one for what is selected while the score is changed or something on it
 // was touched, and else the page's.
 export function kindAtButton(
   editor: Pick<Editor, 'mode' | 'score' | 'selection'>,
 ): Pick<Held, 'kind' | 'verse'> {
-  if (isPlaying()) return { kind: 'playing', verse: 1 }
   const { mode } = editor
   const isTouched = mode.name !== 'view' || mode.touched !== undefined
-  return (isTouched && kindSelected(editor)) || { kind: 'page', verse: 1 }
+  const selected = !isPlaying() && isTouched && kindSelected(editor)
+  return selected || kindOfPage()
 }
 
 // The mode that a choice is made in, whatever the score is in: a choice is for

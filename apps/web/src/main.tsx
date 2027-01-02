@@ -8,6 +8,7 @@ import { keepOffKeyboard } from './keyboardRoom.ts'
 import { closeOnPressOutside } from './leaving.ts'
 import { LookNotice } from './LookNotice.tsx'
 import { keepLinksIn } from './ownLinks.ts'
+import { keepOwnMenu } from './ownMenu.ts'
 import { keepPageSize } from './pageSize.ts'
 import { startPlace } from './place.ts'
 import { followPointer } from './pointer.ts'
@@ -46,6 +47,7 @@ cutUnderSheer()
 followPointer()
 keepOffKeyboard()
 keepLinksIn()
+keepOwnMenu()
 keepAppKeys()
 keepPageSize()
 startPlace()

@@ -6,7 +6,7 @@ import { addressIn, RowText } from './LibraryRow.tsx'
 import { Icon } from './icons.tsx'
 import { listAddress } from './lists.ts'
 import { deletingList } from './Lists.tsx'
-import { Menu } from './Menu.tsx'
+import { Menu, useMenuAtPointer } from './Menu.tsx'
 import { useActionsOn } from './PlainRow.tsx'
 import type { BookShown } from './shelf.ts'
 
@@ -46,9 +46,10 @@ export function BookRow(props: {
     ofPages.map((one) => one.id),
     run,
   )
+  const atPointer = useMenuAtPointer()
 
   return (
-    <li className="book">
+    <li className="book" onContextMenu={atPointer.onContextMenu}>
       <details open={isOpen}>
         <summary
           onClick={(event) => {
@@ -79,10 +80,12 @@ export function BookRow(props: {
         {isOpen && <ul className="in-book">{props.children}</ul>}
       </details>
       <Menu
+        ref={atPointer.menu}
         label={`More for ${name}`}
         items={[
           {
             label: 'Edit',
+            picture: 'pencil',
             run: () => {
               location.hash = listAddress(id)
             },
@@ -91,6 +94,7 @@ export function BookRow(props: {
             ? [
                 {
                   label: 'Cut into pieces',
+                  picture: 'split' as const,
                   run: () => {
                     location.hash = bookAddress(id)
                   },

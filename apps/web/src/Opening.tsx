@@ -191,7 +191,9 @@ function OpeningPiano() {
         <div className="lengths">
           <span className="tool" />
         </div>
-        <button className="tool window-more" disabled />
+        <span className="menu">
+          <button disabled />
+        </span>
       </header>
       <div className="window-body">
         <div>

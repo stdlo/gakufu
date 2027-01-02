@@ -9,17 +9,12 @@ import { flushSync } from 'react-dom'
 import { Icon } from '../icons.tsx'
 import { useLeaving } from '../leaving.ts'
 import { FillingRing } from './FillingRing.tsx'
-import { isOfThePage, type Choice, type Held } from './circles.ts'
+import { isOfThePage, nameOf, type Choice, type Held } from './circles.ts'
 import { part } from './parting.ts'
 import { across, between, placeOf, type Point } from './ring.ts'
 import { SignOf } from './SignOf.tsx'
 import { middleNear, useFinger, type Ring } from './useFinger.ts'
 import { buttonPlace } from './usualPlace.ts'
-
-// What a choice is called, where its sign says it to the eye alone.
-function nameOf({ word, command }: Choice): string {
-  return word || (command?.title ?? '')
-}
 
 const CENTRE = { x: 0, y: 0 }
 // How far, in CSS pixels, what leans after the finger goes at most.
@@ -96,9 +91,9 @@ export function CircleMenu(props: {
 
   // It is placed before the browser paints, and has the keyboard while it is
   // open, each circle of it anew, since what was pressed goes with its circle.
-  // Round a finger it comes out of the finger, and at its usual place out of
-  // the round button, which it is while it is open.
-  const isRoundFinger = held.place === 'finger'
+  // Round a finger or a pointer it comes out of that, and at its usual place out
+  // of the round button, which it is while it is open.
+  const isRoundFinger = held.place !== 'usual'
   useLayoutEffect(() => {
     if (!layer.current) return
     const middle = middleNear(layer.current, held.at)

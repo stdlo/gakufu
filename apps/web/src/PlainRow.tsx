@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { deleteScores, type Listed } from './db.ts'
 import type { IconName } from './icons.tsx'
 import { RowLink, type Face } from './LibraryRow.tsx'
-import { Menu, type MenuItem } from './Menu.tsx'
+import { Menu, useMenuAtPointer, type MenuItem } from './Menu.tsx'
 
 type Changes = {
   onChanged: () => Promise<void>
@@ -42,6 +42,7 @@ export function useActionsOn(
 
   const duplicating: MenuItem = {
     label: 'Duplicate',
+    picture: 'copy',
     run: () =>
       void run(async () => {
         const undo = await duplicate()
@@ -49,9 +50,15 @@ export function useActionsOn(
         await onChanged()
       }),
   }
-  const selecting: MenuItem = { label: 'Select', run: onSelect }
+  const selecting: MenuItem = {
+    label: 'Select',
+    picture: 'select',
+    run: onSelect,
+  }
   const deleting: MenuItem = {
     label: 'Delete',
+    picture: 'erase',
+    isApart: true,
     run: () =>
       void run(async () => {
         await deleteScores(ids)
@@ -111,10 +118,12 @@ export function PlainRow(props: {
   children: ReactNode
 }) {
   const { face, sign, facts, isKept, items } = props
+  const atPointer = useMenuAtPointer()
   return (
-    <li>
+    <li onContextMenu={atPointer.onContextMenu}>
       <RowLink face={face} sign={sign} facts={facts} isKept={isKept} />
       <Menu
+        ref={atPointer.menu}
         label={`More for ${face.name}`}
         items={items}
         onOpen={() => props.onOpen?.()}

@@ -42,13 +42,20 @@ export function useHere(
   const { what, here, of, held, isSynced, where } = standing
   const keeping: MenuChoice[] =
     here < of
-      ? [{ label: 'Keep on this device', run: () => void run(keep) }]
+      ? [
+          {
+            label: 'Keep on this device',
+            picture: 'down',
+            run: () => void run(keep),
+          },
+        ]
       : []
   const removing: MenuChoice[] =
     what === 'pages' && here > 0 && !held
       ? [
           {
             label: 'Remove from this device',
+            picture: 'close',
             run: () =>
               void run(async () => (await loadStanding()).removeAllHere(ids)),
           },

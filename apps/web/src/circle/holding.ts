@@ -22,7 +22,7 @@ import {
   type Point,
   type Under,
 } from '../underPointer.ts'
-import { kindSelected, modeFor, type Held } from './circles.ts'
+import { kindOfPage, kindSelected, modeFor, type Held } from './circles.ts'
 
 // How long, in milliseconds, a finger rests before the circle opens round it, as
 // long as iOS takes to call a press a hold, and how far, in CSS pixels, it goes
@@ -142,4 +142,18 @@ export function takeHold(
   }
   update(() => ({ ...selecting, mode: modeFor(held, selecting) }))
   return held
+}
+
+// Selects what a right click is on, as a finger that rests there does, for its
+// menu. While selecting is held on, that is what is selected already, and beside
+// the music it is the page.
+export function takeAtPointer(
+  under: Under,
+  point: Point,
+): Pick<Held, 'kind' | 'verse' | 'writing'> {
+  const editor = getEditor()
+  const held = holdsSelecting(editor)
+    ? kindSelected(editor)
+    : takeHold(under, point)
+  return held ?? kindOfPage()
 }

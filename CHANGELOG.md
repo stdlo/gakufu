@@ -72,6 +72,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A right click on a note, a rest, a word, a measure, or the page opens its menu at the pointer, with the circle's choices and the key of each, or the circle itself where that is chosen in Options.
 - Two words can be sung on one note: `Shift+Space` puts a space in a note's words, as does “Space”, under the lyric box for a mouse and under the score for a finger, and `Space` still goes to the next note.
 - `Space` in the lyric box goes on from a note that has several words already, where it put a space after them.
 - The hyphen's button carries on a note's words where there are several, where it was dimmed.
@@ -415,6 +416,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- A right click on a row of the library or on a window's title opens its menu at the pointer, and every menu has a picture on each line.
 - Another device's change to an open score or song is shown a second after your last key or press, where it could take a minute.
 - The library always says why a dropped file was not opened: where the file came just as a score opened, it sometimes said nothing.
 - A press is answered sooner, above all on a phone: the browser no longer goes through the whole page's styles at each one, and a long score is laid out and scrolled with less of that work.

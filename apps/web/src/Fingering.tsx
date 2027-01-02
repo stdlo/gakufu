@@ -12,7 +12,7 @@ import { useShownOn, type ShownOn } from './shownOn.ts'
 import { useLastHeard } from './sounding.ts'
 import { useEditor } from './store.ts'
 import { Window } from './Window.tsx'
-import type { WindowSetting } from './WindowMenu.tsx'
+import type { MenuChoice } from './Menu.tsx'
 import type { Covered } from './windowBox.ts'
 
 // The window that shows how to play what is selected: the hand there and where
@@ -71,15 +71,15 @@ export function Fingering(props: {
     )
   const hasNames = hands.some(({ instrument }) => instrument !== 'recorder')
   const showsNames = useSettings().panelNames === 'shown'
-  const names: WindowSetting = {
+  const names: MenuChoice = {
     label: 'Names of the notes',
-    icon: 'letter',
+    picture: 'letter',
     isOn: showsNames,
     run: () => chooseSetting('panelNames', showsNames ? 'hidden' : 'shown'),
   }
-  const lookUp: WindowSetting = {
+  const lookUp: MenuChoice = {
     label: 'Look up a chord',
-    icon: 'search',
+    picture: 'search',
     run: () => document.getElementById(LOOK_UP)?.showPopover(),
   }
   const others = useOtherInstruments()
@@ -88,7 +88,7 @@ export function Fingering(props: {
     <Window
       name="fingering"
       title="Fingering"
-      menu={FINGERING_MENU}
+      menuId={FINGERING_MENU}
       about="hands"
       room={props.room}
       isMovable={props.isMovable}

@@ -25,7 +25,12 @@ import {
   withScore as listWith,
   type ScoreList,
 } from './lists.ts'
-import { Menu, type MenuChoice, type MenuItem } from './Menu.tsx'
+import {
+  Menu,
+  useMenuAtPointer,
+  type MenuChoice,
+  type MenuItem,
+} from './Menu.tsx'
 import { duplicate } from './newScores.ts'
 import { printWhenOpen } from './print.ts'
 import { libraryActions, type ScoreAction } from './scoreActions.ts'
@@ -185,11 +190,12 @@ export function ScoreRow(props: {
   }
 
   function itemOf(action: ScoreAction): MenuChoice {
-    const { label } = action
+    const { label, picture } = action
     switch (action.does) {
       case 'shareLink':
         return {
           label,
+          picture,
           run: () =>
             withScore(async (from) => {
               const as = await shareLink(from)
@@ -197,44 +203,58 @@ export function ScoreRow(props: {
             }),
         }
       case 'save':
-        return { label, run: () => withScore(action.save) }
+        return { label, picture, run: () => withScore(action.save) }
       case 'print':
-        return { label, run: () => printWhenOpen(id) }
+        return { label, picture, run: () => printWhenOpen(id) }
       case 'changeTo':
         return {
           label,
+          picture,
           run: () => withScore((score) => changeTo(score, action.instrument)),
         }
       case 'takePart':
-        return { label, run: () => withScore((score) => onTakePart(score)) }
+        return {
+          label,
+          picture,
+          run: () => withScore((score) => onTakePart(score)),
+        }
       case 'makeSong':
-        return { label, run: () => withScore(makeSong) }
+        return { label, picture, run: () => withScore(makeSong) }
       case 'duplicate':
-        return { label, run: () => withScore(makeCopy) }
+        return { label, picture, run: () => withScore(makeCopy) }
     }
   }
 
   const items = libraryActions(instruments).flatMap((action): MenuItem[] => {
-    const { label } = action
-    if ('holds' in action) return [{ label, holds: action.holds.map(itemOf) }]
+    const { label, picture } = action
+    if ('holds' in action) {
+      return [{ label, picture, holds: action.holds.map(itemOf) }]
+    }
     switch (action.does) {
       case 'addToList': {
         const own = lists.filter((list) => !list.book)
         const holds = [
           ...own.map((list) => ({
             label: list.name,
+            picture: 'list' as const,
             run: () => run(() => addTo(list)),
           })),
-          { label: 'New list…', run: () => run(addToNew) },
+          {
+            label: 'New list…',
+            picture: 'plus' as const,
+            run: () => run(addToNew),
+          },
         ]
-        return [{ label, holds }]
+        return [{ label, picture, holds }]
       }
       case 'select':
-        return [{ label, run: props.onSelect }]
+        return [{ label, picture, run: props.onSelect }]
       case 'delete':
         return [
           {
             label,
+            picture,
+            isApart: true,
             run: () =>
               run(async () => {
                 await deleteScore(id)
@@ -250,9 +270,10 @@ export function ScoreRow(props: {
   const isCompareOffered = useTried('compareMeasures')
   // The scan it was read from may be on this device only, or not on it.
   const here = useHere([id], run)
+  const atPointer = useMenuAtPointer()
 
   return (
-    <li>
+    <li onContextMenu={atPointer.onContextMenu}>
       <RowLink
         face={face}
         sign={signOf(listed)}
@@ -260,6 +281,7 @@ export function ScoreRow(props: {
         isKept={props.isKept}
       />
       <Menu
+        ref={atPointer.menu}
         label={`More for ${face.name}`}
         items={[...here.keeping, ...items]}
         // When the score can't be read, the menu is for it as the row lists

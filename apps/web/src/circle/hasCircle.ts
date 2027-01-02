@@ -9,6 +9,14 @@ export function hasCircle(): boolean {
   return isTried('circleMenu') && getSettings().circle === 'on'
 }
 
+// Whether a right click opens the circle too, where it otherwise opens a menu
+// of the same choices.
+export function useCircleAtPointer(): boolean {
+  const isOffered = useTried('circleMenu')
+  const { rightClick } = useSettings()
+  return isOffered && rightClick === 'circle'
+}
+
 export function useCircle(): boolean {
   const isOffered = useTried('circleMenu')
   const { circle } = useSettings()

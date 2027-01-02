@@ -2,7 +2,7 @@ import { useHere } from './book/useHere.tsx'
 import { deleteList } from './db.ts'
 import { RowLink } from './LibraryRow.tsx'
 import { listAddress } from './lists.ts'
-import { Menu, type MenuItem } from './Menu.tsx'
+import { Menu, useMenuAtPointer, type MenuItem } from './Menu.tsx'
 import { keepPlace } from './places.ts'
 import type { ListShown } from './shelf.ts'
 import type { Listed } from './stored.ts'
@@ -36,6 +36,8 @@ export function deletingList(
 ): MenuItem {
   return {
     label: 'Delete',
+    picture: 'erase',
+    isApart: true,
     run: () =>
       void deleteList(id).then(
         () => then.onDeleted([id]),
@@ -66,8 +68,9 @@ export function ListRow(props: {
       }
     },
   )
+  const atPointer = useMenuAtPointer()
   return (
-    <li>
+    <li onContextMenu={atPointer.onContextMenu}>
       <RowLink
         face={{ name, address: listAddress(id, scores[0]?.id), time }}
         sign="list"
@@ -76,17 +79,19 @@ export function ListRow(props: {
         onOpen={() => scores[0] && keepPlace(scores[0].id, undefined)}
       />
       <Menu
+        ref={atPointer.menu}
         label={`More for ${name}`}
         items={[
           {
             label: 'Edit',
+            picture: 'pencil',
             run: () => {
               location.hash = listAddress(id)
             },
           },
           ...here.keeping,
           ...here.removing,
-          { label: 'Select', run: props.onSelect },
+          { label: 'Select', picture: 'select', run: props.onSelect },
           deletingList(id, props),
         ]}
         onOpen={() => undefined}

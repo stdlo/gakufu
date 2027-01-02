@@ -97,10 +97,11 @@ function openerInSight(box: HTMLElement): HTMLElement | null {
   return openerItStandsUnder(box) ?? own[0] ?? null
 }
 
-// The button of the popover that has this one's place, where that is in sight.
+// The button of the popover or of the menu that has this one's place, where that
+// is in sight.
 function openerItStandsUnder(box: HTMLElement): HTMLElement | null {
   const from = document.getElementById(box.dataset.under ?? '')
-  return from && openerInSight(from)
+  return from instanceof HTMLButtonElement ? from : from && openerInSight(from)
 }
 
 // What a popover is opened from, given the opener that was pressed, if one
@@ -249,8 +250,9 @@ export function Popover(props: {
   // What is in it is made anew each time it opens, and nothing of it is there
   // while it is closed.
   isFresh?: boolean
-  // The popover that has its opener where the page has no room for one: a
-  // command then opens this one where that one stands.
+  // The popover that has its opener where the page has no room for one, or the
+  // button of the menu that does: a command then opens this one where that
+  // one stands.
   standsUnder?: string
   // The entry of Help about it, which Help opens at while it is open.
   about?: HelpEntry

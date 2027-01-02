@@ -44,6 +44,9 @@ const OFFERED = {
   // round it, or by the rows of tools at the foot. This is there to be tried
   // as well.
   circle: ['on', 'off'],
+  // What a right click on the score opens: the menu of what it is on, or that
+  // as the circle of choices.
+  rightClick: ['menu', 'circle'],
   // The lower corner that the circle's own button stands in.
   thumb: ['right', 'left'],
   // Where the notes of a MIDI take go on a piano part: one staff, or both.
@@ -97,6 +100,7 @@ const DEFAULTS: Settings = {
   arrows: 'notation',
   redoKey: 'own',
   circle: 'on',
+  rightClick: 'menu',
   thumb: 'right',
   hands: 'staff',
   panelNames: 'hidden',

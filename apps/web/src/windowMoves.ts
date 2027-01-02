@@ -29,7 +29,7 @@ import {
   type Place,
   type WindowName,
 } from './windowPlace.ts'
-import type { At } from './WindowMenu.tsx'
+import type { At } from './windowItems.ts'
 
 // How far a press on the title goes before it is a drag.
 const WOBBLE = 5

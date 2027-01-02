@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { Command } from '../command.ts'
 import type { Editor } from '../editor.ts'
+import { commandById } from '../lookup.ts'
 import { setEditing } from '../modes.ts'
 import { PlusSheet } from '../PlusSheet.tsx'
 import { usePlaying } from '../playback.ts'
@@ -18,6 +19,8 @@ import {
   type CircleKind,
   type Held,
 } from './circles.ts'
+import { useCircleAtPointer } from './hasCircle.ts'
+import { PointerMenu } from './PointerMenu.tsx'
 import { Said, type Taken } from './Said.tsx'
 import { SignOf } from './SignOf.tsx'
 import { usualPlace } from './usualPlace.ts'
@@ -85,8 +88,10 @@ export function CircleButton(props: {
   )
 }
 
-// The circle while something is held, the list that “More” opens, and what is
-// said once something was taken away.
+// The circle while something is held, or at the pointer of a right click the menu
+// of the same choices, the list that “More” opens, and what is said once
+// something was taken away. With a pointer “More” is the search of every command,
+// and nothing is said over the music: the line under it has Undo's key.
 export function CircleTools(props: {
   run: Run
   held: Held | undefined
@@ -119,6 +124,9 @@ export function CircleTools(props: {
     onHold(undefined)
   }
 
+  const isAtPointer = held?.place === 'pointer'
+  const isMenu = !useCircleAtPointer() && isAtPointer
+
   function choose({ command, takesAway }: Choice, stays: boolean) {
     if (!held) return
     if (!stays) letGo()
@@ -129,6 +137,11 @@ export function CircleTools(props: {
         mode: modeFor(held, editor),
       }))
     }
+    if (!command && isAtPointer) {
+      writing.current = undefined
+      run(commandById('find'))
+      return
+    }
     if (!command) {
       setMore(commandsOn(choices))
       return
@@ -138,7 +151,7 @@ export function CircleTools(props: {
     goOn()
     // What the app has said of it itself is not said again.
     const { score: left, notice } = getEditor()
-    if (takesAway && left !== score && !notice) {
+    if (takesAway && !isAtPointer && left !== score && !notice) {
       setTaken({ word: takesAway, at: held.at, score: left })
     }
   }
@@ -161,22 +174,35 @@ export function CircleTools(props: {
     } else goOn()
   }
 
+  function close() {
+    letGo()
+    goOn()
+  }
+
   return (
     <>
       {more && <PlusSheet run={run} besides={more} onClose={closeMore} />}
       {taken && (
         <Said taken={taken} run={run} onClose={() => setTaken(undefined)} />
       )}
-      {held && (
+      {held && isMenu && (
+        <PointerMenu
+          // Another thing clicked has its menu from its first line.
+          key={`${held.at.x} ${held.at.y}`}
+          held={held}
+          label={NAMED[held.kind]}
+          choices={choices}
+          onChoose={(choice) => choose(choice, false)}
+          onClose={close}
+        />
+      )}
+      {held && !isMenu && (
         <CircleMenu
           held={held}
           label={NAMED[held.kind]}
           choices={choices}
           onChoose={choose}
-          onClose={() => {
-            letGo()
-            goOn()
-          }}
+          onClose={close}
         />
       )}
     </>

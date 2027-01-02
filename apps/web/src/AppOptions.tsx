@@ -101,6 +101,16 @@ const OF_TOUCH = [
 
 type Pictured = 'look' | 'darkScore' | 'accent' | 'paper'
 
+// How a mouse does, for the same.
+const OF_THE_MOUSE = [
+  {
+    key: 'rightClick',
+    on: 'circle',
+    off: 'menu',
+    label: 'Right click opens the circle',
+  },
+] as const
+
 // One setting: its name, and a picture of each of its choices to pick
 // from. A choice's name comes before its picture, for a screen reader,
 // and is drawn under it, or not at all where the picture says it.
@@ -252,7 +262,11 @@ function hasThemes({ look }: Settings): boolean {
 // Settings that are each a switch between two, a row each.
 function Switches(props: {
   settings: Settings
-  of: typeof ON_THE_SCORE | typeof OF_THE_KEYS | typeof OF_TOUCH
+  of:
+    | typeof ON_THE_SCORE
+    | typeof OF_THE_KEYS
+    | typeof OF_THE_MOUSE
+    | typeof OF_TOUCH
 }) {
   return props.of.map(({ key, on, off, label }) => (
     <Switch
@@ -389,8 +403,11 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
           <PaperPictures settings={settings} />
           <DarkScorePictures settings={settings} />
         </Fold>
-        <Fold name="Keys" className="for-keys">
+        <Fold name="Keys and mouse" className="for-keys">
           <Switches settings={settings} of={OF_THE_KEYS} />
+          {isCircleOffered && (
+            <Switches settings={settings} of={OF_THE_MOUSE} />
+          )}
         </Fold>
         {isCircleOffered && (
           <Fold name="Touch" className="for-touch">

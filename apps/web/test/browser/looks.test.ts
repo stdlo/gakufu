@@ -2020,7 +2020,7 @@ test('an open score’s part of Options offers what its menu in the library does
     'Small 8 on the clef',
     'Syncing',
     'Colour and paper',
-    'Keys',
+    'Keys and mouse',
     'Gakufu',
     'Source',
     'Licences',
@@ -2032,7 +2032,7 @@ test('an open score’s part of Options offers what its menu in the library does
   assert.equal(await switches.count(), 2, ofTheApp)
   // What only who has keys needs is folded.
   await unfoldKeys(page)
-  assert.equal(await switches.count(), 6, ofTheApp)
+  assert.equal(await switches.count(), 7, ofTheApp)
   assert.deepEqual(errors, [])
 })
 

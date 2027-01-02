@@ -75,7 +75,9 @@ export function popoversOpen(page: Page) {
   return page.evaluate(() =>
     [...document.querySelectorAll('.popover:popover-open')].map((popover) => {
       const under = popover.getAttribute('data-under') ?? popover.id
-      const opener = document.querySelector(`[popovertarget="${under}"]`)
+      const opener = document.querySelector(
+        `[popovertarget="${under}"], button#${under}`,
+      )
       if (!opener) throw new Error(`Nothing opens ${popover.id}`)
       const box = popover.getBoundingClientRect()
       const button = opener.getBoundingClientRect()

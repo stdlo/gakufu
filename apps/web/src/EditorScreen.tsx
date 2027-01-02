@@ -306,7 +306,8 @@ export function EditorScreen(props: {
   const isFingeringOn = hasFingering && !(isPhone && isIssuesOn)
   const showsFingering = isFingeringOn && !isFull
   // By touch the circle of choices takes the place of the rows of tools for
-  // notes and measures. What is held has it open.
+  // notes and measures. What is held has it open, and what a right click is on
+  // has its menu.
   const usesCircle = useCircle()
   const hasCircle = isByTouch && usesCircle
   const [held, setHeld] = useState<Held>()
@@ -766,6 +767,7 @@ export function EditorScreen(props: {
             keepsPlace={props.linked === undefined}
             covered={lineCovers ?? covered}
             onHold={hasCircle ? setHeld : undefined}
+            onRightClick={setHeld}
             onTurn={shell.turnPage}
             onFullScreen={shell.toggleFullScreen}
             onSwipe={(direction) => {
@@ -867,9 +869,8 @@ export function EditorScreen(props: {
             {isComparing && hasBar && <CompareBar run={run} />}
           </div>
         )}
-        {hasCircle && !reading && !isTextOpen && (
-          <CircleTools run={run} held={held} onHold={setHeld} />
-        )}
+        {((hasCircle && !reading) || held?.place === 'pointer') &&
+          !isTextOpen && <CircleTools run={run} held={held} onHold={setHeld} />}
         {props.list && !hasKit && <ListBar title={title} list={props.list} />}
         {!reading && (!isByTouch || hasKeyboard) && (
           <StatusLine

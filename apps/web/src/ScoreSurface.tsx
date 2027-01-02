@@ -94,6 +94,8 @@ export function ScoreSurface(props: {
   // Given while a finger that rests on the music opens the circle of choices
   // for what it is on. A finger then moves the note that is selected, too.
   onHold: ((held: Held | undefined) => void) | undefined
+  // Given what a right click is on.
+  onRightClick: (held: Held) => void
   // A tap on a side of the page while reading: a turn on, or back.
   onTurn: (direction: 1 | -1) => void
   // A tap in its middle while reading, or by touch round the music while
@@ -201,9 +203,10 @@ export function ScoreSurface(props: {
   )
   const title = useEditor((editor) => editor.score.title)
   const composer = useEditor((editor) => editor.score.composer)
-  const { ghost, passing, holding, handlers } = useScorePointer(
+  const { ghost, passing, holding, handlers, askAtPointer } = useScorePointer(
     { view, systems },
     props.onHold,
+    props.onRightClick,
   )
   // Where the lyric or chord symbol box goes: the selected note's place,
   // read after the score is drawn.
@@ -686,6 +689,7 @@ export function ScoreSurface(props: {
         style={covering}
         onScroll={noteTop}
         onClick={reading ? tapToRead : tapToHide}
+        onContextMenu={askAtPointer}
         {...(reading && swipeHandlers)}
       >
         <div className="page" {...dress}>

@@ -8,7 +8,15 @@ import type { Hit } from '@gakufu/render'
 import { useEffect, useRef } from 'react'
 import { choosePlace } from './carrying.ts'
 import type { Held } from './circle/circles.ts'
-import { canHold, HOLD_MS, STILL, takeHold, tapped } from './circle/holding.ts'
+import {
+  canHold,
+  HOLD_MS,
+  STILL,
+  takeAtPointer,
+  takeHold,
+  tapped,
+} from './circle/holding.ts'
+import { kindOfPage } from './circle/circles.ts'
 import { usualPlace } from './circle/usualPlace.ts'
 import {
   goToWrite,
@@ -20,7 +28,7 @@ import {
 } from './chordNotes.ts'
 import { holdsSelecting, NORMAL, sameEvent, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
-import { touch } from './modes.ts'
+import { isReading, touch } from './modes.ts'
 import {
   dragTo,
   FINGER_START,
@@ -40,6 +48,7 @@ import {
   selectMeasureTowards,
   selectTowards,
 } from './selection.ts'
+import { asksForOwnMenu } from './ownMenu.ts'
 import { AGAIN_REACH, DOUBLE_TAP_MS } from './pointer.ts'
 import { useSettings } from './settings.ts'
 import { isFingerTaken, keepPageStill, takeFinger } from './stillPage.ts'
@@ -121,6 +130,8 @@ export function useScorePointer(
   // on anything else closes the circle, with nothing held. While the score is
   // changed, a finger then moves the note that is selected, too.
   onHold: ((held: Held | undefined) => void) | undefined,
+  // Given what a right click is on.
+  onRightClick: (held: Held) => void,
 ) {
   const { view, systems } = drawn
   const under = lookUnder(drawn)
@@ -674,6 +685,22 @@ export function useScorePointer(
     if (mouseDrag.current) onDrag(event, mouseDrag.current)
   }
 
+  // What is being typed is kept first. A score that is read has nothing on it
+  // selected, so there the click is for the page.
+  function askAtPointer(event: React.MouseEvent) {
+    if (!asksForOwnMenu(event)) return
+    event.preventDefault()
+    const { name } = getEditor().mode
+    if (name === 'lyrics' || name === 'chords') {
+      goOnTo((current) => ({ ...current, mode: NORMAL }))
+    }
+    const held = isReading(getEditor())
+      ? kindOfPage()
+      : takeAtPointer(under, event)
+    const at = { x: event.clientX, y: event.clientY }
+    onRightClick({ ...held, at, place: 'pointer' })
+  }
+
   const handlers = {
     onPointerDown,
     onPointerMove,
@@ -700,5 +727,5 @@ export function useScorePointer(
       if (ghost.current) ghost.current.hidden = true
     },
   }
-  return { ghost, passing, holding, handlers }
+  return { ghost, passing, holding, handlers, askAtPointer }
 }

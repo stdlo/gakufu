@@ -56,6 +56,8 @@ const PATHS = {
   book: 'M12 6.5C10 5 7 4.5 3 4.5v13c4 0 7 .5 9 2 2-1.5 5-2 9-2v-13c-4 0-7 .5-9 2zM12 6.5v13',
   list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
   fold: 'M6 9l6 6 6-6',
+  // What is at its line opens further.
+  opensOn: 'M9 6l6 6-6 6',
   // An arrow out of the app, for a link that leaves it.
   leaves: 'M7 17L17 7M9 7h8v8',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',
@@ -64,6 +66,11 @@ const PATHS = {
   // The names of chords over the words that are sung to them.
   song: 'M5 5h4M14 5h4M4 10h16M5 15h4M4 20h12',
   slur: 'M3 15c4-9 14-9 18 0',
+  share: 'M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2',
+  // One thing made into another.
+  turnInto: 'M4 9h14M15 6l3 3-3 3M20 15H6M9 12l-3 3 3 3',
+  // A box that is ticked.
+  select: 'M4 4h16v16H4zM8 12l3 3 5-6',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   paste: 'M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6M9 16h6',
   // A note cut in two, and two made one.

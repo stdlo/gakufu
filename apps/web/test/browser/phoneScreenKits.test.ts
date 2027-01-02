@@ -676,7 +676,9 @@ for (const [width, height] of UPRIGHT) {
     const aboutKeys = async () => {
       await press(page, 'Options')
       await page.getByRole('tab', { name: 'Gakufu' }).tap()
-      const shown = await page.getByText('Keys', { exact: true }).isVisible()
+      const shown = await page
+        .getByText('Keys and mouse', { exact: true })
+        .isVisible()
       await press(page, 'Close')
       await press(page, 'Options', 'Find')
       const typed = await page.locator('[role=option] code').first().isVisible()

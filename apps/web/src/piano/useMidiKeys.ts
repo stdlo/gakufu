@@ -10,7 +10,7 @@ import {
 import { NO_INSTRUMENT, NO_MIDI, reasonFor } from '../playInRefusal.ts'
 import { usePlayIn } from '../playInState.ts'
 import { update } from '../store.ts'
-import type { WindowSetting } from '../WindowMenu.tsx'
+import type { MenuChoice } from '../Menu.tsx'
 import { dropAll, dropFrom, lift, strike } from './hand.ts'
 
 function say(why: string): void {
@@ -21,7 +21,7 @@ function say(why: string): void {
 // gives the setting that asks the browser for them. Once the user has let the
 // site use MIDI it needs no asking. Playing in hears the instrument by itself
 // while it is on.
-export function useMidiKeys(): WindowSetting {
+export function useMidiKeys(): MenuChoice {
   const [isAllowed, setAllowed] = useState(false)
   const [instruments, setInstruments] = useState<MidiInstrument[]>([])
   const isPlayingIn = usePlayIn().phase !== 'idle'
@@ -67,7 +67,7 @@ export function useMidiKeys(): WindowSetting {
   const [first] = instruments
   return {
     label: first?.name ?? 'Connect MIDI keyboard',
-    icon: 'midi',
+    picture: 'midi',
     ...(first && { isOn: true }),
     run: () => {
       if (!hasMidi()) say(NO_MIDI)

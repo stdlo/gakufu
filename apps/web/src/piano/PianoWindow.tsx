@@ -67,7 +67,6 @@ export function PianoWindow(props: {
       {...stands}
       name="piano"
       title="Piano"
-      menu="piano-menu"
       about="piano"
       shows="piano"
       tools={<PianoTools run={run} hasKit={hasKit} onOctave={goAnOctave} />}
