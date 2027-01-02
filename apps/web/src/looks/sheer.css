@@ -25,6 +25,17 @@
   --small-case: none;
   --small-spacing: 0;
   --sticker-most: 164px;
+  /* A row at the foot is one see-through bar with everything round on it. */
+  --foot-plate: var(--sheer-clear);
+  --foot-plate-edge: var(--sheer-rim);
+  --foot-plate-round: var(--round-large);
+  --foot-plate-depth: var(--sheer-depth);
+  --foot-plate-frost: var(--sheer-frost);
+  --foot-button: var(--sheer-material);
+  --foot-button-edge: transparent;
+  --foot-button-round: var(--round-large);
+  --foot-button-depth: none;
+  --foot-button-ink: var(--sheer-ink);
   /* What is see-through under words, and under none. */
   --sheer-material: color-mix(
     in srgb,
@@ -157,18 +168,6 @@
      Options, which stands at the top of the screen, is not placed by the
      bar. */
   @media (pointer: coarse) {
-    [data-look='sheer'] .library[data-help='library'] > header::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      border: var(--line) solid var(--sheer-rim);
-      border-radius: var(--round-large);
-      background: var(--sheer-clear);
-      backdrop-filter: var(--sheer-frost);
-      box-shadow: var(--sheer-depth);
-    }
-
     /* A clip on the bar would keep the page out of the blur of what is in it,
        so the layer and each button has its own. */
     [data-look='sheer'] .library[data-help='library'] > header[data-cut] {
@@ -177,17 +176,6 @@
       &::before {
         clip-path: var(--cut, none);
       }
-    }
-
-    [data-look='sheer']
-      .library[data-help='library']
-      > header
-      > button:not(.primary) {
-      --ink: var(--sheer-ink);
-      background: var(--sheer-material);
-      border-color: transparent;
-      box-shadow: none;
-      color: var(--ink);
     }
 
     [data-look='sheer']
@@ -203,8 +191,6 @@
       .library[data-help='library']
       > header
       > button.primary {
-      border-radius: var(--round-large);
-      box-shadow: none;
       font-weight: 600;
     }
   }

@@ -621,6 +621,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### On a phone
 
 - The page stays where it is as the circle opens, changes, and closes, at a second tap, and as the buttons at the foot come and go. Where the circle would hide the note that was tapped it stands higher up. The page is scrolled only to show a change or a paste that is out of sight.
+- The buttons under a score, and the message with “Paste” or “Undo”, are drawn as the library's row at the foot is, in every look, light and dark.
 - A finger that slips a little as it taps the round button no longer closes the circle it has just opened.
 - In Record, what you play is a choice in two rows on a narrow phone, with every word inside its button.
 - On Android the system's way back closes a sheet, a menu, a circle, or Options before it leaves the score, in a browser that tells the app of it, as Chrome does.

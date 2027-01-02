@@ -40,6 +40,10 @@
   --sticker-most: 172px;
   /* How large its print is, as a share of its width. */
   --label-print: 0.0525;
+  /* In a row at the foot the buttons are paper stickers: an edge in ink and a
+     hard shadow, and the one that is filled a label printed in the colour. */
+  --foot-button-edge: var(--ink);
+  --foot-button-depth: 3px 3px 0 var(--shadow-over);
   /* The mark a printer lines the colours up by: a cross through a circle. */
   --label-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'%3E%3Cpath fill='none' stroke='%23000' stroke-width='.8' d='M10.5 0v21M0 10.5h21M16 10.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E");
 }
@@ -141,8 +145,9 @@
     border-bottom-color: transparent;
   }
 
-  [data-look='label'] .foot > :first-child:not(:empty),
-  [data-look='label'] .foot > :first-child:empty + :not(.circle-layer) {
+  [data-look='label']
+    .foot
+    > :is(.verse-text, .list-bar, .status):not(.verse-text ~ *, .list-bar ~ *) {
     border-top: var(--label-rule) solid var(--ink);
   }
 
@@ -212,15 +217,6 @@
   /* In the library each score is a sleeve with its spine showing. */
   [data-look='label'] :is(.library, .record) .rows > li {
     border-left: 6px solid var(--ink);
-  }
-
-  /* At the foot of a phone the buttons are paper stickers: an edge in ink and
-     a hard shadow, and New a label printed in the colour. */
-  @media (pointer: coarse) {
-    [data-look='label'] .library[data-help='library'] > header > button {
-      border-color: var(--ink);
-      box-shadow: 3px 3px 0 var(--shadow-over);
-    }
   }
 
   /* Under the pointer the spine has the colour. */

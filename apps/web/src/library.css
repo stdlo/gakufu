@@ -1011,18 +1011,32 @@
     clip-path: none;
   }
 
+  /* `touch.css` draws it. It is a layer of its own, so that Options, which
+     stands at the top of the screen, is not placed by the row. */
+  .library[data-help='library'] > header::before {
+    content: '';
+  }
+
   .library[data-help='library'] > header > button {
     width: var(--touch);
     height: var(--touch);
     padding: 0;
+    border-color: var(--foot-button-edge);
     border-radius: 50%;
-    box-shadow: 0 2px 8px var(--shadow-near);
+    box-shadow: var(--foot-button-depth);
+  }
+
+  .library[data-help='library']
+    > header
+    > button:not(.primary, [aria-expanded='true'], :active) {
+    background: var(--foot-button);
+    color: var(--foot-button-ink);
   }
 
   .library[data-help='library'] > header > button.primary {
     flex: 1;
     gap: var(--space-8);
-    border-radius: var(--round);
+    border-radius: var(--foot-button-round);
   }
 
   .library[data-help='library'] > header > button:not(.primary) > span {

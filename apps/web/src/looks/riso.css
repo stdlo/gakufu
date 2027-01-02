@@ -280,8 +280,7 @@
     box-shadow: none;
   }
 
-  [data-look='riso']
-    :is(.status, .saying, .find-line, .plus-sheet, .under-score:not(:empty)) {
+  [data-look='riso'] :is(.status, .find-line, .plus-sheet) {
     border-top: var(--riso-rule) solid var(--riso-second);
     border-bottom: none;
     box-shadow: 0 calc(0px - var(--riso-rule)) 0 var(--riso-first);
@@ -292,7 +291,7 @@
     border-left-color: var(--riso-second);
   }
 
-  [data-look='riso'] :is(.cells, .plus-sheet) .tool {
+  [data-look='riso'] .plus-sheet .tool {
     border: 2px solid var(--ink);
     border-radius: 0;
   }

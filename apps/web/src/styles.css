@@ -48,6 +48,23 @@
   --switch-height: 18px;
   /* The thin line round a control and between what stands side by side. */
   --line: 1px;
+  /* A row of buttons at the foot of the screen: the plate they stand on, which
+     not every look has, each button, and the corners of one with a word. */
+  --foot-plate: none;
+  --foot-plate-edge: transparent;
+  --foot-plate-round: 0;
+  --foot-plate-depth: none;
+  --foot-plate-frost: none;
+  --foot-button: var(--paper);
+  --foot-button-edge: var(--edge);
+  --foot-button-round: var(--round);
+  --foot-button-depth: 0 2px 8px var(--shadow-near);
+  --foot-button-ink: var(--ink);
+  /* What is said over the foot of the page: a card, as the one at the foot of
+     the library is that has what is done with the chosen rows. */
+  --said: var(--paper);
+  --said-edge: var(--ink);
+  --said-depth: 0 4px 20px var(--shadow-over);
   /* How large the round label's print is where the window has no room for all
      of it. */
   --sticker-print: 0.6rem;

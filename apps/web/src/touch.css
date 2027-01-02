@@ -73,6 +73,19 @@
   flex: none;
 }
 
+/* The plate under a row at the foot, here and in the library, where a look has
+   one. */
+:is(.library > header, .cells)::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: var(--line) solid var(--foot-plate-edge);
+  border-radius: var(--foot-plate-round);
+  background: var(--foot-plate);
+  backdrop-filter: var(--foot-plate-frost);
+  box-shadow: var(--foot-plate-depth);
+}
+
 /* A row of buttons that share its width, as the library's row is at the foot of
    a phone. */
 .cells {
@@ -89,6 +102,10 @@
   max-width: 460px;
   margin: 0 auto;
   padding: var(--space-6);
+
+  &::before {
+    content: '';
+  }
 }
 
 /* As high before its controls are there. */
@@ -194,6 +211,23 @@
   }
 }
 
+/* A button with a word has the corners of the library's New, and one that is a
+   sign alone is round. */
+.editor :is(.cells, .saying, .offer) > .tool {
+  border-color: var(--foot-button-edge);
+  border-radius: 50%;
+  box-shadow: var(--foot-button-depth);
+
+  &:has(> span) {
+    border-radius: var(--foot-button-round);
+  }
+
+  &:not(.primary, [aria-pressed='true'], [aria-expanded='true'], :active) {
+    background: var(--foot-button);
+    color: var(--foot-button-ink);
+  }
+}
+
 .cells > .tool {
   height: var(--cell);
   min-width: 0;
@@ -230,6 +264,22 @@
   &:not(.primary) > span:last-child {
     font-size: 11px;
     line-height: 14px;
+  }
+}
+
+/* The way on from what was touched, which is filled, has the room that is left,
+   as the library's New has. */
+.cells.signed.on-touched {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.5fr);
+
+  > .primary {
+    flex-direction: row;
+    gap: var(--space-8);
+    padding-inline: var(--space-8);
+
+    > span {
+      line-height: 1.2;
+    }
   }
 }
 
@@ -287,10 +337,10 @@
   justify-content: space-between;
   gap: var(--space-4) var(--space-12);
   padding: var(--space-6) var(--space-6) var(--space-6) var(--space-16);
-  background: var(--chrome);
-  border: var(--line) solid var(--edge);
+  background: var(--said);
+  border: var(--line) solid var(--said-edge);
   border-radius: var(--round-large);
-  box-shadow: 0 4px 20px var(--shadow-over);
+  box-shadow: var(--said-depth);
   color: var(--ink);
 
   &:not(:has(button)) {

@@ -30,6 +30,17 @@
   /* The edge of what opens over the page, which its shadow draws on a light
      page and nothing would on a dark one. */
   --material-rim: transparent;
+  /* A row at the foot is a bar that floats, with one button filled and the
+     others flat on it, and what is said over the page a sheet. */
+  --foot-plate: var(--material-bar);
+  --foot-plate-round: var(--touch);
+  --foot-plate-depth: var(--material-raised-high);
+  --foot-button: var(--material-bar);
+  --foot-button-edge: transparent;
+  --foot-button-depth: none;
+  --said: var(--material-sheet);
+  --said-edge: var(--material-rim);
+  --said-depth: var(--material-raised-high);
   /* How far over the page something stands: a button, and what opens. */
   --material-raised-low:
     0 1px 2px var(--shadow-over), 0 1px 3px 1px var(--shadow-near);
@@ -120,15 +131,7 @@
 
   /* The bars have no line: a tone tells them from the page. */
   [data-look='material']
-    :is(
-      .bar,
-      .list-bar,
-      .status,
-      .report,
-      .find-line,
-      .verse-text,
-      .under-score:not(:empty)
-    ) {
+    :is(.bar, .list-bar, .status, .report, .find-line, .verse-text) {
     border-color: transparent;
   }
 
@@ -180,8 +183,8 @@
     background: var(--soft);
   }
 
-  /* What is said over the foot of the page, and where something was. */
-  [data-look='material'] :is(.at-foot > .saying, .circle-said) {
+  /* What is said where something was. */
+  [data-look='material'] .circle-said {
     --chrome: var(--material-sheet);
     border-color: var(--material-rim);
     box-shadow: var(--material-raised-high);
@@ -264,31 +267,6 @@
     --paper: var(--material-sheet);
     border-color: transparent;
     box-shadow: var(--material-raised-high);
-  }
-
-  /* The row at the foot of a phone is a bar that floats, with New filled and
-     the others their signs alone on it. */
-  @media (pointer: coarse) {
-    [data-look='material'] .library[data-help='library'] > header {
-      border-radius: var(--touch);
-      background: var(--material-bar);
-      box-shadow: var(--material-raised-high);
-    }
-
-    [data-look='material'] .library[data-help='library'] > header > button {
-      box-shadow: none;
-    }
-
-    [data-look='material']
-      .library[data-help='library']
-      > header
-      > button:not(
-        .primary,
-        [popovertarget='options'],
-        [aria-expanded='true']
-      ) {
-      --paper: var(--material-bar);
-    }
   }
 
   /* The round label is a disc of the colour's own container. */

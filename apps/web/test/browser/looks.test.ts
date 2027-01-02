@@ -22,6 +22,7 @@ import {
   unfold,
   unfoldKeys,
 } from './editorPage.ts'
+import { coverEdges, notehead } from './phonePage.ts'
 import { paste } from './songPage.ts'
 
 test('an appearance option is applied at once and kept after a reload', async () => {
@@ -1671,6 +1672,97 @@ test('in both kinds of Sheer, light and dark, what is on a computer’s bars and
     }
   }
 })
+
+// How a row at the foot of a phone is drawn: the plate under it, a button of it,
+// and the one that is filled, each with its ground, its edge, its corners, its
+// shadow, and its ink, and how far in from the screen's edges the row and its
+// buttons stand.
+function rowDrawn(page: Page, row: string, button: string, filled: string) {
+  return page.locator(row).evaluate(
+    (row, { button, filled }) => {
+      const drawn = (element: Element | null, part?: string) => {
+        if (!element) throw new Error('The row has no such button')
+        const style = getComputedStyle(element, part)
+        const { borderTopWidth: edge, borderTopColor } = style
+        return {
+          ground: style.backgroundColor,
+          frost: style.backdropFilter,
+          edge: edge === '0px' ? 'none' : `${edge} ${borderTopColor}`,
+          corners: style.borderTopLeftRadius,
+          shadow: style.boxShadow,
+          ...(part === undefined && { ink: style.color }),
+        }
+      }
+      const plate = row.getBoundingClientRect()
+      const last = row.querySelector(filled)?.getBoundingClientRect()
+      return {
+        plate: drawn(row, '::before'),
+        button: drawn(row.querySelector(button)),
+        filled: drawn(row.querySelector(filled)),
+        inFromEdge: [plate.left, innerWidth - plate.right],
+        overEdge: [plate.bottom, last?.bottom ?? 0].map(
+          (bottom) => innerHeight - bottom,
+        ),
+      }
+    },
+    { button, filled },
+  )
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  for (const [name, settings] of [
+    ['Vellum', { look: 'sheer', sheer: 'vellum' }],
+    ['Glass', { look: 'sheer', sheer: 'glass' }],
+    ['Label', { look: 'label' }],
+    ['Riso', { look: 'riso' }],
+    ['Material', { look: 'material' }],
+  ] as const) {
+    test(`on a phone in ${name}, in the ${scheme}, the row under a score is drawn as the library’s is, and what is said over it has the same buttons`, async () => {
+      const { page, errors } = await openWith(
+        { ...settings, circle: 'on' },
+        { ...PHONE, colorScheme: scheme },
+      )
+      await coverEdges(page, { top: 59, bottom: 34 })
+      const ofLibrary = await rowDrawn(
+        page,
+        '.library > header',
+        'button[aria-label="Search"]',
+        'button.primary',
+      )
+      const button = (name: string) =>
+        page.getByRole('button', { name, exact: true })
+      await openSample(page, 'Ode to Joy')
+      const note = await notehead(page, 1)
+      await page.touchscreen.tap(note.x, note.y)
+      await button('Change').waitFor()
+      // A button with a word has the corners of New, where the library's other
+      // buttons, which are signs alone, are round.
+      const expected = {
+        ...ofLibrary,
+        button: { ...ofLibrary.button, corners: ofLibrary.filled.corners },
+      }
+      const ofScore = () =>
+        rowDrawn(page, '.cells', '.tool:not(.primary)', '.tool.primary')
+      assert.deepEqual(await ofScore(), expected, 'what was touched')
+
+      await button('Copy').tap()
+      const ofMessage = await rowDrawn(
+        page,
+        '.saying',
+        '.tool:not(.primary)',
+        '.tool.primary',
+      )
+      assert.deepEqual(ofMessage.filled, ofLibrary.filled, 'Paste')
+      assert.deepEqual(ofMessage.button, ofLibrary.button, 'Don’t paste')
+      await button('Don’t paste').tap()
+
+      await button('Change').tap()
+      await page.getByRole('menu').waitFor()
+      assert.deepEqual(await ofScore(), expected, 'a note')
+      assert.deepEqual(errors, [])
+    })
+  }
+}
 
 // Whether anything besides the page lies under what is open: whether a picture
 // of its place, with it made clear, is another one with the page alone. The
