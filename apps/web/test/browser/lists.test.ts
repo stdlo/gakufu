@@ -404,8 +404,13 @@ test('a piece opens where it was left when it is picked from its list by its nam
       // What is selected is there too, so that the page stays.
       const mark = page.locator('.overlay .selected').first()
       await mark.waitFor()
-      const box = await mark.boundingBox()
-      assert.ok(box && box.y > 0 && box.y < 420, title)
+      // In one go, since it is drawn anew as more lines are laid out.
+      const y = await page.evaluate(
+        () =>
+          document.querySelector('.overlay .selected')?.getBoundingClientRect()
+            .y,
+      )
+      assert.ok(y !== undefined && y > 0 && y < 420, title)
     }
     await page.getByRole('link', { name: 'Back to the library' }).click()
   }
