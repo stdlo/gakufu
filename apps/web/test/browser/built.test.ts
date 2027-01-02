@@ -103,6 +103,7 @@ test('what hears chords is fetched when a take is first listened to, and from th
   assert.deepEqual(askedLater(), [
     'later/group1-shard1of1.bin',
     'later/model.json',
+    'later/soundsLike.worker.js',
     'later/tfjs-backend-wasm-simd.wasm',
     'later/transcribe.worker.js',
   ])
