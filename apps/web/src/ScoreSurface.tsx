@@ -383,24 +383,26 @@ export function ScoreSurface(props: {
   }
 
   // The lines laid out so far and where the page ends, with the text under the
-  // last, as a turn goes by them: counted from the page's top, where the title
-  // is.
+  // last, as a turn goes by them: by how far the page is scrolled for each to
+  // start at the top of what is seen of it.
   function turnedLines(
     scroller: HTMLElement,
     root: HTMLElement,
     drawn: ScoreView,
   ) {
-    const above = viewTop(scroller, root)
+    const { over, under: covered } = coveredOf(scroller)
+    const above = viewTop(scroller, root) - over
     const scale = scaleOf(root)
+    const seen = scroller.clientHeight - over - covered
     const lines = drawn.lines().map(({ top, bottom }) => ({
       top: above + top * scale,
       bottom: above + bottom * scale,
     }))
     const under = textUnder.current
     const end = under
-      ? viewTop(scroller, under) + under.offsetHeight * scale
+      ? viewTop(scroller, under) - over + under.offsetHeight * scale
       : (lines.at(-1)?.bottom ?? 0)
-    return { lines, end, above, scale }
+    return { lines, end, above, scale, seen }
   }
 
   // Brings the last screen of a score up whose lines are all laid out.
@@ -408,16 +410,16 @@ export function ScoreSurface(props: {
     const scroller = sheet.current
     const root = systems.current
     if (!scroller || !root || !view.current) return
-    const { lines, end, above, scale } = turnedLines(
+    const { lines, end, above, scale, seen } = turnedLines(
       scroller,
       root,
       view.current,
     )
-    showFrom((lastScreen(lines, scroller.clientHeight, end) - above) / scale)
+    showFrom((lastScreen(lines, seen, end) - above) / scale)
   }
 
-  // Brings a line of the score to the top of the screen, or of what a window
-  // leaves of it, drawn before it is there.
+  // Brings a line of the score to the top of the screen, or of what a window or a
+  // bar leaves of it, drawn before it is there.
   function showFrom(lineTop: number): void {
     const scroller = sheet.current
     const root = systems.current
@@ -526,16 +528,16 @@ export function ScoreSurface(props: {
       const root = systems.current
       if (!scroller || !root || !view.current) return false
       view.current.layOutAroundScreen()
-      const { lines, end, above, scale } = turnedLines(
+      const { lines, end, above, scale, seen } = turnedLines(
         scroller,
         root,
         view.current,
       )
-      const { scrollTop, clientHeight } = scroller
+      const { scrollTop } = scroller
       const to =
         direction === 1
-          ? turnedOn(lines, scrollTop, clientHeight, end)
-          : turnedBack(lines, scrollTop, clientHeight)
+          ? turnedOn(lines, scrollTop, seen, end)
+          : turnedBack(lines, scrollTop, seen)
       if (to === undefined) return false
       showFrom((to - above) / scale)
       return true
@@ -574,7 +576,7 @@ export function ScoreSurface(props: {
     if (!scroller || !root) return
     // The page's margins are room for what floats over it only at its top.
     scroller.toggleAttribute('data-scrolled', scroller.scrollTop > 0)
-    const at = (scroller.scrollTop - viewTop(scroller, root)) / scaleOf(root)
+    const { top: at } = screen()
     top.current = view.current
       ?.lines()
       .findLast((line) => line.top <= at + 2)?.first

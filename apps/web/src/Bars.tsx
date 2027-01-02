@@ -144,7 +144,7 @@ function ReadingTools(props: {
   const playing = usePlaying()
   const waiting = useWaiting()
   return (
-    <div className="reading-tools" role="toolbar" aria-label="Score">
+    <div className="pod reading-tools" role="toolbar" aria-label="Score">
       <div className="plays" data-going={playing || waiting || undefined}>
         <PlayTool run={run} />
       </div>
@@ -213,7 +213,7 @@ function WorkingTools(props: {
   const isRepeating = useEditor((editor) => editor.passage !== undefined)
   return (
     <>
-      <div className="middle" role="group" aria-label="Edit and play">
+      <div className="pod middle" role="group" aria-label="Edit and play">
         <EditSwitch run={run} />
         <PlayTool run={run} />
         <Tool
@@ -223,12 +223,14 @@ function WorkingTools(props: {
           pressed={props.playing && isRepeating}
         />
       </div>
-      <FingeringTool
-        run={run}
-        sidePanel={props.sidePanel}
-        givesWay={props.hasIssues}
-      />
-      <PianoTool run={run} piano={props.piano} />
+      <div className="pod instruments">
+        <FingeringTool
+          run={run}
+          sidePanel={props.sidePanel}
+          givesWay={props.hasIssues}
+        />
+        <PianoTool run={run} piano={props.piano} />
+      </div>
       <FindField run={run} finding={props.finding} />
     </>
   )
@@ -272,15 +274,15 @@ export function EditBar(props: { run: Run }) {
   if (viewing) return <div className="bar edit" data-away />
   return (
     <div className="bar edit" role="toolbar" aria-label="Editing">
-      <div className="group">
+      <div className="pod group">
         <StepTools run={run} />
       </div>
-      <div className="group">
+      <div className="pod group">
         <div className="joined modes" role="group" aria-label="Mode">
           <ModeTools run={run} />
         </div>
       </div>
-      <div className="group">
+      <div className="pod group">
         <div className="joined" role="group" aria-label="Length">
           <LengthTools run={run} bases={LENGTHS} />
           <DotTool run={run} />
@@ -288,13 +290,13 @@ export function EditBar(props: { run: Run }) {
         </div>
         <Tool id="stacking" run={run} text="Chord" pressed={stacking} />
       </div>
-      <div className="group">
+      <div className="pod group">
         <Tool id="sharpen" run={run} glyph={SHARP} glyphKind="centred" />
         <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
         <Tool id="tie" run={run} text="Tie" />
         <Tool id="slur" run={run} text="Slur" />
       </div>
-      <div className="group">
+      <div className="pod group">
         <PictureOpener menu="marks" />
         <PictureOpener menu="more" />
         <PictureOpener menu="measure" />

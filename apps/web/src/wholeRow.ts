@@ -35,7 +35,11 @@ export function useWholeRow(
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => fit(element, leastNeeded))
     })
-    for (const one of [element, ...element.children]) observer.observe(one)
+    observer.observe(element)
+    // What only holds others has no size of its own.
+    for (const one of element.querySelectorAll(':scope > *, .pod > *')) {
+      observer.observe(one)
+    }
     return () => {
       observer.disconnect()
       cancelAnimationFrame(frame)

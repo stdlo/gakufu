@@ -12,7 +12,8 @@ import { useWholeRow } from './wholeRow.ts'
 // tools of its kind, and at the end the button for the full screen and Options.
 // It keeps its room while the screen is full, so that nothing under it moves.
 // The way back and the button that brings the rest again stay in sight there,
-// each in its place, on the paper of the page.
+// each in its place, on the paper of the page. What belongs together is a `pod`,
+// which a look may draw as one thing and is else no box of its own.
 export function PieceBar(props: {
   back: Back
   title: string
@@ -45,30 +46,34 @@ export function PieceBar(props: {
       ref={bar}
       {...(isFull && dress)}
     >
-      <BackLink back={props.back} />
-      <div className="score-name">
-        <h1>{title}</h1>
-        {by && <span>{by}</span>}
+      <div className="pod where">
+        <BackLink back={props.back} />
+        <div className="score-name">
+          <h1>{title}</h1>
+          {by && <span>{by}</span>}
+        </div>
       </div>
       {props.children}
-      {!isByTouch && <HelpOpener />}
-      {props.beforeEnd}
-      {!props.bare && (
-        <button
-          className="tool full-screen"
-          aria-label={toggles}
-          aria-description={`${toggles} (R)`}
-          onPointerDown={keepFocus}
-          onClick={props.onFull}
-        >
-          <Icon name={isFull ? 'shrink' : 'expand'} />
-          <span>Full screen</span>
-        </button>
-      )}
-      <OptionsOpener
-        isNamed
-        {...(props.optionsHint && { says: props.optionsHint })}
-      />
+      <div className="pod ends">
+        {!isByTouch && <HelpOpener />}
+        {props.beforeEnd}
+        {!props.bare && (
+          <button
+            className="tool full-screen"
+            aria-label={toggles}
+            aria-description={`${toggles} (R)`}
+            onPointerDown={keepFocus}
+            onClick={props.onFull}
+          >
+            <Icon name={isFull ? 'shrink' : 'expand'} />
+            <span>Full screen</span>
+          </button>
+        )}
+        <OptionsOpener
+          isNamed
+          {...(props.optionsHint && { says: props.optionsHint })}
+        />
+      </div>
     </header>
   )
 }

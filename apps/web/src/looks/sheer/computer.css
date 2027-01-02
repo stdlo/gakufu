@@ -1,0 +1,259 @@
+/* The see-through look on a computer, where there is a mouse and room around
+   what is read.
+
+   The bars there are no strip across the screen: what belongs together on one
+   is a round plate of its own, and the music shows between the plates and
+   through them. They are as high as in every look, and nothing on them stands
+   elsewhere. A plate is a layer under what is on it, so that what opens from
+   there is not placed by it. Narrower than this the plates have no room beside
+   one another, and a bar is the strip it is in every look. */
+@media screen and (min-width: 1024px) {
+  [data-look='sheer'][data-pointer='mouse'] {
+    .bar.top,
+    .bar.edit,
+    .status,
+    .foot {
+      background: none;
+      border-color: transparent;
+    }
+
+    .bar.top:not([data-bare]),
+    .bar.edit {
+      position: relative;
+      z-index: 1;
+      pointer-events: none;
+
+      > * {
+        pointer-events: auto;
+      }
+    }
+
+    /* What is on is lit in ink, and a mode in its own colour. */
+    .bar {
+      --accent-soft: var(--ink);
+      --on-pressed: var(--chrome);
+    }
+
+    .pod,
+    .find-field {
+      --ink: var(--sheer-ink);
+      --soft: var(--sheer-soft);
+      color: var(--ink);
+    }
+
+    .bar .find-field {
+      color: var(--soft);
+    }
+
+    .bar button:is([aria-pressed='true'], [aria-expanded='true']) {
+      border-color: transparent;
+    }
+
+    .bar.edit .joined {
+      border-color: transparent;
+      background: none;
+    }
+
+    .bar.edit .joined > .tool {
+      border-radius: var(--round);
+    }
+
+    .bar.edit .joined > .tool + .tool {
+      border-left-color: transparent;
+    }
+
+    .bar.edit .joined:not(.modes) > .tool[aria-pressed='true'] {
+      background: var(--paper);
+      box-shadow: 0 1px 3px var(--shadow-over);
+      color: var(--ink);
+
+      &:active {
+        background: color-mix(in srgb, var(--ink) 20%, var(--paper));
+      }
+    }
+
+    .bar.top .edit-score > .tool:not([aria-pressed='true']) {
+      border-color: transparent;
+
+      &:not(:hover, :active) {
+        background: none;
+      }
+    }
+
+    /* A bar has no clip of its own, which would keep the page out of the blur of
+       its plates: each of those and of what is on them has one. */
+    .bar[data-cut],
+    .pod[data-cut] {
+      clip-path: none;
+    }
+
+    .pod[data-cut]::before {
+      clip-path: var(--cut, none) content-box;
+    }
+
+    /* The music goes on under the bars, and nothing of it is there until it is
+       scrolled: the page starts under them, and so does what is scrolled to. In
+       the full screen there are none. */
+    .editor:not([data-full-screen]) .sheet:not(.full) {
+      --under-bars: calc(
+        2 * var(--control) + 2 * var(--space-6) + 2 * var(--space-4) + 2 *
+          var(--line)
+      );
+      position: absolute;
+      inset: calc(0px - var(--under-bars)) 0 0;
+      height: auto;
+      isolation: isolate;
+
+      &::before {
+        content: '';
+        display: block;
+        height: var(--under-bars);
+      }
+    }
+
+    .editor > .report {
+      position: relative;
+      z-index: 1;
+    }
+
+    .status {
+      padding-left: var(--space-8);
+    }
+
+    .status > :is(.mode, .words, .place) {
+      border: var(--space-2) solid transparent;
+      border-radius: var(--round);
+      background-clip: padding-box;
+    }
+
+    .status > :is(.words, .place) {
+      padding: 0 var(--space-12);
+      background-color: var(--paper);
+    }
+
+    .bar.top:not([data-bare]) {
+      gap: var(--space-12);
+      overflow: visible;
+    }
+
+    .pod:is(.where, .reading-tools, .instruments, .own-tools, .ends) {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .pod.where {
+      min-width: 0;
+
+      > .way-back {
+        max-width: 14rem;
+      }
+    }
+
+    .bar.edit {
+      gap: var(--space-12);
+
+      > .group {
+        padding: 0;
+        border: none;
+      }
+    }
+
+    .pod.ends {
+      margin-left: auto;
+    }
+
+    .middle ~ .pod.ends {
+      margin-left: 0;
+    }
+
+    .editor:not([data-full-screen]) .pod,
+    .tools-screen .pod {
+      position: relative;
+      isolation: isolate;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: calc(0px - var(--space-2));
+        z-index: -1;
+        padding: var(--space-2);
+        border-radius: var(--round-large);
+        background: var(--sheer-material);
+        backdrop-filter: var(--sheer-frost);
+        box-shadow:
+          inset 0 0 0 var(--line) var(--sheer-rim),
+          0 1px 6px var(--shadow-near);
+      }
+    }
+
+    .bar .find-field {
+      border-color: var(--sheer-rim);
+      backdrop-filter: var(--sheer-frost);
+
+      &:not(:hover, :active, [aria-expanded='true']) {
+        background: var(--sheer-material);
+      }
+    }
+  }
+}
+
+@media screen {
+  /* With a mouse the library's rows stand on one card, ruled apart from where
+     their names start. Nothing is cut off at its corners, since a row's menu
+     opens from there, so the first row and the last are round themselves. */
+  [data-look='sheer'][data-pointer='mouse'] :is(.library, .record) .rows {
+    &:not(:empty) {
+      gap: 0;
+      border: var(--line) solid var(--edge);
+      border-radius: var(--round);
+      background: var(--paper);
+      box-shadow: 0 1px 3px var(--shadow-near);
+    }
+
+    > li {
+      margin: 0;
+      border: none;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    > li + li {
+      background: linear-gradient(var(--edge), var(--edge)) top right /
+        calc(100% - 22px - 2 * var(--space-12)) var(--line) no-repeat;
+    }
+
+    > li:first-child {
+      border-start-start-radius: var(--round);
+      border-start-end-radius: var(--round);
+    }
+
+    > li:last-child {
+      border-end-start-radius: var(--round);
+      border-end-end-radius: var(--round);
+    }
+
+    > li:hover {
+      background-color: color-mix(in srgb, var(--ink) 6%, var(--paper));
+    }
+
+    > li:has(> a:active) {
+      background-color: color-mix(in srgb, var(--ink) 20%, var(--paper));
+    }
+  }
+
+  /* Over them only what is typed in and New are drawn as shapes. */
+  [data-look='sheer'][data-pointer='mouse']
+    .library
+    > .top-line
+    :is(button, .tools-opener):not(
+      .primary,
+      [aria-expanded='true'],
+      :hover,
+      :active
+    ) {
+    border-color: transparent;
+    background: none;
+  }
+}

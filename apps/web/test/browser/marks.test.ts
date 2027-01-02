@@ -956,7 +956,7 @@ test('on the narrowest phone every tool is in sight while a finger writes', asyn
   const { page } = await openApp(NARROW_PHONE)
   await keepPages(page, printedPdf(1))
   const bar = await page
-    .locator('.bar.top > *')
+    .locator('.bar.top :is(a, button)')
     .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().right))
   assert.ok(Math.max(...bar) <= 320, `${bar}`)
   await button(page, 'Write').tap()

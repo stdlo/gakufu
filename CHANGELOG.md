@@ -417,6 +417,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Sheer on a computer: the bars are round plates that the music scrolls under, and the library's rows stand on one card.
 - A right click on a row of the library or on a window's title opens its menu at the pointer, and every menu has a picture on each line.
 - Another device's change to an open score or song is shown a second after your last key or press, where it could take a minute.
 - The library always says why a dropped file was not opened: where the file came just as a score opened, it sometimes said nothing.

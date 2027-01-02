@@ -699,7 +699,7 @@ for (const phone of [PHONE, NARROW_PHONE]) {
       page.evaluate(
         () =>
           document.documentElement.scrollWidth <= window.innerWidth &&
-          [...document.querySelectorAll('.bar.top > *')].every(
+          [...document.querySelectorAll('.bar.top :is(a, button)')].every(
             (one) => one.getBoundingClientRect().right <= window.innerWidth,
           ),
       )

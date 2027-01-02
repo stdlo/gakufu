@@ -21,6 +21,7 @@ import {
   unfold,
   unfoldKeys,
 } from './editorPage.ts'
+import { paste } from './songPage.ts'
 
 test('an appearance option is applied at once and kept after a reload', async () => {
   const { page, errors } = await openApp()
@@ -1472,9 +1473,14 @@ function faintOnSheer(page: Page, within: string): Promise<string[]> {
       const layers: Colour[] = []
       let isSolid = false
       for (let at: HTMLElement | null = box; at; at = at.parentElement) {
-        const ground = parsed(getComputedStyle(at).backgroundColor)
-        if (ground[3] > 0) layers.push(ground)
-        isSolid = ground[3] === 1
+        // A plate under what is in it lies over its own ground.
+        const plate = getComputedStyle(at, '::before')
+        const grounds: Colour[] = [
+          ...(plate.position === 'absolute' ? [plate.backgroundColor] : []),
+          getComputedStyle(at).backgroundColor,
+        ].map(parsed)
+        for (const ground of grounds) if (ground[3] > 0) layers.push(ground)
+        isSolid = grounds.some((ground) => ground[3] === 1)
         if (isSolid || at.matches(within)) break
       }
       if (isSolid) continue
@@ -1596,6 +1602,41 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
   }
 })
 
+test('in both kinds of Sheer, light and dark, what is on a computer’s bars and in its menus reads at 4.5 to 1 over black and over white', async () => {
+  for (const sheer of ['vellum', 'glass']) {
+    for (const theme of ['light', 'dark']) {
+      const worn = `${sheer}, ${theme}`
+      const { page, errors } = await openWith({ look: 'sheer', sheer, theme })
+      await page.locator(`:root[data-sheer=${sheer}]`).waitFor()
+      await openSample(page, 'Ode to Joy')
+      await page.keyboard.press('n')
+      await page.getByRole('toolbar', { name: 'Editing' }).waitFor()
+      for (const bar of ['.bar.top', '.bar.edit']) {
+        assert.deepEqual(await faintOnSheer(page, bar), [], `${bar}, ${worn}`)
+      }
+      await page.locator('.sheet').click({
+        button: 'right',
+        position: { x: 20, y: 400 },
+      })
+      await page.getByRole('menu').waitFor()
+      assert.deepEqual(
+        await faintOnSheer(page, '.menu[role=menu]'),
+        [],
+        `a menu, ${worn}`,
+      )
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Options' }).click()
+      assert.deepEqual(
+        await faintOnSheer(page, '#options'),
+        [],
+        `Options, ${worn}`,
+      )
+      assert.deepEqual(errors, [])
+      await page.close()
+    }
+  }
+})
+
 // Whether anything besides the page lies under what is open: whether a picture
 // of its place, with it made clear, is another one with the page alone. The
 // paper that the music fades into at the foot of a phone is the page's own.
@@ -1681,6 +1722,167 @@ for (const size of [PHONE.viewport, { width: 1180, height: 820 }]) {
     assert.deepEqual(errors, [])
   })
 }
+
+// What stands still and lies under a see-through bar, or under a button that
+// floats, and what scrolls and does so before it is scrolled: each by its words.
+// What opens over the page is not asked.
+function underBars(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const isSeeThrough = (element: Element) =>
+      [undefined, '::before'].some((part) => {
+        const { backdropFilter, content } = getComputedStyle(element, part)
+        return backdropFilter !== 'none' && (!part || content !== 'none')
+      })
+    const plates = [...document.querySelectorAll<HTMLElement>('body *')].filter(
+      (element) =>
+        element.checkVisibility({ visibilityProperty: true }) &&
+        !element.closest('[data-lies-over]') &&
+        isSeeThrough(element),
+    )
+    const scrollerOf = (element: Element) => {
+      for (let at = element.parentElement; at; at = at.parentElement) {
+        const { overflowY } = getComputedStyle(at)
+        if (overflowY === 'auto' && at.scrollHeight > at.clientHeight) return at
+      }
+      return undefined
+    }
+    const boxesOf = (element: Element) => {
+      return [...element.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .filter((node) => node.textContent?.trim())
+        .flatMap((node) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          // A sign of the music font has a far higher box than it is drawn in.
+          const own = element.getBoundingClientRect()
+          return [...range.getClientRects()].map((box) => {
+            const left = Math.max(box.left, own.left)
+            const top = Math.max(box.top, own.top)
+            return new DOMRect(
+              left,
+              top,
+              Math.min(box.right, own.right) - left,
+              Math.min(box.bottom, own.bottom) - top,
+            )
+          })
+        })
+        .filter((box) => box.width > 1 && box.height > 1)
+    }
+    const found = new Set<string>()
+    for (const element of document.querySelectorAll('body *')) {
+      const isSeen = element.checkVisibility({ visibilityProperty: true })
+      if (!isSeen || element.closest('[data-lies-over]')) continue
+      const scroller = scrollerOf(element)
+      for (const box of boxesOf(element)) {
+        const over = plates.find((plate) => {
+          const on = plate.getBoundingClientRect()
+          const isFoot = on.top > innerHeight / 2
+          const mayScrollUnder =
+            scroller &&
+            !scroller.contains(plate) &&
+            (isFoot || scroller.scrollTop > 0)
+          return (
+            !plate.contains(element) &&
+            !mayScrollUnder &&
+            box.left < on.right - 1 &&
+            box.right > on.left + 1 &&
+            box.top < on.bottom - 1 &&
+            box.bottom > on.top + 1
+          )
+        })
+        if (over) {
+          const what = element.textContent?.trim().slice(0, 20) || 'a note'
+          found.add(`${what} under ${over.className || over.textContent}`)
+        }
+      }
+    }
+    return [...found]
+  })
+}
+
+for (const [device, options] of [
+  ['a computer', { viewport: { width: 1280, height: 800 } }],
+  ['an iPad', { ...PHONE, viewport: { width: 1180, height: 820 } }],
+  ['a phone', PHONE],
+] as const) {
+  test(`in Sheer on ${device} nothing that stands still lies under a bar on any screen, and only what is scrolled passes under one`, async () => {
+    const { page, errors } = await openWith(
+      { look: 'sheer', sheer: 'vellum', circle: 'on' },
+      options,
+    )
+    const isClear = async (where: string) => {
+      await fitted(page)
+      assert.deepEqual(await underBars(page), [], where)
+    }
+    await isClear('the library')
+    for (const tool of ['tuner', 'metronome', 'chords', 'record']) {
+      await page.evaluate((to) => {
+        location.hash = `#/tools/${to}`
+      }, tool)
+      await page.locator('.tools-screen > main').waitFor()
+      await isClear(tool)
+    }
+    await page.goto(address)
+    await libraryListed(page)
+    await openSample(page, 'Ode to Joy')
+    await isClear('a score')
+    const sheet = page.locator('.sheet')
+    await sheet.evaluate((element) => {
+      element.scrollTop = 200
+    })
+    await isClear('a score that is scrolled')
+    await sheet.evaluate((element) => {
+      element.scrollTop = 0
+    })
+    await page.keyboard.press('n')
+    await page.locator('.editor[data-mode=notes]').waitFor()
+    await sheet.evaluate((element) => {
+      element.scrollTop = 0
+    })
+    await isClear('a score that is written')
+    await page.goto(address)
+    await libraryListed(page)
+    await paste(page)
+    await isClear('a song')
+    assert.deepEqual(errors, [])
+  })
+}
+
+test('with a mouse the notes stand where they do in Label under the bars of Sheer, which the music scrolls under, and a line that is gone to is clear of them', async () => {
+  const placeOfMusic = (page: Page) =>
+    page.locator('.systems').evaluate((one) => {
+      const { left, top, width } = one.getBoundingClientRect()
+      return [left, top, width]
+    })
+  const size = { viewport: { width: 1280, height: 600 } }
+  const label = await openWith({ look: 'label' }, size)
+  await openSample(label.page, 'Ode to Joy')
+  const { page, errors } = await openWith({ look: 'sheer' }, size)
+  await openSample(page, 'Ode to Joy')
+  const inLabel = await placeOfMusic(label.page)
+  // Label has a heavier rule under its bars than any other look.
+  const isThere = (place: number[]) =>
+    place.every((at, index) => Math.abs(at - (inLabel[index] ?? 0)) <= 2)
+  const viewed = await placeOfMusic(page)
+  assert.ok(isThere(viewed), `${viewed} and ${inLabel}`)
+  await page.keyboard.press('e')
+  assert.deepEqual(await placeOfMusic(page), viewed)
+
+  const foot = await page
+    .locator('.bar.edit')
+    .evaluate((bar) => bar.getBoundingClientRect().bottom)
+  await page.keyboard.press('End')
+  await fitted(page)
+  const scrolled = await page
+    .locator('.sheet')
+    .evaluate((sheet) => sheet.scrollTop)
+  assert.ok(scrolled > 0, 'The last line is scrolled to')
+  await page.keyboard.press('Home')
+  await fitted(page)
+  const back = await page.locator('.overlay .selected').boundingBox()
+  assert.ok(back && back.y > foot, 'The first line is clear of the bars')
+  assert.deepEqual(errors, [])
+})
 
 test('settings kept before Riso had a simpler print load with the whole of it', async () => {
   const { page, errors } = await openWith({ look: 'riso', accent: 'teal' })

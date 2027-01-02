@@ -167,9 +167,11 @@ function TitleBar(props: OfPiece & { isBare?: boolean }) {
       data-bare={isBare || undefined}
       {...(useFullScreen() && dress)}
     >
-      <BackLink back={wayBack(list)} />
-      <div className="score-name">
-        <h1>{title}</h1>
+      <div className="pod where">
+        <BackLink back={wayBack(list)} />
+        <div className="score-name">
+          <h1>{title}</h1>
+        </div>
       </div>
     </header>
   )

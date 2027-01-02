@@ -32,38 +32,40 @@ export function SongBar(props: {
       onFull={props.onFull}
       leastNeeded={leastNeededWords}
     >
-      <button
-        className="tool"
-        aria-label="Undo"
-        aria-description={`Undo (U or ${keyName('Ctrl+Z')})`}
-        disabled={!props.canUndo}
-        onPointerDown={keepFocus}
-        onClick={props.onUndo}
-      >
-        <Icon name="undo" />
-      </button>
-      <button
-        className="tool"
-        aria-label="Redo"
-        aria-description={`Redo (Shift+U or ${keyName('Ctrl+Shift+Z')})`}
-        disabled={!props.canRedo}
-        onPointerDown={keepFocus}
-        onClick={props.onRedo}
-      >
-        <Icon name="redo" />
-      </button>
-      {props.hasText && (
+      <div className="pod own-tools">
         <button
-          className="tool edit-text"
-          aria-description="Edit the text (E)"
-          aria-pressed={props.isTextOpen}
+          className="tool"
+          aria-label="Undo"
+          aria-description={`Undo (U or ${keyName('Ctrl+Z')})`}
+          disabled={!props.canUndo}
           onPointerDown={keepFocus}
-          onClick={props.onText}
+          onClick={props.onUndo}
         >
-          <Icon name="pencil" />
-          <span>Edit</span>
+          <Icon name="undo" />
         </button>
-      )}
+        <button
+          className="tool"
+          aria-label="Redo"
+          aria-description={`Redo (Shift+U or ${keyName('Ctrl+Shift+Z')})`}
+          disabled={!props.canRedo}
+          onPointerDown={keepFocus}
+          onClick={props.onRedo}
+        >
+          <Icon name="redo" />
+        </button>
+        {props.hasText && (
+          <button
+            className="tool edit-text"
+            aria-description="Edit the text (E)"
+            aria-pressed={props.isTextOpen}
+            onPointerDown={keepFocus}
+            onClick={props.onText}
+          >
+            <Icon name="pencil" />
+            <span>Edit</span>
+          </button>
+        )}
+      </div>
     </PieceBar>
   )
 }

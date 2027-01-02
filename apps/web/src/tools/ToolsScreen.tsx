@@ -139,13 +139,15 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
             ))}
           </div>
         )}
-        {!isByTouch && (
-          <Opener popover="help" className="tool" isOff={isBusy}>
-            <Icon name="help" />
-            <span>Help</span>
-          </Opener>
-        )}
-        <OptionsOpener isNamed isOff={isBusy} />
+        <div className="pod ends">
+          {!isByTouch && (
+            <Opener popover="help" className="tool" isOff={isBusy}>
+              <Icon name="help" />
+              <span>Help</span>
+            </Opener>
+          )}
+          <OptionsOpener isNamed isOff={isBusy} />
+        </div>
       </header>
       {playedIn ? (
         <PlayedIn playedIn={playedIn} />

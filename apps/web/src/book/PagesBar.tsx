@@ -28,16 +28,18 @@ export function PagesBar(props: {
       onFull={props.onFull}
       leastNeeded={leastNeededWords}
     >
-      <button
-        className="tool write"
-        aria-description="Write (W)"
-        aria-pressed={props.isWriting}
-        onPointerDown={keepFocus}
-        onClick={props.onWrite}
-      >
-        <Icon name="pencil" />
-        <span>Write</span>
-      </button>
+      <div className="pod own-tools">
+        <button
+          className="tool write"
+          aria-description="Write (W)"
+          aria-pressed={props.isWriting}
+          onPointerDown={keepFocus}
+          onClick={props.onWrite}
+        >
+          <Icon name="pencil" />
+          <span>Write</span>
+        </button>
+      </div>
     </PieceBar>
   )
 }

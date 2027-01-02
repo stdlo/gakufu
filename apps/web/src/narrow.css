@@ -10,7 +10,7 @@
     padding: var(--space-6) var(--space-2);
   }
 
-  .bar.top > .way-back {
+  .bar.top .way-back {
     --others: 10;
     margin-right: auto;
     max-width: max(
@@ -19,11 +19,11 @@
     );
   }
 
-  :root[data-pointer='touch'] .bar.top > .way-back {
+  :root[data-pointer='touch'] .bar.top .way-back {
     --others: 6;
   }
 
-  .bar.top > .full-screen {
+  .bar.top .full-screen {
     margin-left: 0;
   }
 
@@ -49,11 +49,11 @@
     display: none;
   }
 
-  .bar.top :is(.fingering, .reading-tools) ~ * {
+  .bar.top :is(.fingering ~ *, .find-field, .ends > *) {
     order: 1;
   }
 
-  .bar.top > .issue-count {
+  .bar.top .ends > .issue-count {
     order: 0;
   }
 
@@ -223,7 +223,7 @@
     gap: var(--space-2);
   }
 
-  .bar.top > .way-back {
+  .bar.top .way-back {
     padding-inline: var(--space-4);
   }
 }
@@ -231,7 +231,7 @@
 /* Only a letter or two of where the way back goes would fit here, which name
    nothing, so its arrow stands alone. */
 @media screen and (max-width: 355px) {
-  .bar.top > .way-back {
+  .bar.top .way-back {
     justify-content: center;
   }
 

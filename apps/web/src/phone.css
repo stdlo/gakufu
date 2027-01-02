@@ -7,8 +7,7 @@
   }
 
   /* The bars keep to icons, and the words stay for a screen reader. */
-  .bar > :not(.way-back) .icon + span,
-  .bar > .tool:not(.way-back) > .icon + span {
+  .bar .tool:not(.way-back) > .icon + span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -33,19 +32,19 @@
   }
 
   /* How many issues there are stands over the word, as wide as a tool. */
-  :is(.bar.top, .cells) > .issue-count {
+  :is(.bar.top .ends, .cells) > .issue-count {
     flex-direction: column;
     gap: 0;
     padding: 0;
     line-height: 1.1;
   }
 
-  :is(.bar.top, .cells) > .issue-count > span {
+  :is(.bar.top .ends, .cells) > .issue-count > span {
     font-size: 11px;
     letter-spacing: normal;
   }
 
-  .bar > .score-name {
+  .bar .score-name {
     min-width: 0;
   }
 }

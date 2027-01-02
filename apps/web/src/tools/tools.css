@@ -78,7 +78,7 @@
 }
 
 /* Options is at the end of every bar. */
-.tools-screen > .bar > .options-opener {
+.tools-screen > .bar .options-opener {
   margin-left: auto;
 }
 
