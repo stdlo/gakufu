@@ -25,14 +25,21 @@
       visibility: visible;
     }
 
-    /* The library and a score start as far under the bar as they do under the
-       page's own round buttons, with no room kept for those, and no paper is
-       drawn over the music that is under the bar. The page's rule for a score
-       names its bar, and wins over one that does not. */
-    :root[data-trial='bars'] .library[data-help='library']::before {
-      height: var(--space-8);
+    /* The library's list has the whole screen, where the page ends it under
+       its own row at the top. Its first row is as far under the app's bar as
+       it is under that row, and what is scrolled goes under the bar. Where the
+       page no longer has the row that is hidden above, this changes nothing. */
+    :root[data-trial='bars'] .library > .top-line ~ .scroll-box {
+      box-sizing: border-box;
+      height: 100%;
+      padding-top: var(--inset-top);
+      scroll-padding-top: var(--inset-top);
     }
 
+    /* A score starts as far under the bar as it does under the page's own round
+       buttons, with no room kept for those, and no paper is drawn over the
+       music that is under the bar. The page's rule names its bar, and wins
+       over one that does not. */
     :root[data-trial='bars']
       .editor > .bar.top[data-bare] ~ * .sheet.full .page::before {
       height: calc(var(--inset-top) + 16px - var(--space-24));
