@@ -374,6 +374,39 @@ test('nothing of a tool stands behind the top bar: each face, and each step of R
   assert.deepEqual(errors, [])
 })
 
+test('each answer to “What do you play?” is whole in its own button down to the narrowest phone, in every look', async () => {
+  const { page, errors } = await openOnPhone()
+  for (const look of ['label', 'material', 'riso', 'sheer']) {
+    await goToRecord(page)
+    await page.evaluate(
+      (chosen) => localStorage.setItem('gakufu.settings', chosen),
+      JSON.stringify({ look }),
+    )
+    await page.reload()
+    await page.locator(`:root[data-look=${look}]`).waitFor()
+    const answers = page
+      .getByRole('group', { name: 'What do you play?' })
+      .getByRole('button')
+    await answers.first().waitFor()
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 640 })
+      const spilt = await answers.evaluateAll((buttons) =>
+        buttons
+          .filter((button) => {
+            const words = document.createRange()
+            words.selectNodeContents(button)
+            const text = words.getBoundingClientRect()
+            const own = button.getBoundingClientRect()
+            return text.left < own.left || text.right > own.right
+          })
+          .map(({ textContent }) => textContent),
+      )
+      assert.deepEqual(spilt, [], `${look}, ${width} wide`)
+    }
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('a take with no notes goes no further than its notes until it has one', async () => {
   const { page, errors } = await openApp()
   await openTune(page, [], 2)

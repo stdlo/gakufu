@@ -616,6 +616,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- In Record, what you play is a choice in two rows on a narrow phone, with every word inside its button.
 - On Android the system's way back closes a sheet, a menu, a circle, or Options before it leaves the score, in a browser that tells the app of it, as Chrome does.
 - On an Android phone or tablet every button is 48 pixels high, as Android asks, where it was 44.
 - A ring fills round a finger that holds, and the circle grows out of it, with smooth edges. The same ring fills on the rim of a choice that waits for the finger.

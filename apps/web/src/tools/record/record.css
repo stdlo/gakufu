@@ -140,10 +140,28 @@
 }
 
 /* A name of two words stands on two lines, so that all have a line to share on
-   the narrowest phone. */
+   most phones. On a narrower one five of them stand in two rows. */
 .take-played > button {
   line-height: 1.15;
   text-wrap: balance;
+}
+
+@container tools (width < 27rem) {
+  .take-played[data-answers='5'] {
+    flex-wrap: wrap;
+
+    > button {
+      flex-basis: 30%;
+    }
+
+    > :nth-child(4) {
+      border-left: none;
+    }
+
+    > :nth-child(n + 4) {
+      border-top: var(--joint);
+    }
+  }
 }
 
 /* What a take sounds like instead, over its notes. */

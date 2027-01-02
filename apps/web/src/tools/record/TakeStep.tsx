@@ -51,26 +51,28 @@ function said({ phase, seconds, sounding }: Recorder, played: Played) {
 // settles how the take is heard, and in a menu of the system's to what beat.
 function TakeChoices() {
   const { played, playedTo, tempo, beats } = useToolSettings()
+  const answers = Object.entries(PLAYED).filter(
+    ([choice]) => choice !== 'midi' || hasMidi(),
+  )
   return (
     <>
       <div
         className="segmented take-played"
+        data-answers={answers.length}
         role="group"
         aria-label="What do you play?"
       >
-        {Object.entries(PLAYED)
-          .filter(([choice]) => choice !== 'midi' || hasMidi())
-          .map(([choice, name]) => (
-            <button
-              key={choice}
-              aria-pressed={choice === played}
-              onClick={() => {
-                if (isKeyOf(PLAYED, choice)) chooseForTools({ played: choice })
-              }}
-            >
-              {name}
-            </button>
-          ))}
+        {answers.map(([choice, name]) => (
+          <button
+            key={choice}
+            aria-pressed={choice === played}
+            onClick={() => {
+              if (isKeyOf(PLAYED, choice)) chooseForTools({ played: choice })
+            }}
+          >
+            {name}
+          </button>
+        ))}
       </div>
       <select
         aria-label="Beat to play to"

@@ -376,6 +376,8 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
   /* Not hidden, which could still be scrolled by the focus in it. */
   overflow: clip;
   flex: none;
+  /* Between two of its choices. */
+  --joint: var(--line) solid var(--edge);
 }
 
 .segmented > button,
@@ -394,7 +396,7 @@ button:is([aria-pressed='true'], [aria-expanded='true']) {
 /* The second selector wins over a joined button's own "border: none". */
 .segmented > * + *,
 .segmented > button + button {
-  border-left: var(--line) solid var(--edge);
+  border-left: var(--joint);
 }
 
 /* Answers that can't be given in the mode that is on, beside the one in

@@ -239,9 +239,8 @@
     border-radius: 999px;
   }
 
-  [data-look='riso'] .segmented > * + *,
-  [data-look='riso'] .segmented > button + button {
-    border-left: 2px solid var(--ink);
+  [data-look='riso'] .segmented {
+    --joint: 2px solid var(--ink);
   }
 
   [data-look='riso'] .stepper > div {

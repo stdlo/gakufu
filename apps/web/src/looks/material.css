@@ -94,8 +94,8 @@
     border-radius: var(--round);
   }
 
-  [data-look='material'] .segmented:not(.kinds) > * + * {
-    border-left-width: 2px;
+  [data-look='material'] .segmented:not(.kinds) {
+    --joint: 2px solid transparent;
   }
 
   /* A switch: a small knob in an outlined track, and a large one in a filled
