@@ -8,6 +8,7 @@ import { openHeld, readHeld, type Held } from './held.ts'
 import { Help, useHelpEntries, useHelpKeys } from './HelpPopover.tsx'
 import { Fetched } from './Fetched.tsx'
 import { useFilesDropped } from './filesDropped.ts'
+import { useFilesLaunched } from './filesLaunched.ts'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
 import {
@@ -205,6 +206,7 @@ export function Library(props: {
   }
 
   useFilesDropped((files) => void openFiles(files))
+  useFilesLaunched((files) => void openFiles(files), refuse)
   useAppKey('open', () => choose('files'))
   useRowKeys()
 

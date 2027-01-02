@@ -303,6 +303,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Opening, importing, exporting, and printing
 
+- Installed from Chrome or Edge on a computer, Gakufu opens a `.gakufu` or a `.musicxml` file from the desktop, each in a window of its own.
 - A long score shows its first line sooner as it opens, and answers a press while the rest of the screen comes.
 - Import has one way in for every file, “Choose files”, with “open a folder” in the line under it, and “Paste a tab”. A PDF, or photos of pages, that is chosen or dropped is asked one thing: “Read the notes” or “Keep the pages”. Reading one with a script or a service is in Help, under “Reading a PDF”.
 - A score printed or saved as a PDF from a phone or a tablet starts at the top of the paper, with no buttons and no blank sheet after it.

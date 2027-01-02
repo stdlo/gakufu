@@ -25,5 +25,15 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/vnd.gakufu": [".gakufu"],
+        "application/vnd.recordare.musicxml+xml": [".musicxml"]
+      },
+      "launch_type": "multiple-clients"
+    }
   ]
 }
