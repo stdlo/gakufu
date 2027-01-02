@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { BUILD_NAME } from './buildName.ts'
-import { NARROW } from './circle/usualPlace.ts'
 import { Fold } from './Fold.tsx'
 import { Icon } from './icons.tsx'
 import { loadEveryLook, LOOKS, type SheerKind } from './looks.ts'
@@ -21,7 +20,7 @@ import {
   type Settings,
 } from './settings.ts'
 import { SourceLink } from './SourceLink.tsx'
-import { useWindowSize } from './useWindowSize.ts'
+import { NARROW, useWindowSize } from './useWindowSize.ts'
 
 const THEME_NAMES: Record<Settings['theme'], string> = {
   system: 'Auto',

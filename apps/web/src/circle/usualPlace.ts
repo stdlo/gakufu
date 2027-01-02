@@ -4,6 +4,7 @@
 
 import { getSettings } from '../settings.ts'
 import { getEditor } from '../store.ts'
+import { NARROW } from '../useWindowSize.ts'
 import { hasCircle, kindSelected, type Held } from './circles.ts'
 import { middleFor, RIM, type Point, type Screen } from './ring.ts'
 import { standClear, type Box } from './standing.ts'
@@ -11,8 +12,6 @@ import { standClear, type Box } from './standing.ts'
 // How far the circle is from the bar at the foot and from the side of the page,
 // in CSS pixels.
 const GAP = 8
-// The widest a page is, in CSS pixels, that has the circle in its middle.
-export const NARROW = 660
 
 // The screen less what covers its edges.
 function screenNow(): Screen {
