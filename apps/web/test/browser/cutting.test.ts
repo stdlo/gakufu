@@ -15,6 +15,7 @@ import {
   photosOf,
   standInForReader,
 } from './bookPages.ts'
+import { dropFile } from './editorPage.ts'
 import { chooseInImport } from './madeBook.ts'
 import { swipe } from './phonePage.ts'
 import { keptOf, scoreDeleted, storedScore } from './savedScore.ts'
@@ -504,6 +505,41 @@ test('pages taken for one piece can be cut while they are being read, and one pi
   assert.ok(height > 580 && height < 740, `${height} pixels high`)
   // The reading of the whole was ended, and made none.
   await assert.rejects(storedScore(page, 'Studies 1'))
+})
+
+test('a file dropped while notes are read is refused in words, over the library and where a book is cut, and the reading goes on', async () => {
+  const photos = await photosOf(ONE_PIECE)
+  const context = await newContext()
+  const page = await context.newPage()
+  await page.addInitScript(standInForReader)
+  await page.goto(address)
+  await page.evaluate(() => {
+    window.standInReader.waits = true
+  })
+  await button(page, 'Import').click()
+  await chooseInImport(page, photos)
+  await button(page, 'Read the notes').click()
+  const reading = page.getByText('Reading page 1 of 1…')
+  const why = page.getByText(
+    'No file opens while notes are read. Cancel that first.',
+  )
+  await reading.waitFor()
+  for (const name of ['another.pdf', 'another.gakufu']) {
+    await dropFile(page, name, 'Any')
+    await why.waitFor()
+    await reading.waitFor()
+  }
+
+  await button(page, 'Cut into pieces').click()
+  await page.getByLabel('Name of the book').waitFor()
+  await button(page, 'Read 1').click()
+  await page.getByText('Reading 1 of 1: Studies 1…').waitFor()
+  await dropFile(page, 'another.gakufu', 'Any')
+  await why.waitFor()
+  await page.evaluate(() => window.dispatchEvent(new Event('next')))
+  await page.locator('.systems svg').first().waitFor()
+  assert.equal((await storedScore(page, 'Studies 1')).title, 'Studies 1')
+  await context.close()
 })
 
 test('a reading cancelled while its score is being saved leaves none in the library', async () => {

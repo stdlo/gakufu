@@ -1,6 +1,7 @@
 import type { Book } from '@gakufu/pages'
 import type { ReadProgress } from '@gakufu/reader/page'
 import { useEffect, useRef, useState } from 'react'
+import { useFilesRefused } from '../filesRefused.ts'
 import { readPieces, type Asked, type HearsOfPieces } from './readPieces.ts'
 
 // Where a reading of pieces is: their titles in their order, and what was last
@@ -13,6 +14,7 @@ export function useReading() {
   const [reading, setReading] = useState<Reading>()
   const stop = useRef<AbortController>(undefined)
   useEffect(() => () => stop.current?.abort(), [])
+  useFilesRefused(reading && 'reading')
 
   function cancel() {
     stop.current?.abort()

@@ -15,9 +15,11 @@ import {
 import { loadReport, loadScore, type KeptReport } from './db.ts'
 import { isFullScreen, setFullScreen } from './fullScreen.ts'
 import { Fetched } from './Fetched.tsx'
+import { FileNotice, type RefusedFile } from './FileNotice.tsx'
 import { useFilesDropped } from './filesDropped.ts'
+import { whyNoFile } from './filesRefused.ts'
 import { keepReport } from './keepReport.ts'
-import { Library } from './Library.tsx'
+import { Library, type OfPages } from './Library.tsx'
 import {
   loadEditing,
   loadListPage,
@@ -29,7 +31,7 @@ import type { ReadIn } from './ListBar.tsx'
 import { listAddress, listedAt } from './lists.ts'
 import { Opening } from './Opening.tsx'
 import { noteOpened } from './opened.ts'
-import { openChosen } from './openedFile.ts'
+import { isOfPages, openChosen } from './openedFile.ts'
 import { OPTIONS } from './Options.tsx'
 import { askFirst, holdOpen, type Held } from './place.ts'
 import { ScrollBox } from './ScrollBox.tsx'
@@ -123,6 +125,10 @@ export function App() {
   const [coming, setComing] = useState<{ address: string; what?: Coming }>()
   // Why the last score was not opened, which the library says.
   const [refusal, setRefusal] = useState<string>()
+  // Why the last file was not opened, until that is closed or another is.
+  const [refusedFile, setRefusedFile] = useState<RefusedFile>()
+  // The pages that the library asks about.
+  const [ofPages, setOfPages] = useState<OfPages>()
   // What the last import dropped or changed, shown in a bar over its score
   // until that is closed.
   const [imported, setImported] = useState<{
@@ -156,12 +162,16 @@ export function App() {
       if (!listed || listed !== readFrom) setFullScreen(false)
       readFrom = listed
       // Why the last one was not opened is no longer news as another is asked
-      // for. Once it is open would be late: what was dropped on it meanwhile
-      // may have been refused.
+      // for.
       if (to) setRefusal(undefined)
+      setRefusedFile(undefined)
+      const list = listPage()
+      const book = bookAt(hash)
+      // What the library asks goes with it.
+      if (to || list || book) setOfPages(undefined)
       setAddress(to)
-      setList(listPage())
-      setBook(bookAt(hash))
+      setList(list)
+      setBook(book)
     }
     void onHash()
     window.addEventListener('hashchange', onHash)
@@ -388,18 +398,29 @@ export function App() {
     showImported(id, report)
   }
 
-  // Off the library, a file that is chosen or dropped is opened as the
-  // library opens one, and one that can't be goes back there, which says
-  // why.
-  const isOffLibrary = Boolean(list || book || address)
+  function askAbout(files: File[]) {
+    setOfPages((before) => ({ files, choice: (before?.choice ?? 0) + 1 }))
+  }
+
+  // Off the library, and in the tools over it, a file that is chosen or dropped
+  // is opened as the library opens one. Where it can't be, the screen stays, with
+  // why said over it.
+  const isOffLibrary = Boolean(list || book || address) || isTooling
   const chooser = useRef<HTMLInputElement>(null)
   async function openFiles(files: File[]) {
     if (files.length === 0) return
+    const why = whyNoFile()
+    if (why) return setRefusedFile({ why })
+    if (files.every(isOfPages)) {
+      return setRefusedFile({
+        why: 'The library imports PDFs and photos.',
+        pages: files,
+      })
+    }
+    setRefusedFile(undefined)
     const opened = await openChosen(files)
-    if ('refusal' in opened) {
-      setRefusal(opened.refusal)
-      location.hash = '#/'
-    } else if ('told' in opened) showRead(opened.id, opened.told)
+    if ('refusal' in opened) setRefusedFile({ why: opened.refusal })
+    else if ('told' in opened) showRead(opened.id, opened.told)
     else if (opened.report) void openImported(opened.id, opened.report)
     else location.hash = `#/score/${encodeURIComponent(opened.id)}`
   }
@@ -407,7 +428,12 @@ export function App() {
     ? (files: File[]) => void openFiles(files)
     : undefined
   useFilesDropped(openOffLibrary)
-  useAppKey('open', isOffLibrary ? () => chooser.current?.click() : undefined)
+  function chooseFile() {
+    const why = whyNoFile()
+    if (why) setRefusedFile({ why })
+    else chooser.current?.click()
+  }
+  useAppKey('open', isOffLibrary ? chooseFile : undefined)
   useAppKey('options', () => document.getElementById(OPTIONS)?.showPopover())
 
   async function showTools() {
@@ -458,6 +484,9 @@ export function App() {
       return (
         <Library
           refusal={refusal}
+          isUnderTools={isTooling}
+          ofPages={ofPages}
+          onPages={askAbout}
           onImported={(id, report) => void openImported(id, report)}
           onSongRead={showRead}
         />
@@ -507,12 +536,28 @@ export function App() {
     )
   }
 
+  const fileNotice = refusedFile && (
+    <FileNotice
+      refused={refusedFile}
+      onImport={(pages) => {
+        setRefusedFile(undefined)
+        // The library asks once it is on the screen.
+        window.addEventListener('hashchange', () => askAbout(pages), {
+          once: true,
+        })
+        location.hash = '#/'
+      }}
+      onClose={() => setRefusedFile(undefined)}
+    />
+  )
+
   // The tools come first, so that what they open is found before what has its
   // name under them.
   return (
     <>
       {isTooling && (
         <div className="tools-over">
+          {fileNotice}
           <Fetched load={showTools} refused={notShown} />
         </div>
       )}
@@ -529,6 +574,7 @@ export function App() {
           )}
         />
       )}
+      {!isTooling && fileNotice}
       {isOffLibrary && (
         <input
           ref={chooser}

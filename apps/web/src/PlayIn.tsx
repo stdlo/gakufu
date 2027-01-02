@@ -8,6 +8,7 @@ import {
 } from '@gakufu/core'
 import { useState } from 'react'
 import { Fold } from './Fold.tsx'
+import { useFilesRefused } from './filesRefused.ts'
 import { hasMidi } from './midiInput.ts'
 import {
   findInstruments,
@@ -20,7 +21,7 @@ import {
   type PlayInChoices,
 } from './playIn.ts'
 import { TAKING } from './playInRefusal.ts'
-import { usePlayIn } from './playInState.ts'
+import { usePlayIn, type PlayInState } from './playInState.ts'
 import { Popover } from './Popover.tsx'
 import { useSettings } from './settings.ts'
 import { useEditor } from './store.ts'
@@ -28,6 +29,14 @@ import { takeStart } from './take.ts'
 import { inWords, usePointer, type Told } from './pointer.ts'
 import { PEAKS_SHOWN, useLiveWave } from './tools/record/useLiveWave.ts'
 import { PLAYED } from './tools/toolSettings.ts'
+
+// While a take is played, from the press on Start to its end.
+const IN_TAKE: PlayInState['phase'][] = [
+  'starting',
+  'measuring',
+  'counting',
+  'playing',
+]
 
 const STATUS: Record<string, Told | string> = {
   starting: 'Starting…',
@@ -130,6 +139,7 @@ export function PlayIn() {
     ({ mode }) => mode.name === 'measures' && mode.staves === 'part',
   )
   const isIdle = phase === 'idle'
+  useFilesRefused(IN_TAKE.includes(phase) ? 'recording' : undefined)
   // An instrument that is no longer connected can't be chosen.
   const isThere =
     chosenSource === MICROPHONE ||

@@ -11,6 +11,7 @@ import {
   setImportService,
   type ImportService,
 } from './importService.ts'
+import { useFilesRefused } from './filesRefused.ts'
 import { loadReaders } from './lazy.ts'
 
 const POLL_MS = 1000
@@ -99,6 +100,7 @@ function ServiceImport(props: {
   const [service, setService] = useState(importService)
   const [status, setStatus] = useState<JobStatus>()
   const [running, setRunning] = useState(false)
+  useFilesRefused(running ? 'reading' : undefined)
   const [problem, setProblem] = useState<string>()
   const cancelled = useRef(false)
   const job = useRef<{ id: string; service: ImportService }>(undefined)

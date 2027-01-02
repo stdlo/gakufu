@@ -23,6 +23,7 @@ import {
   openScript,
   assertPageShown,
   clickAfter,
+  dropFile,
   firstVoice,
   linkTo,
   minuetPages,
@@ -1116,34 +1117,52 @@ test('over a score Ctrl with F opens Find, Ctrl with the comma Options, and Ctrl
   assert.deepEqual(errors, [])
 })
 
-// Drops a file with these words in it on the page.
-function dropFile(page: Page, name: string, words: string): Promise<void> {
-  return page.evaluate(
-    ([name, words]) => {
-      const dataTransfer = new DataTransfer()
-      dataTransfer.items.add(new File([words], name))
-      document.body.dispatchEvent(
-        new DragEvent('drop', {
-          bubbles: true,
-          cancelable: true,
-          dataTransfer,
-        }),
-      )
-    },
-    [name, words] as const,
-  )
-}
-
-test('a file dropped on an open score is opened in its place, and one that is no music goes back to the library, which says why', async () => {
+test('a file dropped on an open score is opened in its place, and one that is no music leaves the score open, with why said over it', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Open now')
   const kept = scoreToFile({ ...odeToJoy(), id: 'dropped', title: 'Dropped' })
   await dropFile(page, 'dropped.gakufu', kept)
-  await page.getByRole('heading', { name: 'Dropped', level: 1 }).waitFor()
+  const heading = page.getByRole('heading', { name: 'Dropped', level: 1 })
+  await heading.waitFor()
 
   await dropFile(page, 'notes.txt', 'Not music')
+  const said = page.getByRole('alert')
+  await said.getByText('notes.txt could not be').waitFor()
+  await said.getByRole('button', { name: 'Close' }).click()
+  await said.waitFor({ state: 'detached' })
+  await heading.waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a PDF dropped on an open score or on the tools leaves it open until “Import it”, which asks about its pages in the library', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  const said = page.getByRole('alert')
+  const imports = said.getByRole('button', { name: 'Import it' })
+  const form = page.getByRole('dialog', { name: 'Import' })
+  await dropFile(page, 'piece.pdf', '%PDF-1.4')
+  await said.getByText('The library imports PDFs and photos.').waitFor()
+  await page.getByRole('heading', { name: 'Ode to Joy', level: 1 }).waitFor()
+  await imports.click()
+  await form.getByText('piece.pdf').waitFor()
+  await said.waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  await form.waitFor({ state: 'hidden' })
+
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('menuitem', { name: 'Chords' }).click()
+  await page.getByRole('group', { name: 'Tools' }).waitFor()
+  await dropFile(page, 'another.pdf', '%PDF-1.4')
+  await imports.click()
+  await form.getByText('another.pdf').waitFor()
+  await page.keyboard.press('Escape')
+  await form.waitFor({ state: 'hidden' })
+
+  // What was asked is not asked again as the library is come back to.
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
   await libraryListed(page)
-  await page.getByRole('alert').getByText('notes.txt could not be').waitFor()
+  assert.equal(await form.isVisible(), false)
   assert.deepEqual(errors, [])
 })
 
@@ -1234,7 +1253,7 @@ test('a word and a chord symbol that are being typed are kept as a file is dropp
   assert.deepEqual(errors, [])
 })
 
-test('the library says why a file was refused that was dropped just as a score opened', async () => {
+test('a file that is refused just as a score opens leaves the score open, with why said over it', async () => {
   const { page, errors } = await openApp()
   const row = page.getByRole('link', { name: /Ode to Joy/ })
   // The score is open at a moment of its own each time, so the file comes a
@@ -1260,9 +1279,13 @@ test('the library says why a file was refused that was dropped just as a score o
       },
       [href, time % 6] as const,
     )
-    await libraryListed(page)
     const said = page.getByRole('alert').getByText('notes.txt could not be')
     await said.waitFor({ timeout: 3000 })
+    await page.locator('.systems svg').first().waitFor()
+    await page.getByRole('link', { name: 'Back to the library' }).click()
+    await libraryListed(page)
+    // It is no longer news there.
+    assert.equal(await said.count(), 0)
   }
   assert.deepEqual(errors, [])
 })

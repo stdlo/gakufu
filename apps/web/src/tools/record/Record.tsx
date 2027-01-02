@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useFilesRefused } from '../../filesRefused.ts'
 import { chooseForTools } from '../toolSettings.ts'
 import { useOpenTake } from './openTake.ts'
 import { Problem } from './Problem.tsx'
@@ -33,6 +34,8 @@ export function Record({ onBusy }: { onBusy: (isBusy: boolean) => void }) {
 
   const isHearing = progress !== undefined
   const isRecording = recorder.phase !== 'off'
+  const isReading = isHearing || recorder.phase === 'reading'
+  useFilesRefused(isReading ? 'hearing' : isRecording ? 'recording' : undefined)
   const tell = useEffectEvent(onBusy)
   useEffect(() => {
     if (!isRecording) return

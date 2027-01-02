@@ -27,6 +27,28 @@ export async function openApp(
   return { page, errors }
 }
 
+// Drops a file with these words in it on the page.
+export function dropFile(
+  page: Page,
+  name: string,
+  words: string,
+): Promise<void> {
+  return page.evaluate(
+    ([name, words]) => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File([words], name))
+      document.body.dispatchEvent(
+        new DragEvent('drop', {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer,
+        }),
+      )
+    },
+    [name, words] as const,
+  )
+}
+
 export async function newRecorderScore(
   page: Page,
   title: string,

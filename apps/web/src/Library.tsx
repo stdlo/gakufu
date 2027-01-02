@@ -9,6 +9,7 @@ import { Help, useHelpEntries, useHelpKeys } from './HelpPopover.tsx'
 import { Fetched } from './Fetched.tsx'
 import { useFilesDropped } from './filesDropped.ts'
 import { useFilesLaunched } from './filesLaunched.ts'
+import { whyNoFile } from './filesRefused.ts'
 import { useIconShortcuts } from './iconShortcuts.ts'
 import { ImportPdf } from './ImportPdf.tsx'
 import { isKept } from './keeping.ts'
@@ -43,9 +44,18 @@ function openScore(id: string): void {
   location.hash = `#/score/${encodeURIComponent(id)}`
 }
 
+// A PDF, or photos of pages, that was chosen, with the number of the choice:
+// each is asked about anew.
+export type OfPages = { files: File[]; choice: number }
+
 export function Library(props: {
   // Why the last score was not opened, when the library stands in for it.
   refusal: string | undefined
+  // Whether the tools stand over it, where nothing is dropped on it.
+  isUnderTools: boolean
+  // The pages to ask about, which may have been dropped on another screen.
+  ofPages: OfPages | undefined
+  onPages: (files: File[]) => void
   onImported: (id: string, report: ImportReport) => void
   // A song was read from a sheet, and what that left out of it.
   onSongRead: (id: string, told: Told[]) => void
@@ -58,9 +68,6 @@ export function Library(props: {
     pasted: Pasted
     number: number
   }>({ pasted: { text: '' }, number: 0 })
-  // The PDF, or the photos of pages, that was last chosen, which is asked
-  // about. Each choice has a number, so that it is asked about anew.
-  const [ofPages, setOfPages] = useState<{ files: File[]; choice: number }>()
   // Why something was not done, and the popover that was open then, if one
   // was: that is where it is said, as the page is under it.
   const [problem, setProblem] = useState<
@@ -169,20 +176,25 @@ export function Library(props: {
   function choose(what: 'files' | 'folder') {
     const picker = filePicker.current
     if (!picker) return
+    const why = whyNoFile()
+    if (why) return refuse(why)
     picker.webkitdirectory = what === 'folder'
     picker.click()
   }
+
+  const { ofPages } = props
+  useEffect(() => {
+    if (ofPages) document.getElementById('import-pdf')?.showPopover()
+  }, [ofPages])
 
   // A PDF, or photos of pages, is asked about before anything is done with it.
   // Any other file is opened at once.
   async function openFiles(files: File[]) {
     if (files.length === 0) return
+    const why = whyNoFile()
+    if (why) return refuse(why)
     setProblem(undefined)
-    if (files.every(isOfPages)) {
-      setOfPages((before) => ({ files, choice: (before?.choice ?? 0) + 1 }))
-      document.getElementById('import-pdf')?.showPopover()
-      return
-    }
+    if (files.every(isOfPages)) return props.onPages(files)
     const opened = await openChosen(files)
     if ('refusal' in opened) refuse(opened.refusal)
     else if ('told' in opened) props.onSongRead(opened.id, opened.told)
@@ -206,7 +218,9 @@ export function Library(props: {
     await listAll()
   }
 
-  useFilesDropped((files) => void openFiles(files))
+  useFilesDropped(
+    props.isUnderTools ? undefined : (files) => void openFiles(files),
+  )
   useFilesLaunched((files) => void openFiles(files), refuse)
   useIconShortcuts()
   useAppKey('open', () => choose('files'))

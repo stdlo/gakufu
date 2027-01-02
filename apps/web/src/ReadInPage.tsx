@@ -2,6 +2,7 @@ import type { ImportReport } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
 import { bookAddress } from './book/address.ts'
 import { READING_TAKES } from './book/inWords.ts'
+import { useFilesRefused } from './filesRefused.ts'
 import type { HearsOfImport, Imported, ImportProgress } from './importPages.ts'
 import { loadImportPages } from './lazy.ts'
 
@@ -107,6 +108,7 @@ export function ReadInPage(props: {
   }
 
   const running = progress !== undefined
+  useFilesRefused(running ? 'reading' : undefined)
   return (
     <form
       className="form"

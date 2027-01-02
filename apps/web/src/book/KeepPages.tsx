@@ -2,6 +2,7 @@ import { linesThatBegin, sizeOf, type Book } from '@gakufu/pages'
 import { textThatFits } from '@gakufu/core'
 import { useEffect, useRef, useState } from 'react'
 import { keepAwake } from '../awake.ts'
+import { useFilesRefused } from '../filesRefused.ts'
 import { hasPlace } from '../place.ts'
 import { bookAddress } from './address.ts'
 import { dropBook, keepBook } from './changeBooks.ts'
@@ -69,6 +70,7 @@ export function KeepPages(props: {
   // A long book takes longer than a tablet that nobody touches stays on.
   const isTaking = taken === undefined
   useEffect(() => (isTaking ? keepAwake() : undefined), [isTaking])
+  useFilesRefused(isTaking ? 'taking' : undefined)
 
   // What syncing it takes is said beside how much room there is for that. A
   // server that can't be asked now is asked again once the book is kept.

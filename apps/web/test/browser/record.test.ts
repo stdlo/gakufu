@@ -7,7 +7,12 @@ import { test } from 'node:test'
 import { importMidi, type Score } from '@gakufu/core'
 import type { Page } from 'playwright'
 import { address } from './app.ts'
-import { firstVoice, microphoneByTheSpeakers, openApp } from './editorPage.ts'
+import {
+  dropFile,
+  firstVoice,
+  microphoneByTheSpeakers,
+  openApp,
+} from './editorPage.ts'
 import { midiKeyboard } from './midiKeyboard.ts'
 import { fingerOn, openApp as openOnPhone } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
@@ -290,6 +295,25 @@ test('a take that is recorded can only be stopped or left, and is the one that i
   assert.equal(await button(page, 'Help').isEnabled(), true)
   await page.keyboard.press('?')
   await help.waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a file that is dropped while a take is recorded is refused in words that leave Stop in reach, and the take goes on', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await goToRecord(page)
+  await recordButton(page).click()
+  await page.evaluate(() => window.standIn.allow())
+  await page.getByRole('timer').getByText('0:00').waitFor()
+  await dropFile(page, 'piece.gakufu', 'Any')
+  const said = page.getByRole('alert')
+  await said.getByText('No file opens while you record. Stop first.').waitFor()
+  await page.getByRole('timer').getByText('0:01').waitFor()
+  await button(page, 'Stop').click()
+
+  // Once it is over, a file is read again.
+  await page.getByText('No notes heard. Add them, or record again.').waitFor()
+  await dropFile(page, 'notes.txt', 'Not music')
+  await said.getByText('notes.txt could not be').waitFor()
   assert.deepEqual(errors, [])
 })
 
