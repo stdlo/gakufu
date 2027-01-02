@@ -24,12 +24,18 @@ import {
 
 // The middle of the rest that is selected.
 async function restOn(page: Page): Promise<Point> {
-  const mark = page.locator('.overlay .selected')
-  // It is drawn anew with what was deleted.
-  await mark.waitFor()
-  const box = await mark.boundingBox()
-  assert.ok(box)
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  // Found and measured in one go, since it is drawn anew with what was deleted.
+  const middle = await page.waitForFunction(() => {
+    const box = document
+      .querySelector('.overlay .selected')
+      ?.getBoundingClientRect()
+    return box?.width
+      ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      : undefined
+  })
+  const at = await middle.jsonValue()
+  assert.ok(at)
+  return at
 }
 
 for (const look of LOOKS) {
