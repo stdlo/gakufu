@@ -20,8 +20,10 @@
       visibility: hidden;
     }
 
-    /* The library's search is typed in the page, so its box stays in sight. */
-    :root[data-trial='bars'] .library > .top-line > .search {
+    /* The library's search is typed in the page, and the app's bars have no
+       Undo and Redo, so these stay in sight. */
+    :root[data-trial='bars'] .library > .top-line > .search,
+    :root[data-trial='bars'] .bar.top > [aria-label='Undo and redo'] {
       visibility: visible;
     }
 
@@ -179,18 +181,37 @@
     })
   }
 
-  // Chooses from the circle that the page's round button opens, with the
-  // circle not shown. Where that circle has no such choice, as the one for a
-  // note has none of the page's, it is closed again by its middle.
-  async function choose(name) {
-    if (!click(['What to do'])) return
-    root.toggleAttribute('data-trial-choosing', true)
+  // Resolves with the circle that the page's round button opens, if it does.
+  async function openCircle() {
+    if (!click(['What to do'])) return undefined
     const circle = await awaited(() => document.querySelector('.circle-layer'))
+    if (!circle) tell({ missing: 'the circle of What to do' })
+    return circle
+  }
+
+  function circleGone() {
+    return awaited(() => !document.querySelector('.circle-layer'))
+  }
+
+  // Chooses from the circle that the page's round button opens, with the
+  // circle not shown. While the score plays, that circle is another, with
+  // little but Pause, so for what it has not got the score is paused first.
+  // Where there is no such choice then either, as the circle for a note has
+  // none of the page's, it is closed again by its middle.
+  async function choose(name) {
+    root.toggleAttribute('data-trial-choosing', true)
+    let circle = await openCircle()
+    const pause =
+      circle && !named([name], circle) && named(['Pause'], circle)
+    if (pause) {
+      pause.click()
+      await circleGone()
+      circle = await openCircle()
+    }
     if (circle && !click([name], circle)) {
       circle.querySelector('.circle-middle')?.click()
     }
-    if (!circle) tell({ missing: 'the circle of What to do' })
-    await awaited(() => !document.querySelector('.circle-layer'))
+    await circleGone()
     root.toggleAttribute('data-trial-choosing', false)
   }
 
@@ -231,7 +252,7 @@
     choose,
 
     // Ends changing the score where it is being changed. Else starts it: by
-    // Change where a note was touched, and by Write in the page's circle.
+    // Change where a note was touched, and by Edit in the page's circle.
     edit() {
       const kit = document.querySelector(KIT)
       const change = [...document.querySelectorAll(`${TOUCHED} button`)].find(
@@ -239,7 +260,7 @@
       )
       if (kit) click(['Done'], kit)
       else if (change) change.click()
-      else void choose('Write')
+      else void choose('Edit')
     },
 
     // Sets one of the page's settings where the page keeps them, and tells

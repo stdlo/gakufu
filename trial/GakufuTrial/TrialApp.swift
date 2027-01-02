@@ -109,8 +109,8 @@ struct Faces: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Menu("Score", systemImage: "ellipsis") {
                 Section {
-                    Button("From the top", systemImage: "backward.end") {
-                        page.choose("From the top")
+                    Button("From the start", systemImage: "backward.end") {
+                        page.choose("From the start")
                     }
                     Button("Repeat", systemImage: "repeat") {
                         page.choose("Repeat")
