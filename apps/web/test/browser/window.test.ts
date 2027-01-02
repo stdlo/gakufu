@@ -264,18 +264,24 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
   })
 }
 
+async function openTool(page: Page, tool: string): Promise<void> {
+  await openFrom(page, 'Options')
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('menu', { name: 'Tools' }).getByText(tool).click()
+  await page.getByRole('complementary', { name: tool }).waitFor()
+}
+
+// The names of the windows that are open, as they are on the page.
+function windowsOpen(page: Page): Promise<string[]> {
+  return page.locator('.window > header h2').allInnerTexts()
+}
+
 test('the tuner and the metronome open over the score clear of one another, of the fingering and the piano, and of the note worked on', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
-  const open = async (tool: string) => {
-    await openFrom(page, 'Options')
-    await page.getByRole('button', { name: 'Tools' }).click()
-    await page.getByRole('menu', { name: 'Tools' }).getByText(tool).click()
-    await page.getByRole('complementary', { name: tool }).waitFor()
-  }
   await page.keyboard.press('e')
-  await open('Tuner')
+  await openTool(page, 'Tuner')
   assert.deepEqual(await overlapping(page), [])
-  await open('Metronome')
+  await openTool(page, 'Metronome')
   assert.deepEqual(await overlapping(page), [])
   // The score has its arrow keys with a tool open.
   for (let step = 0; step < 45; step += 1) {
@@ -287,6 +293,55 @@ test('the tuner and the metronome open over the score clear of one another, of t
   await switchPiano(page)
   await page.locator('.entry-piano').waitFor()
   assert.deepEqual(await overlapping(page), [])
+  assert.deepEqual(errors, [])
+})
+
+test('a window that finds no free place has the one opened longest ago give way, which the status line says, and none lies over another', async () => {
+  const { page, errors } = await openAt([1024, 640])
+  await openSample(page, 'Ode to Joy')
+  const status = page.locator('.status')
+  await openTool(page, 'Tuner')
+  await openTool(page, 'Metronome')
+  assert.deepEqual(await overlapping(page), [])
+  await page.keyboard.press('p')
+  await status.getByText('Tuner closed to make room.').waitFor()
+  assert.deepEqual(await windowsOpen(page), ['Fingering', 'Metronome'])
+  assert.deepEqual(await overlapping(page), [])
+  await switchPiano(page)
+  assert.deepEqual(await windowsOpen(page), ['Fingering', 'Piano', 'Metronome'])
+  assert.deepEqual(await overlapping(page), [])
+  await openTool(page, 'Tuner')
+  await status.getByText('Metronome closed to make room.').waitFor()
+  assert.deepEqual(await windowsOpen(page), ['Fingering', 'Piano', 'Tuner'])
+  assert.deepEqual(await overlapping(page), [])
+
+  // A window of the browser that is made smaller has room for fewer.
+  await page.setViewportSize({ width: 820, height: 600 })
+  await status.getByText('Fingering closed to make room.').waitFor()
+  assert.deepEqual(await windowsOpen(page), ['Piano', 'Tuner'])
+  assert.deepEqual(await overlapping(page), [])
+  assert.deepEqual(errors, [])
+})
+
+test('a window that is put where it leaves another no place stays there, and the other gives way once it is let go', async () => {
+  const { page, errors } = await openAt([900, 640])
+  await openSample(page, 'Ode to Joy')
+  await openTool(page, 'Tuner')
+  await openTool(page, 'Metronome')
+  const heading = page.getByRole('heading', { name: 'Tuner' })
+  const { x, y } = await boxOf(heading)
+  await page.mouse.move(x + 20, y + 8)
+  await page.mouse.down()
+  await page.mouse.move(x - 257, y + 8, { steps: 4 })
+  await drawn(page)
+  assert.deepEqual(await windowsOpen(page), ['Tuner', 'Metronome'])
+  await page.mouse.up()
+  await page
+    .locator('.status')
+    .getByText('Metronome closed to make room.')
+    .waitFor()
+  assert.deepEqual(await windowsOpen(page), ['Tuner'])
+  assert.ok(Math.abs((await boxOf(heading)).x - (x - 277)) < 2)
   assert.deepEqual(errors, [])
 })
 

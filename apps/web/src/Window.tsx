@@ -12,12 +12,14 @@ import {
 import { flushSync } from 'react-dom'
 import { NOTHING, useClearOfWork } from './clearOfWork.ts'
 import type { Desk, Side } from './desk.ts'
+import { useGivingWay, windowsBefore } from './givingWay.ts'
 import type { HelpEntry } from './helpEntries.ts'
 import { useHeldHeight } from './heldHeight.ts'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { Menu, useMenuAtPointer, type MenuChoice } from './Menu.tsx'
 import {
+  clearOfAll,
   fitIn,
   usualSpot,
   type Box,
@@ -49,27 +51,30 @@ const LEAST_OF_FITTING = 0.75
 
 // What the window has to fit: the room it floats in, how high the score's
 // place is with the foot that a bar may lie over, how high the window is with
-// every drawing in it at its usual size, and what is open over the score.
+// every drawing in it at its usual size, and what it goes out of the way of,
+// where there is no room for both side by side: the windows that float and stand
+// before it on the page, and what is open over the score until that closes.
 type Measured = {
   room: Size
   stageHeight: number
   height: number
-  others: Box[]
+  windows: Box[]
+  over: Box[]
+  // Whether one of those windows is being moved or resized by hand, and may be
+  // anywhere for the moment.
+  isMoment: boolean
 }
 
 function isSame(a: Measured | undefined, b: Measured): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
-// What a window that floats goes out of the way of, where there is no room for
-// both side by side: what is open over the score until that closes, and a
-// window that floats and stands before this one on the page.
-function inTheWayOf(box: HTMLElement): HTMLElement[] {
-  const over = document.querySelectorAll<HTMLElement>('.popover:popover-open')
-  const windows = windowsBefore(box).filter(({ dataset }) => {
-    return dataset.at === 'float'
-  })
-  return [...over, ...windows]
+function openOver(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('.popover:popover-open')]
+}
+
+function floatingBefore(box: HTMLElement): HTMLElement[] {
+  return windowsBefore(box).filter(({ dataset }) => dataset.at === 'float')
 }
 
 const NONE: Box[] = []
@@ -90,11 +95,6 @@ function useToldOfOpening(): void {
   }, [])
 }
 
-function windowsBefore(box: HTMLElement): HTMLElement[] {
-  const windows = document.querySelectorAll<HTMLElement>('.window')
-  return [...windows].slice(0, [...windows].indexOf(box))
-}
-
 // How much higher or lower the drawings in a window are than at their usual
 // size, which their style names as what they start from.
 function drawnLower(box: HTMLElement): number {
@@ -110,6 +110,11 @@ function measure(room: HTMLElement, box: HTMLElement): Measured {
   const from = room.getBoundingClientRect()
   const body = box.querySelector('.window-body')
   const unseen = body ? body.scrollHeight - body.clientHeight : 0
+  const boxIn = (other: HTMLElement) => {
+    const { left, top, width, height } = other.getBoundingClientRect()
+    return { left: left - from.left, top: top - from.top, width, height }
+  }
+  const windows = floatingBefore(box)
   return {
     room: { width: room.clientWidth, height: room.clientHeight },
     stageHeight: room.parentElement?.clientHeight ?? room.clientHeight,
@@ -117,10 +122,12 @@ function measure(room: HTMLElement, box: HTMLElement): Measured {
     height: Math.ceil(
       box.getBoundingClientRect().height + unseen + drawnLower(box),
     ),
-    others: inTheWayOf(box).map((other) => {
-      const { left, top, width, height } = other.getBoundingClientRect()
-      return { left: left - from.left, top: top - from.top, width, height }
-    }),
+    windows: windows.map(boxIn),
+    over: openOver().map(boxIn),
+    isMoment: windows.some(
+      ({ dataset }) =>
+        dataset.moving !== undefined || dataset.resizing !== undefined,
+    ),
   }
 }
 
@@ -159,7 +166,9 @@ function useMeasured(
     }
     // A popover says that it opened or closed to itself alone.
     const onToggle = () => {
-      for (const other of inTheWayOf(ofBox)) observer.observe(other)
+      for (const other of [...openOver(), ...floatingBefore(ofBox)]) {
+        observer.observe(other)
+      }
       look()
     }
     document.addEventListener('toggle', onToggle, true)
@@ -167,7 +176,9 @@ function useMeasured(
     const moves = new MutationObserver(look)
     const follow = () => {
       for (const other of windowsBefore(ofBox)) {
-        moves.observe(other, { attributeFilter: ['style', 'data-at'] })
+        moves.observe(other, {
+          attributeFilter: ['style', 'data-at', 'data-moving', 'data-resizing'],
+        })
       }
     }
     follow()
@@ -246,15 +257,19 @@ export function Window(props: {
           height: wholeHeight,
         })
       : undefined
+  const windows = measured?.windows ?? NONE
   const { stands: clear, covers } = useClearOfWork({
     room,
     size: inRoom,
     pageHeight: measured?.stageHeight ?? 0,
     home,
     leastHeight: (home?.height ?? 0) * (place.size ? 1 : LEAST_OF_FITTING),
-    others: measured?.others ?? NONE,
+    windows,
+    over: measured?.over ?? NONE,
     least: LEAST[name],
   })
+  const hasPlace =
+    !home || !inRoom || clearOfAll(inRoom, home, windows, LEAST[name])
   const moves = useWindowMoves({
     name,
     box,
@@ -266,6 +281,13 @@ export function Window(props: {
     desk,
   })
   const { resize, shown, isMoving } = moves
+  useGivingWay({
+    box,
+    title,
+    crowdedBy: hasPlace || measured?.isMoment ? undefined : windows,
+    isHandled: isMoving || resize !== undefined,
+    onClose: props.onClose,
+  })
 
   // Nothing takes the keyboard before it is seen.
   const { keyboardTo } = props

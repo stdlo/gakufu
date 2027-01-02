@@ -4,7 +4,7 @@ import { isHandheld } from './pointer.ts'
 import {
   atSide,
   canStepAside,
-  clearOfAll,
+  clearPlace,
   coveredBy,
   isOnDesk,
   leavesLine,
@@ -70,11 +70,14 @@ export function useClearOfWork(props: {
   // to the other side instead.
   home: Box | undefined
   leastHeight: number
-  // What it keeps clear of besides, and the least it is ever made for that.
-  others: Box[]
+  // What it keeps clear of besides, which is other windows and what is open over
+  // the page, and the least it is ever made for that.
+  windows: Box[]
+  over: Box[]
   least: Size
 }): { stands: Box | undefined; covers: Covered } {
-  const { room, size, pageHeight, home, leastHeight, others, least } = props
+  const { room, size, pageHeight, home, leastHeight, least } = props
+  const { windows, over } = props
   const [way, setWay] = useState<Way>('stays')
   const [line, setLine] = useState(0)
   // What was worked on when it last lay under the window for the others' sake.
@@ -101,11 +104,12 @@ export function useClearOfWork(props: {
     setWay(wayNow)
     const isOverWork = (clearOf: Box[]) => {
       const stands = goneTo(size, resting, needed, wayNow)
-      const clear = clearOfAll(size, stands, clearOf, least)
+      const clear = clearPlace(size, stands, windows, clearOf, least)
       return worked !== undefined && overlaps(clear, worked)
     }
-    if (others.length === 0 || !isOverWork(others)) setAvoided(undefined)
-    else if (!avoided || isOverWork([...others, avoided])) setAvoided(worked)
+    const isAlone = windows.length === 0 && over.length === 0
+    if (isAlone || !isOverWork(over)) setAvoided(undefined)
+    else if (!avoided || isOverWork([...over, avoided])) setAvoided(worked)
   })
   useEffect(() => onWorkMoved(() => look()), [])
   // The page scrolls out from under the window first, which takes a frame.
@@ -115,22 +119,23 @@ export function useClearOfWork(props: {
       frame = requestAnimationFrame(() => look())
     })
     return () => cancelAnimationFrame(frame)
-  }, [left, top, width, height, size?.width, size?.height, others])
+  }, [left, top, width, height, size?.width, size?.height, windows, over])
 
   const isFull = isHandheld()
   const resting = restingWith(line)
   if (!home || !size || !resting || isOnDesk(size, home, isFull)) {
-    const stands = home && size && clearOfAll(size, home, others, least)
+    const stands = home && size && clearPlace(size, home, windows, over, least)
     return { stands, covers: NOTHING }
   }
   const page = { ...size, height: pageHeight }
   const gone = goneTo(size, resting, line, way)
   const isLower = way === 'top' || way === 'foot'
   return {
-    stands: clearOfAll(
+    stands: clearPlace(
       size,
       gone,
-      avoided ? [...others, avoided] : others,
+      windows,
+      avoided ? [...over, avoided] : over,
       least,
     ),
     covers: coveredBy(page, isLower ? gone : resting, line, isFull),

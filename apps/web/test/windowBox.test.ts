@@ -4,6 +4,7 @@ import {
   canStepAside,
   clearOf,
   clearOfAll,
+  clearPlace,
   coveredBy,
   edgeAt,
   fitIn,
@@ -158,4 +159,15 @@ test('a window goes to the nearest place that is clear of every other, and is sm
     width: 330,
     height: 320,
   })
+  const inTheMiddle = { left: 290, top: 8, width: 420, height: 784 }
+  assert.equal(clearOfAll(room, atCorner, [inTheMiddle], least), undefined)
+})
+
+test('a window lies over what opens before it lies over another window', () => {
+  const room = { width: 1000, height: 800 }
+  const least = { width: 300, height: 320 }
+  const box = { left: 662, top: 292, width: 330, height: 500 }
+  const fingering = { left: 8, top: 8, width: 520, height: 784 }
+  const opened = { left: 700, top: 0, width: 300, height: 500 }
+  assert.deepEqual(clearPlace(room, box, [fingering], [opened], least), box)
 })

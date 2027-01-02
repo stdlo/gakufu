@@ -376,6 +376,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Fingerings, the panel, and the instruments
 
+- No window lies over another on a small screen either: where a new one has no free place, the one opened longest ago closes, and the status line says which.
 - “Inversions”, “Other shapes”, and the look-up play each way as it is pointed at, and while editing one press puts another inversion or shape in the place of the selected chord, with its staff, length, and marks.
 - Beside a chord’s inversions on the piano are its wider voicings: “Spread”, “Drop 2”, “With the octave”, and “Without the fifth”.
 - The title of the fingering window has three dots and a cross: the dots dock it left, right, or at the bottom, have it float, fit it to what is in it, and hold its settings.

@@ -24,6 +24,7 @@ import { FindLine } from './FindLine.tsx'
 import { HelpEntries } from './Help.tsx'
 import { Help } from './HelpPopover.tsx'
 import { setFullScreen, useFullScreen } from './fullScreen.ts'
+import { useSaysGaveWay } from './givingWay.ts'
 import { goBackTo } from './goingBack.ts'
 import { EditBar, TopBar } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
@@ -584,6 +585,8 @@ export function EditorScreen(props: {
       update((editor) => setReading(editor, true))
     }
   }
+
+  useSaysGaveWay((notice) => update((editor) => say(editor, notice)))
 
   useAppKey('find', () => run(commandById('find')))
   // The key that saves has nothing left to do but to say so: the score is

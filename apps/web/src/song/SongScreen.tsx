@@ -24,6 +24,7 @@ import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
 import { LinkedBar } from '../LinkedBar.tsx'
 import { setFullScreen, useFullScreen } from '../fullScreen.ts'
+import { useSaysGaveWay } from '../givingWay.ts'
 import { goBackTo } from '../goingBack.ts'
 import {
   ListBar,
@@ -159,6 +160,7 @@ export function SongScreen(props: {
     document.getElementById(CHORD_POPOVER)?.hidePopover()
   }, [song])
   useStaying(isUnread, () => setAsksToClose(true))
+  useSaysGaveWay(setNotice)
   // A song opened by the library's “Export PDF” is printed at once.
   useEffect(() => {
     if (takePrintRequest(song.id)) print()

@@ -83,14 +83,14 @@ export function clearOf(room: Size, box: Box, other: Box): Box {
 }
 
 // The box clear of several others at once: moved the least that has it so, at the
-// size it is or else as narrow or as low as it is ever made. Where no place is
-// clear of them all it is clear of as many as it can be, one after another.
+// size it is or else as narrow or as low as it is ever made. Nothing where no
+// place is clear of them all.
 export function clearOfAll(
   room: Size,
   box: Box,
   others: Box[],
   least: Size,
-): Box {
+): Box | undefined {
   const isClear = (place: Box) =>
     !others.some((other) => overlaps(place, other))
   if (isClear(box)) return box
@@ -121,7 +121,25 @@ export function clearOfAll(
     const nearest = places.toSorted((a, b) => away(box, a) - away(box, b))[0]
     if (nearest) return nearest
   }
-  return others.reduce((now, other) => clearOf(room, now, other), box)
+  return undefined
+}
+
+// The box clear of other windows and of what opens over the page, or where no
+// place is clear of both, of the windows and of as much else as it can be.
+export function clearPlace(
+  room: Size,
+  box: Box,
+  windows: Box[],
+  over: Box[],
+  least: Size,
+): Box {
+  const ofBoth = clearOfAll(room, box, [...windows, ...over], least)
+  if (ofBoth) return ofBoth
+  const ofWindows = clearOfAll(room, box, windows, least) ?? box
+  return over.reduce((now, other) => {
+    const moved = clearOf(room, now, other)
+    return windows.some((one) => overlaps(moved, one)) ? now : moved
+  }, ofWindows)
 }
 
 // The edge a window is docked at when it is let go with the pointer here.
