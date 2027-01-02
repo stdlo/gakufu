@@ -1,9 +1,9 @@
 // The column of systems a score is drawn as, each its own SVG, kept in
 // step with the score by redrawing only the systems whose measures
 // changed, and only while they are near the screen: one far from it has
-// its height and no drawing. A long score is not
-// laid out whole before any of it is shown: the lines near the screen come
-// first, and the others when the page has nothing else to do.
+// its height and no drawing. A long score is not laid out whole before any
+// of it is shown: its first line comes first, then the others near the
+// screen, and the rest when the page has nothing else to do.
 
 import type { Score } from '@gakufu/core'
 import {
@@ -44,6 +44,9 @@ const TURN_MS = 8
 // Chromium was seen to give a still page no idle time at all while a score
 // was being edited, and the lines away from the screen were never laid out.
 const IDLE_WAIT_MS = 100
+// The same while a score opens and its lines end on the screen: only until
+// what was pressed is answered and a frame is shown.
+const OPENING_WAIT_MS = 1
 // How many systems before the first one near the screen, and after the
 // last, keep their drawing: enough that scrolling a little way back and
 // forth draws nothing again.
@@ -52,10 +55,14 @@ const KEPT_DRAWN = 8
 // their drawing: more than a tall screen shows of them.
 const LAYOUTS_HELD = 24
 
-// Runs something when the page next has nothing to do, with how many
-// milliseconds it may take, and returns what calls that off. A browser
-// that can't say when it is idle runs it after a moment.
-function whenIdle(run: (milliseconds: number) => void): () => void {
+// Runs something when the page next has nothing to do, or once it has waited
+// `timeout` milliseconds for that, with how many milliseconds it may take, and
+// returns what calls that off. A browser that can't say when it is idle runs it
+// after a moment.
+function whenIdle(
+  run: (milliseconds: number) => void,
+  timeout: number,
+): () => void {
   if ('requestIdleCallback' in window) {
     const request = requestIdleCallback(
       (deadline) =>
@@ -64,7 +71,7 @@ function whenIdle(run: (milliseconds: number) => void): () => void {
             ? TURN_MS
             : Math.min(deadline.timeRemaining(), TURN_MS),
         ),
-      { timeout: IDLE_WAIT_MS },
+      { timeout },
     )
     return () => cancelIdleCallback(request)
   }
@@ -93,6 +100,10 @@ export class Column {
   // The shape that was asked for, where the music may be larger.
   private asked: Shape = this.shape
   private readonly observer: IntersectionObserver
+  // How far down the column the lines of a score that is opening are to reach
+  // before those near the screen are all there, in CSS pixels. Undefined once
+  // they are.
+  private opensTo: number | undefined
   // Calls off the turn of laying out that waits for the page to be idle.
   private cancelTurn: (() => void) | undefined
   private isTelling = false
@@ -164,12 +175,14 @@ export class Column {
   }
 
   // Shows a score at a width in CSS pixels. The lines near the screen are
-  // laid out at once. Of the others, those whose measures an edit left
-  // alone are kept, which after an edit to a few notes is every line. A
-  // line away from the screen that would have to be measured, broken, or
-  // planned again waits for the page to be idle: one from before stays as
-  // it was until then, and where there was none, or the page has another
-  // width, the score ends under the screen for now.
+  // laid out at once, but for those of a score that is opening: its first line
+  // is shown as soon as it is there, and the others follow a few at a time, so
+  // that the page answers in between. Of the lines away from the screen, those
+  // whose measures an edit left alone are kept, which after an edit to a few
+  // notes is every line. One that would have to be measured, broken, or planned
+  // again waits for the page to be idle: one from before stays as it was until
+  // then, and where there was none, or the page has another width, the score
+  // ends under the screen for now.
   //
   // The line that notes are written in is kept still, and once they are not, for
   // as long as that line is there: going from mode to mode moves nothing. It is
@@ -236,6 +249,11 @@ export class Column {
     // down the new lines the one it is held by starts.
     let place: Place | undefined
     let heldTop: number | undefined
+    // A score that is opening has at least one line laid out now, and then as
+    // many as one turn has time for.
+    const isOpening = old.length === 0 || this.opensTo !== undefined
+    const turnEnd = performance.now() + TURN_MS
+    this.opensTo = undefined
     // Whether the lines made so far end before the screen will, once the
     // page is put back in its place. Until the line the page is held by is
     // made they do, however far down they reach: narrower lines put it
@@ -284,6 +302,11 @@ export class Column {
       // from before, they are made as far as the screen reaches.
       const meets = keeps && held === undefined && at < old.length
       if (!here?.near && !meets && !endsShort()) break
+      const isPastOld = made.length > 0 && at >= old.length
+      if (isOpening && isPastOld && performance.now() >= turnEnd) {
+        this.opensTo = place?.reach
+        break
+      }
       const count = countFrom(measures, first, shape, true, held)
       const system = this.systemFor(measures, { first, count }, here)
       made.push(system)
@@ -456,6 +479,18 @@ export class Column {
       if (element === next) next = element.nextSibling
       else this.root.insertBefore(element, next)
     }
+    this.keepRoom()
+  }
+
+  // Keeps the page as long as the lines near the screen will make it while they
+  // are still to come, so that what is under the score is not seen to move.
+  private keepRoom(): void {
+    if (this.opensTo !== undefined) {
+      const height = this.systems.reduce((sum, one) => sum + one.height, 0)
+      if (!this.goesOn() || height >= this.opensTo) this.opensTo = undefined
+    }
+    this.root.style.minHeight =
+      this.opensTo === undefined ? '' : `${this.opensTo}px`
   }
 
   // Whether the score goes on after the lines laid out so far.
@@ -478,6 +513,7 @@ export class Column {
   // and so on until the whole score is laid out.
   private queueTurn(): void {
     if (this.cancelTurn || this.unfinished() === undefined) return
+    const wait = this.opensTo === undefined ? IDLE_WAIT_MS : OPENING_WAIT_MS
     this.cancelTurn = whenIdle((milliseconds) => {
       this.cancelTurn = undefined
       const end = performance.now() + milliseconds
@@ -485,7 +521,7 @@ export class Column {
       if (from === undefined) return
       this.check(from, () => performance.now() >= end)
       this.queueTurn()
-    })
+    }, wait)
   }
 
   // Whether a system's drawing is of its measures as they are now.

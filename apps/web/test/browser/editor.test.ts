@@ -300,8 +300,8 @@ test('a MuseScore file opens with its notes drawn and a report', async () => {
   assert.deepEqual(errors, [])
 })
 
-// A long piano score opened from its file, with every line laid out.
-async function openLongScore(page: Page): Promise<void> {
+// A long piano score opened from its file, as soon as its first line is there.
+async function showLongScore(page: Page): Promise<void> {
   const file = fileURLToPath(
     new URL(
       '../../../../fixtures/musicxml/kralik-einleitung.mxl',
@@ -310,6 +310,11 @@ async function openLongScore(page: Page): Promise<void> {
   )
   await page.locator('input[type=file]').setInputFiles(file)
   await page.locator('.systems svg').first().waitFor()
+}
+
+// The same with every line laid out.
+async function openLongScore(page: Page): Promise<void> {
+  await showLongScore(page)
   await laidOut(page)
 }
 
@@ -567,6 +572,36 @@ test('a row shown or hidden under the staves of a long score is drawn on the lin
       assert.ok(Math.abs(after - before) <= 1, `${row}, ${turn}: ${after}`)
     }
   }
+  assert.deepEqual(errors, [])
+})
+
+test('a long score shows its first line before the rest of the screen is laid out, and answers a key in between', async () => {
+  const { page, errors } = await openApp(() => {
+    // Each look at the clock finds a turn's time spent, as on a slow phone.
+    const now = performance.now.bind(performance)
+    let spent = 0
+    performance.now = () => now() + (spent += 10)
+  })
+  await page.evaluate(idleWorkOnRequest)
+  await holdIdle(page, true)
+  await showLongScore(page)
+  const lines = page.locator('.systems .system')
+  assert.equal(await lines.count(), 1)
+  // The page is already as long as the screen and more, so that what is under
+  // the score is not seen there.
+  const height = (of: string) =>
+    page.locator(of).evaluate(({ clientHeight }) => clientHeight)
+  assert.ok((await height('.systems')) > (await height('.sheet')))
+
+  const head = page.locator('.systems .vf-notehead text').first()
+  const y = Number(await head.getAttribute('y'))
+  await page.keyboard.press('e')
+  await page.keyboard.press('ArrowUp')
+  assert.ok(Number(await head.getAttribute('y')) < y)
+  assert.equal(await lines.count(), 1)
+  await holdIdle(page, false)
+  await laidOut(page)
+  assert.ok((await lines.count()) > 100)
   assert.deepEqual(errors, [])
 })
 
