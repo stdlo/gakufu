@@ -5,9 +5,10 @@ import { odeToJoy } from '@gakufu/core'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { placeOf } from '@gakufu/place'
+import type { Page } from 'playwright'
 import { seal } from '../../../../packages/place/src/sealing.ts'
 import { address } from './app.ts'
-import { linkTo, openSample, stopClockIn } from './editorPage.ts'
+import { firstVoice, linkTo, openSample, stopClockIn } from './editorPage.ts'
 import { keptOf, storedScore } from './savedScore.ts'
 import {
   deleteForGood,
@@ -549,15 +550,10 @@ test('a score that is open and was not edited there takes another device’s cha
   }
 })
 
-test('a key pressed while another device’s change is taken edits nothing and says why, so that no edit is lost under the change, and the next one is made on it', async () => {
-  const { desk, phone } = await twoWith('Aria')
-  await openScore(desk, 'Aria')
-  for (const key of ['e', 'Home', 'n']) await desk.keyboard.press(key)
-  await changeFirstNote(phone, 'Aria', 'g')
-  await turnsOver(desk)
-  // The editor has the score's lock again only once the page is told to go on,
-  // as where another tab is slow to let go of it.
-  await desk.evaluate((open) => {
+// The editor has the score's lock again only once the page is told to go on,
+// as where another tab is slow to let go of it. Gives what tells it.
+async function slowToTake(page: Page): Promise<() => Promise<unknown>> {
+  await page.evaluate((open) => {
     const goneOn = new Promise((resolve) =>
       window.addEventListener('go on', resolve, { once: true }),
     )
@@ -574,12 +570,22 @@ test('a key pressed while another device’s change is taken edits nothing and s
         }),
     })
   }, OPEN)
+  return () => page.evaluate(() => window.dispatchEvent(new Event('go on')))
+}
+
+test('a key pressed while another device’s change is taken edits nothing and says why, so that no edit is lost under the change, and the next one is made on it', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  await openScore(desk, 'Aria')
+  for (const key of ['e', 'Home', 'n']) await desk.keyboard.press(key)
+  await changeFirstNote(phone, 'Aria', 'g')
+  await turnsOver(desk)
+  const goOn = await slowToTake(desk)
   await askNow(desk)
   await untilFirstNote(desk, 'Aria', 'G5')
   await desk.keyboard.press('a')
   const refusal = desk.getByText('Taking a change from another device.')
   await refusal.waitFor()
-  await desk.evaluate(() => window.dispatchEvent(new Event('go on')))
+  await goOn()
   await refusal.waitFor({ state: 'detached' })
   // The next note is the one after the phone's.
   await desk.keyboard.press('b')
@@ -588,6 +594,33 @@ test('a key pressed while another device’s change is taken edits nothing and s
   const score = await storedScore(desk, 'Aria')
   assert.deepEqual([firstNoteOf(score), firstNoteOf(score, 1)], ['G5', 'B5'])
   assert.deepEqual(await copiesOf(desk, 'Aria'), ['Aria'])
+})
+
+test('a word typed while another device’s change is taken stays in its box, and is kept on that change', async () => {
+  const { desk, phone } = await twoWith('Aria')
+  await openScore(desk, 'Aria')
+  for (const key of ['e', 'Home', 'w']) await desk.keyboard.press(key)
+  const box = desk.locator('.text-entry')
+  // The box stays as it loses the keyboard, as a phone's keyboard is put away.
+  await box.blur()
+  await changeFirstNote(phone, 'Aria', 'g')
+  await turnsOver(desk)
+  const goOn = await slowToTake(desk)
+  await askNow(desk)
+  await untilFirstNote(desk, 'Aria', 'G5')
+  await box.fill('la')
+  await box.blur()
+  await goOn()
+  await desk.getByText('Taking a change').waitFor({ state: 'detached' })
+  assert.equal(await box.inputValue(), 'la')
+  await box.press('Enter')
+  await toLibrary(desk)
+  await kept(desk, 'Aria')
+  const score = await storedScore(desk, 'Aria')
+  assert.equal(firstNoteOf(score), 'G5')
+  assert.deepEqual(firstVoice(score, 0)?.[0]?.lyrics, [
+    { verse: 1, text: 'la' },
+  ])
 })
 
 test('a score edited on two devices while each has it open and they are apart becomes two, and each editor keeps its own', async () => {

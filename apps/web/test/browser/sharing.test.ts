@@ -17,7 +17,7 @@ import { clipboardPermissions } from '@gakufu/test-browser'
 import type { Download, Page } from 'playwright'
 import { address, libraryListed, newContext } from './app.ts'
 import { barsNoted, noteBars } from './phonePage.ts'
-import { savedScore } from './savedScore.ts'
+import { savedScore, storedScore } from './savedScore.ts'
 import { inTrash, openTrash } from './trash.ts'
 import {
   openScript,
@@ -1006,7 +1006,7 @@ test('undone back to what is stored, a score is not said to be unsaved', async (
   assert.deepEqual(errors, [])
 })
 
-test('the key that saves says that the score is saved, saves no copy, and leaves a lyric that is being typed in its box', async () => {
+test('the key that saves keeps a lyric that is being typed and leaves it in its box, says that the score is saved, and saves no copy', async () => {
   const { page, errors } = await openApp()
   await newRecorderScore(page, 'Sung twice')
   await page.keyboard.press('g')
@@ -1018,6 +1018,10 @@ test('the key that saves says that the score is saved, saves no copy, and leaves
   await page.keyboard.press('Control+s')
   await page.getByText('Saved. Every change is kept as you make it.').waitFor()
   assert.equal(copies, 0)
+  assert.deepEqual(
+    firstVoice(await storedScore(page, 'Sung twice'), 0)?.[0]?.lyrics,
+    [{ verse: 1, text: 'la' }],
+  )
   // The box still has the keyboard, with the word as it was.
   await page.keyboard.type('ment')
   await page.keyboard.press('Enter')
@@ -1140,6 +1144,93 @@ test('a file dropped on an open score is opened in its place, and one that is no
   await dropFile(page, 'notes.txt', 'Not music')
   await libraryListed(page)
   await page.getByRole('alert').getByText('notes.txt could not be').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a word and a chord symbol that are being typed are kept as a file is dropped or chosen, as the browser goes back, and as the page is put away or loaded again', async () => {
+  const { page, errors } = await openApp()
+  await newRecorderScore(page, 'Typed')
+  await page.keyboard.press('g')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  const open = async () => {
+    await page.goto(address)
+    await openSample(page, 'Typed')
+  }
+  const other = scoreToFile({ ...odeToJoy(), id: 'other', title: 'Other' })
+  const otherIsOpen = () =>
+    page.getByRole('heading', { name: 'Other', level: 1 }).waitFor()
+  const ways: [
+    key: 'w' | 'q',
+    typed: string,
+    kept: object,
+    goes: () => Promise<unknown>,
+  ][] = [
+    [
+      'w',
+      'one',
+      { lyrics: [{ verse: 1, text: 'one' }], chordSymbol: undefined },
+      async () => {
+        await dropFile(page, 'other.gakufu', other)
+        await otherIsOpen()
+      },
+    ],
+    [
+      'q',
+      'Am',
+      { lyrics: [{ verse: 1, text: 'one' }], chordSymbol: 'Am' },
+      async () => {
+        const [chooser] = await Promise.all([
+          page.waitForEvent('filechooser'),
+          page.keyboard.press('Control+o'),
+        ])
+        await chooser.setFiles({
+          name: 'other.gakufu',
+          mimeType: 'application/json',
+          buffer: Buffer.from(other),
+        })
+        await otherIsOpen()
+      },
+    ],
+    [
+      'w',
+      'two',
+      { lyrics: [{ verse: 1, text: 'two' }], chordSymbol: 'Am' },
+      async () => {
+        await page.goBack()
+        await libraryListed(page)
+      },
+    ],
+    [
+      'q',
+      'Dm7',
+      { lyrics: [{ verse: 1, text: 'two' }], chordSymbol: 'Dm7' },
+      () =>
+        page.evaluate(() => {
+          Object.defineProperty(document, 'visibilityState', {
+            value: 'hidden',
+          })
+          document.dispatchEvent(new Event('visibilitychange'))
+        }),
+    ],
+    [
+      'w',
+      'three',
+      { lyrics: [{ verse: 1, text: 'three' }], chordSymbol: 'Dm7' },
+      () => page.reload(),
+    ],
+  ]
+  for (const [key, typed, kept, goes] of ways) {
+    await open()
+    await page.keyboard.press(key)
+    await page.locator('.text-entry').waitFor()
+    await page.keyboard.type(typed)
+    await goes()
+    // A score that was left is stored before it is opened again.
+    await open()
+    const [note] = firstVoice(await storedScore(page, 'Typed'), 0) ?? []
+    const { lyrics, chordSymbol } = note ?? {}
+    assert.deepEqual({ lyrics, chordSymbol }, kept)
+  }
   assert.deepEqual(errors, [])
 })
 

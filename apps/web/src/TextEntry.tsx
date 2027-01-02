@@ -17,7 +17,8 @@ import { Tool, type Run } from './Tool.tsx'
 import { apply, byApp, type Editor } from './editor.ts'
 import { select } from './selection.ts'
 import { commandFor, commandOn, whereOf } from './lookup.ts'
-import { getEditor, update, useEditor } from './store.ts'
+import { getEditor, isHeld, update, useEditor } from './store.ts'
+import { useTakenBefore } from './takenBefore.ts'
 import { setOpenBox } from './textBox.ts'
 import { changeVerse, moveVerse, openVerseText } from './verseText.ts'
 
@@ -90,8 +91,8 @@ export function TextEntry(props: {
   const { verse } = props
   const lyrics = props.kind === 'lyrics'
   const where = whereOf(getEditor())
-  // Set once the box has saved its text, so that losing the focus
-  // afterwards doesn't save it again.
+  // Set once the box has kept its text, so that losing the focus
+  // afterwards doesn't keep it again.
   const settled = useRef(false)
   const input = useRef<HTMLInputElement>(null)
   const place = useRef<HTMLDivElement>(null)
@@ -133,7 +134,9 @@ export function TextEntry(props: {
   })
 
   function save(text: string, go: 1 | -1 | 0) {
-    settled.current = true
+    // What can't be kept now, as another device's change is being taken, stays
+    // in the box to be kept later.
+    settled.current = !isHeld()
     const neighbour = () =>
       lyrics
         ? sungNeighbour(getEditor().score, props.at, go || 1)
@@ -221,6 +224,12 @@ export function TextEntry(props: {
     },
   }
 
+  function keepTyped(): boolean {
+    if (input.current && !settled.current) save(input.current.value, 0)
+    return true
+  }
+  useTakenBefore(keepTyped)
+
   // Keeps what is typed, then changes the verse it is part of.
   function inVerse(
     input: HTMLInputElement,
@@ -290,9 +299,7 @@ export function TextEntry(props: {
           event.currentTarget.select()
         }}
         // The mode stays: only its key or its button leaves it.
-        onBlur={(event) => {
-          if (!settled.current) save(event.currentTarget.value, 0)
-        }}
+        onBlur={keepTyped}
       />
       {hasTools && (
         <div
