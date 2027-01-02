@@ -532,6 +532,26 @@ test("a score's menu in the library changes its instrument, and takes the change
   assert.deepEqual(errors, [])
 })
 
+test('the Undo of an instrument’s change goes as the score is added to a list, whose word it would stand beside', async () => {
+  const { page, errors } = await openApp()
+  const choose = async (...lines: string[]) => {
+    await page.getByRole('button', { name: 'More for Jingle Bells' }).click()
+    for (const name of lines) {
+      await page.getByRole('menuitem', { name, exact: true }).click()
+    }
+  }
+  await choose('Add to a list…', 'New list…')
+  await page.getByRole('link', { name: 'Back to the library' }).click()
+  await choose('Turn into…', 'Change to guitar')
+  const row = page.getByRole('listitem').filter({ hasText: 'Jingle Bells' })
+  const undo = row.getByRole('button', { name: 'Undo' })
+  await undo.waitFor()
+  await choose('Add to a list…', 'New list')
+  await row.getByRole('status').getByText('In “New list”.').waitFor()
+  assert.equal(await undo.count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a score deleted from its menu can be put back where it was, a double click on Delete included', async () => {
   const { page, errors } = await openApp()
   // Enough rows for the menu to lie over others, which a second click falls on.

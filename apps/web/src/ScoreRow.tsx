@@ -92,6 +92,7 @@ export function ScoreRow(props: {
   async function run(work: () => void | Promise<void>) {
     setNote(undefined)
     setShared(undefined)
+    setChange(undefined)
     setCopy(undefined)
     try {
       await work()
@@ -132,7 +133,6 @@ export function ScoreRow(props: {
       return made.before
     })
     if (!undone) throw new Error(GONE)
-    setChange(undefined)
     await onChanged()
   }
 
@@ -140,7 +140,6 @@ export function ScoreRow(props: {
   // score.
   async function makeCopy(score: Score) {
     const id = await duplicate(score)
-    setChange(undefined)
     setCopy(id)
     setNote({ text: 'Duplicated.' })
     await onChanged()
