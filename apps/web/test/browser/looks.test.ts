@@ -2743,6 +2743,35 @@ function handed(page: Page): Promise<string[]> {
   )
 }
 
+test('a button that is a word of a line is underlined, with nothing of a button drawn round it, in every look', async () => {
+  const { page, errors } = await openApp()
+  for (const look of LOOKS) {
+    await page.evaluate(
+      (chosen) => localStorage.setItem('gakufu.settings', chosen),
+      JSON.stringify({ look }),
+    )
+    await page.reload()
+    await page.locator(`:root[data-look=${look}]`).waitFor()
+    await openFrom(page, 'Import')
+    for (const name of ['Sync', 'open a folder']) {
+      const drawn = await page
+        .getByRole('button', { name, exact: true })
+        .evaluate((button) => {
+          const style = getComputedStyle(button)
+          return [
+            style.textDecorationLine,
+            style.borderTopWidth,
+            style.boxShadow,
+            style.backgroundColor,
+          ]
+        })
+      const expected = ['underline', '0px', 'none', 'rgba(0, 0, 0, 0)']
+      assert.deepEqual(drawn, expected, `${name}, ${look}`)
+    }
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('the pointer is the arrow on everything that is pressed, and the hand on a link that leaves the app', async () => {
   const { page, errors } = await openApp()
   await openFrom(page, 'Options')

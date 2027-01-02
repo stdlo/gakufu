@@ -181,6 +181,7 @@
         .sticker *,
         .entry-piano *,
         .segmented > *,
+        :is(.at-risk, .or-folder) > *,
         :is(.side, .chord-look-up) :has(svg:not(.icon))
       ),
       :is(.actions, .choices) .tool
