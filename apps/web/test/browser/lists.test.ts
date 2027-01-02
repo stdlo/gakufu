@@ -313,15 +313,17 @@ const TOP: Record<string, number | string> = {
 }
 
 // Turns pages with a key until another piece is there, and gives how many turns
-// it took.
+// it took. The page is asked where it is: what Playwright was told of it may
+// come after the key's answer, and a key too many turns the next piece.
 async function turnTo(
   page: Page,
   title: string,
   key: 'PageDown' | 'PageUp',
 ): Promise<number> {
-  const from = page.url()
+  const address = () => page.evaluate(() => location.href)
+  const from = await address()
   let turns = 0
-  for (; page.url() === from; turns += 1) await page.keyboard.press(key)
+  for (; (await address()) === from; turns += 1) await page.keyboard.press(key)
   await isOpen(page, title)
   return turns
 }

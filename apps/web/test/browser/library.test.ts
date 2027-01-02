@@ -485,6 +485,20 @@ function motions(page: Page) {
   )
 }
 
+// Opens something with what then moves held at its start, where it can be read
+// however long the browser takes, and gives what moves. It is let go after, and
+// has come to rest before anything else is opened.
+async function motionsOf(page: Page, open: () => Promise<void>) {
+  const held = await page.addStyleTag({
+    content: '*, ::before, ::after { animation-play-state: paused !important }',
+  })
+  await open()
+  const all = await motions(page)
+  await held.evaluate((style) => style.parentNode?.removeChild(style))
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  return all
+}
+
 // Whether nothing on the page moves or is left part of the way.
 function isAtRest(page: Page): Promise<boolean> {
   return page.evaluate(() => document.getAnimations().length === 0)
@@ -511,8 +525,7 @@ test('on a phone the search grows out of its button, and a menu and Options come
     },
   ]
   for (const { open, ...motion } of opens) {
-    await open()
-    const all = await motions(page)
+    const all = await motionsOf(page, open)
     assert.deepEqual(
       all.find(({ name }) => name === motion.name),
       motion,
@@ -529,8 +542,7 @@ test('on a phone the search grows out of its button, and a menu and Options come
   }
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Close search' }).tap()
-  await page.waitForTimeout(250)
-  assert.equal(await isAtRest(page), true)
+  await page.waitForFunction(() => document.getAnimations().length === 0)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const { open } of opens) {
