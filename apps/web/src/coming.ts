@@ -7,7 +7,7 @@ import type { Content } from '@gakufu/place'
 import type { Song } from '@gakufu/song'
 import { loadPiece } from './book/books.ts'
 import { listScores, loadList, loadScore, type Named } from './db.ts'
-import type { ReadIn } from './ListBar.tsx'
+import type { ReadIn } from './ListSteps.tsx'
 import { listedAt, placeOf, scoresOf } from './lists.ts'
 import { loadSong } from './song/songs.ts'
 

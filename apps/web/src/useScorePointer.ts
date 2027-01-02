@@ -15,14 +15,9 @@ import {
   type Chosen,
   type Held,
 } from './circle/circles.ts'
-import {
-  canHold,
-  HOLD_MS,
-  STILL,
-  takeAtPointer,
-  takeHold,
-  tapped,
-} from './circle/holding.ts'
+import { canHold, takeAtPointer, takeHold, tapped } from './circle/holding.ts'
+import { HOLD_MS, showHoldRing, STILL } from './circle/HoldRing.tsx'
+import { TAP_OPENS_CIRCLE_WHILE_READING } from './circle/reading.ts'
 import { MEASURE, take } from './circle/middle.ts'
 import { usualPlace } from './circle/usualPlace.ts'
 import {
@@ -109,10 +104,6 @@ const DRAG_START = 10
 // How far a mouse goes up or down, besides a whole step of the staff, before
 // it is moving the note it is on, so that a click that wobbles moves none.
 const PITCH_DRAG_START = 8
-// Whether a tap on a note opens its circle while the score is only read. Without,
-// it picks the note, to play from or to change, and nothing that is read can be
-// changed by a tap alone.
-const TAP_OPENS_CIRCLE_WHILE_READING: boolean = false
 // How long, in milliseconds, a finger rests on a note to select on to it, as
 // a click with Shift does.
 const REST_MS = 500
@@ -206,7 +197,7 @@ export function useScorePointer(
         putNoteBack()
       }
       contact.current = undefined
-      showHolding(undefined)
+      showHoldRing(holding.current, undefined)
     }
     function onTouchStart(event: TouchEvent) {
       if (!isOfHand) return
@@ -371,7 +362,7 @@ export function useScorePointer(
   // Opens the circle for what a finger has rested on, which then belongs to
   // the circle.
   function hold(from: Contact) {
-    showHolding(undefined)
+    showHoldRing(holding.current, undefined)
     if (!onHold || contact.current !== from) return
     const held = takeHold(under, { clientX: from.x, clientY: from.y })
     if (!held) return
@@ -382,21 +373,6 @@ export function useScorePointer(
     onHold({ ...held, at: { x, y }, place: 'finger', by: { pointerId } })
   }
 
-  // Shows a finger that a circle is about to open round it: a ring that closes
-  // in on it for as long as it has to rest, from the moment it does. Shown
-  // anew, it starts over.
-  function showHolding(at: { x: number; y: number } | undefined) {
-    const ring = holding.current
-    if (!ring) return
-    ring.hidden = true
-    if (!at) return
-    ring.style.left = `${at.x}px`
-    ring.style.top = `${at.y}px`
-    // Read, so that the browser starts the ring's motion from its beginning.
-    void ring.offsetWidth
-    ring.hidden = false
-  }
-
   // Waits for a finger to have rested where it is now, on something that has a
   // circle.
   function awaitHold(from: Contact, point: Point) {
@@ -404,14 +380,14 @@ export function useScorePointer(
     clearTimeout(from.resting)
     from.restsAt = { x, y }
     if (!canHold(under, point)) return
-    showHolding({ x, y })
+    showHoldRing(holding.current, { x, y })
     from.resting = setTimeout(() => hold(from), HOLD_MS)
   }
 
   // A finger that goes on, or is lifted, is not holding.
   function endHold(from: Contact) {
     clearTimeout(from.resting)
-    showHolding(undefined)
+    showHoldRing(holding.current, undefined)
   }
 
   function onPointerDown(event: React.PointerEvent) {

@@ -639,7 +639,7 @@ test('how to play a song stands over it, folded to a line, and who typed it stan
   ]
   assert.ok(words && credit && credit.y > words.y + words.height)
   // It is where it was typed in the song's text.
-  await button(page, 'Edit').tap()
+  await button(page, 'Write').tap()
   assert.match(
     await page
       .getByRole('textbox', { name: 'Words, chords, and riffs' })
@@ -718,18 +718,17 @@ test('what a pasted sheet left out is said once, in a line that opens', async ()
   assert.deepEqual(errors, [])
 })
 
-test('a tap on a phone takes the bars off the song and one in the middle brings them back, with every word where it was', async () => {
+test('the full screen takes the bars off a song on a phone and a tap in its middle brings them back, with every word where it was', async () => {
   const { page, errors } = await openApp(PHONE)
   await paste(page)
   const words = sheet(page).locator('.words').first()
   const at = async () => (await words.boundingBox())?.y
   const before = await at()
-  assert.equal(await tools(page).isVisible(), true)
-  await tapAt(page, 1 / 2)
-  await tools(page).waitFor({ state: 'hidden' })
+  await button(page, 'Full screen').tap()
+  await foot(page).waitFor({ state: 'hidden' })
   assert.equal(await at(), before)
   await tapAt(page, 1 / 2)
-  await tools(page).waitFor()
+  await foot(page).waitFor()
   assert.equal(await at(), before)
   assert.deepEqual(errors, [])
 })
@@ -749,7 +748,7 @@ test(
         across: page.scrollWidth,
       }))
     const before = await drawn()
-    const bars = await tools(page).boundingBox()
+    const bars = await foot(page).boundingBox()
     await swipe(
       page,
       { from: { x: 145, y: 400 }, to: { x: 120, y: 400 } },
@@ -758,7 +757,7 @@ test(
     const { size, ...rest } = await drawn()
     assert.equal(Math.round((size / before.size) * 100), 150)
     assert.deepEqual(rest, { zoom: 1, across: before.across })
-    assert.deepEqual(await tools(page).boundingBox(), bars)
+    assert.deepEqual(await foot(page).boundingBox(), bars)
     assert.deepEqual(errors, [])
   },
 )
@@ -770,8 +769,10 @@ test(
     const { page, errors } = await openApp(PHONE)
     await paste(page)
     const inVerse = async () => (await chords(page)).slice(2, 5)
+    await button(page, 'Options').tap()
     await button(page, 'Down a semitone').tap()
     await button(page, 'Down a semitone').tap()
+    await page.keyboard.press('Escape')
     assert.deepEqual(await inVerse(), ['F', 'Dm', 'Eb'])
     const two = [
       { x: 150, y: 400 },
@@ -804,7 +805,8 @@ test(
   },
 )
 
-const tools = (page: Page) => page.getByRole('toolbar', { name: 'Song tools' })
+const foot = (page: Page) =>
+  page.getByRole('toolbar', { name: 'Song', exact: true })
 
 // Taps a phone's screen half way down, so far across.
 async function tapAt(page: Page, across: number): Promise<void> {
@@ -815,7 +817,7 @@ async function tapAt(page: Page, across: number): Promise<void> {
 const LONG = [
   'Long Song',
   ...Array.from(
-    { length: 13 },
+    { length: 20 },
     (_, index) =>
       `\n[Verse ${index + 1}]\nG        Em\nVerse ${index + 1} of the paper kites\nF          G\nTied to a garden chair`,
   ),
@@ -848,20 +850,21 @@ test('a line typed at a song brings its bars back, and is where the letters go',
   assert.deepEqual(errors, [])
 })
 
-test('in a list a song opens with its bars, which go as it turns by a tap on a side, goes on to the next at its end, and is where it was left when it is gone back to', async () => {
+test('in a list a song on the full screen turns by a tap on a side, goes on to the next at its end, and is where it was left when it is gone back to', async () => {
   const { page, errors } = await openApp(PHONE)
   await paste(page, LONG)
   await readList(page, ['Long Song', 'Ode to Joy'])
-  const bar = page.locator('.editor:not(.opening) .list-bar')
+  const bar = page.locator('.editor:not(.opening) .list-steps')
   await bar.getByText('1 of 2').waitFor()
-  assert.ok(await tools(page).isVisible())
+  assert.ok(await foot(page).isVisible())
   const from = () =>
     page.locator('.song').evaluate((song) => Math.round(song.scrollTop))
   assert.equal(await from(), 0)
+  await press(button(page, 'Full screen'))
+  await foot(page).waitFor({ state: 'hidden' })
   await tapAt(page, 5 / 6)
   const second = await from()
   assert.ok(second > 0)
-  assert.equal(await tools(page).isVisible(), false)
   await tapAt(page, 5 / 6)
   const third = await from()
   assert.ok(third > second)
@@ -885,7 +888,7 @@ test('in a list a song is turned by the keys a pedal sends and left by Shift wit
   const { page, errors } = await openApp()
   await paste(page, LONG)
   await readList(page, ['Ode to Joy', 'Long Song'])
-  const bar = page.locator('.editor:not(.opening) .list-bar')
+  const bar = page.locator('.editor:not(.opening) .list-steps')
   await bar.getByText('1 of 2').waitFor()
   await page.locator('.systems svg').first().waitFor()
   await page.keyboard.press('Shift+PageDown')
@@ -946,6 +949,13 @@ test('a link that holds a song opens it to be read and moved, and to be edited o
   assert.equal(await button(friend, 'Edit').count(), 0)
   await friend.keyboard.press('e')
   await friend.getByText('Viewing. Keep the song to edit.').waitFor()
+  await sheet(friend)
+    .locator('section .chord')
+    .first()
+    .click({ button: 'right' })
+  await friend.getByRole('menuitem', { name: 'Shape' }).waitFor()
+  assert.equal(await friend.getByRole('menuitem').count(), 2)
+  await friend.keyboard.press('Escape')
   await button(friend, 'Up a semitone').click()
   await button(friend, 'Keep in my library').click()
   await button(friend, 'Edit').waitFor()
@@ -1064,7 +1074,7 @@ test('on paper a song has no control, black letters on white, and as many column
     const sections = [...page.querySelectorAll('section')]
     return {
       controls: [
-        ...document.querySelectorAll('.bar, .list-bar, .popover, input, a'),
+        ...document.querySelectorAll('.bar, .popover, input, a'),
       ].filter((control) => control.checkVisibility()).length,
       ink: getComputedStyle(page).color,
       chord: getComputedStyle(page.querySelector('section .chord') ?? page)

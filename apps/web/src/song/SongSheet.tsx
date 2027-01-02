@@ -27,6 +27,7 @@ import { lettersAcross, SongLine } from './SongLine.tsx'
 import { Strums, type PlayPattern } from './Strums.tsx'
 import { TempoMark } from './TempoMark.tsx'
 import { chordId } from './useSheet.ts'
+import { placeSaid, type Picked } from './usePicking.ts'
 
 // What a player sees to before the first chord.
 function factsOf(song: Song, shapes: Shapes): ReactNode[] {
@@ -152,11 +153,13 @@ export function SongSheet(props: {
   shapes: Shapes
   // The chord that is pressed, while its shape is shown.
   held: ChordHeld | undefined
+  // What a finger has picked of it, a chord or a line.
+  picked: Picked | undefined
   onHold: (chord: ChordHeld, button: HTMLButtonElement) => void
   onPlay: (name: string) => void
   onPlayPattern: PlayPattern
 }) {
-  const { song, shapes, held } = props
+  const { song, shapes, held, picked } = props
   const shown = useMemo(() => shownSong(song, namesFor(shapes)), [song, shapes])
   const facts = factsOf(song, shapes)
   const readAt = sectionsPlayed(shown)
@@ -167,10 +170,16 @@ export function SongSheet(props: {
   function lines(section: number, drawnIn: number): ReactNode {
     return shown.sections[section]?.lines.map((line, lineAt) => {
       if (aside.lines.has(line)) return null
+      const isPicked = picked?.drawnIn === drawnIn && picked.line === lineAt
       return (
         <SongLine
           key={lineAt}
           line={line}
+          marks={{
+            'data-place': placeSaid(drawnIn, { section, line: lineAt }),
+            'data-picked':
+              (isPicked && picked.chord === undefined) || undefined,
+          }}
           chord={(chord: PlacedChord, index: number) => {
             const place = { section, line: lineAt, chord: index }
             const id = chordId(drawnIn, place)
@@ -178,6 +187,8 @@ export function SongSheet(props: {
               <button
                 id={id}
                 className="chord"
+                data-chord={index}
+                data-picked={(isPicked && picked.chord === index) || undefined}
                 aria-expanded={held?.id === id}
                 onClick={(event) =>
                   props.onHold(

@@ -3,11 +3,10 @@
 // side.
 
 import { getSettings } from '../settings.ts'
-import { getEditor } from '../store.ts'
 import { NARROW } from '../useWindowSize.ts'
-import { hasCircle, kindSelected, type Held } from './circles.ts'
+import type { Opened } from './circles.ts'
 import { middleFor, RIM, type Point, type Screen } from './ring.ts'
-import { standClear, type Box } from './standing.ts'
+import { CHOSEN, standClear, type Box } from './standing.ts'
 
 // How far the circle is from the bar at the foot and from the side of the page,
 // in CSS pixels.
@@ -28,9 +27,9 @@ function screenNow(): Screen {
 
 // Round all that is selected, or nothing where that is not drawn.
 function boxOfSelected(): Box | undefined {
-  const marks = [
-    ...document.querySelectorAll('.overlay :is(.selected, .measure)'),
-  ].map((mark) => mark.getBoundingClientRect())
+  const marks = [...document.querySelectorAll(CHOSEN)].map((mark) =>
+    mark.getBoundingClientRect(),
+  )
   if (marks.length === 0) return undefined
   return {
     left: Math.min(...marks.map(({ left }) => left)),
@@ -51,7 +50,9 @@ function onceInSight(box: Box, top: number, foot: number): Box {
 // Where the middle of the circle for what is selected stands.
 export function usualPlace(): Point {
   const screen = screenNow()
-  const stage = document.querySelector('.stage')?.getBoundingClientRect()
+  const stage = document
+    .querySelector('.stage, .song-work')
+    ?.getBoundingClientRect()
   const { left, right, bottom } = stage ?? screen
   const row = document.querySelector('.foot .cells')?.getBoundingClientRect()
   const barTop = row?.top ?? bottom
@@ -67,14 +68,10 @@ export function usualPlace(): Point {
   )
 }
 
-// The circle at its usual place for what is selected, as the button of the bar
-// opens it, which it comes out of. What is typed at a note has none.
-export function heldAtUsualPlace(button: Element): Held | undefined {
-  const chosen = kindSelected(getEditor())
-  if (!chosen || !hasCircle(chosen.kind)) return undefined
+// A circle at its usual place that comes out of a button, for what is marked.
+export function outOf(button: Element): Opened {
   const { left, top, width, height } = button.getBoundingClientRect()
   return {
-    ...chosen,
     at: { x: left + width / 2, y: top + height / 2 },
     place: 'usual',
     stands: usualPlace(),

@@ -189,9 +189,9 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     lines: [
       'A song is words with chords over them.',
       'Play strums the chords. “Scroll” moves the sheet by itself while you play.',
-      'Press a chord to hear it and see how it is held. Type another name there to change it.',
-      'The key, over the sheet, moves the whole song higher or lower.',
-      '“Edit” opens the words and chords as text. A name in brackets, as [Chorus], starts a part.',
+      'Press a chord to hear it. A right click, or Change by touch, moves, names, or deletes it.',
+      'The key, over the sheet or in Options, moves it all.',
+      '“Edit” or “Write” opens the words and chords as text. A name in brackets, as [Chorus], starts a part.',
       'The capo, the tempo, and strum patterns are in Options, under “This song”.',
       '“Make sheet music”, there too, makes a score with room for the melody.',
     ],

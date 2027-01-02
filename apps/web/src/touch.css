@@ -6,7 +6,6 @@
    whole page be pulled while a keyboard is up, to the page. */
 :is(
   .cells,
-  .list-bar,
   .status,
   .saying,
   .find-line,
@@ -316,8 +315,9 @@
 }
 
 /* What was refused, or what a tap does while selecting is held on: a card no
-   wider than it says. */
-.saying {
+   wider than it says. So is what a song says there. */
+.saying,
+.song-work > .at-foot > :is(.report, .notice) {
   flex: 0 1 auto;
   display: flex;
   flex-wrap: wrap;

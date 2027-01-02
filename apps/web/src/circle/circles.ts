@@ -66,16 +66,23 @@ export function isOfThePage(kind: HeldKind): boolean {
   return kind === 'page' || kind === 'playing'
 }
 
-// What a circle is opened for, and where: round the finger that holds it, which
-// is still down, at its usual place for a tap, or at the pointer of a right
-// click, where its choices are the lines of a menu unless the circle is asked for
-// there too. It comes out of `at`.
-export type Held = {
+// What a circle of the score is opened for, and where.
+export type Held = Opened & {
   kind: HeldKind
   // The verse a word is in.
   verse: number
   // Whether a measure is taken on every staff of its part.
   isOnEveryStaff?: boolean
+  // The editor as it was before, where notes were being written, for that to go
+  // on where it was.
+  writing?: Editor
+}
+
+// Where a circle is opened: round the finger that holds what it is for, which is
+// still down, at its usual place for a tap, or at the pointer of a right click,
+// where its choices are the lines of a menu unless the circle is asked for there
+// too. It comes out of `at`.
+export type Opened = {
   at: Point
   place: 'finger' | 'usual' | 'pointer'
   // Where the middle of the circle stands, where that is known: at its usual
@@ -86,9 +93,6 @@ export type Held = {
   // What a second tap does, soon after the one that opened the circle and at
   // its place, where the circle now lies over the music.
   onTapAgain?: (tap: Tap) => void
-  // The editor as it was before, where notes were being written, for that to go
-  // on where it was.
-  writing?: Editor
 }
 
 // What stands in a choice: an icon, a character of the music font, or a letter.
@@ -99,17 +103,21 @@ export type Sign =
   | { glyph: string; kind: 'note' | 'centred' | 'small' | 'tall' }
   | { symbol: string }
 
-export type Choice = {
+export type Choice = Shown & {
   // Its place on the circle. One without is in the menu alone.
   way?: Way
-  word: string
-  sign: Sign
-  // Whether it is in force on what is held, for one that says so.
-  isOn?: boolean
   // A command to run, or the choices that take the menu's place, or, with
   // neither, the list of everything else.
   command?: Command
   holds?: Choice[]
+}
+
+// What a choice looks like and how it is made, whatever it does.
+export type Shown = {
+  word: string
+  sign: Sign
+  // Whether it is in force on what is held, for one that says so.
+  isOn?: boolean
   // What is said once it is made, for one that takes away what is written or
   // writes over it. A slide always has to come to rest on one of these.
   takesAway?: string

@@ -413,9 +413,8 @@ for (const [held, width, height, insets] of [
             under: window.innerHeight - Math.max(...buttons),
           }
         })
-      const toTheEdge = { edges: [0, 0, 0], under: insets.bottom }
       // The plate of a row reaches 6 pixels further than its buttons.
-      const withPlate = { ...toTheEdge, under: insets.bottom + 6 }
+      const withPlate = { edges: [0, 0, 0], under: insets.bottom + 6 }
 
       assert.deepEqual(await covered(), [], 'the library')
       await press(page, 'Options')
@@ -438,8 +437,8 @@ for (const [held, width, height, insets] of [
       await page.goto(address)
       await newSong(page)
       assert.deepEqual(await covered(), [], 'a song')
-      assert.deepEqual(await footOf('.song-foot'), toTheEdge)
-      await press(page, 'Edit')
+      assert.deepEqual(await footOf('.foot'), withPlate)
+      await press(page, 'Write')
       assert.deepEqual(await covered(), [], 'the text of a song')
       assert.deepEqual(errors, [])
     },

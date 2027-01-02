@@ -23,12 +23,11 @@ import { goBackTo } from '../goingBack.ts'
 import { enlargeByPinch } from '../larger.ts'
 import { isCovered } from '../leaving.ts'
 import {
-  ListBar,
   openNeighbour,
   turnToNeighbour,
   wayBack,
   type ReadIn,
-} from '../ListBar.tsx'
+} from '../ListSteps.tsx'
 import { Options } from '../Options.tsx'
 import { onSynced } from '../place.ts'
 import { keepPlace, leftAt } from '../places.ts'
@@ -409,6 +408,7 @@ export function PagesScreen(props: {
       <PagesBar
         piece={piece}
         back={back}
+        list={list}
         isFull={isFull}
         onFull={() => setFullScreen(!isFull)}
         isWriting={writing.isByHand}
@@ -475,7 +475,6 @@ export function PagesScreen(props: {
           </p>
         )}
       </div>
-      {list && <ListBar title={piece.title} list={list} />}
       <Help Entries={HelpEntries} />
       {book && parts ? (
         <PagesScore

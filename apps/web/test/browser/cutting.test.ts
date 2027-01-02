@@ -609,7 +609,7 @@ test('a book that is kept as pages opens with its cuts proposed and nothing made
     'Studies, No. 3',
   ])
   await button(page, 'Read').click()
-  const bar = page.locator('.list-bar')
+  const bar = page.locator('.list-steps')
   await bar.getByText('1 of 3').waitFor()
   await page.getByRole('img', { name: 'Page 1', exact: true }).waitFor()
   await page.keyboard.press('PageDown')

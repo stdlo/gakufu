@@ -5,7 +5,7 @@ import type { Coming, Linked } from './coming.ts'
 import { useFullScreen } from './fullScreen.ts'
 import { hasNotes } from './hasNotes.ts'
 import { LinkedBar } from './LinkedBar.tsx'
-import { isOnlyRead, ListBar, wayBack, type ReadIn } from './ListBar.tsx'
+import { isOnlyRead, ListSteps, wayBack, type ReadIn } from './ListSteps.tsx'
 import { useHasKeyboard, usePointer } from './pointer.ts'
 import { isPhoneSized } from './screenSizes.ts'
 import { useScoreDress } from './settings.ts'
@@ -66,7 +66,6 @@ function OpeningPages({ title, list }: OfPiece) {
     >
       <TitleBar title={title} list={list} />
       <Sheet says={SCORE} />
-      {list && <ListBar title={title} list={list} />}
     </div>
   )
 }
@@ -115,7 +114,6 @@ function OpeningScore(props: { score: Score } & OfPiece & OfLink) {
             )}
           </div>
         )}
-        {list && !isByTouch && <ListBar title={title} list={list} />}
         {hasStatus && (
           <footer className="status" role="status">
             {SCORE}
@@ -130,37 +128,44 @@ function OpeningSong(props: { song: Song } & OfPiece & OfLink) {
   const { title, song, linked, list } = props
   const isByTouch = usePointer() === 'touch'
   const isFull = useFullScreen()
-  // They do nothing before the song is there to change.
-  const tools = !isFull && (
-    <SongTools
-      semitones={transposedBy(song)}
-      does="nothing"
-      isWaiting={false}
-      onTranspose={() => undefined}
-      onPlay={() => undefined}
-      onScroll={() => undefined}
-    />
-  )
   return (
     <div className="editor opening" data-full-screen={isFull || undefined}>
-      <TitleBar title={title} list={list} />
-      <div className="song-head">
-        {linked && (
-          <LinkedBar {...linked} id={song.id} onKeep={() => linked.content} />
-        )}
-        {!isByTouch && <div inert>{tools}</div>}
-      </div>
+      <TitleBar title={title} list={list} isBare={isByTouch} />
+      {linked && (
+        <LinkedBar {...linked} id={song.id} onKeep={() => linked.content} />
+      )}
+      {/* The tools do nothing before the song is there to change. */}
+      {!isByTouch && !isFull && (
+        <div className="song-head" inert>
+          <SongTools
+            semitones={transposedBy(song)}
+            does="nothing"
+            isWaiting={false}
+            onTranspose={() => undefined}
+            onPlay={() => undefined}
+            onScroll={() => undefined}
+          />
+        </div>
+      )}
       <Sheet says={SONG} />
-      <div className="song-foot" inert>
-        {isByTouch && tools}
+      {isByTouch && !isFull && <OpeningFoot />}
+    </div>
+  )
+}
+
+// The bar that a finger has at the foot, as high as it will be.
+function OpeningFoot() {
+  return (
+    <div className="foot">
+      <div className="under-score" data-over-page>
+        <div className="cells" />
       </div>
-      {list && <ListBar title={title} list={list} />}
     </div>
   )
 }
 
 // Where `isBare` is set the way back is a round button over the page, as a finger
-// has it, with the way through the list beside it.
+// has it.
 function TitleBar(props: OfPiece & { isBare?: boolean }) {
   const { title, list, isBare = false } = props
   const dress = useScoreDress()
@@ -176,7 +181,7 @@ function TitleBar(props: OfPiece & { isBare?: boolean }) {
           <h1>{title}</h1>
         </div>
       </div>
-      {isBare && list && <ListBar title={title} list={list} isAtTop />}
+      {list && <ListSteps list={list} />}
     </header>
   )
 }

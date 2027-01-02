@@ -3,6 +3,7 @@ import { BackLink, type Back } from './BackLink.tsx'
 import { HelpOpener } from './Help.tsx'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
+import { ListSteps, type ReadIn } from './ListSteps.tsx'
 import { OptionsOpener } from './Options.tsx'
 import { usePointer } from './pointer.ts'
 import { useScoreDress } from './settings.ts'
@@ -19,6 +20,8 @@ export function PieceBar(props: {
   title: string
   // Who made it, beside its title.
   by?: string | undefined
+  // The list it is read in, whose steps then stand in the middle.
+  list?: ReadIn | undefined
   isFull: boolean
   onFull: () => void
   // What has words on it, the least needed first, the same function each time.
@@ -30,7 +33,7 @@ export function PieceBar(props: {
   isBare?: boolean
   children: React.ReactNode
 }) {
-  const { title, by, isFull } = props
+  const { title, by, list, isFull } = props
   const bar = useRef<HTMLElement>(null)
   useWholeRow(bar, props.leastNeeded)
   const dress = useScoreDress()
@@ -51,6 +54,7 @@ export function PieceBar(props: {
           {by && <span>{by}</span>}
         </div>
       </div>
+      {list && <ListSteps list={list} />}
       {props.children}
       <div className="pod ends">
         {!isByTouch && <HelpOpener />}

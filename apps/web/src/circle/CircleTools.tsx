@@ -37,7 +37,7 @@ const NAMED: Record<HeldKind, string> = {
   playing: 'What to do while it plays',
 }
 
-function placedOf(choices: Choice[]): Placed[] {
+function placedOf(choices: Choice[]): (Choice & Placed)[] {
   return choices.flatMap((choice) =>
     choice.way ? [{ ...choice, way: choice.way }] : [],
   )
@@ -181,6 +181,8 @@ export function CircleTools(props: {
       {held && editor && !isMenu && (
         <CircleMenu
           held={held}
+          isReading={editor.mode.name === 'view'}
+          closesAtOnce={held.writing !== undefined}
           label={NAMED[held.kind]}
           choices={placedOf(choices)}
           chosen={takingOf(editor, held)}

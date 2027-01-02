@@ -21,7 +21,10 @@ export const CHORD_POPOVER = 'chord'
 export type ChordHeld = { id: string; place: ChordPlace; shownAs: string }
 
 // The name the song holds the pressed chord under.
-export function nameHeld(song: Song, { place }: ChordHeld): string | undefined {
+export function nameHeld(
+  song: Song,
+  { place }: Pick<ChordHeld, 'place'>,
+): string | undefined {
   const line = song.sections[place.section]?.lines[place.line]
   return line && chordsOf(line)[place.chord]?.name
 }

@@ -20,12 +20,15 @@ export function FootButton(props: {
   isMain?: boolean
   isPressed?: boolean
   isDisabled?: boolean
+  // What its word leaves out.
+  says?: string
   onPress: (button: Element) => void
 }) {
   return (
     <button
       className={props.isMain ? 'tool primary' : 'tool'}
       aria-pressed={props.isPressed}
+      aria-description={props.says}
       disabled={props.isDisabled}
       onPointerDown={keepFocus}
       onClick={({ currentTarget }) => props.onPress(currentTarget)}

@@ -385,7 +385,7 @@ test('a list keeps its scores when another device deletes one: it is out of the 
 
   // Read in the list, a score is held open as one opened by itself is.
   await desk.getByRole('button', { name: 'Read', exact: true }).click()
-  await desk.locator('.list-bar').getByText('1 of 2').waitFor()
+  await desk.locator('.list-steps').getByText('1 of 2').waitFor()
   await desk.locator('.systems svg').first().waitFor()
   await deleteAria()
   const second = await desk.context().newPage()

@@ -151,9 +151,7 @@
     border-bottom-color: transparent;
   }
 
-  [data-look='label']
-    .foot
-    > :is(.verse-text, .list-bar, .status):not(.verse-text ~ *, .list-bar ~ *) {
+  [data-look='label'] .foot > :is(.verse-text, .status):not(.verse-text ~ *) {
     border-top: var(--label-rule) solid var(--ink);
   }
 
@@ -166,18 +164,18 @@
 
   /* Beside the paper at either side, where a window has room there: fainter
      than any control, and level with the title, clear of the bars. It lies
-     on the desk, so its colour is the desk's side's, which the sheet, that
+     on the desk, which a finger's page leaves none of, so its colour is the desk's side's, which the sheet, that
      may be light on a dark desk, is handed. */
   @media (min-width: 1100px) {
-    [data-look='label'] .sheet {
+    [data-look='label'][data-pointer='mouse'] .sheet {
       --beside-paper: var(--edge);
     }
 
-    [data-look='label'] .page {
+    [data-look='label'][data-pointer='mouse'] .page {
       position: relative;
     }
 
-    [data-look='label'] .page::before {
+    [data-look='label'][data-pointer='mouse'] .page::before {
       content: '';
       position: absolute;
       inset: 60px -31px auto;

@@ -130,8 +130,7 @@
   }
 
   /* The bars have no line: a tone tells them from the page. */
-  [data-look='material']
-    :is(.bar, .list-bar, .status, .report, .find-line, .verse-text) {
+  [data-look='material'] :is(.bar, .status, .report, .find-line, .verse-text) {
     border-color: transparent;
   }
 

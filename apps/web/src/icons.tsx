@@ -64,6 +64,8 @@ const PATHS = {
   book: 'M12 6.5C10 5 7 4.5 3 4.5v13c4 0 7 .5 9 2 2-1.5 5-2 9-2v-13c-4 0-7 .5-9 2zM12 6.5v13',
   list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
   fold: 'M6 9l6 6 6-6',
+  // What goes down by itself.
+  scroll: 'M6 5l6 6 6-6M6 13l6 6 6-6',
   // What is at its line opens further.
   opensOn: 'M9 6l6 6-6 6',
   // An arrow out of the app, for a link that leaves it.

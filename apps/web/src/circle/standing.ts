@@ -3,6 +3,9 @@
 
 import { awayFrom, RIM, type Point, type Screen } from './ring.ts'
 
+// What is chosen on the page, as it is marked there, on a score and on a song.
+export const CHOSEN = '.overlay :is(.selected, .measure), .song [data-picked]'
+
 export type Box = { left: number; top: number; right: number; bottom: number }
 
 // How far round what was tapped the notes beside it are, in CSS pixels: the next

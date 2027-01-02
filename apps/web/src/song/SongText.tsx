@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
+import { usePointer } from '../pointer.ts'
 import type { SongEditing } from './editing.ts'
 import { ToldItems } from './ToldBar.tsx'
 
@@ -11,10 +12,15 @@ The words go under their chords
 e|---0---2---|
 B|---1---3---|`
 
+// Where in the text its opening puts the caret. Each is an object of its own, so that
+// the same place can be gone to again.
+export type Caret = { at: number }
+
 // The words, the chords, and the riffs of a song as one text, beside the song
 // or over it. The song has each letter as it is typed.
 export function SongText(props: {
   text: NonNullable<SongEditing['text']>
+  caret: Caret
   // What is to be known of the names of its chords, if anything is.
   note: string | undefined
   // Whether to ask if it is closed with some of it not in the song.
@@ -23,18 +29,30 @@ export function SongText(props: {
   onClose: () => void
   onCloseAnyway: () => void
 }) {
-  const { typed, problem, told } = props.text
+  const { text, caret } = props
+  const { typed, problem, told } = text
+  const isByTouch = usePointer() === 'touch'
   const box = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    box.current?.focus({ preventScroll: true })
-    box.current?.setSelectionRange(0, 0)
-  }, [])
+  const goToCaret = useEffectEvent(({ at }: Caret) => {
+    const area = box.current
+    if (!area) return
+    area.focus({ preventScroll: true })
+    area.setSelectionRange(at, at)
+    // No line is broken to fit, so each is as high as any other.
+    const lineOf = (end: number) => typed.slice(0, end).split('\n').length
+    const share = (lineOf(at) - 1) / lineOf(typed.length)
+    area.scrollTop = share * area.scrollHeight - area.clientHeight / 3
+  })
+  useEffect(() => goToCaret(caret), [caret])
   return (
     <section className="song-text" aria-label="Text of the song">
-      <header>
-        <h2>Text</h2>
-        <button onClick={props.onClose}>Close</button>
-      </header>
+      {/* A finger has Done on the bar. */}
+      {!isByTouch && (
+        <header>
+          <h2>Text</h2>
+          <button onClick={props.onClose}>Close</button>
+        </header>
+      )}
       <p>
         {props.note ??
           'Chords over the words, and a section’s name in brackets.'}

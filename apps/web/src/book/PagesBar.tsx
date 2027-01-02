@@ -2,6 +2,7 @@ import type { PagesPiece } from '@gakufu/pages'
 import type { Back } from '../BackLink.tsx'
 import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
+import type { ReadIn } from '../ListSteps.tsx'
 import { PieceBar, wordsOf } from '../PieceBar.tsx'
 
 // What of the bar gives up its word where there is no room for it.
@@ -12,6 +13,7 @@ const leastNeededWords = wordsOf(['.write'])
 export function PagesBar(props: {
   piece: PagesPiece
   back: Back
+  list: ReadIn | undefined
   isFull: boolean
   onFull: () => void
   // Writing with a finger or the mouse, as the pencil always does.
@@ -24,6 +26,7 @@ export function PagesBar(props: {
       back={props.back}
       title={title}
       by={composer}
+      list={props.list}
       isFull={props.isFull}
       onFull={props.onFull}
       leastNeeded={leastNeededWords}

@@ -45,6 +45,7 @@
   "apps/web/test/browser/record.test.ts": 53,
   "apps/web/test/browser/sendToGakufu.test.ts": 2,
   "apps/web/test/browser/sharing.test.ts": 24,
+  "apps/web/test/browser/songCircle.test.ts": 8,
   "apps/web/test/browser/songs.test.ts": 30,
   "apps/web/test/browser/sound.test.ts": 49,
   "apps/web/test/browser/tablet.test.ts": 42,

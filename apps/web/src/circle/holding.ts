@@ -30,13 +30,7 @@ import {
   type Chosen,
   type Held,
 } from './circles.ts'
-
-// How long, in milliseconds, a finger rests before the circle opens round it, as
-// long as iOS takes to call a press a hold, and how far, in CSS pixels, it goes
-// meanwhile and is still. One that goes on further, however slowly, is about to
-// scroll.
-export const HOLD_MS = 500
-export const STILL = 6
+import { outOf } from './usualPlace.ts'
 
 // What a finger that rests is on, selected, and the mode that changes it. What
 // is selected stays so, a run of notes too, and beside the notes a finger is
@@ -161,4 +155,12 @@ export function takeAtPointer(
     ? kindSelected(editor)
     : takeHold(under, point)
   return held ?? kindOfPage()
+}
+
+// The circle at its usual place for what is selected, as the button of the bar
+// opens it, which it comes out of. What is typed at a note has none.
+export function heldAtUsualPlace(button: Element): Held | undefined {
+  const chosen = kindSelected(getEditor())
+  if (!chosen || !hasCircle(chosen.kind)) return undefined
+  return { ...chosen, ...outOf(button) }
 }

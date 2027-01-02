@@ -8,10 +8,11 @@ import {
 import { Icon } from '../icons.tsx'
 import { useLeaving } from '../leaving.ts'
 import { FillingRing } from './FillingRing.tsx'
-import type { Held } from './circles.ts'
+import type { Opened } from './circles.ts'
 import { part } from './parting.ts'
 import { between, placeOf, type Point } from './ring.ts'
 import { SignOf } from './SignOf.tsx'
+import { CHOSEN } from './standing.ts'
 import { middleOf, useFinger, type Placed, type Ring } from './useFinger.ts'
 
 const CENTRE = { x: 0, y: 0 }
@@ -30,11 +31,9 @@ function leanTo(
   )
 }
 
-const SELECTED = '.overlay :is(.selected, .measure)'
-
 // The middle of what is selected, which a choice changes, where it is in sight.
 function middleOfSelected(): Point | undefined {
-  const mark = document.querySelector(SELECTED)
+  const mark = document.querySelector(CHOSEN)
   if (!mark) return undefined
   const { left, top, width, height } = mark.getBoundingClientRect()
   const at = { x: left + width / 2, y: top + height / 2 }
@@ -47,14 +46,17 @@ function middleOfSelected(): Point | undefined {
 // letting go does it. Let go where it opened, the circle stays, and a tap does
 // what a slide does, or the keys do. Its middle names what is chosen, and a tap
 // there takes something else.
-export function CircleMenu(props: {
-  held: Held
+export function CircleMenu<One extends Placed>(props: {
+  held: Opened
+  isReading: boolean
+  // Whether each choice is the last, as while notes are written.
+  closesAtOnce?: boolean
   label: string
-  choices: Placed[]
-  // What is chosen, and what a tap on that takes.
-  chosen: { name: string; next: string }
+  choices: One[]
+  // What is chosen, and what a tap on that takes, where it takes anything.
+  chosen: { name: string; next?: string | undefined }
   // Whether the circle stays open for another.
-  onChoose: (choice: Placed, stays: boolean) => void
+  onChoose: (choice: One, stays: boolean) => void
   // Given where the middle stands, for what is taken to have its circle there.
   onTake: (middle: Point) => void
   onClose: () => void
@@ -63,7 +65,7 @@ export function CircleMenu(props: {
   const layer = useRef<HTMLDivElement>(null)
   const circle = useRef<HTMLDivElement>(null)
   const middleBox = useRef<HTMLDivElement>(null)
-  const [place, setPlace] = useState<Omit<Ring, 'choices'>>()
+  const [place, setPlace] = useState<Omit<Ring<One>, 'choices'>>()
   const ring = place && { ...place, choices }
 
   // It is placed before the browser paints, comes out of what opened it, and has
@@ -96,7 +98,7 @@ export function CircleMenu(props: {
   // and goes once the page is scrolled from under it. A browser tells of a scroll
   // that moved nothing too, as where the page is at its end.
   useEffect(() => {
-    const page = document.querySelector('.sheet')
+    const page = document.querySelector('.sheet, .song')
     if (!isRoundFinger || !page) return
     const from = page.scrollTop
     const watching = new AbortController()
@@ -121,8 +123,8 @@ export function CircleMenu(props: {
   // One that is made again and again is tapped on where the circle hides nothing
   // of what it changes, and while notes are written each choice is the last. What
   // is done to a note falls into it.
-  function choose(choice: Placed, isTap: boolean) {
-    if (choice.isRepeated && isTap && !isRoundFinger && !held.writing) {
+  function choose(choice: One, isTap: boolean) {
+    if (choice.isRepeated && isTap && !isRoundFinger && !props.closesAtOnce) {
       props.onChoose(choice, true)
       return
     }
@@ -136,7 +138,7 @@ export function CircleMenu(props: {
   }
 
   function take() {
-    if (ring) props.onTake(ring.middle)
+    if (ring && chosen.next) props.onTake(ring.middle)
   }
 
   // The middle leans after the finger, and so does the choice that is lit, with
@@ -154,6 +156,7 @@ export function CircleMenu(props: {
   const { lit, rest } = useFinger({
     layer,
     held,
+    isReading: props.isReading,
     ring,
     onChoose: choose,
     onMiddle: take,
@@ -245,7 +248,11 @@ export function CircleMenu(props: {
             data-names-choice={litChoice ? '' : undefined}
             ref={middleBox}
             role="menuitem"
-            aria-label={`${chosen.name}. Take the ${chosen.next}`}
+            aria-label={
+              chosen.next
+                ? `${chosen.name}. Take the ${chosen.next}`
+                : chosen.name
+            }
             tabIndex={-1}
             onClick={({ detail }) => {
               if (detail === 0) take()
@@ -259,10 +266,12 @@ export function CircleMenu(props: {
             ) : (
               <>
                 <strong>{chosen.name}</strong>
-                <span>
-                  <Icon name="turnInto" />
-                  {chosen.next}
-                </span>
+                {chosen.next && (
+                  <span>
+                    <Icon name="turnInto" />
+                    {chosen.next}
+                  </span>
+                )}
               </>
             )}
           </div>

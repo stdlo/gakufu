@@ -3,6 +3,7 @@ import { secondsToPlay } from '@gakufu/song/play'
 import { useMemo } from 'react'
 import { FASTEST, percentOf, SLOWEST, SPEED_STEP } from '../speeds.ts'
 import { keepFocus } from '../keepFocus.ts'
+import { usePointer } from '../pointer.ts'
 import type { Going } from './going.ts'
 
 // How much faster or slower a press has the song scroll.
@@ -15,10 +16,10 @@ type Steps = {
   faster: (() => void) | undefined
 }
 
-// What a song that goes by itself is held by, at the foot of the screen: how
-// fast it goes, and while the bars are away what stops it. A song that scrolls
-// says how long all of it takes, and one that is played how fast that is beside
-// its own tempo.
+// What a song that goes by itself is held by, at the foot of the screen, and for
+// a finger on a card over the bar: how fast it goes, and while the bars are away
+// what stops it. A song that scrolls says how long all of it takes, and one that
+// is played how fast that is beside its own tempo.
 export function GoingRow(props: {
   going: Going
   song: Song
@@ -27,6 +28,7 @@ export function GoingRow(props: {
   onSpeed: (speed: number) => void
   onDuration: (duration: number) => void
 }) {
+  const isByTouch = usePointer() === 'touch'
   const { song, isFull, onSpeed, onDuration } = props
   const { does, isWaiting, speed } = props.going
   const isScrolling = does === 'scrolling'
@@ -51,7 +53,8 @@ export function GoingRow(props: {
       }
   return (
     <div
-      className="bar going"
+      className={isByTouch ? 'saying going' : 'bar going'}
+      data-lies-over={isByTouch ? 'said' : undefined}
       role="toolbar"
       aria-label={isScrolling ? 'Scrolling' : 'Playing'}
       onPointerDown={keepFocus}
@@ -61,13 +64,13 @@ export function GoingRow(props: {
           {isWaiting ? 'Loading' : ends}
         </button>
       )}
-      <button disabled={!steps.slower} onClick={steps.slower}>
+      <button className="tool" disabled={!steps.slower} onClick={steps.slower}>
         Slower
       </button>
       <output aria-label={isScrolling ? 'The whole song takes' : 'Speed'}>
         {steps.value}
       </output>
-      <button disabled={!steps.faster} onClick={steps.faster}>
+      <button className="tool" disabled={!steps.faster} onClick={steps.faster}>
         Faster
       </button>
     </div>

@@ -28,7 +28,7 @@ import {
   loadTools,
 } from './lazy.ts'
 import { currentPointer } from './pointer.ts'
-import { isOnlyRead, type ReadIn } from './ListBar.tsx'
+import { isOnlyRead, type ReadIn } from './ListSteps.tsx'
 import { listAddress, listedAt } from './lists.ts'
 import { Opening } from './Opening.tsx'
 import { noteOpened } from './opened.ts'

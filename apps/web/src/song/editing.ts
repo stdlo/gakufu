@@ -113,6 +113,15 @@ export function withTextOpen(editing: SongEditing): SongEditing {
   return editing.text ? editing : { ...editing, text: openText(editing.song) }
 }
 
+// The open text with a new line at a place of it, to be typed in. An empty line is
+// none of the song's until something is.
+export function withLineBroken(editing: SongEditing, at: number): SongEditing {
+  const { text } = editing
+  if (!text) return editing
+  const broken = `${text.typed.slice(0, at)}\n${text.typed.slice(at)}`
+  return { ...editing, text: { ...text, typed: broken } }
+}
+
 export function withTextClosed(editing: SongEditing): SongEditing {
   return withTextKept(editing)
 }

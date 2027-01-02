@@ -29,7 +29,7 @@ const fullScreen = (page: Page) => page.locator('.editor[data-full-screen]')
 async function isOpen(page: Page, title: string): Promise<void> {
   const number = `${PIECES.indexOf(title) + 1} of ${PIECES.length}`
   await page
-    .locator('.editor:not(.opening) :is(.list-bar, .list-steps)')
+    .locator('.editor:not(.opening) .list-steps')
     .getByText(number)
     .waitFor()
   await page
@@ -211,7 +211,7 @@ test('Back in the browser leaves a piece for where it was opened from, and never
 function places(page: Page): Promise<Record<string, number[]>> {
   return page.evaluate(() => {
     const parts = [
-      ...['.bar.top', '.way-back', '.list-bar', '.list-steps'],
+      ...['.bar.top', '.way-back', '.list-steps'],
       ...['.systems svg', '.song section', '.pages canvas'],
     ]
     return Object.fromEntries(
@@ -306,6 +306,20 @@ function readAt(page: Page): Promise<number | string | null | undefined> {
   )
 }
 
+// What is read first of a piece: of a song its first line that no bar is over,
+// since the bars that are there as it opens go as it is turned.
+async function readFrom(page: Page): ReturnType<typeof readAt> {
+  const line = await page.evaluate(() => {
+    const under = [...document.querySelectorAll('.bar.top, .song-head')]
+      .filter((bar) => bar.checkVisibility({ visibilityProperty: true }))
+      .map((bar) => bar.getBoundingClientRect().bottom)
+    return [...document.querySelectorAll('.song section > *')].find(
+      (line) => line.getBoundingClientRect().bottom > Math.max(...under),
+    )?.textContent
+  })
+  return line ?? readAt(page)
+}
+
 const TOP: Record<string, number | string> = {
   Printed: 'Page 1',
   'Ode to Joy': 0,
@@ -374,23 +388,17 @@ test('a piece opens where it was left when it is picked from its list by its nam
   const { page, errors } = await openList('mouse')
   await page.setViewportSize({ width: 700, height: 420 })
   const left = new Map<string, number | string | null | undefined>()
-  // The bar over a song is there as it opens and not as it is turned, which has
-  // the same line that much lower.
-  const isWhereLeft = (title: string, at: unknown) =>
-    typeof at === 'number'
-      ? Math.abs(at - Number(left.get(title))) < 40
-      : at === left.get(title)
   for (const title of PIECES) {
     await openPiece(page, title, 'mouse')
     while ((await readAt(page)) === TOP[title]) {
       await page.keyboard.press('PageDown')
     }
-    left.set(title, await readAt(page))
+    left.set(title, await readFrom(page))
     await wayBack(page).click()
   }
   for (const title of PIECES) {
     await openPiece(page, title, 'mouse')
-    assert.ok(isWhereLeft(title, await readAt(page)), title)
+    assert.equal(await readFrom(page), left.get(title), title)
     await wayBack(page).click()
   }
   await page.getByRole('link', { name: 'Back to the library' }).click()

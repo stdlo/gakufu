@@ -7,14 +7,24 @@ type LineOf<Kind extends Line['kind']> = Extract<Line, { kind: Kind }>
 // Draws a chord of the line, given its number among them, as something to press.
 type DrawChord = (chord: PlacedChord, index: number) => ReactNode
 
+// What a line says of itself on the page: where it stands, and whether it is
+// picked.
+type LineMarks = { 'data-place': string; 'data-picked': true | undefined }
+
+type OfLine<Kind extends Line['kind']> = {
+  line: LineOf<Kind>
+  chord: DrawChord
+  marks: LineMarks
+}
+
 function Times({ times }: { times: number | undefined }) {
   return times === undefined ? null : <small className="times"> ×{times}</small>
 }
 
 // Words with their chords over them. What stands over a word is one block with
 // it, so that they go to the next line together.
-function Words(props: { line: LineOf<'words'>; chord: DrawChord }) {
-  const { line, chord } = props
+function Words(props: OfLine<'words'>) {
+  const { line, chord, marks } = props
   const draw = (mark: Mark) =>
     'chord' in mark ? (
       chord(mark.chord, mark.index)
@@ -22,7 +32,7 @@ function Words(props: { line: LineOf<'words'>; chord: DrawChord }) {
       <span className="over">{markText(mark)}</span>
     )
   return (
-    <p className="words">
+    <p className="words" {...marks}>
       {unitsOf(line).map((unit, index) => (
         <Fragment key={index}>
           {index > 0 && ' '}
@@ -77,35 +87,43 @@ export function lettersAcross(riff: string): number {
 
 // Tab in letters that are all as wide, as many as its longest line has. It is
 // made smaller to fit the page, and slid to where that would be too small.
-function Riff(props: { line: LineOf<'riff'>; chord: DrawChord }) {
-  const { line, chord } = props
+function Riff(props: OfLine<'riff'>) {
+  const { line, chord, marks } = props
   const style: CSSProperties & Record<'--columns', number> = {
     '--columns': lettersAcross(line.text),
   }
   return (
-    <pre className="riff" style={style}>
+    <pre className="riff" style={style} {...marks}>
       {withChords(line.text, chordsOf(line), chord, true)}
     </pre>
   )
 }
 
-export function SongLine(props: { line: Line; chord: DrawChord }) {
-  const { line, chord } = props
+export function SongLine(props: {
+  line: Line
+  chord: DrawChord
+  marks: LineMarks
+}) {
+  const { line, chord, marks } = props
   switch (line.kind) {
     case 'words':
-      return <Words line={line} chord={chord} />
+      return <Words line={line} chord={chord} marks={marks} />
     case 'chords':
       return (
-        <p className="chords-alone">
+        <p className="chords-alone" {...marks}>
           {withChords(line.text, line.chords, chord, false)}
           <Times times={line.times} />
         </p>
       )
     case 'riff':
-      return <Riff line={line} chord={chord} />
+      return <Riff line={line} chord={chord} marks={marks} />
     case 'remark':
-      return <p className="remark">{line.text}</p>
+      return (
+        <p className="remark" {...marks}>
+          {line.text}
+        </p>
+      )
     case 'blank':
-      return <div className="blank" />
+      return <div className="blank" {...marks} />
   }
 }

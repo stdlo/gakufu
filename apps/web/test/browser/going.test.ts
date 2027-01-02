@@ -221,8 +221,8 @@ test('a song waits for a finger that is on it and goes on from where that leaves
   assert.ok(back < further)
   await goesPast(page, back + 5)
 
-  // A tap puts the bars away, and what stops it stays.
-  await page.touchscreen.tap(380, 400)
+  // On the full screen what stops it stays.
+  await press(button(page, 'Full screen'))
   await button(page, 'Undo').waitFor({ state: 'hidden' })
   await goesPast(page, (await scrolledTo(page)) + 5)
   await press(button(page, 'Stop'))
@@ -238,7 +238,7 @@ test(
     await coverEdges(page, { bottom: 34 })
     await paste(page, songOf(20, '{duration: 1:00}'))
     await press(button(page, 'Scroll'))
-    await page.touchscreen.tap(380, 400)
+    await press(button(page, 'Full screen'))
     await button(page, 'Undo').waitFor({ state: 'hidden' })
     for (const name of ['Stop', 'Slower', 'Faster']) {
       const box = await button(page, name).boundingBox()

@@ -8,9 +8,11 @@ import {
   type StrumPattern,
 } from '@gakufu/song'
 import { useState } from 'react'
+import { Transpose } from '../chords/Transpose.tsx'
 import { Fold } from '../Fold.tsx'
 import { OpenKeptMark } from '../OpenKeptMark.tsx'
 import { Options, WaysByTouch } from '../Options.tsx'
+import { usePointer } from '../pointer.ts'
 import { CHOICES, chooseSetting, useSettings } from '../settings.ts'
 import { ToolsButton } from '../ToolsButton.tsx'
 import { TypedField } from '../TypedField.tsx'
@@ -19,7 +21,8 @@ import type { RiffPlace } from './conversions.ts'
 import type { Goer, Going } from './going.ts'
 import { HowPlayed, Sounds } from './HowPlayed.tsx'
 import { SONG_ACTIONS, type SongAction } from './songActions.ts'
-import type { Changed } from './songLine.ts'
+import { TRANSPOSE, type Changed } from './songLine.ts'
+import { transposedBy, WordSizes } from './SongTools.tsx'
 import { StrumArrows } from './StrumArrows.tsx'
 
 // Changes the song, and says whether it could.
@@ -202,11 +205,13 @@ type ThisSongProps = {
   onFind: () => void
 }
 
-// How the song is played, what is done with it, each a plain button, and under
+// How the song is played, and for a finger how large its words are and its key,
+// which the mouse has over the sheet, what is done with it, each a plain button, and under
 // that what is set for it. A song from a link has only what works while it is
 // not kept.
 function SongPart(props: ThisSongProps & { isOpen: boolean }) {
   const { song, isLinked, isOpen, onChange, onDo } = props
+  const isByTouch = usePointer() === 'touch'
   return (
     <>
       <HowPlayed
@@ -217,6 +222,23 @@ function SongPart(props: ThisSongProps & { isOpen: boolean }) {
         onDuration={props.onDuration}
         onRefused={props.onNotice}
       />
+      {isByTouch && (
+        <fieldset className="settings own-settings">
+          <legend>Words and key</legend>
+          <div className="setting">
+            <span>Size of the words</span>
+            <WordSizes />
+          </div>
+          <Transpose
+            semitones={transposedBy(song)}
+            onChange={(to) => {
+              const by = String(to - transposedBy(song))
+              const { change } = TRANSPOSE.read(by, song)
+              if (change) onChange(change)
+            }}
+          />
+        </fieldset>
+      )}
       <div className="actions">
         {SONG_ACTIONS.map((action) => (
           <button

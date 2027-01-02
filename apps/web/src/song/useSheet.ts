@@ -31,22 +31,22 @@ function linesOf(sheet: HTMLElement): Element[] {
   return allLinesOf(sheet).filter((element) => element.checkVisibility())
 }
 
-function heightOf(sheet: HTMLElement, selector: string): number {
-  const bars = sheet.querySelector(selector)
-  return bars?.checkVisibility({ visibilityProperty: true })
-    ? bars.clientHeight
-    : 0
-}
+// What lies over the sheet at its top and at its foot: with a mouse its own rows,
+// and for a finger the round buttons, the bar, and what goes on over that.
+const OVER = '.song-head, .bar.top[data-bare]'
+const UNDER = '.song-foot, .going, .foot .cells'
 
-// The part of the sheet that no bar lies over, in the window's pixels.
+// The part of the sheet that none of that lies over, in the window's pixels.
 export function inSight(sheet: HTMLElement): { top: number; height: number } {
-  const over = heightOf(sheet, '.song-head')
-  // While the song is read, what is going has the foot to itself.
-  const under = heightOf(sheet, '.song-foot') || heightOf(sheet, '.going')
-  return {
-    top: sheet.getBoundingClientRect().top + over,
-    height: sheet.clientHeight - over - under,
-  }
+  const within = sheet.closest('.editor') ?? sheet
+  const boxesOf = (selector: string) =>
+    [...within.querySelectorAll(selector)]
+      .filter((bar) => bar.checkVisibility({ visibilityProperty: true }))
+      .map((bar) => bar.getBoundingClientRect())
+  const own = sheet.getBoundingClientRect()
+  const top = Math.max(own.top, ...boxesOf(OVER).map(({ bottom }) => bottom))
+  const end = Math.min(own.bottom, ...boxesOf(UNDER).map(({ top }) => top))
+  return { top, height: end - top }
 }
 
 // How far down the sheet a height of the window is, wherever it is scrolled to.

@@ -44,6 +44,9 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Songs
 
+- By touch a song has the frame of a score: the way back and Options at the top, and one bar at the foot with Play, Scroll, the shapes, Full screen, and Write. The size of the words and the key are in Options there.
+- A chord or a line of a song that is touched opens the circle a note has, or its menu at a right click: a chord goes higher or lower or is deleted, and a line is written in, added to, or deleted.
+- By touch the bars of a song stay while it plays, scrolls, or is turned, and go by “Full screen”, where a tap on a side turns the page.
 - A chord's new name that is being typed is taken, as Enter takes it, by Ctrl or ⌘ with S, and as the song is left or its page goes, each of which lost it.
 - A song's tempo is shown with the note it counts, as ♩ = 60, and is as many beats as are heard: dotted quarters in 6/8, 9/8, and 12/8, where it played slower than it said. “Make sheet music” and “Make a song” keep the speed, and a sheet may give the note too.
 - A strum pattern that plays can still be read in every look, light and dark, and the step that sounds has a frame.
@@ -430,6 +433,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- Where a piece stands in its list, as “1 of 2”, and the arrows to the one before and the next are in the middle of the top on every screen, and the bar they had at the foot is gone.
 - By touch the library's bar at the foot has Search, Import, Tools, and New, each with its word, drawn as the bar of a score is, where three of them were signs alone.
 - With a mouse every button that is only a sign says its name, and its key where it has one, in a list, a song, and the tools too, once the pointer rests on it.
 - In Riso a word of a line that is pressed, as “Sync” under the library is, has no half ring round it.

@@ -72,21 +72,14 @@ function showOpenPiece(): void {
     ?.scrollIntoView({ block: 'nearest' })
 }
 
-// What a score read in a list has under it: which score it is and where in the
-// list, which opens the list, between the ways to the one before and the next,
-// each in a corner where a thumb is. It stays while the other bars are away. By
-// touch it stands at the top with the way back, without the score's name, which
-// the page has.
-export function ListBar(props: {
-  title: string
-  list: ReadIn
-  isAtTop?: boolean
-}) {
-  const { list, isAtTop } = props
+// What anything read in a list has in the middle of the top: where it is in the
+// list, which opens the list, between the ways to the one before and the next. It
+// stays while the other bars are away.
+export function ListSteps({ list }: { list: ReadIn }) {
   const { name, place } = list
   const { previous, next } = place
   return (
-    <nav className={isAtTop ? 'list-steps' : 'list-bar'} aria-label={name}>
+    <nav className="list-steps" aria-label={name}>
       <button
         className="tool"
         aria-label="Previous score"
@@ -102,12 +95,6 @@ export function ListBar(props: {
         className="tool pieces-opener"
         onPointerDown={keepFocus}
       >
-        {!isAtTop && (
-          <>
-            <Icon name="list" />
-            <strong>{props.title}</strong>
-          </>
-        )}
         <span>
           {place.number} of {place.count}
         </span>

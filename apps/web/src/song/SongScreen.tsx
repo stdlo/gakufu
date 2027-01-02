@@ -1,7 +1,12 @@
 import type { ImportReport } from '@gakufu/core'
 import {
   chordNames,
+  moveChordAt,
+  placeInText,
+  shownName,
   withFields,
+  withoutChordAt,
+  withoutLine,
   type Song,
   type StrumPattern,
   type Told,
@@ -22,22 +27,23 @@ import { keepAwake } from '../awake.ts'
 import type { Named } from '../db.ts'
 import { HelpEntries } from '../Help.tsx'
 import { Help } from '../HelpPopover.tsx'
+import { HoldRing } from '../circle/HoldRing.tsx'
+import { saidOver } from '../circle/saidOver.ts'
 import { LinkedBar } from '../LinkedBar.tsx'
 import { setFullScreen, useFullScreen } from '../fullScreen.ts'
 import { useSaysGaveWay } from '../givingWay.ts'
 import { goBackTo } from '../goingBack.ts'
 import {
-  ListBar,
   openNeighbour,
   turnToNeighbour,
   wayBack,
   type ReadIn,
-} from '../ListBar.tsx'
+} from '../ListSteps.tsx'
 import { OPTIONS } from '../Options.tsx'
-import { isHandheld, pressedBy, usePointer } from '../pointer.ts'
+import { isHandheld, usePointer } from '../pointer.ts'
+import { tellRowHeight } from '../rowHeight.ts'
 import { takePrintRequest, usePrint } from '../print.ts'
 import { useScoreDress, useSettings } from '../settings.ts'
-import { SharedNote } from '../SharedNote.tsx'
 import type { SharedAs } from '../sharing.ts'
 import { useSwipe } from '../swiping.ts'
 import { duplicateSong } from './changeSongs.ts'
@@ -47,7 +53,7 @@ import {
   nameHeld,
   type ChordHeld,
 } from './ChordPopover.tsx'
-import { shapeOf } from './chordShapes.ts'
+import { namesFor, shapeOf } from './chordShapes.ts'
 import {
   makeRiffScore,
   makeSheetMusic,
@@ -61,6 +67,7 @@ import {
   redone,
   typed,
   undone,
+  withLineBroken,
   withTextClosed,
   withTextOpen,
   type SongEditing,
@@ -71,22 +78,27 @@ import type { SongAction } from './songActions.ts'
 import { saveChordPro, saveSongCopy, shareSong } from './songFiles.ts'
 import { TRANSPOSE, type Changed } from './songLine.ts'
 import { SongBar } from './SongBar.tsx'
+import { songChoices } from './songChoices.ts'
+import { SongCircle } from './SongCircle.tsx'
 import { songCommands } from './songCommands.ts'
 import { SongFind } from './SongFind.tsx'
+import { SongFoot } from './SongFoot.tsx'
+import { SongSaid } from './SongSaid.tsx'
 import { SongSheet } from './SongSheet.tsx'
-import { SongText } from './SongText.tsx'
+import { SongText, type Caret } from './SongText.tsx'
 import { SongTools, transposedBy } from './SongTools.tsx'
 import { useStaying } from './staying.ts'
 import { hearSound, hush, playChord, playPatternOn } from './sounding.ts'
 import { ThisSong } from './ThisSong.tsx'
-import { ToldBar } from './ToldBar.tsx'
 import { useGoer, useTimbre } from './useGoer.ts'
 import { useFingerTaps } from '../fingerTaps.ts'
-import { turnSheet, useSteadyPlace } from './useSheet.ts'
+import { usePicking, type Picked } from './usePicking.ts'
+import { chordId, turnSheet, useSteadyPlace } from './useSheet.ts'
 import { useSongKeys } from './useSongKeys.ts'
 import { sizeWithFingers } from './wordSize.ts'
 
 const KEEP_FIRST = 'Viewing. Keep the song to edit.'
+const START: Caret = { at: 0 }
 const UNREAD = 'The text can’t be read yet. Mend it or close it first.'
 
 function showPopover(id: string): void {
@@ -119,6 +131,9 @@ export function SongScreen(props: {
   // Whether it is asked if the text is closed all the same.
   const [asksToClose, setAsksToClose] = useState(false)
   const [finding, setFinding] = useState(false)
+  // Whether a finger changes what it taps.
+  const [isChanging, setChanging] = useState(false)
+  const [caret, setCaret] = useState(START)
   // What was last said, until the next thing is done.
   const [notice, setNotice] = useState<string>()
   // What came of the last “Share a link”, until something else is done.
@@ -138,6 +153,18 @@ export function SongScreen(props: {
   const isUnsaved = useUnsaved()
   const print = usePrint(setNotice)
   useSteadyPlace(sheet, isLinked ? undefined : song.id)
+  const isEditing = isChanging || text !== undefined
+  const picking = usePicking({
+    isEditing,
+    canHold: !isFull,
+    onPicked(picked) {
+      const name = chordNamed(picked)
+      if (name !== undefined) play(name)
+    },
+  })
+  // What was picked may be gone since, as by Undo.
+  const picked =
+    picking.picked && lineAt(picking.picked) ? picking.picked : undefined
   const timbre = useTimbre()
   const { goer, going } = useGoer(
     sheet,
@@ -166,15 +193,33 @@ export function SongScreen(props: {
     if (takePrintRequest(song.id)) print()
   }, [song.id, print])
 
+  function lineAt({ section, line }: Picked) {
+    return song.sections[section]?.lines[line]
+  }
+
+  // The name a picked chord is held under, or none for a line.
+  function chordNamed({ chord, ...place }: Picked): string | undefined {
+    return chord === undefined
+      ? undefined
+      : nameHeld(song, { place: { ...place, chord } })
+  }
+
+  // The name of a picked chord as the sheet has it.
+  function chordShown(what: Picked): string | undefined {
+    const name = chordNamed(what)
+    return name && shownName(song, namesFor(songShapes))(name)
+  }
+
   // What is said while the bars are away brings them back, for it is said there.
   function say(what: string | undefined) {
     setNotice(what)
     if (what) setFullScreen(false)
   }
 
-  // The bars go as the song is read on: its page is turned, or it goes by itself.
+  // With a mouse the bars go as the song is read on: its page is turned, or it goes
+  // by itself. A finger's stay until they are sent away, as a score's do.
   function readOn() {
-    if (isSteady && !text) setFullScreen(true)
+    if (isSteady && !text && !isByTouch) setFullScreen(true)
   }
   const isGoing = going.does !== 'nothing'
   const goOn = useEffectEvent(readOn)
@@ -239,7 +284,20 @@ export function SongScreen(props: {
     setFullScreen(false)
     if (isLinked) setNotice(KEEP_FIRST)
     else if (text) closeText()
-    else edit(withTextOpen)
+    else writeFrom(START)
+  }
+
+  function writeFrom(at: Caret) {
+    setCaret(at)
+    edit(withTextOpen)
+  }
+
+  // Opens the text at a line, or at a new one before or after it.
+  function writeAt(place: Picked, where: 'here' | 'before' | 'after') {
+    const { start, end } = placeInText(song, place)
+    writeFrom({ at: where === 'after' ? end + 1 : start })
+    if (where === 'here') return
+    edit((now) => withLineBroken(now, where === 'after' ? end : start))
   }
 
   function closeText() {
@@ -280,7 +338,49 @@ export function SongScreen(props: {
     )
   }
 
-  function hold(chord: ChordHeld, button: HTMLButtonElement) {
+  // A choice that was made on the circle of what is picked, or on its menu.
+  const choicesFor = (what: Picked) =>
+    songChoices(what, {
+      move(semitones) {
+        const { chord } = what
+        if (chord === undefined) return
+        const moved = moveChordAt(song, { ...what, chord }, semitones)
+        if (!change(() => ({ song: moved, told: [] }))) return
+        const name = nameHeld(moved, { place: { ...what, chord } })
+        if (name !== undefined) play(name)
+      },
+      showChord() {
+        const { chord, drawnIn } = what
+        if (chord === undefined) return
+        const place = { ...what, chord }
+        const id = chordId(drawnIn, place)
+        const button = document.getElementById(id)
+        const shownAs = chordShown(what)
+        if (button && shownAs) hold({ id, place, shownAs }, button)
+      },
+      write: (where) => writeAt(what, where),
+      remove() {
+        const { chord } = what
+        change((song) => ({
+          song:
+            chord === undefined
+              ? withoutLine(song, what)
+              : withoutChordAt(song, { ...what, chord }),
+          told: [],
+        }))
+        picking.letGo()
+        setNotice('Deleted.')
+      },
+      openFind: on.openFind,
+    }).filter(({ isForReading }) => isForReading || !isLinked)
+
+  function doneChanging() {
+    setChanging(false)
+    picking.letGo()
+    if (text) closeText()
+  }
+
+  function hold(chord: ChordHeld, button: HTMLElement) {
     setHeld(chord)
     // The popover stands under the button that has the keyboard.
     button.focus({ preventScroll: true })
@@ -350,7 +450,10 @@ export function SongScreen(props: {
     }
   }
 
-  const toggleFullScreen = () => setFullScreen(!isFull)
+  function toggleFullScreen() {
+    if (isByTouch) doneChanging()
+    setFullScreen(!isFull)
+  }
   const on = {
     undo,
     redo,
@@ -404,17 +507,23 @@ export function SongScreen(props: {
     print,
   })
 
-  // A tap on either side turns the page, and one in the middle takes the bars
-  // away or brings them back. With the mouse, on a song that is read in no list,
-  // it may be for selecting words while they are there.
+  // On the full screen a tap on either side turns the page, and one in the middle
+  // brings the bars back. While they are there a finger picks what it taps, and the
+  // mouse does the same as without them in a list, and selects words elsewhere.
   function onTap(event: React.MouseEvent) {
     const { target, currentTarget, clientX } = event
     const isOnControl =
       target instanceof Element &&
       target.closest('button, a, summary, form, .bar, .report') !== null
+    const isOnChord = target instanceof Element && target.closest('.chord')
+    if (isByTouch && !isFull && (!isOnControl || isOnChord)) {
+      setNotice(undefined)
+      picking.onTap(event)
+      return
+    }
     if (isOnControl || getSelection()?.isCollapsed === false) return
     setNotice(undefined)
-    if (!isFull && !list && pressedBy() !== 'touch') return
+    if (!isFull && !list) return
     const { left: edge, width } = currentTarget.getBoundingClientRect()
     const third = Math.floor(((clientX - edge) / width) * 3)
     if (third === 1) toggleFullScreen()
@@ -438,6 +547,40 @@ export function SongScreen(props: {
       }}
     />
   )
+  const said = (
+    <>
+      {isGoing && (
+        <GoingRow
+          going={going}
+          song={song}
+          isFull={isFull}
+          onStop={goer.stop}
+          onSpeed={goer.setSpeed}
+          onDuration={setDuration}
+        />
+      )}
+      <SongSaid
+        song={song}
+        isUnsaved={isUnsaved}
+        told={props.told}
+        onToldClosed={props.onToldClosed}
+        left={left}
+        onLeftClosed={() => setLeft(undefined)}
+        sharedAs={sharedAs}
+        onSharedClosed={() => setSharedAs(undefined)}
+        notice={notice}
+      />
+      {finding && (
+        <SongFind
+          commands={commands}
+          song={song}
+          onChange={change}
+          onRefused={setNotice}
+          onClose={() => setFinding(false)}
+        />
+      )}
+    </>
+  )
   return (
     <div
       className="editor"
@@ -448,17 +591,27 @@ export function SongScreen(props: {
         title={song.title}
         artist={song.artist}
         back={back}
-        canUndo={canUndo(editing)}
-        canRedo={editing.future.length > 0}
+        list={text ? undefined : list}
+        steps={{
+          canUndo: canUndo(editing),
+          canRedo: editing.future.length > 0,
+          onUndo: undo,
+          onRedo: redo,
+        }}
         hasText={!isLinked}
         isTextOpen={text !== undefined}
-        onUndo={undo}
-        onRedo={redo}
         onText={toggleText}
         isFull={isFull}
         onFull={toggleFullScreen}
       />
-      <div className="song-work" data-over-list={(list && !text) || undefined}>
+      {linked && (
+        <LinkedBar
+          {...linked}
+          id={song.id}
+          onKeep={() => ({ song: open.now().song })}
+        />
+      )}
+      <div className="song-work">
         <div
           className="song"
           ref={sheet}
@@ -469,82 +622,26 @@ export function SongScreen(props: {
           onClick={onTap}
           {...((isFull || isSteady) && swipe)}
         >
-          <div className="song-head">
-            {linked && (
-              <LinkedBar
-                {...linked}
-                id={song.id}
-                onKeep={() => ({ song: open.now().song })}
-              />
-            )}
-            {!isByTouch && tools}
-          </div>
-          <div className="page" {...dress}>
+          {!isByTouch && <div className="song-head">{tools}</div>}
+          <div className="page" {...dress} {...picking.handlers}>
             <SongSheet
               song={song}
               shapes={songShapes}
               held={held}
-              onHold={hold}
+              picked={picked}
+              onHold={(chord, button) => {
+                if (!isByTouch) hold(chord, button)
+              }}
               onPlay={play}
               onPlayPattern={strum}
             />
           </div>
-          <div className="song-foot">
-            {isGoing && (
-              <GoingRow
-                going={going}
-                song={song}
-                isFull={isFull}
-                onStop={goer.stop}
-                onSpeed={goer.setSpeed}
-                onDuration={setDuration}
-              />
-            )}
-            {isUnsaved && (
-              <div className="report">
-                <p className="problem" role="alert">
-                  Not saved: the browser refused to store it.
-                </p>
-                <button onClick={() => void saveNow().catch(() => undefined)}>
-                  Try again
-                </button>
-              </div>
-            )}
-            {props.told.length > 0 && (
-              <ToldBar
-                about="left out or changed."
-                told={props.told}
-                onClose={props.onToldClosed}
-              />
-            )}
-            {left && <ToldBar {...left} onClose={() => setLeft(undefined)} />}
-            {sharedAs && (
-              <SharedNote
-                shared={sharedAs}
-                onSaveCopy={() => saveSongCopy(song)}
-                onClose={() => setSharedAs(undefined)}
-              />
-            )}
-            {notice && (
-              <p className="notice" role="status">
-                {notice}
-              </p>
-            )}
-            {finding && (
-              <SongFind
-                commands={commands}
-                song={song}
-                onChange={change}
-                onRefused={setNotice}
-                onClose={() => setFinding(false)}
-              />
-            )}
-            {isByTouch && tools}
-          </div>
+          {!isByTouch && <div className="song-foot">{said}</div>}
         </div>
         {text && (
           <SongText
             text={text}
+            caret={caret}
             note={
               // The sheet has the names that sound, and the song those that
               // are held.
@@ -564,8 +661,53 @@ export function SongScreen(props: {
             }}
           />
         )}
+        {isByTouch && (
+          <div className="at-foot" {...saidOver(picking.held)}>
+            {said}
+          </div>
+        )}
       </div>
-      {list && !text && <ListBar title={song.title} list={list} />}
+      {isByTouch && !isFull && (
+        <div className="foot">
+          <div
+            className="under-score"
+            data-over-page={!text || undefined}
+            ref={tellRowHeight}
+          >
+            <SongFoot
+              going={going}
+              isPicked={picked !== undefined}
+              isEditing={isEditing}
+              onPlay={goer.togglePlaying}
+              onScroll={goer.toggleScrolling}
+              onFull={toggleFullScreen}
+              onWrite={toggleText}
+              onChange={(button) => {
+                setChanging(!isLinked)
+                picking.openFrom(button)
+              }}
+              onDone={doneChanging}
+            />
+          </div>
+        </div>
+      )}
+      <HoldRing ref={picking.ring} />
+      {picked && picking.held && (
+        <SongCircle
+          held={picking.held}
+          picked={picked}
+          chordName={chordShown(picked)}
+          isReading={!isEditing}
+          choices={choicesFor(picked)}
+          onChoose={({ isForReading, run }, stays) => {
+            if (!stays) picking.close()
+            if (isByTouch && !isForReading) setChanging(true)
+            run()
+          }}
+          onTake={picking.take}
+          onClose={isByTouch ? picking.close : picking.letGo}
+        />
+      )}
       <ChordPopover
         song={song}
         shapes={songShapes}

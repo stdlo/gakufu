@@ -19,7 +19,30 @@ export function transposedBy({ unmoved }: Song): number {
   return up > 6 ? up - 12 : up
 }
 
-// What is used most while a song is played, always in sight with it: the size of
+// How large the words are, a step down or up.
+export function WordSizes() {
+  const { songSize } = useSettings()
+  return (
+    <div className="sizes" role="group" aria-label="Size">
+      <button
+        aria-label="Smaller words"
+        disabled={!sizeFrom(songSize, -1)}
+        onClick={() => changeSize(songSize, -1)}
+      >
+        A−
+      </button>
+      <button
+        aria-label="Larger words"
+        disabled={!sizeFrom(songSize, 1)}
+        onClick={() => changeSize(songSize, 1)}
+      >
+        A+
+      </button>
+    </div>
+  )
+}
+
+// What a mouse has over a song, for what is used most while it is played: the size of
 // its words, its key, what has it go by itself, and whose shapes stand over it.
 export function SongTools(props: {
   // How far the song is from the key it was written in.
@@ -33,7 +56,7 @@ export function SongTools(props: {
   const { semitones, does, isWaiting, onTranspose } = props
   const isPlaying = does === 'playing'
   const starts = isPlaying ? 'Pause' : 'Play'
-  const { songSize, songShapes } = useSettings()
+  const { songShapes } = useSettings()
   return (
     <div
       className="bar song-tools"
@@ -41,22 +64,7 @@ export function SongTools(props: {
       aria-label="Song tools"
       onPointerDown={keepFocus}
     >
-      <div className="sizes" role="group" aria-label="Size">
-        <button
-          aria-label="Smaller words"
-          disabled={!sizeFrom(songSize, -1)}
-          onClick={() => changeSize(songSize, -1)}
-        >
-          A−
-        </button>
-        <button
-          aria-label="Larger words"
-          disabled={!sizeFrom(songSize, 1)}
-          onClick={() => changeSize(songSize, 1)}
-        >
-          A+
-        </button>
-      </div>
+      <WordSizes />
       <Transpose
         semitones={semitones}
         onChange={(to) => onTranspose(to - semitones)}

@@ -14,7 +14,7 @@ import { PieceBar, wordsOf } from './PieceBar.tsx'
 import { FLAT, REST, SHARP } from './pictures.ts'
 import { usePlaying, useWaiting } from './playback.ts'
 import { PictureOpener } from './PictureMenu.tsx'
-import { ListBar, type ReadIn } from './ListBar.tsx'
+import type { ReadIn } from './ListSteps.tsx'
 import { PlayTool } from './PlayTool.tsx'
 import { usePointer } from './pointer.ts'
 import { StepTools } from './StepTools.tsx'
@@ -73,7 +73,7 @@ export function TopBar(props: {
   // Whether Find is open.
   finding: boolean
   title: string
-  // The list that a finger goes through from here, where there is one.
+  // The list whose steps stand on the bar, where there is one.
   list: ReadIn | undefined
 }) {
   const { run, sidePanel, piano, title, list, isFull } = props
@@ -86,12 +86,12 @@ export function TopBar(props: {
         back={props.back}
         title={title}
         by={composer}
+        list={list}
         isFull={isFull}
         onFull={props.onFull}
         leastNeeded={leastNeededWords}
         isBare
       >
-        {list && <ListBar title={title} list={list} isAtTop />}
         {isFull && props.playing && (
           <div className="steps">
             <PlayTool run={run} />
@@ -106,6 +106,7 @@ export function TopBar(props: {
       back={props.back}
       title={title}
       by={composer}
+      list={list}
       isFull={isFull}
       onFull={props.onFull}
       leastNeeded={leastNeededWords}

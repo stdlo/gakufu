@@ -12,7 +12,7 @@ import { KEEP_TO_SAVE, SAVED, saveNow, useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
 import type { Held } from './circle/circles.ts'
 import { CircleTools } from './circle/CircleTools.tsx'
-import { heldAtUsualPlace } from './circle/usualPlace.ts'
+import { heldAtUsualPlace } from './circle/holding.ts'
 import { saidOver } from './circle/saidOver.ts'
 import { NOTHING } from './clearOfWork.ts'
 import { CompareBar } from './CompareBar.tsx'
@@ -65,12 +65,11 @@ import { loadSongs } from './lazy.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import {
   isOnlyRead,
-  ListBar,
   openNeighbour,
   turnToNeighbour,
   wayBack,
   type ReadIn,
-} from './ListBar.tsx'
+} from './ListSteps.tsx'
 import {
   endTyping,
   isReading,
@@ -715,7 +714,8 @@ export function EditorScreen(props: {
         run={run}
         back={wayBack(props.list)}
         title={title}
-        list={mode === 'view' ? props.list : undefined}
+        // A finger that changes the score has Undo and Redo there.
+        list={mode === 'view' || !isByTouch ? props.list : undefined}
         playing={playing}
         reading={reading}
         isFull={isFull}
@@ -870,9 +870,6 @@ export function EditorScreen(props: {
         )}
         {(isByTouch || held?.place === 'pointer') && !isTextOpen && (
           <CircleTools run={run} held={held} onHold={setHeld} />
-        )}
-        {props.list && !isByTouch && (
-          <ListBar title={title} list={props.list} />
         )}
         {!reading && (!isByTouch || hasKeyboard) && (
           <StatusLine

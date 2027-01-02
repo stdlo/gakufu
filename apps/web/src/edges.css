@@ -32,7 +32,7 @@
     background: var(--chrome);
   }
 
-  .editor > :is(.list-bar, .status) {
+  .editor > .status {
     padding-bottom: max(var(--space-4), var(--inset-bottom));
   }
 
@@ -69,14 +69,9 @@
     --foot-room: max(var(--space-12), var(--inset-bottom));
   }
 
-  /* The bar over the pages is what stands at that edge, and so is one under
-     them. */
+  /* The bar over the pages is what stands at that edge. */
   .pages-and-tools {
     --inset-top: 0px;
-  }
-
-  .pages-and-tools:has(~ .list-bar) {
-    --inset-bottom: 0px;
   }
 }
 
@@ -86,7 +81,6 @@
   .find-line,
   .verse-text,
   .report,
-  .list-bar,
   .plus-sheet > *,
   .issues header,
   .issues .lines,
