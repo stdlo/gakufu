@@ -288,6 +288,35 @@ test('“End” ends a piece before the next one, its end is moved with the keys
   assert.deepEqual(errors, [])
 })
 
+// The share of what is drawn in a part of the page that is nearly white.
+async function shareOfWhite(page: Page, part: Locator): Promise<number> {
+  const picture = (await part.screenshot()).toString('base64')
+  return page.evaluate(async (picture) => {
+    const response = await fetch(`data:image/png;base64,${picture}`)
+    const bitmap = await createImageBitmap(await response.blob())
+    const { width, height } = bitmap
+    const context = new OffscreenCanvas(width, height).getContext('2d')
+    if (!context) throw new Error('The browser draws no picture')
+    context.drawImage(bitmap, 0, 0)
+    const { data } = context.getImageData(0, 0, width, height)
+    let white = 0
+    for (let at = 0; at < data.length; at += 4) {
+      const [red = 0, green = 0, blue = 0] = data.slice(at, at + 3)
+      if (Math.min(red, green, blue) > 200) white += 1
+    }
+    return white / (width * height)
+  }, picture)
+}
+
+test('on a dark theme the pages to cut are light ink on a dark page', async () => {
+  const { page, errors } = await openBook({ colorScheme: 'dark' })
+  const strip = page.locator('.cut-page .strip').first()
+  await strip.locator('img').evaluate((img: HTMLImageElement) => img.decode())
+  const share = await shareOfWhite(page, strip)
+  assert.ok(share > 0.01 && share < 0.5, `${share} of it is white`)
+  assert.deepEqual(errors, [])
+})
+
 test('the numbers count on from one that is typed', async () => {
   const { page, errors } = await openBook()
   await page.getByLabel('Number or name').nth(1).fill('12')
