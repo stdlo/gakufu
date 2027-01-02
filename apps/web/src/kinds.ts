@@ -19,5 +19,5 @@ export const KIND_WORD: Record<Kind, string> = {
   playing: 'Sound and playback',
   files: 'Import and export',
   score: 'The score',
-  app: 'Undo, commands, and options',
+  app: 'Undo, and finding',
 }

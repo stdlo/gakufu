@@ -440,6 +440,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - ••• at the top right is about what is open, and on a row of the library about that piece, and opens one kind of sheet on every screen. It begins with “Find anything”, then Share, Save a copy as, Turn into, and Duplicate. It takes the place of Options, “+”, a row's own menu, and a score's, a song's, and a book's panels.
 - Settings are few and in sight: light or dark and syncing by “Gakufu”, the last row of •••, and every look, colour, paper, and size a page further, under “Look”.
+- Help says what there is now, in fewer than 900 words where it had 1,500.
 - An installed Gakufu is a plain window of the system’s: its own title bar, the shortcuts on its icon, and opening a file with it from the desktop are gone. Import, or a file dropped on the library, opens one.
 - “New” has no form: Piano, Recorder, Guitar, Song, and List each make one at a press, called “New tune”, “New song”, or “New list” until it is named, and a tune has 16 measures of 4/4 in C.
 - A list's own page has the frame of a score: the way back, its name, and Options at the top, with Read and Add, which opens the rest of the library to add from, on the bar at the foot by touch.

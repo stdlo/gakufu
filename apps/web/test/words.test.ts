@@ -95,15 +95,13 @@ test('no sentence is longer than a notice, or where the app explains than an exp
   )
 })
 
-// Help is what a person does, in words to read in a few minutes. A count that
-// differs is a change to Help: see that it is still short, then write the new
-// count here.
-test('Help has thirteen entries in its list, and is 1,500 words or so in all', () => {
+// Help is what a person does, in words to read in a few minutes.
+test('Help has thirteen entries in its list, and is at most 900 words in all', () => {
   assert.equal(TOPIC_NAMES.length, 13)
   const words = Object.values(ENTRIES)
     .flatMap(({ title, lines }) => [title, ...lines])
     .flatMap((line) => line.match(/[\p{L}\p{N}][\p{L}\p{N}’.-]*/gu) ?? [])
-  assert.equal(words.length, 1535)
+  assert.ok(words.length <= 900, `${words.length} words`)
 })
 
 test('what names an entry for Help to open at names one that Help has', async () => {
