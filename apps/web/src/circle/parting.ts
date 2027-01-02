@@ -22,6 +22,8 @@ export function part(
   picture.className = 'circle-layer circle-parting'
   picture.inert = true
   picture.append(circle.cloneNode(true))
+  // Nothing is cut out under it any more, which would trail behind it as it goes.
+  picture.querySelector('[data-lies-over]')?.removeAttribute('data-lies-over')
   // The words go at once, clear of those of a circle that takes its place.
   for (const word of picture.querySelectorAll('.word')) word.remove()
   picture.addEventListener('animationend', () => {

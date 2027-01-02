@@ -25,6 +25,11 @@ const CORNERS = [
   'border-bottom-left-radius',
 ]
 
+// How far inside the edge of what lies over it something is cut, in CSS pixels.
+// A cut may be a frame behind what moves over it, and its edge may be a hard one,
+// so that edge is kept under what lies over it.
+const UNDER_EDGE = 2
+
 // How far round a box its shadow may reach, in CSS pixels, which is left too.
 // Chromium leaves parts of the page undrawn where a clip reaches much further.
 const SHADOW = 60
@@ -60,18 +65,19 @@ function covers(): Cover[] {
     .sort((one, other) => one.layer - other.layer)
 }
 
-// The edge of what lies over a box, as a path from that box's corner.
+// Just inside the edge of what lies over a box, as a path from that box's corner.
 function edgeOf({ element, box }: Cover, { left, top }: DOMRect): string {
   const style = getComputedStyle(element)
   const [a = 0, b = 0, c = 0, d = 0] = CORNERS.map((corner) => {
     const radius = style.getPropertyValue(corner)
     const size = parseFloat(radius)
-    return radius.endsWith('%') ? (size / 100) * box.width : size
+    const own = radius.endsWith('%') ? (size / 100) * box.width : size
+    return Math.max(0, own - UNDER_EDGE)
   })
-  const x = box.left - left
-  const y = box.top - top
-  const right = x + box.width
-  const bottom = y + box.height
+  const x = box.left - left + UNDER_EDGE
+  const y = box.top - top + UNDER_EDGE
+  const right = box.right - left - UNDER_EDGE
+  const bottom = box.bottom - top - UNDER_EDGE
   return `M${x + a} ${y}H${right - b}A${b} ${b} 0 0 1 ${right} ${y + b}V${bottom - c}A${c} ${c} 0 0 1 ${right - c} ${bottom}H${x + d}A${d} ${d} 0 0 1 ${x} ${bottom - d}V${y + a}A${a} ${a} 0 0 1 ${x + a} ${y}Z`
 }
 
