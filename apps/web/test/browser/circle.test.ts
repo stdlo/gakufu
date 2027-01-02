@@ -2,10 +2,11 @@
 // it, and the button that opens it.
 // What a slide means is tested by itself, in `test/circle.test.ts`.
 
-import { stopClockIn } from './editorPage.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
+import type { Page } from 'playwright'
+import { stopClockIn } from './editorPage.ts'
 import {
   assertUsable,
   coverEdges,
@@ -760,6 +761,54 @@ test('a finger that comes down on a note has a ring round it from the start, and
   assert.equal(await ring.count(), 0)
   const middle = await middleOf(page)
   assert.ok(Math.hypot(middle.x - note.x, middle.y - note.y) <= 4)
+  await finger.up()
+  assert.deepEqual(errors, [])
+})
+
+// How large a thing is drawn at most, as a part of the size it stands at, at any
+// time of what moves it.
+function largestOf(page: Page, selector: string): Promise<number> {
+  return page.evaluate((selector) => {
+    const moved = document.querySelector<HTMLElement>(selector)
+    if (!moved) throw new Error(`There is no ${selector}`)
+    const motions = document
+      .getAnimations()
+      .filter((motion) => motion.effect instanceof KeyframeEffect)
+      .filter(({ effect }) =>
+        (effect as KeyframeEffect).target?.contains(moved),
+      )
+    const sizes: number[] = []
+    for (let time = 0; time <= 500; time += 10) {
+      for (const motion of motions) motion.currentTime = time
+      const { width } = moved.getBoundingClientRect()
+      sizes.push(width / moved.offsetWidth)
+    }
+    for (const motion of motions) motion.currentTime = 0
+    return Number(Math.max(...sizes).toFixed(2))
+  }, selector)
+}
+
+test('the ring round a finger fills for as long as the hold takes, and neither it nor the circle that grows out of it is ever drawn larger than it stands, which would have its edge jagged', async () => {
+  const { page, errors, finger } = await openApp()
+  await stopMotion(page)
+  await finger.down(await notehead(page, 1))
+  await page.locator('.hold-ring:not([hidden])').waitFor({ state: 'attached' })
+  assert.equal(await largestOf(page, '.hold-ring'), 1)
+  const empty = await page.locator('.hold-ring .fills').evaluate((line) => {
+    const [motion] = line.getAnimations()
+    if (!motion) return []
+    return [0, 250, 500].map((time) => {
+      motion.currentTime = time
+      return Math.round(
+        Number.parseFloat(getComputedStyle(line).strokeDashoffset),
+      )
+    })
+  })
+  const [atFirst = 0, halfway = 0, atLast] = empty
+  assert.ok(atFirst > halfway && halfway > 0, `${empty}`)
+  assert.equal(atLast, 0)
+  await circleOn(page).waitFor()
+  assert.equal(await largestOf(page, '.circle-plate'), 1)
   await finger.up()
   assert.deepEqual(errors, [])
 })

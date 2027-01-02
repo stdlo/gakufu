@@ -2,13 +2,13 @@
    is over in under a fifth of a second, and is never waited for: what was
    pressed is done in the first frame, and the motion only follows it. Only
    `opacity` and the transforms move, which the browser does by itself however
-   busy the page is, and nothing moves for who asked the system for less. What
-   closes is gone at once, and the music, and what a key does to it, is there
-   at once. */
+   busy the page is, and a ring that fills. Nothing moves for who asked the
+   system for less. What closes is gone at once, and the music, and what a key
+   does to it, is there at once. */
 :root {
   --motion: 140ms;
   --motion-quick: 110ms;
-  /* A little too far and back, as the circle of choices goes. */
+  /* A little too far and back. */
   --motion-spring: cubic-bezier(0.25, 1.5, 0.5, 1);
   /* Fast at first, and to rest without going past. */
   --motion-rest: cubic-bezier(0.2, 0, 0, 1);

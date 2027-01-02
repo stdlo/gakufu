@@ -180,8 +180,8 @@
   }
 
   /* The circle's plate and each round place on it are paper stickers with an
-     edge in ink. */
-  [data-look='label'] .circle > :is(.circle-plate, button) {
+     edge in ink, but for the one that is lit, which is filled to its rim. */
+  [data-look='label'] .circle > :is(.circle-plate, button:not([data-lit])) {
     border-color: var(--ink);
   }
 

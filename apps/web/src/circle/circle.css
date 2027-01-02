@@ -68,27 +68,45 @@
   font-weight: 600;
 }
 
-/* Round a choice that a finger has to rest on before it opens or is lit: a ring
-   that closes in on it for as long as that takes. */
+/* A ring that fills for as long as a finger has to rest, over a faint one that
+   says how far it goes. */
+.filling-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  rotate: -90deg;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+
+  > :first-child {
+    opacity: 0.2;
+  }
+
+  /* As long as the ring is round. */
+  > .fills {
+    stroke-dasharray: 264;
+  }
+}
+
+/* On the rim of a choice that a finger has to rest on before it opens or is
+   lit. */
 .circle-rest {
   position: absolute;
-  inset: -8px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
+  inset: -1px;
   pointer-events: none;
 }
 
-/* Round a finger that has come down on what has a circle: a ring that closes in
-   on it for as long as it has to rest there, wider than the finger, so that
-   the hold is seen from its start. A tap is over before it shows. */
+/* Round a finger that has come down on what has a circle, wider than the finger,
+   so that the hold is seen from its start. The circle then grows out of it. A
+   tap is over before it shows. */
 .hold-ring {
   position: fixed;
   z-index: 2;
   width: 88px;
   height: 88px;
   translate: -50% -50%;
-  border: 3px solid var(--accent);
-  border-radius: 50%;
   pointer-events: none;
   animation: show-hold 1ms 120ms both;
 }
@@ -148,8 +166,8 @@
   z-index: 1;
   background: var(--accent);
   border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent);
   color: var(--on-accent);
-  scale: 1.12;
 }
 
 .circle-layer .symbol,
@@ -222,13 +240,15 @@
    slide to it goes, and the one that is made falls into what it changes. It is
    all over in 180 milliseconds, a choice can be made at any time of it, and
    only `opacity` and the transforms move, which the browser does by itself
-   however busy the page is. The circle opens and closes as one, since a motion
-   for each choice takes longer than a frame to start on a slow processor. A
-   look may say how far it turns with `--circle-turn`, and how far a choice
-   spreads where it lands with `--circle-spread`. */
+   however busy the page is. Nothing is scaled past the size it stands at: a
+   browser may enlarge the picture it has of it, whose edge is then jagged. The
+   ring that fills is no picture that moves but a line, and is drawn in each
+   frame. The circle opens and closes as one, since a motion for each choice
+   takes longer than a frame to start on a slow processor. A look may say how
+   far it turns with `--circle-turn`. */
 @media screen and (prefers-reduced-motion: no-preference) {
   .circle {
-    animation: open-circle 150ms cubic-bezier(0.25, 1.5, 0.5, 1);
+    animation: open-circle 150ms var(--motion-rest);
   }
 
   .circle > .circle-middle {
@@ -236,24 +256,27 @@
   }
 
   .circle > button {
-    transition:
-      scale 110ms cubic-bezier(0.3, 1.9, 0.5, 1),
-      transform 110ms ease-out;
+    transition: transform 110ms ease-out;
   }
 
   /* A lit choice springs toward the finger, and from then on goes with it. */
   .circle > button[data-lit] {
     transform: translate(var(--lean, 0px, 0px));
-    transition-property: scale;
+    transition: none;
     animation: lean-choice 110ms cubic-bezier(0.3, 1.9, 0.5, 1);
   }
 
   .hold-ring {
-    animation: close-in 500ms ease-in both;
+    animation: show-hold 120ms 60ms both;
   }
 
-  .circle-rest {
-    animation: close-in 300ms linear both;
+  .hold-ring .fills {
+    animation: fill-ring 500ms both;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.7, 1);
+  }
+
+  .circle-rest .fills {
+    animation: fill-ring 300ms linear both;
   }
 
   /* As it goes, under the circle that takes its place. */
@@ -283,22 +306,18 @@
   }
 }
 
+/* From the size of the ring round the finger. It is solid from its first frame:
+   a look may frost what lies under it, which shows through while it fades. */
 @keyframes open-circle {
   from {
-    opacity: 0;
-    scale: 0.25;
-    rotate: var(--circle-turn, -15deg);
+    scale: 0.32;
+    rotate: var(--circle-turn, 0deg);
   }
 }
 
-@keyframes close-in {
+@keyframes fill-ring {
   from {
-    opacity: 0;
-    scale: 1.6;
-  }
-
-  25% {
-    opacity: 0.5;
+    stroke-dashoffset: 264;
   }
 }
 
@@ -332,7 +351,7 @@
 
   to {
     opacity: 0;
-    scale: var(--circle-spread, 1.1);
+    scale: 1;
     translate: calc(var(--to-x, 0px) - 50%) calc(var(--to-y, 0px) - 50%);
   }
 }

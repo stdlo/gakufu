@@ -2,9 +2,6 @@
    second thinned under each choice, and out of register under the one that is
    lit, which the first ink floods. */
 [data-look='riso'] {
-  /* A choice spreads where it lands, as ink does. */
-  --circle-spread: 1.9;
-
   .circle-layer .circle > button {
     background: var(--riso-wash);
     box-shadow: none;

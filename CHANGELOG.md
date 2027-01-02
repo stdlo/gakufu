@@ -598,6 +598,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- A ring fills round a finger that holds, and the circle grows out of it, with smooth edges. The same ring fills on the rim of a choice that waits for the finger.
 - The circle of a note has Higher, Lower, Add note, Length, Copy, More, and Delete, and Paste once something was copied. Sharp, Flat, Tie, and Slur are on the bar under it, each with its word, and Word, Finger, the octaves, and Repeat are in “More”.
 - Each tap on Higher or Lower is a step: the circle stays open for the next.
 - The circle of a measure has Add measure, Both staves, Copy, and Delete. Repeat signs are in “Measure”, under it.

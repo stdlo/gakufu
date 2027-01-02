@@ -8,6 +8,7 @@ import {
 import { flushSync } from 'react-dom'
 import { Icon } from '../icons.tsx'
 import { useLeaving } from '../leaving.ts'
+import { FillingRing } from './FillingRing.tsx'
 import { isOfThePage, type Choice, type Held } from './circles.ts'
 import { part } from './parting.ts'
 import { across, between, placeOf, type Point } from './ring.ts'
@@ -297,7 +298,9 @@ export function CircleMenu(props: {
                 <SignOf sign={choice.sign} />
                 {choice.word && <span className="word">{choice.word}</span>}
                 {choice.way === rest?.way && (
-                  <span className="circle-rest" key={rest.count} />
+                  <span className="circle-rest" key={rest.count}>
+                    <FillingRing />
+                  </span>
                 )}
               </button>
             )
@@ -317,7 +320,9 @@ export function CircleMenu(props: {
             }}
           >
             {rest?.way === 'middle' && (
-              <span className="circle-rest" key={rest.count} />
+              <span className="circle-rest" key={rest.count}>
+                <FillingRing />
+              </span>
             )}
             {litChoice ? (
               nameOf(litChoice)

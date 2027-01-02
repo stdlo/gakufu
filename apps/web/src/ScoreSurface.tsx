@@ -11,6 +11,7 @@ import {
 import { flushSync } from 'react-dom'
 import { setAtWork, workMoved } from './atWork.ts'
 import type { Held } from './circle/circles.ts'
+import { FillingRing } from './circle/FillingRing.tsx'
 import { byApp, EVENT_PLACE } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
 import { isReading, toNormal } from './modes.ts'
@@ -738,7 +739,9 @@ export function ScoreSurface(props: {
         </div>
       </div>
       <div className="passing-name" ref={passing} hidden />
-      <div className="hold-ring" ref={holding} hidden />
+      <div className="hold-ring" ref={holding} hidden>
+        <FillingRing />
+      </div>
     </>
   )
 }
