@@ -34,7 +34,7 @@ type StillMeasure = {
 function stillMeasure(
   measures: Measures,
   shape: Shape,
-  { plan, music }: System,
+  { plan, music, before: drawnThen }: System,
   offset: number,
   isWritten: boolean,
 ): StillMeasure {
@@ -44,7 +44,9 @@ function stillMeasure(
   if (width === undefined || !before) {
     return { width: 0, needed: widthIn(measures, shape, index), now: [] }
   }
-  const isSame = sameInputs(music[offset], measures.inputsOf(index))
+  const isSame =
+    sameInputs(music[offset], measures.inputsOf(index)) &&
+    sameInputs(drawnThen[offset], measures.drawnBefore(index))
   const now = isSame
     ? before.onsets
     : onsetsOf(measures.engravedAt(index).formatter)
@@ -205,7 +207,9 @@ function stillLine(
   }
   const music = musicOf(measures, line)
   const isWritten =
-    count !== plan.line.count || !sameInputs(old.music.flat(), music.flat())
+    count !== plan.line.count ||
+    !sameInputs(old.before[0], measures.drawnBefore(line.first)) ||
+    !sameInputs(old.music.flat(), music.flat())
   const own = music.map((_, offset) =>
     stillMeasure(measures, shape, old, offset, isWritten),
   )
@@ -221,6 +225,7 @@ function stillLine(
     const fits = wider > -SAME_WIDTH || roomTaken(kept) <= room
     return fits ? kept : undefined
   })
-  const still = planned(measures, shape, { line, widths, onsets }, plan.rooms)
+  const place = { line, widths, onsets }
+  const still = planned(measures, shape, place, old, plan.rooms)
   return withPlan(measures, shape, still, inputs, old, element, true)
 }

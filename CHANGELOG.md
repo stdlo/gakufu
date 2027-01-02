@@ -73,6 +73,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- A note whose pitch or length changes, one that is added, and one that is taken out show sooner.
 - A right click on a note, a rest, a word, a measure, or the page opens its menu at the pointer, with the circle's choices and the key of each, or the circle itself where that is chosen in Options.
 - Two words can be sung on one note: `Shift+Space` puts a space in a note's words, as does “Space”, under the lyric box for a mouse and under the score for a finger, and `Space` still goes to the next note.
 - `Space` in the lyric box goes on from a note that has several words already, where it put a space after them.

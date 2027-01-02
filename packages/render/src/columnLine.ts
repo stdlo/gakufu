@@ -4,6 +4,7 @@
 import type { Score } from '@gakufu/core'
 import { fillLine, justify, type Line } from './breakLines.ts'
 import type { SystemGeometry } from './geometry.ts'
+import { keptMeasures } from './keptMeasures.ts'
 import {
   NOTE_PADDING,
   SYSTEM_INDENT,
@@ -12,6 +13,7 @@ import {
 } from './layOut.ts'
 import { heldLinesKey } from './lyrics.ts'
 import { sameInputs, type Measures } from './measures.ts'
+import type { Paper } from './paper.ts'
 import { heldLines, planSystem, type SystemPlan } from './system.ts'
 import { leadingOut } from './tabMarks.ts'
 
@@ -40,9 +42,11 @@ export function isSameLook(a: Look, b: Look): boolean {
 export type System = {
   element: HTMLDivElement
   plan: SystemPlan
-  // What its plan was measured from, kept until its first drawing is made of
-  // it, or it is clear that there is none for now.
+  // What its plan was measured from and its drawing is made of, kept while it is
+  // near the screen: an edit lays out again only what it changed there.
   layout: SystemLayout | undefined
+  // What its drawing is on, while it has one.
+  paper: Paper | undefined
   // How tall it is on the page, in CSS pixels.
   height: number
   // What is drawn on it besides the music.
@@ -53,8 +57,10 @@ export type System = {
   // the same, and the system is redrawn when the two differ.
   inputs: unknown[]
   drawnFrom: unknown[] | undefined
-  // What decides how each of its measures is drawn.
+  // What decides how each of its measures is drawn, and what is drawn just
+  // before each.
   music: unknown[][]
+  before: unknown[][]
   // Whether it is kept still, as the line that notes are or were last written
   // in.
   isStill: boolean
@@ -346,6 +352,16 @@ export function musicOf(
   )
 }
 
+// What is drawn just before each measure of a line.
+export function drawnBefore(
+  measures: Measures,
+  { first, count }: Line,
+): unknown[][] {
+  return Array.from({ length: count }, (_, offset) =>
+    measures.drawnBefore(first + offset),
+  )
+}
+
 // What decides the plan of the system of a line, and its drawing.
 export function inputsOf(
   measures: Measures,
@@ -368,6 +384,7 @@ export function inputsOf(
     measures.runningInto(line.first),
     heldLinesKey(heldLines(measures.drawnTo(end), line)),
     leadingOut(measures.score, end),
+    ...measures.drawnBefore(line.first),
     ...musicOf(measures, line).flat(),
   ]
 }
@@ -376,7 +393,12 @@ type Planned = Pick<System, 'plan' | 'layout'>
 
 // The plan of the system of a line, from its measures, and the layout that it
 // was measured from.
-function newPlan(measures: Measures, line: Line, shape: Shape): Planned {
+function newPlan(
+  measures: Measures,
+  line: Line,
+  shape: Shape,
+  old: System | undefined,
+): Planned {
   const end = line.first + line.count
   const own: number[] = []
   for (let index = line.first; index < end; index += 1) {
@@ -389,20 +411,30 @@ function newPlan(measures: Measures, line: Line, shape: Shape): Planned {
     end === measures.count,
     openFrom(measures, shape, line),
   )
-  return planned(measures, shape, { line, widths })
+  return planned(measures, shape, { line, widths }, old)
 }
 
 // The plan of a system with its measures as wide as is said. `rooms` is the
-// room each staff takes at least.
+// room each staff takes at least, and `old` the system that was there before,
+// whose measures are taken as they are laid out where nothing about them is
+// another.
 export function planned(
   measures: Measures,
   shape: Shape,
   place: Pick<SystemPlan, 'line' | 'widths' | 'onsets'>,
+  old: System | undefined,
   rooms?: SystemPlan['rooms'],
 ): Planned {
   const { line } = place
   const end = line.first + line.count
   const marks = marksOf(measures, line, shape)
+  const kept = old?.layout
+    ? keptMeasures(
+        { place, music: musicOf(measures, line), marks },
+        { place: old.plan, music: old.music, marks: old.marks },
+        old.layout.measures,
+      )
+    : []
   const engraved = place.widths.map((_, offset) =>
     measures.takeEngraved(line.first + offset, marks.octaveMarks),
   )
@@ -413,6 +445,7 @@ export function planned(
     measures.warningWidth(end),
     marks,
     engraved,
+    kept,
     rooms,
   )
 }
@@ -435,10 +468,12 @@ export function withPlan(
     element,
     plan,
     layout,
+    paper: old?.paper,
     height: plan.height * shape.look.scale,
     marks: marksOf(measures, line, shape),
     inputs,
     music: musicOf(measures, line),
+    before: drawnBefore(measures, line),
     isStill,
     closeness: isStill || isAsClose ? CLOSEST : 1,
     drawnFrom: old?.drawnFrom,
@@ -477,6 +512,8 @@ export function systemFor(
   // Planning lays the whole system out, so the plan of a system that an edit
   // left alone is kept, however long the score is.
   const planned =
-    old && sameInputs(old.inputs, inputs) ? old : newPlan(measures, line, shape)
+    old && sameInputs(old.inputs, inputs)
+      ? old
+      : newPlan(measures, line, shape, old)
   return withPlan(measures, shape, planned, inputs, old, element)
 }

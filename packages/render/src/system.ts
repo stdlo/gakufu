@@ -26,6 +26,7 @@ import {
   putStaves,
   STAVE_HEADROOM,
   TAB_HEADROOM,
+  type LaidOutMeasure,
   type StaffLayout,
   type StaffPlace,
   type SystemLayout,
@@ -33,6 +34,7 @@ import {
   type SystemMeasures,
 } from './layOut.ts'
 import { drawMarks, type DrawnMark } from './marks.ts'
+import type { Paper } from './paper.ts'
 import { rowsOf } from './rowOrder.ts'
 import type { Spacing } from './onsets.ts'
 import { stackRows } from './rows.ts'
@@ -142,8 +144,9 @@ function roomOf(staff: StaffLayout, ink: Box[]): Room {
 
 // Where each staff of a system and its rows go, and how tall the system is, by
 // the ink of the system once it is laid out, which comes with it. `engraved`
-// has those of its measures that are engraved already and laid out nowhere yet.
-// `kept` is the room each staff takes at least in a line that is kept still.
+// has those of its measures that are engraved already and laid out nowhere yet,
+// and `kept` those laid out already as they would be. `had` is the room each
+// staff takes at least in a line that is kept still.
 export function planSystem(
   score: Score,
   written: Score,
@@ -151,10 +154,11 @@ export function planSystem(
   warningWidth: number,
   marks: SystemMarks,
   engraved: (EngravedMeasure | undefined)[],
-  kept: Room[] = [],
+  kept: (LaidOutMeasure | undefined)[],
+  had: Room[] = [],
 ): { plan: SystemPlan; layout: SystemLayout } {
   const measures = { ...place, held: heldLines(score, place.line) }
-  const layout = layOutSystem(score, written, measures, marks, engraved)
+  const layout = layOutSystem(score, written, measures, marks, engraved, kept)
   const staves: StaffPlace[] = []
   const rowLines: number[][] = []
   const rooms: Room[] = []
@@ -165,9 +169,9 @@ export function planSystem(
       staffInk(staff),
     )
     const needed = roomOf(staff, ink)
-    const had = kept[staff.index] ?? needed
-    const above = Math.max(needed.above, had.above)
-    const below = Math.max(needed.below, had.below)
+    const least = had[staff.index] ?? needed
+    const above = Math.max(needed.above, least.above)
+    const below = Math.max(needed.below, least.below)
     rooms.push({ above, below })
     // VexFlow draws the lines of a staff at whole units and its notes where
     // they are, so a staff and its tablature are put at whole ones.
@@ -182,7 +186,7 @@ export function planSystem(
     rowLines.push(lines)
   }
   const height = y + SYSTEM_GAP
-  const spacings = layout.measures.map(({ spacing }) => spacing)
+  const spacings = layout.measures.map(({ measure }) => measure.spacing)
   const plan = {
     ...measures,
     staves,
@@ -264,37 +268,55 @@ function addTexts(
   })
 }
 
-// Draws a system of the score as it is fitted to its line, as it is laid out,
-// where its plan has its staves.
-export function drawSystem(
+// Draws a measure on every staff, with its barlines.
+function drawMeasure(
   ctx: RenderContext,
+  score: Score,
+  { measure, staves }: LaidOutMeasure,
+  isSystemStart: boolean,
+): void {
+  for (const stave of measure.parts.flatMap((part) => part.staves)) {
+    stave.setContext(ctx).draw()
+  }
+  for (const { engraved, tabStave } of staves) {
+    drawNotes(ctx, engraved)
+    if (tabStave) for (const voice of engraved.tabVoices) voice.draw(ctx)
+  }
+  connect(ctx, measure.parts, score, measure.index, isSystemStart)
+}
+
+// Draws a system of the score as it is fitted to its line, as it is laid out,
+// where its plan has its staves. A measure that is on the paper already as it
+// is laid out stays there.
+export function drawSystem(
+  paper: Paper,
   score: Score,
   plan: SystemPlan,
   laidOut: SystemLayout,
 ): SystemGeometry {
   const layout = putStaves(laidOut, plan.staves)
-  layout.measures.forEach(({ index, parts }, offset) => {
-    for (const stave of parts.flatMap(({ staves }) => staves)) {
-      stave.setContext(ctx).draw()
+  const drawAlong = (ctx: RenderContext) => {
+    for (const staff of layout.staves) {
+      const { index, tab, beside, edges } = staff
+      drawBetweenNotes(ctx, staff)
+      const fingers = drawMarksOf(ctx, staff)
+      rowsOf(score, layout, staff).forEach((row, at) => {
+        row.draw(ctx, plan.rowLines[index]?.[at] ?? 0)
+      })
+      if (tab) drawStrings(ctx, tab, beside, edges)
+      addTexts(layout.geometry, staff, fingers)
     }
-    for (const { engraved, tab } of layout.staves) {
-      const notes = engraved[offset]
-      if (notes) drawNotes(ctx, notes)
-      for (const voice of tab?.voices[offset] ?? []) voice.draw(ctx)
-    }
-    connect(ctx, parts, score, index, offset === 0)
-  })
-  for (const staff of layout.staves) {
-    const { index, tab, beside, edges } = staff
-    drawBetweenNotes(ctx, staff)
-    const fingers = drawMarksOf(ctx, staff)
-    rowsOf(score, layout, staff).forEach((row, at) => {
-      row.draw(ctx, plan.rowLines[index]?.[at] ?? 0)
-    })
-    if (tab) drawStrings(ctx, tab, beside, edges)
-    addTexts(layout.geometry, staff, fingers)
+    for (const { tie } of layout.tiesAcross) tie.setContext(ctx).draw()
+    const right = layout.measures.at(-1)?.measure.right ?? 0
+    drawWarnings(ctx, score, plan, right)
   }
-  for (const { tie } of layout.tiesAcross) tie.setContext(ctx).draw()
-  drawWarnings(ctx, score, plan, layout.measures.at(-1)?.right ?? 0)
+  paper.show([
+    ...layout.measures.map((measure, offset) => ({
+      of: measure,
+      draw: (ctx: RenderContext) =>
+        drawMeasure(ctx, score, measure, offset === 0),
+    })),
+    { of: layout, draw: drawAlong },
+  ])
   return { height: plan.height, measures: layout.geometry }
 }

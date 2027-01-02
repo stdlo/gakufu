@@ -41,6 +41,7 @@ import {
   setMeasureMeta,
   setWords,
   setPickup,
+  shiftSteps,
   toggleHairpin,
   toggleLineStart,
   toggleOctaveLine,
@@ -65,6 +66,7 @@ import { engine } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
 import { address, libraryListed, newContext } from './app.ts'
 import { isHead, readMarks, type Box, type Mark } from './drawn.ts'
+import { drawings } from './laidOut.ts'
 
 type ScoreSize = 'small' | 'medium' | 'large'
 
@@ -3919,4 +3921,59 @@ test('the slashes of two voices are just over and just under the staff, away fro
   const stemTops = marksIn(over, 'stem').map(({ box }) => box.top)
   const name = over.find(({ text }) => text === 'Am')
   assert.ok(name && name.y < Math.min(...stemTops))
+})
+
+// The slur of the changed note passes over a triplet's bracket, which makes room
+// for it, and a slide goes along the tablature after that.
+test('a changed note has its own measure drawn again and no other, and its line is as one drawn whole', async () => {
+  const at = { part: 0, staff: 0, voice: 0 }
+  const note = { ...at, measure: 1, event: 2 }
+  const plain = written(
+    [
+      [
+        'E4/q G4/q A4/q G4/q',
+        'E4/h r/q (E3/q',
+        'D4/q3 D4/q3 D4/q3 B3/h)',
+        'E3/q B3/q G3/h',
+      ],
+    ],
+    { instrument: 'guitar' },
+  )
+  const before = setGlissando(
+    {
+      ...plain,
+      parts: plain.parts.map((part) => ({ ...part, showTab: true })),
+    },
+    { ...at, measure: 3, event: 0 },
+    'straight',
+  )
+  const page = await openDrawn(before, 1200)
+  await page.keyboard.press('e')
+  for (const key of [']', 'ArrowRight', 'ArrowRight']) {
+    await page.keyboard.press(key)
+  }
+  await page.keyboard.press('Control+ArrowUp')
+  const octaveUp = shiftSteps(before, [note], 7)
+  assert.deepEqual(
+    await drawings(page),
+    await drawings(await openDrawn(octaveUp, 1200)),
+  )
+  const notes = await page.evaluateHandle(() => [
+    ...document.querySelectorAll('.systems .vf-stavenote'),
+  ])
+  // This one is no higher than the others, so that the staff stays in its place.
+  await page.keyboard.press('[')
+  await page.keyboard.press('ArrowUp')
+  const first = { ...at, measure: 0, event: 0 }
+  assert.deepEqual(
+    await drawings(page),
+    await drawings(await openDrawn(shiftSteps(octaveUp, [first], 1), 1200)),
+  )
+  const stayed = await notes.evaluate((all) =>
+    all.map(({ isConnected }) => isConnected),
+  )
+  assert.deepEqual(
+    stayed,
+    [4, 3, 4, 3].flatMap((count, measure) => Array(count).fill(measure > 0)),
+  )
 })

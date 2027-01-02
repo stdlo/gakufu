@@ -106,7 +106,6 @@ export type StaffLayout = {
   index: number
   top: number
   staves: MeasureStave[]
-  tabStaves: TabStave[]
   engraved: EngravedStaff[]
   // Of each voice, its events in the order they are played.
   played: SungOver[][]
@@ -129,20 +128,34 @@ export type StaffLayout = {
   noteInk: Box[]
 }
 
-export type SystemLayout = {
-  line: Line
-  page: Page
-  measures: MeasureLayout[]
-  staves: StaffLayout[]
-  // The ties from one staff of a part to another.
-  tiesAcross: StaffTie[]
-  geometry: MeasureGeometry[]
-}
-
+// One measure on one staff, with the ink of its notes when the staff's top line
+// is at 0.
 type StaffMeasureLayout = {
   stave: MeasureStave
   tabStave: TabStave | undefined
   engraved: EngravedStaff
+  ink: Box[]
+}
+
+// One measure of a system laid out. Nothing in it goes by the system's other
+// measures, so one that stands where it stood is laid out again with them and
+// not anew.
+export type LaidOutMeasure = {
+  measure: MeasureLayout
+  // From the top staff down.
+  staves: StaffMeasureLayout[]
+  // Where its notes are when every staff is at the top of the page.
+  geometry: MeasureGeometry
+}
+
+export type SystemLayout = {
+  line: Line
+  page: Page
+  measures: LaidOutMeasure[]
+  staves: StaffLayout[]
+  // The ties from one staff of a part to another.
+  tiesAcross: StaffTie[]
+  geometry: MeasureGeometry[]
 }
 
 // Puts notes and text where their staves are now.
@@ -154,19 +167,45 @@ function putOnStaves(
   for (const voice of [...noteVoices, ...textVoices, ...roomlessVoices]) {
     for (const note of voice.getTickables()) note.setStave(stave)
   }
-  if (tabStave) for (const voice of tabVoices) voice.setStave(tabStave)
+  if (!tabStave) return
+  for (const voice of tabVoices) {
+    // A voice puts its notes on its own stave as it is drawn.
+    voice.setStave(tabStave)
+    for (const note of voice.getTickables()) note.setStave(tabStave)
+  }
+}
+
+// Puts the staves of a measure where they go down the page, or at its top where
+// no place is given.
+function putMeasure({ staves }: LaidOutMeasure, places: StaffPlace[]): void {
+  staves.forEach(({ stave, tabStave, engraved }, k) => {
+    const { top = 0, tab } = places[k] ?? {}
+    stave.setY(top - STAVE_HEADROOM)
+    tabStave?.setY((tab?.top ?? 0) - TAB_HEADROOM)
+    putOnStaves(engraved, stave, tabStave)
+  })
+}
+
+// Puts a measure that was drawn back as it was when it was laid out. What its
+// tuplets were moved out of the way of may be gone.
+function putBack(measure: LaidOutMeasure): void {
+  putMeasure(measure, [])
+  for (const { engraved } of measure.staves) {
+    for (const tuplet of engraved.tuplets) tuplet.moveBack()
+  }
 }
 
 // Lays out the measure that is `offset` measures into a system, and its notes
 // on each staff.
 function layOutMeasure(
   score: Score,
+  written: Score,
   { line, widths, onsets }: SystemMeasures,
   offset: number,
   x: number,
   marks: SystemMarks,
   engravedMeasure: EngravedMeasure | undefined,
-): { measure: MeasureLayout; staves: StaffMeasureLayout[] } | undefined {
+): LaidOutMeasure | undefined {
   const index = line.first + offset
   const meta = score.measures[index]
   const width = widths[offset]
@@ -175,7 +214,8 @@ function layOutMeasure(
   const { formatter, voices, roomlessVoices, ...music } =
     engravedMeasure ?? engraveMeasure(score, index, marks.octaveMarks)
   const parts: PartStaves[] = []
-  const staves = staffSlots(score).flatMap((slot, k) => {
+  const slots = staffSlots(score)
+  const dressed = slots.flatMap((slot, k) => {
     const engraved = music.staves[k]
     if (!engraved) return []
     const at = { x, y: -STAVE_HEADROOM, width }
@@ -185,7 +225,9 @@ function layOutMeasure(
       hasOctaveMarks: marks.octaveMarks,
     })
     const part = partOf(score, slot)
-    if (slot.staff === 0) parts.push({ part, staves: [] })
+    if (slot.staff === 0) {
+      parts.push({ instrument: part.instrument, staves: [] })
+    }
     parts.at(-1)?.staves.push(stave)
     const tuning = tabTuning(score, slot)
     let tabStave: TabStave | undefined
@@ -212,13 +254,26 @@ function layOutMeasure(
   if (held) putOnsets(formatter, held)
   const start = noteStart + NOTE_PADDING - x
   const spacing = { start, room, onsets: onsetsOf(formatter) }
-  for (const { stave, tabStave, engraved } of staves) {
+  const staves = dressed.map(({ stave, tabStave, engraved }) => {
     // VexFlow centres a fret on the left edge of the note over it.
     tabStave?.setNoteStartX(noteStart + HALF_HEAD)
     putOnStaves(engraved, stave, tabStave)
-  }
+    const ink = inkOf((ctx) => drawNotes(ctx, engraved))
+    return { stave, tabStave, engraved, ink }
+  })
   const span = { left: x, right: x + width, noteStart, noteEnd }
-  return { measure: { index, meta, parts, spacing, ...span }, staves }
+  const measure = { index, meta, parts, spacing, ...span }
+  // VexFlow settles how far a stem reaches when it first draws the note's beam,
+  // so where the notes are is read once their ink has been.
+  const geometry = {
+    measure: index,
+    ...span,
+    staves: slots.flatMap((slot, k) => {
+      const one = staves[k]
+      return one ? [staffGeometry(written, slot, measure, one)] : []
+    }),
+  }
+  return { measure, staves, geometry }
 }
 
 // The notes and rests of a staff in one measure, with what their marks and
@@ -345,27 +400,37 @@ function staffGeometry(
 // Lays out a system of the score as it is fitted to its line, given the score
 // as it is written too. Every staff and its tablature are at the top of the
 // page, for the ink of each says what room it takes. `engraved` has those of its
-// measures that are engraved already and laid out nowhere yet.
+// measures that are engraved already and laid out nowhere yet, and `kept` those
+// that are laid out already as they would be here.
 export function layOutSystem(
   score: Score,
   written: Score,
   place: SystemMeasures,
   marks: SystemMarks,
   engraved: (EngravedMeasure | undefined)[] = [],
+  kept: (LaidOutMeasure | undefined)[] = [],
 ): SystemLayout {
   const { line, widths, room } = place
   let x = SYSTEM_INDENT
   const laidOut = widths.flatMap((width, offset) => {
-    const measure = layOutMeasure(
-      score,
-      place,
-      offset,
-      x,
-      marks,
-      engraved[offset],
-    )
+    const left = x
     x += width
-    return measure ?? []
+    const before = kept[offset]
+    if (before) {
+      putBack(before)
+      return before
+    }
+    return (
+      layOutMeasure(
+        score,
+        written,
+        place,
+        offset,
+        left,
+        marks,
+        engraved[offset],
+      ) ?? []
+    )
   })
   const slots = staffSlots(score)
   const ties = score.parts.map((part, index) =>
@@ -396,7 +461,6 @@ export function layOutSystem(
       index: k,
       top: 0,
       staves: own.map(({ stave }) => stave),
-      tabStaves: own.flatMap(({ tabStave }) => tabStave ?? []),
       engraved: own.map(({ engraved }) => engraved),
       played,
       beside: besideOf(score, slot, line, played),
@@ -418,31 +482,19 @@ export function layOutSystem(
       ),
       edges,
     }
-    const noteInk = inkOf((ctx) => {
-      for (const engraved of staff.engraved) drawNotes(ctx, engraved)
-      drawBetweenNotes(ctx, staff)
-    })
+    const noteInk = [
+      ...own.flatMap(({ ink }) => ink),
+      ...inkOf((ctx) => drawBetweenNotes(ctx, staff)),
+    ]
     return { ...staff, noteInk }
   })
   return {
     line,
     page: { left: SYSTEM_INDENT, right: SYSTEM_INDENT + room },
-    measures: laidOut.map(({ measure }) => measure),
+    measures: laidOut,
     staves,
     tiesAcross: ties.flat().filter(({ from, to }) => from !== to),
-    // VexFlow settles how far a stem reaches when it first draws the note's
-    // beam, so where the notes are is read once their ink has been.
-    geometry: laidOut.map(({ measure, staves: own }) => ({
-      measure: measure.index,
-      left: measure.left,
-      right: measure.right,
-      noteStart: measure.noteStart,
-      noteEnd: measure.noteEnd,
-      staves: slots.flatMap((slot, k) => {
-        const one = own[k]
-        return one ? [staffGeometry(written, slot, measure, one)] : []
-      }),
-    })),
+    geometry: laidOut.map(({ geometry }) => geometry),
   }
 }
 
@@ -456,16 +508,9 @@ export function putStaves(
   layout: SystemLayout,
   places: StaffPlace[],
 ): SystemLayout {
+  for (const measure of layout.measures) putMeasure(measure, places)
   const staves = layout.staves.map((staff, k): StaffLayout => {
-    const { top = 0, tab } = places[k] ?? {}
-    staff.staves.forEach((stave) => stave.setY(top - STAVE_HEADROOM))
-    staff.tabStaves.forEach((stave) =>
-      stave.setY((tab?.top ?? 0) - TAB_HEADROOM),
-    )
-    staff.engraved.forEach((engraved, offset) => {
-      const stave = staff.staves[offset]
-      if (stave) putOnStaves(engraved, stave, staff.tabStaves[offset])
-    })
+    const { top = 0 } = places[k] ?? {}
     const noteInk = staff.noteInk.map((box) => movedDown(box, top - staff.top))
     return { ...staff, top, noteInk }
   })

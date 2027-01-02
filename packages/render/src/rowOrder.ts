@@ -206,7 +206,7 @@ function measuresRow(
   ) => void,
 ): Row | undefined {
   const { measures } = layout
-  if (staff.index > 0 || !measures.some(({ meta }) => isIn(meta))) {
+  if (staff.index > 0 || !measures.some(({ measure }) => isIn(measure.meta))) {
     return undefined
   }
   return {
@@ -214,7 +214,7 @@ function measuresRow(
     side: 'above',
     gap: GAP,
     draw: (ctx, line) => {
-      measures.forEach((measure, index) => {
+      measures.forEach(({ measure }, index) => {
         const stave = staff.staves[index]
         if (stave) drawIn(ctx, stave, measure, line)
       })
@@ -226,7 +226,7 @@ function measuresRow(
 function setupRow({ score, layout, staff }: Place): Row | undefined {
   const [start] = layout.measures
   const setup = setupText(partOf(score, staff.slot))
-  if (start?.index !== 0 || setup === '') return undefined
+  if (start?.measure.index !== 0 || setup === '') return undefined
   const text = new Element('TextNote.text')
   text.setText(setup)
   return {
@@ -234,7 +234,7 @@ function setupRow({ score, layout, staff }: Place): Row | undefined {
     least: 2,
     gap: GAP,
     draw: (ctx, line) => {
-      text.renderText(ctx, start.left, staff.top + line * SPACE)
+      text.renderText(ctx, start.measure.left, staff.top + line * SPACE)
     },
   }
 }

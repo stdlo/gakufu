@@ -2,12 +2,14 @@
 
 import {
   eventStarts,
+  isTiedOn,
   keyAlter,
   staffPosition,
   type Alter,
   type KeySignature,
   type Pitch,
   type Score,
+  type StaffMeasure,
 } from '@gakufu/core'
 import { measuresOf, partOf, type StaffSlot } from './staff.ts'
 import { tiesFrom, type NotePlace } from './ties.ts'
@@ -29,8 +31,8 @@ function placeKey({
 
 // A measure's notes in the order they sound, across its voices, the small
 // notes before an event ahead of its own.
-function inOrder(score: Score, slot: StaffSlot, measure: number): Placed[] {
-  return (measuresOf(score, slot)[measure]?.voices ?? [])
+function inOrder(measure: StaffMeasure | undefined): Placed[] {
+  return (measure?.voices ?? [])
     .flatMap((inVoice, voice) => {
       const starts = eventStarts(inVoice)
       return inVoice.events.map(({ notes, grace }, event) => ({
@@ -57,14 +59,12 @@ function inOrder(score: Score, slot: StaffSlot, measure: number): Placed[] {
 // The places on the staff whose last note in a measure was raised or
 // lowered against the key, with that alteration.
 function alteredIn(
-  score: Score,
-  slot: StaffSlot,
-  measure: number,
+  measure: StaffMeasure | undefined,
+  key: KeySignature | undefined,
 ): Map<number, Alter> {
-  const key = score.measures[measure]?.key
   const altered = new Map<number, Alter>()
   if (!key) return altered
-  for (const { pitch } of inOrder(score, slot, measure)) {
+  for (const { pitch } of inOrder(measure)) {
     if (pitch.alter === keyAlter(key, pitch.step)) {
       altered.delete(staffPosition(pitch))
     } else {
@@ -72,6 +72,27 @@ function alteredIn(
     }
   }
   return altered
+}
+
+const known = new WeakMap<
+  StaffMeasure,
+  { fifths: number; left: StaffMeasure | string }
+>()
+
+// What of a staff's measure in some key the one after it is drawn by, as
+// something that is the same for two measures only where the next is drawn the
+// same after either: which places on the staff it leaves raised or lowered, or
+// where a tie leads out of any of its notes, the measure itself.
+export function leftBy(
+  measure: StaffMeasure,
+  key: KeySignature,
+): StaffMeasure | string {
+  const before = known.get(measure)
+  if (before?.fifths === key.fifths) return before.left
+  const isTied = measure.voices.some(({ events }) => events.some(isTiedOn))
+  const left = isTied ? measure : [...alteredIn(measure, key)].join(' ')
+  known.set(measure, { fifths: key.fifths, left })
+  return left
 }
 
 // The notes of a staff's measure that a tie leads to from a note written
@@ -98,7 +119,8 @@ export function accidentalsOf(
   measure: number,
   key: KeySignature,
 ): { notes: boolean[][][]; grace: boolean[][][] } {
-  const voices = measuresOf(score, slot)[measure]?.voices ?? []
+  const measures = measuresOf(score, slot)
+  const voices = measures[measure]?.voices ?? []
   const notes = voices.map(({ events }) =>
     events.map((event) => event.notes.map(() => false)),
   )
@@ -106,9 +128,12 @@ export function accidentalsOf(
     events.map((event) => (event.grace?.pitches ?? []).map(() => false)),
   )
   const tied = tiedInto(score, slot, measure)
-  const before = alteredIn(score, slot, measure - 1)
+  const before = alteredIn(
+    measures[measure - 1],
+    score.measures[measure - 1]?.key,
+  )
   const inForce = new Map<number, Alter>()
-  for (const place of inOrder(score, slot, measure)) {
+  for (const place of inOrder(measures[measure])) {
     if (!place.isGrace && tied.has(placeKey(place))) continue
     const { pitch } = place
     const position = staffPosition(pitch)

@@ -75,12 +75,14 @@ export function eventGeometry(note: StaveNote): EventGeometry {
   }
 }
 
-// The same notes on a staff further down the page.
+// The same notes on a staff further down the page, with nothing written at them
+// yet.
 export function movedGeometry(staff: StaffGeometry, by: number): StaffGeometry {
   return {
     ...staff,
     top: staff.top + by,
     bottom: staff.bottom + by,
+    texts: [],
     voices: staff.voices.map((events) =>
       events.map((event) => ({
         ...event,

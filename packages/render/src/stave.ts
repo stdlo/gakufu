@@ -8,7 +8,7 @@ import {
   tempoBeatOf,
   type KeySignature,
   type MeasureMeta,
-  type Part,
+  type Instrument,
   type Score,
 } from '@gakufu/core'
 import {
@@ -333,7 +333,7 @@ export function signsWidth(score: Score, index: number): number {
   return Math.max(0, ...widths)
 }
 
-export type PartStaves = { part: Part; staves: Stave[] }
+export type PartStaves = { instrument: Instrument; staves: Stave[] }
 
 const END_CONNECTORS = {
   repeat: 'boldDoubleRight',
@@ -365,8 +365,8 @@ export function connect(
       'singleLeft',
     )
   }
-  for (const { part, staves } of parts) {
-    if (isSystemStart && part.instrument === 'piano') join(staves, 'brace')
+  for (const { instrument, staves } of parts) {
+    if (isSystemStart && instrument === 'piano') join(staves, 'brace')
     const [top] = staves
     if (top && showsRepeatStart(score, index)) {
       // The sign may stand after a clef and signatures.

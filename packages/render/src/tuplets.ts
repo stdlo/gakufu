@@ -49,6 +49,8 @@ function locationOf(side: Side): number {
 // A tuplet's number, with its bracket when no beam joins its notes. VexFlow
 // places it by its notes' stems, and knows nothing of the marks drawn there.
 export class StaffTuplet extends Tuplet {
+  private readonly ownOffset = this.options.yOffset
+
   // The side of its staff it stands on.
   getSide(): Side {
     return this.options.location === Tuplet.LOCATION_TOP ? 'above' : 'below'
@@ -64,6 +66,11 @@ export class StaffTuplet extends Tuplet {
   // Moves it down the page, or up by less than nothing.
   moveBy(distance: number): void {
     this.options.yOffset += distance
+  }
+
+  // Puts it where its own notes have it, wherever it was moved.
+  moveBack(): void {
+    this.options.yOffset = this.ownOffset
   }
 }
 

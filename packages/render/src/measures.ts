@@ -14,6 +14,7 @@ import {
   type Score,
   type StaffMeasure,
 } from '@gakufu/core'
+import { leftBy } from './accidentals.ts'
 import type { Line } from './breakLines.ts'
 import { engraveMeasure, type EngravedMeasure } from './engraveMeasure.ts'
 import {
@@ -65,9 +66,10 @@ type Widths = WeakMap<object, { inputs: unknown[]; width: number }>
 // notes on every staff, what the parts share about it, and its
 // neighbours' signatures, clefs, and endings.
 function inputsIn(score: Score, index: number): unknown[] {
+  const before = score.measures[index - 1]
   const inputs: unknown[] = [
     score.measures[index],
-    score.measures[index - 1],
+    before,
     score.measures[index + 1],
     score.measures.length === index + 1,
     pickupAfter(score, index),
@@ -88,9 +90,10 @@ function inputsIn(score: Score, index: number): unknown[] {
       // recalled in this one. The notes are kept as they sound, so what an
       // octave line over them, or one that ends at the barline before,
       // changes about how they are written is told apart from them.
+      const last = staff.measures[index - 1]
       inputs.push(
         staff.measures[index],
-        staff.measures[index - 1],
+        last && before && leftBy(last, before.key),
         staff.measures[index + 1]?.clef,
         octaveLinesKey(staff, index),
         octaveLinesKey(staff, index - 1),
@@ -228,6 +231,13 @@ export class Measures {
       this.running.push(value)
     }
     return this.running[index]
+  }
+
+  // What is drawn on each staff in the measure before `index`. A line that
+  // starts there draws on what leads in from its last notes.
+  drawnBefore(index: number): (StaffMeasure | undefined)[] {
+    this.fitTo(index, true)
+    return soundingStaves(this.drawn).map((measures) => measures[index - 1])
   }
 
   // Everything that decides how measure `index` is drawn.

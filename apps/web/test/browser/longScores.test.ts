@@ -183,10 +183,10 @@ function middle(values: number[]): number {
 // How many times the work of a pitch change in one line of music the same
 // change may take in 1,000 measures. Some of the work is done for every
 // measure, as the keys the lines are kept by are, and the long score's
-// page has more on it: in ten runs on a busy machine it took between 1.44
-// and 1.74 times the work. With the drawings not kept, so that each line
-// near the screen is drawn again where the one line is, it took between
-// 3.21 and 4.10 times.
+// page has more on it: in six runs on a busy machine it took between 1.88
+// and 2.07 times the work. With the drawings not kept, so that each line
+// near the screen is drawn again where the one line is, it took 3.69 and
+// 3.97 times.
 const MOST_TIMES_THE_WORK = 2.5
 
 // A window two screens high, which has more lines near it: so much the
@@ -240,12 +240,17 @@ test(
     await page.keyboard.press(']')
     await page.keyboard.press(']')
     await settle(page)
+    // A line that changed has something new in its drawing.
     const drawn = () =>
       page.evaluate(() => {
         const systems = [...document.querySelectorAll('.systems .system > svg')]
-        const before = systems.filter((svg) => svg.hasAttribute('data-seen'))
-        for (const svg of systems) svg.setAttribute('data-seen', '')
-        return { now: systems.length, anew: systems.length - before.length }
+        const anew = systems.filter((svg) =>
+          [...svg.children].some((child) => !child.hasAttribute('data-seen')),
+        )
+        for (const svg of anew) {
+          for (const child of svg.children) child.setAttribute('data-seen', '')
+        }
+        return { now: systems.length, anew: anew.length }
       })
     const { now } = await drawn()
     assert.ok(now > 1, `${now} systems are drawn`)

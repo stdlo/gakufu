@@ -6,7 +6,6 @@
 // first, and the others when the page has nothing else to do.
 
 import type { Score } from '@gakufu/core'
-import { Renderer } from 'vexflow/bravura'
 import {
   countFrom,
   endOf,
@@ -27,6 +26,7 @@ import {
 import { NEAR, PagePlace, topIn, type Place } from './columnPlace.ts'
 import { Measures, sameInputs } from './measures.ts'
 import { layOutSystem } from './layOut.ts'
+import { Paper } from './paper.ts'
 import { hasLessMotion, slideDown, slideLine } from './slide.ts'
 import { stillSystem } from './stillLine.ts'
 import { drawSystem } from './system.ts'
@@ -119,7 +119,10 @@ export class Column {
           const system = this.systems[index]
           if (!system) continue
           system.near = entry.isIntersecting
-          if (!system.near) continue
+          if (!system.near) {
+            system.layout = undefined
+            continue
+          }
           if (!system.isChecked) this.check(index, () => true)
           else if (this.draw(system)) drew = true
         }
@@ -307,7 +310,7 @@ export class Column {
     // near, however many systems an edit reflows.
     for (const system of made) {
       if (system.near) this.draw(system)
-      system.layout = undefined
+      else if (system.near === false) system.layout = undefined
     }
     settle?.()
     this.queueTurn()
@@ -412,8 +415,8 @@ export class Column {
       return
     }
     for (const system of made) {
+      if (system.near === false) system.layout = undefined
       if (system.near && this.draw(system)) changed = true
-      system.layout = undefined
     }
     if (changed) this.tellPlaced()
   }
@@ -495,20 +498,19 @@ export class Column {
   private draw(system: System): boolean {
     const { measures } = this
     if (!measures || !system.isChecked || this.isDrawn(system)) return false
-    system.element.replaceChildren()
-    const renderer = new Renderer(system.element, Renderer.Backends.SVG)
     const { width, look } = this.shape
-    const { scale } = look
-    renderer.resize(width, system.height)
-    const context = renderer.getContext()
-    context.scale(scale, scale)
-    const { plan, marks } = system
+    const { element, height, plan, marks } = system
+    const size = { width, height, scale: look.scale }
+    const place = JSON.stringify([size, plan.staves])
+    // What is drawn stays only where the whole page under it does.
+    if (system.paper?.place !== place) {
+      system.paper = new Paper(element, place, size)
+    }
     const score = measures.drawnTo(endOf(system))
-    const layout =
-      system.layout ?? layOutSystem(score, measures.score, plan, marks)
-    system.layout = undefined
-    system.geometry = drawSystem(context, score, plan, layout)
+    system.layout ??= layOutSystem(score, measures.score, plan, marks)
+    system.geometry = drawSystem(system.paper, score, plan, system.layout)
     system.drawnFrom = system.inputs
+    if (system.near === false) system.layout = undefined
     return true
   }
 
@@ -523,6 +525,7 @@ export class Column {
       const isKept = index >= first - KEPT_DRAWN && index <= last + KEPT_DRAWN
       if (isKept || system.drawnFrom === undefined) return
       system.element.replaceChildren()
+      system.paper = undefined
       system.drawnFrom = undefined
       system.geometry = undefined
     })
@@ -537,7 +540,11 @@ export class Column {
     ) {
       this.check(from, () => false)
     }
-    for (const system of this.systems) this.draw(system)
+    for (const system of this.systems) {
+      this.draw(system)
+      // Else a long score would hold what all of its lines were laid out as.
+      if (!system.near) system.layout = undefined
+    }
   }
 
   // The system a measure is on, with its drawing up to date. It is laid
