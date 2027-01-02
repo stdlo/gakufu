@@ -3,6 +3,7 @@ import { Icon } from './icons.tsx'
 import { factsOf, RowWords } from './LibraryRow.tsx'
 import { countInWords } from './Lists.tsx'
 import { idsIn, idsOf, type BookShown, type Row } from './shelf.ts'
+import { useSystemBack } from './systemBack.ts'
 
 // A box to tick. It is neither on nor off where only some of what it stands for
 // is chosen.
@@ -48,6 +49,7 @@ export function ChoosingRows(props: {
   onCancel: () => void
 }) {
   const { rows, chosen, first, count, hidden, onChoose } = props
+  useSystemBack(true, props.onCancel)
 
   // Ticks what stands for some ids.
   function tick(ids: string[]) {

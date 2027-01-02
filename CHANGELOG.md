@@ -604,6 +604,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- On Android the system's way back closes a sheet, a menu, a circle, or Options before it leaves the score, in a browser that tells the app of it, as Chrome does.
 - On an Android phone or tablet every button is 48 pixels high, as Android asks, where it was 44.
 - A ring fills round a finger that holds, and the circle grows out of it, with smooth edges. The same ring fills on the rim of a choice that waits for the finger.
 - The circle of a note has Higher, Lower, Add note, Length, Copy, More, and Delete, and Paste once something was copied. Sharp, Flat, Tie, and Slur are on the bar under it, each with its word, and Word, Finger, the octaves, and Repeat are in “More”.

@@ -6,6 +6,7 @@ import { isUnderTools } from './leaving.ts'
 import { OrderMenu } from './OrderMenu.tsx'
 import { keyName } from './keyNames.ts'
 import { Opener } from './Popover.tsx'
+import { useSystemBack } from './systemBack.ts'
 import { ToolsButton } from './ToolsButton.tsx'
 import { useWholeRow } from './wholeRow.ts'
 
@@ -67,6 +68,7 @@ export function LibraryHeader(props: {
     onSearch('')
     toggle.current?.focus()
   }
+  useSystemBack(isOpen, close)
 
   useEffect(() => {
     const goToSearch = (event: KeyboardEvent) => {

@@ -11,6 +11,7 @@ import type { HelpEntry } from './helpEntries.ts'
 import { Icon } from './icons.tsx'
 import { isPhoneSized } from './screenSizes.ts'
 import { focusScrollBox } from './ScrollBox.tsx'
+import { useSystemBack } from './systemBack.ts'
 
 // What the keyboard starts on in a popover: the control that is marked as its
 // start, in its heading or under it, or else its first control, and of a
@@ -286,6 +287,9 @@ export function Popover(props: {
   // What is in it is made when it is first opened, and kept unless it is to
   // be fresh, so that what was typed in it is there the next time.
   const [isMade, setMade] = useState(false)
+  // The browser closes one at the system's way back, but not one that stays.
+  const [isStaying, setStaying] = useState(false)
+  useSystemBack(isStaying, () => outer.current?.hidePopover())
   // The root says that a popover is open from as it opens until it closes,
   // or is taken off the page while open, which no event tells of.
   const unmark = useRef<() => void>(undefined)
@@ -348,6 +352,7 @@ export function Popover(props: {
       onToggle={(event) => {
         // React hands on what folds and unfolds inside it as well.
         if (event.target !== event.currentTarget) return
+        setStaying(staysOpen && event.newState === 'open')
         if (event.newState === 'open') {
           props.onOpen?.()
           return

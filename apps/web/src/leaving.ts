@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 import { noteScreen } from './helpOn.ts'
+import { hearsBack, useSystemBack } from './systemBack.ts'
 
 // What has the keyboard while it is open over the page.
 const COVERS =
@@ -105,7 +106,8 @@ export function closeOnPressOutside(): void {
 // Calls `onLeave` when something open over the page is left: at a press
 // outside `box`, when the focus goes to something else on the page, or when a
 // popover opens, which may leave the focus where it is. An
-// Escape calls `onEscape` wherever the focus is, and goes no further.
+// Escape, or the system's way back on Android, calls `onEscape` wherever the
+// focus is, and goes no further.
 // A blur that sends the focus nowhere is not leaving. Safari gives a
 // pressed button no focus, so a tap on one of the box's own buttons looks
 // like that, and so does putting a phone's keyboard away.
@@ -115,6 +117,7 @@ export function useLeaving(
   onLeave: () => void,
   onEscape: () => void,
 ): void {
+  useSystemBack(isOpen, onEscape)
   useEffect(() => {
     if (!isOpen) return
     const left = { box, onLeave }
@@ -129,7 +132,7 @@ export function useLeaving(
     const checkKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.stopPropagation()
-      onEscape()
+      if (!hearsBack()) onEscape()
     }
     leaving.add(left)
     document.addEventListener('focusin', checkFocus)
