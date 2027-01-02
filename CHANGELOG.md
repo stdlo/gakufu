@@ -6,6 +6,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Tools
 
+- While Record records, Ctrl or ⌘ with the comma opens Options no more than its button does.
 - On a computer the tuner and the metronome are windows over the score, which goes on under them. No window lies over another or over the note worked on, and “Tools” is a menu.
 - A take in Record or “Play in” that doesn't sound like what was chosen, as a piano taken for a whistle, says so over its notes, and a press hears the same recording again as a guitar, a piano, a whistle, or a recorder.
 - Record names no note while a guitar or a piano is recorded: of a chord it named one that nobody played. Their notes come once it is stopped, as before.

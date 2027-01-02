@@ -30,7 +30,7 @@ import { EditBar, TopBar } from './Bars.tsx'
 import type { KeptReport, Named } from './db.ts'
 import { arrange, type Side } from './desk.ts'
 import { saveCopy, saveMidi, saveMusicXml } from './download.ts'
-import { OPTIONS } from './Options.tsx'
+import { OPTIONS, showOptions } from './Options.tsx'
 import { useScoreDress, useSettings } from './settings.ts'
 import type { Command, Shell } from './command.ts'
 import {
@@ -454,7 +454,7 @@ export function EditorScreen(props: {
     showPiano: () => show('piano', true),
     hearSelected,
     openLookUp: () => document.getElementById(LOOK_UP)?.showPopover(),
-    openOptions: () => document.getElementById(OPTIONS)?.showPopover(),
+    openOptions: showOptions,
     openPlayIn: () => document.getElementById('play-in')?.showPopover(),
     print,
     toggleSource: toggleSourceShown,

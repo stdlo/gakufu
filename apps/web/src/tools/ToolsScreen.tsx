@@ -5,11 +5,17 @@ import {
   useSyncExternalStore,
   type ComponentType,
 } from 'react'
+import { useAppKey } from '../appKeys.ts'
 import { goBack, pageBefore } from '../goingBack.ts'
 import { HelpWithKeys } from '../HelpPopover.tsx'
 import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
-import { Options, OptionsOpener, WaysByTouch } from '../Options.tsx'
+import {
+  Options,
+  OptionsOpener,
+  showOptions,
+  WaysByTouch,
+} from '../Options.tsx'
 import { usePointer } from '../pointer.ts'
 import { Opener } from '../Popover.tsx'
 import { isInTools, PLAYED_IN, TOOLS } from './address.ts'
@@ -103,6 +109,8 @@ export function ToolsScreen({ from }: { from: string | undefined }) {
   useEffect(() => {
     document.title = `${playedIn ? 'Play in' : tool.name} · Gakufu`
   }, [tool, playedIn])
+
+  useAppKey('options', isBusy ? undefined : showOptions)
 
   const { Screen } = tool
   return (

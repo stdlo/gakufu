@@ -9,6 +9,10 @@ import { Opener, Popover } from './Popover.tsx'
 
 export const OPTIONS = 'options'
 
+export function showOptions(): void {
+  document.getElementById(OPTIONS)?.showPopover()
+}
+
 // What is open gives Options a part of its own: what that is called, as “This
 // score”, and what is in it.
 export type OwnOptions = { name: string; holds: ReactNode }
