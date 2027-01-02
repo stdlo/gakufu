@@ -27,7 +27,7 @@ import type { Told } from './pointer.ts'
 const REST_STAYS: Record<RestKept['why'], Told | string> = {
   'starts its measure': {
     keys: 'No note before it to hold. Type a note over it in Notes.',
-    touch: 'No note before it to hold. “Piano keys” writes over it.',
+    touch: 'No note before it to hold. “Notes” writes over it.',
   },
   'alone in its measure': 'The measure has only rests. Delete the measure.',
   'in a tuplet': 'This rest stays: it is in a tuplet.',

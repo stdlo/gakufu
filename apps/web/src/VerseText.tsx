@@ -128,7 +128,7 @@ export function VerseText() {
       <textarea
         ref={box}
         autoFocus
-        aria-label="Words as text"
+        aria-label="Paste a verse"
         placeholder="- splits, _ holds, ~ joins"
         rows={4}
         autoCapitalize="none"

@@ -161,7 +161,7 @@ export const THROUGH_THE_MODES: {
   { press: 'm', word: 'Measures' },
   { press: 'w', word: 'Words' },
   { press: 'Escape', word: 'Edit' },
-  { press: 'q', word: 'Chord names' },
+  { press: 'q', word: 'Chords' },
   { press: 'Escape', word: 'Edit' },
   { press: 'Escape', word: 'View' },
   // The key of each mode, straight from viewing.
@@ -171,7 +171,7 @@ export const THROUGH_THE_MODES: {
   { press: '#', word: 'Fingers' },
   { press: 'Escape', word: 'Edit' },
   { press: 'Escape', word: 'View' },
-  { press: 'q', word: 'Chord names' },
+  { press: 'q', word: 'Chords' },
   { press: 'Escape', word: 'Edit' },
   { press: 'Escape', word: 'View' },
   { press: 'w', word: 'Words' },
@@ -182,7 +182,7 @@ export const THROUGH_THE_MODES: {
   { press: 'Escape', word: 'View' },
   { click: 'Edit', word: 'Edit' },
   { click: 'Notes', word: 'Notes' },
-  { click: 'Measures', word: 'Measures' },
+  { click: 'Whole measure', word: 'Measures' },
   { click: 'Words', word: 'Words' },
   // Edit, pressed while it is on, goes back to viewing.
   { click: 'Edit', word: 'View' },

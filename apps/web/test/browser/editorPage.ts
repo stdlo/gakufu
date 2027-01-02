@@ -306,7 +306,7 @@ export function listed(page: Page): Promise<string[]> {
 }
 
 export function versesBox(page: Page) {
-  return page.getByRole('textbox', { name: 'Words as text' })
+  return page.getByRole('textbox', { name: 'Paste a verse' })
 }
 
 // Opens the verses as text from the box of the selected note.

@@ -250,13 +250,34 @@
   }
 }
 
-/* On a short phone held upright the score has little room over the keys,
-   which are as high as a finger there and no higher. */
+/* On a low phone held upright the keys leave half of it to the score. */
+@media (max-width: 520px) and (max-height: 740px) {
+  :where(:root[data-pointer='touch']) {
+    .entry-piano {
+      --black-height: 52px;
+      --white-height: 44px;
+    }
+  }
+}
+
+/* On a short one they are as high as a finger and no higher, and over them are the
+   lengths alone: a tap on a staff writes for its hand, and Done puts them away. */
 @media (max-width: 520px) and (max-height: 600px) {
   :where(:root[data-pointer='touch']) {
     .entry-piano {
       --black-height: 44px;
       --white-height: 44px;
+    }
+  }
+
+  :root[data-pointer='touch'] .window[data-name='piano'] > header {
+    > h2:has(+ .lengths),
+    > .lengths ~ * {
+      display: none;
+    }
+
+    &:has(> .lengths) {
+      grid-template: 'lengths' auto / minmax(0, 1fr);
     }
   }
 }

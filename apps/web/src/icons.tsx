@@ -51,6 +51,9 @@ const PATHS = {
   float: 'M3 9V5h18v14h-6M3 13h8v7H3z',
   fit: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   check: 'M5 12l5 5 9-10',
+  // Three notes on one stem.
+  chord:
+    'M14 19a3 2 0 1 1-6 0 3 2 0 0 1 6 0zM14 14a3 2 0 1 1-6 0 3 2 0 0 1 6 0zM14 9a3 2 0 1 1-6 0 3 2 0 0 1 6 0zM14 19V3',
   // A letter, for the name of a note.
   letter: 'M5 19l7-15 7 15M8 13h8',
   // A neck with its strings and a fret, and a pipe with its holes.

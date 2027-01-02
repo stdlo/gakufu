@@ -9,14 +9,7 @@ import type { Page } from 'playwright'
 import { address } from './app.ts'
 import { chooseFiles } from './keptBook.ts'
 import { printedPdf } from './madeBook.ts'
-import {
-  change,
-  chooseOnCircle,
-  newSong,
-  openApp,
-  openSample,
-  press,
-} from './phonePage.ts'
+import { change, newSong, openApp, openSample, press } from './phonePage.ts'
 import { soundFile } from './soundFile.ts'
 
 const SOURCE = fileURLToPath(new URL('../../src/', import.meta.url))
@@ -121,6 +114,9 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   }
 
   await fetchLooks(page)
+  await press(page, 'Search')
+  await look()
+  await press(page, 'Close search')
   await lookIn('Options')
   await press(page, 'Options')
   await page
@@ -187,14 +183,13 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await look()
   await close()
   await change(page, 'Fingering')
-  // A note with no word is asked for the verses as text first.
-  await chooseOnCircle(page, 'More')
-  await press(page, 'Word')
+  await change(page, 'Words')
+  await page.locator('.text-entry').waitFor()
+  await look()
+  await press(page, 'Paste a verse')
   await page.locator('.verse-text').waitFor()
   await look()
   await press(page, 'Cancel')
-  await page.locator('.text-entry').waitFor()
-  await look()
   await change(page, 'Measure')
   await look()
   await close()

@@ -1213,7 +1213,7 @@ test('no screen shows a “?”, nor two buttons for Help', async () => {
   assert.deepEqual(errors, [])
 })
 
-test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Chords, or More', async () => {
+test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Words as text, or More', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
   // A name that a mode, a menu, or a command had. Help's list of its other
@@ -1228,7 +1228,7 @@ test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Ch
           .filter((one) => one.checkVisibility())
           .filter(
             (one) =>
-              /\b(stack|lyrics)\b|^chords\b/i.test(one.textContent.trim()) ||
+              /\b(stack|lyrics|as text)\b/i.test(one.textContent.trim()) ||
               (one.matches('button') && one.textContent.trim() === 'More'),
           )
           .map((one) => one.textContent),
@@ -1240,7 +1240,7 @@ test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Ch
     ['o', 'Notes · Chord'],
     ['w', 'Words'],
     ['Escape', 'Edit'],
-    ['q', 'Chord names'],
+    ['q', 'Chords'],
     ['Escape', 'Edit'],
     ['m', 'Measures'],
     ['Escape', 'Edit'],
@@ -1262,7 +1262,7 @@ test('no bar, menu, status line, Help, or Find of a score says Stack, Lyrics, Ch
   await page.keyboard.press('Escape')
   // Find lists every command there is.
   await page.keyboard.press(':')
-  await page.getByRole('option', { name: /^Words mode/ }).waitFor()
+  await page.getByRole('option', { name: 'Words W' }).waitFor()
   assert.deepEqual(await old(), [], 'Find')
   assert.deepEqual(errors, [])
 })
@@ -1592,7 +1592,7 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
       await page.getByRole('button', { name: 'Change', exact: true }).tap()
       await page.getByRole('menu').waitFor()
       assert.deepEqual(
-        await faintOnSheer(page, '.circle, .score-bar'),
+        await faintOnSheer(page, '.circle, .cells'),
         [],
         `the circle and the bar, ${worn}`,
       )
@@ -1716,7 +1716,7 @@ for (const scheme of ['light', 'dark'] as const) {
     ['Riso', { look: 'riso' }],
     ['Material', { look: 'material' }],
   ] as const) {
-    test(`on a phone in ${name}, in the ${scheme}, the row under a score is drawn as the library’s is, and what is said over it has the same buttons`, async () => {
+    test(`on a phone in ${name}, in the ${scheme}, the bar under a score is drawn as the library’s is, and what is said over it has the same buttons`, async () => {
       const { page, errors } = await openWith(
         { ...settings },
         { ...PHONE, colorScheme: scheme },
@@ -1724,9 +1724,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await coverEdges(page, { top: 59, bottom: 34 })
       const ofLibrary = await rowDrawn(
         page,
-        '.library > header',
-        'button[aria-label="Search"]',
-        'button.primary',
+        '.cells',
+        '.tool:not(.primary)',
+        '.tool.primary',
       )
       const button = (name: string) =>
         page.getByRole('button', { name, exact: true })

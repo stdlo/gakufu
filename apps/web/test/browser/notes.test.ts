@@ -257,7 +257,7 @@ test('a piano key only sounds while viewing, nor changes a score from a link, an
   for (const [name, key] of [
     ['Fingers', '#'],
     ['Words', 'w'],
-    ['Chord names', 'q'],
+    ['Chords', 'q'],
     ['Measures', 'm'],
   ] as const) {
     await page.keyboard.press(key)

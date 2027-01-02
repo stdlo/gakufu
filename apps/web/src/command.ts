@@ -123,12 +123,11 @@ export type Answer = {
   meaning?: string
 }
 
-// The modes that a finger writes in with a kit of buttons. Notes and measures that
-// are written already are changed by the circle, which `circles.ts` has the
-// choices of.
-export type KitMode = Exclude<EditingMode['name'], 'normal' | 'measures'>
+// The modes that a finger writes in with the keyboard. Notes and measures that are
+// written already are changed by the circle, which `circles.ts` has the choices of.
+export type KeyboardMode = Exclude<EditingMode['name'], 'normal' | 'measures'>
 
-// Where a finger has a button besides in a kit: on a bar over the page or under
+// Where a finger has a button besides on the keyboard: on a bar over the page or under
 // it, in “This score” or at the foot of Options, or in “More”: first there, among
 // what is added to the music, among what changes it, or among what is done with
 // the whole score. What has no place is found by the search there.
@@ -191,10 +190,10 @@ export type Command = {
   isRare?: true
   // What it puts on the page.
   picture?: Picture
-  // The kits a finger has its button in, each by its mode.
-  kits?: KitMode[]
+  // The tabs of the keyboard a finger has its button with, each by its mode.
+  keyboard?: KeyboardMode[]
   // Where else a finger has its button. One in “More” is there wherever the
-  // kit or the circle has none for it. One with neither is in the menu that
+  // keyboard or the circle has none for it. One with neither is in the menu that
   // `button` names, or else is found by the search there.
   touch?: TouchPlace
   // The command whose button does the same for a pointer, when this one

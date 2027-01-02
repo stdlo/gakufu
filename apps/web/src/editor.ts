@@ -104,8 +104,9 @@ export type Mode =
 
 export type EditingMode =
   // Keys move, select, and change what is selected. While `selecting`, a
-  // move takes the selection on to where it goes.
-  | { name: 'normal'; selecting?: true }
+  // move takes the selection on to where it goes. While `marking`, a finger has
+  // the marks at the foot of the screen, and a tap only selects.
+  | { name: 'normal'; selecting?: true; marking?: true }
   // Notes typed go in at the cursor. While stacking, notes typed, clicked,
   // or picked go into the selected note or chord. While `typing`, the letters
   // of a computer's keyboard are the keys of the piano.
@@ -137,13 +138,14 @@ export const MODE_WORD: Record<ModeName, string> = {
   notes: 'Notes',
   fingers: 'Fingers',
   lyrics: 'Words',
-  chords: 'Chord names',
+  chords: 'Chords',
   measures: 'Measures',
 }
 
 export const VIEW: Mode = { name: 'view' }
 export const READING: Mode = { name: 'view', reading: true }
 export const NORMAL: EditingMode = { name: 'normal' }
+export const MARKING: EditingMode = { name: 'normal', marking: true }
 export const NOTES: EditingMode = { name: 'notes', stacking: false }
 
 // Copied events that follow one another in a voice, the staff and the voice

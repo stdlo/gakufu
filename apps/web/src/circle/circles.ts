@@ -18,6 +18,7 @@ import {
   apply,
   firstEvent,
   hasEvent,
+  MARKING,
   NORMAL,
   sameEvent,
   type EditingMode,
@@ -26,6 +27,7 @@ import {
 import type { IconName } from '../icons.tsx'
 import { nextLength } from '../lengths.ts'
 import { commandById } from '../lookup.ts'
+import { isMarking } from '../modes.ts'
 import { DOT, FLAT, LENGTH_GLYPH, SHARP } from '../pictures.ts'
 import {
   isPlaying,
@@ -523,7 +525,7 @@ export function modeFor(
   { kind, isOnEveryStaff = false }: Pick<Chosen, 'kind' | 'isOnEveryStaff'>,
   { mode }: Editor,
 ): EditingMode {
-  if (kind !== 'measure') return NORMAL
+  if (kind !== 'measure') return isMarking({ mode }) ? MARKING : NORMAL
   const staves = isOnEveryStaff ? 'part' : 'one'
   return mode.name === 'measures'
     ? { ...mode, staves }

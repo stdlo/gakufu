@@ -85,32 +85,28 @@ export async function closeCircle(page: Page): Promise<void> {
   await page.locator('.circle.is-chosen').waitFor({ state: 'detached' })
 }
 
+const TABS = ['Notes', 'Words', 'Chords', 'Fingers', 'Marks']
+
 // Goes to changing the score with a finger, with nothing open over it, or to
-// something else by its name in More: 'Piano keys', 'Word'. A note with no word
-// has the verses as text at “Word”, which is left here for the box for one word.
+// something else by its name: a tab of the keyboard, or what More has.
 export async function change(page: Page, what?: string): Promise<void> {
   const mode = await modeNow(page)
-  if (what === 'Piano keys' && mode === 'notes') return
   if (!what) {
     if (mode !== 'view') return
     await openCircle(page)
     await closeCircle(page)
     return
   }
-  const kit = page.getByRole('toolbar', { name: 'Changing the score' })
-  if (await kit.isVisible()) {
-    await press(page, 'More to put on or do')
-  } else {
-    await chooseOnCircle(page, 'More')
+  const keyboard = page.getByRole('toolbar', { name: 'Writing' })
+  if (await keyboard.isVisible()) {
+    if (TABS.includes(what)) return press(page, what)
+    await press(page, mode === 'notes' ? 'More' : 'Done')
   }
+  if (mode !== 'notes') await chooseOnCircle(page, 'More')
   await page
     .getByRole('dialog', { name: 'More' })
     .getByRole('button', { name: what, exact: true })
     .tap()
-  if (what !== 'Word') return
-  await page.locator('.verse-text, .text-entry').waitFor()
-  const cancel = page.getByRole('button', { name: 'Cancel' })
-  if (await cancel.isVisible()) await cancel.tap()
 }
 
 // Taps choices of the circle one after another, and opens it first where it is
@@ -470,7 +466,7 @@ export function places(page: Page): Promise<Record<string, number>> {
       if (box.scrollTop !== 0) found[`${name} down`] = box.scrollTop
     }
     const bars =
-      '.bar.top, .cells, .status, .library > header, .popover:popover-open, .song-head, .song-foot'
+      '.bar.top, .cells, .status, .popover:popover-open, .song-head, .song-foot'
     for (const bar of document.querySelectorAll(bars)) {
       const name = bar.className || bar.localName
       found[`the place of ${name}`] = bar.getBoundingClientRect().top

@@ -39,9 +39,9 @@ import {
   swipeOn,
 } from './phoneScreenPage.ts'
 
-test('a phone has small letters, and controls as high as a finger needs', async () => {
+test('a phone has small letters, and a bar as high as its sign and its word need', async () => {
   const { page, errors } = await openApp()
-  assert.deepEqual(await sizes(page), { letters: 14, control: 44 })
+  assert.deepEqual(await sizes(page), { letters: 14, control: 58 })
   assert.deepEqual(errors, [])
 })
 
@@ -55,7 +55,7 @@ test('a choice is stored beside those made before, and one that only an older ve
   )
   await page.reload()
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
-  assert.deepEqual(await sizes(page), { letters: 14, control: 44 })
+  assert.deepEqual(await sizes(page), { letters: 14, control: 58 })
   await press(page, 'Options')
   await unfold(page, 'Colour and paper')
   await page.getByRole('radio', { name: 'Teal' }).check()
@@ -139,7 +139,7 @@ for (const [width, height] of [
     async () => {
       const { page, errors } = await openApp(width, height)
       await openSample(page, 'Ode to Joy')
-      await change(page, 'Piano keys')
+      await change(page, 'Notes')
       const start = await places(page)
       for (const [box, way] of [
         ['.cells', UP],
@@ -183,7 +183,7 @@ test(
     // that stands over it.
     await page.setViewportSize({ width: 320, height: 240 })
     const listed = await places(page)
-    await swipeOn(page, '.library > header', UP)
+    await swipeOn(page, '.library .cells', UP)
     assert.deepEqual(moved(listed, await places(page)), [])
     await swipeOn(page, '.library .rows', UP)
     assert.deepEqual(moved(listed, await places(page)), ['scroll-box down'])
@@ -252,7 +252,7 @@ test(
     assert.deepEqual(await howItScrolls(page), bounces)
     await add.tap()
     const listed = await places(page)
-    await swipeOn(page, '.library > header', UP)
+    await swipeOn(page, '.library .cells', UP)
     assert.deepEqual(moved(listed, await places(page)), [])
     await swipeOn(page, '.library .rows', UP)
     assert.deepEqual(moved(listed, await places(page)), ['scroll-box down'])
@@ -298,7 +298,7 @@ for (const [width, height] of [
     assert.deepEqual(await wrong(), [], 'View')
     await press(page, 'Guitar')
     for (const what of [
-      ...['Finger', 'Word', 'Chord name', 'Whole measure', 'Piano keys'],
+      ...['Fingers', 'Words', 'Chords', 'Whole measure', 'Notes'],
       ...['Transpose', 'Play in', 'Search'],
     ]) {
       await change(page, what)
@@ -323,10 +323,10 @@ test("a score's menu that opens at the foot of the screen is scrolled into sight
   assert.deepEqual(errors, [])
 })
 
-test("the kit and the box for words stay over a phone's keyboard", async () => {
+test("the keyboard's bar and the box for words stay over a phone's keyboard", async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Word')
+  await change(page, 'Words')
   const edgesOf = async (selector: string) => {
     const box = await page.locator(selector).boundingBox()
     assert.ok(box)
@@ -351,7 +351,7 @@ test("a field that a phone's keyboard would cover is in sight over it, in what i
   await composer.focus()
   const covered = await composer.boundingBox()
   assert.ok(covered && covered.y > 460)
-  const row = page.locator('.library > header')
+  const row = page.locator('.library h1')
   const before = await row.boundingBox()
   await showKeyboard(page, 460, 0)
   const field = await composer.boundingBox()
@@ -431,7 +431,7 @@ for (const [held, width, height, insets] of [
       assert.deepEqual(await footOf('.foot'), withPlate)
       await chooseOnCircle(page, 'More')
       assert.deepEqual(await covered(), [], 'the rest of what there is')
-      await page.getByRole('button', { name: 'Piano keys' }).tap()
+      await page.getByRole('button', { name: 'Notes' }).tap()
       assert.deepEqual(await covered(), [], 'the piano')
       assert.deepEqual(await footOf('.foot'), withPlate)
 
@@ -454,7 +454,7 @@ for (const width of [390, 360, 320]) {
     await page.getByLabel('Key').selectOption('E♭ major')
     await press(page, 'Make a score')
     await page.locator('.systems svg').first().waitFor()
-    await change(page, 'Piano keys')
+    await change(page, 'Notes')
     await assertUsable(page, 'Notes with the piano keys')
     // An empty staff opens at the octave in its middle, from C to B.
     const opened = await keysInSight(page)
@@ -477,7 +477,7 @@ for (const width of [390, 360, 320]) {
 test('the piano keys open at the octave of the note at the cursor, follow it, and show it lit', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   const lit = () =>
     page
       .locator('.entry-piano [data-lit]')
@@ -494,7 +494,7 @@ test('the piano keys open at the octave of the note at the cursor, follow it, an
   const chord = await notehead(page, 4)
   await page.touchscreen.tap(chord.x, chord.y)
   await press(page, 'Change')
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   assert.deepEqual(await lit(), ['C3', 'E3', 'G3'])
   assert.equal(await has('C3', 'B3'), true)
   assert.deepEqual(errors, [])
@@ -531,10 +531,10 @@ test('the piano keys go to the octave of a clef that changes inside a measure', 
       buffer: Buffer.from(scoreToFile(score)),
     })
   await page.locator('.systems svg').first().waitFor()
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   const opened = await keysInSight(page)
   assert.equal(opened.includes('C4') && opened.includes('B4'), true)
-  await press(page, 'Next note')
+  await press(page, 'Next')
   const after = await keysInSight(page)
   assert.equal(after.includes('C3') && after.includes('B3'), true)
   assert.deepEqual(errors, [])
@@ -551,12 +551,12 @@ test('the piano keys slide to the notes that sound while the score plays, and to
 
   // Slid away by hand, they come back for a next note of the same pitch.
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   await page.locator('.entry-piano').evaluate((keys) => {
     keys.scrollLeft = 0
   })
   assert.equal((await keysInSight(page)).includes('E4'), false)
-  await press(page, 'Next note')
+  await press(page, 'Next')
   assert.equal((await keysInSight(page)).includes('E4'), true)
   assert.deepEqual(errors, [])
 })
@@ -686,7 +686,7 @@ for (const [width, height] of [
   test(`the note at the cursor is never behind the piano keys on a screen ${width} by ${height}`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
-    await change(page, 'Piano keys')
+    await change(page, 'Notes')
     for (let count = 0; count < 24; count += 1) {
       await press(page, 'G4')
       const { cursor, room } = await page.evaluate(() => {
@@ -748,8 +748,8 @@ for (const width of [390, 320]) {
       await change(page)
       await assertUsable(page, `A note in ${look}`)
       for (const what of [
-        ...['Piano keys', 'Finger', 'Word'],
-        ...['Chord name', 'Whole measure'],
+        ...['Notes', 'Fingers', 'Words'],
+        ...['Chords', 'Whole measure'],
       ]) {
         await change(page, what)
         await assertUsable(page, `${what} in ${look}`)
@@ -767,7 +767,7 @@ test('while writing, the score has at least half of a phone 390 by 664, and the 
   ] as const) {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
-    await change(page, 'Piano keys')
+    await change(page, 'Notes')
     await assertUsable(page, 'The piano keys')
     const { score, black, white } = await roomInNotes(page)
     assert.ok(score && score >= least, `${score} high at ${width}`)

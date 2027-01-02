@@ -1,4 +1,3 @@
-import type { DurationBase } from '@gakufu/core'
 import type { Back } from './BackLink.tsx'
 import { Icon } from './icons.tsx'
 import { Opener } from './Popover.tsx'
@@ -19,10 +18,9 @@ import { ListBar, type ReadIn } from './ListBar.tsx'
 import { PlayTool } from './PlayTool.tsx'
 import { usePointer } from './pointer.ts'
 import { StepTools } from './StepTools.tsx'
+import { TABS, type Tab } from './tabs.ts'
 import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
 import { step } from './useUndoTaps.ts'
-
-const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
 // What the top bar has words on, the least needed first: the count is told by
 // its number, and Edit is the last to lose its word. Help, the full screen,
@@ -271,35 +269,42 @@ function WorkingTools(props: {
   )
 }
 
-// The modes that have a button, each by its command and the word on it.
-const MODES = [
-  ['notes', 'Notes'],
-  ['fingers', 'Fingers'],
-  ['lyrics', 'Words'],
-  ['chords', 'Chord names'],
-  ['measures', 'Measures'],
-] as const
-
-// A button for each mode of editing, the one that is on pressed. A press on
-// that one leaves the mode, as Escape does.
-function ModeTools(props: { run: Run }) {
-  const mode = useEditor((editor) => editor.mode.name)
-  return MODES.map(([name, word]) => (
+// A button that goes to a mode, pressed while it is on. A press then leaves the
+// mode, as Escape does.
+function ModeTool(props: {
+  run: Run
+  mode: Exclude<Tab, 'marks'> | 'measures'
+  word: string
+}) {
+  const { mode, word } = props
+  const isOn = useEditor((editor) => editor.mode.name === mode)
+  return (
     <Tool
-      key={name}
-      id={mode === name ? 'normal' : name}
+      id={isOn ? 'normal' : mode}
       run={props.run}
       text={word}
-      pressed={mode === name}
+      pressed={isOn}
     />
-  ))
+  )
+}
+
+// The five tabs of the keyboard. The marks are pictures, which open under
+// theirs.
+function TabTools({ run }: { run: Run }) {
+  return TABS.map(({ tab, word }) =>
+    tab === 'marks' ? (
+      <PictureOpener key={tab} menu="marks" />
+    ) : (
+      <ModeTool key={tab} run={run} mode={tab} word={word} />
+    ),
+  )
 }
 
 // The bar for changing the score. While the score is viewed its tools are not
 // drawn, and its strip stays, as bare desk, so that nothing on the screen moves
 // as editing starts and ends. Every tool has one place, whatever the mode, in
-// groups that are joined where they are one choice: undo, the modes, the
-// length of the next note with the rest and Chord, and what most notes are
+// groups that are joined where they are one choice: undo, the tabs of what is
+// written, the length of the next note with the rest and Chord, and what most notes are
 // given, which some modes dim. What is wanted less often is in the menus its
 // last buttons open.
 export function EditBar(props: { run: Run }) {
@@ -313,13 +318,14 @@ export function EditBar(props: { run: Run }) {
         <StepTools run={run} />
       </div>
       <div className="pod group">
-        <div className="joined modes" role="group" aria-label="Mode">
-          <ModeTools run={run} />
+        <div className="joined modes" role="group" aria-label="What to write">
+          <TabTools run={run} />
         </div>
+        <ModeTool run={run} mode="measures" word="Whole measure" />
       </div>
       <div className="pod group">
         <div className="joined" role="group" aria-label="Length">
-          <LengthTools run={run} bases={LENGTHS} />
+          <LengthTools run={run} />
           <DotTool run={run} />
           <Tool id="rest" run={run} glyph={REST} glyphKind="centred" />
         </div>
@@ -332,7 +338,6 @@ export function EditBar(props: { run: Run }) {
         <Tool id="slur" run={run} text="Slur" />
       </div>
       <div className="pod group">
-        <PictureOpener menu="marks" />
         <PictureOpener menu="more" />
         <PictureOpener menu="measure" />
       </div>

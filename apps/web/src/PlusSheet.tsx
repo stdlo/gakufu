@@ -23,16 +23,16 @@ import { useWindowSize } from './useWindowSize.ts'
 // it away.
 const AWAY_AFTER = 64
 
-// What the circle, or the kit, has no room for, in a sheet over it: a few things
-// to add to what is selected, to change it, and to do with the whole score, and
-// the search of every command for the rest. Over a kit it has Repeat too. The
-// table of commands says what is in it. It has only what the mode offers and
-// neither the circle nor the kit has, the ways to the kits first. It closes
+// What the circle, or the keyboard, has no room for, in a sheet over it: a few
+// things to add to what is selected, to change it, and to do with the whole score,
+// and the search of every command for the rest. Over the keyboard it has Repeat
+// too. The table of commands says what is in it. It has only what the mode offers
+// and what it stands over has not, over a circle the keyboard's tabs first. It closes
 // at a choice, at Close, at a press beside it, and drawn down by a finger.
 export function PlusSheet(props: {
   run: Run
-  // The commands that the circle which opened it offers itself. A kit gives none,
-  // and stands in the place of the bar that has Repeat.
+  // The commands that the circle which opened it offers itself. The keyboard
+  // gives none, and stands in the place of the bar that has Repeat.
   besides?: string[]
   // Closed by a choice, which it then says, or without one.
   onClose: (chosen?: Command) => void
@@ -103,7 +103,7 @@ export function PlusSheet(props: {
         command.touch === part &&
         command.id !== where.mode &&
         !besides?.includes(command.id ?? '') &&
-        !command.kits?.some((mode) => mode === where.mode) &&
+        !command.keyboard?.some((mode) => mode === where.mode) &&
         isOffered(asTool(command), where),
     )
   const tools = (commands: Command[]) =>
@@ -168,8 +168,12 @@ export function PlusSheet(props: {
         <section>
           <h2>Add</h2>
           <div>
-            {tools(putOn.filter(({ kind }) => kind === 'modes'))}
-            {menu('marks')}
+            {besides && (
+              <>
+                {tools(putOn.filter(({ kind }) => kind === 'modes'))}
+                {menu('marks')}
+              </>
+            )}
             {where.mode !== 'measures' && menu('measure')}
             {tools(putOn.filter(({ kind }) => kind !== 'modes'))}
           </div>

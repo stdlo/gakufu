@@ -1,8 +1,8 @@
 import { partAt, type Instrument } from '@gakufu/core'
 import { partAtSelection } from './editor.ts'
-import { Icon, type IconName } from './icons.tsx'
+import { FootBar, FootButton } from './FootBar.tsx'
+import type { IconName } from './icons.tsx'
 import { INSTRUMENT_NAMES } from './instrument.ts'
-import { keepFocus } from './keepFocus.ts'
 import { commandById } from './lookup.ts'
 import { usePlaying } from './playback.ts'
 import { PlayTool } from './PlayTool.tsx'
@@ -43,44 +43,36 @@ export function ScoreBar(props: {
   )
   const { id, icon } = windowFor(instrument)
   return (
-    <div className="cells score-bar" role="toolbar" aria-label="Score">
-      <PlayTool run={run} fromHere={isEditing || isPicked} />
+    <FootBar label="Score">
+      <PlayTool run={run} hasWord fromHere={isEditing || isPicked} />
       <Tool
         id="repeat"
         run={run}
         icon="repeat"
+        text="Repeat"
         pressed={isPlaying && isRepeating}
       />
       <Tool
         id={id}
         run={run}
         icon={icon}
-        label={INSTRUMENT_NAMES[instrument]}
+        text={INSTRUMENT_NAMES[instrument]}
         pressed={props.isShown[id]}
       />
-      <button
-        className="tool"
-        aria-label="Full screen"
-        onPointerDown={keepFocus}
-        onClick={props.onFull}
-      >
-        <Icon name="expand" />
-      </button>
+      <FootButton icon="expand" word="Full screen" onPress={props.onFull} />
       {isEditing ? (
         <Tool id="view" run={run} icon="check" text="Done" isMain />
       ) : (
-        <button
-          className="tool primary"
-          onPointerDown={keepFocus}
-          onClick={({ currentTarget }) => {
+        <FootButton
+          icon="pencil"
+          word={isPicked ? 'Change' : 'Write'}
+          isMain
+          onPress={(button) => {
             run(commandById(isPicked ? 'edit' : 'notes'))
-            if (isPicked) props.onChange(currentTarget)
+            if (isPicked) props.onChange(button)
           }}
-        >
-          <Icon name="pencil" />
-          <span>{isPicked ? 'Change' : 'Write'}</span>
-        </button>
+        />
       )}
-    </div>
+    </FootBar>
   )
 }

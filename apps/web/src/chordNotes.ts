@@ -107,7 +107,7 @@ export function pressOn(
       select(editor, ref),
       inWords({
         keys: 'A rest. “Notes” writes a note there.',
-        touch: 'A rest. “Piano keys” writes a note there.',
+        touch: 'A rest. “Notes” writes a note there.',
       }),
       'notes',
     )

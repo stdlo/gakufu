@@ -927,11 +927,11 @@ test('each letter key runs what it stands for', () => {
       'Up a step',
       'Previous measure',
       'Next measure',
-      'Measures mode',
-      'Notes mode',
+      'Whole measure',
+      'Notes',
       'Undo',
-      'Words mode',
-      'Chord names mode',
+      'Words',
+      'Chords',
       'Help',
     ],
   )
@@ -1612,7 +1612,7 @@ test("a mode's keys are listed with its own first, each key once", () => {
       ['ArrowUp', 'Previous verse'],
       ['Alt+ArrowRight', 'Words one note later'],
       ['Alt+ArrowLeft', 'Words one note earlier'],
-      ['Shift+Enter', 'Keep word, words as text'],
+      ['Shift+Enter', 'Keep word, paste a verse'],
       ['Shift+Tab', 'Keep text, note before'],
       ['Backspace', 'Empty box: note before'],
       ['Escape,Enter', 'Keep text, back to Edit'],
@@ -6147,13 +6147,13 @@ test('where the main pointer is a finger, what is said names the button a finger
   const refused = refuseUnoffered(commandById('otherSide'), ode)
   assert.equal(
     refused.notice,
-    '“Next finger, other side” works with “Finger” on a piano staff.',
+    '“Next finger, other side” works with “Fingers” on a piano staff.',
   )
   assert.equal(refused.offer, 'fingers')
   const voiceless = setVoice(ode, 1)
   assert.equal(
     voiceless.notice,
-    'Voice 2 is empty. “Piano keys”, “+”, then “Voice 2”.',
+    'Voice 2 is empty. Find it with “More” in “Notes”, then “Search”.',
   )
   assert.equal(voiceless.offer, 'notes')
 })
@@ -6371,7 +6371,7 @@ test('the keys Help says for a mode are its entry’s, each the key that does it
     'Split a word: -',
     'Two words on a note: Shift+Space',
     'Next verse, and back: ↓, ↑',
-    'All the words as text: Shift+Enter',
+    'Paste a verse: Shift+Enter',
     'Keep it, and stop: Esc',
   ])
   // A staff has its own instrument's fingers, and a recorder's has none.

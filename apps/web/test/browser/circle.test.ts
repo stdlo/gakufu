@@ -587,7 +587,7 @@ test('while the score is changed a tap on a note opens its circle at the place i
   await press(page, 'Change')
   await opened(page)
   const usual = await middleOf(page)
-  assert.deepEqual(usual, { x: 195, y: 629 })
+  assert.deepEqual(usual, { x: 195, y: 619 })
   // Three taps as fast as they come are three steps.
   const higher = await placeOf(page, 'Higher')
   for (const _ of [1, 2, 3]) await page.touchscreen.tap(higher.x, higher.y)
@@ -799,7 +799,7 @@ for (const [screen, width, height, insets] of [
       await page.keyboard.press('Escape')
       await circleOn(page).waitFor({ state: 'detached' })
     }
-    assert.deepEqual(await beyond('.score-bar > .tool'), [])
+    assert.deepEqual(await beyond('.cells > .tool'), [])
     await openAt(page, 0)
     assert.deepEqual(await beyond('.circle > button, .circle .word'), [])
     const { x } = await middleOf(page)

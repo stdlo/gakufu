@@ -97,9 +97,10 @@ test('a command that has a new name is found by the one it had, and typed by it 
   const editor = ode()
   const where = whereOf(editor)
   for (const [old, title, typed] of [
-    ['lyrics', 'Words mode', 'words mode'],
-    ['lyrics mode', 'Words mode', 'words mode'],
-    ['chords mode', 'Chord names mode', 'chord names mode'],
+    ['lyrics mode', 'Words', 'words'],
+    ['words mode', 'Words', 'words'],
+    ['chords mode', 'Chords', 'chords'],
+    ['words as text', 'Paste a verse', 'paste a verse'],
     ['stack', 'Write a chord', 'write a chord'],
     ['command list', 'Find', 'find'],
   ] as const) {

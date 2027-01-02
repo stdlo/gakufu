@@ -75,6 +75,11 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- By touch Write brings up one keyboard with five tabs, Notes, Words, Chords, Fingers, and Marks, in place of a row of tools for each, and a tap on the music leaves the tab that is on as it is.
+- On a computer the modes have the same five names in the same order: “Chord names” is “Chords”, and Marks is one of them. Measures is the button “Whole measure”, and “Words as text” is “Paste a verse”. The old names still find them.
+- Marks by touch are pictures in sight, each put on the note that was touched and taken off by a second press, where they were a list in “+”.
+- “None” in Fingers takes one finger off.
+- “More” in Notes is what “+” was, without what has a tab of its own.
 - “Shorter” and “Longer” go to the next length, by way of the dotted ones: in `Ctrl+K`, as `shorter` and `longer` on the Find line, and at a right click, where “Length” was. A longer note takes the rest after it, and where there is no room it says what to do.
 - A note whose pitch or length changes, one that is added, and one that is taken out show sooner.
 - A right click on a note, a rest, a word, a measure, or the page opens its menu at the pointer, with the circle's choices and the key of each, or the circle itself where that is chosen in Options.
@@ -425,6 +430,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- By touch the library's bar at the foot has Search, Import, Tools, and New, each with its word, drawn as the bar of a score is, where three of them were signs alone.
 - With a mouse every button that is only a sign says its name, and its key where it has one, in a list, a song, and the tools too, once the pointer rests on it.
 - In Riso a word of a line that is pressed, as “Sync” under the library is, has no half ring round it.
 - The status line says what the button under the pointer is, and its key, also while a notice is on it, which is there again once the pointer is off the button.

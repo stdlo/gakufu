@@ -75,6 +75,8 @@ for (const look of LOOKS) {
         await choice(page, 'Delete').tap()
         await circleOn(page).waitFor({ state: 'detached' })
         await page.keyboard.press('ArrowLeft')
+        // What is said where the finger was may lie over the rest, until a press.
+        await page.touchscreen.tap(100, 30)
         await finger.rest(await restOn(page))
         await finger.up()
         assert.equal(await choice(page, 'Write here').count(), 1)

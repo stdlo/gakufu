@@ -108,8 +108,8 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
       '“Words” puts words under the notes. Type a word, and a space goes to the next note.',
       'A hyphen splits a word over two notes: “hap-py”. _ holds a word for one more note, and * skips a note.',
       'Two words on one note? Put “Space” between them, or ~ in the text.',
-      '“Words as text” opens all the words at once, with an empty line between verses.',
-      '“Chord names” puts them over the notes. Type one, as G or Am7.',
+      '“Paste a verse” opens all the words at once, with an empty line between verses.',
+      '“Chords” puts chord names over the notes. Type one, as G or Am7.',
       'A word on the wrong note? Press that note, and type it again.',
     ],
   },
@@ -126,7 +126,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
   measures: {
     title: 'Measures and repeats',
     lines: [
-      '“Measures” selects whole measures. Copy them, delete them, or put repeat signs round them.',
+      '“Whole measure” selects one, or several. Copy them, delete them, or put repeat signs round them.',
       '“Measure” has the rest: a new measure, a key, a time signature, a tempo, endings, and jumps.',
       'A key or a time signature holds from the measure you are in, until the next one.',
       'Play follows repeats, endings, D.C., D.S., and codas.',
@@ -320,12 +320,12 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
         does: 'Next verse, and back',
         runs: [['nextVerse'], ['previousVerse']],
       },
-      { does: 'All the words as text', runs: [['wordsAsText']] },
+      { does: 'Paste a verse', runs: [['wordsAsText']] },
       STOP,
     ],
   },
   chords: {
-    title: 'Chord names',
+    title: 'Chords',
     lines: [
       'Type a chord’s name, as G or Am7. It stands over the note.',
       'All the keys type here, so Help is on its button.',

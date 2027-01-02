@@ -328,7 +328,7 @@ export function setVoice(editor: Editor, voice: number): Editor {
           editor,
           {
             keys: `Voice ${voice + 1} has nothing here yet: it is written in Notes.`,
-            touch: `Voice ${voice + 1} is empty. “Piano keys”, “+”, then “Voice ${voice + 1}”.`,
+            touch: `Voice ${voice + 1} is empty. Find it with “More” in “Notes”, then “Search”.`,
           },
           editor.mode.name === 'view' ? 'edit' : 'notes',
         )

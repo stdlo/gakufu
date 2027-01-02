@@ -35,7 +35,7 @@ import {
 } from './chordNotes.ts'
 import { holdsSelecting, NORMAL, sameEvent, type Editor } from './editor.ts'
 import { placeNote } from './entry.ts'
-import { isReading, touch } from './modes.ts'
+import { isMarking, isReading, touch } from './modes.ts'
 import {
   dragTo,
   FINGER_START,
@@ -60,6 +60,7 @@ import { DOUBLE_TAP_MS } from './pointer.ts'
 import { useSettings } from './settings.ts'
 import { isFingerTaken, keepPageStill, takeFinger } from './stillPage.ts'
 import { getEditor, update, useEditor } from './store.ts'
+import { tabOf } from './tabs.ts'
 import {
   lookUnder,
   modeOf,
@@ -300,16 +301,18 @@ export function useScorePointer(
   }
 
   // Takes the whole measure at a second tap, as the middle of a circle does, or
-  // while selecting is held on, goes on to all of it. A second note soon after
-  // the first is written as any other.
+  // while selecting is held on, goes on to all of it. With a tab of the keyboard
+  // on, a second note soon after the first is written at as any other, and the
+  // marks go on all the notes of the measure.
   function takeMeasure(event: Tap) {
     const editor = getEditor()
-    if (editor.mode.name === 'notes') {
+    const tab = tabOf(editor.mode)
+    if (tab && tab !== 'marks') {
       press(event)
       return
     }
     pressTwice(event)
-    if (!holdsSelecting(editor)) update((now) => take(now, MEASURE))
+    if (!tab && !holdsSelecting(editor)) update((now) => take(now, MEASURE))
   }
 
   // What a drag of the mouse does: from a note's head in Normal, up or down
@@ -519,16 +522,17 @@ export function useScorePointer(
   }
 
   // While something is changed, a tap on what is written at a note changes
-  // that, and one on a note's head the note, whatever was being changed. It
-  // stays with what is being changed while notes are written, while selecting
-  // is held on, and while the verses are typed as text, where a tap finds a
-  // note's place in it. Says whether it went on.
+  // that, and where whole measures are changed, one on a note's head the note. It
+  // stays with what is being changed while notes are written or given marks, while
+  // selecting is held on, and while the verses are typed as text, where a tap
+  // finds a note's place in it. Says whether it went on.
   function goesOn(event: Point): boolean {
     const editor = getEditor()
     const { name } = editor.mode
     const stays =
       name === 'view' ||
       name === 'notes' ||
+      isMarking(editor) ||
       holdsSelecting(editor) ||
       openText(editor) !== undefined
     if (stays) return false
@@ -541,7 +545,7 @@ export function useScorePointer(
     }
     const hit = hitAt(event)
     const head = hit && headUnder(event, hit, contact.current !== undefined)
-    if (!head || name === 'normal') return false
+    if (!head || name !== 'measures') return false
     goOnTo((current) => pick({ ...current, mode: NORMAL }, head.ref, head.note))
     return true
   }
@@ -599,7 +603,9 @@ export function useScorePointer(
       if (isTwice) takeMeasure(event)
       else press(event)
     }
-    const held = tapped(under, event, isTwice)
+    const held = isMarking(getEditor())
+      ? undefined
+      : tapped(under, event, isTwice)
     if (!onHold || !held) {
       onHold?.(undefined)
       return

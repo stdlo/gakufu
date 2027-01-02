@@ -33,15 +33,18 @@ const BASES: DurationBase[] = [
 ]
 
 // Where a finger has each length: those most notes are written in are in the
-// kit, and “More” has them for what is written already.
-const LENGTH_BY_TOUCH: Record<DurationBase, Pick<Command, 'kits' | 'touch'>> = {
+// keyboard, and “More” has them for what is written already.
+const LENGTH_BY_TOUCH: Record<
+  DurationBase,
+  Pick<Command, 'keyboard' | 'touch'>
+> = {
   '64th': {},
   '32nd': { touch: 'putOn' },
-  '16th': { kits: ['notes'], touch: 'putOn' },
-  eighth: { kits: ['notes'], touch: 'putOn' },
-  quarter: { kits: ['notes'], touch: 'putOn' },
-  half: { kits: ['notes'], touch: 'putOn' },
-  whole: { kits: ['notes'], touch: 'putOn' },
+  '16th': { keyboard: ['notes'], touch: 'putOn' },
+  eighth: { keyboard: ['notes'], touch: 'putOn' },
+  quarter: { keyboard: ['notes'], touch: 'putOn' },
+  half: { keyboard: ['notes'], touch: 'putOn' },
+  whole: { keyboard: ['notes'], touch: 'putOn' },
 }
 
 // What is done to every selected note, a run of them in Normal or whole
@@ -69,7 +72,7 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'lengths',
     button: 'edit',
     id: 'dot',
-    kits: ['notes'],
+    keyboard: ['notes'],
     touch: 'putOn',
     in: ['normal', 'notes'],
     title: 'Dot',
@@ -269,7 +272,7 @@ export const NOTE_COMMANDS: Command[] = [
     kind: 'notes',
     button: 'more',
     id: 'delete',
-    kits: ['notes'],
+    keyboard: ['notes'],
     in: NOTE_CHANGING,
     title: 'Delete',
     words: 'erase remove clear',

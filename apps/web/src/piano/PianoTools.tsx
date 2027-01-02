@@ -1,4 +1,4 @@
-import { handOf, partAt, type DurationBase } from '@gakufu/core'
+import { handOf, partAt } from '@gakufu/core'
 import { partAtSelection } from '../editor.ts'
 import { Icon } from '../icons.tsx'
 import { keepFocus } from '../keepFocus.ts'
@@ -11,14 +11,11 @@ import { goToHand } from '../selection.ts'
 import { useEditor } from '../store.ts'
 import { Tool, type Run } from '../Tool.tsx'
 
-// In the order of the bar over the score. A finger's kits have the longest first.
-const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
-
 const HAND_WORD = { left: 'Left', right: 'Right' }
 
 // What the next key writes: the length, the dot, a rest, a tie, and the way back
 // a step. They are of Notes, which a press on one goes to first.
-function WritingTools(props: { run: Run; hasKit: boolean }) {
+function WritingTools(props: { run: Run; hasKeyboardUnder: boolean }) {
   const isWriting = useEditor(({ mode }) => mode.name === 'notes')
   const run: Run = (command) => {
     if (!isWriting) keepingTyped(toggleNotes)
@@ -27,13 +24,10 @@ function WritingTools(props: { run: Run; hasKit: boolean }) {
   const its = { run, goesTo: 'notes' } as const
   return (
     <div className="lengths" role="toolbar" aria-label="What a key writes">
-      <LengthTools
-        {...its}
-        bases={props.hasKit ? LENGTHS.toReversed() : LENGTHS}
-      />
+      <LengthTools {...its} />
       <DotTool {...its} />
       <Tool {...its} id="rest" glyph={REST} glyphKind="centred" />
-      {!props.hasKit && (
+      {!props.hasKeyboardUnder && (
         <>
           <Tool {...its} id="tie" text="Tie" />
           <Tool {...its} id="delete" icon="erase" label="Back one step" />
@@ -76,17 +70,19 @@ function Hands() {
 // writes for, an octave down or up, and the computer's keys as a piano's.
 export function PianoTools(props: {
   run: Run
-  // Whether a finger has a kit under the piano, which has Tie and Delete.
-  hasKit: boolean
+  // Whether the keyboard's bar stands under the piano, which has Erase.
+  hasKeyboardUnder: boolean
   onOctave: (by: 1 | -1) => void
 }) {
-  const { run, hasKit, onOctave } = props
+  const { run, hasKeyboardUnder, onOctave } = props
   const isEditing = useEditor(({ mode }) => mode.name !== 'view')
   const typing = useEditor(isTyping)
   const hasKeyboard = useHasKeyboard()
   return (
     <>
-      {isEditing && <WritingTools run={run} hasKit={hasKit} />}
+      {isEditing && (
+        <WritingTools run={run} hasKeyboardUnder={hasKeyboardUnder} />
+      )}
       <div className="keyboard">
         <Hands />
         {([-1, 1] as const).map((by) => (

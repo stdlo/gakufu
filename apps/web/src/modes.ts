@@ -1,9 +1,9 @@
 // Going from one mode to another, and what a mode keeps while it is on.
 
-import { eventAt } from '@gakufu/core'
 import { endComparing } from './comparing.ts'
 import {
   byApp,
+  MARKING,
   NORMAL,
   NOTES,
   READING,
@@ -13,8 +13,7 @@ import {
   type EditingMode,
   type Editor,
 } from './editor.ts'
-import { pressedBy } from './pointer.ts'
-import { openVerseText, selectedRange } from './verseText.ts'
+import { selectedRange } from './verseText.ts'
 import { afterEvent, toWritingPlace, withLengthOf } from './writingPlace.ts'
 
 // Goes between viewing and editing, which starts in the mode for what a
@@ -142,20 +141,17 @@ export function enterLyrics(editor: Editor): Editor {
   }
 }
 
-// Starts typing words. A finger has the verses as text at a note with no word,
-// since a verse is begun there, and the box for one word at a note that has
-// one, to mend it.
-export function startWords(editor: Editor): Editor {
-  const { selection, score } = withSelection(editor)
-  const hasWord =
-    selection !== undefined &&
-    eventAt(score, selection.head).lyrics !== undefined
-  return pressedBy() === 'touch' && !hasWord
-    ? openVerseText(editor)
-    : enterLyrics(editor)
-}
-
 // Starts typing the chord symbol over the selected note.
 export function enterChords(editor: Editor): Editor {
   return { ...withSelection(editor), mode: { name: 'chords' } }
+}
+
+export function isMarking({ mode }: Pick<Editor, 'mode'>): boolean {
+  return mode.name === 'normal' && mode.marking === true
+}
+
+// Has the marks at the foot of the screen, for what is selected and for what a tap
+// selects after it.
+export function enterMarks(editor: Editor): Editor {
+  return { ...withSelection(editor), mode: MARKING }
 }

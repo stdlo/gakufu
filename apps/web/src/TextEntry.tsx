@@ -13,7 +13,7 @@ import type { Box } from '@gakufu/render'
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { BoxAction } from './command.ts'
 import { usePointer } from './pointer.ts'
-import { Tool, type Run } from './Tool.tsx'
+import type { Run } from './Tool.tsx'
 import { apply, byApp, type Editor } from './editor.ts'
 import { select } from './selection.ts'
 import { commandFor, commandOn, whereOf } from './lookup.ts'
@@ -21,6 +21,7 @@ import { getEditor, isHeld, update, useEditor } from './store.ts'
 import { useTakenBefore } from './takenBefore.ts'
 import { setOpenBox } from './textBox.ts'
 import { changeVerse, moveVerse, openVerseText } from './verseText.ts'
+import { WordTools } from './WordTools.tsx'
 
 type TextKind = 'lyrics' | 'chords'
 
@@ -75,9 +76,8 @@ function bringOntoPage(tools: HTMLElement): void {
 // Shift and Space type a space, and Down and Up change verse. What a note has
 // already is selected, so that typing puts new text in its place. What was
 // typed is kept however the box is left. Under a lyric's box a mouse has
-// buttons for the keys that nothing on the page says: the hyphen, the space,
-// the verses, and the words a note earlier or later. A finger has them in its
-// kit and its “+”.
+// buttons for the keys that nothing on the page says. A finger has the same ones
+// on its keyboard.
 export function TextEntry(props: {
   kind: TextKind
   at: EventRef
@@ -310,22 +310,7 @@ export function TextEntry(props: {
           onPointerDown={notOnMusic}
           onClick={notOnMusic}
         >
-          <Tool id="carryOn" run={ask} symbol="-" />
-          <Tool id="wordSpace" run={ask} text="Space" />
-          <Tool id="previousVerse" run={ask} icon="up" />
-          <Tool id="nextVerse" run={ask} icon="down" />
-          <Tool
-            id="wordsEarlier"
-            run={ask}
-            text="Earlier"
-            label="Words one note earlier"
-          />
-          <Tool
-            id="wordsLater"
-            run={ask}
-            text="Later"
-            label="Words one note later"
-          />
+          <WordTools run={ask} />
         </div>
       )}
     </div>

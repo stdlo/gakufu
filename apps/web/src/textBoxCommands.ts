@@ -16,7 +16,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'wordsOn',
-    kits: ['lyrics'],
+    keyboard: ['lyrics'],
     in: 'lyrics',
     kind: 'lyrics',
     title: 'Keep words, next note',
@@ -26,7 +26,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'carryOn',
-    kits: ['lyrics'],
+    keyboard: ['lyrics'],
     in: 'lyrics',
     kind: 'lyrics',
     isForOneWord: true,
@@ -37,7 +37,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'wordSpace',
-    kits: ['lyrics'],
+    keyboard: ['lyrics'],
     in: 'lyrics',
     kind: 'lyrics',
     title: 'Space, same note',
@@ -49,7 +49,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'nextVerse',
-    touch: 'putOn',
+    keyboard: ['lyrics'],
     in: 'lyrics',
     kind: 'lyrics',
     title: 'Next verse',
@@ -59,16 +59,16 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'previousVerse',
-    touch: 'putOn',
+    keyboard: ['lyrics'],
     kind: 'lyrics',
     in: 'lyrics',
     title: 'Previous verse',
-    byTouch: 'Verse before',
     key: 'ArrowUp',
     box: 'verseUp',
   },
   {
     id: 'wordsLater',
+    keyboard: ['lyrics'],
     in: 'lyrics',
     kind: 'lyrics',
     title: 'Words one note later',
@@ -78,6 +78,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'wordsEarlier',
+    keyboard: ['lyrics'],
     in: 'lyrics',
     kind: 'lyrics',
     title: 'Words one note earlier',
@@ -89,9 +90,9 @@ export const TEXT_BOX_COMMANDS: Command[] = [
     id: 'wordsAsText',
     in: 'lyrics',
     kind: 'lyrics',
-    title: 'Keep word, words as text',
+    title: 'Keep word, paste a verse',
     key: 'Shift+Enter',
-    hint: 'words as text',
+    hint: 'paste a verse',
     box: 'asText',
   },
   {
@@ -112,7 +113,7 @@ export const TEXT_BOX_COMMANDS: Command[] = [
   },
   {
     id: 'textBack',
-    kits: ['lyrics'],
+    keyboard: ['lyrics'],
     in: TEXT_BOXES,
     kind: 'lyrics',
     title: 'Keep text, note before',

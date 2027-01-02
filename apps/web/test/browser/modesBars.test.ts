@@ -94,7 +94,7 @@ test('on a window 1200 wide the editing bar is whole in every mode, and Normal s
     ['Measures', 0, 5],
     ['Words', 0, 0],
     ['Edit', 0, 5],
-    ['Chord names', 0, 0],
+    ['Chords', 0, 0],
   ])
   await page.keyboard.press('Escape')
   await page.locator('.status .hint', { hasText: '? help' }).waitFor()
@@ -302,7 +302,9 @@ test('Note dims what can do nothing now, which still says why when it is pressed
     'Next inversion',
     'Previous inversion',
   ])
-  await menu.getByRole('button', { name: 'Paste' }).click({ force: true })
+  await menu
+    .getByRole('button', { name: 'Paste', exact: true })
+    .click({ force: true })
   assert.equal(
     await page.locator('.status .notice').textContent(),
     'Nothing copied. Select notes, then “Copy”.',
@@ -330,7 +332,7 @@ test('a tool keeps its place in the editing bar in every mode, and one the mode 
         tools.map((tool) => tool.getBoundingClientRect().left),
       )
   const inNormal = await places()
-  for (const mode of ['Notes', 'Fingers', 'Words', 'Chord names', 'Measures']) {
+  for (const mode of ['Notes', 'Fingers', 'Words', 'Chords', 'Whole measure']) {
     await page.getByRole('button', { name: mode, exact: true }).click()
     assert.deepEqual(await places(), inNormal, mode)
     // What every mode has is never among what a narrow window cuts off.

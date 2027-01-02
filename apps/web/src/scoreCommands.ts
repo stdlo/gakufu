@@ -102,6 +102,7 @@ export const SCORE_COMMANDS: Command[] = [
     kind: 'playing',
     via: 'play',
     id: 'playFrom',
+    keyboard: ['notes', 'fingers', 'lyrics', 'chords'],
     touch: 'bar',
     in: 'any',
     title: 'Play from the selected note',

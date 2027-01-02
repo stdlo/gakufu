@@ -73,9 +73,9 @@
   flex: none;
 }
 
-/* The plate under a row at the foot, here and in the library, where a look has
-   one. */
-:is(.library > header, .cells)::before {
+/* The plate under what stands at the foot, where a look has one. */
+:is(.cells, .writing)::before {
+  content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -86,31 +86,69 @@
   box-shadow: var(--foot-plate-depth);
 }
 
-/* A row of buttons that share its width, as the library's row is at the foot of
-   a phone. */
+/* How high a button of the bar at the foot is. */
+:root {
+  --cell: max(52px, calc(var(--control) + 1rem));
+}
+
+/* The bar at the foot of every screen: buttons that share its width, each a sign
+   over its word. */
 .cells {
-  --cell: max(48px, var(--control));
-  -webkit-user-select: none;
-  user-select: none;
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: var(--space-6);
+  display: flex;
+  gap: var(--space-4);
   width: 100%;
-  max-width: 460px;
+  max-width: 480px;
   margin: 0 auto;
   padding: var(--space-6);
+  -webkit-user-select: none;
+  user-select: none;
+}
 
-  &::before {
-    content: '';
+/* As high before their controls are there. */
+.opening .cells::after {
+  content: '';
+  height: var(--cell);
+}
+
+.opening .tabs {
+  grid-template-rows: max(var(--touch), var(--control));
+}
+
+/* A look's own shape of a button, in the bar and in what stands with it. */
+:is(.cells, .tab-keys, .saying, .offer) > .tool {
+  border-color: var(--foot-button-edge);
+  border-radius: var(--foot-button-round);
+  box-shadow: var(--foot-button-depth);
+
+  &:not(.primary, [aria-pressed='true'], [aria-expanded='true'], :active) {
+    background: var(--foot-button);
+    color: var(--foot-button-ink);
   }
 }
 
-/* As high before its controls are there. */
-.opening .cells {
-  grid-template-rows: var(--cell);
+.cells > .tool {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: var(--cell);
+  min-width: 0;
+  padding-inline: var(--space-2);
+
+  /* A word in two lines stands under a smaller sign. */
+  > span {
+    max-width: 100%;
+    font-size: min(0.6875rem, 3.2vw);
+    line-height: 1.1;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  /* As wide whatever is beside it, so that it stands in one place. */
+  &.primary {
+    flex: 0 0 20%;
+  }
 }
 
 /* What stands under the score is clear of the screen's edges, and of what covers
@@ -134,123 +172,123 @@
     background: none;
     pointer-events: none;
 
-    :is(.cells, .plus-sheet) {
+    :is(.cells, .writing, .plus-sheet) {
       pointer-events: auto;
     }
   }
 }
 
-/* The bar of a score: a round button for each sign, and the room that is left for
-   what is filled, as in the library's row. With large letters on a narrow phone the
-   signs give way to its word, down to a finger's width. */
-.cells.score-bar {
-  column-gap: var(--space-6);
-  grid-template-columns:
-    repeat(4, minmax(var(--touch), var(--cell)))
-    minmax(min-content, 1fr);
-}
+/* The keyboard that the score is written with: what the tab that is on writes
+   with, the tabs, and the bar, on one plate. */
+.writing {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding-top: var(--space-6);
+  -webkit-user-select: none;
+  user-select: none;
 
-/* A kit that is more than one row on a phone is one row where it fits. */
-.cells.kit {
-  grid-auto-flow: row;
-}
+  > .cells {
+    padding-top: 0;
 
-.cells.kit.sevens {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-}
-
-.cells.kit.fives {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-/* Seven fingers wide is the whole of the narrowest phone. */
-@media (max-width: 430px) {
-  .cells {
-    column-gap: var(--space-2);
+    &::before {
+      content: none;
+    }
   }
 }
 
-/* On the narrowest phones seven in a row have all of its width. */
+.tab-keys,
+.tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin-inline: var(--space-6);
+
+  > .tool {
+    min-width: 0;
+    height: max(var(--touch), var(--control));
+    padding-inline: 0;
+    font-size: min(var(--text-small), 3.4vw);
+  }
+}
+
+.tab-keys {
+  gap: var(--space-4);
+}
+
+/* The fretting hand's fingers over the plucking hand's. */
+.tab-keys:has(> :nth-child(9)) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+/* Seven fingers wide is the whole of a phone. */
+@media (max-width: 430px) {
+  .tab-keys {
+    gap: 0;
+    margin-inline: 0;
+  }
+}
+
+/* One choice in one frame, with the one that is on in its own colour. */
+.tabs {
+  border: var(--line) solid var(--edge);
+  border-radius: var(--round);
+  background: var(--paper);
+  overflow: clip;
+
+  > .tool {
+    border: none;
+    border-radius: 0;
+
+    &[aria-pressed='true'] {
+      background: var(--mode);
+      color: var(--on-accent);
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+  }
+}
+
+/* The marks scroll, over tabs that stay. */
+.tab-marks {
+  max-height: min(34vh, 300px);
+  margin-inline: var(--space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--space-8);
+  border: var(--line) solid var(--edge);
+  border-radius: var(--round);
+  background: var(--paper);
+
+  .looked:empty {
+    display: none;
+  }
+}
+
+/* A phone's own keyboard may leave room for the music and little more. */
+@media screen and (max-height: 500px) {
+  :root[data-keyboard] .writing > :is(.tab-keys, .tabs) {
+    display: none;
+  }
+}
+
+/* On the narrowest phones the bar has all of the width. */
 @media (max-width: 359px) {
   .under-score {
     padding-inline: var(--space-2);
   }
 
   .cells {
+    column-gap: var(--space-2);
     padding-inline: var(--space-4);
   }
-
-  .cells:not(.fives):has(> :nth-child(7)) {
-    column-gap: 0;
-  }
-}
-
-/* Where a kit has a tool or two fewer than its rows have places, Done has those
-   too. */
-.cells.kit.fives > :last-child:nth-child(9) {
-  grid-column: span 2;
-}
-
-.cells.kit.sevens > :last-child:nth-child(12) {
-  grid-column: span 3;
-}
-
-@media (min-width: 640px) {
-  .cells.kit.fives {
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-    max-width: 720px;
-  }
-
-  /* The lengths and what goes with them are side by side. */
-  .writing.with-lengths {
-    display: grid;
-    grid-template-columns: 7fr 7fr;
-
-    > :first-child {
-      padding-right: 0;
-    }
-  }
-}
-
-@media (min-width: 700px) {
-  .cells.kit.sevens {
-    grid-template-columns: repeat(14, minmax(0, 1fr));
-    column-gap: var(--space-2);
-    max-width: 720px;
-  }
-}
-
-/* A button with a word has the corners of the library's New, and one that is a
-   sign alone is round. */
-.editor :is(.cells, .saying, .offer) > .tool {
-  border-color: var(--foot-button-edge);
-  border-radius: 50%;
-  box-shadow: var(--foot-button-depth);
-
-  &:has(> span) {
-    border-radius: var(--foot-button-round);
-  }
-
-  &:not(.primary, [aria-pressed='true'], [aria-expanded='true'], :active) {
-    background: var(--foot-button);
-    color: var(--foot-button-ink);
-  }
-}
-
-.cells > .tool {
-  height: var(--cell);
-  min-width: 0;
-  padding-inline: var(--space-4);
-  gap: var(--space-6);
-}
-
-.cells > .tool > span {
-  font-size: min(var(--text-small), 3.75vw);
-}
-
-.cells > .tool:not(:has(> span)) {
-  justify-self: center;
-  width: min(100%, var(--cell));
 }
 
 /* What lies over the foot of the page, so that neither the page nor the bar under
@@ -329,7 +367,7 @@
   }
 }
 
-/* What the kit has no room for: a sheet that lies over the foot of the screen,
+/* What the keyboard has no room for: a sheet that lies over the foot of the screen,
    the bar there too. `PlusSheet.tsx` has how much room
    there is for it. */
 .plus-sheet {

@@ -83,7 +83,7 @@ test('with Chord on, taps on the keys stack onto the selected note, in whatever 
     'rest half',
   ])
   // On to the next beat, with Chord still on.
-  await press(page, 'Next note', 'E4', 'A4')
+  await press(page, 'Next', 'E4', 'A4')
   const first = await notehead(page, 0)
   await page.touchscreen.tap(first.x, first.y)
   await press(page, 'C6')
@@ -98,7 +98,7 @@ test('with Chord on, taps on the keys stack onto the selected note, in whatever 
 test('with Chord on in a written score, a tap on the staff goes to a note, and the keys add to it and replace none', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   await press(page, 'Chord', 'G4')
   // The first chord has two of the heads now. Over the staff at the third
   // note is no head.
@@ -124,7 +124,7 @@ test(
   async () => {
     const { page, errors } = await openApp()
     await openSample(page, 'Ode to Joy')
-    await change(page, 'Piano keys')
+    await change(page, 'Notes')
     const [first, third] = [await notehead(page, 0), await notehead(page, 2)]
     // From another note's line, so that writing where the finger comes down
     // would show.
@@ -629,7 +629,7 @@ test('Options and Transpose have a button that closes them', async () => {
 test('a button turned on looks turned on right after the tap', async () => {
   const { page, errors } = await openApp()
   await openSample(page, 'Ode to Joy')
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   const ground = (button: Locator) =>
     button.evaluate((element) => getComputedStyle(element).backgroundColor)
   // As the quarter is, which was not the button tapped last.
@@ -693,7 +693,7 @@ for (const width of PHONES) {
     await assertUsable(page, 'Viewing')
     await press(page, 'Guitar')
     await assertUsable(page, 'Fingering')
-    await change(page, 'Piano keys')
+    await change(page, 'Notes')
     await assertUsable(page, 'Writing notes')
     await change(page, 'Transpose')
     await assertUsable(page, 'Transpose')

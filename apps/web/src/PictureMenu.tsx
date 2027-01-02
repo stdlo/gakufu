@@ -190,7 +190,7 @@ function Named(props: { where: Where; run: Run }) {
 // What asks which opens its answers in their place, with the field taking any
 // other. The keyboard stays in the field: the arrows go from one to the next,
 // and Enter chooses. What is looked at is shown on the music.
-function Pictures(props: { menu: MenuName; run: Run }) {
+export function Pictures(props: { menu: MenuName; run: Run }) {
   const { menu } = props
   const { groups, search } = MENUS[menu]
   const { arrows } = useSettings()

@@ -56,7 +56,7 @@ import { ImportedChanges } from './ImportedChanges.tsx'
 import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
 import { jumpNotice } from './jumps.ts'
 import { keepingTyped } from './keepingTyped.ts'
-import { isKitMode, Kit } from './Kit.tsx'
+import { Keyboard } from './Keyboard.tsx'
 import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
@@ -129,6 +129,7 @@ import {
   openText,
   shownScore,
 } from './verseText.ts'
+import { tabOf } from './tabs.ts'
 import { TransposePanel } from './Transpose.tsx'
 import { goToMeasure } from './selection.ts'
 import { isOfSound } from './soundNotices.ts'
@@ -177,8 +178,7 @@ function goTo(issue: Issue): void {
 }
 
 // Does what a button of the list of issues says. While viewing nothing else
-// changes the score: this turns editing on as well, which brings the bar or
-// the kit that has Undo.
+// changes the score: this turns editing on as well, which has Undo at the top.
 function fix(change: (editor: Editor) => Editor): void {
   keepingTyped((editor) => change(setEditing(touch(editor, NORMAL), true)))
 }
@@ -320,10 +320,11 @@ export function EditorScreen(props: {
   const staysForFinger =
     isByTouch && mode === 'notes' && !(hasFingering && instrument === 'guitar')
   const showsPiano = (hasPiano || staysForFinger) && !isFull && !isTextOpen
-  // What a finger writes with, in the place of the bar at the foot.
-  const kit = isByTouch && isKitMode(mode) ? mode : undefined
+  // What a finger writes with the keyboard, in the place of the score's bar.
+  const writingTab = useEditor((editor) => tabOf(editor.mode))
+  const tab = isByTouch ? writingTab : undefined
   // The keys leave a phone room for the music, and for no more.
-  const isShortOfRoom = isPhone && kit === 'notes'
+  const isShortOfRoom = isPhone && tab === 'notes'
   const isCarrying = useEditor(({ carried }) => carried !== undefined)
   const isPasting = isByTouch && isCarrying
   const isRepeating =
@@ -517,7 +518,7 @@ export function EditorScreen(props: {
   const isChanging = isByTouch && mode !== 'view'
   useEffect(() => {
     if (isChanging) stopPlayback()
-  }, [isChanging, kit])
+  }, [isChanging, tab])
 
   // The letters are the keys of a piano that is shown.
   useEffect(() => {
@@ -682,8 +683,9 @@ export function EditorScreen(props: {
   }
   const desk = deskWith({})
   // The row at the foot lies over the page, as the library's does over its list,
-  // unless something else stands at an edge of the screen, which it would cover.
-  const isRowOver = Object.keys(desk.at).length === 0
+  // unless something else stands at an edge of the screen, which it would cover. The
+  // marks are as high as the piano, and have room of their own as that has.
+  const isRowOver = Object.keys(desk.at).length === 0 && tab !== 'marks'
   const room = useRef<HTMLDivElement>(null)
   const [underFingering, setUnderFingering] = useState(NOTHING)
   const [underPiano, setUnderPiano] = useState(NOTHING)
@@ -789,7 +791,7 @@ export function EditorScreen(props: {
             }}
           />
           <div className="window-room" ref={room} />
-          {isByTouch && !kit && !isFull && (
+          {isByTouch && !tab && !isFull && (
             <div className="foot-margin" {...scoreDress} />
           )}
           <div className="at-foot" {...saidOver(held)}>
@@ -824,7 +826,7 @@ export function EditorScreen(props: {
         {showsPiano && (
           <PianoWindow
             run={run}
-            hasKit={kit === 'notes'}
+            hasKeyboardUnder={tab === 'notes'}
             room={room}
             isMovable={!isPhone}
             desk={desk}
@@ -854,8 +856,8 @@ export function EditorScreen(props: {
             data-over-page={isRowOver || undefined}
             ref={tellRowHeight}
           >
-            {kit && <Kit run={run} mode={kit} hasPiano={showsPiano} />}
-            {isByTouch && !kit && (
+            {tab && <Keyboard run={run} tab={tab} hasPiano={showsPiano} />}
+            {isByTouch && !tab && (
               <ScoreBar
                 run={run}
                 isShown={{ piano: showsPiano, panel: isFingeringOn }}

@@ -5,6 +5,7 @@
 import { eventAt, isRest } from '@gakufu/core'
 import {
   holdsSelecting,
+  MARKING,
   NORMAL,
   onHead,
   pickedNote,
@@ -19,7 +20,13 @@ import { wholeChord } from './chordNotes.ts'
 import { TEXT_BOXES } from './command.ts'
 import { endComparing } from './comparing.ts'
 import { measuresDetail } from './measures.ts'
-import { endTyping, isTyping, setEditing, toNormal } from './modes.ts'
+import {
+  endTyping,
+  isMarking,
+  isTyping,
+  setEditing,
+  toNormal,
+} from './modes.ts'
 import { countInWords } from './selection.ts'
 import type { By } from './pointer.ts'
 
@@ -37,7 +44,7 @@ export function isSelecting(editor: Editor): boolean {
 
 // The mode with selecting no longer held on.
 function released(mode: Mode): Mode {
-  if (mode.name === 'normal') return NORMAL
+  if (mode.name === 'normal') return mode.marking ? MARKING : NORMAL
   return mode.name === 'measures'
     ? { name: 'measures', staves: mode.staves }
     : mode
@@ -79,15 +86,15 @@ export function backToNormal(editor: Editor): Editor {
 }
 
 // Goes back one step: from one note of a chord to the whole chord, or else
-// out of selecting, or else out of musical typing, or else from a mode to
-// Normal, or else from editing to viewing, or else out of comparing the score with
+// out of selecting, or else out of musical typing, or else from a mode or the
+// marks to Normal, or else from editing to viewing, or else out of comparing the score with
 // its page.
 export function stepBack(editor: Editor): Editor {
   if (pickedNote(editor)) return wholeChord(editor)
   if (isSelecting(editor)) return endSelecting(editor)
   if (isTyping(editor)) return endTyping(editor)
   if (editor.mode.name === 'view') return endComparing(editor)
-  return editor.mode.name === 'normal'
+  return editor.mode.name === 'normal' && !isMarking(editor)
     ? setEditing(editor, false)
     : toNormal(editor)
 }

@@ -105,7 +105,14 @@ function OpeningScore(props: { score: Score } & OfPiece & OfLink) {
             className="under-score"
             data-over-page={!(isWriting && isDocked) || undefined}
           >
-            <div className={isWriting ? 'cells' : 'cells score-bar'} />
+            {isWriting ? (
+              <div className="writing">
+                <div className="tabs" />
+                <div className="cells" />
+              </div>
+            ) : (
+              <div className="cells" />
+            )}
           </div>
         )}
         {list && !isByTouch && <ListBar title={title} list={list} />}

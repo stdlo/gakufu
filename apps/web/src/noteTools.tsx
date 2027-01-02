@@ -1,10 +1,13 @@
-// The lengths and the dot, that the bars for a mouse and the kits for a finger
+// The lengths and the dot, that the bars for a mouse and the keyboard for a finger
 // have.
 
 import { eventAt, type Duration, type DurationBase } from '@gakufu/core'
 import { DOT, LENGTH_GLYPH } from './pictures.ts'
 import { useEditor } from './store.ts'
 import { Tool } from './Tool.tsx'
+
+// From the shortest, wherever they stand.
+const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
 // The length shown pressed: the selected note's own, or in Notes the one the
 // next note gets.
@@ -21,9 +24,9 @@ function useShownLength(): Duration {
 
 type NoteTool = Pick<Parameters<typeof Tool>[0], 'run' | 'goesTo'>
 
-export function LengthTools(props: NoteTool & { bases: DurationBase[] }) {
+export function LengthTools(props: NoteTool) {
   const { base: shown } = useShownLength()
-  return props.bases.map((base) => (
+  return LENGTHS.map((base) => (
     <Tool
       key={base}
       id={`length-${base}`}

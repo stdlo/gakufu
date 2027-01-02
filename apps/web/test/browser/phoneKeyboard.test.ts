@@ -1,4 +1,4 @@
-// The app on a phone's screen: the kits a finger changes a score with, and
+// The app on a phone's screen: the keyboard a finger changes a score with, and
 // what stays in reach beside them.
 
 import assert from 'node:assert/strict'
@@ -60,7 +60,7 @@ test('on a phone the piano keys are asked for from Find, are there while notes a
     ...['E4 quarter', 'E4 quarter', 'F4 quarter', 'G4 quarter'],
   ])
 
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   assert.notEqual(await keys.count(), 0)
   await page
     .getByRole('complementary', { name: 'Piano' })
@@ -78,7 +78,7 @@ test("a recorder's piano keys are its own notes, and a guitar's give way to its 
   await page.getByLabel('Instrument').selectOption('recorder')
   await press(page, 'Make a score')
   await page.locator('.systems svg').first().waitFor()
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   const keys = page.locator('.entry-piano button')
   assert.equal(await keys.first().getAttribute('aria-label'), 'C5')
   assert.equal(await keys.last().getAttribute('aria-label'), 'D7')
@@ -86,20 +86,20 @@ test("a recorder's piano keys are its own notes, and a guitar's give way to its 
   await page.getByRole('link', { name: 'Back to the library' }).tap()
 
   await openSample(page, 'Study in A minor')
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   assert.equal(await keys.first().getAttribute('aria-label'), 'E2')
   await press(page, 'Done', 'Guitar')
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   assert.equal(await keys.count(), 0)
   await page.locator('.pick', { hasText: 'String 4, fret 2' }).waitFor()
   assert.deepEqual(errors, [])
 })
 
-test("no look's kit is higher than another's on a phone, nor its controls smaller than a finger", async () => {
+test("no look's keyboard is higher than another's on a phone, nor its controls smaller than a finger", async () => {
   for (const width of [390, 320]) {
     const { page, errors } = await openApp(width)
     await openSample(page, 'Ode to Joy')
-    await change(page, 'Finger')
+    await change(page, 'Fingers')
     const heights: (number | undefined)[] = []
     for (const look of ['label', 'riso']) {
       await page.evaluate((chosen) => {
@@ -319,7 +319,7 @@ for (const [width, height] of UPRIGHT) {
   test(`a tap near a note's head in Notes selects it, for a key of the piano to write over, on a screen ${width} wide`, async () => {
     const { page, errors } = await openApp(width, height)
     await openSample(page, 'Ode to Joy')
-    await change(page, 'Piano keys')
+    await change(page, 'Notes')
     const { x, y } = await notehead(page, 1)
     await page.touchscreen.tap(x + 7, y + 7)
     assert.equal(await selectedCount(page), 1)
@@ -488,7 +488,7 @@ for (const [width, height, music] of [
     await change(page)
     // The piano keys leave the least room.
     for (const mode of ['normal', 'notes']) {
-      if (mode === 'notes') await change(page, 'Piano keys')
+      if (mode === 'notes') await change(page, 'Notes')
       await drawnAtWidth(page)
       const drawn = await page.locator('.systems').boundingBox()
       assert.ok(drawn && drawn.width >= music, `${drawn?.width} in ${mode}`)
@@ -516,7 +516,7 @@ test('the measure on the page and the line being checked stay in reach when the 
   // Measure 28 is low on the page, and in the last line of the list.
   await page.locator('.source-page > div').nth(28).tap()
   await openIssues(page)
-  await change(page, 'Piano keys')
+  await change(page, 'Notes')
   await drawnAtWidth(page)
   await drawnPlaces(page)
   assert.equal(await isInReach(page.locator('.source-page .current')), true)
@@ -666,7 +666,7 @@ for (const [width, height] of UPRIGHT) {
     await press(page, 'Read')
     await page.locator('.list-steps').getByText('1 of 1').waitFor()
 
-    const ofScore = ['bar top', 'tool way-back', 'cells score-bar']
+    const ofScore = ['bar top', 'tool way-back', 'cells']
     for (const [name, bars] of [
       [/^Ode to Joy/, ofScore],
       [/^Four issues/, ofScore],
@@ -677,7 +677,7 @@ for (const [width, height] of UPRIGHT) {
     ] as const) {
       const [first, ...others] = await barsOnTheWay(page, name)
       assert.deepEqual(first?.map(namedBar), bars, String(name))
-      assert.deepEqual(others, [], String(name))
+      assert.deepEqual(others, [], `${String(name)}: ${String(first)}`)
     }
     const [first, ...others] = await barsOnTheWay(page, /^Ode to Joy/, list)
     assert.deepEqual(first?.map(namedBar), ofScore)

@@ -38,8 +38,8 @@ function useLetsGo(): void {
 // the bottom, where keys lie under what is read, or floats.
 export function PianoWindow(props: {
   run: Run
-  // Whether a finger has a kit for notes under it.
-  hasKit: boolean
+  // Whether a finger writes notes with it, over the keyboard's bar.
+  hasKeyboardUnder: boolean
   room: RefObject<HTMLElement | null>
   isMovable: boolean
   desk: Desk
@@ -47,7 +47,7 @@ export function PianoWindow(props: {
   onCovers: (covered: Covered) => void
   onClose: () => void
 }) {
-  const { run, hasKit, ...stands } = props
+  const { run, hasKeyboardUnder, ...stands } = props
   const keys = useRef<HTMLDivElement>(null)
   const midi = useMidiKeys()
   useLetsGo()
@@ -69,7 +69,13 @@ export function PianoWindow(props: {
       title="Piano"
       about="piano"
       shows="piano"
-      tools={<PianoTools run={run} hasKit={hasKit} onOctave={goAnOctave} />}
+      tools={
+        <PianoTools
+          run={run}
+          hasKeyboardUnder={hasKeyboardUnder}
+          onOctave={goAnOctave}
+        />
+      }
       settings={[midi]}
     >
       <EntryPiano box={keys} />

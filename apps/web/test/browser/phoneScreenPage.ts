@@ -19,7 +19,7 @@ import {
 // How large the letters are, and how high the search box.
 export function sizes(page: Page) {
   return page.evaluate(() => {
-    const button = document.querySelector('.library > header > .primary')
+    const button = document.querySelector('.library .cells > .primary')
     return {
       letters: Number.parseFloat(
         getComputedStyle(document.documentElement).fontSize,

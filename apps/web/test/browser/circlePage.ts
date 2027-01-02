@@ -319,8 +319,8 @@ export function roomOnPage(page: Page) {
       title: box('.heading h2').top,
       composer: box('.heading p').top,
       music: box('.systems svg').top,
-      bar: box('.score-bar .tool').top,
-      barFoot: box('.score-bar .tool').bottom,
+      bar: box('.cells .tool').top,
+      barFoot: box('.cells .tool').bottom,
       paper: margin.top + 24,
       isPaperShown: shown,
     }
