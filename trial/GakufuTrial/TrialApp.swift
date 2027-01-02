@@ -81,6 +81,11 @@ struct Faces: View {
                 WritingLayer()
             }
         }
+        .overlay {
+            if page.isMissing {
+                MissingPage(page: page)
+            }
+        }
         .overlay(alignment: .trailing) {
             FaceSwitch(face: $face)
         }
@@ -170,6 +175,26 @@ struct Faces: View {
             page.feel()
             showsOptions = true
         }
+    }
+}
+
+/// What stands over everything while the page did not load, in place of an
+/// empty screen.
+struct MissingPage: View {
+    let page: Page
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Gakufu didn't load", systemImage: "wifi.slash")
+        } description: {
+            Text("It needs the internet. The app keeps trying by itself.")
+        } actions: {
+            Button("Try again") {
+                page.tryAgain()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.background)
     }
 }
 

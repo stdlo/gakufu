@@ -47,9 +47,13 @@ final class Page: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
     private(set) var screen = Screen()
     /// How many presses on the app's own controls there were. Each is felt.
     private(set) var presses = 0
+    /// Whether the page did not load. The app says so until it has.
+    private(set) var isMissing = false
 
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private let script: String
+    /// The next try at a page that did not load.
+    @ObservationIgnored private var nextTry: Task<Void, Never>?
     @ObservationIgnored private let log = Logger(subsystem: "app.gakufu.trial", category: "page")
 
     override init() {
@@ -92,9 +96,36 @@ final class Page: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
             webView.evaluateJavaScript(call)
             return
         }
+        load()
+    }
+
+    /// Loads the page where it is, or where the app last was. A network that
+    /// answers nothing is given up after 15 seconds.
+    private func load() {
+        nextTry?.cancel()
+        keepAddress()
         let kept = UserDefaults.standard.string(forKey: Self.addressKey) ?? Self.home
         if let address = URL(string: kept.hasPrefix(Self.home) ? kept : Self.home) {
-            webView.load(URLRequest(url: address))
+            webView.load(URLRequest(url: address, timeoutInterval: 15))
+        }
+    }
+
+    /// Loads the page that did not load, at a press.
+    func tryAgain() {
+        feel()
+        load()
+    }
+
+    /// Has the app say that the page did not load, and tries it again every
+    /// five seconds, so that it is there soon after the network is.
+    private func miss() {
+        isMissing = true
+        nextTry?.cancel()
+        nextTry = Task {
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled {
+                load()
+            }
         }
     }
 
@@ -164,6 +195,14 @@ final class Page: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         if let missing = told["missing"] {
             log.notice("Not found on the page: \(missing, privacy: .public)")
         }
+        if let page = told["page"] {
+            if page == "whole" {
+                isMissing = false
+            } else {
+                log.error("A part that the page starts with did not load.")
+                miss()
+            }
+        }
         if let json = told["screen"] {
             do {
                 screen = try JSONDecoder().decode(Screen.self, from: Data(json.utf8))
@@ -200,7 +239,49 @@ final class Page: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
 
     /// The system ends a page it needs the memory of. It is loaded again.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.reload()
+        load()
+    }
+
+    // MARK: When the page does not load
+
+    /// An answer that is an error, as while the site is down, is no page.
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationResponse: WKNavigationResponse
+    ) async -> WKNavigationResponsePolicy {
+        let answer = navigationResponse.response as? HTTPURLResponse
+        guard let answer, answer.statusCode >= 400 else {
+            return .allow
+        }
+        log.error("The page was answered with \(answer.statusCode, privacy: .public).")
+        miss()
+        return .cancel
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        didFailProvisionalNavigation navigation: WKNavigation!,
+        withError error: any Error
+    ) {
+        didFail(error)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        didFail navigation: WKNavigation!,
+        withError error: any Error
+    ) {
+        didFail(error)
+    }
+
+    /// Only the network's errors are a page that did not load. The others say
+    /// that the app stopped it, or that another load took its place.
+    private func didFail(_ error: any Error) {
+        guard let error = error as? URLError, error.code != .cancelled else {
+            return
+        }
+        log.error("The page did not load: \(error.code.rawValue, privacy: .public)")
+        miss()
     }
 
     /// Gakufu may listen, once the system has asked. Nothing else is given.

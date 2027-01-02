@@ -1,9 +1,10 @@
 // What the trial app puts into Gakufu's page, at the start of the document.
-// The page alone is left as it is: nothing here runs until the app's bars are
-// on. With them, the page's own are hidden by the style below, the app is told
-// what is on the screen, and a press on one of the app's bars presses the
-// page's own button, found by the name a screen reader says. What is not found
-// is told to the app, which writes it in its log, and nothing else happens.
+// It tells the app whether the page came whole. Else the page alone is left as
+// it is: nothing more runs until the app's bars are on. With them, the page's
+// own are hidden by the style below, the app is told what is on the screen, and
+// a press on one of the app's bars presses the page's own button, found by the
+// name a screen reader says. What is not found is told to the app, which writes
+// it in its log, and nothing else happens.
 (() => {
   const STYLE = `
     /* What the app's bars cover, in place of what the screen's edges do. */
@@ -271,6 +272,23 @@
       lookSoon()
     },
   }
+
+  // A page whose own script or style did not come stays empty. The app is told
+  // once all that the page starts with has come or has failed to.
+  let isWhole = true
+  window.addEventListener(
+    'error',
+    ({ target }) => {
+      const isOfStart =
+        target instanceof Element &&
+        target.matches('script, link[rel="stylesheet"]')
+      if (isOfStart) isWhole = false
+    },
+    true,
+  )
+  document.addEventListener('DOMContentLoaded', () =>
+    tell({ page: isWhole ? 'whole' : 'broken' }),
+  )
 
   const style = document.createElement('style')
   style.textContent = STYLE
