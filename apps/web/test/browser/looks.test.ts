@@ -38,9 +38,8 @@ test('an appearance option is applied at once and kept after a reload', async ()
       accent: document.documentElement.dataset.accent,
       dark: document.documentElement.hasAttribute('data-dark'),
       // The bars of a phone's browser go with the app's own.
-      bars: document.querySelector<HTMLMetaElement>(
-        'meta[name=theme-color]:not([media])',
-      )?.content,
+      bars: document.querySelector<HTMLMetaElement>('meta[name=theme-color]')
+        ?.content,
     }))
   const chosen = {
     look: 'label',
@@ -3042,9 +3041,8 @@ async function paintedFirst(page: Page) {
   await page.reload()
   const painted = await page.evaluate(() => ({
     ground: getComputedStyle(document.documentElement).backgroundColor,
-    bar: document.querySelector<HTMLMetaElement>(
-      'meta[name=theme-color]:not([media])',
-    )?.content,
+    bar: document.querySelector<HTMLMetaElement>('meta[name=theme-color]')
+      ?.content,
   }))
   await page.unroute('**/*')
   return painted

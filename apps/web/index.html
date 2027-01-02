@@ -7,10 +7,6 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="color-scheme" content="light dark" />
-    <!-- The ground of the system's buttons where the app's own line is the
-         title bar, and the bar of the browser or the window elsewhere. The
-         first that is for now is the one taken. -->
-    <meta name="theme-color" media="(display-mode: window-controls-overlay)" />
     <meta name="theme-color" />
     <link rel="manifest" href="manifest.webmanifest" />
     <!-- The first paint is in the colours the app last wore, which
@@ -25,11 +21,7 @@
           matchMedia(`(prefers-color-scheme: ${worn.scheme})`).matches
         if (isForNow) {
           document.documentElement.style.backgroundColor = worn.desk
-          for (const bar of document.querySelectorAll(
-            'meta[name=theme-color]',
-          )) {
-            bar.content = worn.chrome
-          }
+          document.querySelector('meta[name=theme-color]').content = worn.chrome
         }
       } catch {
         // Nothing kept, or a browser that keeps nothing: its own ground.

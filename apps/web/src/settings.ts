@@ -219,12 +219,9 @@ function dress(look: LookName): void {
   else delete root.dataset.sheer
   const worn = getComputedStyle(root)
   const chrome = worn.getPropertyValue('--chrome').trim()
-  const titleBar = worn.getPropertyValue('--title-bar').trim()
-  for (const bar of document.querySelectorAll<HTMLMetaElement>(
-    'meta[name=theme-color]',
-  )) {
-    bar.content = bar.media ? titleBar : chrome
-  }
+  document
+    .querySelector('meta[name=theme-color]')
+    ?.setAttribute('content', chrome)
   // The ground the head painted gives way to the stylesheet's.
   root.style.removeProperty('background-color')
   keepGround(look, dark, chrome)

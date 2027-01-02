@@ -316,7 +316,6 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 ### Opening, importing, exporting, and printing
 
 - A file that can't be opened leaves the score, the song, or the tool that is open as it is, with why said over it. A PDF dropped there has “Import it”, and no file dropped while notes are read or a take is recorded ends either.
-- Installed from Chrome or Edge on a computer, Gakufu opens a `.gakufu` or a `.musicxml` file from the desktop, each in a window of its own.
 - A long score shows its first line sooner as it opens, and answers a press while the rest of the screen comes.
 - Import has one way in for every file, “Choose files”, with “open a folder” in the line under it, and “Paste a tab”. A PDF, or photos of pages, that is chosen or dropped is asked one thing: “Read the notes” or “Keep the pages”. Reading one with a script or a service is in Help, under “Reading a PDF”.
 - A score printed or saved as a PDF from a phone or a tablet starts at the top of the paper, with no buttons and no blank sheet after it.
@@ -434,6 +433,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- An installed Gakufu is a plain window of the system’s: its own title bar, the shortcuts on its icon, and opening a file with it from the desktop are gone. Import, or a file dropped on the library, opens one.
 - “Same as page” is at the right end of the bar that a score is compared by, as the filled button is on every bar, with “Before” and “After” side by side.
 - “New” has no form: Piano, Recorder, Guitar, Song, and List each make one at a press, called “New tune”, “New song”, or “New list” until it is named, and a tune has 16 measures of 4/4 in C.
 - A list's own page has the frame of a score: the way back, its name, and Options at the top, with Read and Add, which opens the rest of the library to add from, on the bar at the foot by touch.
@@ -447,8 +447,6 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 - “Undo” on a score's row takes back what the row speaks of: after “Add to a list…” it could take back an instrument that was changed before.
 - The name of a list, a book, or a piece that is being typed is kept as the browser goes back and as a file is dropped or opened.
 - A word or a chord symbol that is being typed in a score is kept by Ctrl or ⌘ with S, as a file is dropped or opened, as the browser goes back, and as the page is loaded again, closed, or put away on a phone, each of which lost it.
-- Installed from Chrome or Edge, Gakufu's own top line can be the window's title bar: press “Hide title bar”, the small arrow beside the window's menu.
-- The icon of an installed Gakufu has shortcuts: New score, Import, Tuner, and Metronome.
 - A new look, Material, is drawn as an Android device's own apps are, light and dark, in any of the colours. An Android phone or tablet that chose no look starts in it, where it started in Sheer.
 - Sheer on a computer: the bars are round plates that the music scrolls under, and the library's rows stand on one card.
 - Glass on a dark page is as clear as on a light one, with a plate just under its words.

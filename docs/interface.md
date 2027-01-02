@@ -44,7 +44,6 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Installed
 
-- With the title bar put away, which Chrome and Edge offer for an installed app, the top line of each screen is the title bar (`titleBar.css`): it is clear of the system's buttons at either end, and as high as in a tab. What is empty of it moves the window, and a press on a control or on what lies over the page, which says `data-lies-over`, is the app's. A new top line, or a new kind of control on one, is named there. The library's row is a strip as wide as the window, which stands still over the list.
 - The ground of that line is `--title-bar`, the bars' colour unless a look gives another, and the system draws its buttons on the same.
 - In a tab nothing of this shows, and a test asks for it.
 

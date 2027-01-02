@@ -8,8 +8,6 @@
   --desk: #e1dfd5;
   --ink: #161615;
   --chrome: #efede5;
-  /* Its plates stand on the desk, with no strip under them. */
-  --title-bar: var(--desk);
   --edge: #c6c3b6;
   --field-edge: #7d7a6e;
   /* Dark enough to read on vellum over a black beam. */

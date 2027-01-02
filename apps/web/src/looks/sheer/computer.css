@@ -148,16 +148,6 @@
       overflow: visible;
     }
 
-    /* Nothing of the bar is cut off, so only what is outside it, and no padding
-       of its own, keeps its plates from under the system's buttons where it is
-       the title bar. */
-    @media (display-mode: window-controls-overlay) {
-      .bar.top:not([data-bare]) {
-        margin-inline: var(--inset-left) var(--inset-right);
-        padding-inline: var(--space-4);
-      }
-    }
-
     .pod:is(.where, .reading-tools, .instruments, .own-tools, .ends) {
       display: flex;
       align-items: center;
