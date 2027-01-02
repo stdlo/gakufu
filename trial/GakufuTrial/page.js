@@ -25,10 +25,17 @@
       visibility: visible;
     }
 
-    /* A score starts right under the bar, with no room kept for the round
-       buttons, and no paper is drawn over the music that is under the bar. */
-    :root[data-trial='bars'] .editor .sheet.full .page::before {
-      height: calc(var(--inset-top) + 8px - var(--space-24));
+    /* The library and a score start as far under the bar as they do under the
+       page's own round buttons, with no room kept for those, and no paper is
+       drawn over the music that is under the bar. The page's rule for a score
+       names its bar, and wins over one that does not. */
+    :root[data-trial='bars'] .library[data-help='library']::before {
+      height: var(--space-8);
+    }
+
+    :root[data-trial='bars']
+      .editor > .bar.top[data-bare] ~ * .sheet.full .page::before {
+      height: calc(var(--inset-top) + 16px - var(--space-24));
     }
 
     :root[data-trial='bars'] .editor .stage::before {
