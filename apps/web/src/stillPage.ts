@@ -5,6 +5,9 @@
 // Whether what a finger is doing is under way, for which a second finger ends
 // it and makes nothing larger.
 let isUnderWay = false
+// Whether that finger has been lifted, and only its click is still to be
+// refused.
+let isLifted = false
 let watching: AbortController | undefined
 
 // Refuses the moves of the finger that has just come down on something, until
@@ -43,8 +46,15 @@ export function letPageMove(): void {
 // Says that the finger the page is kept still for has begun what it does.
 export function takeFinger(): void {
   isUnderWay = true
+  isLifted = false
+}
+
+// Says that it has been lifted, so that the page may be moved to what it
+// changes as it goes.
+export function liftFinger(): void {
+  isLifted = true
 }
 
 export function isFingerTaken(): boolean {
-  return isUnderWay
+  return isUnderWay && !isLifted
 }

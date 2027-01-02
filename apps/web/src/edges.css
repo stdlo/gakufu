@@ -36,14 +36,35 @@
     padding-bottom: max(var(--space-4), var(--inset-bottom));
   }
 
-  /* With nothing at the foot the music has the screen to its end. The circle
-     and what it says lie over the page and take no room there. */
-  .foot:not(:has(> :not(:empty, .circle-layer, .circle-said))) {
+  /* With nothing at the foot but the row, the row itself keeps clear of what
+     covers that, as the library's does, and over anything else it has none of
+     that to keep clear of. The circle, what it says, and the sheet of “More” lie
+     over the page and take no room there. */
+  .foot:not(
+    :has(> :not(:empty, .under-score, .circle-layer, .circle-said, .plus-sheet))
+  ) {
     padding-bottom: 0;
   }
 
-  /* What stands by the thumb is then clear of what covers the screen's foot. */
-  .editor:not(:has(> .foot > :not(:empty, .circle-layer, .circle-said))) {
+  .foot:has(
+    > :not(:empty, .under-score, .circle-layer, .circle-said, .plus-sheet)
+  ) {
+    --inset-bottom: 0px;
+  }
+
+  /* Where the music has the screen to its end, so is what stands by the thumb. */
+  .editor:not(
+    :has(
+      > .foot
+        > :not(
+          :empty,
+          [data-over-page],
+          .circle-layer,
+          .circle-said,
+          .plus-sheet
+        )
+    )
+  ) {
     --thumb-foot: max(var(--space-12), var(--inset-bottom));
   }
 
@@ -65,7 +86,6 @@
   .verse-text,
   .report,
   .list-bar,
-  .saying,
   .plus-sheet > *,
   .issues header,
   .issues .lines,
@@ -88,16 +108,6 @@
 
   .source {
     padding-left: max(var(--space-8), var(--inset-left));
-  }
-
-  .cells {
-    padding-right: max(var(--space-4), var(--inset-right));
-    padding-left: max(var(--space-4), var(--inset-left));
-  }
-
-  /* Of two rows of keys side by side the second is at the right. */
-  .writing > .cells ~ .cells {
-    --inset-left: 0px;
   }
 }
 

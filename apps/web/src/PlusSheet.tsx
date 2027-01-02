@@ -74,7 +74,7 @@ export function PlusSheet(props: {
     })
     return () => opening.abort()
   }, [])
-  // It is no higher than the room over what it stands on, whichever way the
+  // It is no higher than the room over the foot of the screen, whichever way the
   // screen is held. Where all of it is in sight there is nothing to scroll, and
   // a finger anywhere on it draws it down. Where it scrolls, one on its heading
   // does.
@@ -85,7 +85,7 @@ export function PlusSheet(props: {
     if (!sheet || !foot || !body.current) return
     sheet.style.setProperty(
       '--sheet-room',
-      `${foot.getBoundingClientRect().top}px`,
+      `${foot.getBoundingClientRect().bottom}px`,
     )
     const { scrollHeight, clientHeight } = body.current
     sheet.toggleAttribute('data-fits', scrollHeight <= clientHeight)

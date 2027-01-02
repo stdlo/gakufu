@@ -6,6 +6,7 @@ import { cursorAt } from '@gakufu/core'
 import { expectSound } from '@gakufu/playback'
 import type { Hit } from '@gakufu/render'
 import { useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { choosePlace } from './carrying.ts'
 import type { Held } from './circle/circles.ts'
 import {
@@ -49,7 +50,7 @@ import {
   selectTowards,
 } from './selection.ts'
 import { asksForOwnMenu } from './ownMenu.ts'
-import { AGAIN_REACH, DOUBLE_TAP_MS } from './pointer.ts'
+import { DOUBLE_TAP_MS } from './pointer.ts'
 import { useSettings } from './settings.ts'
 import { isFingerTaken, keepPageStill, takeFinger } from './stillPage.ts'
 import { getEditor, update, useEditor } from './store.ts'
@@ -133,7 +134,7 @@ export function useScorePointer(
   // Given what a right click is on.
   onRightClick: (held: Held) => void,
 ) {
-  const { view, systems } = drawn
+  const { view } = drawn
   const under = lookUnder(drawn)
   const { hitAt, headUnder, stepOnScreenAt, isOnHead, isOnMusic, writtenAt } =
     under
@@ -144,17 +145,11 @@ export function useScorePointer(
   // Undefined while a mouse is used, and once two fingers are down.
   const contact = useRef<Contact>(undefined)
   const mouseDrag = useRef<MouseDrag>(undefined)
-  // The last tap: what it was on, when and where it was, where the top of the
-  // music was then, and how far that had gone since the first of several quick
-  // taps.
-  const lastTap = useRef<{
-    on: string | undefined
-    time: number
-    x: number
-    y: number
-    top: number
-    gone: number
-  }>({ on: undefined, time: -Infinity, x: 0, y: 0, top: 0, gone: 0 })
+  // The last tap: what it was on, and when.
+  const lastTap = useRef<{ on: string | undefined; time: number }>({
+    on: undefined,
+    time: -Infinity,
+  })
 
   // A ghost note is for Notes, which a key may leave with the pointer still
   // over the staff.
@@ -481,22 +476,15 @@ export function useScorePointer(
     return JSON.stringify([ref, head])
   }
 
-  // A tap with what it is on, and whether it is the second of two on one thing.
-  // That is found here and not left to a double click, since a phone's browser
-  // may keep double taps for zooming. The first may have had the page scrolled,
-  // so that what it was on is clear of the circle: the second is then where the
-  // finger has it, and not on what has come under it.
-  function tapAgain(event: Tap): { tap: Tap; isTwice: boolean } {
-    const { clientX: x, clientY: y, timeStamp: time, shiftKey } = event
-    const top = systems.current?.getBoundingClientRect().top ?? 0
+  // Whether a tap is the second of two on one thing. That is found here and not
+  // left to a double click, since a phone's browser may keep double taps for
+  // zooming.
+  function isSecondTap(event: Tap): boolean {
+    const on = tappedOn(event)
     const last = lastTap.current
-    const isSoon = time - last.time < DOUBLE_TAP_MS
-    const isThere = Math.hypot(x - last.x, y - last.y) <= AGAIN_REACH
-    const gone = isSoon && isThere ? last.gone + top - last.top : 0
-    const tap = { clientX: x, clientY: y + gone, timeStamp: time, shiftKey }
-    const on = tappedOn(tap)
-    lastTap.current = { on, time, x, y, top, gone }
-    return { tap, isTwice: isSoon && on !== undefined && on === last.on }
+    lastTap.current = { on, time: event.timeStamp }
+    const isSoon = event.timeStamp - last.time < DOUBLE_TAP_MS
+    return isSoon && on !== undefined && on === last.on
   }
 
   // Goes on to change something else with a finger, with what is typed kept
@@ -546,9 +534,9 @@ export function useScorePointer(
     if (!isOnMusic(event)) return
     // What the page round the music does at a tap is not done as well.
     event.stopPropagation()
-    const { tap, isTwice } = tapAgain(event)
-    if (isTwice) pressTwice(tap)
-    else press(tap)
+    const isTwice = isSecondTap(event)
+    if (isTwice) pressTwice(event)
+    else press(event)
     update((editor) =>
       touch(
         editor,
@@ -562,22 +550,26 @@ export function useScorePointer(
   // anything else. The circle may lie over what was tapped, and then hears the
   // second tap.
   function tapWhileChanging(event: Tap) {
-    const { tap, isTwice } = tapAgain(event)
-    if (!goesOn(tap)) {
-      if (isTwice && getEditor().mode.name !== 'notes') pressTwice(tap)
-      else press(tap)
+    const isTwice = isSecondTap(event)
+    if (!goesOn(event)) {
+      if (isTwice && getEditor().mode.name !== 'notes') pressTwice(event)
+      else press(event)
     }
-    const held = tapped(under, tap, isTwice)
-    // The circle has what can be done here, and nothing need say it.
-    if (onHold && held) update((editor) => ({ ...editor, notice: undefined }))
-    onHold?.(
-      held && {
-        ...held,
-        at: usualPlace(),
-        place: 'usual',
-        onTapAgain: tapWhileChanging,
-      },
-    )
+    const held = tapped(under, event, isTwice)
+    if (!onHold || !held) {
+      onHold?.(undefined)
+      return
+    }
+    // The circle has what can be done here, and nothing need say it. What was
+    // tapped is marked on the page by then, for the circle to stand clear of.
+    flushSync(() => update((editor) => ({ ...editor, notice: undefined })))
+    onHold({
+      ...held,
+      at: { x: event.clientX, y: event.clientY },
+      place: 'usual',
+      stands: usualPlace(held.kind),
+      onTapAgain: tapWhileChanging,
+    })
   }
 
   // A tap while something copied waits to be pasted is the place for it, and

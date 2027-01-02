@@ -1674,7 +1674,8 @@ test('in both kinds of Sheer, light and dark, what is on a computer’s bars and
 
 // Whether anything besides the page lies under what is open: whether a picture
 // of its place, with it made clear, is another one with the page alone. The
-// paper that the music fades into at the foot of a phone is the page's own.
+// paper that the music fades into at the foot of a phone is the page's own, and
+// is left out of both: under a blur its fading is drawn a shade otherwise.
 async function showsMoreThanPage(page: Page, open: Locator): Promise<boolean> {
   const box = await open.boundingBox()
   assert.ok(box)
@@ -1687,12 +1688,13 @@ async function showsMoreThanPage(page: Page, open: Locator): Promise<boolean> {
     height: box.height - 2 * inset,
   }
   const without = await page.addStyleTag({
-    content: '[data-lies-over], .circle-layer { opacity: 0 !important }',
+    content: `[data-lies-over], .circle-layer { opacity: 0 !important }
+      .foot-margin { display: none !important }`,
   })
   const under = await page.screenshot({ clip })
   const alone = await page.addStyleTag({
     content: `.editor > :not(.work), .work > :not(.stage),
-      .stage > :not(.sheet, .foot-margin), .library > header {
+      .stage > :not(.sheet), .library > header {
         visibility: hidden !important;
       }`,
   })

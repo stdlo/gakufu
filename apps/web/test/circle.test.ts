@@ -24,6 +24,7 @@ import {
   type Point,
   type Way,
 } from '../src/circle/ring.ts'
+import { standClear } from '../src/circle/standing.ts'
 import { goOnWriting } from '../src/circle/writing.ts'
 import { NORMAL, openScore, undo, type Editor } from '../src/editor.ts'
 import { typeLetter } from '../src/entry.ts'
@@ -163,6 +164,36 @@ test('a finger that slides back to the middle, or only trembles, means nothing',
     const slid = slidThrough(at, at, after, back)
     assert.equal(slid.way, undefined)
   }
+})
+
+test('a circle that would hide what was tapped or the notes beside it stands straight over them, or beside them on a low screen, and else at its usual place', () => {
+  const usual = { x: 252, y: 612 }
+  const note = (x: number, y: number) => ({
+    left: x - 10,
+    top: y - 20,
+    right: x + 10,
+    bottom: y + 20,
+  })
+  assert.deepEqual(standClear(usual, undefined, PHONE), usual)
+  assert.deepEqual(standClear(usual, note(200, 300), PHONE), usual)
+  // 32 pixels over the note's top are left in sight, and 138 is its own half.
+  assert.deepEqual(standClear(usual, note(252, 600), PHONE), { x: 252, y: 410 })
+  // The note is beside it, and the next one would be under it.
+  assert.deepEqual(standClear(usual, note(60, 612), PHONE), { x: 252, y: 422 })
+  const low = { left: 0, top: 0, right: 844, bottom: 390 }
+  const atRight = { x: 706, y: 160 }
+  assert.deepEqual(standClear(atRight, note(700, 200), low), { x: 456, y: 160 })
+  const atLeft = { x: 138, y: 160 }
+  assert.deepEqual(standClear(atLeft, note(140, 200), low), { x: 384, y: 160 })
+})
+
+test('where the notes beside it can’t be left in sight a circle keeps clear of what was tapped, and stays where it was on a screen too small for that', () => {
+  const small = { left: 0, top: 0, right: 320, bottom: 568 }
+  const usual = { x: 182, y: 336 }
+  const high = { left: 172, top: 300, right: 192, bottom: 340 }
+  assert.deepEqual(standClear(usual, high, small), { x: 182, y: 154 })
+  const middle = { left: 172, top: 250, right: 192, bottom: 290 }
+  assert.deepEqual(standClear(usual, middle, small), usual)
 })
 
 test('a slide that turns on its way means the choice it is on then, and never the one it passed', () => {

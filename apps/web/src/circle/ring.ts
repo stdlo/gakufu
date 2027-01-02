@@ -17,7 +17,7 @@ const ON_CHOICE = 35
 // How far the plate goes from the middle, which is how far a circle reaches:
 // everything of it lies on its plate. A slide that goes further than that from
 // where it began is a scroll.
-const RIM = 138
+export const RIM = 138
 // A slide that has begun by now, in milliseconds after a circle opens, is by
 // someone who knows the way: to see it open takes about half as long, and to
 // find a word on it takes longer.

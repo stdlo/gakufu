@@ -73,17 +73,22 @@
   flex: none;
 }
 
-/* A row of controls that share its width, each with an edge round it. */
+/* A row of buttons that share its width, as the library's row is at the foot of
+   a phone. */
 .cells {
   --cell: max(48px, var(--control));
   -webkit-user-select: none;
   user-select: none;
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--chrome);
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: var(--space-6);
 }
 
 /* As high before its controls are there. */
@@ -91,9 +96,31 @@
   grid-template-rows: var(--cell);
 }
 
-/* What stands under the score has one line over it, whatever it is. */
-.under-score:not(:empty) {
-  border-top: var(--line) solid var(--edge);
+/* What stands under the score is clear of the screen's edges, and of what covers
+   them, by as much as the library's row is. */
+.under-score {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-6) max(var(--space-12), var(--inset-right))
+    max(var(--space-12), var(--inset-bottom))
+    max(var(--space-12), var(--inset-left));
+  background: var(--desk);
+
+  &:empty {
+    display: none;
+  }
+
+  /* Over the page it takes no room from that. */
+  &[data-over-page] {
+    position: absolute;
+    inset: auto 0 100%;
+    background: none;
+    pointer-events: none;
+
+    :is(.cells, .plus-sheet) {
+      pointer-events: auto;
+    }
+  }
 }
 
 /* A kit that is more than one row on a phone is one row where it fits. */
@@ -110,10 +137,24 @@
 }
 
 /* Seven fingers wide is the whole of the narrowest phone. */
-@media (max-width: 345px) {
+@media (max-width: 430px) {
   .cells {
     column-gap: var(--space-2);
-    padding-inline: 0;
+  }
+}
+
+/* On the narrowest phones seven in a row have all of its width. */
+@media (max-width: 359px) {
+  .under-score {
+    padding-inline: var(--space-2);
+  }
+
+  .cells {
+    padding-inline: var(--space-4);
+  }
+
+  .cells:not(.fives):has(> :nth-child(7)) {
+    column-gap: 0;
   }
 }
 
@@ -131,6 +172,7 @@
 @media (min-width: 640px) {
   .cells.kit.fives {
     grid-template-columns: repeat(10, minmax(0, 1fr));
+    max-width: 720px;
   }
 
   /* The lengths and what goes with them are side by side. */
@@ -147,6 +189,8 @@
 @media (min-width: 700px) {
   .cells.kit.sevens {
     grid-template-columns: repeat(14, minmax(0, 1fr));
+    column-gap: var(--space-2);
+    max-width: 720px;
   }
 }
 
@@ -155,21 +199,15 @@
   min-width: 0;
   padding-inline: var(--space-4);
   gap: var(--space-6);
-  border-color: var(--edge);
-}
-
-.cells > .primary {
-  color: var(--paper);
-  background: var(--ink);
-  border-color: var(--ink);
 }
 
 .cells > .tool > span {
   font-size: min(var(--text-small), 3.75vw);
 }
 
-.cells > .tool:not(.primary, [aria-pressed='true'], [aria-expanded='true']) {
-  background: var(--paper);
+.cells > .tool:not(:has(> span)) {
+  justify-self: center;
+  width: min(100%, var(--cell));
 }
 
 /* A bar of signs, each with its word under it. */
@@ -189,33 +227,29 @@
       system-ui;
   }
 
-  > span:last-child {
+  &:not(.primary) > span:last-child {
     font-size: 11px;
     line-height: 14px;
   }
 }
 
-/* What lies over the foot of the page, so that neither the page nor the bar
-   under it moves: what is said there, and the round buttons by the thumb. */
+/* What lies over the foot of the page, so that neither the page nor the row
+   under it moves: what is said there, and the round buttons by the thumb. They
+   stand over the row where that lies over the page, and `edges.css` has how far
+   over the foot they stand without one. */
 .at-foot {
   position: absolute;
-  inset: auto 0 0;
+  inset: auto max(var(--space-12), var(--inset-right))
+    max(var(--thumb-foot, var(--space-12)), var(--row-room, 0px))
+    max(var(--space-12), var(--inset-left));
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
+  gap: var(--space-12);
   pointer-events: none;
 
   > * {
     pointer-events: auto;
-  }
-
-  /* By the round buttons there is a margin round it, and `edges.css` has how
-     far over the foot it stands where the music has the screen to its end. */
-  &[data-thumb] {
-    right: max(var(--space-12), var(--inset-right));
-    bottom: var(--thumb-foot, var(--space-12));
-    left: max(var(--space-12), var(--inset-left));
-    gap: var(--space-12);
   }
 
   &[data-thumb='left'] {
@@ -223,32 +257,50 @@
   }
 }
 
-/* What was refused, or what a tap does while selecting is held on. */
+.editor:has(> .foot > [data-over-page]:not(:empty)) {
+  --row-room: var(--row-height, 0px);
+}
+
+/* The row leaves the corner to the round buttons on a screen wide enough for
+   them beside it, and they stay there. What is said still stands over it. */
+@media (width >= 780px) {
+  .at-foot {
+    bottom: var(--thumb-foot, var(--space-12));
+
+    > .saying {
+      position: relative;
+      bottom: max(
+        0px,
+        var(--row-room, 0px) - var(--thumb-foot, var(--space-12))
+      );
+    }
+  }
+}
+
+/* What was refused, or what a tap does while selecting is held on: a card no
+   wider than it says. */
 .saying {
-  flex: 1;
+  flex: 0 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4) var(--space-12);
-  padding: var(--space-6) var(--space-12);
+  padding: var(--space-6) var(--space-6) var(--space-6) var(--space-16);
   background: var(--chrome);
+  border: var(--line) solid var(--edge);
+  border-radius: var(--round-large);
+  box-shadow: 0 4px 20px var(--shadow-over);
   color: var(--ink);
-  border-top: var(--line) solid var(--edge);
 
-  /* Beside the round buttons it is a card of its own, no wider than it says. */
-  .at-foot[data-thumb] > & {
-    flex: 0 1 auto;
-    padding: var(--space-8) var(--space-12);
-    border: var(--line) solid var(--edge);
-    border-radius: var(--round);
+  &:not(:has(button)) {
+    padding: var(--space-12) var(--space-16);
   }
 
-  /* Over a circle that is open at its usual place, which reaches this far up. */
-  .at-foot[data-under-circle] > & {
-    position: absolute;
-    right: 0;
-    bottom: 276px;
+  /* `saidOver.ts` has where that is. */
+  .at-foot[data-over-circle] > & {
+    position: fixed;
+    bottom: var(--over-circle, 0px);
   }
 }
 
@@ -262,26 +314,32 @@
 
   > .tool {
     flex: none;
-    border-color: var(--edge);
   }
 }
 
-/* What the kit has no room for. It lies over the page from the top of the
-   kit, which it is worked with, and over the round buttons where it reaches
-   them. `PlusSheet.tsx` has how much room there is over the kit. */
+/* What the kit has no room for: a sheet that lies over the foot of the screen,
+   the row and the round buttons there too. `PlusSheet.tsx` has how much room
+   there is for it. */
 .plus-sheet {
   position: absolute;
   z-index: 4;
-  inset: auto 0 100%;
+  inset: auto 0 0;
   display: flex;
   flex-direction: column;
   max-height: min(
     75vh,
     var(--sheet-room, 75vh) - max(var(--space-8), var(--inset-top))
   );
+  padding-bottom: var(--inset-foot);
   background: var(--chrome);
   border-top: var(--line) solid var(--edge);
   outline: none;
+}
+
+/* All of the foot is under it, whose ground would show through one that is
+   see-through. */
+.foot:has(.plus-sheet) {
+  background: none;
 }
 
 /* A finger draws it down by its heading, and from anywhere on it where there is

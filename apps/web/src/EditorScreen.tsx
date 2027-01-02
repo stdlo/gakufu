@@ -15,6 +15,7 @@ import type { Held } from './circle/circles.ts'
 import { CircleButton, CircleTools } from './circle/CircleTools.tsx'
 import { useCircle } from './circle/hasCircle.ts'
 import { heldAtUsualPlace } from './circle/usualPlace.ts'
+import { saidOver } from './circle/saidOver.ts'
 import { NOTHING } from './clearOfWork.ts'
 import { CompareBar } from './CompareBar.tsx'
 import { ComparePane } from './ComparePane.tsx'
@@ -139,6 +140,7 @@ import { PlayTool } from './PlayTool.tsx'
 import { TouchBar } from './TouchBar.tsx'
 import { bothCovered, type Covered } from './windowBox.ts'
 import { opensClear, useSideWidth } from './usualSizes.ts'
+import { tellRowHeight } from './rowHeight.ts'
 import { isPhoneSized } from './screenSizes.ts'
 import { useStandsAt } from './windowPlace.ts'
 import { useUndoTaps } from './useUndoTaps.ts'
@@ -677,6 +679,9 @@ export function EditorScreen(props: {
     })
   }
   const desk = deskWith({})
+  // The row at the foot lies over the page, as the library's does over its list,
+  // unless something else stands at an edge of the screen, which it would cover.
+  const isRowOver = Object.keys(desk.at).length === 0
   const room = useRef<HTMLDivElement>(null)
   const [underFingering, setUnderFingering] = useState(NOTHING)
   const [underPiano, setUnderPiano] = useState(NOTHING)
@@ -784,7 +789,7 @@ export function EditorScreen(props: {
           <div
             className="at-foot"
             data-thumb={hasThumb ? settings.thumb : undefined}
-            data-under-circle={held?.place === 'usual' ? '' : undefined}
+            {...saidOver(held)}
           >
             {isPasting ? (
               <Pasting run={run} />
@@ -851,7 +856,11 @@ export function EditorScreen(props: {
       <div className="foot">
         {isTextOpen && <VerseText />}
         {!isFull && !isTextOpen && (
-          <div className="under-score">
+          <div
+            className="under-score"
+            data-over-page={isRowOver || undefined}
+            ref={tellRowHeight}
+          >
             {hasKit &&
               (hasCircle && (mode === 'normal' || mode === 'measures') ? (
                 <ChangeBar run={run} mode={mode} piano={showsPiano} />

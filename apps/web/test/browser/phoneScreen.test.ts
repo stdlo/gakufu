@@ -333,12 +333,13 @@ test("the kit and the box for words stay over a phone's keyboard", async () => {
   }
   await showKeyboard(page, 460, 30)
   assert.equal((await edgesOf('.editor')).top, 30)
-  assert.equal((await edgesOf('.cells')).bottom, 490)
+  // The row is as far over the keyboard as over the foot of the screen.
+  assert.equal((await edgesOf('.under-score')).bottom, 490)
   const [words, keys] = [await edgesOf('.text-entry'), await edgesOf('.cells')]
   assert.ok(words.bottom <= keys.top)
   await showKeyboard(page, 844, 0)
   assert.equal((await edgesOf('.editor')).top, 0)
-  assert.equal((await edgesOf('.cells')).bottom, 844)
+  assert.equal((await edgesOf('.under-score')).bottom, 844)
   assert.deepEqual(errors, [])
 })
 
@@ -412,6 +413,8 @@ for (const [held, width, height, insets] of [
           }
         })
       const toTheEdge = { edges: [0, 0, 0], under: insets.bottom }
+      // The plate of a row reaches 6 pixels further than its buttons.
+      const withPlate = { ...toTheEdge, under: insets.bottom + 6 }
 
       assert.deepEqual(await covered(), [], 'the library')
       await press(page, 'Options')
@@ -424,12 +427,12 @@ for (const [held, width, height, insets] of [
       await press(page, 'Fingering')
       await change(page)
       assert.deepEqual(await covered(), [], 'changing')
-      assert.deepEqual(await footOf('.foot'), toTheEdge)
+      assert.deepEqual(await footOf('.foot'), withPlate)
       await page.getByRole('button', { name: 'More to put on or do' }).tap()
       assert.deepEqual(await covered(), [], 'the rest of the kit')
       await page.getByRole('button', { name: 'Piano keys' }).tap()
       assert.deepEqual(await covered(), [], 'the piano')
-      assert.deepEqual(await footOf('.foot'), toTheEdge)
+      assert.deepEqual(await footOf('.foot'), withPlate)
 
       await page.goto(address)
       await newSong(page)

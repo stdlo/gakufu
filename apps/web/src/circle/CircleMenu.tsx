@@ -13,7 +13,7 @@ import { isOfThePage, nameOf, type Choice, type Held } from './circles.ts'
 import { part } from './parting.ts'
 import { across, between, placeOf, type Point } from './ring.ts'
 import { SignOf } from './SignOf.tsx'
-import { middleNear, useFinger, type Ring } from './useFinger.ts'
+import { middleOf, useFinger, type Ring } from './useFinger.ts'
 import { buttonPlace } from './usualPlace.ts'
 
 const CENTRE = { x: 0, y: 0 }
@@ -33,20 +33,6 @@ function leanTo(
 }
 
 const SELECTED = '.overlay :is(.selected, .measure)'
-// How far, in CSS pixels, a circle at its usual place reaches up from its
-// middle, with room to see what it is for over it.
-const CLEAR_OVER = 150
-
-// Brings what is selected out from under a circle at its usual place, by as
-// much scrolling as the page has.
-function keepInSight(middle: Point): void {
-  const mark = document.querySelector(SELECTED)
-  const sheet = mark?.closest('.sheet')
-  if (!mark || !sheet) return
-  const { bottom } = mark.getBoundingClientRect()
-  const hidden = bottom - (middle.y - CLEAR_OVER)
-  if (hidden > 0) sheet.scrollBy({ top: hidden })
-}
 
 // The way back from the choices of a choice, across from where that stands, so
 // that a finger that goes back the way it came is on it. A circle that has a
@@ -96,10 +82,9 @@ export function CircleMenu(props: {
   const isRoundFinger = held.place !== 'usual'
   useLayoutEffect(() => {
     if (!layer.current) return
-    const middle = middleNear(layer.current, held.at)
+    const middle = middleOf(held, layer.current)
     const origin = isRoundFinger ? held.at : (buttonPlace() ?? held.at)
     setRing({ choices, middle, origin })
-    if (!isRoundFinger) keepInSight(middle)
     const before = document.activeElement
     return () => {
       if (before instanceof HTMLElement) before.focus({ preventScroll: true })

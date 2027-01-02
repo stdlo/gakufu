@@ -712,7 +712,7 @@
    the bars, where a look has the music go on under them. */
 .editor .sheet {
   scroll-padding-block: calc(var(--under-bars, 0px) + var(--covered-top, 0px))
-    var(--covered-foot, 0);
+    max(var(--covered-foot, 0px), var(--row-room, 0px));
 }
 
 /* In the full screen the bars are away, and with them what is said over the
@@ -819,6 +819,11 @@
     height: calc(var(--inset-top) + var(--space-8));
     background: linear-gradient(var(--paper) 40%, transparent);
     pointer-events: none;
+  }
+
+  /* What a tap has the page scrolled to comes out from under that. */
+  .editor > .bar.top[data-bare] ~ * .overlay[data-barely] > div {
+    scroll-margin-top: calc(var(--inset-top) + var(--space-8));
   }
 }
 

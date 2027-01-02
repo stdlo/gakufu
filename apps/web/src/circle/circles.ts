@@ -80,6 +80,8 @@ export type Held = {
   verse: number
   at: Point
   place: 'finger' | 'usual' | 'pointer'
+  // Where the middle of a circle at its usual place stands.
+  stands?: Point
   // The finger or the pencil that is down on it.
   by?: { pointerId: number }
   // What a second tap does, soon after the one that opened the circle and at

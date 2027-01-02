@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { isPressAgain } from '../pointer.ts'
-import { keepPageStill, takeFinger } from '../stillPage.ts'
+import { keepPageStill, liftFinger, takeFinger } from '../stillPage.ts'
 import { getEditor } from '../store.ts'
 import { isOfThePage, type Choice, type Held } from './circles.ts'
 import {
@@ -47,7 +47,7 @@ export type Ring = {
 
 // The screen less what covers its edges, which the padding of the circle's
 // layer is.
-export function screenOf(layer: HTMLElement): Screen {
+function screenOf(layer: HTMLElement): Screen {
   const { paddingTop, paddingRight, paddingBottom, paddingLeft } =
     getComputedStyle(layer)
   return {
@@ -59,8 +59,13 @@ export function screenOf(layer: HTMLElement): Screen {
 }
 
 // Where a circle opened at a point stands on the screen, whole.
-export function middleNear(layer: HTMLElement, at: Point): Point {
+function middleNear(layer: HTMLElement, at: Point): Point {
   return middleFor(at, screenOf(layer))
+}
+
+// Where the middle of the circle for what is held stands.
+export function middleOf(held: Held, layer: HTMLElement): Point {
+  return held.stands ?? middleNear(layer, held.at)
 }
 
 // A slide of the finger that opened a circle. While viewing it goes by where it
@@ -130,7 +135,7 @@ export function useFinger(props: {
   useEffect(() => {
     const { at, by } = held
     if (!by || !layer.current) return
-    const middle = middleNear(layer.current, at)
+    const middle = middleOf(held, layer.current)
     finger.current = {
       ...by,
       from: at,
@@ -270,6 +275,7 @@ export function useFinger(props: {
     const on = finger.current
     if (!on || !ring || event.pointerId !== on.pointerId) return
     clearTimeout(resting.current)
+    liftFinger()
     finger.current = undefined
     setLit(undefined)
     setRest(undefined)

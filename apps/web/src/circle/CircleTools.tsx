@@ -58,12 +58,20 @@ export function CircleButton(props: {
   // The score starts and ends playing by itself too.
   usePlaying()
   const selected = useEditor((editor) => kindAtButton(editor).kind)
-  function open(by?: Held['by']) {
+  // The finger that opens it is on the button.
+  function open(finger?: Required<Pick<Held, 'at' | 'by'>>) {
     const editor = getEditor()
     const kind = kindAtButton(editor)
     const writing = editor.mode.name === 'notes' && { writing: editor }
-    const at = usualPlace()
-    props.onHold({ ...kind, at, place: 'usual', ...(by && { by }), ...writing })
+    const stands = usualPlace(kind.kind)
+    props.onHold({
+      ...kind,
+      at: stands,
+      place: 'usual',
+      stands,
+      ...finger,
+      ...writing,
+    })
   }
   return (
     <button
@@ -76,7 +84,8 @@ export function CircleButton(props: {
         event.preventDefault()
         keepPageStill(event.target)
         takeFinger()
-        open({ pointerId: event.pointerId })
+        const { clientX: x, clientY: y, pointerId } = event
+        open({ at: { x, y }, by: { pointerId } })
       }}
       // A key, and a screen reader, click with no press.
       onClick={({ detail }) => {
@@ -152,7 +161,7 @@ export function CircleTools(props: {
     // What the app has said of it itself is not said again.
     const { score: left, notice } = getEditor()
     if (takesAway && !isAtPointer && left !== score && !notice) {
-      setTaken({ word: takesAway, at: held.at, score: left })
+      setTaken({ word: takesAway, at: held.stands ?? held.at, score: left })
     }
   }
 

@@ -831,7 +831,7 @@ test('while the score is changed a tap on a note opens its circle at the place i
   await press(page, 'Change')
   await opened(page)
   const usual = await middleOf(page)
-  assert.deepEqual(usual, { x: 252, y: 649 })
+  assert.deepEqual(usual, { x: 252, y: 629 })
   // Three taps as fast as they come are three steps.
   const higher = await placeOf(page, 'Higher')
   for (const _ of [1, 2, 3]) await page.touchscreen.tap(higher.x, higher.y)
@@ -937,6 +937,19 @@ test('the round button does all of it by taps alone, a second circle and the lis
   await choice(page, 'More').tap()
   const more = page.getByRole('dialog', { name: 'More' })
   await more.getByRole('button', { name: 'Marks' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a finger that slips a little on the round button leaves the circle open for a tap', async () => {
+  const { page, errors, finger } = await openApp()
+  const box = await page.locator('.circle-button').boundingBox()
+  assert.ok(box)
+  await finger.down({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
+  await opened(page)
+  await finger.by(0, -3)
+  await finger.up()
+  await page.waitForTimeout(300)
+  assert.equal(await circleOn(page).count(), 1)
   assert.deepEqual(errors, [])
 })
 

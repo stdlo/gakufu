@@ -180,6 +180,11 @@
   position: absolute;
   /* It is scrolled into sight with some of the score round it. */
   scroll-margin-block: var(--space-24);
+
+  /* After a tap, by as little as shows it. */
+  .overlay[data-barely] > & {
+    scroll-margin-block: 0;
+  }
 }
 
 /* The cursor on the page has the mode's colour and a shape of its own in

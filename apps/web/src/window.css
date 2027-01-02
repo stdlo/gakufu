@@ -270,7 +270,10 @@
    what a finger is told lies. */
 .window-room {
   position: absolute;
-  inset: 0 0 calc(var(--control) + 2 * var(--space-6) + var(--line));
+  inset: 0 0
+    calc(
+      var(--row-room, 0px) + var(--control) + 2 * var(--space-6) + var(--line)
+    );
   visibility: hidden;
   pointer-events: none;
 }

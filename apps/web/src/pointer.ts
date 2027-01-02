@@ -38,7 +38,7 @@ let isKeyPressed = false
 // many of the last one, and no more than so many CSS pixels from it, is the same
 // finger tapping again.
 export const DOUBLE_TAP_MS = 350
-export const AGAIN_REACH = 24
+const AGAIN_REACH = 24
 
 // Where the last press was lifted, and when.
 let lifted = { x: 0, y: 0, time: -Infinity }

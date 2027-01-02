@@ -12,7 +12,7 @@ import { flushSync } from 'react-dom'
 import { setAtWork, workMoved } from './atWork.ts'
 import type { Held } from './circle/circles.ts'
 import { FillingRing } from './circle/FillingRing.tsx'
-import { byApp, EVENT_PLACE } from './editor.ts'
+import { byApp, EVENT_PLACE, type ModeName } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
 import { isReading, toNormal } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
@@ -69,6 +69,9 @@ const PAST_STAFF = 8
 // The marks where nothing repeats: one list, so that an edit then draws the
 // surface no second time.
 const NOT_REPEATING: PassageLine[] = []
+
+// The modes that nothing comes up for over the page: no keys, and no keyboard.
+const KEEPS_ROOM = new Set<ModeName>(['view', 'normal', 'measures'])
 
 // The mark on what is worked on: the selected measure or note, or the cursor.
 export const WORKED_ON = '.comparing, .measure, .selected, .cursor'
@@ -153,9 +156,13 @@ export function ScoreSurface(props: {
   // last one only went to another mode: what goes with the mode, as the
   // fingering of both hands does, may take room from the page a moment later.
   const isStill = useRef(false)
+  // Whether the last press was of a finger on the page, which has in sight what
+  // it is on.
+  const isOnPage = useRef(false)
   useEffect(() => {
     const letGo = () => {
       isStill.current = false
+      isOnPage.current = false
     }
     const options = { capture: true }
     window.addEventListener('keydown', letGo, options)
@@ -274,8 +281,10 @@ export function ScoreSurface(props: {
   // reader has it, which may be far from what is selected. So does a page laid
   // out anew while the score plays: what sounds is kept in sight then. Going
   // from mode to mode with keys or a mouse, and what is begun or ended in a
-  // mode at one place, as selecting is, move nothing on the screen. Nor does it
-  // move under a finger that is changing what is there.
+  // mode at one place, as selecting is, move nothing on the screen. By touch
+  // neither does what a finger selects on the page, nor going on from viewing to
+  // changing it and back, whatever row that has at the foot. Nor does it move
+  // under a finger that is changing what is there.
   const drawn = useRef({
     score,
     kept,
@@ -302,10 +311,16 @@ export function ScoreSurface(props: {
     const isLookedAt = before.score !== score && before.kept === kept
     const isSamePlace =
       before.selection?.head === selection?.head && before.cursor === cursor
+    const keepsRoom = [before.mode, mode].every(({ name }) =>
+      KEEPS_ROOM.has(name),
+    )
     const staysThere =
       before.score === score &&
       before.issue === issue &&
-      (before.mode.name === mode.name ? isSamePlace : pressedBy() === 'keys')
+      ((isOnPage.current && keepsRoom) ||
+        (before.mode.name === mode.name
+          ? isSamePlace
+          : pressedBy() === 'keys' || keepsRoom))
     // The verses' text takes so much room that its note may be under it.
     const isPassing =
       staysThere &&
@@ -316,6 +331,8 @@ export function ScoreSurface(props: {
     const isLaidOutAnew = before.width !== width || before.look !== look
     const isSoundKept = isLaidOutAnew && follower.current !== undefined
     if (width > 0 && view.current && overlay.current) {
+      const isBarely = keepsRoom && pressedBy() === 'touch'
+      overlay.current.toggleAttribute('data-barely', isBarely)
       drawOverlay(
         view.current,
         overlay.current,
@@ -690,6 +707,9 @@ export function ScoreSurface(props: {
         data-read={reading || undefined}
         style={covering}
         onScroll={noteTop}
+        onPointerDown={({ pointerType }) => {
+          isOnPage.current = pointerType !== 'mouse'
+        }}
         onClick={reading ? tapToRead : tapToHide}
         onContextMenu={askAtPointer}
         {...(reading && swipeHandlers)}
