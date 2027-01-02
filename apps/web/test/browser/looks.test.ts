@@ -12,6 +12,7 @@ import { address, libraryListed, newContext } from './app.ts'
 import { builtApp } from './builtApp.ts'
 import {
   answer,
+  dropFile,
   focusedName,
   openApp,
   openFrom,
@@ -2852,6 +2853,50 @@ test('what is pointed at takes the place of a notice on the status line while th
   await page.mouse.up()
   await described.waitFor({ state: 'detached' })
   assert.equal(await drawn(), '1')
+  assert.deepEqual(errors, [])
+})
+
+test('where there is no status line, a button that is a sign alone says its name to a mouse, and its key where it has one: in the library, a list, a song, and the tools', async () => {
+  const { page, errors } = await openApp()
+  const said = page.locator('.pointed-at')
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }
+  const pointsAt = async (role: 'button' | 'link', name: string) => {
+    await page.getByRole(role, { name, exact: true }).hover({ force: true })
+    await said.waitFor()
+    const box = await said.boundingBox()
+    assert.ok(box && box.x >= 0 && box.x + box.width <= width, name)
+    assert.ok(box.y >= 0 && box.y + box.height <= height, name)
+    return said.innerText()
+  }
+  assert.equal(await pointsAt('button', 'Help'), 'Help (?)')
+  assert.equal(
+    await pointsAt('button', 'More for Ode to Joy'),
+    'More for Ode to Joy',
+  )
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await page.locator('#new-score').getByText('List', { exact: true }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Sunday')
+  await page.getByRole('button', { name: 'Make a list' }).click()
+  const back = 'Back to the library'
+  assert.equal(await pointsAt('link', back), back)
+
+  await dropFile(page, 'song.chopro', '{title: Sung}\n[C]La [G]la')
+  await page.getByRole('heading', { name: 'Sung', level: 1 }).waitFor()
+  assert.equal(await pointsAt('button', 'Undo'), 'Undo (U or Ctrl+Z)')
+  assert.equal(await pointsAt('button', 'Play'), 'Play (Space)')
+
+  // The round button is at the foot, where the words stand over it.
+  await page.goto(`${address}#/tools/record`)
+  await page.getByRole('group', { name: 'Tools' }).waitFor()
+  assert.equal(await pointsAt('link', 'Back'), 'Back')
+  assert.equal(await pointsAt('button', 'Options'), 'Options (Ctrl+,)')
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Record', exact: true })
+    .hover()
+  await said.getByText('Record', { exact: true }).waitFor()
+  const words = await said.boundingBox()
+  assert.ok(words && words.y + words.height <= height)
   assert.deepEqual(errors, [])
 })
 

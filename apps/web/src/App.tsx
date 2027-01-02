@@ -34,6 +34,7 @@ import { noteOpened } from './opened.ts'
 import { isOfPages, openChosen } from './openedFile.ts'
 import { showOptions } from './Options.tsx'
 import { askFirst, holdOpen, type Held } from './place.ts'
+import { PointedAt } from './PointedAt.tsx'
 import { ScrollBox } from './ScrollBox.tsx'
 import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
@@ -576,6 +577,7 @@ export function App() {
         />
       )}
       {!isTooling && fileNotice}
+      <PointedAt />
       {isOffLibrary && (
         <input
           ref={chooser}

@@ -424,6 +424,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- With a mouse every button that is only a sign says its name, and its key where it has one, in a list, a song, and the tools too, once the pointer rests on it.
 - In Riso a word of a line that is pressed, as “Sync” under the library is, has no half ring round it.
 - The status line says what the button under the pointer is, and its key, also while a notice is on it, which is there again once the pointer is off the button.
 - On a dark theme the pages of a book that is cut into its pieces are light on dark, where they were black on black.

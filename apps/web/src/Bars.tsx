@@ -68,7 +68,6 @@ export function TopBar(props: {
       isFull={props.isFull}
       onFull={props.onFull}
       leastNeeded={leastNeededWords}
-      optionsHint={hint(commandById('options'))}
       bare={bare}
       beforeEnd={
         !bare && <IssueCount run={run} count={left} pressed={props.issues} />

@@ -1,23 +1,31 @@
-// What the control under the pointer says of itself, which its
-// `aria-description` holds: its name and its key, where it works, or why it
-// is dimmed. The status line says it, where a browser would show a tooltip
-// of its own, and a screen reader reads it after the control's name.
+// What the control under the pointer says of itself. Its `aria-description`
+// holds its name and its key, where it works, or why it is dimmed, and a screen
+// reader reads it after the control's name. Where a browser would show a tooltip
+// of its own, the status line says it over a score, and `PointedAt.tsx` anywhere
+// else.
 
 import { useLayoutEffect, useSyncExternalStore } from 'react'
 
-const SAYS = '[aria-description]'
+const SAYS = '[aria-description], button, a'
 
-// The control the mouse is over that says something.
+// The control the mouse is over.
 let over: Element | null = null
 // Whether the mouse went there after the last press of it or of a key, and after
 // the last notice, so that a press on a control has its answer read.
 let isSince = false
 
 const listeners = new Set<() => void>()
+let following: AbortController | undefined
 
 function subscribe(listener: () => void): () => void {
+  if (listeners.size === 0) follow()
   listeners.add(listener)
-  return () => listeners.delete(listener)
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size > 0) return
+    following?.abort()
+    over = null
+  }
 }
 
 function changed(): void {
@@ -36,9 +44,9 @@ function answer(): void {
   changed()
 }
 
-function follow(): () => void {
-  const listening = new AbortController()
-  const { signal } = listening
+function follow(): void {
+  following = new AbortController()
+  const { signal } = following
   document.addEventListener(
     'pointerover',
     ({ target, pointerType }) => {
@@ -53,11 +61,12 @@ function follow(): () => void {
     () => goOver(null),
     { signal },
   )
-  window.addEventListener('pointerdown', answer, { capture: true, signal })
-  window.addEventListener('keydown', answer, { capture: true, signal })
-  return () => {
-    listening.abort()
-    over = null
+  for (const type of ['pointerdown', 'keydown', 'wheel']) {
+    window.addEventListener(type, answer, {
+      capture: true,
+      passive: true,
+      signal,
+    })
   }
 }
 
@@ -71,11 +80,34 @@ function described(): string | undefined {
 // What the control under the mouse says, which takes the place of a notice only
 // where the mouse went there after it.
 export function useDescribed(notice: string | undefined): string | undefined {
-  useLayoutEffect(follow, [])
   useLayoutEffect(() => {
     if (notice) answer()
   }, [notice])
   return useSyncExternalStore(subscribe, () =>
     !notice || isSince ? described() : undefined,
+  )
+}
+
+// Whether no word is on a control: a name for a screen reader alone is drawn a
+// pixel wide.
+function isSign(control: Element): boolean {
+  return [...control.childNodes].every(
+    (part) =>
+      !part.textContent?.trim() ||
+      (part instanceof Element && part.getBoundingClientRect().width <= 1),
+  )
+}
+
+// What a control says of itself, or for one that is a sign alone, its name.
+export function saidOf(control: Element): string | undefined {
+  const says = control.getAttribute('aria-description')
+  if (says || !isSign(control)) return says ?? undefined
+  return control.ariaLabel ?? control.textContent?.trim()
+}
+
+// The control that the mouse went to last, until it or a key is pressed.
+export function usePointedAt(): Element | null {
+  return useSyncExternalStore(subscribe, () =>
+    isSince && over?.isConnected ? over : null,
   )
 }

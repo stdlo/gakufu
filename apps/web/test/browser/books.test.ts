@@ -357,7 +357,7 @@ test('what only notes can do is not there on a score that is pages, and its name
     'Full screen (R)',
     'Gakufu',
     'Help',
-    'Options',
+    'Options (Ctrl+,)',
     'Read',
     'Sync now',
     'This book',

@@ -626,6 +626,23 @@ kbd {
   border-color: var(--accent);
 }
 
+/* What a button says of itself where no status line says it, which waits for the
+   mouse to rest on the button. */
+.pointed-at {
+  position: fixed;
+  z-index: 21;
+  margin: 0;
+  padding: var(--space-2) var(--space-8);
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-small);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: come-late 0s 600ms backwards;
+}
+
 /* One kind of command in a menu: its lists, fields, and buttons stand
    apart, so a field's name reads with its own field and not the one over
    it. */

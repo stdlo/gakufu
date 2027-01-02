@@ -3,6 +3,7 @@ import { AppOptions } from './AppOptions.tsx'
 import { Changelog } from './Changelog.tsx'
 import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
+import { keyName } from './keyNames.ts'
 import { Place } from './Place.tsx'
 import { usePointer } from './pointer.ts'
 import { Opener, Popover } from './Popover.tsx'
@@ -21,8 +22,6 @@ export type OwnOptions = { name: string; holds: ReactNode }
 export function OptionsOpener(props: {
   // Whether its name is on it, or only its sign.
   isNamed: boolean
-  // Its name and its key, where it has one.
-  says?: string
   isOff?: boolean
 }) {
   return (
@@ -31,7 +30,7 @@ export function OptionsOpener(props: {
       popover={OPTIONS}
       className="tool options-opener"
       label={props.isNamed ? undefined : 'Options'}
-      says={props.says}
+      says={`Options (${keyName('Ctrl+,')})`}
       onPointerDown={keepFocus}
     >
       <Icon name="sliders" />

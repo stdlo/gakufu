@@ -987,31 +987,24 @@ test('“New list…” under “Add to a list…” makes a list that holds the
   assert.deepEqual(errors, [])
 })
 
-test('with a mouse a button of the library’s row says its name and its key under itself, once the pointer has rested on it', async () => {
+test('with a mouse a button of the library’s row says its name and its key under itself, once the pointer has rested on it, and no more once it is pressed', async () => {
   const { page, errors } = await openLibrary()
   const options = page.getByRole('button', { name: 'Options' })
-  const said = () =>
-    options.evaluate((button) => {
-      const { content, opacity } = getComputedStyle(button, '::after')
-      return { content, opacity }
-    })
-  assert.deepEqual(await said(), {
-    content: '"Options (Ctrl+,)" / ""',
-    opacity: '0',
-  })
-  const becomes = (opacity: string) =>
-    page.waitForFunction(
-      (wanted) =>
-        getComputedStyle(
-          document.querySelector('[popovertarget=options]') ?? document.body,
-          '::after',
-        ).opacity === wanted,
-      opacity,
-    )
+  const said = page.locator('.pointed-at')
   await options.hover()
-  await becomes('1')
+  const waits = await said.evaluate((words) => {
+    const { animationDelay, visibility } = getComputedStyle(words)
+    return { animationDelay, visibility }
+  })
+  assert.deepEqual(waits, { animationDelay: '0.6s', visibility: 'hidden' })
+  await said.getByText('Options (Ctrl+,)').waitFor()
+  const [button, words] = [
+    await options.boundingBox(),
+    await said.boundingBox(),
+  ]
+  assert.ok(button && words && words.y > button.y + button.height)
   // What it opens says its name itself.
   await options.click()
-  await becomes('0')
+  assert.equal(await said.count(), 0)
   assert.deepEqual(errors, [])
 })

@@ -819,43 +819,6 @@
   padding: 0 var(--space-16) var(--space-12);
 }
 
-/* The library has no status line, so with a mouse a button of its row says its
-   name and its key under itself, once the pointer has rested on it. */
-@media (hover: hover) and (pointer: fine) {
-  .library > header > [aria-description] {
-    position: relative;
-  }
-
-  .library > header > [aria-description]::after {
-    /* With no words of its own for a screen reader, which reads the
-       description itself. */
-    content: attr(aria-description) / '';
-    position: absolute;
-    top: calc(100% + var(--space-4));
-    right: 0;
-    z-index: 3;
-    padding: var(--space-2) var(--space-8);
-    border: 1px solid var(--edge);
-    border-radius: var(--round);
-    background: var(--paper);
-    color: var(--ink);
-    font-size: var(--text-small);
-    font-weight: normal;
-    letter-spacing: normal;
-    text-transform: none;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-  }
-
-  .library
-    > header
-    > [aria-description]:hover:not([aria-expanded='true'])::after {
-    opacity: 1;
-    transition: opacity 0.1s 0.6s;
-  }
-}
-
 /* That the browser may delete the library, and how to keep a score. */
 .library .at-risk {
   margin: 0;

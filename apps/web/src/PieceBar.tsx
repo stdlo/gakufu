@@ -23,8 +23,6 @@ export function PieceBar(props: {
   onFull: () => void
   // What has words on it, the least needed first, the same function each time.
   leastNeeded: (bar: HTMLElement) => Element[]
-  // What Options does, where a key does it too.
-  optionsHint?: string
   // What stands between Help and the button for the full screen.
   beforeEnd?: React.ReactNode
   // Whether it is two round buttons over the page, the way back and Options,
@@ -69,10 +67,7 @@ export function PieceBar(props: {
             <span>Full screen</span>
           </button>
         )}
-        <OptionsOpener
-          isNamed
-          {...(props.optionsHint && { says: props.optionsHint })}
-        />
+        <OptionsOpener isNamed />
       </div>
     </header>
   )
