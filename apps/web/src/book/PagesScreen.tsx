@@ -51,6 +51,8 @@ import { framedByMarks } from './useMarks.ts'
 import { usePagesWriting } from './usePagesWriting.tsx'
 import { useFingerTaps } from '../fingerTaps.ts'
 import { useHand } from '../useHand.ts'
+import { usePointer } from '../pointer.ts'
+import { FootBar, FootButton } from '../FootBar.tsx'
 import { useComing } from './useComing.ts'
 import { useSight } from './useSight.ts'
 import { useTouch } from './useTouch.ts'
@@ -121,6 +123,7 @@ export function PagesScreen(props: {
   const [book, setBook] = useState<StoredBook>()
   const [worker] = useState(() => new PagesWorker())
   const isFull = useFullScreen()
+  const isByTouch = usePointer() === 'touch'
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [place, setPlace] = useState(() => placeLeft(id))
   const [problem, setProblem] = useState<string>()
@@ -187,16 +190,21 @@ export function PagesScreen(props: {
   // After the last page comes the first of the list's next score, before the
   // first page the last of the one before, and after the
   // last of all the bars are back, to go on from.
-  function turn(direction: 1 | -1) {
-    if (screens.length === 0) return
+  // Gives back whether there was any.
+  function turn(direction: 1 | -1): boolean {
     const first = screens[now + direction]?.[0]
     if (first) goTo({ part: first.part, from: first.from })
-    setFullScreen(first !== undefined || turnToNeighbour(list, direction))
+    return first !== undefined || turnToNeighbour(list, direction)
+  }
+
+  // A turn on the pages or by a key takes the bars away, and one by the bar not.
+  function readOn(direction: 1 | -1) {
+    if (screens.length > 0) setFullScreen(turn(direction))
   }
 
   const { isHeld, ignore, handlers } = useTouch({
     isLarger: sight !== undefined,
-    onTurn: turn,
+    onTurn: readOn,
     onMiddle: () => setFullScreen(!isFull),
   })
 
@@ -298,7 +306,7 @@ export function PagesScreen(props: {
         event.preventDefault()
         if (event.shiftKey && key.startsWith('Page')) {
           openNeighbour(list, direction)
-        } else turn(direction)
+        } else readOn(direction)
       } else if (letter === 'r') setFullScreen(!isFull)
       else if (letter === 'w') toggleWriting()
       else if (key === 'Escape') {
@@ -411,6 +419,8 @@ export function PagesScreen(props: {
         list={list}
         isFull={isFull}
         onFull={() => setFullScreen(!isFull)}
+        steps={writing.steps}
+        hasTools={writing.hasTools}
         isWriting={writing.isByHand}
         onWrite={toggleWriting}
       />
@@ -475,6 +485,39 @@ export function PagesScreen(props: {
           </p>
         )}
       </div>
+      {isByTouch && !isFull && !writing.hasTools && (
+        <div className="foot">
+          <div className="under-score" data-over-page>
+            <FootBar label="Pages">
+              <FootButton
+                icon="left"
+                word="Previous"
+                says="The page before"
+                isDisabled={now === 0 && !list}
+                onPress={() => turn(-1)}
+              />
+              <FootButton
+                icon="right"
+                word="Next"
+                says="The page after"
+                isDisabled={now === screens.length - 1 && !list}
+                onPress={() => turn(1)}
+              />
+              <FootButton
+                icon="expand"
+                word="Full screen"
+                onPress={() => setFullScreen(true)}
+              />
+              <FootButton
+                icon="pencil"
+                word="Write"
+                isMain
+                onPress={toggleWriting}
+              />
+            </FootBar>
+          </div>
+        </div>
+      )}
       <Help Entries={HelpEntries} />
       {book && parts ? (
         <PagesScore

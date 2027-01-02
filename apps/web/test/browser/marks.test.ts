@@ -326,11 +326,6 @@ test(
     assert.ok(overY < 100, `${overY}`)
     await pencil.write([overX, 500], [overX, 200], [overX, overY])
     await haveLines(page, 3)
-    // From a button that has nothing to do.
-    assert.ok(await button(page, 'Redo').isDisabled())
-    const [redoX, redoY] = await centreOf(button(page, 'Redo'))
-    await pencil.write([redoX, redoY], [redoX, redoY + 40])
-    await haveLines(page, 4)
     // Pressed and moved, though not off the button.
     const [clearX, clearY] = await centreOf(clear)
     await page.mouse.move(clearX - 8, clearY)
@@ -338,13 +333,17 @@ test(
     await page.mouse.move(clearX + 8, clearY)
     await page.mouse.up()
     await page.waitForTimeout(100)
-    assert.equal(await lines(page).count(), 4)
+    assert.equal(await lines(page).count(), 3)
     // Pressed, with the hand coming down on them beside the pencil.
     await pencil.down([clearX, clearY])
     await pencil.touch([clearX - 60, clearY])
     await pencil.lift([clearX + 2, clearY + 2])
     await pencil.liftHand()
     await haveLines(page, 0)
+    // From a button that has nothing to do.
+    assert.ok(await button(page, 'Clear').isDisabled())
+    await pencil.write([clearX, clearY], [clearX, clearY + 40])
+    await haveLines(page, 1)
   },
 )
 
@@ -969,7 +968,7 @@ test('on the narrowest phone every tool is in sight while a finger writes', asyn
         return [left, right] as const
       }),
     )
-  assert.equal(edges.length, 8)
+  assert.equal(edges.length, 6)
   for (const [left, right] of edges) assert.ok(left >= 0 && right <= 320)
 })
 

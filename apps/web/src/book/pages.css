@@ -2,8 +2,10 @@
    them is drawn as ink on white, which takes the colour of the paper, and on a
    dark sheet is turned over, as the music of a score is. */
 .pages-and-tools {
+  --top-room: 0px;
   position: relative;
   display: grid;
+  grid-template-rows: var(--top-room) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   /* The pages may be as wide as the screen, so they are kept from under its
@@ -12,10 +14,12 @@
 }
 
 .pages {
-  grid-area: 1 / 1;
+  grid-area: 2 / 1;
   box-shadow:
     calc(0px - var(--inset-left)) 0 var(--paper),
-    var(--inset-right) 0 var(--paper);
+    var(--inset-right) 0 var(--paper),
+    calc(0px - var(--inset-left)) calc(0px - var(--top-room)) var(--paper),
+    var(--inset-right) calc(0px - var(--top-room)) var(--paper);
   position: relative;
   min-height: 0;
   overflow: hidden;
@@ -28,10 +32,16 @@
   isolation: isolate;
 }
 
+/* The round buttons that a finger has at the top stand over the paper, clear of
+   what is on it. */
+.editor > .bar.top[data-bare] ~ .pages-and-tools {
+  --top-room: calc(var(--touch) + var(--space-12));
+}
+
 /* Over a page that is still on its way from another device. */
 .coming {
   place-self: center;
-  grid-area: 1 / 1;
+  grid-area: 2 / 1;
   z-index: 1;
   margin: 0;
   color: var(--soft);
@@ -41,7 +51,7 @@
 /* What two fingers tapped took back, said over the pages for a moment. */
 .tap-said {
   place-self: start center;
-  grid-area: 1 / 1;
+  grid-area: 2 / 1;
   z-index: 1;
   margin: var(--space-12) 0 0;
   padding: var(--space-4) var(--space-12);
@@ -97,37 +107,20 @@
 /* The tools stand on an edge of the screen, over the page and off again, and
    are dressed as it is, so that each ink is seen as it is on the page. */
 .writing-tools {
-  -webkit-user-select: none;
-  user-select: none;
   position: absolute;
   left: 50%;
-  display: flex;
-  gap: var(--space-2);
-  max-width: 100%;
-  padding: var(--space-4);
-  background: var(--chrome);
-  border: 1px solid var(--edge);
-  border-radius: var(--round);
-  box-shadow: 0 1px 2px var(--shadow-near);
+  width: calc(100% - 2 * var(--space-12));
   color: var(--ink);
   touch-action: none;
   transform: translateX(-50%);
 }
 
 .writing-tools[data-edge='top'] {
-  top: var(--inset-top);
+  top: calc(var(--top-room) + max(var(--space-6), var(--inset-top)));
 }
 
 .writing-tools[data-edge='bottom'] {
-  bottom: var(--inset-bottom);
-}
-
-.writing-tools > .tool {
-  display: grid;
-  flex: 0 1 auto;
-  place-items: center;
-  min-width: 36px;
-  min-height: max(var(--touch), var(--control));
+  bottom: max(var(--space-12), var(--inset-bottom));
 }
 
 /* The pencil writes from where one stands, as from between them. */

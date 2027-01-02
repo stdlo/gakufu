@@ -433,6 +433,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- By touch the pages of a book have the frame of a score: the way back, Undo, Redo, and Options at the top, and one bar at the foot with Previous, Next, Full screen, and Write, which the inks, “Eraser”, “Clear”, and “Done” take the place of. With a mouse Undo and Redo are on the top bar.
 - Where a piece stands in its list, as “1 of 2”, and the arrows to the one before and the next are in the middle of the top on every screen, and the bar they had at the foot is gone.
 - By touch the library's bar at the foot has Search, Import, Tools, and New, each with its word, drawn as the bar of a score is, where three of them were signs alone.
 - With a mouse every button that is only a sign says its name, and its key where it has one, in a list, a song, and the tools too, once the pointer rests on it.

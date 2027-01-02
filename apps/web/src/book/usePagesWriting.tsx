@@ -197,11 +197,7 @@ export function usePagesWriting(props: {
           shade={shade}
           dress={props.dress}
           zoomed={zoomed}
-          canUndo={canUndo}
-          canRedo={canRedo}
           clears={cleared && `page ${cleared.index + 1}`}
-          onUndo={undo}
-          onRedo={redo}
           onClear={() => {
             if (!cleared) return
             const { number: page, gone } = cleared
@@ -222,6 +218,8 @@ export function usePagesWriting(props: {
     layers,
     over,
     handlers: writing.handlers,
+    steps: { canUndo, canRedo, onUndo: undo, onRedo: redo },
+    hasTools: tools.isOut,
     isByHand: tools.isByHand,
     writeByHand: tools.writeByHand,
     undo,

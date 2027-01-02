@@ -183,6 +183,24 @@ test('pages are turned by a tap, a swipe, and a pedal’s keys, two side by side
   await page.locator('.editor:not([data-full-screen])').waitFor()
 })
 
+test('by touch the bar under the pages turns them and stays, a tap on them takes it away, and neither moves the page', async () => {
+  const { page, errors } = await openApp()
+  await keepPages(page, printedPdf(3))
+  const next = button(page, 'Next')
+  const place = () =>
+    page.locator('.pages > [aria-hidden="false"]').boundingBox()
+  const before = await place()
+  assert.ok(await button(page, 'Previous').isDisabled())
+  await next.tap()
+  await shows(page, 'Page 2')
+  assert.ok(await next.isVisible())
+  await page.touchscreen.tap(700, 500)
+  await shows(page, 'Page 3')
+  await next.waitFor({ state: 'hidden' })
+  assert.deepEqual(await place(), before)
+  assert.deepEqual(errors, [])
+})
+
 test('the next page is drawn before it is turned to, and no page is held that is not next to the one in sight', async () => {
   const { page } = await openApp()
   await keepPages(page, printedPdf(12))
@@ -340,7 +358,7 @@ test('what only notes can do is not there on a score that is pages, and its name
   await keepPages(page, printedPdf(2))
   const menu = await openMenu(page)
   const names = await page
-    .locator('.editor > .bar button, #options button:not(.build)')
+    .locator('.editor > .bar button, .foot button, #options button:not(.build)')
     .evaluateAll((all) =>
       all.map(
         (one) =>
@@ -354,17 +372,19 @@ test('what only notes can do is not there on a score that is pages, and its name
     'Cut into pieces',
     'Duplicate',
     'Export PDF',
-    'Full screen (R)',
+    'Full screen',
     'Gakufu',
     'Help',
     'Options (Ctrl+,)',
     'Read',
     'Sync now',
+    'The page after',
+    'The page before',
     'This book',
     'Tuner, metronome, and more',
     'Turn on syncing',
     'What changed',
-    'Write (W)',
+    'Write',
   ])
   await menu.getByLabel('Title').fill('Sonatina')
   await menu.getByLabel('Composer').fill('A. Teacher')

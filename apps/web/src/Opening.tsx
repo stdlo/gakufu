@@ -59,13 +59,13 @@ type OfPiece = { title: string; list: ReadIn | undefined }
 type OfLink = { linked: Linked | undefined }
 
 function OpeningPages({ title, list }: OfPiece) {
+  const isByTouch = usePointer() === 'touch'
+  const isFull = useFullScreen()
   return (
-    <div
-      className="editor opening"
-      data-full-screen={useFullScreen() || undefined}
-    >
-      <TitleBar title={title} list={list} />
+    <div className="editor opening" data-full-screen={isFull || undefined}>
+      <TitleBar title={title} list={list} isBare={isByTouch} />
       <Sheet says={SCORE} />
+      {isByTouch && !isFull && <OpeningFoot />}
     </div>
   )
 }

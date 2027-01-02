@@ -10,8 +10,9 @@ import { SLIP } from './useTouch.ts'
 
 const NAMES: Record<Ink, string> = { black: 'Black', red: 'Red', blue: 'Blue' }
 
-// What is written with, over an edge of the pages: three inks, the eraser, and
-// the ways back. They give way to what is written: only a press that stays
+// What is written with, in the place of the bar at the foot, or at the other edge
+// of the pages while it is written there: three inks, the eraser, the way to clear
+// a page, and the way to be done. They give way to what is written: only a press that stays
 // where it came down is theirs.
 export function WritingTools(props: {
   tools: Tools
@@ -22,12 +23,8 @@ export function WritingTools(props: {
   dress: ReturnType<typeof useScoreDress>
   // What of what they stand on is in sight where the browser has zoomed it.
   zoomed: Sight | undefined
-  canUndo: boolean
-  canRedo: boolean
   // The page that is cleared, by its name, where it has anything on it.
   clears: string | undefined
-  onUndo: () => void
-  onRedo: () => void
   onClear: () => void
   // The pencil came down on them and drew a line from there.
   onDrawnFrom: (start: React.PointerEvent, now: React.PointerEvent) => void
@@ -76,13 +73,9 @@ export function WritingTools(props: {
     if (hasSlipped.current && event.detail > 0) event.stopPropagation()
   }
 
-  const after = (run: () => void) => () => {
-    run()
-    tools.takeOut()
-  }
   return (
     <div
-      className="writing-tools"
+      className="cells writing-tools"
       role="toolbar"
       aria-label="Writing"
       data-edge={edge}
@@ -98,7 +91,6 @@ export function WritingTools(props: {
         <button
           key={one}
           className="tool"
-          aria-label={NAMES[one]}
           aria-pressed={!isErasing && ink === one}
           onClick={() => tools.writeWith(one)}
         >
@@ -106,48 +98,32 @@ export function WritingTools(props: {
             className="ink"
             style={{ backgroundColor: INK_COLOURS[one][props.shade] }}
           />
+          <span>{NAMES[one]}</span>
         </button>
       ))}
-      <button
-        className="tool"
-        aria-label="Eraser"
-        aria-pressed={isErasing}
-        onClick={tools.erase}
-      >
+      <button className="tool" aria-pressed={isErasing} onClick={tools.erase}>
         <Icon name="eraser" />
-      </button>
-      <button
-        className="tool"
-        aria-label="Undo"
-        aria-description="Undo (U)"
-        disabled={!props.canUndo}
-        onClick={after(props.onUndo)}
-      >
-        <Icon name="undo" />
-      </button>
-      <button
-        className="tool"
-        aria-label="Redo"
-        aria-description="Redo (Shift+U)"
-        disabled={!props.canRedo}
-        onClick={after(props.onRedo)}
-      >
-        <Icon name="redo" />
+        <span>Eraser</span>
       </button>
       <button
         className="tool"
         aria-label={clears ? `Clear ${clears}` : 'Clear'}
         disabled={!clears}
-        onClick={after(props.onClear)}
+        onClick={() => {
+          props.onClear()
+          tools.takeOut()
+        }}
       >
-        Clear
+        <Icon name="trash" />
+        <span>Clear</span>
       </button>
       {tools.isByHand && (
         <button
           className="tool primary"
           onClick={() => tools.writeByHand(false)}
         >
-          Done
+          <Icon name="check" />
+          <span>Done</span>
         </button>
       )}
     </div>
