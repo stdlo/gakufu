@@ -145,21 +145,25 @@ async function pull(page: Page, edge: Handle, [x, y]: Point): Promise<void> {
   await page.mouse.up()
 }
 
-// Whether the window lies over the mark on what is worked on, or while the
+// Whether a window lies over the mark on what is worked on, or while the
 // score plays over the line at what sounds, or the mark is off the page.
 function isHidden(page: Page, mark: string): Promise<boolean> {
   return page.evaluate((mark) => {
     const sheet = document.querySelector('.sheet')?.getBoundingClientRect()
-    const over = document.querySelector('.window')?.getBoundingClientRect()
+    const windows = [...document.querySelectorAll('.window')].map((one) =>
+      one.getBoundingClientRect(),
+    )
     const at = [...document.querySelectorAll(mark)]
       .find((one) => one.checkVisibility())
       ?.getBoundingClientRect()
-    if (!sheet || !over || !at) throw new Error(`No ${mark}`)
-    const isUnder =
-      at.left < over.right &&
-      at.right > over.left &&
-      at.top < over.bottom &&
-      at.bottom > over.top
+    if (!sheet || windows.length === 0 || !at) throw new Error(`No ${mark}`)
+    const isUnder = windows.some(
+      (over) =>
+        at.left < over.right &&
+        at.right > over.left &&
+        at.top < over.bottom &&
+        at.bottom > over.top,
+    )
     return isUnder || at.bottom < sheet.top || at.top > sheet.bottom
   }, mark)
 }
@@ -174,6 +178,8 @@ async function overlapping(page: Page): Promise<string[]> {
       'top bar': '.bar.top',
       'editing bar': '.bar.edit',
       fingering: '.window[data-name=fingering]',
+      tuner: '.window[data-name=tuner]',
+      metronome: '.window[data-name=metronome]',
       issues: '.issues',
       pages: '.source',
       piano: '.window[data-name=piano]',
@@ -257,6 +263,32 @@ for (const size of [LAPTOP, [1440, 900], WIDE_DESK, [2560, 1440]] as Size[]) {
     assert.deepEqual(errors, [])
   })
 }
+
+test('the tuner and the metronome open over the score clear of one another, of the fingering and the piano, and of the note worked on', async () => {
+  const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')
+  const open = async (tool: string) => {
+    await openFrom(page, 'Options')
+    await page.getByRole('button', { name: 'Tools' }).click()
+    await page.getByRole('menu', { name: 'Tools' }).getByText(tool).click()
+    await page.getByRole('complementary', { name: tool }).waitFor()
+  }
+  await page.keyboard.press('e')
+  await open('Tuner')
+  assert.deepEqual(await overlapping(page), [])
+  await open('Metronome')
+  assert.deepEqual(await overlapping(page), [])
+  // The score has its arrow keys with a tool open.
+  for (let step = 0; step < 45; step += 1) {
+    await page.keyboard.press('ArrowRight')
+    // One window goes out of the way of the note, and another then of that one.
+    for (const _ of ['page', 'one', 'other']) await drawn(page)
+    assert.equal(await isHidden(page, WORKED_ON), false, `step ${step}`)
+  }
+  await switchPiano(page)
+  await page.locator('.entry-piano').waitFor()
+  assert.deepEqual(await overlapping(page), [])
+  assert.deepEqual(errors, [])
+})
 
 test('a box that stays open makes way for a window that is docked where it is, and one that floats keeps clear of the box', async () => {
   const { page, errors } = await openWith(LAPTOP, 'Ode to Joy')

@@ -45,6 +45,17 @@ export function fitIn(room: Size, box: Box): Box {
   }
 }
 
+// Whether a box is where the room has all of it.
+function isInside(room: Size, place: Box): boolean {
+  const { left, top } = fitIn(room, place)
+  return Math.abs(left - place.left) < 1 && Math.abs(top - place.top) < 1
+}
+
+// How far a box has gone from where it was.
+function away(from: Box, to: Box): number {
+  return Math.abs(to.left - from.left) + Math.abs(to.top - from.top)
+}
+
 // The box moved the least that has it clear of another. Where the room has no
 // such place it is made narrower to fit beside that, or else lower to fit over
 // it or under it, and it stays where it is when even that leaves too little.
@@ -55,13 +66,8 @@ export function clearOf(room: Size, box: Box, other: Box): Box {
     { ...box, left: right(other) + GAP },
     { ...box, top: other.top - box.height - GAP },
     { ...box, top: bottom(other) + GAP },
-  ].filter((place) => {
-    const { left, top } = fitIn(room, place)
-    return Math.abs(left - place.left) < 1 && Math.abs(top - place.top) < 1
-  })
-  const movedBy = ({ left, top }: Box) =>
-    Math.abs(left - box.left) + Math.abs(top - box.top)
-  const nearest = places.toSorted((a, b) => movedBy(a) - movedBy(b))[0]
+  ].filter((place) => isInside(room, place))
+  const nearest = places.toSorted((a, b) => away(box, a) - away(box, b))[0]
   if (nearest) return nearest
   const before = other.left - 2 * GAP
   const after = room.width - right(other) - 2 * GAP
@@ -74,6 +80,48 @@ export function clearOf(room: Size, box: Box, other: Box): Box {
   const height = Math.max(over, under)
   if (height < LEAST_HEIGHT) return box
   return { ...box, height, top: over > under ? GAP : bottom(other) + GAP }
+}
+
+// The box clear of several others at once: moved the least that has it so, at the
+// size it is or else as narrow or as low as it is ever made. Where no place is
+// clear of them all it is clear of as many as it can be, one after another.
+export function clearOfAll(
+  room: Size,
+  box: Box,
+  others: Box[],
+  least: Size,
+): Box {
+  const isClear = (place: Box) =>
+    !others.some((other) => overlaps(place, other))
+  if (isClear(box)) return box
+  const narrow = Math.min(box.width, least.width)
+  const low = Math.min(box.height, least.height)
+  const sizes: Size[] = [
+    box,
+    { width: narrow, height: box.height },
+    { width: box.width, height: low },
+    { width: narrow, height: low },
+  ]
+  for (const { width, height } of sizes) {
+    const lefts = [
+      box.left,
+      GAP,
+      room.width - width - GAP,
+      ...others.flatMap((one) => [one.left - width - GAP, right(one) + GAP]),
+    ]
+    const tops = [
+      box.top,
+      GAP,
+      room.height - height - GAP,
+      ...others.flatMap((one) => [one.top - height - GAP, bottom(one) + GAP]),
+    ]
+    const places = lefts
+      .flatMap((left) => tops.map((top) => ({ left, top, width, height })))
+      .filter((place) => isInside(room, place) && isClear(place))
+    const nearest = places.toSorted((a, b) => away(box, a) - away(box, b))[0]
+    if (nearest) return nearest
+  }
+  return others.reduce((now, other) => clearOf(room, now, other), box)
 }
 
 // The edge a window is docked at when it is let go with the pointer here.

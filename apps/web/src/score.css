@@ -20,6 +20,8 @@
 .stage {
   grid-area: score;
   position: relative;
+  /* What `tools.css` has the tools' windows stand over. */
+  anchor-name: --stage;
   min-width: 0;
   min-height: 0;
 }

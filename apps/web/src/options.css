@@ -317,7 +317,7 @@ input[role='switch']:disabled {
   line-height: 1.15;
 }
 
-:is(.actions, .import-sound, .ways) .tool {
+:is(.actions, .import-sound, .ways) .tool:not([aria-expanded='true']) {
   background: var(--paper);
   border-color: var(--edge);
 }

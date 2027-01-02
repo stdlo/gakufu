@@ -94,7 +94,7 @@
       .issue-line,
       :is(.at-risk, .or-folder) > *,
       [role^='menuitem'],
-      .menu > *,
+      .menu > :not(button),
       :is(.cells, .entry-piano, .sticker, .names, .shapes, .actions) *,
       .popover-body :is(.choices, .pieces) *,
       .plus-sheet *

@@ -8,7 +8,7 @@ import { isHandheld } from './pointer.ts'
 import { isPhoneSized, LEAST_HEIGHT, LEAST_WIDTH } from './screenSizes.ts'
 import type { Size } from './windowBox.ts'
 
-export type WindowName = 'fingering' | 'piano'
+export type WindowName = 'fingering' | 'piano' | 'tuner' | 'metronome'
 
 export type Place = {
   at: Side | 'float'
@@ -29,10 +29,13 @@ export type Place = {
 type Screen = 'upright' | 'wide'
 
 // Where each window can stand, in the order that its menu has them. The piano is
-// as wide as it can be, and at a side it would have an octave.
+// as wide as it can be, and at a side it would have an octave. A tool is used for
+// a moment, and stands over what is open.
 export const PLACES: Record<WindowName, readonly Place['at'][]> = {
   fingering: ['left', 'bottom', 'right', 'float'],
   piano: ['bottom', 'float'],
+  tuner: ['float'],
+  metronome: ['float'],
 }
 
 // Sizes are in pixels where a rem is 14, as it is in a browser whose letters
@@ -49,14 +52,17 @@ export const PIANO_FOOT = (164 / 14) * REM
 export const LEAST: Record<WindowName, Size> = {
   fingering: { width: LEAST_WIDTH, height: LEAST_HEIGHT },
   piano: { width: LEAST_WIDTH, height: (170 / 14) * REM },
+  tuner: { width: LEAST_WIDTH, height: (340 / 14) * REM },
+  metronome: { width: LEAST_WIDTH, height: (340 / 14) * REM },
 }
 
 // Nobody has put it anywhere yet. The piano is at the bottom, and so is any
 // window on a tablet, whose page is as wide as the screen: there it narrows no
 // music.
 function unmoved(name: WindowName): Place {
+  const isAtFoot = name === 'piano' || isHandheld()
   return {
-    at: name === 'piano' || isHandheld() ? 'bottom' : 'float',
+    at: isAtFoot && PLACES[name].includes('bottom') ? 'bottom' : 'float',
     spot: undefined,
     size: undefined,
     sideWidth: undefined,
@@ -110,7 +116,12 @@ function load(name: WindowName): Record<Screen, Place> {
   return { upright: placeFrom(name, upright), wide: placeFrom(name, wide) }
 }
 
-let places = { fingering: load('fingering'), piano: load('piano') }
+let places = {
+  fingering: load('fingering'),
+  piano: load('piano'),
+  tuner: load('tuner'),
+  metronome: load('metronome'),
+}
 const listeners = new Set<() => void>()
 
 function changed(): void {

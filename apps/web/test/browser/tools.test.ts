@@ -25,6 +25,15 @@ async function goTo(page: Page, hash: string): Promise<void> {
   }, hash)
 }
 
+// Chooses a line of the menu that “Tools” opens with a mouse.
+async function chooseTool(page: Page, tool: string): Promise<void> {
+  await button(page, 'Tools').filter({ visible: true }).click()
+  await page
+    .getByRole('menu', { name: 'Tools' })
+    .getByText(tool, { exact: true })
+    .click()
+}
+
 // The app at a tool, whose microphone hears what `standIn.play` plays and what
 // the speakers do, once `standIn.allow` has answered for the user.
 async function openTool(tool: 'tuner' | 'metronome') {
@@ -107,15 +116,73 @@ test('a score that the tools are opened over is there as it was: its place, what
   assert.deepEqual(errors, [])
 })
 
-test('“Tools” on the library’s top line opens them, and Back is the library again', async () => {
+test('“Tools” on the library’s top line has them in a menu for a mouse and opens their screen for a finger, and Back is the library again', async () => {
   const { page, errors } = await openApp()
   const library = page.url()
-  await button(page, 'Tools').click()
-  await button(page, 'Start').waitFor()
-  assert.equal(await page.title(), 'Tuner · Gakufu')
+  await chooseTool(page, 'Chords')
+  await page.getByRole('group', { name: 'Tools' }).waitFor()
+  assert.equal(await page.title(), 'Chords · Gakufu')
   await page.getByRole('link', { name: 'Back' }).click()
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   assert.equal(page.url(), library)
+  assert.deepEqual(errors, [])
+
+  const phone = await (
+    await newContext({ hasTouch: true, isMobile: true })
+  ).newPage()
+  await phone.goto(address)
+  await libraryListed(phone)
+  await button(phone, 'Tools').tap()
+  await button(phone, 'Start').waitFor()
+  assert.equal(await phone.title(), 'Tuner · Gakufu')
+})
+
+test('a tool in a window has its keys while it is pressed or has just opened, and every other key is the score’s', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  await openSample(page, 'Ode to Joy')
+  await button(page, 'Options').click()
+  await chooseTool(page, 'Metronome')
+  const metronome = page.getByRole('complementary', { name: 'Metronome' })
+  const start = metronome.getByRole('button', { name: 'Start' })
+  const stop = metronome.getByRole('button', { name: 'Stop' })
+  await start.waitFor()
+  await page.keyboard.press('Space')
+  await stop.waitFor()
+  await page.keyboard.press('e')
+  await button(page, 'Edit').and(page.locator('[aria-pressed=true]')).waitFor()
+
+  // A press on the page gives the score its Space again.
+  await page.locator('.systems .vf-notehead').first().click({ force: true })
+  await page.keyboard.press('Space')
+  await page.locator('.playhead:visible').waitFor()
+  await stop.waitFor()
+  await page.keyboard.press('Space')
+  await metronome.getByText('beats a minute').click()
+  await page.keyboard.press('Space')
+  await start.waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a tool in a window goes on as the score under it is left, has the whole screen from its menu, and closes with its cross', async () => {
+  const { page, errors } = await openApp(microphoneByTheSpeakers)
+  const metronome = page.getByRole('complementary', { name: 'Metronome' })
+  await chooseTool(page, 'Metronome')
+  await metronome.getByRole('button', { name: 'Start' }).click()
+  await openSample(page, 'Ode to Joy')
+  await metronome.getByRole('button', { name: 'Stop' }).waitFor()
+  await metronome.getByRole('button', { name: 'Hide' }).click()
+  await metronome.waitFor({ state: 'detached' })
+
+  await button(page, 'Options').click()
+  await chooseTool(page, 'Tuner')
+  const tuner = page.getByRole('complementary', { name: 'Tuner' })
+  await tuner.getByRole('button', { name: 'Settings' }).click()
+  await tuner.getByRole('menuitem', { name: 'Over the whole screen' }).click()
+  await page.getByRole('group', { name: 'Tools' }).waitFor()
+  assert.equal(await page.title(), 'Tuner · Gakufu')
+  await page.getByRole('link', { name: 'Back' }).click()
+  await page.locator('.sheet').waitFor()
+  assert.equal(await page.locator('.window').count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -170,8 +237,8 @@ test('“Tools” at the foot of a score’s Options opens them, and one press o
   const score = page.url()
   const options = page.getByRole('dialog', { name: 'Options' })
   await button(page, 'Options').click()
-  await options.getByRole('button', { name: 'Tools' }).click()
-  await button(page, 'Start').waitFor()
+  await chooseTool(page, 'Chords')
+  await page.getByRole('group', { name: 'Tools' }).waitFor()
   await options.waitFor({ state: 'hidden' })
   // The tools are open already, so their own Options has no way to them.
   await button(page, 'Options').click()

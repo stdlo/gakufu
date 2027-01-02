@@ -34,6 +34,10 @@ const PATHS = {
   repeat:
     'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
   metronome: 'M9 3h6l4 18H5zM6.3 15h11.4M12 15l5-9',
+  // A needle on its dial.
+  tuner: 'M4 17a8 8 0 0 1 16 0M12 17l4-6M4 20h16',
+  microphone:
+    'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6',
   // Three quarters of a ring, for what goes round while it works.
   turning: 'M12 4a8 8 0 1 1-8 8',
   plus: 'M12 5v14M5 12h14',

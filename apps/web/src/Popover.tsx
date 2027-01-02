@@ -296,11 +296,12 @@ export function Popover(props: {
   }
 
   function onBeforeToggle(event: React.ToggleEvent<HTMLDivElement>) {
+    // React hands on what opens and closes inside it as well.
+    if (event.target !== event.currentTarget) return
     const box = event.currentTarget
     const by = pressed
     pressed = undefined
-    // React hands on what opens and closes inside it as well.
-    if (event.target === box) markOpen(event.newState === 'open')
+    markOpen(event.newState === 'open')
     if (event.newState === 'open') {
       for (const other of document.querySelectorAll<HTMLElement>(
         '.popover:popover-open:not([data-held])',

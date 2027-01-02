@@ -4,6 +4,7 @@ import { isHandheld } from './pointer.ts'
 import {
   atSide,
   canStepAside,
+  clearOfAll,
   coveredBy,
   isOnDesk,
   leavesLine,
@@ -45,12 +46,21 @@ function wayFrom(room: Size, resting: Box, worked: Box | undefined): Way {
   return worked.top + worked.height / 2 < room.height / 2 ? 'foot' : 'top'
 }
 
+function goneTo(room: Size, resting: Box, line: number, way: Way): Box {
+  if (way === 'stays') return resting
+  return way === 'left' || way === 'right'
+    ? atSide(room, resting, way)
+    : madeLower(room, resting, line, way)
+}
+
 // Where a window that floats stands for what is worked on to be in sight, and
 // what of the page it covers there. Where a line of music fits over it or under
 // it the page is scrolled, so that the window lies over nothing worked on.
 // Where none does it is made a little lower. Where that is not enough it goes to
 // the other side for as long as what is worked on is where it was put, and where
-// it is too wide for that it is made as low as it has to be.
+// it is too wide for that it is made as low as it has to be. Other windows stand
+// where they are and it goes clear of them, and then of what is worked on where
+// that takes it over it, for as long as it would.
 export function useClearOfWork(props: {
   room: RefObject<HTMLElement | null>
   // The room's size, and how high the page is that it lies over.
@@ -60,10 +70,15 @@ export function useClearOfWork(props: {
   // to the other side instead.
   home: Box | undefined
   leastHeight: number
+  // What it keeps clear of besides, and the least it is ever made for that.
+  others: Box[]
+  least: Size
 }): { stands: Box | undefined; covers: Covered } {
-  const { room, size, pageHeight, home, leastHeight } = props
+  const { room, size, pageHeight, home, leastHeight, others, least } = props
   const [way, setWay] = useState<Way>('stays')
   const [line, setLine] = useState(0)
+  // What was worked on when it last lay under the window for the others' sake.
+  const [avoided, setAvoided] = useState<Box>()
 
   const restingWith = (line: number) =>
     home && size && restingPlace(size, pageHeight, home, leastHeight, line)
@@ -81,8 +96,16 @@ export function useClearOfWork(props: {
       width: box.width,
       height: box.height,
     }
+    const wayNow = wayFrom(size, resting, worked)
     setLine(needed)
-    setWay(wayFrom(size, resting, worked))
+    setWay(wayNow)
+    const isOverWork = (clearOf: Box[]) => {
+      const stands = goneTo(size, resting, needed, wayNow)
+      const clear = clearOfAll(size, stands, clearOf, least)
+      return worked !== undefined && overlaps(clear, worked)
+    }
+    if (others.length === 0 || !isOverWork(others)) setAvoided(undefined)
+    else if (!avoided || isOverWork([...others, avoided])) setAvoided(worked)
   })
   useEffect(() => onWorkMoved(() => look()), [])
   // The page scrolls out from under the window first, which takes a frame.
@@ -92,20 +115,24 @@ export function useClearOfWork(props: {
       frame = requestAnimationFrame(() => look())
     })
     return () => cancelAnimationFrame(frame)
-  }, [left, top, width, height, size?.width, size?.height])
+  }, [left, top, width, height, size?.width, size?.height, others])
 
   const isFull = isHandheld()
   const resting = restingWith(line)
   if (!home || !size || !resting || isOnDesk(size, home, isFull)) {
-    return { stands: home, covers: NOTHING }
+    const stands = home && size && clearOfAll(size, home, others, least)
+    return { stands, covers: NOTHING }
   }
   const page = { ...size, height: pageHeight }
-  if (way === 'top' || way === 'foot') {
-    const stands = madeLower(size, resting, line, way)
-    return { stands, covers: coveredBy(page, stands, line, isFull) }
-  }
+  const gone = goneTo(size, resting, line, way)
+  const isLower = way === 'top' || way === 'foot'
   return {
-    stands: way === 'stays' ? resting : atSide(size, resting, way),
-    covers: coveredBy(page, resting, line, isFull),
+    stands: clearOfAll(
+      size,
+      gone,
+      avoided ? [...others, avoided] : others,
+      least,
+    ),
+    covers: coveredBy(page, isLower ? gone : resting, line, isFull),
   }
 }

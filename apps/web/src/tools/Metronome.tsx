@@ -5,6 +5,7 @@ import { Beats } from './Beats.tsx'
 import { BetweenPicture } from './BetweenPicture.tsx'
 import { NumberInput } from './NumberInput.tsx'
 import { Stepper } from './Stepper.tsx'
+import { ToolBox } from './ToolBox.tsx'
 import {
   BEATS_RANGE,
   BETWEEN,
@@ -37,7 +38,7 @@ export function Metronome() {
   useToolKeys({ ' ': toggle, t: tap })
 
   return (
-    <main className="metronome" data-help="tools">
+    <ToolBox name="metronome">
       <div className="tool-face">
         <Beats beats={beats} lit={lit} />
       </div>
@@ -134,6 +135,6 @@ export function Metronome() {
           </button>
         </div>
       </div>
-    </main>
+    </ToolBox>
   )
 }

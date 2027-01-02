@@ -13,6 +13,7 @@
   .palette,
   .popover:popover-open,
   .update,
+  .tool-windows,
   .sticker {
     display: none;
   }

@@ -131,6 +131,7 @@ import { goToMeasure } from './selection.ts'
 import { isOfSound } from './soundNotices.ts'
 import { getEditor, setEditor, update, useEditor } from './store.ts'
 import { isInTools } from './tools/address.ts'
+import { useToolWindows } from './toolWindows.ts'
 import { isUnkept } from './unkept.ts'
 import { pressedBy, useHasKeyboard, usePointer } from './pointer.ts'
 import { PlayTool } from './PlayTool.tsx'
@@ -676,9 +677,10 @@ export function EditorScreen(props: {
   const room = useRef<HTMLDivElement>(null)
   const [underFingering, setUnderFingering] = useState(NOTHING)
   const [underPiano, setUnderPiano] = useState(NOTHING)
+  const { covers: underTools } = useToolWindows()
   const covered = useMemo(
-    () => bothCovered(underFingering, underPiano),
-    [underFingering, underPiano],
+    () => bothCovered(bothCovered(underFingering, underPiano), underTools),
+    [underFingering, underPiano, underTools],
   )
   const [lineCovers, setLineCovers] = useState<Covered>()
 

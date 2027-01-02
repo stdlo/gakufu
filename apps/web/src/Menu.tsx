@@ -110,24 +110,31 @@ function MenuLine(props: {
   )
 }
 
-// Puts a menu that lies over everything where all of it is on the screen: with
-// its corner at a point, or under a button and up to its right edge, or over one
-// in the lower half of the screen, which it leaves in sight.
-function placeAt(menu: HTMLElement, from: MenuPoint | DOMRect): void {
-  const { style } = menu
-  const { innerWidth, innerHeight } = window
-  const isButton = from instanceof DOMRect
-  const isOver = isButton && from.top + from.bottom > innerHeight
-  const room = isOver ? from.top : innerHeight - (isButton ? from.bottom : 0)
-  style.maxHeight = `${room - (isButton ? FROM_BUTTON : FROM_EDGE) - FROM_EDGE}px`
+// Puts a menu that lies over everything with its corner at a point, or as near to
+// it as has all of the menu on the screen.
+function putAt(menu: HTMLElement, { x, y }: MenuPoint): void {
   const { width, height } = menu.getBoundingClientRect()
-  const under = isButton ? from.bottom + FROM_BUTTON : from.y
-  const top = isOver ? from.top - FROM_BUTTON - height : under
-  const left = isButton ? from.right - width : from.x
   const within = (at: number, size: number, whole: number) =>
     `${Math.max(FROM_EDGE, Math.min(at, whole - size - FROM_EDGE))}px`
-  style.left = within(left, width, innerWidth)
-  style.top = within(top, height, innerHeight)
+  menu.style.left = within(x, width, window.innerWidth)
+  menu.style.top = within(y, height, window.innerHeight)
+}
+
+// Puts one under its button, or over one in the lower half of the screen, which
+// it leaves in sight. It goes from the button toward the middle of the window or
+// the popover that the button is on.
+function putByButton(menu: HTMLElement, button: HTMLElement): void {
+  const { left, right, top, bottom } = button.getBoundingClientRect()
+  const isOver = top + bottom > window.innerHeight
+  const room = isOver ? top : window.innerHeight - bottom
+  menu.style.maxHeight = `${room - FROM_BUTTON - FROM_EDGE}px`
+  const { width, height } = menu.getBoundingClientRect()
+  const on = button.closest('.window, .popover')?.getBoundingClientRect()
+  const isAtStart = on && left + right < on.left + on.right
+  putAt(menu, {
+    x: isAtStart ? left : right - width,
+    y: isOver ? top - FROM_BUTTON - height : bottom + FROM_BUTTON,
+  })
 }
 
 // The lines of an open menu. It takes the keyboard while it is open: the arrow
@@ -153,8 +160,8 @@ function OpenMenu(props: {
   useLayoutEffect(() => {
     if (!from || !menu.current) return
     if (!menu.current.matches(':popover-open')) menu.current.showPopover()
-    const isButton = from instanceof HTMLElement
-    placeAt(menu.current, isButton ? from.getBoundingClientRect() : from)
+    if (from instanceof HTMLElement) putByButton(menu.current, from)
+    else putAt(menu.current, from)
   }, [from, held])
 
   useEffect(() => {
@@ -243,6 +250,8 @@ export function Menu(props: {
   // Whether it is a window's, which lies over the page: so does the menu then,
   // and the keyboard is left to the page.
   isOfWindow?: boolean
+  // Its button's own look, where it isn't a quiet one on the thing.
+  className?: string
   // The name of its button on the page.
   id?: string | undefined
   onOpen?: () => void
@@ -285,6 +294,7 @@ export function Menu(props: {
       <button
         ref={trigger}
         id={props.id}
+        className={props.className}
         aria-label={props.label}
         aria-haspopup="menu"
         aria-expanded={isFromButton}

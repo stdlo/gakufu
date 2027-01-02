@@ -18,7 +18,6 @@ import { Icon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { Menu, useMenuAtPointer, type MenuChoice } from './Menu.tsx'
 import {
-  clearOf,
   fitIn,
   usualSpot,
   type Box,
@@ -29,8 +28,13 @@ import { WindowFits } from './windowFits.ts'
 import { itemsOf } from './windowItems.ts'
 import { useWindowMoves } from './windowMoves.ts'
 import { useWindowSize } from './useWindowSize.ts'
-import { usualFloatWidth, usualFootHeight } from './usualSizes.ts'
 import {
+  usualFloatHeight,
+  usualFloatWidth,
+  usualFootHeight,
+} from './usualSizes.ts'
+import {
+  LEAST,
   PLACES,
   useStandsAt,
   usePlace,
@@ -66,6 +70,24 @@ function inTheWayOf(box: HTMLElement): HTMLElement[] {
     return dataset.at === 'float'
   })
   return [...over, ...windows]
+}
+
+const NONE: Box[] = []
+
+// What hears that a window has opened or closed, anywhere on the page.
+const watching = new Set<() => void>()
+
+// Tells every window of it once the page has the one that opened, or has lost
+// the one that closed.
+function useToldOfOpening(): void {
+  useLayoutEffect(() => {
+    const tell = () =>
+      queueMicrotask(() => {
+        for (const look of watching) look()
+      })
+    tell()
+    return tell
+  }, [])
 }
 
 function windowsBefore(box: HTMLElement): HTMLElement[] {
@@ -141,21 +163,21 @@ function useMeasured(
       look()
     }
     document.addEventListener('toggle', onToggle, true)
-    // Another window opens and closes beside this one, and is moved by its
-    // style.
-    const moves = new MutationObserver(() => {
-      follow()
-      look()
-    })
+    // Another window is moved by its style.
+    const moves = new MutationObserver(look)
     const follow = () => {
-      const beside = ofBox.parentElement
-      if (beside) moves.observe(beside, { childList: true })
       for (const other of windowsBefore(ofBox)) {
         moves.observe(other, { attributeFilter: ['style', 'data-at'] })
       }
     }
     follow()
+    const onOpened = () => {
+      follow()
+      look()
+    }
+    watching.add(onOpened)
     return () => {
+      watching.delete(onOpened)
       moves.disconnect()
       observer.disconnect()
       document.removeEventListener('toggle', onToggle, true)
@@ -195,6 +217,8 @@ export function Window(props: {
   // Names what it shows. While that is the same it holds the height of the
   // highest it has been, where it is as high as what is in it.
   shows: string
+  // What in it has the keyboard from when it opens, if anything.
+  keyboardTo?: RefObject<HTMLElement | null>
   // Hears how much of the page's height it lies over.
   onCovers: (covered: Covered) => void
   onClose: () => void
@@ -206,10 +230,12 @@ export function Window(props: {
   const at = asked === 'float' ? 'float' : (desk.at[name] ?? asked)
   const place = usePlace(name)
   const screen = useWindowSize()
+  useToldOfOpening()
   const measured = useMeasured(room, box, shows)
   const held = useHeldHeight(isMovable ? undefined : shows)
   const inRoom = measured?.room
-  const wholeHeight = place.size?.height ?? measured?.height ?? 0
+  const usualHeight = usualFloatHeight(name)
+  const wholeHeight = place.size?.height ?? usualHeight ?? measured?.height ?? 0
 
   const width = place.size?.width ?? usualFloatWidth(name, inRoom ?? screen)
   const home =
@@ -220,17 +246,15 @@ export function Window(props: {
           height: wholeHeight,
         })
       : undefined
-  const { stands, covers } = useClearOfWork({
+  const { stands: clear, covers } = useClearOfWork({
     room,
     size: inRoom,
     pageHeight: measured?.stageHeight ?? 0,
     home,
     leastHeight: (home?.height ?? 0) * (place.size ? 1 : LEAST_OF_FITTING),
+    others: measured?.others ?? NONE,
+    least: LEAST[name],
   })
-  const clear =
-    inRoom &&
-    stands &&
-    measured.others.reduce((now, other) => clearOf(inRoom, now, other), stands)
   const moves = useWindowMoves({
     name,
     box,
@@ -242,6 +266,13 @@ export function Window(props: {
     desk,
   })
   const { resize, shown, isMoving } = moves
+
+  // Nothing takes the keyboard before it is seen.
+  const { keyboardTo } = props
+  const isSeen = shown !== undefined
+  useEffect(() => {
+    if (isSeen) keyboardTo?.current?.focus({ preventScroll: true })
+  }, [isSeen, keyboardTo])
 
   const { top, bottom } = isMoving ? NOTHING : covers
   useEffect(() => onCovers({ top, bottom }), [onCovers, top, bottom])
@@ -258,7 +289,10 @@ export function Window(props: {
   // It fits what is in it with the hands one under another, and at a size of
   // its own it has them as they are the largest.
   const [shape, setShape] = useState<Shape>('tall')
-  const isSized = place.size !== undefined || resize !== undefined
+  const isSized =
+    place.size !== undefined ||
+    usualHeight !== undefined ||
+    resize !== undefined
   const size =
     at === 'float'
       ? isSized && shown

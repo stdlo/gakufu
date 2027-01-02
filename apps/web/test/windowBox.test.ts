@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   canStepAside,
   clearOf,
+  clearOfAll,
   coveredBy,
   edgeAt,
   fitIn,
@@ -130,4 +131,31 @@ test('a window that nobody has resized is as wide as the desk beside the sheet, 
   assert.equal(usualWidth({ width: 1440, height: 900 }, 520, 360), 520)
   assert.equal(usualWidth({ width: 1920, height: 1080 }, 520, 360), 394)
   assert.equal(usualWidth({ width: 2560, height: 1440 }, 520, 360), 520)
+})
+
+test('a window goes to the nearest place that is clear of every other, and is smaller only where the room has none', () => {
+  const room = { width: 1000, height: 800 }
+  const least = { width: 300, height: 320 }
+  const atCorner = { left: 662, top: 292, width: 330, height: 500 }
+  const fingering = { left: 472, top: 587, width: 520, height: 205 }
+  assert.deepEqual(clearOfAll(room, atCorner, [fingering], least), {
+    left: 662,
+    top: 79,
+    width: 330,
+    height: 500,
+  })
+  const tuner = { left: 662, top: 79, width: 330, height: 500 }
+  assert.deepEqual(clearOfAll(room, atCorner, [fingering, tuner], least), {
+    left: 134,
+    top: 292,
+    width: 330,
+    height: 500,
+  })
+  const piano = { left: 0, top: 400, width: 1000, height: 400 }
+  assert.deepEqual(clearOfAll(room, atCorner, [piano], least), {
+    left: 662,
+    top: 72,
+    width: 330,
+    height: 320,
+  })
 })

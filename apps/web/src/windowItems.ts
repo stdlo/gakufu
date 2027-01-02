@@ -23,18 +23,19 @@ export type Standing = {
 }
 
 // What the menu on a window's title has of where the window stands: a picture
-// of each place side by side, and its size.
+// of each place side by side, where it has more than one, and its size.
 export function itemsOf(standing: Standing): MenuItem[] {
   const { at: now, offered, isFitting, putAt, fit } = standing
+  const dock = {
+    label: 'Dock',
+    across: offered.map((at) => ({
+      ...PLACES[at],
+      isChosen: at === now,
+      run: () => putAt(at),
+    })),
+  }
   return [
-    {
-      label: 'Dock',
-      across: offered.map((at) => ({
-        ...PLACES[at],
-        isChosen: at === now,
-        run: () => putAt(at),
-      })),
-    },
+    ...(offered.length > 1 ? [dock] : []),
     {
       label: 'Fit to what is in it',
       picture: 'fit',

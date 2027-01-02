@@ -185,7 +185,8 @@
   display: none;
 }
 
-.library > header > button {
+.library > header > button,
+.library > header > .menu > .tools-opener {
   flex: none;
   display: flex;
   align-items: center;
@@ -205,10 +206,8 @@
 /* What has no word in sight keeps it for a screen reader: Help and Options
    always, and what the row has no room for the words of, in the order
    `LibraryHeader.tsx` says. */
-.library
-  > .top-line[data-short]
-  > :is([popovertarget='import'], .tools-opener)
-  > span,
+.library > .top-line[data-short] > [popovertarget='import'] > span,
+.library > .top-line[data-short] .tools-opener > span,
 .library
   > header
   > :is([data-short], [popovertarget='help'], [popovertarget='options'])
@@ -229,7 +228,8 @@
     gap: var(--space-4);
   }
 
-  .library > .top-line > button:not(.primary) > span {
+  .library > .top-line > button:not(.primary) > span,
+  .library > .top-line .tools-opener > span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -243,7 +243,8 @@
 
   /* No wider where the browser sets letters larger, so that the last of them
      stays on the screen. */
-  .library > header > button {
+  .library > header > button,
+  .library > header > .menu > .tools-opener {
     min-width: 44px;
     padding: 0 var(--space-4);
   }

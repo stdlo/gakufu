@@ -4,12 +4,13 @@
 // the grid and not in it.
 
 import { isPhoneSized } from './screenSizes.ts'
+import type { WindowName } from './windowPlace.ts'
 
 export type Side = 'left' | 'right' | 'bottom'
 
-// What stands beside the score, in the order it stands in where several share
-// a column.
-type Thing = 'pages' | 'issues' | 'fingering' | 'piano'
+// What can stand beside the score, in the order it stands in where several share
+// a column. The tuner's window and the metronome's only float.
+type Thing = 'pages' | 'issues' | WindowName
 
 export type Asked = {
   // The window's own size, in pixels.
@@ -32,7 +33,9 @@ export type Desk = {
   // The grid, as `grid-template` takes it. The score's place is `score`.
   template: string
   // The edge of the screen that each is at.
-  at: { pages?: Side | 'top'; issues?: Side; fingering?: Side; piano?: Side }
+  at: { pages?: Side | 'top'; issues?: Side } & Partial<
+    Record<WindowName, Side>
+  >
   // Those with something over them in their column.
   under: Thing[]
   // How wide the columns beside the score are, in pixels.

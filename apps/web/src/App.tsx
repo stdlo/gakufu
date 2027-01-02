@@ -37,6 +37,7 @@ import { openLink } from './sharing.ts'
 import { loadSong } from './song/songs.ts'
 import type { StoredPiece, StoredSong } from './stored.ts'
 import { isInTools } from './tools/address.ts'
+import { useToolWindows } from './toolWindows.ts'
 
 type Editing = Awaited<ReturnType<typeof loadEditing>>
 type Pages = Awaited<ReturnType<typeof loadPages>>
@@ -414,6 +415,12 @@ export function App() {
     return <ToolsScreen from={from} />
   }
 
+  const hasToolWindows = useToolWindows().open.length > 0
+  async function showToolWindows() {
+    const { ToolWindows } = await loadTools()
+    return <ToolWindows />
+  }
+
   async function showList(id: string) {
     const ListPage = await loadListPage()
     return <ListPage id={id} />
@@ -512,6 +519,16 @@ export function App() {
       <div className="under-tools" inert={isTooling}>
         {screen()}
       </div>
+      {hasToolWindows && !isTooling && (
+        <Fetched
+          load={showToolWindows}
+          refused={(why) => (
+            <p className="update" data-lies-over="notice" role="alert">
+              {why}
+            </p>
+          )}
+        />
+      )}
       {isOffLibrary && (
         <input
           ref={chooser}

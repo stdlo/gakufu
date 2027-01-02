@@ -11,6 +11,7 @@ import { Icon } from '../icons.tsx'
 import { nameOf } from './noteName.ts'
 import { centsText, readingOf, type Reading } from './reading.ts'
 import { Stepper } from './Stepper.tsx'
+import { ToolBox } from './ToolBox.tsx'
 import { chooseForTools, isKeyOf, useToolSettings } from './toolSettings.ts'
 import { TunerDial } from './TunerDial.tsx'
 import { useListening, type Listening } from './useListening.ts'
@@ -147,7 +148,7 @@ export function Tuner() {
     note === undefined ? undefined : nameOf(note, isGuitar && tuning.hasFlats)
   const off = reading && wayOff(reading, isGuitar)
   return (
-    <main className="tuner" data-help="tools">
+    <ToolBox name="tuner">
       <div
         className="tool-face tuner-face"
         data-sounding={reading?.isSounding || undefined}
@@ -219,6 +220,6 @@ export function Tuner() {
           {phase === 'off' ? 'Start' : 'Stop'}
         </button>
       </div>
-    </main>
+    </ToolBox>
   )
 }

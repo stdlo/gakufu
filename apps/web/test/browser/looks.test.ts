@@ -339,7 +339,8 @@ test('in every look the keyboard has a ring on each setting of Options, and insi
     }
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Tools', exact: true }).click()
-    const pressed = page.getByRole('button', { name: 'Tuner', exact: true })
+    await page.getByRole('menuitem', { name: 'Chords' }).click()
+    const pressed = page.getByRole('button', { name: 'Chords', exact: true })
     // The ring is for the keyboard, so a key is the last thing pressed.
     await page.keyboard.press('Shift')
     await pressed.focus()
@@ -990,7 +991,11 @@ function fitted(page: Page): Promise<void> {
 // The buttons of the library's header that show a word beside their sign.
 function wordedButtons(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.library > header > button')]
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '.library > header > button, .library > header > .menu > button',
+      ),
+    ]
       .filter((button) => {
         const word = button.querySelector('span')?.getBoundingClientRect()
         return word !== undefined && word.width > 1 && word.height > 1

@@ -18,6 +18,39 @@
   outline: none;
 }
 
+/* The windows of the tools stand over the score's place, and where no score is
+   open, or the browser can't tell where that is, over the page under its bar. */
+.tool-windows {
+  position: fixed;
+  z-index: 3;
+  inset: calc(var(--control) + 2 * var(--space-8)) 0 0;
+  pointer-events: none;
+
+  @supports (top: anchor(--stage top, 0)) {
+    top: anchor(--stage top, calc(var(--control) + 2 * var(--space-8)));
+    right: anchor(--stage right, 0);
+    bottom: anchor(--stage bottom, 0);
+    left: anchor(--stage left, 0);
+  }
+
+  > .window {
+    pointer-events: auto;
+  }
+}
+
+/* A tool fills its window, and is worked with a mouse there. */
+.window .tools-screen {
+  height: 100%;
+}
+
+.window:is([data-name='tuner'], [data-name='metronome']) > .window-body {
+  flex: 1;
+
+  > div {
+    height: 100%;
+  }
+}
+
 /* Every tool's name and Options are whole on the narrowest phone: the names
    share the room that is left, and give up their margins for it. */
 .tools-screen > .bar > .segmented {
@@ -51,9 +84,12 @@
 
 /* A tool is a face, which is read, over its work, which is pressed. What is
    pressed is reached from behind an instrument, so it is as large as a finger
-   whatever it is pressed with. */
+   whatever it is pressed with, but for a mouse that is at a window. */
 .tools-screen > main {
   --control: max(44px, 3rem);
+}
+
+.tools-screen > :is(main, .tool-box) {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -65,7 +101,7 @@
   overscroll-behavior: none;
 }
 
-.tools-screen > main p {
+.tools-screen > :is(main, .tool-box) p {
   margin: 0;
 }
 
@@ -143,11 +179,11 @@
 /* It is pressed with an instrument in hand, so its letters are larger than the
    small print that a look may put on its buttons, and so are the signs of
    less and more. */
-:root .tools-over .tools-screen :is(button.large, .stepper > button) {
+:root:root .tools-screen :is(button.large, .stepper > button) {
   font-size: 1.4rem;
 }
 
-:root .tools-over .tools-screen .tempo > button {
+:root:root .tools-screen .tempo > button {
   font-size: 1.8rem;
 }
 
@@ -441,7 +477,7 @@
 /* Where the tools have little height, as on the smallest phones and in a small
    window, all of a tool is in sight with less room between. */
 @container tools (max-height: 620px) {
-  .tools-screen > main {
+  .tools-screen > :is(main, .tool-box) {
     gap: var(--space-6);
     padding-bottom: max(var(--space-8), var(--inset-bottom));
   }

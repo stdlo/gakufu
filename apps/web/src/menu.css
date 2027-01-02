@@ -9,7 +9,7 @@
   display: contents;
 }
 
-.menu > button {
+.menu > button:not([class]) {
   display: grid;
   place-items: center;
   min-width: var(--control);
@@ -20,7 +20,7 @@
 }
 
 /* Three dots drawn at a line's weight would be too faint to find. */
-.menu > button .icon {
+.menu > button > .icon:only-child {
   stroke-width: 3.5;
 }
 
