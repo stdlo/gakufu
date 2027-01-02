@@ -598,7 +598,7 @@ test('Alt with an arrow moves a verse’s words, from the note on, a note later 
   assert.deepEqual(errors, [])
 })
 
-test('under a lyric’s box a mouse has the hyphen, the verses, and the words a note earlier or later, and a press leaves the box open', async () => {
+test('under a lyric’s box a mouse has the hyphen, a space, the verses, and the words a note earlier or later, and a press leaves the box open', async () => {
   const { page, errors } = await openApp()
   await openTuneToSing(page)
   await openVersesAsText(page)
@@ -627,6 +627,11 @@ test('under a lyric’s box a mouse has the hyphen, the verses, and the words a 
   await tool('Carry word on with a hyphen').click()
   assert.equal(await second.inputValue(), '')
   assert.equal(await wordsSaved(page, 2), 'Glo- . . | . . . | . . . | .')
+  // The space stays in the word, and the box at its note.
+  await page.keyboard.type('ry')
+  await tool('Space').click()
+  await page.keyboard.type('to')
+  assert.equal(await second.inputValue(), 'ry to')
   await tool('Previous verse').click()
   await box.waitFor()
   assert.deepEqual(errors, [])
@@ -687,6 +692,41 @@ test('in a lyric box Space and a hyphen over the word that is there leave it, a 
   await page.keyboard.press('Backspace')
   await page.keyboard.press('Space')
   assert.equal(await wordsSaved(page), 'A- mi . | grace . . | . . . | .')
+  assert.deepEqual(errors, [])
+})
+
+test('Shift and Space put a space in the words of one note, in its box and in the verses’ text, and Space goes on, over several words that are there too', async () => {
+  const { page, errors } = await openApp()
+  await openTuneToSing(page)
+  await page.locator('.systems .vf-notehead').first().click({ force: true })
+  await page.keyboard.press('w')
+  const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+  await page.keyboard.type('of')
+  await page.keyboard.press('Shift+Space')
+  await page.keyboard.type('the deep')
+  assert.equal(await box.inputValue(), 'deep')
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await box.inputValue(), 'of the')
+  await page.keyboard.press('Space')
+  assert.equal(await box.inputValue(), 'deep')
+  // Over a word that was there a space goes after it.
+  await page.keyboard.press('Shift+Space')
+  await page.keyboard.type('blue ')
+  assert.equal(await box.inputValue(), '')
+
+  await page.keyboard.press('Shift+Enter')
+  assert.equal(await versesBox(page).inputValue(), 'of~the deep~blue')
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' sea')
+  await page.keyboard.press('Shift+Space')
+  await page.keyboard.type('is')
+  assert.equal(await versesBox(page).inputValue(), 'of~the deep~blue sea~is')
+  await page.keyboard.press('Control+Enter')
+  const score = await savedScore(page, 'Sung')
+  assert.deepEqual(
+    firstVoice(score, 0)?.map(({ lyrics }) => lyrics?.[0]?.text),
+    ['of the', 'deep blue', 'sea is'],
+  )
   assert.deepEqual(errors, [])
 })
 

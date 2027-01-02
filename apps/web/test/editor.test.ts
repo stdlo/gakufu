@@ -1600,6 +1600,7 @@ test("a mode's keys are listed with its own first, each key once", () => {
       [' ', 'Keep word, next note'],
       ['Tab', 'Keep words, next note'],
       ['-', 'Carry word on with a hyphen'],
+      ['Shift+ ', 'Space, same note'],
       ['ArrowDown', 'Next verse'],
       ['ArrowUp', 'Previous verse'],
       ['Alt+ArrowRight', 'Words one note later'],
@@ -1616,7 +1617,7 @@ test("a mode's keys are listed with its own first, each key once", () => {
     keysIn(several)
       .slice(0, 2)
       .map(({ keys }) => keys.join()),
-    ['Tab', 'ArrowDown'],
+    ['Tab', 'Shift+ '],
   )
   assert.equal(hintsAt(several)[0], 'Tab the next note')
   const notes = keysIn(at('notes')).map(({ keys }) => keys.join())
@@ -1635,6 +1636,15 @@ test("a mode's keys are listed with its own first, each key once", () => {
     notes.filter((keys, index) => notes.indexOf(keys) !== index),
     [],
   )
+})
+
+test('Space with Shift puts a space in a note’s words, and is Space anywhere else', () => {
+  const held = press(' ', { shift: true })
+  assert.equal(commandFor(held, at('lyrics'))?.title, 'Space, same note')
+  assert.equal(commandFor(held, at('chords'))?.title, 'Empty box: next note')
+  for (const mode of ['view', 'normal', 'notes'] as const) {
+    assert.equal(commandFor(held, at(mode))?.title, 'Play or pause', mode)
+  }
 })
 
 // The key hints where the editor is, each as its keys and what they do.
@@ -6269,6 +6279,7 @@ test('the keys Help says for a mode are its entry’s, each the key that does it
   assert.deepEqual(told('lyrics'), [
     'The next note: Space',
     'Split a word: -',
+    'Two words on a note: Shift+Space',
     'Next verse, and back: ↓, ↑',
     'All the words as text: Shift+Enter',
     'Keep it, and stop: Esc',

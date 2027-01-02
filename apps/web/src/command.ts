@@ -253,13 +253,15 @@ export type Command = {
 
 // What a lyric or chord box does with its text at a key: keeps it and
 // goes to the next note or the one before, carries a word on with a
-// hyphen, goes back from an empty box, changes verse, moves the verse's
-// words from its note one note later or earlier, opens the verses as text,
-// keeps it and leaves, or only keeps it, as before a copy is saved.
+// hyphen, puts a space in the text, goes back from an empty box, changes
+// verse, moves the verse's words from its note one note later or earlier,
+// opens the verses as text, keeps it and leaves, or only keeps it, as before
+// a copy is saved.
 export type BoxAction =
   | 'next'
   | 'previous'
   | 'hyphen'
+  | 'space'
   | 'back'
   | 'verseDown'
   | 'verseUp'

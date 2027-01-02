@@ -36,6 +36,18 @@ export const TEXT_BOX_COMMANDS: Command[] = [
     box: 'hyphen',
   },
   {
+    id: 'wordSpace',
+    kits: ['lyrics'],
+    in: 'lyrics',
+    kind: 'lyrics',
+    title: 'Space, same note',
+    name: 'Space',
+    words: 'two words on one note',
+    key: 'Shift+ ',
+    hint: 'a space',
+    box: 'space',
+  },
+  {
     id: 'nextVerse',
     touch: 'putOn',
     in: 'lyrics',

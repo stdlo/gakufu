@@ -71,11 +71,12 @@ function bringOntoPage(tools: HTMLElement): void {
 // symbol. What it does at a key is in the table of commands: Space or a
 // hyphen moves on to the next note that starts a sound, as words are typed
 // under a melody, but is typed where the lyric has several words already,
-// and Down and Up change verse. What a note has already is selected, so
-// that typing puts new text in its place. What was typed is kept however
-// the box is left. Under a lyric's box a mouse has buttons for the keys that
-// nothing on the page says: the hyphen, the verses, and the words a note
-// earlier or later. A finger has them in its kit.
+// Shift and Space type a space, and Down and Up change verse. What a note has
+// already is selected, so that typing puts new text in its place. What was
+// typed is kept however the box is left. Under a lyric's box a mouse has
+// buttons for the keys that nothing on the page says: the hyphen, the space,
+// the verses, and the words a note earlier or later. A finger has them in its
+// kit and its “+”.
 export function TextEntry(props: {
   kind: TextKind
   at: EventRef
@@ -172,7 +173,10 @@ export function TextEntry(props: {
       held.current.trim() !== ''
     if (isOverAll) input.value = held.current + typed
     held.current = input.value
-    const action = typed && commandOn(typed, where)?.box
+    // Over the whole of several words it goes on as over one, so that it goes
+    // from note to note whatever they have.
+    const at = isOverAll ? { ...where, hasSeveralWords: false } : where
+    const action = typed && commandOn(typed, at)?.box
     if (action !== 'next' && action !== 'hyphen') return
     const caret = input.selectionStart ?? input.value.length
     const text = input.value.slice(0, caret - 1) + input.value.slice(caret)
@@ -184,13 +188,26 @@ export function TextEntry(props: {
     actions[action](input)
   }
 
-  // What the box does at each of its keys. A space and a hyphen are text
-  // until `onInput` has read them.
+  // Puts a space in at the caret, or after the text where all of it is
+  // selected, as when the box opens.
+  function putSpace(input: HTMLInputElement) {
+    const { value, selectionStart, selectionEnd } = input
+    if (value.length >= input.maxLength) return
+    const end = selectionEnd ?? value.length
+    const isAll = selectionStart === 0 && end === value.length
+    input.setRangeText(' ', isAll ? end : (selectionStart ?? end), end, 'end')
+    settled.current = false
+    held.current = input.value
+  }
+
+  // What the box does at each of its keys. A space and a hyphen that go on
+  // are text until `onInput` has read them.
   const actions: Record<BoxAction, (input: HTMLInputElement) => void> = {
     next: (input) => save(input.value, 1),
     previous: (input) => save(input.value, -1),
     // A word that carries on already has its hyphen.
     hyphen: (input) => save(`${input.value.trim().replace(/-$/, '')}-`, 1),
+    space: putSpace,
     back: () => save('', -1),
     verseDown: (input) => toVerse(input, 1),
     verseUp: (input) => toVerse(input, -1),
@@ -229,7 +246,7 @@ export function TextEntry(props: {
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     const input = event.currentTarget
     const action = commandFor(event, where)?.box
-    const isText = event.key === ' ' || event.key === '-'
+    const isText = action !== 'space' && /^[ -]$/.test(event.key)
     if (!action || isText) return
     // Backspace goes back only from an empty box, and deletes otherwise.
     if (action === 'back' && input.value !== '') return
@@ -287,6 +304,7 @@ export function TextEntry(props: {
           onClick={notOnMusic}
         >
           <Tool id="carryOn" run={ask} symbol="-" />
+          <Tool id="wordSpace" run={ask} text="Space" />
           <Tool id="previousVerse" run={ask} icon="up" />
           <Tool id="nextVerse" run={ask} icon="down" />
           <Tool

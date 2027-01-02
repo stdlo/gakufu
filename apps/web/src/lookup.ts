@@ -66,7 +66,7 @@ export function keyOf(event: KeyPress): string {
   // or '+', says so itself.
   const isSign = key.length === 1 && !/[A-Z0-9 ]/.test(key)
   const alt = event.altKey && !isAltGraph && !isSign
-  const shift = event.shiftKey && (key.length > 1 || /[A-Z]/.test(key))
+  const shift = event.shiftKey && (key.length > 1 || /[A-Z ]/.test(key))
   return (
     (ctrl ? 'Ctrl+' : '') +
     (alt ? 'Alt+' : '') +
@@ -125,8 +125,10 @@ const ARROWS_AS_LETTERS: Record<string, string> = {
 }
 
 // What a key counts as where the editor is. While reading, an arrow is
-// what a pedal sends to turn the page, so it stays an arrow.
+// what a pedal sends to turn the page, so it stays an arrow. Shift makes
+// Space another key only where words are typed.
 export function countedAs(key: string, where: Where): string {
+  if (key === 'Shift+ ' && where.mode !== 'lyrics') return ' '
   const isLetter =
     where.arrows === 'letters' &&
     !TEXT_BOXES.includes(where.mode) &&

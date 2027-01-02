@@ -107,8 +107,9 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     title: 'Words and chord names',
     lines: [
       '“Words” puts words under the notes. Type a word, and a space goes to the next note.',
-      'A hyphen splits a word over two notes: “hap-py”. _ holds a word for one more note.',
-      '“As text” opens all the words at once, with an empty line between verses.',
+      'A hyphen splits a word over two notes: “hap-py”. _ holds a word for one more note, and * skips a note.',
+      'Two words on one note? Put “Space” between them, or ~ in the text.',
+      '“Words as text” opens all the words at once, with an empty line between verses.',
       '“Chord names” puts them over the notes. Type one, as G or Am7.',
       'A word on the wrong note? Press that note, and type it again.',
     ],
@@ -315,6 +316,7 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
     keys: [
       { does: 'The next note', runs: [['wordOn']] },
       { does: 'Split a word', runs: [['carryOn']] },
+      { does: 'Two words on a note', runs: [['wordSpace']] },
       {
         does: 'Next verse, and back',
         runs: [['nextVerse'], ['previousVerse']],

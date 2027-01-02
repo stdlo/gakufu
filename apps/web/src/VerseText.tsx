@@ -2,6 +2,7 @@ import { holdAlongSlurs, splitWords } from '@gakufu/core'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { byApp, sameEvent } from './editor.ts'
 import { keyName } from './keyNames.ts'
+import { commandById, commandFor, whereOf } from './lookup.ts'
 import { select } from './selection.ts'
 import { getEditor, update, useEditor } from './store.ts'
 import { keepFocus } from './keepFocus.ts'
@@ -17,11 +18,13 @@ import {
 } from './verseText.ts'
 
 // The marks of a verse's text, for a phone, whose keyboard has them three
-// taps away.
+// taps away. The space inside a note's words is called what it is called at
+// the box for one note.
 const MARKS = [
   { mark: '-', does: 'Hyphen: next syllable' },
   { mark: '_', does: 'Underscore: hold a note' },
   { mark: '*', does: 'Star: pass a note' },
+  { mark: '~', says: 'Space', does: commandById('wordSpace').title },
 ]
 
 // Selects the note that the caret's syllable goes on.
@@ -126,7 +129,7 @@ export function VerseText() {
         ref={box}
         autoFocus
         aria-label="Words as text"
-        placeholder="- splits, _ holds, * passes"
+        placeholder="- splits, _ holds, ~ joins"
         rows={4}
         autoCapitalize="none"
         autoComplete="off"
@@ -145,6 +148,8 @@ export function VerseText() {
           if (event.key === 'Escape') update(dropVerseText)
           else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             update(keepVerseText)
+          } else if (commandFor(event, whereOf(getEditor()))?.box === 'space') {
+            insert('~')
           } else return
           event.preventDefault()
         }}
@@ -154,7 +159,7 @@ export function VerseText() {
           {fit.says}
         </output>
         <span className="marks">
-          {MARKS.map(({ mark, does }) => (
+          {MARKS.map(({ mark, says, does }) => (
             <button
               key={mark}
               type="button"
@@ -162,7 +167,7 @@ export function VerseText() {
               onPointerDown={keepFocus}
               onClick={() => insert(mark)}
             >
-              {mark}
+              {says ?? mark}
             </button>
           ))}
         </span>

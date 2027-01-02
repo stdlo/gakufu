@@ -329,7 +329,7 @@ test('while words are typed, the keys under the score move the box and change no
   const kit = page.getByRole('toolbar', { name: 'Changing the score' })
   assert.deepEqual(await namesIn(kit), [
     ...['Previous note', 'Next note', 'Carry word on with a hyphen'],
-    ...['As text', 'Undo', 'More to put on or do', 'Done'],
+    ...['Space', 'Undo', 'More to put on or do', 'Done'],
   ])
   await page.keyboard.insertText('Freu')
   await press(page, 'Next note')
@@ -885,6 +885,8 @@ test('the verses are typed as text with a button for each mark, which leaves the
   await press(page, 'Underscore: hold a note')
   assert.equal(await focused(page), 'Words as text')
   await page.keyboard.insertText(' sing')
+  await press(page, 'Space, same note')
+  await page.keyboard.insertText('it')
   // A tap on a note, on a word that is drawn there too, finds its place in the
   // text and leaves what is typed.
   const { x, y } = await notehead(page, 1)
@@ -893,7 +895,7 @@ test('the verses are typed as text with a button for each mark, which leaves the
     .locator('.systems')
     .getByText('ful', { exact: true })
     .tap({ force: true })
-  assert.equal(await page.getByRole('textbox').inputValue(), 'Joy-ful_ sing')
+  assert.equal(await page.getByRole('textbox').inputValue(), 'Joy-ful_ sing~it')
   assert.deepEqual(await troubles(page), [])
   assert.deepEqual(await sliding(page), [])
   await press(page, 'Keep')
@@ -906,11 +908,47 @@ test('the verses are typed as text with a button for each mark, which leaves the
       [{ verse: 1, text: 'Joy', hyphenAfter: true }],
       [{ verse: 1, text: 'ful', heldOver: 1 }],
       undefined,
-      [{ verse: 1, text: 'sing' }],
+      [{ verse: 1, text: 'sing it' }],
     ],
   )
   assert.deepEqual(errors, [])
 })
+
+test(
+  'Space under the score puts a space in the note’s words, with the keyboard left up, and the keyboard’s own goes on to the next note',
+  chromiumOnly(
+    'Only Chromium lets a test type as a keyboard that composes a word',
+  ),
+  async () => {
+    const { page, errors } = await openApp()
+    await openSample(page, 'Ode to Joy')
+    await change(page, 'Word')
+    const box = page.getByRole('textbox', { name: 'Lyric, verse 1' })
+    // The word is still being made when the button is pressed, as an Android
+    // keyboard has it.
+    const session = await page.context().newCDPSession(page)
+    await session.send('Input.imeSetComposition', {
+      text: 'of',
+      selectionStart: 2,
+      selectionEnd: 2,
+    })
+    await press(page, 'Space')
+    assert.equal(await focused(page), 'Lyric, verse 1')
+    await page.keyboard.insertText('the')
+    assert.equal(await box.inputValue(), 'of the')
+    await page.keyboard.insertText(' ')
+    assert.equal(await box.inputValue(), '')
+    await page.keyboard.insertText('sea')
+    await page.keyboard.press('Enter')
+    const score = await savedScore(page, 'Ode to Joy')
+    const events = score.parts[0]?.staves[0]?.measures[0]?.voices[0]?.events
+    assert.deepEqual(
+      events?.map(({ lyrics }) => lyrics?.[0]?.text),
+      ['of the', 'sea', undefined, undefined],
+    )
+    assert.deepEqual(errors, [])
+  },
+)
 
 for (const [width, height] of [
   [820, 1180],

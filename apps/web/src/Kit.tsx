@@ -114,8 +114,9 @@ function FingersKit(props: { run: Run; plus: React.ReactNode }) {
   )
 }
 
-// What goes with the box a word is typed in: the notes on either side, and
-// the hyphen, which a phone's keyboard has on another page of its keys.
+// What goes with the box a word is typed in: the notes on either side, the
+// hyphen, which a phone's keyboard has on another page of its keys, and a
+// space in the word, since the keyboard's own goes to the next note.
 function WordKit(props: { run: Run; plus: React.ReactNode }) {
   const { run } = props
   return (
@@ -123,7 +124,7 @@ function WordKit(props: { run: Run; plus: React.ReactNode }) {
       <Tool id="textBack" run={run} icon="left" label="Previous note" />
       <Tool id="wordsOn" run={run} icon="right" label="Next note" />
       <Tool id="carryOn" run={run} symbol="-" />
-      <Tool id="verseText" run={run} text="As text" />
+      <Tool id="wordSpace" run={run} text="Space" />
       <UndoTool run={run} />
       {props.plus}
       <DoneTool run={run} />
