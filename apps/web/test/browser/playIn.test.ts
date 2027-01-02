@@ -502,6 +502,7 @@ test('a note that is put right is written as it was put right', async () => {
   await openPlayIn(page)
   await playTwoHands(page)
   await step(page, 'Notes').click()
+  await page.getByRole('status').getByText('2 notes').waitFor()
   // The first of the two goes up from C3 to D3.
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowUp')
