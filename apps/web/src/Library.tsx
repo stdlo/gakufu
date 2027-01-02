@@ -18,7 +18,7 @@ import {
   loadIssueCounts,
   loadReadElsewhere,
 } from './lazy.ts'
-import { LibraryHeader } from './LibraryHeader.tsx'
+import { LibraryFoot, LibraryHeader, LibraryTop } from './LibraryHeader.tsx'
 import { NewScore } from './NewScore.tsx'
 import { useRowKeys } from './libraryKeys.ts'
 import { isOfPages, openChosen } from './openedFile.ts'
@@ -32,6 +32,7 @@ import {
   useSentSheet,
   type Pasted,
 } from './PasteTab.tsx'
+import { usePointer } from './pointer.ts'
 import { Opener, Popover } from './Popover.tsx'
 import { dropPrintRequest } from './print.ts'
 import { RoundLabel } from './RoundLabel.tsx'
@@ -235,16 +236,19 @@ export function Library(props: {
       )
     : []
 
+  const isByTouch = usePointer() === 'touch'
+  const searched = {
+    search,
+    hasOrder: (held?.scores.length ?? 0) > 1,
+    onSearch: (text: string) => {
+      forgetProblem()
+      setSearch(text)
+    },
+  }
+
   return (
     <main className="library" data-help="library">
-      <LibraryHeader
-        hasOrder={(held?.scores.length ?? 0) > 1}
-        search={search}
-        onSearch={(text) => {
-          forgetProblem()
-          setSearch(text)
-        }}
-      />
+      {isByTouch ? <LibraryTop /> : <LibraryHeader {...searched} />}
       {/* No `accept`: Safari on a phone lets only the endings it knows be
           chosen, and .gakufu is not one. What a file is, is read from what is
           in it. */}
@@ -387,6 +391,7 @@ export function Library(props: {
           )}
         </footer>
       </ScrollBox>
+      {isByTouch && <LibraryFoot {...searched} />}
     </main>
   )
 }

@@ -2,13 +2,13 @@
    cross. */
 @media screen {
   /* The first ink shows behind the name, slipped out of register. */
-  [data-look='riso'] .top-line > h1 {
+  [data-look='riso'] .app-name {
     font-weight: 800;
     font-size: 2.2rem;
     letter-spacing: -0.04em;
   }
 
-  [data-look='riso']:not([data-riso='simple']) .top-line > h1 {
+  [data-look='riso']:not([data-riso='simple']) .app-name {
     text-shadow: 3px 2px 0 var(--riso-first);
   }
 

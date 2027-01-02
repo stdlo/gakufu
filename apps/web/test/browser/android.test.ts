@@ -94,7 +94,11 @@ test('the buttons of the library, a score, and its tools are 48 pixels high on A
     await page.reload()
     await libraryListed(page)
     assert.equal(await lookWorn(page), look)
-    assert.deepEqual(await tooLow(page, '.library > header button'), [], look)
+    assert.deepEqual(
+      await tooLow(page, '.library :is(.cells, .bar) button'),
+      [],
+      look,
+    )
     await openSample(page, 'Ode to Joy')
     assert.deepEqual(await tooLow(page, '.editor .bar button'), [], look)
     await change(page)

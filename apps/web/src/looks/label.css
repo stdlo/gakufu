@@ -99,11 +99,21 @@
       :is(.at-risk, .or-folder) > *,
       [role^='menuitem'],
       .menu > :not(button),
-      :is(.cells, .entry-piano, .sticker, .names, .shapes, .actions) *,
+      :is(
+          .cells,
+          .tab-keys,
+          .tabs,
+          .entry-piano,
+          .sticker,
+          .names,
+          .shapes,
+          .actions
+        )
+        *,
       .popover-body :is(.choices, .pieces) *,
       .plus-sheet *
     ),
-  [data-look='label'] .cells .tool:has(> span),
+  [data-look='label'] :is(.cells, .tab-keys, .tabs) .tool:has(> span),
   [data-look='label'] .segmented > label > span {
     font-family: var(--small-font);
     font-size: var(--text-label);
@@ -112,10 +122,10 @@
     text-transform: var(--small-case);
   }
 
-  /* A word on a key under the score grows with the browser's letters only
-     as far as a row of such keys still fits a phone, as in every look. */
-  [data-look='label'] .cells .tool:has(> span) {
-    font-size: min(var(--text-label), 3.75vw);
+  /* A word under the score grows with the browser's letters only as far as a
+     row of them still fits a phone, as in every look. */
+  [data-look='label'] :is(.tab-keys, .tabs) .tool:has(> span) {
+    font-size: min(var(--text-label), 3.1vw);
   }
 
   /* On the bars and in the library's top row the words stand close, so they
@@ -123,14 +133,10 @@
   [data-look='label']
     :is(
       .bar .tool:not(.glyph),
-      .cells .tool:has(> span),
+      :is(.cells, .tab-keys, .tabs) .tool:has(> span),
       .library > header button
     ) {
     letter-spacing: normal;
-  }
-
-  [data-look='label'] .cells .tool > span {
-    font-size: inherit;
   }
 
   /* The rule over the desk and under it is the edge of what stands next to
@@ -207,7 +213,7 @@
     text-transform: uppercase;
   }
 
-  [data-look='label'] .top-line > h1 {
+  [data-look='label'] .app-name {
     font-family: var(--title-font);
     font-size: 2.1rem;
     font-weight: 400;

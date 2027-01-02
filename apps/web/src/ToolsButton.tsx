@@ -27,7 +27,7 @@ function asWindow(name: ToolWindow, open: ToolWindow[]) {
   }
 }
 
-// The way to the tools: on the library's top line with its sign, and at the
+// The way to the tools: in the library with its sign, and at the
 // foot of Options where a score, a song, or a book is open, in words. A mouse
 // has a menu of them, whose tuner and metronome are windows over what is open,
 // and a finger goes to the screen that they are on.
@@ -38,7 +38,7 @@ export function ToolsButton({ hasIcon = false }: { hasIcon?: boolean }) {
     return (
       <button
         type="button"
-        className={hasIcon ? 'tools-opener' : 'tool'}
+        className="tool"
         aria-description="Tuner, metronome, and more"
         onClick={() => {
           location.hash = TOOLS

@@ -1,14 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-import { useAppKey } from './appKeys.ts'
+import { useRef, type RefObject } from 'react'
+import { FootBar } from './FootBar.tsx'
 import { Icon } from './icons.tsx'
-import { isUnderTools } from './leaving.ts'
-import { OrderMenu } from './OrderMenu.tsx'
 import { keyName } from './keyNames.ts'
+import { OptionsOpener } from './Options.tsx'
+import { OrderMenu } from './OrderMenu.tsx'
 import { Opener } from './Popover.tsx'
-import { useSystemBack } from './systemBack.ts'
+import { useSearchBox } from './searchBox.ts'
 import { ToolsButton } from './ToolsButton.tsx'
 import { useWholeRow } from './wholeRow.ts'
+
+type Searched = {
+  search: string
+  onSearch: (search: string) => void
+  // Whether there is more than one thing to put in an order.
+  hasOrder: boolean
+}
 
 // What gives way where the row has no room for every word: those of Import
 // and Tools at once, so that the two are alike, and then that of New.
@@ -17,93 +23,60 @@ function leastNeededWords(header: HTMLElement): Element[] {
   return newOpener ? [header, newOpener] : [header]
 }
 
-// Whether a key that was pressed is typed into something, or belongs to what is
-// open over the library.
-function isTaken({ target }: KeyboardEvent): boolean {
-  const isTyped =
-    target instanceof Element &&
-    target.closest('input, select, textarea') !== null
+// The box that the library is searched in, with the order of what is under it.
+function SearchBox(
+  props: Searched & {
+    box: RefObject<HTMLInputElement | null>
+    // Something is typed in it.
+    onType?: () => void
+    onClose: () => void
+  },
+) {
   return (
-    isTyped ||
-    isUnderTools() ||
-    document.querySelector(':popover-open, [role=menu]') !== null
+    <>
+      <input
+        ref={props.box}
+        type="search"
+        aria-label="Search the library"
+        aria-keyshortcuts="/"
+        placeholder="Search"
+        value={props.search}
+        onChange={(event) => {
+          props.onType?.()
+          props.onSearch(event.target.value)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') props.onClose()
+        }}
+      />
+      {props.hasOrder && <OrderMenu />}
+      <button aria-label="Close search" onClick={props.onClose}>
+        <Icon name="close" />
+      </button>
+    </>
   )
 }
 
-// The top of the library: the search with the order of what is under it, and
-// the ways to everything else, in one row. The app's name is its heading: on a
-// computer, where the round label and the tab say it, only a screen reader has
-// it. On a phone and a tablet it is at the top beside Options, with the rest at
-// the foot, the search a button that opens its box where the button is, and
-// Help in Options.
-export function LibraryHeader(props: {
-  search: string
-  onSearch: (search: string) => void
-  // Whether there is more than one thing to put in an order.
-  hasOrder: boolean
-}) {
-  const { search, onSearch } = props
-  // Whether the box is open where the row has no room for it beside its
-  // buttons: in their place under a finger, and elsewhere under the row. It is
-  // once something is typed, as the row may lose its room.
-  const [isOpen, setOpen] = useState(false)
+// The top of the library on a computer: the search with the order of what is
+// under it, and the ways to everything else, in one row. The app's name is its
+// heading, and as the round label and the tab say it, only a screen reader has it.
+export function LibraryHeader(props: Searched) {
+  // The box is open once something is typed, as the row may lose its room.
+  const { isOpen, setOpen, box, opener, open, close } = useSearchBox(
+    props.onSearch,
+  )
   const header = useRef<HTMLElement>(null)
-  const box = useRef<HTMLInputElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
   useWholeRow(header, leastNeededWords)
-
-  // A phone shows its keyboard only for a box that is given the focus within
-  // the press that asked for it, so the box has to be there by then.
-  function open() {
-    flushSync(() => setOpen(true))
-    box.current?.focus()
-  }
-  useAppKey('find', open)
-
-  // Where the box has room in the row it stays there, and so does the keyboard,
-  // as a button that is not shown takes no focus. Where the box stood in the
-  // button's place, the button is back by then to take it.
-  function close() {
-    flushSync(() => setOpen(false))
-    onSearch('')
-    toggle.current?.focus()
-  }
-  useSystemBack(isOpen, close)
-
-  useEffect(() => {
-    const goToSearch = (event: KeyboardEvent) => {
-      const isCommand = event.ctrlKey || event.metaKey || event.altKey
-      if (event.key !== '/' || isCommand || isTaken(event)) return
-      event.preventDefault()
-      open()
-    }
-    window.addEventListener('keydown', goToSearch)
-    return () => window.removeEventListener('keydown', goToSearch)
-  }, [])
-
   return (
     <header ref={header} className="top-line">
       <h1>Gakufu</h1>
       <div id="search" className={isOpen ? 'search is-open' : 'search'}>
-        <input
-          ref={box}
-          type="search"
-          aria-label="Search the library"
-          aria-keyshortcuts="/"
-          placeholder="Search"
-          value={search}
-          onChange={(event) => {
-            setOpen(true)
-            onSearch(event.target.value)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') close()
-          }}
+        <SearchBox
+          {...props}
+          box={box}
+          onType={() => setOpen(true)}
+          onClose={close}
         />
-        {props.hasOrder && <OrderMenu />}
-        <button aria-label="Close search" onClick={close}>
-          <Icon name="close" />
-        </button>
       </div>
       <Opener popover="new-score" className="primary">
         <Icon name="plus" />
@@ -114,7 +87,7 @@ export function LibraryHeader(props: {
         <span>Import</span>
       </Opener>
       <button
-        ref={toggle}
+        ref={opener}
         className="search-opener"
         aria-label="Search"
         aria-expanded={isOpen}
@@ -133,5 +106,52 @@ export function LibraryHeader(props: {
         <span>Options</span>
       </Opener>
     </header>
+  )
+}
+
+// What a finger has over the library: the app's name, and Options where it is on
+// every screen.
+export function LibraryTop() {
+  return (
+    <header className="bar top" data-bare>
+      <h1 className="app-name">Gakufu</h1>
+      <OptionsOpener isNamed />
+    </header>
+  )
+}
+
+// What it has under it: the same bar as under a score. The search stands in the
+// bar's place while it is open.
+export function LibraryFoot(props: Searched) {
+  const { isOpen, box, opener, open, close } = useSearchBox(props.onSearch)
+  const bar = (
+    <FootBar label="Library">
+      <button ref={opener} className="tool" onClick={open}>
+        <Icon name="search" />
+        <span>Search</span>
+      </button>
+      <Opener popover="import" className="tool">
+        <Icon name="import" />
+        <span>Import</span>
+      </Opener>
+      <ToolsButton hasIcon />
+      <Opener popover="new-score" className="tool primary">
+        <Icon name="plus" />
+        <span>New</span>
+      </Opener>
+    </FootBar>
+  )
+  return (
+    <div className="foot">
+      <div className="under-score" data-over-page>
+        {isOpen ? (
+          <div id="search" className="cells search">
+            <SearchBox {...props} box={box} onClose={close} />
+          </div>
+        ) : (
+          bar
+        )}
+      </div>
+    </div>
   )
 }

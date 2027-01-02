@@ -221,7 +221,7 @@
 
   /* The library: its name in the app's own letters, and its rows one list, each
      a shape of its own, the first and the last with larger corners. */
-  [data-look='material'] .top-line > h1 {
+  [data-look='material'] .app-name {
     font-family: var(--title-font);
     font-size: 2.1rem;
     font-weight: 400;

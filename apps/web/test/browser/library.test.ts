@@ -413,12 +413,12 @@ test('a song comes first once it is opened, and goes in a list but not in a book
   assert.deepEqual(errors, [])
 })
 
-test('on a phone the search opens where its button is: the row at the foot turns into its box, which has the keyboard and stands on it once it is up, and each way out clears it and brings the row back', async () => {
+test('on a phone the search opens where its button is: the bar at the foot turns into its box, which has the keyboard and stands on it once it is up, and each way out clears it and brings the row back', async () => {
   const { page, errors } = await openLibrary(PHONE)
   const box = page.getByRole('searchbox', { name: 'Search the library' })
   const search = page.getByRole('button', { name: 'Search', exact: true })
   const close = page.getByRole('button', { name: 'Close search' })
-  const row = page.locator('.library > header')
+  const row = page.locator('.library .cells')
   const isInBox = () =>
     box.evaluate((input) => input === document.activeElement)
   assert.equal(await box.isVisible(), false)
@@ -456,7 +456,7 @@ test('on a phone the search opens where its button is: the row at the foot turns
   await showKeyboard(page, 544, 0)
   const onKeyboard = await row.boundingBox()
   assert.ok(onKeyboard)
-  assert.equal(onKeyboard.y + onKeyboard.height, 538)
+  assert.equal(onKeyboard.y + onKeyboard.height, 535)
   await showKeyboard(page, 844, 0)
   assert.deepEqual(await row.boundingBox(), rowAtFoot)
   // The order is chosen over the box, on the screen.
@@ -736,7 +736,7 @@ test('a tablet’s library has the app’s name at the left of Options and the l
   }
 })
 
-test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, with a word on New alone, and the app’s name at the left of Options, on the narrowest too, in every look', async () => {
+test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, each with its word, and the app’s name at the left of Options, on the narrowest too, in every look', async () => {
   for (const [look, width] of [
     ['label', 320],
     ['material', 320],
@@ -769,23 +769,23 @@ test('a phone’s library has its buttons in one line at the foot and Options at
     }
     assert.deepEqual(
       boxes.map((box) => box?.y),
-      [509, 509, 509, 509, 6],
+      [495, 495, 495, 495, 6],
       worn,
     )
     // A word that is not drawn is cut to one dot.
     const worded = await page
-      .locator('.library > header > button > span')
+      .locator('.library .cells > button > span')
       .evaluateAll((words) =>
         words
           .filter((word) => word.getBoundingClientRect().width > 1)
           .map((word) => word.textContent),
       )
-    assert.deepEqual(worded, ['New'], worn)
+    assert.deepEqual(worded, ['Search', 'Import', 'Tools', 'New'], worn)
     await assertHeads(page, worn)
     // The last row is clear of the line at the foot.
     await page.keyboard.press('End')
     const last = await page.getByRole('link').last().boundingBox()
-    assert.ok(last && last.y + last.height <= 506, `the last row, ${worn}`)
+    assert.ok(last && last.y + last.height <= 492, `the last row, ${worn}`)
     assert.deepEqual(errors, [])
   }
 })
