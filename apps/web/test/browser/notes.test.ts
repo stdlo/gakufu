@@ -2136,6 +2136,7 @@ async function openQuarters(page: Page, score: Score): Promise<void> {
     buffer: Buffer.from(scoreToFile(score)),
   })
   await page.locator('.systems .system').last().locator('svg').waitFor()
+  await laidOut(page)
 }
 
 test('a hairpin taken off, and put back, is taken off and put back on every line it runs along', async () => {

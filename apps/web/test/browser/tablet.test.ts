@@ -485,7 +485,11 @@ test('a score is added to a list from its row’s menu, at the list’s end and 
     await page.getByRole('button', { name: `More for ${title}` }).tap()
     await page.getByRole('menuitem', { name: 'Add to a list…' }).tap()
     await page.getByRole('menuitem', { name: 'Lesson' }).tap()
-    await page.getByText('In “Lesson”.').waitFor()
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: title })
+      .getByText('In “Lesson”.')
+      .waitFor()
   }
   await page
     .getByRole('listitem')
