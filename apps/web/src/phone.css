@@ -134,7 +134,7 @@
   /* A finger needs more room than a mouse. */
   :root[data-pointer='touch'],
   [data-pointer='touch'] #options {
-    --control: max(44px, 2.25rem);
+    --control: max(var(--touch), 2.25rem);
     --switch-width: 51px;
     --switch-height: 31px;
   }

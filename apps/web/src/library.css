@@ -245,7 +245,7 @@
      stays on the screen. */
   .library > header > button,
   .library > header > .menu > .tools-opener {
-    min-width: 44px;
+    min-width: var(--touch);
     padding: 0 var(--space-4);
   }
 
@@ -404,7 +404,7 @@
   }
 
   .column > .sticker svg {
-    width: 44px;
+    width: var(--touch);
   }
 }
 
@@ -595,7 +595,7 @@
 /* Its pieces are quieter than what stands in the library by itself: each a line
    under the book's name, with what it is at the end where there is room. */
 .library .in-book {
-  --row: max(44px, 3rem);
+  --row: max(var(--touch), 3rem);
   display: grid;
   grid-template-columns: calc(22px + var(--space-12)) minmax(0, 1fr);
 }
@@ -945,8 +945,8 @@
 .list-page .rows > li > .handle {
   display: grid;
   place-items: center;
-  min-width: max(44px, var(--control));
-  min-height: max(44px, var(--control));
+  min-width: max(var(--touch), var(--control));
+  min-height: max(var(--touch), var(--control));
   padding: 0;
   color: var(--soft);
   background: none;
@@ -972,7 +972,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  min-height: max(44px, var(--control));
+  min-height: max(var(--touch), var(--control));
 }
 
 /* On a phone and a tablet the row is at the foot, by the thumb, and stays
@@ -984,7 +984,9 @@
 @media screen and (pointer: coarse) {
   /* The list starts under the name and ends over the row at the foot. */
   .library[data-help='library'] {
-    --head: calc(max(var(--space-8), var(--inset-top)) + 44px + var(--space-8));
+    --head: calc(
+      max(var(--space-8), var(--inset-top)) + var(--touch) + var(--space-8)
+    );
     justify-content: end;
     padding-top: 0;
 
@@ -1001,7 +1003,7 @@
       content: '';
       order: 1;
       flex: none;
-      height: calc(56px + var(--space-12));
+      height: calc(var(--touch) + 2 * var(--space-6) + var(--space-12));
     }
   }
 
@@ -1045,8 +1047,8 @@
   }
 
   .library[data-help='library'] > header > button {
-    width: 44px;
-    height: 44px;
+    width: var(--touch);
+    height: var(--touch);
     padding: 0;
     border-radius: 50%;
     box-shadow: 0 2px 8px var(--shadow-near);
@@ -1078,8 +1080,8 @@
     position: fixed;
     top: max(var(--space-8), var(--inset-top));
     right: max(var(--space-12), var(--inset-right));
-    width: 44px;
-    height: 44px;
+    width: var(--touch);
+    height: var(--touch);
   }
 
   /* The search opens where its button is: the row turns into its box, with
@@ -1095,7 +1097,7 @@
     min-width: 0;
     margin: 0;
     /* The middle of its button, the second from the end of the row. */
-    transform-origin: calc(100% - 66px - var(--space-6)) 50%;
+    transform-origin: calc(100% - 1.5 * var(--touch) - var(--space-6)) 50%;
   }
 
   .library[data-help='library'] > header > .search:not(.is-open) {
@@ -1146,14 +1148,14 @@
   }
 
   .library[data-help='library'] > header > .search > input {
-    min-height: 44px;
+    min-height: var(--touch);
   }
 
   .library[data-help='library'] > header > .search > button {
     grid-area: 1 / 2;
     display: grid;
     place-items: center;
-    min-width: 44px;
+    min-width: var(--touch);
     padding: 0;
   }
 }

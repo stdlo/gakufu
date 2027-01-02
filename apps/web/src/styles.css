@@ -39,6 +39,10 @@
   --scan: #fff;
   --unsure: rgb(230 150 0 / 0.22);
   --control: max(28px, 2rem);
+  /* The least side of what a finger presses, as iOS asks, and below as Android
+     does. It goes by the device and not by the look, so that no look moves
+     anything. */
+  --touch: 44px;
   /* A switch, for a mouse. */
   --switch-width: 34px;
   --switch-height: 18px;
@@ -55,6 +59,11 @@
   /* 14 pixels in a browser whose letters are as large as they come, and more
      where its user has asked for larger ones. Every other size follows. */
   font-size: 87.5%;
+}
+
+/* `pointer.ts` tells it. */
+:root[data-android] {
+  --touch: 48px;
 }
 
 /* Worked out for the page, and again for Options, whose room is its own. */

@@ -86,7 +86,7 @@
    pressed is reached from behind an instrument, so it is as large as a finger
    whatever it is pressed with, but for a mouse that is at a window. */
 .tools-screen > main {
-  --control: max(44px, 3rem);
+  --control: max(var(--touch), 3rem);
 }
 
 .tools-screen > :is(main, .tool-box) {

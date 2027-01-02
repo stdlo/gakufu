@@ -20,7 +20,7 @@ The rules a change to how the app looks or what it says keeps to. The stylesheet
 
 ## Controls
 
-- Every button, field, and tool is `--control` high, which is 44 under a finger, and one with only an icon is square. With a mouse the button beside a notice is only as high as the status line, so that a notice takes no room from the score.
+- Every button, field, and tool is `--control` high, which under a finger is the larger `--touch`, and one with only an icon is square. `--touch` is 44, and 48 on Android, as each system asks for. It goes by the device and never by the look, so that putting on another look moves nothing. With a mouse the button beside a notice is only as high as the status line, so that a notice takes no room from the score.
 - A new kind of field joins the rule for `button`, `select`, `input`, and `textarea` before it is used. A field has the stronger edge, `--field-edge`, since its edge is all that shows it.
 - The primary button finishes a form or begins a score. A form has one. It is filled as the look fills it: with the colour in Label and in Sheer, and with the first ink in Riso.
 - What is pressed or chosen, and a button while what it opens is open, is marked as the look marks it: in Label and in Sheer printed solid in the colour, and in Riso flooded with the first ink, its words in the dark of both. Words and a focus ring that stand on it have `--on-pressed`.

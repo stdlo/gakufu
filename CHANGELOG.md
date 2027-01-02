@@ -603,6 +603,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- On an Android phone or tablet every button is 48 pixels high, as Android asks, where it was 44.
 - A ring fills round a finger that holds, and the circle grows out of it, with smooth edges. The same ring fills on the rim of a choice that waits for the finger.
 - The circle of a note has Higher, Lower, Add note, Length, Copy, More, and Delete, and Paste once something was copied. Sharp, Flat, Tie, and Slur are on the bar under it, each with its word, and Word, Finger, the octaves, and Repeat are in “More”.
 - Each tap on Higher or Lower is a step: the circle stays open for the next.

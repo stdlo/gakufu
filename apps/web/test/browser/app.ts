@@ -30,6 +30,9 @@ const TYPES: Record<string, string> = {
   '.wav': 'audio/wav',
 }
 
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
+
 let server: Server
 // Where the app is, for a page to go to.
 export let address: string
@@ -88,12 +91,15 @@ afterEach(async () => {
 
 // A fresh browser profile, so a test starts with an empty library. It has
 // no service worker: these tests are of the app as it is while it is open,
-// and `built.test.ts` has the worker's.
+// and `built.test.ts` has the worker's. A touch screen says it is an iPhone's
+// unless a test names another device: the browser here runs on Linux, and a
+// touch screen on Linux is taken for Android's.
 export async function newContext(
   options: BrowserContextOptions = {},
 ): Promise<BrowserContext> {
   const context = await browser.newContext({
     serviceWorkers: 'block',
+    ...(options.hasTouch && { userAgent: IPHONE }),
     ...options,
   })
   // A chooser of files is caught only on a page that is listened to for one,

@@ -41,7 +41,7 @@
 }
 
 .transpose button {
-  min-width: 44px;
+  min-width: var(--touch);
   font-variant-numeric: tabular-nums;
 }
 

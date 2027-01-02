@@ -19,6 +19,15 @@ export function isHandheld(): boolean {
   return window.matchMedia('(pointer: coarse)').matches
 }
 
+// Whether the device is an Android phone or tablet, by what its browser calls
+// itself. On a large tablet Chrome asks for every site as a computer gets it,
+// and then says Linux and not Android, so a Linux worked by touch is taken for
+// one: https://developer.chrome.com/blog/desktop-mode
+export function isAndroid(): boolean {
+  const { userAgent } = navigator
+  return /Android/.test(userAgent) || (isHandheld() && /Linux/.test(userAgent))
+}
+
 // The pointer whose bars are shown, and what was pressed last. Until
 // something is pressed the device says.
 let pointer: Pointer | undefined
@@ -93,6 +102,7 @@ function show(): void {
   const { documentElement: root } = document
   root.dataset.pointer = currentPointer()
   root.toggleAttribute('data-keys', hasKeyboard())
+  root.toggleAttribute('data-android', isAndroid())
 }
 
 function change(to: Pointer): void {
@@ -115,7 +125,8 @@ function onKeyDown({ target }: KeyboardEvent): void {
 }
 
 // Listens from the start of the visit, in the library too, and puts on the
-// page, for the stylesheets, the pointer and whether there are keys to name.
+// page, for the stylesheets, the pointer, whether there are keys to name, and
+// whether the device is an Android one.
 export function followPointer(): void {
   let pressing = currentPointer()
   show()

@@ -127,7 +127,7 @@
   flex: 0 1 auto;
   place-items: center;
   min-width: 36px;
-  min-height: max(44px, var(--control));
+  min-height: max(var(--touch), var(--control));
 }
 
 /* The pencil writes from where one stands, as from between them. */
@@ -278,8 +278,8 @@
 .cut-page .handle {
   display: grid;
   place-items: center;
-  min-width: max(44px, var(--control));
-  min-height: max(44px, var(--control));
+  min-width: max(var(--touch), var(--control));
+  min-height: max(var(--touch), var(--control));
   padding: 0;
   color: var(--soft);
   background: none;
@@ -363,6 +363,6 @@
 
 @media screen and (pointer: coarse) {
   .cut-page .cut {
-    height: 44px;
+    height: var(--touch);
   }
 }
