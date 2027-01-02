@@ -421,6 +421,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- The name of a list, a book, or a piece that is being typed is kept as the browser goes back and as a file is dropped or opened.
 - A word or a chord symbol that is being typed in a score is kept by Ctrl or ⌘ with S, as a file is dropped or opened, as the browser goes back, and as the page is loaded again, closed, or put away on a phone, each of which lost it.
 - Installed from Chrome or Edge, Gakufu's own top line can be the window's title bar: press “Hide title bar”, the small arrow beside the window's menu.
 - The icon of an installed Gakufu has shortcuts: New score, Import, Tuner, and Metronome.

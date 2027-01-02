@@ -15,6 +15,7 @@ import {
 import { onSynced } from './place.ts'
 import { keepPlace } from './places.ts'
 import { ScrollBox } from './ScrollBox.tsx'
+import { useBoxesLeftBefore } from './takenBefore.ts'
 
 // A list's own page: its name, its scores in their order, each opened in the
 // list from here, moved by its handle, or taken out, and under them the rest
@@ -29,6 +30,7 @@ export function ListPage(props: { id: string }) {
   const rows = useRef<HTMLOListElement>(null)
   // The score whose handle the keyboard is to stay on once it has moved.
   const moved = useRef<string>(undefined)
+  useBoxesLeftBefore()
 
   useEffect(() => {
     Promise.all([loadList(id), listScores()])

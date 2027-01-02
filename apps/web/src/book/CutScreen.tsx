@@ -15,6 +15,7 @@ import { newId } from '../db.ts'
 import { HelpWithKeys } from '../HelpPopover.tsx'
 import { listAddress } from '../lists.ts'
 import { ScrollBox } from '../ScrollBox.tsx'
+import { useBoxesLeftBefore } from '../takenBefore.ts'
 import { CutElsewhere, dropBook } from './changeBooks.ts'
 import { CutHead } from './CutHead.tsx'
 import {
@@ -107,6 +108,7 @@ export function CutScreen(props: {
   // What the keyboard is to stay on once a cut has been made, moved, or taken
   // away.
   const next = useRef<string>(undefined)
+  useBoxesLeftBefore()
 
   useEffect(() => () => pictures.end(), [pictures])
   useEffect(() => {

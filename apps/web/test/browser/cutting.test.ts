@@ -639,6 +639,34 @@ test('a book is renamed with its pieces, and the name, the order, and the scores
   assert.deepEqual(errors, [])
 })
 
+test('a name that is being typed for a book, a piece of it, or a list is kept as the browser goes back', async () => {
+  const { page, errors } = await keepBook()
+  const leave = async () => {
+    await page.goBack()
+    await libraryListed(page)
+    await page.goForward()
+  }
+  const book = page.getByLabel('Name of the book')
+  await book.fill('Evening')
+  await leave()
+  await book.waitFor()
+  assert.equal(await book.inputValue(), 'Evening')
+  await page.getByLabel('Number or name').nth(1).fill('12')
+  await leave()
+  await book.waitFor()
+  assert.deepEqual(await names(page), ['No. 1', 'No. 12', 'No. 13'])
+
+  await button(page, 'Keep 3').click()
+  const list = page.getByLabel('Name', { exact: true })
+  await list.fill('Lesson')
+  await page.goBack()
+  await book.waitFor()
+  await page.goForward()
+  await list.waitFor()
+  assert.equal(await list.inputValue(), 'Lesson')
+  assert.deepEqual(errors, [])
+})
+
 // Stores the one list there is as an app did that knew no list to be a book, once
 // a person had given it another name there.
 async function storeAsPlainList(page: Page, name: string): Promise<void> {

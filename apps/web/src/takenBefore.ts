@@ -29,3 +29,12 @@ export function useTakenBefore(take: () => boolean): void {
     return () => listening.abort()
   }, [])
 }
+
+// The same for a screen whose boxes each take what is typed as they are left.
+export function useBoxesLeftBefore(): void {
+  useTakenBefore(() => {
+    const { activeElement } = document
+    if (activeElement instanceof HTMLInputElement) activeElement.blur()
+    return true
+  })
+}
