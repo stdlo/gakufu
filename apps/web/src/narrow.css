@@ -130,6 +130,11 @@
     display: none;
   }
 
+  /* A notice has a row of its own there, so the first has room for both. */
+  .status[data-notice] .words {
+    flex: 1 1 0;
+  }
+
   .status .described {
     width: 0;
     min-width: 100%;

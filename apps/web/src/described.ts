@@ -3,21 +3,42 @@
 // is dimmed. The status line says it, where a browser would show a tooltip
 // of its own, and a screen reader reads it after the control's name.
 
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
 
 const SAYS = '[aria-description]'
 
 // The control the mouse is over that says something.
 let over: Element | null = null
+// Whether the mouse went there after the last press of it or of a key, and after
+// the last notice, so that a press on a control has its answer read.
+let isSince = false
+
+const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function changed(): void {
+  for (const listener of listeners) listener()
+}
+
+function goOver(control: Element | null): void {
+  if (control === over) return
+  over = control
+  isSince = true
+  changed()
+}
+
+function answer(): void {
+  isSince = false
+  changed()
+}
+
+function follow(): () => void {
   const listening = new AbortController()
   const { signal } = listening
-  const goOver = (control: Element | null) => {
-    if (control === over) return
-    over = control
-    listener()
-  }
   document.addEventListener(
     'pointerover',
     ({ target, pointerType }) => {
@@ -32,6 +53,8 @@ function subscribe(listener: () => void): () => void {
     () => goOver(null),
     { signal },
   )
+  window.addEventListener('pointerdown', answer, { capture: true, signal })
+  window.addEventListener('keydown', answer, { capture: true, signal })
   return () => {
     listening.abort()
     over = null
@@ -45,6 +68,14 @@ function described(): string | undefined {
   return says ?? undefined
 }
 
-export function useDescribed(): string | undefined {
-  return useSyncExternalStore(subscribe, described)
+// What the control under the mouse says, which takes the place of a notice only
+// where the mouse went there after it.
+export function useDescribed(notice: string | undefined): string | undefined {
+  useLayoutEffect(follow, [])
+  useLayoutEffect(() => {
+    if (notice) answer()
+  }, [notice])
+  return useSyncExternalStore(subscribe, () =>
+    !notice || isSince ? described() : undefined,
+  )
 }

@@ -598,8 +598,20 @@
   white-space: normal;
 }
 
-.status[data-notice] :is(.hints, .described) {
-  display: none;
+/* What is pointed at stands at its usual place, over the room that the notice
+   keeps, so that nothing on the line moves. */
+.status[data-notice] .words {
+  width: 0;
+}
+
+.status[data-notice] .described {
+  white-space: nowrap;
+}
+
+/* Not hidden, since a screen reader still reads it, and Help opens at what it
+   says. */
+.status[data-notice] > .words ~ .notice {
+  opacity: 0;
 }
 
 .status :is(.notice, .said) {

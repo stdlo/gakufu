@@ -2790,6 +2790,42 @@ test('the status line says what the button under the pointer does, with its key,
   assert.deepEqual(errors, [])
 })
 
+test('what is pointed at takes the place of a notice on the status line while the pointer is there, moves nothing, and gives way to what the next key or press is told', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, 'Ode to Joy')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const status = page.locator('.status')
+  const notice = status.locator('.notice')
+  const offer = status.getByRole('button')
+  const described = status.locator('.described')
+  const drawn = () => notice.evaluate((said) => getComputedStyle(said).opacity)
+  await page.locator('.systems .system').first().hover()
+  await page.keyboard.press('r')
+  await notice.getByText('Not in Edit: R is').waitFor()
+  const place = [await status.boundingBox(), await offer.boundingBox()]
+
+  await page.getByRole('button', { name: 'Tie', exact: true }).hover()
+  await described.getByText('Tie (T)', { exact: true }).waitFor()
+  assert.equal(await drawn(), '0')
+  assert.deepEqual(
+    [await status.boundingBox(), await offer.boundingBox()],
+    place,
+  )
+  // A key is answered with the mouse left where it was.
+  await page.keyboard.press('r')
+  await described.waitFor({ state: 'detached' })
+  assert.equal(await drawn(), '1')
+
+  const rest = page.getByRole('button', { name: 'Rest', exact: true })
+  await rest.hover({ force: true })
+  await described.getByText('Rest (0), in Notes').waitFor()
+  await page.mouse.down()
+  await page.mouse.up()
+  await described.waitFor({ state: 'detached' })
+  assert.equal(await drawn(), '1')
+  assert.deepEqual(errors, [])
+})
+
 test('select all takes nothing of the app for text, and all of what is typed in a field, and Help’s lines can be selected', async () => {
   const { page, errors } = await openApp()
   await page.keyboard.press('Control+A')

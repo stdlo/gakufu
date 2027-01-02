@@ -131,6 +131,18 @@
       background-color: var(--paper);
     }
 
+    /* Over a notice only what is pointed at is on a plate. */
+    .status[data-notice] > .words {
+      padding: 0;
+      background: none;
+    }
+
+    .status[data-notice] .described {
+      padding: 0 var(--space-12);
+      border-radius: var(--round);
+      background: var(--paper);
+    }
+
     .bar.top:not([data-bare]) {
       gap: var(--space-12);
       overflow: visible;

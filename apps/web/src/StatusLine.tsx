@@ -95,10 +95,11 @@ export function Saying(props: { run: Run }) {
 }
 
 // The line at the bottom: the mode, as many of the hints of what its keys do
-// as there is room for, or in their place what the control under the pointer
-// says of itself, where the selection
-// is, and anything that needs saying. The mode's word stands in a block of
-// the mode's colour and is no key hint, so hiding the hints leaves it.
+// as there is room for, where the selection is, and anything that needs saying.
+// What the control under the pointer says of itself takes the place of the
+// hints, and of a notice for as long as the pointer is there. The mode's word
+// stands in a block of the mode's colour and is no key hint, so hiding the
+// hints leaves it.
 export function StatusLine(props: {
   hints: boolean
   chordKeys: Where['chordKeys']
@@ -118,7 +119,8 @@ export function StatusLine(props: {
   // The keys of the lyric box are not those of the verses' text.
   const isTextOpen = useEditor((editor) => openText(editor) !== undefined)
   const isLetters = useEditor(isTyping)
-  const isHinting = props.hints && !isTextOpen
+  const notice = useEditor((editor) => editor.notice)
+  const isHinting = props.hints && !isTextOpen && !notice
   const hints = useMemo(
     () =>
       isHinting
@@ -141,7 +143,6 @@ export function StatusLine(props: {
       comparing,
     ],
   )
-  const notice = useEditor((editor) => editor.notice)
   // A finger is told what a tap does, and a keyboard its keys.
   const by = pressedBy()
   const word = useStatus('word', by)
@@ -175,7 +176,7 @@ export function StatusLine(props: {
   const numbers = measureNumbers(useEditor((editor) => editor.score.measures))
   // The issue where the selection is, in the words of its line in the list.
   const issue = useEditor((editor) => currentIssue(editor)?.says)
-  const described = useDescribed()
+  const described = useDescribed(notice)
   const line = useRef<HTMLElement>(null)
   useWholeRow(line, lastHints)
   return (
