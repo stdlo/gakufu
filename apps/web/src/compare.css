@@ -112,6 +112,7 @@
 }
 
 /* The button that is pressed at every measure has the most of the row. */
-.cells.comparing {
-  grid-template-columns: 1fr 1.4fr 2fr 1fr;
+.cells.comparing > .tool.primary {
+  flex: 2 1 0;
+  max-width: none;
 }

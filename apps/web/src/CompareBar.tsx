@@ -48,6 +48,7 @@ export function CompareBar({ run }: { run: Run }) {
   return (
     <div className="cells comparing" role="toolbar" aria-label="Compare">
       <Tool id="compareBefore" {...its} text="Before" />
+      <Tool id="compareAfter" {...its} text="After" />
       <Tool
         id="takeTickOff"
         {...its}
@@ -55,7 +56,6 @@ export function CompareBar({ run }: { run: Run }) {
         {...(!isTicked && { idle: 'There is no tick here' })}
       />
       <Tool id="sameAsPage" run={run} text="Same as page" isMain />
-      <Tool id="compareAfter" {...its} text="After" />
     </div>
   )
 }

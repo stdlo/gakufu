@@ -434,6 +434,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### The library and the app
 
+- “Same as page” is at the right end of the bar that a score is compared by, as the filled button is on every bar, with “Before” and “After” side by side.
 - “New” has no form: Piano, Recorder, Guitar, Song, and List each make one at a press, called “New tune”, “New song”, or “New list” until it is named, and a tune has 16 measures of 4/4 in C.
 - A list's own page has the frame of a score: the way back, its name, and Options at the top, with Read and Add, which opens the rest of the library to add from, on the bar at the foot by touch.
 - By touch the pages of a book have the frame of a score: the way back, Undo, Redo, and Options at the top, and one bar at the foot with Previous, Next, Full screen, and Write, which the inks, “Eraser”, “Clear”, and “Done” take the place of. With a mouse Undo and Redo are on the top bar.

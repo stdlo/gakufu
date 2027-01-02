@@ -126,7 +126,7 @@ export type Answer = {
 
 // The modes that a finger writes in with the keyboard. Notes and measures that are
 // written already are changed by the circle, which `circles.ts` has the choices of.
-export type KeyboardMode = Exclude<EditingMode['name'], 'normal' | 'measures'>
+type KeyboardMode = Exclude<EditingMode['name'], 'normal' | 'measures'>
 
 // Where a finger has a button besides on the keyboard: on a bar over the page or under
 // it, in “This score” or at the foot of Options, or in “More”: first there, among
