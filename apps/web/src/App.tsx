@@ -27,7 +27,8 @@ import {
   loadSongSheet,
   loadTools,
 } from './lazy.ts'
-import type { ReadIn } from './ListBar.tsx'
+import { currentPointer } from './pointer.ts'
+import { isOnlyRead, type ReadIn } from './ListBar.tsx'
 import { listAddress, listedAt } from './lists.ts'
 import { Opening } from './Opening.tsx'
 import { noteOpened } from './opened.ts'
@@ -304,7 +305,7 @@ export function App() {
         (editing) =>
           editing.edit(
             stored,
-            isFullScreen() || (list !== undefined && !list.isBook),
+            isFullScreen() || isOnlyRead(list, currentPointer() === 'touch'),
             held,
             closing.signal,
             (saved) => {

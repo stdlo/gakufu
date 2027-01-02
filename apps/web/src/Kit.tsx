@@ -1,62 +1,30 @@
 import { fingersOf, PLUCKING_FINGERS, type DurationBase } from '@gakufu/core'
 import { useState } from 'react'
-import { partAtSelection, type ModeName } from './editor.ts'
+import type { KitMode } from './command.ts'
+import type { ModeName } from './editor.ts'
 import { Icon } from './icons.tsx'
 import { whereOf } from './lookup.ts'
 import { isStacking } from './modes.ts'
-import { PictureOpener } from './PictureMenu.tsx'
-import {
-  DotTool,
-  FLAT,
-  LengthTools,
-  REPEAT_SIGNS,
-  REST,
-  SHARP,
-} from './noteTools.tsx'
-import { PlayTool } from './PlayTool.tsx'
+import { DotTool, LengthTools } from './noteTools.tsx'
+import { REST } from './pictures.ts'
 import { PlusSheet } from './PlusSheet.tsx'
-import { StepTools } from './StepTools.tsx'
 import { useEditor } from './store.ts'
 import { keepFocus } from './keepFocus.ts'
 import { Tool, type Run } from './Tool.tsx'
 
 const LENGTHS: DurationBase[] = ['whole', 'half', 'quarter', 'eighth', '16th']
-// A note is seldom made a whole one, which “+” has for it.
-const LENGTHS_OF_A_NOTE = LENGTHS.filter((base) => base !== 'whole')
 
-export function DoneTool(props: { run: Run }) {
+function DoneTool(props: { run: Run }) {
   return <Tool id="view" run={props.run} text="Done" isMain />
-}
-
-// What a finger changes the selected notes with.
-function NoteKit(props: { run: Run; plus: React.ReactNode }) {
-  const { run } = props
-  return (
-    <div className="cells kit sevens">
-      <LengthTools run={run} bases={LENGTHS_OF_A_NOTE} />
-      <DotTool run={run} />
-      <PlayTool run={run} fromHere />
-      {props.plus}
-      <Tool id="up" run={run} icon="up" />
-      <Tool id="down" run={run} icon="down" />
-      <Tool id="sharpen" run={run} glyph={SHARP} glyphKind="centred" />
-      <Tool id="flatten" run={run} glyph={FLAT} glyphKind="centred" />
-      <Tool id="delete" run={run} icon="erase" />
-      <Tool id="copy" run={run} icon="copy" />
-      <DoneTool run={run} />
-    </div>
-  )
 }
 
 // What a finger writes notes with, under the piano, which has the lengths, or
 // without it under a guitar's neck. A tap on the page goes back to a note, so
-// only the way on, which a chord is ended with, has a button. On a phone the bar
-// with Undo and Redo is away for the keys, so they are here.
+// only the way on, which a chord is ended with, has a button.
 function WritingKit(props: {
   run: Run
   plus: React.ReactNode
   hasPiano: boolean
-  hasSteps: boolean
 }) {
   const { run } = props
   const stacking = useEditor(isStacking)
@@ -72,7 +40,6 @@ function WritingKit(props: {
       <div className="cells">
         <Tool id="next" run={run} icon="right" />
         <Tool id="delete" run={run} icon="erase" />
-        {props.hasSteps && <StepTools run={run} />}
         <Tool id="stacking" run={run} text="Chord" pressed={stacking} />
         {props.plus}
         <DoneTool run={run} />
@@ -139,42 +106,18 @@ function ChordNameKit(props: { run: Run; plus: React.ReactNode }) {
   )
 }
 
-function MeasureKit(props: { run: Run; plus: React.ReactNode }) {
-  const { run } = props
-  const staves = useEditor(
-    ({ score, ...editor }) =>
-      score.parts[partAtSelection({ score, ...editor })]?.staves.length ?? 1,
-  )
-  const isBoth = useEditor(
-    ({ mode }) => mode.name === 'measures' && mode.staves === 'part',
-  )
-  return (
-    <div className="cells kit fives">
-      <Tool id="addMeasure" run={run} text="Add" />
-      <Tool id="deleteMeasures" run={run} text="Delete" />
-      <Tool id="copy" run={run} text="Copy" />
-      <Tool id="paste" run={run} text="Paste" />
-      <Tool id="repeats" run={run} glyph={REPEAT_SIGNS} />
-      <PictureOpener menu="measure" />
-      {staves > 1 && (
-        <Tool id="staves" run={run} text="Both staves" pressed={isBoth} />
-      )}
-      {props.plus}
-      <DoneTool run={run} />
-    </div>
-  )
+export function isKitMode(mode: ModeName): mode is KitMode {
+  return ['notes', 'fingers', 'lyrics', 'chords'].includes(mode)
 }
 
-// What a finger changes the score with, at the foot of the screen: the tools
-// for what was touched, each in one place, with Done at the end. The mode
+// What a finger writes with, at the foot of the screen: the tools for what was
+// begun or touched, each in one place, with Done at the end. The mode
 // says which, and by touch its name is never read. “+” has the rest.
 export function Kit(props: {
   run: Run
-  mode: Exclude<ModeName, 'view'>
+  mode: KitMode
   // Whether the piano is shown, over it or floating.
   hasPiano: boolean
-  // Whether it has Undo and Redo, where no bar over the page does.
-  hasSteps: boolean
 }) {
   const { mode, run } = props
   const [isAdding, setAdding] = useState(false)
@@ -190,22 +133,15 @@ export function Kit(props: {
     </button>
   )
   const kits = {
-    normal: <NoteKit run={run} plus={plus} />,
     fingers: <FingersKit run={run} plus={plus} />,
     lyrics: <WordKit run={run} plus={plus} />,
     chords: <ChordNameKit run={run} plus={plus} />,
-    measures: <MeasureKit run={run} plus={plus} />,
   }
   return (
     <div role="toolbar" aria-label="Changing the score">
       {isAdding && <PlusSheet run={run} onClose={() => setAdding(false)} />}
       {mode === 'notes' ? (
-        <WritingKit
-          run={run}
-          plus={plus}
-          hasPiano={props.hasPiano}
-          hasSteps={props.hasSteps}
-        />
+        <WritingKit run={run} plus={plus} hasPiano={props.hasPiano} />
       ) : (
         kits[mode]
       )}

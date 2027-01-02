@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { BUILD_NAME } from './buildName.ts'
-import { useTried } from './features.ts'
+import { NARROW } from './circle/usualPlace.ts'
 import { Fold } from './Fold.tsx'
 import { Icon } from './icons.tsx'
 import { loadEveryLook, LOOKS, type SheerKind } from './looks.ts'
@@ -21,6 +21,7 @@ import {
   type Settings,
 } from './settings.ts'
 import { SourceLink } from './SourceLink.tsx'
+import { useWindowSize } from './useWindowSize.ts'
 
 const THEME_NAMES: Record<Settings['theme'], string> = {
   system: 'Auto',
@@ -88,20 +89,19 @@ const OF_THE_KEYS = [
   { key: 'redoKey', on: 'reload', off: 'own', label: 'Ctrl+R redoes' },
 ] as const
 
-// How a finger changes the score, for whoever is offered the circle.
+// Where a finger has the circle on a page wide enough for a side.
 const OF_TOUCH = [
-  { key: 'circle', on: 'on', off: 'off', label: 'Circle menu' },
   {
     key: 'thumb',
     on: 'left',
     off: 'right',
-    label: 'Its button on the left',
+    label: 'Circle on the left',
   },
 ] as const
 
 type Pictured = 'look' | 'darkScore' | 'accent' | 'paper'
 
-// How a mouse does, for the same.
+// What a mouse opens.
 const OF_THE_MOUSE = [
   {
     key: 'rightClick',
@@ -274,7 +274,6 @@ function Switches(props: {
       setting={key}
       name={label}
       isOn={props.settings[key] === on}
-      isOff={key === 'thumb' && props.settings.circle === 'off'}
       onTurn={(isOn) => chooseSetting(key, isOn ? on : off)}
     />
   ))
@@ -311,7 +310,7 @@ function AboutRows() {
 // that waits until they are in sight.
 export function AppOptions({ isInSight }: { isInSight: boolean }) {
   const settings = useSettings()
-  const isCircleOffered = useTried('circleMenu')
+  const isWide = useWindowSize().width > NARROW
   const [hasLooks, setHasLooks] = useState(false)
   useEffect(() => {
     if (!isInSight) return
@@ -406,11 +405,9 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
         </Fold>
         <Fold name="Keys and mouse" className="for-keys">
           <Switches settings={settings} of={OF_THE_KEYS} />
-          {isCircleOffered && (
-            <Switches settings={settings} of={OF_THE_MOUSE} />
-          )}
+          <Switches settings={settings} of={OF_THE_MOUSE} />
         </Fold>
-        {isCircleOffered && (
+        {isWide && (
           <Fold name="Touch" className="for-touch">
             <Switches settings={settings} of={OF_TOUCH} />
           </Fold>

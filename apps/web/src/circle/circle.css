@@ -1,4 +1,4 @@
-/* The circle of choices round a finger, and the round button that opens it. */
+/* The circle of choices, round a finger or over the bar at the foot. */
 
 /* All of the screen. Its padding is what the circle keeps clear of. A press
    beside a circle at its usual place goes through to the page, where one on
@@ -46,26 +46,9 @@
   pointer-events: auto;
 }
 
-/* The choices of a choice lie on a plate with a second rim, the edge of the
-   circle they came out of, and their middle says whose they are and is the way
-   back. */
 /* A circle that goes is a picture, which no press is on. */
 .circle-parting > .circle > * {
   pointer-events: none;
-}
-
-.circle[data-inner] > .circle-plate {
-  box-shadow:
-    0 0 0 8px var(--chrome),
-    0 0 0 calc(8px + var(--line)) var(--edge),
-    0 4px 20px var(--shadow-over);
-}
-
-.circle[data-inner] > .circle-middle {
-  align-content: center;
-  gap: var(--space-4);
-  color: var(--ink);
-  font-weight: 600;
 }
 
 /* A ring that fills for as long as a finger has to rest, over a faint one that
@@ -90,8 +73,7 @@
   }
 }
 
-/* On the rim of a choice that a finger has to rest on before it opens or is
-   lit. */
+/* On the rim of a choice that a finger has to rest on before it is lit. */
 .circle-rest {
   position: absolute;
   inset: -1px;
@@ -117,24 +99,38 @@
   }
 }
 
-/* What letting go does now. A slide goes away from it, so it is in sight where
-   the finger covers the choice itself. Its letters are as large in pixels
-   whatever the browser's are, so that they stay inside it. */
+/* What is chosen, and under it what a tap there takes, and while a choice is lit,
+   what letting go does: a slide goes away from it, so it is in sight where the
+   finger covers the choice itself. Its letters are as large in pixels whatever
+   the browser's are, so that they stay inside it. */
 .circle-middle {
+  align-content: center;
+  gap: var(--space-4);
   width: 104px;
   height: 104px;
-  padding: 0 var(--space-12);
-  border: var(--line) dashed var(--edge);
+  padding: 0 var(--space-8);
+  border: var(--line) solid var(--edge);
   border-radius: 50%;
-  color: var(--soft);
+  color: var(--ink);
   font-size: 15px;
+  font-weight: 600;
   line-height: 1.1;
   text-align: center;
   overflow-wrap: anywhere;
 
-  .circle > &[data-names-choice] {
-    color: var(--ink);
-    font-weight: 600;
+  > span {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    color: var(--soft);
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .circle > & > span > .icon {
+    width: 12px;
+    height: 12px;
   }
 }
 
@@ -170,8 +166,7 @@
   color: var(--on-accent);
 }
 
-.circle-layer .symbol,
-.circle-button .symbol {
+.circle-layer .symbol {
   font-size: 1.3rem;
   font-weight: 500;
   line-height: 1;
@@ -181,7 +176,7 @@
 /* A sign of the music font is drawn in the middle of the room it has over the
    word: a note stands on its line of text and a barline hangs from it, so each
    is moved to the middle, and none is taller than its room. */
-:is(.circle, .circle-button) .glyph {
+.circle .glyph {
   font-family: Bravura, system-ui;
   font-size: 28px;
   line-height: 1;
@@ -200,6 +195,11 @@
     margin-top: var(--space-16);
     font-size: 17px;
   }
+}
+
+/* It keeps its place where it does nothing now. */
+.circle > button[aria-disabled] > * {
+  opacity: 0.4;
 }
 
 .circle > button > :is(.glyph, .symbol) {
@@ -385,91 +385,27 @@
   }
 }
 
-/* While the circle is open the button is the circle. It stays where it is for
-   the finger that is down on it. */
-.circle-button[aria-expanded='true'] {
-  visibility: hidden;
-}
-
-/* In the corner of the music at the thumb's side, over the bars at the foot and
-   beside what is said there: the round button in the corner itself, and beside
-   it, while the score is read, what plays it. */
-.by-thumb {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-
-  [data-thumb='left'] > & {
-    flex-direction: row-reverse;
-  }
-}
-
-.circle-button {
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  padding: 0;
-  border: 3px dotted var(--accent);
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 4px 20px var(--shadow-over);
-  color: var(--ink);
-  touch-action: none;
-
-  > .icon {
-    width: 26px;
-    height: 26px;
-  }
-}
-
-/* On a phone what opens over the page reaches them, and would leave a scrap of
-   each in sight under its edge. On a wider screen it stands beside them. */
-@media (width <= 660px) {
-  :root[data-popover] .editor .by-thumb {
-    visibility: hidden;
-  }
-}
-
-/* The foot of a page that is at its top: a margin of its own paper for the
-   buttons by the thumb, which the music fades into, so that they lie on no
-   note before the page is scrolled. Once it is, the music goes under them. */
+/* The foot of a page that is at its top: a margin of its own paper for the bar
+   there, which the music fades into, so that the bar lies on no note before the
+   page is scrolled. Once it is, the music goes under it. */
 .foot-margin {
   position: absolute;
   inset: auto 0 0;
-  /* As high as the round button stands, 12 pixels of paper over it, and 24
-     for the music to fade in. */
-  height: calc(var(--thumb-foot, var(--space-12)) + 60px + 12px + 24px);
+  height: calc(var(--row-room, 0px) + 24px);
   background: linear-gradient(transparent, var(--paper) 24px);
   pointer-events: none;
-}
-
-/* On a wider screen it would hide a whole line of the music to clear a corner
-   of it. */
-@media (width > 660px) {
-  .foot-margin {
-    display: none;
-  }
 }
 
 .sheet[data-scrolled] ~ .foot-margin {
   opacity: 0;
 }
 
-/* Play is filled with the colour, and is the one thing beside the round button
-   that a thumb needs while reading. */
-.by-thumb > .plays > .tool {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  border-color: var(--accent);
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 4px 20px var(--shadow-over);
-  color: var(--on-accent);
+/* The bar takes only the middle of a wider page, and a margin for it would hide a
+   whole line of the music. */
+@media (width > 660px) {
+  .foot-margin {
+    display: none;
+  }
 }
 
 /* The system's own colours leave a fill out, so what is lit has theirs. */

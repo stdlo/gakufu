@@ -14,6 +14,7 @@ import {
   press,
   scales,
   scrolled,
+  stepWith,
   stored,
   swipe,
   type Point,
@@ -22,10 +23,9 @@ import { savedScore } from './savedScore.ts'
 
 const ODE = 'Ode to Joy'
 
-// The app with a score open, and the circle of choices, which a finger moves a
-// note beside.
+// The app with a score open.
 async function openApp() {
-  const opened = await openPhone(390, 844, 'on')
+  const opened = await openPhone()
   await openSample(opened.page, ODE)
   return { ...opened, finger: await fingerOn(opened.page) }
 }
@@ -74,7 +74,7 @@ test('a selected note is dragged along the key with its name in sight, as one ch
     'G4 quarter',
   ])
   assert.equal(await scrolled(page), 0)
-  await press(page, 'Undo')
+  await stepWith(page, 'Undo')
   assert.equal((await stored(page, ODE))[1], 'E4 quarter')
   assert.equal(
     await page.getByRole('button', { name: 'Undo' }).isDisabled(),

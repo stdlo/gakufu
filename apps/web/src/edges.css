@@ -52,7 +52,8 @@
     --inset-bottom: 0px;
   }
 
-  /* Where the music has the screen to its end, so is what stands by the thumb. */
+  /* Where the music has the screen to its end, what lies over its foot keeps
+     clear of what covers that. */
   .editor:not(
     :has(
       > .foot
@@ -65,7 +66,7 @@
         )
     )
   ) {
-    --thumb-foot: max(var(--space-12), var(--inset-bottom));
+    --foot-room: max(var(--space-12), var(--inset-bottom));
   }
 
   /* The bar over the pages is what stands at that edge, and so is one under

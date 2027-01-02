@@ -25,7 +25,7 @@
   --small-case: none;
   --small-spacing: 0;
   --sticker-most: 164px;
-  /* The corners of a menu, a row, and the round button, between the two. */
+  /* The corners of a menu and of a row, between the two. */
   --material-corner: 16px;
   /* The edge of what opens over the page, which its shadow draws on a light
      page and nothing would on a dark one. */
@@ -190,8 +190,6 @@
     box-shadow: var(--material-raised-high);
   }
 
-  /* The circle, and the button that opens it, which is Material's floating
-     button. */
   [data-look='material'] .circle {
     --chrome: var(--material-sheet);
   }
@@ -201,28 +199,23 @@
     box-shadow: var(--material-raised-high);
   }
 
-  [data-look='material'] .circle-button {
-    border: none;
-    border-radius: var(--material-corner);
-    background: var(--material-raised);
-    box-shadow: var(--material-raised-high);
-    color: var(--material-on-raised);
-  }
-
-  [data-look='material'] .by-thumb > .plays > .tool {
-    box-shadow: var(--material-raised-high);
-  }
-
   /* The round buttons over a score by touch. */
   [data-look='material']
     .bar.top[data-bare]
-    :is(.way-back, .options-opener, .steps) {
+    :is(.where, .ends, .steps, .list-steps) {
     --paper: var(--material-tonal);
     --edge: transparent;
   }
 
-  [data-look='material'] .bar.top[data-bare] :is(.way-back, .options-opener),
-  [data-look='material'] .bar.top[data-bare] > .steps > .tool {
+  [data-look='material']
+    .bar.top[data-bare]
+    :is(
+      .way-back,
+      .options-opener,
+      .full-screen,
+      .steps > .tool,
+      .list-steps > .tool
+    ) {
     box-shadow: var(--material-raised-low);
   }
 

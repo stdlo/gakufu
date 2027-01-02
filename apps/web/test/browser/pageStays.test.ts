@@ -6,15 +6,16 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
-import { choice, circleOn, ODE, opened, pressButton } from './circlePage.ts'
+import { choice, circleOn, middleOn, ODE, opened } from './circlePage.ts'
 import {
+  closeCircle,
+  copyNote,
   coverEdges,
   modeNow,
   notehead,
   openApp,
   openSample,
   press,
-  selectedCount,
   swipeToRest,
   UPRIGHT,
   type Point,
@@ -24,8 +25,8 @@ import {
 // a double tap.
 const APART = 450
 
-async function openOde(width: number, height: number, circle?: 'off') {
-  const { page, errors } = await openApp(width, height, circle ?? 'on')
+async function openOde(width: number, height: number) {
+  const { page, errors } = await openApp(width, height)
   await coverEdges(page, { top: width < 500 ? 59 : 24, bottom: 34 })
   await openSample(page, ODE)
   return { page, errors }
@@ -84,8 +85,8 @@ interface Tapped {
   what: string
   // Has it selected with taps alone, at a place on the screen.
   select: (page: Page, place: Point) => Promise<void>
-  // Opens its circle, where no tap has by then.
-  open?: string
+  // Whether the circle is open by then.
+  isOpen?: true
   // What is chosen from its circle, one after the other.
   choices: string[]
 }
@@ -101,8 +102,8 @@ const TAPPED: Tapped[] = [
   {
     what: 'a note',
     select: async (page, place) => void (await tapNote(page, place)),
-    open: 'Change',
-    choices: ['Higher', 'Lower', 'Copy'],
+    // A length or a sign may lay the lines out anew.
+    choices: ['Higher', 'Lower'],
   },
   {
     what: 'a rest',
@@ -115,7 +116,8 @@ const TAPPED: Tapped[] = [
       await page.waitForTimeout(APART)
       await page.locator('.overlay .selected').tap({ force: true })
     },
-    choices: ['Length', 'Eighth'],
+    isOpen: true,
+    choices: ['Shorter', 'Longer'],
   },
   {
     what: 'a measure',
@@ -123,7 +125,6 @@ const TAPPED: Tapped[] = [
       const note = await tapNote(page, place)
       await page.touchscreen.tap(note.x, note.y)
     },
-    open: 'Change the measure',
     choices: ['Copy'],
   },
   {
@@ -132,8 +133,7 @@ const TAPPED: Tapped[] = [
       const note = await tapNote(page, place)
       await page.touchscreen.tap(note.x, note.y)
     },
-    open: 'Change the measure',
-    choices: ['Both staves', 'Copy'],
+    choices: ['the middle', 'Copy'],
   },
 ]
 
@@ -146,7 +146,7 @@ const PLACES = [
 ]
 
 for (const [width, height] of UPRIGHT) {
-  for (const { what, select, open, choices } of TAPPED) {
+  for (const { what, select, isOpen, choices } of TAPPED) {
     test(`on a screen ${width} wide the page stays where it is as the circle opens for ${what}, as each choice is made, and as it closes, and the circle hides none of it`, async () => {
       const { page, errors } = await openOde(width, height)
       for (const part of PLACES) {
@@ -155,7 +155,7 @@ for (const [width, height] of UPRIGHT) {
           assert.equal(await musicAt(page), before, after)
         await select(page, { x: part.x * width, y: part.y * height })
         await stays('a tap')
-        if (open) await press(page, open)
+        if (!isOpen) await press(page, 'Change')
         await opened(page)
         await stays('the circle opening')
         assert.ok(
@@ -163,9 +163,8 @@ for (const [width, height] of UPRIGHT) {
           'the circle hides what it is for',
         )
         for (const name of choices) {
-          // Most choices close the circle.
-          if ((await circleOn(page).count()) === 0) await pressButton(page)
-          await choice(page, name).tap()
+          if (name === 'the middle') await middleOn(page).tap()
+          else await choice(page, name).tap()
           await stays(name)
         }
         if (choices.includes('Copy')) await press(page, 'Don’t paste')
@@ -201,11 +200,14 @@ for (const [width, height] of UPRIGHT) {
       assert.ok((await clearance(page)) > 0, 'the circle hides the note')
     }
     for (const place of places) {
+      // The circle of the measure before may lie over the next note.
+      await closeCircle(page)
       const note = await tapNote(page, place)
       await page.touchscreen.tap(note.x, note.y)
-      await circleOn(page).waitFor({ state: 'detached' })
-      assert.ok((await selectedCount(page)) > 1)
+      await page.getByRole('menu', { name: /the measure/ }).waitFor()
+      await opened(page)
       assert.equal(await musicAt(page), before, 'a second tap')
+      assert.ok((await clearance(page)) > 0, 'the circle hides the measure')
     }
     assert.deepEqual(errors, [])
   })
@@ -251,23 +253,9 @@ for (const [width, height] of UPRIGHT) {
       assert.deepEqual(errors, [])
     },
   )
-
-  test(`with the circle off, on a screen ${width} wide, the page stays where it is as the row at the foot comes, changes, and goes`, async () => {
-    const { page, errors } = await openOde(width, height, 'off')
-    const before = await musicAt(page)
-    const stays = async (after: string) =>
-      assert.equal(await musicAt(page), before, after)
-    await tapNote(page, { x: width / 2, y: height * 0.6 })
-    await stays('a tap')
-    for (const name of ['Change', 'Up a step', 'Copy', 'Don’t paste', 'Done']) {
-      await press(page, name)
-      await stays(name)
-    }
-    assert.deepEqual(errors, [])
-  })
 }
 
-test('a paste out of sight, and a change to a note under the row at the foot, scroll the page only as far as shows it', async () => {
+test('a paste out of sight, and a change to a note under the bar at the foot, scroll the page only as far as shows it', async () => {
   const { page, errors } = await openOde(390, 844)
   const row = () =>
     page
@@ -277,9 +265,13 @@ test('a paste out of sight, and a change to a note under the row at the foot, sc
     page
       .locator('.overlay .selected')
       .evaluate((mark) => Math.round(mark.getBoundingClientRect().bottom))
-  // The second line of the page is under the row once it is there.
+  // A note further on, which is then scrolled under the bar.
+  const scroll = (by: number) =>
+    page.locator('.sheet').evaluate((sheet, y) => sheet.scrollBy(0, y), by)
+  await scroll(300)
+  const note = await tapNote(page, { x: 200, y: 600 })
+  await scroll(note.y - 790)
   const before = await musicAt(page)
-  await tapNote(page, { x: 200, y: 770 })
   await press(page, 'Change')
   await opened(page)
   assert.equal(await musicAt(page), before)
@@ -292,7 +284,7 @@ test('a paste out of sight, and a change to a note under the row at the foot, sc
   // What was copied is pasted under the title, which is out of sight by then.
   await press(page, 'Done')
   await tapNote(page, { x: 200, y: 500 })
-  await press(page, 'Copy')
+  await copyNote(page)
   await tapNote(page, { x: 200, y: 330 })
   await page
     .locator('.sheet')

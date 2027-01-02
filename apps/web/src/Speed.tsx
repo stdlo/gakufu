@@ -1,15 +1,8 @@
 import { slidBy } from './sliding.ts'
+import { FASTEST, percentOf, SLOWEST, SPEED_STEP } from './speeds.ts'
 
 // How fast what is open is played, against its own tempo, as a row: its name,
 // the slider, and how much.
-export const SLOWEST = 0.4
-export const FASTEST = 1.5
-export const SPEED_STEP = 0.05
-
-export function percentOf(speed: number): string {
-  return `${Math.round(speed * 100)}%`
-}
-
 export function Speed(props: {
   speed: number
   onChange: (speed: number) => void

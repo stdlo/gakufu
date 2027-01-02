@@ -41,6 +41,7 @@ const PATHS = {
   // Three quarters of a ring, for what goes round while it works.
   turning: 'M12 4a8 8 0 1 1-8 8',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17h.01',
   note: 'M10 18.5a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zM10 18.5V5l8-2v4l-8 2',
@@ -80,7 +81,9 @@ const PATHS = {
   // A note cut in two, and two made one.
   split: 'M3 9h6v6H3zM15 9h6v6h-6zM12 4v16',
   join: 'M3 9h18v6H3zM8 4l4 3 4-3',
-  measure: 'M4 6v12M20 6v12M4 9h16M4 12h16M4 15h16',
+  // A measure added before another, and after it.
+  addBefore: 'M12 6h9v12h-9zM6 9v6M3 12h6',
+  addAfter: 'M3 6h9v12H3zM18 9v6M15 12h6',
 } as const
 
 export type IconName = keyof typeof PATHS

@@ -20,6 +20,7 @@ import {
   openSample,
   places,
   change,
+  chooseOnCircle,
   press,
   showKeyboard,
   stored,
@@ -149,7 +150,7 @@ for (const [width, height] of [
         await swipeOn(page, box, way)
         assert.deepEqual(moved(start, await places(page)), [], `${box}`)
       }
-      await swipeOn(page, '.overlay .cursor', UP)
+      await swipeOn(page, '.systems', UP)
       const read = await places(page)
       assert.deepEqual(moved(start, read), ['sheet full down'])
       await swipeOn(page, '.entry-piano', LEFT)
@@ -295,7 +296,7 @@ for (const [width, height] of [
     }
     await openSample(page, 'Study in A minor')
     assert.deepEqual(await wrong(), [], 'View')
-    await press(page, 'Fingering')
+    await press(page, 'Guitar')
     for (const what of [
       ...['Finger', 'Word', 'Chord name', 'Whole measure', 'Piano keys'],
       ...['Transpose', 'Play in', 'Search'],
@@ -422,14 +423,14 @@ for (const [held, width, height, insets] of [
       await press(page, 'Close')
       await openSample(page, 'Study in A minor')
       assert.deepEqual(await covered(), [], 'viewing')
-      await press(page, 'Fingering')
+      await press(page, 'Guitar')
       assert.deepEqual(await covered(), [], 'the fingering panel')
-      await press(page, 'Fingering')
+      await press(page, 'Guitar')
       await change(page)
       assert.deepEqual(await covered(), [], 'changing')
       assert.deepEqual(await footOf('.foot'), withPlate)
-      await page.getByRole('button', { name: 'More to put on or do' }).tap()
-      assert.deepEqual(await covered(), [], 'the rest of the kit')
+      await chooseOnCircle(page, 'More')
+      assert.deepEqual(await covered(), [], 'the rest of what there is')
       await page.getByRole('button', { name: 'Piano keys' }).tap()
       assert.deepEqual(await covered(), [], 'the piano')
       assert.deepEqual(await footOf('.foot'), withPlate)
@@ -492,7 +493,6 @@ test('the piano keys open at the octave of the note at the cursor, follow it, an
   // The first four heads are the right hand's, and then come the chord's.
   const chord = await notehead(page, 4)
   await page.touchscreen.tap(chord.x, chord.y)
-  // The tap has put Change on the bar, which goes on from the chord.
   await press(page, 'Change')
   await change(page, 'Piano keys')
   assert.deepEqual(await lit(), ['C3', 'E3', 'G3'])
@@ -718,7 +718,7 @@ for (const width of [390, 320]) {
       const page = await context.newPage()
       await page.addInitScript(
         (chosen) => localStorage.setItem('gakufu.settings', chosen),
-        JSON.stringify({ look, circle: 'off' }),
+        JSON.stringify({ look }),
       )
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))

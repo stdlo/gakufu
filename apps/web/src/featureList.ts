@@ -18,11 +18,6 @@ export const FEATURES = {
     does: 'Tick each measure you compared with its original page.',
     isOn: false,
   },
-  circleMenu: {
-    title: 'Circle menu',
-    does: 'By touch, a note you hold has its choices in a circle.',
-    isOn: true,
-  },
 } satisfies Record<string, Feature>
 
 export type FeatureName = keyof typeof FEATURES

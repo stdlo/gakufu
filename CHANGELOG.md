@@ -75,7 +75,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
-- “Shorter” and “Longer” in `Ctrl+K` go to the next length, by way of the dotted ones. A longer note takes the rest after it, and where there is no room it says what to do.
+- “Shorter” and “Longer” go to the next length, by way of the dotted ones: in `Ctrl+K`, as `shorter` and `longer` on the Find line, and at a right click, where “Length” was. A longer note takes the rest after it, and where there is no room it says what to do.
 - A note whose pitch or length changes, one that is added, and one that is taken out show sooner.
 - A right click on a note, a rest, a word, a measure, or the page opens its menu at the pointer, with the circle's choices and the key of each, or the circle itself where that is chosen in Options.
 - Two words can be sung on one note: `Shift+Space` puts a space in a note's words, as does “Space”, under the lyric box for a mouse and under the score for a finger, and `Space` still goes to the next note.
@@ -621,6 +621,16 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### On a phone
 
+- The circle is how a finger changes music, for everyone: its switch in Options, its round button, and the rows of tools for a note and a measure are gone.
+- The circle of a note has Shorter and Longer, each with the length it gives, Flat, and Sharp. Its middle names what is chosen, and a tap there takes the measure, then both hands. Copy, Paste, a length by its name, and writing the next note are in “More”.
+- The circle of a measure has Add before and Add after.
+- A score has one bar at the foot, the same while it is read, while it is changed, and in a list: Play, Repeat, the piano, the neck, or the holes, Full screen, and Write, Change, or Done.
+- While a score is read, a tap picks a note for Play to start from, and “Change” opens its circle. A tap beside the music lets go of it, and no longer hides the bars.
+- While a score is changed, a second tap on a note takes its measure and opens the measure's circle.
+- Undo and Redo stand beside Options as soon as there is something to undo, also while a score is read.
+- The circle opens over the bar, in the middle of a phone. “Circle on the left” in Options, under “Touch”, is for a wider screen.
+- A score in a list is played and changed as any other by touch, with the list's steps at the top. Only Full screen turns its pages at a tap.
+- How many issues a score has is in “This score” in Options, where it was over the page.
 - While notes are written, a measure deleted or added from its circle no longer stops the app where writing was past the last one.
 - The page stays where it is as the circle opens, changes, and closes, at a second tap, and as the buttons at the foot come and go. Where the circle would hide the note that was tapped it stands higher up. The page is scrolled only to show a change or a paste that is out of sight.
 - The buttons under a score, and the message with “Paste” or “Undo”, are drawn as the library's row at the foot is, in every look, light and dark.

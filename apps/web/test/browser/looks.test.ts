@@ -1549,7 +1549,7 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
     for (const theme of ['light', 'dark']) {
       const worn = `${sheer}, ${theme}`
       const { page, errors } = await openWith(
-        { look: 'sheer', sheer, theme, circle: 'on' },
+        { look: 'sheer', sheer, theme },
         PHONE,
       )
       await page.locator(`:root[data-sheer=${sheer}]`).waitFor()
@@ -1582,21 +1582,19 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
         `This score, ${worn}`,
       )
       await page.getByRole('button', { name: 'Close' }).tap()
-      const head = await page
-        .locator('.systems .vf-notehead')
-        .nth(2)
-        .boundingBox()
-      assert.ok(head)
-      await page.touchscreen.tap(
-        head.x + head.width / 2,
-        head.y + head.height / 2,
-      )
+      const tapNote = async () => {
+        const { x, y } = await notehead(page, 2)
+        // A tap sooner after the last one would be the second of two.
+        await page.waitForTimeout(400)
+        await page.touchscreen.tap(x, y)
+      }
+      await tapNote()
       await page.getByRole('button', { name: 'Change', exact: true }).tap()
       await page.getByRole('menu').waitFor()
       assert.deepEqual(
-        await faintOnSheer(page, '.circle, .circle-button'),
+        await faintOnSheer(page, '.circle, .score-bar'),
         [],
-        `the circle, ${worn}`,
+        `the circle and the bar, ${worn}`,
       )
       await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
       assert.deepEqual(
@@ -1613,7 +1611,8 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
       )
       await page.getByRole('button', { name: 'Close' }).tap()
       // What a finger is told over the foot, and where it took something away.
-      await page.getByRole('button', { name: 'What to do' }).tap()
+      await tapNote()
+      await page.getByRole('menuitem', { name: /Take the measure/ }).tap()
       await page.getByRole('menuitem', { name: 'Copy', exact: true }).tap()
       await page.locator('.saying').waitFor()
       // The circle that Copy was on goes as a picture of itself.
@@ -1624,7 +1623,7 @@ test('in both kinds of Sheer, light and dark, what stands on something see-throu
         `what was copied, ${worn}`,
       )
       await page.getByRole('button', { name: 'Don’t paste' }).tap()
-      await page.getByRole('button', { name: 'What to do' }).tap()
+      await tapNote()
       await page.getByRole('menu').getByLabel('Delete', { exact: true }).tap()
       await page.locator('.circle-said').waitFor()
       assert.deepEqual(
@@ -1719,7 +1718,7 @@ for (const scheme of ['light', 'dark'] as const) {
   ] as const) {
     test(`on a phone in ${name}, in the ${scheme}, the row under a score is drawn as the library’s is, and what is said over it has the same buttons`, async () => {
       const { page, errors } = await openWith(
-        { ...settings, circle: 'on' },
+        { ...settings },
         { ...PHONE, colorScheme: scheme },
       )
       await coverEdges(page, { top: 59, bottom: 34 })
@@ -1735,17 +1734,14 @@ for (const scheme of ['light', 'dark'] as const) {
       const note = await notehead(page, 1)
       await page.touchscreen.tap(note.x, note.y)
       await button('Change').waitFor()
-      // A button with a word has the corners of New, where the library's other
-      // buttons, which are signs alone, are round.
-      const expected = {
-        ...ofLibrary,
-        button: { ...ofLibrary.button, corners: ofLibrary.filled.corners },
-      }
       const ofScore = () =>
         rowDrawn(page, '.cells', '.tool:not(.primary)', '.tool.primary')
-      assert.deepEqual(await ofScore(), expected, 'what was touched')
+      assert.deepEqual(await ofScore(), ofLibrary, 'a note that is picked')
 
-      await button('Copy').tap()
+      await button('Change').tap()
+      const circle = page.getByRole('menu')
+      await circle.getByLabel('E. Take the measure').tap()
+      await circle.getByLabel('Copy', { exact: true }).tap()
       const ofMessage = await rowDrawn(
         page,
         '.saying',
@@ -1756,9 +1752,7 @@ for (const scheme of ['light', 'dark'] as const) {
       assert.deepEqual(ofMessage.button, ofLibrary.button, 'Don’t paste')
       await button('Don’t paste').tap()
 
-      await button('Change').tap()
-      await page.getByRole('menu').waitFor()
-      assert.deepEqual(await ofScore(), expected, 'a note')
+      assert.deepEqual(await ofScore(), ofLibrary, 'while it is changed')
       assert.deepEqual(errors, [])
     })
   }
@@ -1800,7 +1794,7 @@ async function showsMoreThanPage(page: Page, open: Locator): Promise<boolean> {
 for (const size of [PHONE.viewport, { width: 1180, height: 820 }]) {
   test(`in Sheer nothing that stands still is seen through what opens over it, on a screen ${size.width} wide`, async () => {
     const { page, errors } = await openWith(
-      { look: 'sheer', sheer: 'glass', circle: 'on' },
+      { look: 'sheer', sheer: 'glass' },
       { ...PHONE, viewport: size },
     )
     const button = (name: string) =>
@@ -1831,15 +1825,13 @@ for (const size of [PHONE.viewport, { width: 1180, height: 820 }]) {
     await button('Options').tap()
     await look('Options', dialog('Options'))
     await page.keyboard.press('Escape')
-    await page.locator('.circle-button').tap()
+    const note = await notehead(page, 1)
+    await page.touchscreen.tap(note.x, note.y)
+    await button('Change').tap()
     const plate = page.locator(
       '.circle-layer:not(.circle-parting) .circle-plate',
     )
     await look('the circle', plate)
-    await page.getByRole('menuitem', { name: 'Edit' }).tap()
-    await page.locator('.cells').waitFor()
-    await page.locator('.circle-button').tap()
-    await look('the circle while changing', plate)
     await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
     await look('More', dialog('More'))
     await button('Marks').tap()
@@ -1936,7 +1928,7 @@ for (const [device, options] of [
 ] as const) {
   test(`in Sheer on ${device} nothing that stands still lies under a bar on any screen, and only what is scrolled passes under one`, async () => {
     const { page, errors } = await openWith(
-      { look: 'sheer', sheer: 'vellum', circle: 'on' },
+      { look: 'sheer', sheer: 'vellum' },
       options,
     )
     const isClear = async (where: string) => {

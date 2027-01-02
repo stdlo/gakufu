@@ -15,8 +15,7 @@ const LIES_OVER = '[data-lies-over]'
 // What stands still while the page is scrolled. A box that draws nothing of its
 // own stands for what is in it, each of which may be see-through itself.
 const STILL = `.bar:not([data-bare]), .pod, .pod > *, .steps > *, .find-field,
-  .by-thumb > *,
-  .foot, .foot > *, .cells, .report, .list-bar, .side, .song-head, .song-foot,
+  .list-steps > *, .foot, .foot > *, .cells, .report, .list-bar, .side, .song-head, .song-foot,
   .library > header, .library > header > *, .choosing-bar, .cut-page > header`
 
 const CORNERS = [

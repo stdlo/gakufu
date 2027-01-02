@@ -1,20 +1,18 @@
-// The usual place of the circle, where a tap opens it: the lower corner of the
-// music at the thumb's side, which its button stands in, over the row at the
-// foot.
+// The usual place of the circle, where a tap opens it: over the bar at the foot, in
+// the middle of a narrow page, and on a wider one in the corner at the thumb's
+// side.
 
 import { getSettings } from '../settings.ts'
 import { getEditor } from '../store.ts'
-import {
-  isOfThePage,
-  kindSelected,
-  type CircleKind,
-  type Held,
-} from './circles.ts'
+import { hasCircle, kindSelected, type Held } from './circles.ts'
 import { middleFor, RIM, type Point, type Screen } from './ring.ts'
 import { standClear, type Box } from './standing.ts'
 
-// How far over the row at the foot the circle ends, in CSS pixels.
-const OVER_ROW = 8
+// How far the circle is from the bar at the foot and from the side of the page,
+// in CSS pixels.
+const GAP = 8
+// The widest a page is, in CSS pixels, that has the circle in its middle.
+export const NARROW = 660
 
 // The screen less what covers its edges.
 function screenNow(): Screen {
@@ -51,46 +49,35 @@ function onceInSight(box: Box, top: number, foot: number): Box {
   return { ...box, top: box.top + down, bottom: box.bottom + down }
 }
 
-// Where the middle of a circle for something stands.
-export function usualPlace(kind: CircleKind): Point {
+// Where the middle of the circle for what is selected stands.
+export function usualPlace(): Point {
   const screen = screenNow()
   const stage = document.querySelector('.stage')?.getBoundingClientRect()
   const { left, right, bottom } = stage ?? screen
   const row = document.querySelector('.foot .cells')?.getBoundingClientRect()
-  const foot = Math.min(bottom, row?.top ?? bottom) - OVER_ROW
-  const usual = middleFor(
-    { x: getSettings().thumb === 'left' ? left : right, y: foot - RIM },
-    screen,
-  )
-  const tapped = isOfThePage(kind) ? undefined : boxOfSelected()
+  const barTop = row?.top ?? bottom
+  const foot = Math.min(bottom, barTop) - GAP
+  const isLeft = getSettings().thumb === 'left'
+  const side = isLeft ? left + GAP + RIM : right - GAP - RIM
+  const x = right - left <= NARROW ? (left + right) / 2 : side
+  const box = boxOfSelected()
   return standClear(
-    usual,
-    tapped && onceInSight(tapped, screen.top, foot),
-    screen,
+    middleFor({ x, y: foot - RIM }, screen),
+    box && onceInSight(box, screen.top, foot),
+    { ...screen, bottom: barTop },
   )
 }
 
-// The middle of the round button, which a circle at its usual place comes out
-// of and goes back into.
-export function buttonPlace(): Point | undefined {
-  const box = document.querySelector('.circle-button')?.getBoundingClientRect()
-  return box && { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-}
-
-// The circle at its usual place for the note, rest, or measure that is selected
-// while the score is changed, as Change opens it.
-export function heldAtUsualPlace(): Held | undefined {
-  const editor = getEditor()
-  const { name } = editor.mode
-  const held = kindSelected(editor)
-  const hasCircle =
-    held?.kind === 'note' ||
-    held?.kind === 'rest' ||
-    held?.kind === 'several' ||
-    held?.kind === 'measure'
-  if (!held || !hasCircle || (name !== 'normal' && name !== 'measures')) {
-    return undefined
+// The circle at its usual place for what is selected, as the button of the bar
+// opens it, which it comes out of. What is typed at a note has none.
+export function heldAtUsualPlace(button: Element): Held | undefined {
+  const chosen = kindSelected(getEditor())
+  if (!chosen || !hasCircle(chosen.kind)) return undefined
+  const { left, top, width, height } = button.getBoundingClientRect()
+  return {
+    ...chosen,
+    at: { x: left + width / 2, y: top + height / 2 },
+    place: 'usual',
+    stands: usualPlace(),
   }
-  const stands = usualPlace(held.kind)
-  return { ...held, at: stands, place: 'usual', stands }
 }

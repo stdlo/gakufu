@@ -140,6 +140,16 @@
   }
 }
 
+/* The bar of a score: a round button for each sign, and the room that is left for
+   what is filled, as in the library's row. With large letters on a narrow phone the
+   signs give way to its word, down to a finger's width. */
+.cells.score-bar {
+  column-gap: var(--space-6);
+  grid-template-columns:
+    repeat(4, minmax(var(--touch), var(--cell)))
+    minmax(min-content, 1fr);
+}
+
 /* A kit that is more than one row on a phone is one row where it fits. */
 .cells.kit {
   grid-auto-flow: row;
@@ -175,13 +185,12 @@
   }
 }
 
-/* Where a kit has a tool or two fewer than its rows have places, as the
-   measures of a part of one staff, Done has those too. */
+/* Where a kit has a tool or two fewer than its rows have places, Done has those
+   too. */
 .cells.kit.fives > :last-child:nth-child(9) {
   grid-column: span 2;
 }
 
-.cells.kit.fives > :last-child:nth-child(8),
 .cells.kit.sevens > :last-child:nth-child(12) {
   grid-column: span 3;
 }
@@ -244,87 +253,28 @@
   width: min(100%, var(--cell));
 }
 
-/* A bar of signs, each with its word under it. */
-.cells.signed > .tool {
-  flex-direction: column;
-  justify-content: center;
-  gap: 0;
-  padding-inline: 0;
-
-  > :is(.icon, .glyph) {
-    height: 20px;
-  }
-
-  > .glyph {
-    font:
-      24px / 20px Bravura,
-      system-ui;
-  }
-
-  &:not(.primary) > span:last-child {
-    font-size: 11px;
-    line-height: 14px;
-  }
-}
-
-/* The way on from what was touched, which is filled, has the room that is left,
-   as the library's New has. */
-.cells.signed.on-touched {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.5fr);
-
-  > .primary {
-    flex-direction: row;
-    gap: var(--space-8);
-    padding-inline: var(--space-8);
-
-    > span {
-      line-height: 1.2;
-    }
-  }
-}
-
-/* What lies over the foot of the page, so that neither the page nor the row
-   under it moves: what is said there, and the round buttons by the thumb. They
-   stand over the row where that lies over the page, and `edges.css` has how far
-   over the foot they stand without one. */
+/* What lies over the foot of the page, so that neither the page nor the bar under
+   it moves: what is said there, and what goes on. It stands over the bar where
+   that lies over the page, and `edges.css` has how far over the foot without
+   one. */
 .at-foot {
   position: absolute;
   inset: auto max(var(--space-12), var(--inset-right))
-    max(var(--thumb-foot, var(--space-12)), var(--row-room, 0px))
+    max(var(--foot-room, var(--space-12)), var(--row-room, 0px))
     max(var(--space-12), var(--inset-left));
   display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: var(--space-12);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
   pointer-events: none;
 
   > * {
     pointer-events: auto;
   }
-
-  &[data-thumb='left'] {
-    flex-direction: row-reverse;
-  }
 }
 
 .editor:has(> .foot > [data-over-page]:not(:empty)) {
   --row-room: var(--row-height, 0px);
-}
-
-/* The row leaves the corner to the round buttons on a screen wide enough for
-   them beside it, and they stay there. What is said still stands over it. */
-@media (width >= 780px) {
-  .at-foot {
-    bottom: var(--thumb-foot, var(--space-12));
-
-    > .saying {
-      position: relative;
-      bottom: max(
-        0px,
-        var(--row-room, 0px) - var(--thumb-foot, var(--space-12))
-      );
-    }
-  }
 }
 
 /* What was refused, or what a tap does while selecting is held on: a card no
@@ -367,8 +317,20 @@
   }
 }
 
+/* A passage that repeats: how fast, between slower and faster. */
+.saying.repeating {
+  flex-wrap: nowrap;
+  gap: var(--space-4);
+
+  > output {
+    min-width: 4ch;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+}
+
 /* What the kit has no room for: a sheet that lies over the foot of the screen,
-   the row and the round buttons there too. `PlusSheet.tsx` has how much room
+   the bar there too. `PlusSheet.tsx` has how much room
    there is for it. */
 .plus-sheet {
   position: absolute;

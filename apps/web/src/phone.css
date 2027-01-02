@@ -32,14 +32,14 @@
   }
 
   /* How many issues there are stands over the word, as wide as a tool. */
-  :is(.bar.top .ends, .cells) > .issue-count {
+  .bar.top .ends > .issue-count {
     flex-direction: column;
     gap: 0;
     padding: 0;
     line-height: 1.1;
   }
 
-  :is(.bar.top .ends, .cells) > .issue-count > span {
+  .bar.top .ends > .issue-count > span {
     font-size: 11px;
     letter-spacing: normal;
   }

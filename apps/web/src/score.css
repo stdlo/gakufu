@@ -202,6 +202,14 @@
   border-radius: 0;
 }
 
+/* A finger has picked nothing there before it taps, though what a mouse or a key
+   would go on from is marked. */
+:root[data-pointer='touch']
+  .editor[data-mode='view']:not([data-picked])
+  .selected {
+  visibility: hidden;
+}
+
 /* In Measures, a box round each selected measure, barline to barline. */
 .overlay .measure {
   background: color-mix(in srgb, var(--mode) 8%, transparent);

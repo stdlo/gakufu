@@ -123,14 +123,17 @@ export type Answer = {
   meaning?: string
 }
 
-// Where a finger has a button besides in a kit: on the bar over the page, while
-// the score is viewed or changed, over that once something is touched, in “This score” or at the foot
-// of Options, or in a kit's “+”: first there, among what is added to the music,
-// among what changes it, or among what is done with the whole score. What has
-// no place is found by the search there.
+// The modes that a finger writes in with a kit of buttons. Notes and measures that
+// are written already are changed by the circle, which `circles.ts` has the
+// choices of.
+export type KitMode = Exclude<EditingMode['name'], 'normal' | 'measures'>
+
+// Where a finger has a button besides in a kit: on a bar over the page or under
+// it, in “This score” or at the foot of Options, or in “More”: first there, among
+// what is added to the music, among what changes it, or among what is done with
+// the whole score. What has no place is found by the search there.
 export type TouchPlace =
   | 'bar'
-  | 'touched'
   | 'score'
   | 'options'
   | 'first'
@@ -189,10 +192,10 @@ export type Command = {
   // What it puts on the page.
   picture?: Picture
   // The kits a finger has its button in, each by its mode.
-  kits?: EditingMode['name'][]
-  // Where else a finger has its button. One in “+” is there in every kit that
-  // has none for it. One with neither is in the menu that `button` names, or
-  // else is found by the search in “+”.
+  kits?: KitMode[]
+  // Where else a finger has its button. One in “More” is there wherever the
+  // kit or the circle has none for it. One with neither is in the menu that
+  // `button` names, or else is found by the search there.
   touch?: TouchPlace
   // The command whose button does the same for a pointer, when this one
   // has no button of its own.

@@ -650,7 +650,7 @@ test('a list goes on from the last page of a score that is pages to a score of n
   await shows(page, 'Page 2')
   await page.keyboard.press('PageDown')
   await page.locator('.systems svg').first().waitFor()
-  await page.locator('.list-bar').getByText('2 of 2').waitFor()
+  await page.locator('.list-steps').getByText('2 of 2').waitFor()
   await page.keyboard.press('PageUp')
   // It is left where it was.
   await shows(page, 'Page 2')

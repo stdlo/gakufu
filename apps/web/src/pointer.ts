@@ -51,7 +51,7 @@ export function isPressAgain(event: PointerEvent): boolean {
   return event.timeStamp - lifted.time < DOUBLE_TAP_MS && away <= AGAIN_REACH
 }
 
-function currentPointer(): Pointer {
+export function currentPointer(): Pointer {
   return pointer ?? (isHandheld() ? 'touch' : 'mouse')
 }
 

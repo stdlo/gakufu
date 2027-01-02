@@ -1,4 +1,4 @@
-/* The circle of choices and its button in the riso look, in two inks: the
+/* The circle of choices in the riso look, in two inks: the
    second thinned under each choice, and out of register under the one that is
    lit, which the first ink floods. */
 [data-look='riso'] {
@@ -12,11 +12,5 @@
     box-shadow: calc(var(--riso-askew) * var(--riso-slip)) var(--riso-slip) 0
       var(--riso-second);
     color: var(--ink);
-  }
-
-  .work .circle-button {
-    border: 4px dotted var(--riso-first);
-    box-shadow: calc(var(--riso-askew) * var(--riso-slip)) var(--riso-slip) 0
-      var(--riso-second);
   }
 }

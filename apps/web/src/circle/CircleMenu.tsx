@@ -5,16 +5,14 @@ import {
   useRef,
   useState,
 } from 'react'
-import { flushSync } from 'react-dom'
 import { Icon } from '../icons.tsx'
 import { useLeaving } from '../leaving.ts'
 import { FillingRing } from './FillingRing.tsx'
-import { isOfThePage, nameOf, type Choice, type Held } from './circles.ts'
+import type { Held } from './circles.ts'
 import { part } from './parting.ts'
-import { across, between, placeOf, type Point } from './ring.ts'
+import { between, placeOf, type Point } from './ring.ts'
 import { SignOf } from './SignOf.tsx'
-import { middleOf, useFinger, type Ring } from './useFinger.ts'
-import { buttonPlace } from './usualPlace.ts'
+import { middleOf, useFinger, type Placed, type Ring } from './useFinger.ts'
 
 const CENTRE = { x: 0, y: 0 }
 // How far, in CSS pixels, what leans after the finger goes at most.
@@ -34,19 +32,6 @@ function leanTo(
 
 const SELECTED = '.overlay :is(.selected, .measure)'
 
-// The way back from the choices of a choice, across from where that stands, so
-// that a finger that goes back the way it came is on it. A circle that has a
-// choice there keeps it, and its middle is the way back alone.
-function withWayBack(from: Choice): Choice[] {
-  const way = across(from.way)
-  const choices = from.ring ?? []
-  if (choices.some((choice) => choice.way === way)) return choices
-  return [
-    ...choices,
-    { way, word: 'Back', sign: { icon: 'back' }, goesBack: true },
-  ]
-}
-
 // The middle of what is selected, which a choice changes, where it is in sight.
 function middleOfSelected(): Point | undefined {
   const mark = document.querySelector(SELECTED)
@@ -60,37 +45,41 @@ function middleOfSelected(): Point | undefined {
 
 // The circle of choices round what a finger holds. A slide lights a choice and
 // letting go does it. Let go where it opened, the circle stays, and a tap does
-// what a slide does, or the keys do.
+// what a slide does, or the keys do. Its middle names what is chosen, and a tap
+// there takes something else.
 export function CircleMenu(props: {
   held: Held
   label: string
-  choices: Choice[]
+  choices: Placed[]
+  // What is chosen, and what a tap on that takes.
+  chosen: { name: string; next: string }
   // Whether the circle stays open for another.
-  onChoose: (choice: Choice, stays: boolean) => void
+  onChoose: (choice: Placed, stays: boolean) => void
+  // Given where the middle stands, for what is taken to have its circle there.
+  onTake: (middle: Point) => void
   onClose: () => void
 }) {
-  const { held, choices } = props
+  const { held, choices, chosen } = props
   const layer = useRef<HTMLDivElement>(null)
   const circle = useRef<HTMLDivElement>(null)
   const middleBox = useRef<HTMLDivElement>(null)
-  const [ring, setRing] = useState<Ring>()
+  const [place, setPlace] = useState<Omit<Ring, 'choices'>>()
+  const ring = place && { ...place, choices }
 
-  // It is placed before the browser paints, and has the keyboard while it is
-  // open, each circle of it anew, since what was pressed goes with its circle.
-  // Round a finger or a pointer it comes out of that, and at its usual place out
-  // of the round button, which it is while it is open.
+  // It is placed before the browser paints, comes out of what opened it, and has
+  // the keyboard while it is open.
   const isRoundFinger = held.place !== 'usual'
   useLayoutEffect(() => {
     if (!layer.current) return
-    const middle = middleOf(held, layer.current)
-    const origin = isRoundFinger ? held.at : (buttonPlace() ?? held.at)
-    setRing({ choices, middle, origin })
+    setPlace({ middle: middleOf(held, layer.current), origin: held.at })
+  }, [held])
+  useLayoutEffect(() => {
     const before = document.activeElement
+    layer.current?.focus({ preventScroll: true })
     return () => {
       if (before instanceof HTMLElement) before.focus({ preventScroll: true })
     }
-  }, [held, choices, isRoundFinger])
-  useLayoutEffect(() => layer.current?.focus({ preventScroll: true }), [ring])
+  }, [])
 
   // Its place is worked out from the size of the screen as it opens, so it goes
   // once that is another one.
@@ -104,19 +93,24 @@ export function CircleMenu(props: {
   }, [])
 
   // A circle left open where a finger held belongs to that place on the page,
-  // and goes once the page is scrolled from under it.
+  // and goes once the page is scrolled from under it. A browser tells of a scroll
+  // that moved nothing too, as where the page is at its end.
   useEffect(() => {
-    if (!isRoundFinger) return
+    const page = document.querySelector('.sheet')
+    if (!isRoundFinger || !page) return
+    const from = page.scrollTop
     const watching = new AbortController()
-    document.addEventListener('scroll', () => props.onClose(), {
-      capture: true,
-      passive: true,
-      signal: watching.signal,
-    })
+    page.addEventListener(
+      'scroll',
+      () => {
+        if (page.scrollTop !== from) leave()
+      },
+      { passive: true, signal: watching.signal },
+    )
     return () => watching.abort()
-  })
+  }, [isRoundFinger])
 
-  function go(goal: () => Point, chosen?: Choice) {
+  function go(goal: () => Point, chosen?: Placed) {
     if (!circle.current || !ring) return
     const { middle } = ring
     part(circle.current, () => between(middle, goal()), chosen?.way)
@@ -124,41 +118,15 @@ export function CircleMenu(props: {
     circle.current = null
   }
 
-  // The choices of a choice come out of where that stands.
-  function enter(choice: Choice, middle: Point) {
-    if (!choice.ring || !ring) return
-    const { x, y } = placeOf(choice.way)
-    const origin = { x: ring.middle.x + x, y: ring.middle.y + y }
-    go(() => origin)
-    // At once, so that the finger's next move is not read by the last circle.
-    const inner = withWayBack(choice)
-    const outer = { middle: ring.middle, origin: ring.origin }
-    flushSync(() =>
-      setRing({ choices: inner, middle, origin, from: choice, outer }),
-    )
-  }
-
-  // A choice with choices of its own opens them in its circle's place. One that
-  // is made again and again is tapped on where the circle hides nothing of what
-  // it changes, and while notes are written each choice is the last.
-  function choose(choice: Choice, isTap: boolean) {
-    if (choice.goesBack) {
-      back()
-      return
-    }
-    if (choice.ring && ring) {
-      enter(choice, ring.middle)
-      return
-    }
+  // One that is made again and again is tapped on where the circle hides nothing
+  // of what it changes, and while notes are written each choice is the last. What
+  // is done to a note falls into it.
+  function choose(choice: Placed, isTap: boolean) {
     if (choice.isRepeated && isTap && !isRoundFinger && !held.writing) {
       props.onChoose(choice, true)
       return
     }
-    // What is done to a note falls into it, and what is done for the page
-    // goes back where the circle came from.
-    const { origin } = ring ?? { origin: held.at }
-    const changes = isOfThePage(held.kind) ? undefined : middleOfSelected
-    go(() => changes?.() ?? origin, choice)
+    go(() => middleOfSelected() ?? held.at, choice)
     props.onChoose(choice, false)
   }
 
@@ -167,19 +135,8 @@ export function CircleMenu(props: {
     props.onClose()
   }
 
-  // From the second circle back to the first, and from that to the page. The
-  // second goes into the choice it came out of, and the first comes out of that
-  // where it stood, at once, so that a finger that is still down goes on
-  // choosing on it. It says where the circle that is open then stands.
-  function back(): Point | undefined {
-    if (!ring?.from) {
-      close()
-      return undefined
-    }
-    const { origin, outer = ring } = ring
-    go(() => origin)
-    flushSync(() => setRing({ ...outer, choices, opens: origin }))
-    return outer.middle
+  function take() {
+    if (ring) props.onTake(ring.middle)
   }
 
   // The middle leans after the finger, and so does the choice that is lit, with
@@ -199,12 +156,11 @@ export function CircleMenu(props: {
     held,
     ring,
     onChoose: choose,
-    onEnter: enter,
-    onBack: back,
+    onMiddle: take,
     onClose: close,
     onLean: lean,
   })
-  useLeaving(layer, true, close, back)
+  useLeaving(layer, true, close, close)
 
   // No key reaches the score. The arrows go round the choices.
   function onKeyDown(event: React.KeyboardEvent) {
@@ -224,27 +180,25 @@ export function CircleMenu(props: {
   }
 
   // What the circle comes out of, from its middle.
-  const from = ring && between(ring.middle, ring.opens ?? ring.origin)
+  const from = ring && between(ring.middle, ring.origin)
   const litChoice = ring?.choices.find(({ way }) => way === lit)
-  // Where no choice is the way back, the middle alone is, and says so.
-  const isWayBack =
-    ring?.from !== undefined && !ring.choices.some(({ goesBack }) => goesBack)
   return (
     <div
       className="circle-layer"
       data-place={held.place}
       ref={layer}
       role="menu"
-      aria-label={ring?.from ? nameOf(ring.from) : props.label}
+      aria-label={props.label}
       tabIndex={-1}
       onKeyDown={onKeyDown}
+      // The press of a finger that is still down is no right click.
+      onContextMenu={(event) => {
+        if (held.place !== 'pointer') event.preventDefault()
+      }}
     >
       {ring && from && (
         <div
-          // Another circle opens as the first one did.
-          key={ring.from ? nameOf(ring.from) : ''}
           className="circle"
-          data-inner={ring.from ? '' : undefined}
           ref={circle}
           style={{
             left: ring.middle.x,
@@ -263,8 +217,9 @@ export function CircleMenu(props: {
                   choice.isOn === undefined ? 'menuitem' : 'menuitemcheckbox'
                 }
                 aria-checked={choice.isOn}
-                aria-haspopup={choice.ring ? 'menu' : undefined}
-                aria-label={nameOf(choice)}
+                aria-label={choice.word}
+                aria-disabled={choice.idle === undefined ? undefined : true}
+                aria-description={choice.idle}
                 tabIndex={-1}
                 data-way={choice.way}
                 data-lit={choice === litChoice || undefined}
@@ -276,7 +231,7 @@ export function CircleMenu(props: {
                 }}
               >
                 <SignOf sign={choice.sign} />
-                {choice.word && <span className="word">{choice.word}</span>}
+                <span className="word">{choice.word}</span>
                 {choice.way === rest?.way && (
                   <span className="circle-rest" key={rest.count}>
                     <FillingRing />
@@ -289,30 +244,26 @@ export function CircleMenu(props: {
             className="circle-middle"
             data-names-choice={litChoice ? '' : undefined}
             ref={middleBox}
-            {...(isWayBack
-              ? { role: 'menuitem', 'aria-label': 'Back', tabIndex: -1 }
-              : { 'aria-hidden': true })}
+            role="menuitem"
+            aria-label={`${chosen.name}. Take the ${chosen.next}`}
+            tabIndex={-1}
             onClick={({ detail }) => {
-              if (detail === 0) back()
+              if (detail === 0) take()
             }}
             onKeyDown={({ key }) => {
-              if (key === 'Enter' || key === ' ') back()
+              if (key === 'Enter' || key === ' ') take()
             }}
           >
-            {rest?.way === 'middle' && (
-              <span className="circle-rest" key={rest.count}>
-                <FillingRing />
-              </span>
-            )}
             {litChoice ? (
-              nameOf(litChoice)
-            ) : ring.from ? (
-              <>
-                <Icon name="back" />
-                {nameOf(ring.from)}
-              </>
+              litChoice.word
             ) : (
-              <Icon name="close" />
+              <>
+                <strong>{chosen.name}</strong>
+                <span>
+                  <Icon name="turnInto" />
+                  {chosen.next}
+                </span>
+              </>
             )}
           </div>
         </div>

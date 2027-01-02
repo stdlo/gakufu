@@ -4,11 +4,11 @@ import { useDescribed } from './described.ts'
 import { currentIssue } from './issueActions.ts'
 import { holdsSelecting } from './editor.ts'
 import { hintsIn } from './keys.ts'
-import { commandById, whereOf, type Where } from './lookup.ts'
+import { whereOf, type Where } from './lookup.ts'
 import { isTyping } from './modes.ts'
 import { Offer } from './Offer.tsx'
 import { Opener } from './Popover.tsx'
-import { pressedBy, usePointer, type By, type Told } from './pointer.ts'
+import { pressedBy, type By, type Told } from './pointer.ts'
 import { isOfSound } from './soundNotices.ts'
 import { statusOf, type Status } from './statusWords.ts'
 import { useEditor } from './store.ts'
@@ -23,11 +23,8 @@ const PLAYING: Told = {
 
 const REPEATING: Told = {
   keys: 'Repeating. Space or Esc stops.',
-  touch: 'Repeating. “Pause” stops it.',
+  touch: 'Repeating. “Stop” ends it.',
 }
-
-// The same where the button beside it stops it.
-const REPEATS = 'Repeating.'
 
 const NOT_KEPT = 'Not kept. Keep it to edit.'
 
@@ -55,35 +52,18 @@ function Notice({ text }: { text: string }) {
   )
 }
 
-// Whether a passage repeats while a finger has a kit with no Pause, so that
-// what ends it stands under the score.
-function useNeedsStop(): boolean {
-  const isByTouch = usePointer() === 'touch'
-  const isWithoutPause = useEditor(
-    ({ passage, mode }) =>
-      passage !== undefined &&
-      mode.name !== 'view' &&
-      !commandById('playFrom').kits?.includes(mode.name),
-  )
-  return isByTouch && isWithoutPause
-}
-
 // What a finger is told over the foot of the page, in place of the status line
 // until a key says that there is a keyboard, and only while there is something
-// to say: a notice, what a tap does once selecting is held on, or
-// that a passage repeats where nothing else ends it.
+// to say: a notice, or what a tap does once selecting is held on.
 export function Saying(props: { run: Run }) {
   const notice = useEditor((editor) => editor.notice)
   const held = useEditor(holdsSelecting)
   const does = useStatus('ends', 'touch')
-  const needsStop = useNeedsStop()
-  if (!notice && !held && !needsStop) return null
+  if (!notice && !held) return null
   return (
     <div className="saying" data-lies-over="said">
-      {notice ? <Notice text={notice} /> : <span>{held ? does : REPEATS}</span>}
-      {(held || needsStop) && (
-        <Tool id={held ? 'select' : 'repeat'} run={props.run} text="Stop" />
-      )}
+      {notice ? <Notice text={notice} /> : <span>{does}</span>}
+      {held && <Tool id="select" run={props.run} text="Stop" />}
       {notice && isOfSound(notice) && (
         <Opener popover="help" className="tool">
           Help
@@ -163,9 +143,7 @@ export function StatusLine(props: {
   ) : undefined
   const ofScore = props.linked ? NOT_KEPT : undefined
   const isRepeating = useEditor((editor) => editor.passage !== undefined)
-  const needsStop = useNeedsStop()
-  const ofPassage = needsStop ? REPEATS : REPEATING[by]
-  const ofSound = isRepeating ? ofPassage : PLAYING[by]
+  const ofSound = (isRepeating ? REPEATING : PLAYING)[by]
   const unlessTold = props.playing ? ofSound : (ofState ?? ofScore)
   const said = notice ? undefined : unlessTold
   // Measures says its measures beside its word.
@@ -208,11 +186,6 @@ export function StatusLine(props: {
       {notice && <Notice text={notice} />}
       {/* A drag changes it at every note, so it is no announcement. */}
       {said && <span className={held ? 'said held' : 'said'}>{said}</span>}
-      {needsStop && (
-        <span className="offer">
-          <Tool id="repeat" run={props.run} text="Stop" />
-        </span>
-      )}
       <Offer run={props.run} />
       {issue && <span className="issue problem">{issue}</span>}
       {measure !== undefined && (

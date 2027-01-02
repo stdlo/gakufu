@@ -3,6 +3,7 @@
 import { eventAt } from '@gakufu/core'
 import { endComparing } from './comparing.ts'
 import {
+  byApp,
   NORMAL,
   NOTES,
   READING,
@@ -36,6 +37,14 @@ export function setEditing(editor: Editor, editing: boolean): Editor {
 export function touch(editor: Editor, touched: EditingMode): Editor {
   return editor.mode.name === 'view'
     ? { ...editor, mode: { name: 'view', touched } }
+    : editor
+}
+
+// Lets go of what a finger has touched. Nobody is at it then, so writing goes over
+// nothing there.
+export function untouch(editor: Editor): Editor {
+  return editor.mode.name === 'view' && editor.mode.touched
+    ? { ...byApp(editor), mode: VIEW }
     : editor
 }
 

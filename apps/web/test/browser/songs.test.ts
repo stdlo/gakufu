@@ -872,7 +872,7 @@ test('in a list a song opens with its bars, which go as it turns by a tap on a s
 
   // Past its last line comes the score.
   while (await page.locator('.song').count()) await tapAt(page, 5 / 6)
-  await bar.getByText('2 of 2').waitFor()
+  await page.locator('.list-steps').getByText('2 of 2').waitFor()
   const left = await page.evaluate(() => sessionStorage.length)
   assert.notEqual(left, 0)
   await press(button(page, 'Previous score'))

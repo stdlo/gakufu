@@ -6,18 +6,21 @@ import { buttonWord, commandById } from './lookup.ts'
 import { keyName } from './keyNames.ts'
 import { useEditor } from './store.ts'
 import { isStacking } from './modes.ts'
-import { DotTool, FLAT, LengthTools, REST, SHARP } from './noteTools.tsx'
+import { DotTool, LengthTools } from './noteTools.tsx'
 import { issuesOf } from './issues.ts'
 import type { Command } from './command.ts'
 import { IssueCount } from './Issues.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { PieceBar, wordsOf } from './PieceBar.tsx'
+import { FLAT, REST, SHARP } from './pictures.ts'
 import { usePlaying, useWaiting } from './playback.ts'
 import { PictureOpener } from './PictureMenu.tsx'
+import { ListBar, type ReadIn } from './ListBar.tsx'
 import { PlayTool } from './PlayTool.tsx'
 import { usePointer } from './pointer.ts'
 import { StepTools } from './StepTools.tsx'
 import { CommandTool, hint, Tool, type Run } from './Tool.tsx'
+import { step } from './useUndoTaps.ts'
 
 const LENGTHS: DurationBase[] = ['16th', 'eighth', 'quarter', 'half', 'whole']
 
@@ -31,11 +34,32 @@ const leastNeededWords = wordsOf([
   '.edit-score',
 ])
 
+// What a finger has beside Options once there is something to undo or redo. While
+// the score is viewed it asks first, since nothing pressed there changes it.
+function TouchSteps({ run }: { run: Run }) {
+  const isViewing = useEditor(({ mode }) => mode.name === 'view')
+  const hasSteps = useEditor(
+    ({ past, future }) => past.length + future.length > 0,
+  )
+  if (!hasSteps) return null
+  return (
+    <div className="steps" role="toolbar" aria-label="Undo and redo">
+      <StepTools
+        goesTo="normal"
+        run={
+          isViewing
+            ? ({ id }) => step(run, id === 'redo' ? 'redo' : 'undo')
+            : run
+        }
+      />
+    </div>
+  )
+}
+
 // The bar over every score. With a mouse it has Edit, which is on while the
-// score is changed, what plays it, and the way to everything else. A finger,
-// and a score that is read, have the few tools that go with reading, and those
-// that change it are a press on “Edit” away. While a finger changes the score,
-// Undo and Redo stand in their place, beside Options, whatever is changed.
+// score is changed, what plays it, and the way to everything else, and a score
+// that is read has the few tools that go with reading. A finger has those at the
+// foot, and here a few round buttons over the page.
 export function TopBar(props: {
   run: Run
   back: Back
@@ -50,34 +74,46 @@ export function TopBar(props: {
   issues: boolean
   // Whether Find is open.
   finding: boolean
-  // Whether the round button's circle has the tools, so that the bar is only
-  // the way back and Options, each a round button over the page.
-  bare: boolean
+  title: string
+  // The list that a finger goes through from here, where there is one.
+  list: ReadIn | undefined
 }) {
-  const { run, sidePanel, piano, bare } = props
-  const title = useEditor((editor) => editor.score.title)
+  const { run, sidePanel, piano, title, list, isFull } = props
   const composer = useEditor((editor) => editor.score.composer)
   const left = useEditor((editor) => issuesOf(editor.score).length)
   const isByTouch = usePointer() === 'touch'
-  const isChanging = useEditor(({ mode }) => mode.name !== 'view')
+  if (isByTouch) {
+    return (
+      <PieceBar
+        back={props.back}
+        title={title}
+        by={composer}
+        isFull={isFull}
+        onFull={props.onFull}
+        leastNeeded={leastNeededWords}
+        isBare
+      >
+        {list && <ListBar title={title} list={list} isAtTop />}
+        {isFull && props.playing && (
+          <div className="steps">
+            <PlayTool run={run} />
+          </div>
+        )}
+        {!isFull && <TouchSteps run={run} />}
+      </PieceBar>
+    )
+  }
   return (
     <PieceBar
       back={props.back}
       title={title}
       by={composer}
-      isFull={props.isFull}
+      isFull={isFull}
       onFull={props.onFull}
       leastNeeded={leastNeededWords}
-      bare={bare}
-      beforeEnd={
-        !bare && <IssueCount run={run} count={left} pressed={props.issues} />
-      }
+      beforeEnd={<IssueCount run={run} count={left} pressed={props.issues} />}
     >
-      {isByTouch && isChanging ? (
-        <div className="steps" role="toolbar" aria-label="Undo and redo">
-          <StepTools run={run} />
-        </div>
-      ) : bare ? null : isByTouch || props.reading ? (
+      {props.reading ? (
         <ReadingTools
           run={run}
           sidePanel={sidePanel}

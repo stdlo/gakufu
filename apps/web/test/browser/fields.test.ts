@@ -9,7 +9,14 @@ import type { Page } from 'playwright'
 import { address } from './app.ts'
 import { chooseFiles } from './keptBook.ts'
 import { printedPdf } from './madeBook.ts'
-import { change, newSong, openApp, openSample, press } from './phonePage.ts'
+import {
+  change,
+  chooseOnCircle,
+  newSong,
+  openApp,
+  openSample,
+  press,
+} from './phonePage.ts'
 import { soundFile } from './soundFile.ts'
 
 const SOURCE = fileURLToPath(new URL('../../src/', import.meta.url))
@@ -174,14 +181,15 @@ async function walk(page: Page, look: () => Promise<void>): Promise<void> {
   await page.getByRole('region', { name: 'Test tones' }).waitFor()
   await look()
   await close()
-  await press(page, 'Fingering', 'Settings')
+  await change(page, 'Fingering')
+  await press(page, 'Settings')
   await page.getByRole('menuitem', { name: 'Look up a chord' }).tap()
   await look()
   await close()
-  await press(page, 'Fingering')
+  await change(page, 'Fingering')
   // A note with no word is asked for the verses as text first.
-  await change(page)
-  await press(page, 'More to put on or do', 'Word')
+  await chooseOnCircle(page, 'More')
+  await press(page, 'Word')
   await page.locator('.verse-text').waitFor()
   await look()
   await press(page, 'Cancel')

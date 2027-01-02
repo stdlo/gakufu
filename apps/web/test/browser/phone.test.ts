@@ -14,11 +14,14 @@ import {
   openApp,
   openSample,
   change,
+  chooseOnCircle,
+  closeCircle,
   modeNow,
   press,
   type Point,
   scales,
   selectedCount,
+  stepWith,
   stored,
   swipe,
   swipeToRest,
@@ -49,21 +52,22 @@ for (const [width, height] of UPRIGHT) {
     await press(page, 'Done')
     const second = await notehead(page, 1)
     await page.touchscreen.tap(second.x, second.y)
-    await press(page, 'Change', 'Up a step')
+    await press(page, 'Change')
+    await chooseOnCircle(page, 'Higher')
     const first = await notehead(page, 0)
     await page.touchscreen.tap(first.x, first.y)
     await change(page, 'Octave down')
-    await press(page, 'Down a step')
+    await chooseOnCircle(page, 'Lower')
     const third = await notehead(page, 2)
     await page.touchscreen.tap(third.x, third.y)
-    await press(page, 'Delete')
+    await chooseOnCircle(page, 'Delete')
     assert.deepEqual(await stored(page, 'Tapped'), [
       'B3 quarter',
       'F5 quarter',
       'rest half',
     ])
 
-    await press(page, 'Undo', 'Redo')
+    await stepWith(page, 'Undo', 'Redo')
     assert.equal((await stored(page, 'Tapped'))[2], 'rest half')
     assert.deepEqual(errors, [])
   })
@@ -140,10 +144,8 @@ test(
     // Under the staff where the third note is, clear of its head.
     await page.locator('.sheet').evaluate((sheet) => sheet.scrollTo(0, 0))
     await page.touchscreen.tap(third.x, first.y + 20)
-    assert.equal(
-      await page.getByRole('button', { name: 'Undo' }).isDisabled(),
-      true,
-    )
+    // Nothing was written, so there is nothing to undo.
+    assert.equal(await page.getByRole('button', { name: 'Undo' }).count(), 0)
     await press(page, 'A4')
     assert.deepEqual(await stored(page, 'Ode to Joy'), [
       'E4 quarter',
@@ -187,12 +189,13 @@ test(
     await openSample(page, 'Ode to Joy')
     const [second, fourth] = [await notehead(page, 1), await notehead(page, 3)]
     await swipeToRest(page, { from: second, to: fourth })
-    await page.getByRole('button', { name: 'From here' }).waitFor()
+    await page.getByRole('button', { name: 'Change' }).waitFor()
     assert.equal(await selectedCount(page), 3)
     // The browser takes a tap this soon after for one that stops what the
     // finger set going.
     await page.waitForTimeout(400)
-    await press(page, 'Change', 'Up a step')
+    await press(page, 'Change')
+    await chooseOnCircle(page, 'Higher')
     assert.deepEqual(await stored(page, 'Ode to Joy'), [
       'E4 quarter',
       'F4 quarter',
@@ -212,7 +215,7 @@ test('two quick taps on two heads of one chord pick one and then the other, and 
   await page.touchscreen.tap(lowest.x, lowest.y)
   await page.touchscreen.tap(middle.x, middle.y)
   assert.equal(await page.locator('.overlay .picked').count(), 1)
-  await press(page, 'Up a step')
+  await chooseOnCircle(page, 'Higher')
   const { parts } = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(
     parts[0]?.staves[1]?.measures[0]?.voices[0]?.events[0]?.notes.map(
@@ -236,7 +239,7 @@ test('a second tap on the picked note of a chord takes the chord whole, and a th
     assert.equal(await picked.count(), count)
     assert.equal(await selectedCount(page), 1)
   }
-  await press(page, 'Up a step')
+  await chooseOnCircle(page, 'Higher')
   const { parts } = await savedScore(page, 'Ode to Joy')
   assert.deepEqual(
     parts[0]?.staves[1]?.measures[0]?.voices[0]?.events[0]?.notes.map(
@@ -301,7 +304,8 @@ test(
     const { page, errors } = await openApp()
     await openSample(page, 'Ode to Joy')
     await change(page)
-    await press(page, 'Up a step')
+    await chooseOnCircle(page, 'Higher')
+    await closeCircle(page)
     const first = async () => (await stored(page, 'Ode to Joy'))[0]
     assert.equal(await first(), 'F4 quarter')
     const two = [
@@ -312,24 +316,19 @@ test(
     await tapWith(page, two, 8)
     await page.getByText('Undid: Up a step').waitFor()
     assert.equal(await first(), 'E4 quarter')
-    await tapWith(page, [...two, { x: 300, y: 380 }], 8)
+    await tapWith(page, [...two, { x: 300, y: 250 }], 8)
     await page.getByText('Redid: Up a step').waitFor()
     assert.equal(await first(), 'F4 quarter')
 
     await tapWith(page, two, 30)
     await tapWith(page, two, 0, 400)
-    // One finger is on the row at the top.
+    // One finger is on a button at the top.
     await tapWith(page, [
       { x: 150, y: 400 },
-      { x: 195, y: 28 },
+      { x: 359, y: 28 },
     ])
-    await swipe(
-      page,
-      { from: { x: 175, y: 400 }, to: { x: 135, y: 400 } },
-      { from: { x: 215, y: 400 }, to: { x: 255, y: 400 } },
-    )
     // Beside what is open over the music they undo nothing under it.
-    await page.getByRole('button', { name: 'More' }).tap()
+    await chooseOnCircle(page, 'More')
     await tapWith(page, [
       { x: 150, y: 90 },
       { x: 240, y: 110 },
@@ -337,6 +336,11 @@ test(
     await page
       .getByRole('dialog', { name: 'More' })
       .waitFor({ state: 'detached' })
+    await swipe(
+      page,
+      { from: { x: 175, y: 400 }, to: { x: 135, y: 400 } },
+      { from: { x: 215, y: 400 }, to: { x: 255, y: 400 } },
+    )
     assert.equal(await first(), 'F4 quarter')
     assert.equal(await page.getByText('Undid: Up a step').count(), 0)
     assert.deepEqual(errors, [])
@@ -349,8 +353,7 @@ test(
   async () => {
     const { page, errors } = await openApp()
     await openSample(page, 'Study in A minor')
-    // A tap on the page round the music puts the bar away.
-    await page.locator('.heading').tap()
+    await press(page, 'Full screen')
     await swipe(
       page,
       { from: { x: 175, y: 250 }, to: { x: 155, y: 250 } },
@@ -688,7 +691,7 @@ for (const width of PHONES) {
     const { page, errors } = await openApp(width)
     await openSample(page, 'Study in A minor')
     await assertUsable(page, 'Viewing')
-    await press(page, 'Fingering')
+    await press(page, 'Guitar')
     await assertUsable(page, 'Fingering')
     await change(page, 'Piano keys')
     await assertUsable(page, 'Writing notes')

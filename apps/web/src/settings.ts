@@ -40,14 +40,10 @@ const OFFERED = {
   // Whether the browser's key to load the page again redoes too, as it does in
   // vim. It is there to be tried as well.
   redoKey: ['own', 'reload'],
-  // Whether a finger changes the score by the circle of choices that opens
-  // round it, or by the rows of tools at the foot. This is there to be tried
-  // as well.
-  circle: ['on', 'off'],
   // What a right click on the score opens: the menu of what it is on, or that
   // as the circle of choices.
   rightClick: ['menu', 'circle'],
-  // The lower corner that the circle's own button stands in.
+  // The lower corner that the circle opens in on a page wide enough for one.
   thumb: ['right', 'left'],
   // Where the notes of a MIDI take go on a piano part: one staff, or both.
   hands: ['staff', 'hands'],
@@ -105,7 +101,6 @@ const DEFAULTS: Settings = {
   chordKeys: 'own',
   arrows: 'notation',
   redoKey: 'own',
-  circle: 'on',
   rightClick: 'menu',
   thumb: 'right',
   hands: 'staff',

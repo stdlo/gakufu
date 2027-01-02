@@ -22,7 +22,14 @@ import {
   type Point,
   type Under,
 } from '../underPointer.ts'
-import { kindOfPage, kindSelected, modeFor, type Held } from './circles.ts'
+import {
+  hasCircle,
+  kindOfPage,
+  kindSelected,
+  modeFor,
+  type Chosen,
+  type Held,
+} from './circles.ts'
 
 // How long, in milliseconds, a finger rests before the circle opens round it, as
 // long as iOS takes to call a press a hold, and how far, in CSS pixels, it goes
@@ -84,10 +91,8 @@ export function canHold(under: Under, point: Point): boolean {
     return false
   }
   const found = findUnder(under, editor, point)
-  return (
-    found !== undefined &&
-    kindSelected({ ...found.selecting, mode: found.mode }) !== undefined
-  )
+  const held = found && kindSelected({ ...found.selecting, mode: found.mode })
+  return held !== undefined && hasCircle(held.kind)
 }
 
 // The note or rest a tap is on, whose circle opens at its usual place: what is
@@ -97,7 +102,7 @@ export function tapped(
   under: Under,
   point: Point,
   isTwice: boolean,
-): Pick<Held, 'kind' | 'verse'> | undefined {
+): Chosen | undefined {
   const editor = getEditor()
   const { name } = editor.mode
   if (name !== 'normal' && name !== 'measures') return undefined
@@ -122,7 +127,7 @@ export function tapped(
 export function takeHold(
   under: Under,
   point: Point,
-): Pick<Held, 'kind' | 'verse' | 'writing'> | undefined {
+): (Chosen & Pick<Held, 'writing'>) | undefined {
   const editor = getEditor()
   const { name } = editor.mode
   const isTyping = name === 'lyrics' || name === 'chords'
@@ -150,7 +155,7 @@ export function takeHold(
 export function takeAtPointer(
   under: Under,
   point: Point,
-): Pick<Held, 'kind' | 'verse' | 'writing'> {
+): Chosen & Pick<Held, 'writing'> {
   const editor = getEditor()
   const held = holdsSelecting(editor)
     ? kindSelected(editor)

@@ -25,9 +25,9 @@ export function PieceBar(props: {
   leastNeeded: (bar: HTMLElement) => Element[]
   // What stands between Help and the button for the full screen.
   beforeEnd?: React.ReactNode
-  // Whether it is two round buttons over the page, the way back and Options,
-  // and the page has the screen.
-  bare?: boolean
+  // Whether it is a few round buttons over the page, which has the screen. What
+  // ends the full screen then stands where Options does.
+  isBare?: boolean
   children: React.ReactNode
 }) {
   const { title, by, isFull } = props
@@ -40,7 +40,7 @@ export function PieceBar(props: {
   return (
     <header
       className="bar top"
-      data-bare={props.bare || undefined}
+      data-bare={props.isBare || undefined}
       ref={bar}
       {...(isFull && dress)}
     >
@@ -55,7 +55,7 @@ export function PieceBar(props: {
       <div className="pod ends">
         {!isByTouch && <HelpOpener />}
         {props.beforeEnd}
-        {!props.bare && (
+        {(!props.isBare || isFull) && (
           <button
             className="tool full-screen"
             aria-label={toggles}
@@ -67,7 +67,7 @@ export function PieceBar(props: {
             <span>Full screen</span>
           </button>
         )}
-        <OptionsOpener isNamed />
+        {!(props.isBare && isFull) && <OptionsOpener isNamed />}
       </div>
     </header>
   )

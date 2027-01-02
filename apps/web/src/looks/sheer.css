@@ -130,13 +130,6 @@
     box-shadow: var(--sheer-depth);
   }
 
-  [data-look='sheer'] .circle[data-inner] > .circle-plate {
-    box-shadow:
-      0 0 0 8px var(--sheer-clear),
-      0 0 0 calc(8px + var(--line)) var(--sheer-rim),
-      var(--sheer-depth);
-  }
-
   [data-look='sheer'] .circle > :is(button:not([data-lit]), .circle-middle) {
     --ink: var(--sheer-ink);
     --soft: var(--sheer-soft);
@@ -145,17 +138,16 @@
     border-radius: 50%;
   }
 
-  [data-look='sheer'] .circle-button {
-    background: var(--sheer-material);
-    backdrop-filter: var(--sheer-frost);
-    border: 2px solid var(--accent);
-    box-shadow: var(--sheer-depth);
-    color: var(--sheer-ink);
-  }
-
   /* The round buttons over a score by touch. */
-  [data-look='sheer'] .bar.top[data-bare] :is(.way-back, .options-opener),
-  [data-look='sheer'] .bar.top[data-bare] > .steps > .tool {
+  [data-look='sheer']
+    .bar.top[data-bare]
+    :is(
+      .way-back,
+      .options-opener,
+      .full-screen,
+      .steps > .tool,
+      .list-steps > .tool
+    ) {
     background: var(--sheer-material);
     backdrop-filter: var(--sheer-frost);
     border-color: var(--sheer-rim);

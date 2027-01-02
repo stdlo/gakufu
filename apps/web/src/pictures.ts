@@ -32,6 +32,12 @@ export const LENGTH_GLYPH: Record<DurationBase, string> = {
   whole: '\uE1D2',
 }
 
+// The signs of the music font on a button.
+export const DOT = '\uE1E7'
+export const SHARP = '\uE262'
+export const FLAT = '\uE260'
+export const REST = '\uE4E5'
+
 const NOTE_UP = '\uE1D5'
 const NOTE_DOWN = '\uE1D6'
 const HEAD = '\uE0A4'

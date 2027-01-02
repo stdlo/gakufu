@@ -9,6 +9,8 @@ import { notehead, type Point } from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
 
 const ODE = 'Ode to Joy'
+// Clear of the music, and of the page.
+const BESIDE = { x: 20, y: 400 }
 
 function rightClick(page: Page, { x, y }: Point): Promise<void> {
   return page.mouse.click(x, y, { button: 'right' })
@@ -48,9 +50,13 @@ test('a right click on a note opens its menu at the pointer, with the choices of
   assert.deepEqual(await lines(page), [
     'Higher · ↑',
     'Lower · ↓',
-    'Add note',
-    'Length',
+    'Shorter',
+    'Longer',
+    'Flat · -',
+    'Sharp · +',
+    'Write after · A',
     'Copy · Ctrl+C',
+    'Paste · Ctrl+V',
     'Delete · ⌫',
     'More… · Ctrl+K',
   ])
@@ -60,20 +66,19 @@ test('a right click on a note opens its menu at the pointer, with the choices of
   assert.deepEqual(errors, [])
 })
 
-test('“Length” holds the lengths, “More…” is the search of every command, and Escape closes a menu with nothing done', async () => {
+test('“Speed” holds the speeds, “More…” is the search of every command, and Escape closes a menu with nothing done', async () => {
   const { page, errors } = await openApp()
   await openSample(page, ODE)
-  const note = await notehead(page, 2)
-  await rightClick(page, note)
-  await page.getByRole('menuitem', { name: 'Length' }).click()
+  await rightClick(page, BESIDE)
+  await page.getByRole('menuitem', { name: 'Speed' }).click()
   await page
-    .getByRole('menuitemcheckbox', { name: 'Quarter', checked: true })
+    .getByRole('menuitemcheckbox', { name: '100%', checked: true })
     .waitFor()
   await page.getByRole('menuitem', { name: 'Back' }).click()
-  await page.getByRole('menuitem', { name: 'Lower' }).waitFor()
+  await page.getByRole('menuitem', { name: 'Full screen' }).waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('menu').waitFor({ state: 'detached' })
-  await rightClick(page, note)
+  await rightClick(page, await notehead(page, 2))
   await page.getByRole('menuitem', { name: 'More…' }).click()
   await page.locator('.find-line input').waitFor()
   assert.deepEqual(await letters(page), 'E E F G')
@@ -89,10 +94,34 @@ test('a right click beside the notes of a measure is for the measure, and one be
     .getByRole('menu', { name: 'What to do with the measure' })
     .waitFor()
   await page.keyboard.press('Escape')
-  await rightClick(page, { x: 20, y: 400 })
+  await rightClick(page, BESIDE)
   const menu = page.getByRole('menu', { name: 'What to do with the page' })
   await menu.getByRole('menuitem', { name: 'Piano' }).click()
   await page.locator('.window[data-name="piano"]').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('the finger that is right-clicked on a chord is taken away by itself', async () => {
+  const { page, errors } = await openApp()
+  await openSample(page, ODE)
+  // The first four heads are the right hand's, and then come the chord's.
+  const chord = await notehead(page, 4)
+  await page.mouse.click(chord.x, chord.y)
+  await page.keyboard.press('#')
+  for (const finger of ['5', '3', '1']) await page.keyboard.press(finger)
+  const fingers = async () => {
+    const { parts } = await savedScore(page, ODE)
+    const [event] = parts[0]?.staves[1]?.measures[0]?.voices[0]?.events ?? []
+    return event?.notes.map((note) => note.finger)
+  }
+  assert.deepEqual(await fingers(), [5, 3, 1])
+  await page
+    .locator('.systems text')
+    .getByText('3', { exact: true })
+    .first()
+    .click({ button: 'right', force: true })
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  assert.deepEqual(await fingers(), [5, undefined, 1])
   assert.deepEqual(errors, [])
 })
 

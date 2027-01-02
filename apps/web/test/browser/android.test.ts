@@ -7,7 +7,7 @@ import { chromiumOnly } from '@gakufu/test-browser'
 import type { Page } from 'playwright'
 import { address, libraryListed, newContext } from './app.ts'
 import { opened } from './circlePage.ts'
-import { change, keepCircle, openSample, press } from './phonePage.ts'
+import { change, chooseOnCircle, openSample, press } from './phonePage.ts'
 
 // What Chrome calls itself on an Android phone, and on a large Android tablet,
 // where it asks for the page a computer gets.
@@ -21,7 +21,6 @@ async function openAndroid({
   width = 412,
   height = 915,
   hasTouch = true,
-  circle = 'off' as 'on' | 'off',
 } = {}): Promise<{ page: Page; errors: string[] }> {
   const context = await newContext({
     userAgent,
@@ -29,7 +28,6 @@ async function openAndroid({
     hasTouch,
     isMobile: hasTouch,
   })
-  await keepCircle(context, circle)
   const page = await context.newPage()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -91,7 +89,7 @@ test('the buttons of the library, a score, and its tools are 48 pixels high on A
     const { page, errors } = await openAndroid({ width: 360, height: 740 })
     await page.evaluate(
       (settings) => localStorage.setItem('gakufu.settings', settings),
-      JSON.stringify({ look, circle: 'off' }),
+      JSON.stringify({ look }),
     )
     await page.reload()
     await libraryListed(page)
@@ -140,8 +138,7 @@ test(
     await options.waitFor()
     await goBack(page)
     await options.waitFor({ state: 'hidden' })
-    await change(page)
-    await press(page, 'More to put on or do')
+    await chooseOnCircle(page, 'More')
     const more = page.locator('.plus-sheet')
     await more.waitFor()
     await goBack(page)
@@ -157,26 +154,18 @@ test(
 )
 
 test(
-  'the way back on Android goes from an inner circle to the outer one and then closes it',
+  'the way back on Android closes the circle of choices and stays on the score',
   hearsBack,
   async () => {
-    const { page, errors } = await openAndroid({ circle: 'on' })
+    const { page, errors } = await openAndroid()
     await openSample(page, 'Ode to Joy')
-    await press(page, 'What to do')
+    const score = page.url()
+    await change(page)
+    await page.locator('.overlay .selected').tap({ force: true })
     await opened(page)
-    const circle = page.getByRole('menu')
-    const outer = await circle.getAttribute('aria-label')
-    await circle.locator('[aria-haspopup=menu]').first().tap()
-    await page.waitForFunction(
-      (name) =>
-        document.querySelector('[role=menu]')?.getAttribute('aria-label') !==
-        name,
-      outer,
-    )
     await goBack(page)
-    await page.getByRole('menu', { name: outer ?? '', exact: true }).waitFor()
-    await goBack(page)
-    await circle.waitFor({ state: 'detached' })
+    await page.getByRole('menu').waitFor({ state: 'detached' })
+    assert.equal(page.url(), score)
     assert.deepEqual(errors, [])
   },
 )

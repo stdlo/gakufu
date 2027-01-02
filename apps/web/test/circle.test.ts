@@ -10,6 +10,7 @@ import {
   TICKS_PER_QUARTER,
   type EventRef,
 } from '@gakufu/core'
+import { accompaniment } from '../../../packages/core/test/accompaniment.ts'
 import { remove, removeMeasures } from '../src/changes.ts'
 import { addAbove } from '../src/chordNotes.ts'
 import {
@@ -24,6 +25,8 @@ import {
   type Point,
   type Way,
 } from '../src/circle/ring.ts'
+import { choicesFor, kindSelected } from '../src/circle/circles.ts'
+import { take, takingOf } from '../src/circle/middle.ts'
 import { standClear } from '../src/circle/standing.ts'
 import { goOnWriting } from '../src/circle/writing.ts'
 import { NORMAL, openScore, undo, type Editor } from '../src/editor.ts'
@@ -142,17 +145,6 @@ test('a finger held near an edge, where a choice of the circle is under it, mean
   assert.equal(slid({ x: 138, y: 304 }, { x: 72, y: 392 }), undefined)
 })
 
-test('a finger that goes back to where it came down means nothing on the circle of a choice either', () => {
-  const began = { x: 200, y: 120 }
-  const at = { x: 276, y: 190 }
-  const back = (to: Point) => {
-    const slide = { ...startSlide(at, at, 0, true), began }
-    return meant(slideOn(slide, to, 100), to, [...WAYS])
-  }
-  assert.equal(back({ x: 206, y: 124 }), undefined)
-  assert.equal(back({ x: 240, y: 154 }), 'nw')
-})
-
 test('a finger that slides back to the middle, or only trembles, means nothing', () => {
   const at = { x: 200, y: 400 }
   assert.equal(slidThrough(at, at, 100, [{ x: 208, y: 408 }]).way, undefined)
@@ -185,6 +177,10 @@ test('a circle that would hide what was tapped or the notes beside it stands str
   assert.deepEqual(standClear(atRight, note(700, 200), low), { x: 456, y: 160 })
   const atLeft = { x: 138, y: 160 }
   assert.deepEqual(standClear(atLeft, note(140, 200), low), { x: 384, y: 160 })
+  // In the middle it goes to the side that has the room.
+  const inMiddle = { x: 422, y: 160 }
+  const near = note(300, 200)
+  assert.deepEqual(standClear(inMiddle, near, low), { x: 544, y: 160 })
 })
 
 test('where the notes beside it can’t be left in sight a circle keeps clear of what was tapped, and stays where it was on a screen too small for that', () => {
@@ -194,6 +190,12 @@ test('where the notes beside it can’t be left in sight a circle keeps clear of
   assert.deepEqual(standClear(usual, high, small), { x: 182, y: 154 })
   const middle = { left: 172, top: 250, right: 192, bottom: 290 }
   assert.deepEqual(standClear(usual, middle, small), usual)
+})
+
+test('a circle over a window under the music goes down over the window from a note it would hide', () => {
+  const overWindow = { x: 195, y: 247 }
+  const first = { left: 110, top: 120, right: 130, bottom: 190 }
+  assert.deepEqual(standClear(overWindow, first, PHONE), { x: 195, y: 360 })
 })
 
 test('a slide that turns on its way means the choice it is on then, and never the one it passed', () => {
@@ -297,4 +299,64 @@ test('the first letter in a new score goes over a note that a choice put where w
     'D quarter',
     'rest half',
   ])
+})
+
+// The words on the circle of what is selected, by their places.
+function placesOf(editor: Editor): Record<string, string> {
+  const chosen = kindSelected(editor)
+  assert.ok(chosen)
+  return Object.fromEntries(
+    choicesFor(editor, chosen).flatMap(({ way, word }) =>
+      way ? [[way, word]] : [],
+    ),
+  )
+}
+
+test('the circles of a note, of several notes, and of a measure have what they share in the same places', () => {
+  const ode = openScore(odeToJoy())
+  const note = { ...select(ode, eventOf(0)), mode: NORMAL }
+  const same = { n: 'Higher', s: 'Lower', sw: 'Delete', se: 'More' }
+  const lengths = { w: 'Shorter', e: 'Longer' }
+  const copying = { nw: 'Paste', ne: 'Copy' }
+  const several: Editor = {
+    ...note,
+    selection: { anchor: eventOf(0), head: eventOf(1), by: 'person' },
+  }
+  const measure = take(note, { kind: 'measure', verse: 1 })
+  assert.deepEqual(placesOf(note), {
+    ...same,
+    ...lengths,
+    nw: 'Flat',
+    ne: 'Sharp',
+  })
+  assert.deepEqual(placesOf(several), { ...same, ...lengths, ...copying })
+  assert.deepEqual(placesOf(measure), {
+    ...same,
+    w: 'Add before',
+    e: 'Add after',
+    ...copying,
+  })
+})
+
+test('the middle of a circle names what is chosen, and takes its measure, then both hands, then itself again', () => {
+  const mode = NORMAL
+  let editor: Editor = {
+    ...select(openScore(accompaniment()), eventOf(0)),
+    mode,
+  }
+  const names = []
+  for (let taps = 0; taps < 4; taps += 1) {
+    const chosen = kindSelected(editor)
+    assert.ok(chosen)
+    const { name, next, takes } = takingOf(editor, chosen)
+    names.push(`${name}, then ${next}`)
+    editor = take(editor, takes)
+  }
+  assert.deepEqual(names, [
+    'Rest, then measure',
+    'Measure 1, then both hands',
+    'Both hands, then rest',
+    'Rest, then measure',
+  ])
+  assert.deepEqual(editor.selection?.head, eventOf(0))
 })

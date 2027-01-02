@@ -1,12 +1,11 @@
 import type { Score } from '@gakufu/core'
 import type { Song } from '@gakufu/song'
 import { BackLink } from './BackLink.tsx'
-import { useCircle } from './circle/hasCircle.ts'
 import type { Coming, Linked } from './coming.ts'
 import { useFullScreen } from './fullScreen.ts'
 import { hasNotes } from './hasNotes.ts'
 import { LinkedBar } from './LinkedBar.tsx'
-import { ListBar, wayBack, type ReadIn } from './ListBar.tsx'
+import { isOnlyRead, ListBar, wayBack, type ReadIn } from './ListBar.tsx'
 import { useHasKeyboard, usePointer } from './pointer.ts'
 import { isPhoneSized } from './screenSizes.ts'
 import { useScoreDress } from './settings.ts'
@@ -79,17 +78,13 @@ function OpeningScore(props: { score: Score } & OfPiece & OfLink) {
   const isFull = useFullScreen()
   const isEmpty = !hasNotes(score)
   // A score in a list opens for reading, with nothing to change it with.
-  const isToRead = isFull || (list !== undefined && !list.isBook)
+  const isToRead = isFull || isOnlyRead(list, isByTouch)
   const hasStatus = hasKeyboard && !isToRead
   const isWriting = isByTouch && isEmpty && !isToRead
-  const isBare = useCircle() && isByTouch && !isToRead
   const isDocked = useStandsAt('piano') === 'bottom'
-  const isPhone = isPhoneSized(window.innerWidth, window.innerHeight)
   return (
     <div className="editor opening" data-full-screen={isFull || undefined}>
-      {!(isWriting && isPhone) && (
-        <TitleBar title={title} list={list} isBare={isBare} />
-      )}
+      <TitleBar title={title} list={list} isBare={isByTouch} />
       {!isByTouch && !isToRead && (
         <div className="bar edit">
           <span className="tool" />
@@ -105,14 +100,15 @@ function OpeningScore(props: { score: Score } & OfPiece & OfLink) {
         {isWriting && isDocked && <OpeningPiano />}
       </div>
       <div className="foot">
-        {isWriting && (
-          <div className="under-score">
-            <div className="cells" />
+        {isByTouch && !isFull && (
+          <div
+            className="under-score"
+            data-over-page={!(isWriting && isDocked) || undefined}
+          >
+            <div className={isWriting ? 'cells' : 'cells score-bar'} />
           </div>
         )}
-        {list && (isToRead || !isEmpty) && (
-          <ListBar title={title} list={list} />
-        )}
+        {list && !isByTouch && <ListBar title={title} list={list} />}
         {hasStatus && (
           <footer className="status" role="status">
             {SCORE}
@@ -156,8 +152,8 @@ function OpeningSong(props: { song: Song } & OfPiece & OfLink) {
   )
 }
 
-// Where `isBare` is set the way back is a round button over the page, as it
-// stays with the circle of choices.
+// Where `isBare` is set the way back is a round button over the page, as a finger
+// has it, with the way through the list beside it.
 function TitleBar(props: OfPiece & { isBare?: boolean }) {
   const { title, list, isBare = false } = props
   const dress = useScoreDress()
@@ -173,6 +169,7 @@ function TitleBar(props: OfPiece & { isBare?: boolean }) {
           <h1>{title}</h1>
         </div>
       </div>
+      {isBare && list && <ListBar title={title} list={list} isAtTop />}
     </header>
   )
 }

@@ -1,17 +1,10 @@
-// The lengths, the dot, and the signs of the music font that the bars for a
-// mouse, the kits for a finger, and the circle have.
+// The lengths and the dot, that the bars for a mouse and the kits for a finger
+// have.
 
 import { eventAt, type Duration, type DurationBase } from '@gakufu/core'
-import { LENGTH_GLYPH } from './pictures.ts'
+import { DOT, LENGTH_GLYPH } from './pictures.ts'
 import { useEditor } from './store.ts'
 import { Tool } from './Tool.tsx'
-
-export const DOT = '\uE1E7'
-export const SHARP = '\uE262'
-export const FLAT = '\uE260'
-export const REST = '\uE4E5'
-// The repeat signs at the start and the end.
-export const REPEAT_SIGNS = '\uE040 \uE041'
 
 // The length shown pressed: the selected note's own, or in Notes the one the
 // next note gets.

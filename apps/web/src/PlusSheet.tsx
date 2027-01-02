@@ -10,9 +10,10 @@ import { ListedTool } from './Bars.tsx'
 import type { Command, TouchPlace } from './command.ts'
 import { COMMANDS } from './commands.ts'
 import { useLeaving } from './leaving.ts'
-import { asTool, isOffered, whereOf } from './lookup.ts'
+import { asTool, commandById, isOffered, whereOf } from './lookup.ts'
 import { commandsIn, type MenuName } from './menus.ts'
 import { PictureOpener } from './PictureMenu.tsx'
+import { windowFor } from './ScoreBar.tsx'
 import { getEditor } from './store.ts'
 import { Tool, type Run } from './Tool.tsx'
 import { TransposeOpener } from './Transpose.tsx'
@@ -22,20 +23,21 @@ import { useWindowSize } from './useWindowSize.ts'
 // it away.
 const AWAY_AFTER = 64
 
-// What the kit, or the circle, has no room for, in a sheet over it: playing what
-// is selected round and round, a few things to add to it, to change it, and to
-// do with the whole score, and the search of every command for the rest. The
+// What the circle, or the kit, has no room for, in a sheet over it: a few things
+// to add to what is selected, to change it, and to do with the whole score, and
+// the search of every command for the rest. Over a kit it has Repeat too. The
 // table of commands says what is in it. It has only what the mode offers and
-// neither the kit nor the circle has, the ways to other kits first. It closes
+// neither the circle nor the kit has, the ways to the kits first. It closes
 // at a choice, at Close, at a press beside it, and drawn down by a finger.
 export function PlusSheet(props: {
   run: Run
-  // The commands that what opened it offers itself.
+  // The commands that the circle which opened it offers itself. A kit gives none,
+  // and stands in the place of the bar that has Repeat.
   besides?: string[]
   // Closed by a choice, which it then says, or without one.
   onClose: (chosen?: Command) => void
 }) {
-  const { onClose, besides = [] } = props
+  const { onClose, besides } = props
   const box = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   // Where a finger came down that may draw the sheet down.
@@ -100,7 +102,7 @@ export function PlusSheet(props: {
       (command) =>
         command.touch === part &&
         command.id !== where.mode &&
-        !besides.includes(command.id ?? '') &&
+        !besides?.includes(command.id ?? '') &&
         !command.kits?.some((mode) => mode === where.mode) &&
         isOffered(asTool(command), where),
     )
@@ -162,7 +164,7 @@ export function PlusSheet(props: {
         </button>
       </header>
       <div className="plus-body" ref={body}>
-        <Tool id="repeat" run={run} icon="repeat" text="Repeat" />
+        {!besides && <Tool id="repeat" run={run} icon="repeat" text="Repeat" />}
         <section>
           <h2>Add</h2>
           <div>
@@ -181,6 +183,11 @@ export function PlusSheet(props: {
           <div>
             <TransposeOpener />
             {tools(toolsIn('whole'))}
+            {(['piano', 'panel'] as const)
+              .filter((id) => id !== windowFor(where.instrument).id)
+              .map((id) => (
+                <ListedTool key={id} command={commandById(id)} run={run} />
+              ))}
           </div>
         </section>
         <Tool id="find" run={run} icon="search" text="Search" />

@@ -1,6 +1,6 @@
-// What is on each circle: the choices for a note, a rest, a measure, a word, a
-// chord name, and a finger's number. What two of them share stands in the same
-// place on both.
+// What can be done with each thing on the page, as one table: a circle has the
+// choices that have a place on it, and the menu of a right click has them all, in
+// the table's order. What two circles share stands in the same place on both.
 
 import {
   eventAt,
@@ -10,7 +10,7 @@ import {
   PLUCKING_FINGERS,
   setChordSymbol,
   setLyric,
-  type DurationBase,
+  type Duration,
 } from '@gakufu/core'
 import { finger, removePlucks } from '../changes.ts'
 import type { Command } from '../command.ts'
@@ -24,10 +24,9 @@ import {
   type Editor,
 } from '../editor.ts'
 import type { IconName } from '../icons.tsx'
+import { nextLength } from '../lengths.ts'
 import { commandById } from '../lookup.ts'
-import { writeAfter } from '../modes.ts'
-import { DOT, REST } from '../noteTools.tsx'
-import { LENGTH_GLYPH } from '../pictures.ts'
+import { DOT, FLAT, LENGTH_GLYPH, SHARP } from '../pictures.ts'
 import {
   isPlaying,
   setSpeed,
@@ -36,51 +35,49 @@ import {
   togglePlayback,
 } from '../playback.ts'
 import { select } from '../selection.ts'
-import { FASTEST, percentOf, SLOWEST } from '../Speed.tsx'
+import { percentOf, steppedSpeed } from '../speeds.ts'
 import type { Tap } from '../underPointer.ts'
 import type { Point, Way } from './ring.ts'
 
-export type CircleKind =
-  | 'note'
-  | 'rest'
-  | 'several'
-  | 'measure'
+// What has a circle.
+const WITH_CIRCLE = ['note', 'rest', 'several', 'measure'] as const
+
+export type HeldKind =
+  | (typeof WITH_CIRCLE)[number]
+  // These have a menu at a right click alone.
   | 'word'
   | 'chordName'
   | 'finger'
   | 'page'
   | 'playing'
 
-// What stands for each kind of thing that has a circle.
-export const KIND_SIGN: Record<CircleKind, Sign> = {
-  note: { glyph: LENGTH_GLYPH.quarter, kind: 'note' },
-  rest: { glyph: REST, kind: 'centred' },
-  several: { glyph: LENGTH_GLYPH.eighth, kind: 'note' },
-  measure: { icon: 'measure' },
-  word: { symbol: 'la' },
-  chordName: { symbol: 'C' },
-  finger: { symbol: '1' },
-  page: { icon: 'sheet' },
-  playing: { icon: 'speaker' },
+export function hasCircle(kind: HeldKind): boolean {
+  return WITH_CIRCLE.some((one) => one === kind)
 }
 
-// The circles that are for the score as it is read and played, and change
-// nothing in it: a choice on one leaves the score as it is viewed.
-export function isOfThePage(kind: CircleKind): boolean {
+// What is held, before it is known where.
+export type Chosen = Pick<Held, 'kind' | 'verse' | 'isOnEveryStaff'>
+
+// What is for the score as it is read and played, and changes nothing in it: a
+// choice there leaves the score as it is viewed.
+export function isOfThePage(kind: HeldKind): boolean {
   return kind === 'page' || kind === 'playing'
 }
 
 // What a circle is opened for, and where: round the finger that holds it, which
-// is still down, at its usual place, where the button is, for a tap, or at the
-// pointer of a right click, where its choices are the lines of a menu unless
-// the circle is asked for there too.
+// is still down, at its usual place for a tap, or at the pointer of a right
+// click, where its choices are the lines of a menu unless the circle is asked for
+// there too. It comes out of `at`.
 export type Held = {
-  kind: CircleKind
+  kind: HeldKind
   // The verse a word is in.
   verse: number
+  // Whether a measure is taken on every staff of its part.
+  isOnEveryStaff?: boolean
   at: Point
   place: 'finger' | 'usual' | 'pointer'
-  // Where the middle of a circle at its usual place stands.
+  // Where the middle of the circle stands, where that is known: at its usual
+  // place, and once its middle has taken something else.
   stands?: Point
   // The finger or the pencil that is down on it.
   by?: { pointerId: number }
@@ -101,66 +98,25 @@ export type Sign =
   | { symbol: string }
 
 export type Choice = {
-  way: Way
+  // Its place on the circle. One without is in the menu alone.
+  way?: Way
   word: string
   sign: Sign
   // Whether it is in force on what is held, for one that says so.
   isOn?: boolean
-  // A command to run, or the choices of a second circle, or, with neither, the
-  // list of everything else.
+  // A command to run, or the choices that take the menu's place, or, with
+  // neither, the list of everything else.
   command?: Command
-  ring?: Choice[]
+  holds?: Choice[]
   // What is said once it is made, for one that takes away what is written or
   // writes over it. A slide always has to come to rest on one of these.
   takesAway?: string
   // A tap makes it and leaves the circle open at its usual place, for the next.
   isRepeated?: true
-  // The way back from the choices of a choice to the circle they came from.
-  goesBack?: true
-}
-
-// What a choice is called, where its sign says it to the eye alone.
-export function nameOf({ word, command }: Choice): string {
-  return word || (command?.title ?? '')
-}
-
-// The way back from Length has none of them, for a finger that goes back.
-const LENGTHS: [Way, DurationBase, string][] = [
-  ['n', 'whole', 'Whole'],
-  ['ne', 'half', 'Half'],
-  ['e', 'quarter', 'Quarter'],
-  ['se', 'eighth', 'Eighth'],
-  ['s', '16th', '16th'],
-  ['sw', '32nd', '32nd'],
-]
-
-function lengthOf(editor: Editor): Choice {
-  const head = editor.selection?.head
-  const now =
-    head && hasEvent(editor.score, head)
-      ? eventAt(editor.score, head).duration
-      : undefined
-  return {
-    way: 'e',
-    word: 'Length',
-    sign: { glyph: LENGTH_GLYPH.quarter, kind: 'note' },
-    ring: [
-      ...LENGTHS.map(([way, base, word]) => ({
-        way,
-        word,
-        sign: { glyph: LENGTH_GLYPH[base], kind: 'note' as const },
-        isOn: now?.base === base,
-        command: commandById(`length-${base}`),
-      })),
-      {
-        way: 'nw',
-        word: 'Dot',
-        sign: { glyph: DOT, kind: 'small' },
-        isOn: (now?.dots ?? 0) > 0,
-        command: commandById('dot'),
-      },
-    ],
-  }
+  // It stands apart from the lines over it in a menu.
+  isApart?: true
+  // Why it does nothing now, where its command says so. It keeps its place.
+  idle?: string | undefined
 }
 
 // Takes away the finger that is held, and leaves the others of its chord. On a
@@ -172,46 +128,45 @@ function withoutFinger(editor: Editor): Editor {
   return isGuitar ? removePlucks(editor) : finger(editor, '')
 }
 
-// Clockwise from the top, with the way back from Finger last, which only a guitar
-// has a finger for.
-const FINGER_WAYS: Way[] = ['n', 'ne', 'se', 's', 'sw', 'w', 'nw', 'e']
-
 function fingerOf(editor: Editor): Choice | undefined {
   const head = editor.selection?.head
   const { instrument } = partAt(editor.score, head?.part ?? 0)
   if (instrument === 'recorder') return undefined
-  // An open string is the one that a guitar's circle has no place for.
   const numbers = fingersOf(instrument).filter((number) => number > 0)
   const plucking = instrument === 'guitar' ? PLUCKING_FINGERS : []
-  const fingers = [...numbers, ...plucking].map(String)
   return {
-    way: 'w',
     word: 'Finger',
     sign: { symbol: '1' },
-    ring: fingers.flatMap((one, index) => {
-      const way = FINGER_WAYS[index]
-      const command: Command = {
+    holds: [...numbers, ...plucking].map(String).map((one) => ({
+      word: one,
+      sign: { symbol: one },
+      command: {
         kind: 'fingers',
         title: `Finger ${one}`,
         edit: (current) => finger(current, one),
-      }
-      return way ? [{ way, word: '', sign: { symbol: one }, command }] : []
-    }),
+      },
+    })),
   }
 }
 
-// Near the left or the right edge the circle moves away from the finger, which is
-// then on the choice at that side, and a second tap on the note would make it.
-// So Delete stands at a slant, where neither edge leaves the finger.
+// What takes away stands low at the left, and the way to everything else low at
+// the right, both at a slant, where neither edge of the screen leaves the finger
+// that holds a note: a second tap on the note would make that choice.
 const DELETE: Choice = {
-  way: 'nw',
+  way: 'sw',
   word: 'Delete',
   sign: { icon: 'trash' },
   command: commandById('delete'),
   takesAway: 'Deleted',
+  isApart: true,
 }
 
-const MORE: Choice = { way: 'sw', word: 'More', sign: { symbol: '•••' } }
+const MORE: Choice = {
+  way: 'se',
+  word: 'More',
+  sign: { symbol: '•••' },
+  isApart: true,
+}
 
 function goTo(mode: EditingMode): (editor: Editor) => Editor {
   return (editor) => ({ ...editor, mode })
@@ -221,7 +176,6 @@ function goTo(mode: EditingMode): (editor: Editor) => Editor {
 // writing nothing there.
 function changeOf(title: string, mode: EditingMode): Choice {
   return {
-    way: 'se',
     word: 'Change',
     sign: { icon: 'pencil' },
     command: { kind: 'modes', title, edit: goTo(mode) },
@@ -232,52 +186,44 @@ function deleteOf(title: string, edit: (editor: Editor) => Editor): Choice {
   return { ...DELETE, command: { kind: 'notes', title, edit } }
 }
 
-function wordCircle(verse: number): Choice[] {
+function wordMenu(verse: number): Choice[] {
   return [
     changeOf('Change the word', { name: 'lyrics', verse }),
-    MORE,
     deleteOf('Delete the word', (editor) => {
       const head = editor.selection?.head
       return head
         ? apply(editor, (score) => setLyric(score, head, verse, ''))
         : editor
     }),
+    MORE,
   ]
 }
 
-const CHORD_NAME_CIRCLE: Choice[] = [
+const CHORD_NAME_MENU: Choice[] = [
   changeOf('Change the chord name', { name: 'chords' }),
-  MORE,
   deleteOf('Delete the chord name', (editor) => {
     const head = editor.selection?.head
     return head
       ? apply(editor, (score) => setChordSymbol(score, head, ''))
       : editor
   }),
+  MORE,
 ]
 
-// Copy stands down right on every circle that has it. Paste is at the left once
-// something was copied, and nothing stands there before.
 const COPY: Choice = {
-  way: 'se',
   word: 'Copy',
   sign: { icon: 'copy' },
   command: commandById('copy'),
 }
-
-function pasteIn({ clipboard }: Editor): Choice | undefined {
-  if (clipboard.length === 0) return undefined
-  return {
-    way: 'w',
-    word: 'Paste',
-    sign: { icon: 'paste' },
-    command: commandById('paste'),
-    takesAway: 'Pasted',
-  }
+const PASTE: Choice = {
+  word: 'Paste',
+  sign: { icon: 'paste' },
+  command: commandById('paste'),
+  takesAway: 'Pasted',
 }
 
-// Up is higher and down is lower, as on the staff. Whoever taps for a note goes
-// on by steps until it is the one.
+// Up is higher and down is lower, as on the staff, and to the right is longer, as
+// time goes. Whoever taps goes on by steps until it is right.
 const HIGHER: Choice = {
   way: 'n',
   word: 'Higher',
@@ -292,79 +238,134 @@ const LOWER: Choice = {
   command: commandById('down'),
   isRepeated: true,
 }
-
-// What is added stands up right: a note after a note, one in the place of a
-// rest, and a measure after a measure.
-function addOf(word: string, command: Command): Choice {
-  return { way: 'ne', word, sign: { icon: 'plus' }, command }
+const FLATTER: Choice = {
+  word: 'Flat',
+  sign: { glyph: FLAT, kind: 'centred' },
+  command: commandById('flatten'),
+  isRepeated: true,
+}
+const SHARPER: Choice = {
+  word: 'Sharp',
+  sign: { glyph: SHARP, kind: 'centred' },
+  command: commandById('sharpen'),
+  isRepeated: true,
 }
 
-// On a note, Delete leaves a rest.
-function noteCircle(editor: Editor): (Choice | undefined)[] {
+// Each shows the length it gives, or where it gives none, the one there is.
+function lengthsOf(editor: Editor): Choice[] {
+  const head = editor.selection?.head
+  const now = head && eventAt(editor.score, head).duration
+  const signOf = (length: Duration | undefined): Sign => {
+    const { base, dots } = length ?? now ?? editor.duration
+    return { glyph: LENGTH_GLYPH[base] + DOT.repeat(dots), kind: 'note' }
+  }
   return [
-    HIGHER,
-    addOf('Add note', {
-      kind: 'modes',
-      title: 'Write after this note',
-      edit: writeAfter,
-    }),
-    lengthOf(editor),
-    COPY,
-    LOWER,
-    MORE,
-    pasteIn(editor),
-    { ...DELETE, takesAway: 'Now it’s a rest' },
+    {
+      way: 'w',
+      word: 'Shorter',
+      sign: signOf(nextLength(editor, -1)),
+      command: commandById('shorter'),
+      isRepeated: true,
+    },
+    {
+      way: 'e',
+      word: 'Longer',
+      sign: signOf(nextLength(editor, 1)),
+      command: commandById('longer'),
+      isRepeated: true,
+    },
   ]
 }
 
-function restCircle(editor: Editor): (Choice | undefined)[] {
+// Copy and Paste stand side by side at the top of a circle with room for them.
+const COPY_AND_PASTE: Choice[] = [
+  { ...COPY, way: 'ne' },
+  { ...PASTE, way: 'nw' },
+]
+
+// On a note, Delete leaves a rest.
+function noteChoices(editor: Editor): Choice[] {
   return [
-    addOf('Add note', commandById('addAbove')),
-    lengthOf(editor),
+    HIGHER,
+    LOWER,
+    ...lengthsOf(editor),
+    { ...FLATTER, way: 'nw' },
+    { ...SHARPER, way: 'ne' },
+    {
+      word: 'Write after',
+      sign: { icon: 'plus' },
+      command: commandById('writeAfter'),
+    },
+    COPY,
+    PASTE,
+    { ...DELETE, takesAway: 'Now it’s a rest' },
     MORE,
-    pasteIn(editor),
+  ]
+}
+
+// A rest has no height, so what is written in its place stands at the top.
+function restChoices(editor: Editor): Choice[] {
+  return [
+    {
+      way: 'n',
+      word: 'Write here',
+      sign: { icon: 'pencil' },
+      command: commandById('notes'),
+    },
+    ...lengthsOf(editor),
+    ...COPY_AND_PASTE,
     DELETE,
+    MORE,
   ]
 }
 
 // Several notes that a finger was drawn across: what is done to all of them.
-function severalCircle(editor: Editor): (Choice | undefined)[] {
-  return [HIGHER, lengthOf(editor), COPY, LOWER, MORE, pasteIn(editor), DELETE]
-}
-
-function measureCircle(editor: Editor): (Choice | undefined)[] {
-  const { score, selection, mode } = editor
-  const part = partAt(score, selection?.head.part ?? 0)
+function severalChoices(editor: Editor): Choice[] {
   return [
-    addOf('Add measure', commandById('addMeasure')),
-    part.staves.length > 1
-      ? {
-          way: 'e',
-          word: 'Both staves',
-          sign: { symbol: '{' },
-          isOn: mode.name === 'measures' && mode.staves === 'part',
-          command: commandById('staves'),
-        }
-      : undefined,
-    COPY,
+    HIGHER,
+    LOWER,
+    ...lengthsOf(editor),
+    FLATTER,
+    SHARPER,
+    ...COPY_AND_PASTE,
+    DELETE,
     MORE,
-    pasteIn(editor),
-    { ...DELETE, command: commandById('deleteMeasures') },
   ]
 }
 
-// How fast the score is played, as a circle of its own: the score's own speed
-// at the top, faster to the right of it and slower to the left.
-const SPEEDS: [Way, number][] = [
-  ['n', 1],
-  ['ne', 1.1],
-  ['e', 1.25],
-  ['se', 1.5],
-  ['s', 0.5],
-  ['sw', 0.6],
-  ['w', 0.75],
-  ['nw', 0.85],
-]
+// The middle of its circle takes both hands, which the menu has a line for.
+function measureChoices({ score, selection, mode }: Editor): Choice[] {
+  const part = partAt(score, selection?.head.part ?? 0)
+  const bothStaves: Choice = {
+    word: 'Both staves',
+    sign: { symbol: '{' },
+    isOn: mode.name === 'measures' && mode.staves === 'part',
+    command: commandById('staves'),
+  }
+  return [
+    HIGHER,
+    LOWER,
+    {
+      way: 'w',
+      word: 'Add before',
+      sign: { icon: 'addBefore' },
+      command: commandById('addMeasureBefore'),
+    },
+    {
+      way: 'e',
+      word: 'Add after',
+      sign: { icon: 'addAfter' },
+      command: commandById('addMeasure'),
+    },
+    ...(part.staves.length > 1 ? [bothStaves] : []),
+    ...COPY_AND_PASTE,
+    { ...DELETE, command: commandById('deleteMeasures') },
+    MORE,
+  ]
+}
+
+// How fast the score is played, the score's own speed first.
+const SPEEDS = [1, 1.1, 1.25, 1.5, 0.5, 0.6, 0.75, 0.85]
 
 function speedTo(speed: number): Command {
   return {
@@ -377,23 +378,15 @@ function speedTo(speed: number): Command {
 
 function speedOf(): Choice {
   return {
-    way: 'se',
     word: 'Speed',
     sign: { icon: 'metronome' },
-    ring: SPEEDS.map(([way, speed]) => ({
-      way,
+    holds: SPEEDS.map((speed) => ({
       word: percentOf(speed),
       sign: { icon: 'metronome' },
       isOn: speedNow() === speed,
       command: speedTo(speed),
     })),
   }
-}
-
-// A tenth of the score's own speed faster or slower, as far as it goes.
-function speedBy(step: number): Command {
-  const speed = Math.min(FASTEST, Math.max(SLOWEST, speedNow() + step))
-  return speedTo(Math.round(speed * 20) / 20)
 }
 
 const FROM_THE_START: Command = {
@@ -410,42 +403,22 @@ const FROM_THE_START: Command = {
   },
 }
 
-// What the round button opens with nothing touched: what goes with reading a
-// score, which a mouse has on the bar over it.
-const PAGE_CIRCLE: Choice[] = [
+// What goes with reading a score, which a right click beside the music has.
+const PAGE_MENU: Choice[] = [
   {
-    way: 'n',
     word: 'Fingering',
     sign: { icon: 'panel' },
     command: commandById('panel'),
   },
+  { word: 'Piano', sign: { icon: 'piano' }, command: commandById('piano') },
+  { word: 'Edit', sign: { icon: 'pencil' }, command: commandById('edit') },
   {
-    way: 'ne',
-    word: 'Piano',
-    sign: { icon: 'piano' },
-    command: commandById('piano'),
-  },
-  {
-    way: 'e',
-    word: 'Edit',
-    sign: { icon: 'pencil' },
-    command: commandById('edit'),
-  },
-  {
-    way: 's',
     word: 'From the start',
     sign: { icon: 'play' },
     command: FROM_THE_START,
   },
-  MORE,
+  { word: 'Repeat', sign: { icon: 'repeat' }, command: commandById('repeat') },
   {
-    way: 'w',
-    word: 'Repeat',
-    sign: { icon: 'repeat' },
-    command: commandById('repeat'),
-  },
-  {
-    way: 'nw',
     word: 'Full screen',
     sign: { icon: 'expand' },
     command: {
@@ -457,36 +430,26 @@ const PAGE_CIRCLE: Choice[] = [
   },
 ]
 
-// While the score plays: up is faster and down is slower, and what stops it is
-// where Delete is on the other circles.
-function playingCircle(): Choice[] {
+// While the score plays.
+function playingMenu(): Choice[] {
   return [
     {
-      way: 'n',
       word: 'Faster',
       sign: { icon: 'up' },
-      command: speedBy(0.1),
+      command: speedTo(steppedSpeed(speedNow(), 1)),
     },
     {
-      way: 'e',
-      word: 'Pause',
-      sign: { icon: 'pause' },
-      command: commandById('play'),
-    },
-    {
-      way: 's',
       word: 'Slower',
       sign: { icon: 'down' },
-      command: speedBy(-0.1),
+      command: speedTo(steppedSpeed(speedNow(), -1)),
     },
+    { word: 'Pause', sign: { icon: 'pause' }, command: commandById('play') },
     {
-      way: 'w',
       word: 'From the start',
       sign: { icon: 'play' },
       command: FROM_THE_START,
     },
     {
-      way: 'nw',
       word: 'Stop',
       sign: { icon: 'stop' },
       command: {
@@ -499,38 +462,49 @@ function playingCircle(): Choice[] {
   ]
 }
 
-function fingerCircle(editor: Editor): (Choice | undefined)[] {
-  return [MORE, fingerOf(editor), deleteOf('Delete the finger', withoutFinger)]
+function fingerMenu(editor: Editor): Choice[] {
+  const fingers = fingerOf(editor)
+  return [
+    ...(fingers ? [fingers] : []),
+    deleteOf('Delete the finger', withoutFinger),
+    MORE,
+  ]
 }
 
-function circleOf(editor: Editor, { kind, verse }: Held) {
-  if (kind === 'page') return [...PAGE_CIRCLE, speedOf()]
-  if (kind === 'playing') return playingCircle()
-  if (kind === 'several') return severalCircle(editor)
-  if (kind === 'word') return wordCircle(verse)
-  if (kind === 'chordName') return CHORD_NAME_CIRCLE
-  if (kind === 'finger') return fingerCircle(editor)
-  if (kind === 'measure') return measureCircle(editor)
-  if (kind === 'rest') return restCircle(editor)
-  return noteCircle(editor)
+function choicesOf(editor: Editor, { kind, verse }: Chosen): Choice[] {
+  if (kind === 'page') return [...PAGE_MENU, speedOf(), MORE]
+  if (kind === 'playing') return playingMenu()
+  if (kind === 'several') return severalChoices(editor)
+  if (kind === 'word') return wordMenu(verse)
+  if (kind === 'chordName') return CHORD_NAME_MENU
+  if (kind === 'finger') return fingerMenu(editor)
+  if (kind === 'measure') return measureChoices(editor)
+  if (kind === 'rest') return restChoices(editor)
+  return noteChoices(editor)
 }
 
-export function choicesFor(editor: Editor, held: Held): Choice[] {
-  return circleOf(editor, held).filter((choice) => choice !== undefined)
+export function choicesFor(editor: Editor, chosen: Chosen): Choice[] {
+  return choicesOf(editor, chosen).map((choice) => ({
+    ...choice,
+    idle: choice.command?.idle?.(editor),
+  }))
 }
 
-// The circle for what is selected, as the button opens it: for a word, a chord
-// name, or a finger where a finger tapped that while viewing.
+// What is selected: a word, a chord name, or a finger where that was touched while
+// viewing.
 export function kindSelected(
   editor: Pick<Editor, 'mode' | 'score' | 'selection'>,
-): Pick<Held, 'kind' | 'verse'> | undefined {
+): Chosen | undefined {
   const { mode, score, selection } = editor
   const at = (mode.name === 'view' ? mode.touched : mode) ?? NORMAL
   const head = selection?.head
   if (!head || !hasEvent(score, head)) return undefined
   if (at.name === 'lyrics') return { kind: 'word', verse: at.verse }
   if (at.name === 'chords') return { kind: 'chordName', verse: 1 }
-  if (at.name === 'measures') return { kind: 'measure', verse: 1 }
+  if (at.name === 'measures') {
+    const isOnEveryStaff = at.staves === 'part'
+    return { kind: 'measure', verse: 1, isOnEveryStaff }
+  }
   const isOnRest = isRest(eventAt(score, head))
   if (at.name === 'fingers' && !isOnRest) return { kind: 'finger', verse: 1 }
   if (!sameEvent(selection.anchor, head)) return { kind: 'several', verse: 1 }
@@ -539,32 +513,19 @@ export function kindSelected(
 
 // What a right click beside the music is for: the page, or while the score
 // plays, the playing.
-export function kindOfPage(): Pick<Held, 'kind' | 'verse'> {
+export function kindOfPage(): Chosen {
   return { kind: isPlaying() ? 'playing' : 'page', verse: 1 }
-}
-
-// The circle the round button opens: the playing one while the score plays,
-// the one for what is selected while the score is changed or something on it
-// was touched, and else the page's.
-export function kindAtButton(
-  editor: Pick<Editor, 'mode' | 'score' | 'selection'>,
-): Pick<Held, 'kind' | 'verse'> {
-  const { mode } = editor
-  const isTouched = mode.name !== 'view' || mode.touched !== undefined
-  const selected = !isPlaying() && isTouched && kindSelected(editor)
-  return selected || kindOfPage()
 }
 
 // The mode that a choice is made in, whatever the score is in: a choice is for
 // what is held, and while notes are written a command is for the next one.
 export function modeFor(
-  { kind }: Pick<Held, 'kind'>,
-  editor: Editor,
+  { kind, isOnEveryStaff = false }: Pick<Chosen, 'kind' | 'isOnEveryStaff'>,
+  { mode }: Editor,
 ): EditingMode {
-  if (kind === 'measure') {
-    return editor.mode.name === 'measures'
-      ? editor.mode
-      : { name: 'measures', staves: 'one' }
-  }
-  return NORMAL
+  if (kind !== 'measure') return NORMAL
+  const staves = isOnEveryStaff ? 'part' : 'one'
+  return mode.name === 'measures'
+    ? { ...mode, staves }
+    : { name: 'measures', staves }
 }

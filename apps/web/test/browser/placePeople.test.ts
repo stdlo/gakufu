@@ -7,10 +7,6 @@ import { placeOf } from '@gakufu/place'
 import type { Page } from 'playwright'
 import { address } from './app.ts'
 import { minuetPages, minuetScore } from './editorPage.ts'
-import {
-  openApp as openPhone,
-  openSample as openSampleOn,
-} from './phonePage.ts'
 import { savedScore } from './savedScore.ts'
 import {
   adminsDevice,
@@ -192,84 +188,84 @@ test('an admin names a person, gives them other room, blocks them, and lets them
 
 test('an admin has a feature off, on for themselves, or on for everyone, and each device follows with no request of its own, and with no network', async (t) => {
   const { page, server } = await adminsDevice(t)
-  const { page: phone } = await openPhone(390, 844, 'on')
-  await startKeeping(phone, server)
-  // Help finds the circle for whoever is offered it.
-  const hasCircle = async (on: Page) => {
+  const other = await device()
+  await startKeeping(other, server)
+  // Help tells of it to whoever is offered it.
+  const isOffered = async (on: Page) => {
     await options(on).click()
     await on.getByRole('button', { name: 'Help' }).click()
     const help = on.getByRole('dialog', { name: 'Help' })
-    await help.getByRole('searchbox', { name: 'Search Help' }).fill('circle')
+    await help.getByRole('searchbox', { name: 'Search Help' }).fill('ticks it')
     await help
-      .getByText(/a circle opens|Nothing here has those words/)
+      .getByText(/Same as page|Nothing here has those words/)
+      .first()
       .waitFor()
-    const count = await help.getByText('a circle opens').count()
+    const count = await help.getByText('Same as page').count()
     await on.keyboard.press('Escape')
     return count > 0
   }
-  assert.deepEqual(
-    [await hasCircle(page), await hasCircle(phone)],
-    [true, true],
-  )
+  const offered = async () => [await isOffered(page), await isOffered(other)]
+  assert.deepEqual(await offered(), [false, false])
 
-  await tryOut(page, 'Circle menu', 'Only me')
-  const made = requestsOf(phone.context())
-  await phone.reload()
-  await synced(phone)
+  await tryOut(page, 'Compare with the page', 'Only me')
+  const made = requestsOf(other.context())
+  await other.reload()
+  await synced(other)
+  assert.deepEqual(await offered(), [true, false])
+
+  await tryOut(page, 'Compare with the page', 'Everyone')
+  await other.reload()
+  await synced(other)
   assert.deepEqual(
     made.filter(({ path }) => /v1\/features|FeaturesPanel/.test(path)),
     [],
   )
-  assert.deepEqual(
-    [await hasCircle(page), await hasCircle(phone)],
-    [true, false],
-  )
-
-  await tryOut(page, 'Circle menu', 'Off')
-  assert.equal(await hasCircle(page), false)
+  assert.deepEqual(await offered(), [true, true])
   await page.context().route(`${server.address}/**`, (route) => route.abort())
   await page.reload()
-  assert.equal(await hasCircle(page), false)
+  assert.equal(await isOffered(page), true)
 
   // Without a server it is as the build has it.
   await openPanel(page)
   await stopSyncing(page)
   await page.keyboard.press('Escape')
-  assert.equal(await hasCircle(page), true)
+  assert.equal(await isOffered(page), false)
 })
 
 test('a feature turned off while a score is open is there until the score is closed, which keeps what was written with it', async (t) => {
   const { page, server } = await adminsDevice(t)
-  const { page: phone } = await openPhone(390, 844, 'on')
-  await startKeeping(phone, server)
-  await openSampleOn(phone, 'Ode to Joy')
-  const circle = phone.getByRole('button', { name: 'What to do' })
-  await circle.waitFor()
+  await tryOut(page, 'Compare with the page', 'Everyone')
+  const other = await device()
+  await startKeeping(other, server)
+  // What is offered is settled as the app opens.
+  await other.reload()
+  await synced(other)
+  await other
+    .locator('input[type=file]')
+    .setInputFiles([minuetPages, minuetScore])
+  const compare = other.getByRole('button', { name: /^Compare with the page/ })
+  await other.locator('.systems svg').first().waitFor()
+  await options(other).click()
+  await compare.waitFor()
 
-  await tryOut(page, 'Circle menu', 'Off')
-  const told = phone.waitForResponse((answer) =>
+  await tryOut(page, 'Compare with the page', 'Off')
+  const told = other.waitForResponse((answer) =>
     answer.url().startsWith(`${server.address}/v1/library?`),
   )
-  await phone.evaluate(() => window.dispatchEvent(new Event('online')))
+  await other.evaluate(() => window.dispatchEvent(new Event('online')))
   await told
-  await phone.waitForFunction(() =>
+  await other.waitForFunction(() =>
     localStorage['gakufu.features'].includes('false'),
   )
-  await circle.tap()
-  await phone.getByRole('menuitem', { name: 'Edit' }).tap()
-  await circle.tap()
-  await phone.getByRole('menuitem', { name: 'Higher' }).tap()
-  // It stays open for the next step, and the button is there once it closes.
-  await phone.keyboard.press('Escape')
-  assert.equal(await circle.count(), 1)
+  await compare.click()
+  await other.getByRole('button', { name: 'Same as page' }).click()
 
-  await toLibrary(phone)
-  await openSampleOn(phone, 'Ode to Joy')
-  await phone.getByRole('button', { name: 'Play' }).waitFor()
-  assert.equal(await circle.count(), 0)
-  const { parts } = await savedScore(phone, 'Ode to Joy')
-  const [first] = parts[0]?.staves[0]?.measures[0]?.voices[0]?.events ?? []
-  assert.equal(first?.notes[0]?.step, 'F')
+  await toLibrary(other)
+  await openScore(other, 'Minuet in A minor')
+  await original(other).waitFor()
+  assert.equal(await compare.count(), 0)
+  const { measures } = await savedScore(other, 'Minuet in A minor')
+  assert.ok(measures[0]?.compared)
 })
 
 test('measures ticked as compared on two devices while apart are ticked on both, once whoever runs the server offers it', async (t) => {

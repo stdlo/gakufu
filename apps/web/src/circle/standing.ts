@@ -39,26 +39,28 @@ function isWhole({ x, y }: Point, screen: Screen): boolean {
 
 // The middle of the circle: its usual place, or where that would hide what was
 // tapped or the notes beside it, straight up from there until it stands over
-// them. On a screen too low for that it goes across the screen instead, until it
-// stands beside them. Where no place leaves the notes beside it in sight it
-// keeps clear of what was tapped alone, and on a screen too small for that too it
-// stays at its usual place.
+// them. Where there is no room for that it goes across instead, until it stands
+// beside them, at the side it is nearer first, or else under them, over a window
+// that is open under the music. Where no place leaves the notes beside it in
+// sight it keeps clear of what was tapped alone, and where there is no room for
+// that either it stays at its usual place.
 export function standClear(
   usual: Point,
   tapped: Box | undefined,
-  screen: Screen,
+  room: Screen,
 ): Point {
   if (!tapped) return usual
-  const isAtRight = usual.x > (screen.left + screen.right) / 2
-  for (const room of [BESIDE, LEAST]) {
-    const kept = grown(tapped, room)
+  const isAtRight = usual.x > (room.left + room.right) / 2
+  for (const left of [BESIDE, LEAST]) {
+    const kept = grown(tapped, left)
     if (!liesOn(usual, kept)) return usual
     const over = { x: usual.x, y: kept.top - RIM }
-    const beside = {
-      x: isAtRight ? kept.left - RIM : kept.right + RIM,
-      y: usual.y,
-    }
-    const clear = [over, beside].find((place) => isWhole(place, screen))
+    const atLeft = { x: kept.left - RIM, y: usual.y }
+    const atRight = { x: kept.right + RIM, y: usual.y }
+    const beside = isAtRight ? [atLeft, atRight] : [atRight, atLeft]
+    const under = { x: usual.x, y: kept.bottom + RIM }
+    const places = [over, ...beside, under]
+    const clear = places.find((place) => isWhole(place, room))
     if (clear) return clear
   }
   return usual

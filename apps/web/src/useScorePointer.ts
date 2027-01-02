@@ -8,7 +8,13 @@ import type { Hit } from '@gakufu/render'
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { choosePlace } from './carrying.ts'
-import type { Held } from './circle/circles.ts'
+import {
+  hasCircle,
+  kindOfPage,
+  kindSelected,
+  type Chosen,
+  type Held,
+} from './circle/circles.ts'
 import {
   canHold,
   HOLD_MS,
@@ -17,7 +23,7 @@ import {
   takeHold,
   tapped,
 } from './circle/holding.ts'
-import { kindOfPage } from './circle/circles.ts'
+import { MEASURE, take } from './circle/middle.ts'
 import { usualPlace } from './circle/usualPlace.ts'
 import {
   goToWrite,
@@ -102,6 +108,10 @@ const DRAG_START = 10
 // How far a mouse goes up or down, besides a whole step of the staff, before
 // it is moving the note it is on, so that a click that wobbles moves none.
 const PITCH_DRAG_START = 8
+// Whether a tap on a note opens its circle while the score is only read. Without,
+// it picks the note, to play from or to change, and nothing that is read can be
+// changed by a tap alone.
+const TAP_OPENS_CIRCLE_WHILE_READING: boolean = false
 // How long, in milliseconds, a finger rests on a note to select on to it, as
 // a click with Shift does.
 const REST_MS = 500
@@ -287,6 +297,19 @@ export function useScorePointer(
         ? selectMeasureTowards(current, ref)
         : selectMeasure(select(current, ref)),
     )
+  }
+
+  // Takes the whole measure at a second tap, as the middle of a circle does, or
+  // while selecting is held on, goes on to all of it. A second note soon after
+  // the first is written as any other.
+  function takeMeasure(event: Tap) {
+    const editor = getEditor()
+    if (editor.mode.name === 'notes') {
+      press(event)
+      return
+    }
+    pressTwice(event)
+    if (!holdsSelecting(editor)) update((now) => take(now, MEASURE))
   }
 
   // What a drag of the mouse does: from a note's head in Normal, up or down
@@ -534,15 +557,36 @@ export function useScorePointer(
     if (!isOnMusic(event)) return
     // What the page round the music does at a tap is not done as well.
     event.stopPropagation()
+    pickWhileViewing(event)
+  }
+
+  function pickWhileViewing(event: Tap) {
     const isTwice = isSecondTap(event)
-    if (isTwice) pressTwice(event)
-    else press(event)
-    update((editor) =>
-      touch(
-        editor,
-        isTwice ? { name: 'measures', staves: 'one' } : { name: 'normal' },
-      ),
-    )
+    if (isTwice) takeMeasure(event)
+    else {
+      press(event)
+      update((editor) => touch(editor, NORMAL))
+    }
+    const picked = kindSelected(getEditor())
+    if (TAP_OPENS_CIRCLE_WHILE_READING && picked && hasCircle(picked.kind)) {
+      openForTap(event, picked, pickWhileViewing)
+    }
+  }
+
+  // Opens the circle at its usual place for what was tapped, which is marked on
+  // the page by then, for the circle to stand clear of.
+  function openForTap(
+    event: Point,
+    picked: Chosen,
+    onTapAgain: (tap: Tap) => void,
+  ) {
+    onHold?.({
+      ...picked,
+      at: { x: event.clientX, y: event.clientY },
+      place: 'usual',
+      stands: usualPlace(),
+      onTapAgain,
+    })
   }
 
   // A tap while the score is changed selects. The circle goes to the note or
@@ -552,7 +596,7 @@ export function useScorePointer(
   function tapWhileChanging(event: Tap) {
     const isTwice = isSecondTap(event)
     if (!goesOn(event)) {
-      if (isTwice && getEditor().mode.name !== 'notes') pressTwice(event)
+      if (isTwice) takeMeasure(event)
       else press(event)
     }
     const held = tapped(under, event, isTwice)
@@ -560,16 +604,9 @@ export function useScorePointer(
       onHold?.(undefined)
       return
     }
-    // The circle has what can be done here, and nothing need say it. What was
-    // tapped is marked on the page by then, for the circle to stand clear of.
+    // The circle has what can be done here, and nothing need say it.
     flushSync(() => update((editor) => ({ ...editor, notice: undefined })))
-    onHold({
-      ...held,
-      at: { x: event.clientX, y: event.clientY },
-      place: 'usual',
-      stands: usualPlace(held.kind),
-      onTapAgain: tapWhileChanging,
-    })
+    openForTap(event, held, tapWhileChanging)
   }
 
   // A tap while something copied waits to be pasted is the place for it, and
@@ -595,8 +632,8 @@ export function useScorePointer(
     // The next drag may sound a note, and only a tap may turn the sound on.
     if (onHold) expectSound()
     if (getEditor().mode.name === 'view') {
-      tapWhileViewing(event)
       onHold?.(undefined)
+      tapWhileViewing(event)
       return
     }
     tapWhileChanging(event)

@@ -283,18 +283,14 @@ test('a passage goes on in the sound made here while its own is on its way, and 
   assert.deepEqual(errors, [])
 })
 
-test('a finger repeats what it changes from “+” in any kit, and ends it from there', async () => {
+test('a finger repeats what it writes at from More in a kit, and ends it from there', async () => {
   const { page, errors } = await phone.openApp()
   await phone.openSample(page, 'Ode to Joy')
+  // A kit has no button that plays, so what ends it is over it.
+  await phone.change(page, 'Finger')
   await phone.change(page, 'Repeat')
   assert.equal((await marked(page)).length, 1)
-  await phone.press(page, 'Pause')
-  assert.deepEqual(await marked(page), [])
-  // This kit has no button that plays, so what ends it is over it.
-  await phone.change(page, 'Whole measure')
-  await phone.change(page, 'Repeat')
-  assert.equal((await marked(page)).length, 1)
-  await phone.assertUsable(page, 'A measure repeating while it is changed')
+  await phone.assertUsable(page, 'A measure repeating while it is fingered')
   await phone.press(page, 'Stop')
   assert.deepEqual(await marked(page), [])
   assert.deepEqual(errors, [])

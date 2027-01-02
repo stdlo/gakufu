@@ -35,7 +35,6 @@ export type Topic = (typeof TOPIC_NAMES)[number]
 type Place =
   | Exclude<ModeName, Topic>
   | 'touch'
-  | 'circle'
   | 'hands'
   | 'piano'
   | 'playIn'
@@ -340,17 +339,9 @@ export const ENTRIES: Record<HelpEntry, Entry> = {
   touch: {
     title: 'By touch',
     lines: [
-      'Tap a note. “From here” plays from it, and “Change” opens what changes it.',
-      '“Copy” keeps what you tapped. Tap where it goes, then “Paste”.',
-      'Two fingers tapped undo, and three redo. “Done” ends.',
-    ],
-  },
-  circle: {
-    title: 'By touch',
-    lines: [
-      'Hold a note, and a circle opens round your finger. Slide to a choice and let go.',
-      'While you change a score, a tap opens it too. Two fingers tapped undo, and three redo.',
-      '“Copy” keeps what you tapped. Tap where it goes, then “Paste”.',
+      'Tap a note, then “Change”, or hold it: a circle opens with what you can do. Its middle takes the whole measure.',
+      '“Write” is for new notes, and “Done” ends. Two fingers tapped undo, and three redo.',
+      'After “Copy”, tap where it goes, then “Paste”.',
     ],
   },
   hands: {

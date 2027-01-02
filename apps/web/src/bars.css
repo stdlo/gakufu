@@ -102,13 +102,6 @@
   white-space: nowrap;
 }
 
-/* While a finger changes the score: Undo and Redo, beside Options. */
-.bar.top > .steps {
-  display: flex;
-  gap: var(--space-8);
-  margin-left: auto;
-}
-
 /* On a narrow screen a bar scrolls sideways; its buttons keep their
    size. */
 .bar > *,
@@ -723,49 +716,72 @@
   display: none;
 }
 
-.editor[data-full-screen] > .bar.top {
+.editor[data-full-screen] > .bar.top:not([data-bare]) {
   background: var(--paper);
   border-color: transparent;
   box-shadow: none;
   color: var(--soft);
-}
 
-.editor[data-full-screen] > .bar.top > :not(.where, .ends),
-.editor[data-full-screen] > .bar.top > .where > :not(.way-back),
-.editor[data-full-screen] > .bar.top > .ends > :not(.full-screen),
-.editor[data-full-screen] .bar.top :is(.way-back, .full-screen) > span {
-  visibility: hidden;
+  > :not(.where, .ends),
+  > .where > :not(.way-back),
+  > .ends > :not(.full-screen),
+  :is(.way-back, .full-screen) > span {
+    visibility: hidden;
+  }
 }
 
 .editor[data-full-screen] .plays[data-going] {
   visibility: visible;
 }
 
-/* Where the round button's circle has the tools, the bar is two round buttons
-   over the page, the way back and Options: it takes no room, so the page has
-   the screen and nothing moves as it comes and goes. The page starts under
-   the buttons, with a margin that leaves them room, and only what is scrolled
-   goes under them. It fades into its own paper under what covers the top of
-   the screen. The title is heard from the bar and read on the page. */
+/* By touch the bar is a few round buttons over the page: the way back at one end,
+   Options at the other, with Undo and Redo beside it once there is something to
+   undo, and between them the way through a list. It takes no room, so the page
+   has the screen and nothing moves as they come and go. The page starts under the
+   buttons, with a margin that leaves them room, and only what is scrolled goes
+   under them. It fades into its own paper under what covers the top of the
+   screen. The title is heard from the bar and read on the page. */
 .bar.top[data-bare] {
   position: absolute;
   z-index: 3;
   inset: max(var(--space-8), var(--inset-top)) 0 auto;
   justify-content: space-between;
+  gap: var(--space-8);
   padding: 0 max(var(--space-12), var(--inset-right)) 0
     max(var(--space-12), var(--inset-left));
   background: none;
   border: none;
   overflow: visible;
   pointer-events: none;
+
+  > :is(.steps, .list-steps) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+  }
+
+  > .steps {
+    margin-left: auto;
+  }
+
+  > .list-steps {
+    margin-inline: auto;
+    gap: var(--space-4);
+
+    + .steps {
+      margin-left: 0;
+    }
+  }
 }
 
-.bar.top[data-bare] > .steps {
-  margin-right: var(--space-8);
-}
-
-.bar.top[data-bare] :is(.way-back, .options-opener),
-.bar.top[data-bare] > .steps > .tool {
+.bar.top[data-bare]
+  :is(
+    .way-back,
+    .options-opener,
+    .full-screen,
+    .steps > .tool,
+    .list-steps > .tool
+  ) {
   flex: none;
   display: grid;
   place-content: center;
@@ -781,12 +797,27 @@
   pointer-events: auto;
 }
 
+/* Its words are as wide as they are. */
+.bar.top[data-bare] .list-steps > .pieces-opener {
+  display: var(--number, grid);
+  width: auto;
+  padding: 0 var(--space-12);
+  border-radius: var(--touch);
+}
+
+/* On a narrow phone Undo and Redo have the room of the number in the list. */
+@media (width <= 430px) {
+  .bar.top[data-bare] > .list-steps:has(+ .steps) {
+    --number: none;
+  }
+}
+
 .bar.top[data-bare] .options-opener[aria-expanded='true'] {
   background: var(--accent-soft);
 }
 
 .bar.top[data-bare] .score-name,
-.bar.top[data-bare] :is(.way-back, .options-opener) > span {
+.bar.top[data-bare] :is(.way-back, .options-opener, .full-screen) > span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -809,6 +840,19 @@
       max(var(--space-8), var(--inset-top)) + var(--touch) + 16px -
         var(--space-24)
     );
+  }
+
+  /* Over a notice the buttons have a bar of their own, so that they hide none of
+     it, and the page then starts under that. */
+  .editor > .bar.top[data-bare]:has(+ .report) {
+    position: relative;
+    inset: auto;
+    padding-block: max(var(--space-8), var(--inset-top)) var(--space-8);
+    background: var(--chrome);
+  }
+
+  .editor > .bar.top[data-bare] + .report ~ * .sheet.full .page::before {
+    display: none;
   }
 
   .editor > .bar.top[data-bare] ~ * .stage::before {

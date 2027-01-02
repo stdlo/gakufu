@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useCircle } from './circle/hasCircle.ts'
 import { useTried } from './features.ts'
 import {
   ENTRIES,
@@ -94,18 +93,13 @@ function Folded(props: { topic: Topic; told: Told }) {
 // screen, and `where` is where the editor is.
 export function HelpEntries(props: HelpEntriesProps) {
   const { where, text, about, ...told } = props
-  const usesCircle = useCircle()
-  const isCircleOffered = useTried('circleMenu')
   const isCompareOffered = useTried('compareMeasures')
   const hasKeyboard = useHasKeyboard()
   if (text.trim() !== '') {
     // An entry on what is being tried is for whoever is offered that.
-    const untold: HelpEntry[] = [
-      ...(isCircleOffered ? [] : (['circle'] as const)),
-      ...(isCompareOffered ? [] : (['comparing'] as const)),
-    ]
     const found = (Object.keys(ENTRIES) as HelpEntry[]).filter(
-      (entry) => !untold.includes(entry) && isFound(entry, text),
+      (entry) =>
+        (isCompareOffered || entry !== 'comparing') && isFound(entry, text),
     )
     return (
       <>
@@ -119,10 +113,9 @@ export function HelpEntries(props: HelpEntriesProps) {
       </>
     )
   }
-  const asked = about === 'touch' && usesCircle ? 'circle' : about
   const here = [
-    ...(isEntry(asked) ? [asked] : []),
-    ...(where && hasKeyboard && where.mode !== asked ? [where.mode] : []),
+    ...(isEntry(about) ? [about] : []),
+    ...(where && hasKeyboard && where.mode !== about ? [where.mode] : []),
   ]
   return (
     <>

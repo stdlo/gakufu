@@ -29,7 +29,7 @@ const fullScreen = (page: Page) => page.locator('.editor[data-full-screen]')
 async function isOpen(page: Page, title: string): Promise<void> {
   const number = `${PIECES.indexOf(title) + 1} of ${PIECES.length}`
   await page
-    .locator('.editor:not(.opening) .list-bar')
+    .locator('.editor:not(.opening) :is(.list-bar, .list-steps)')
     .getByText(number)
     .waitFor()
   await page
@@ -211,7 +211,7 @@ test('Back in the browser leaves a piece for where it was opened from, and never
 function places(page: Page): Promise<Record<string, number[]>> {
   return page.evaluate(() => {
     const parts = [
-      ...['.bar.top', '.way-back', '.full-screen', '.list-bar'],
+      ...['.bar.top', '.way-back', '.list-bar', '.list-steps'],
       ...['.systems svg', '.song section', '.pages canvas'],
     ]
     return Object.fromEntries(
@@ -259,10 +259,11 @@ test('the bars go as a page is turned and stay away from piece to piece, until t
   assert.deepEqual(errors, [])
 })
 
-test('the bars go as the music plays, with Pause left in sight, and at the end of the list they are back', async () => {
+test('on the full screen Pause is in sight while the music plays, and at the end of the list the bars are back', async () => {
   const { page, errors } = await openList('touch')
   await openPiece(page, 'Ode to Joy', 'touch')
   await button(page, 'Play').tap()
+  await button(page, 'Full screen').tap()
   await fullScreen(page).waitFor()
   await button(page, 'Pause').tap()
   assert.equal(await fullScreen(page).count(), 1)
@@ -276,7 +277,7 @@ test('the bars go as the music plays, with Pause left in sight, and at the end o
   assert.deepEqual(errors, [])
 })
 
-test('the title at the foot of a list opens all of it, with the open piece marked, and a press goes to any other', async () => {
+test('the number of a piece in its list opens all of it, with the open piece marked, and a press goes to any other', async () => {
   const { page, errors } = await openList('touch')
   await openPiece(page, 'Printed', 'touch')
   const opener = page.locator('.pieces-opener')

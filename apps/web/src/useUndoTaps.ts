@@ -26,7 +26,7 @@ const SAID = {
 // Steps back or on as the command does, and says what the step was of. Where
 // there is none that is said, and what else keeps it from being made the command
 // says in its own words.
-function step(run: Run, id: 'undo' | 'redo'): void {
+export function step(run: Run, id: 'undo' | 'redo'): void {
   const before = getEditor()
   const last = (id === 'undo' ? before.past : before.future).at(-1)
   const { named, asks, plain, none } = SAID[id]

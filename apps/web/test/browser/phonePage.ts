@@ -2,40 +2,26 @@
 // the app open on it, tapped and never clicked or typed on but for text.
 
 import assert from 'node:assert/strict'
-import type { BrowserContext, Page } from 'playwright'
+import type { Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import { savedScore } from './savedScore.ts'
 
-// The app on a phone, in pixels as wide as most iPhones unless said. It has the
-// rows of tools and no circle of choices, which `circle.test.ts` has.
+// The app on a phone, in pixels as wide as most iPhones unless said.
 export async function openApp(
   width = 390,
   height = 844,
-  circle: 'on' | 'off' = 'off',
 ): Promise<{ page: Page; errors: string[] }> {
   const context = await newContext({
     viewport: { width, height },
     hasTouch: true,
     isMobile: true,
   })
-  await keepCircle(context, circle)
   const page = await context.newPage()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(address)
   await page.getByRole('link', { name: /Ode to Joy/ }).waitFor()
   return { page, errors }
-}
-
-// Has the circle of choices on or off for every page of a new browser profile,
-// until Options says otherwise.
-export async function keepCircle(
-  context: BrowserContext,
-  circle: 'on' | 'off',
-): Promise<void> {
-  await context.addInitScript((chosen) => {
-    localStorage['gakufu.settings'] ??= JSON.stringify({ circle: chosen })
-  }, circle)
 }
 
 // A phone and a tablet, each held upright.
@@ -50,6 +36,16 @@ export async function press(page: Page, ...names: string[]): Promise<void> {
   }
 }
 
+// Presses Undo and Redo at the top of a score, and not the Undo that may stand
+// beside what is said.
+export async function stepWith(
+  page: Page,
+  ...names: ('Undo' | 'Redo')[]
+): Promise<void> {
+  const steps = page.getByRole('toolbar', { name: 'Undo and redo' })
+  for (const name of names) await steps.getByRole('button', { name }).tap()
+}
+
 // The middle of what is selected.
 async function selectedPoint(page: Page): Promise<Point | undefined> {
   const mark = page.locator('.overlay .selected').first()
@@ -59,26 +55,54 @@ async function selectedPoint(page: Page): Promise<Point | undefined> {
     : undefined
 }
 
-// Goes from viewing to changing what is selected, or else the first note, as
-// a finger does: a tap on it, and Change.
-async function touchAndChange(page: Page): Promise<void> {
+// Opens the circle of what is selected, or else of the first note, as a finger
+// does: a tap on it, and while the score is only viewed Change too.
+async function openCircle(page: Page): Promise<void> {
   const { x, y } = (await selectedPoint(page)) ?? (await notehead(page, 0))
   // The buttons are pressed here faster than a finger can, and a tap too soon
   // after the last one on the same note would be a double tap.
   await page.waitForTimeout(400)
+  const mode = await modeNow(page)
   await page.touchscreen.tap(x, y)
-  await press(page, 'Change')
+  if (mode === 'view') await press(page, 'Change')
+  const circle = page.getByRole('menu')
+  await circle.waitFor()
+  // A tap on a note of a whole measure takes the note, and the middle the
+  // measure again.
+  if (mode === 'measures') {
+    await circle.getByLabel(/Take the measure/).tap()
+  }
 }
 
-// Goes to changing the score with a finger, and to the kit of something else
-// by its name in “+”: 'Piano keys', 'Word'. A note with no word has the verses
-// as text at “Word”, which is left here for the box for one word.
+// Closes the circle with what it is for still selected, as a tap beside it may
+// not leave it, and without a key, which would have the app take it that there
+// is a keyboard: “More” opens in its place, and is closed.
+export async function closeCircle(page: Page): Promise<void> {
+  await page.getByRole('menu').getByLabel('More', { exact: true }).tap()
+  const more = page.getByRole('dialog', { name: 'More' })
+  await more.getByRole('button', { name: 'Close' }).tap()
+  // A choice that is made falls into the page, and lies over it till then.
+  await page.locator('.circle.is-chosen').waitFor({ state: 'detached' })
+}
+
+// Goes to changing the score with a finger, with nothing open over it, or to
+// something else by its name in More: 'Piano keys', 'Word'. A note with no word
+// has the verses as text at “Word”, which is left here for the box for one word.
 export async function change(page: Page, what?: string): Promise<void> {
+  const mode = await modeNow(page)
+  if (what === 'Piano keys' && mode === 'notes') return
+  if (!what) {
+    if (mode !== 'view') return
+    await openCircle(page)
+    await closeCircle(page)
+    return
+  }
   const kit = page.getByRole('toolbar', { name: 'Changing the score' })
-  if (what === 'Piano keys' && (await modeNow(page)) === 'notes') return
-  if (!(await kit.isVisible())) await touchAndChange(page)
-  if (!what) return
-  await kit.getByRole('button', { name: 'More to put on or do' }).tap()
+  if (await kit.isVisible()) {
+    await press(page, 'More to put on or do')
+  } else {
+    await chooseOnCircle(page, 'More')
+  }
   await page
     .getByRole('dialog', { name: 'More' })
     .getByRole('button', { name: what, exact: true })
@@ -89,9 +113,28 @@ export async function change(page: Page, what?: string): Promise<void> {
   if (await cancel.isVisible()) await cancel.tap()
 }
 
-// The mode the editor is in, which a finger is shown no word for.
+// Taps choices of the circle one after another, and opens it first where it is
+// not open.
+export async function chooseOnCircle(
+  page: Page,
+  ...names: string[]
+): Promise<void> {
+  const circle = page.getByRole('menu')
+  for (const name of names) {
+    if (!(await circle.isVisible())) await openCircle(page)
+    await circle.getByLabel(name, { exact: true }).tap()
+  }
+}
+
+// Copies the note that is picked or selected, which its circle has in More.
+export async function copyNote(page: Page): Promise<void> {
+  await change(page, 'Copy')
+}
+
+// The mode the editor is in, which a finger is shown no word for. What stands in
+// for the editor while it is fetched has none.
 export function modeNow(page: Page): Promise<string | null> {
-  return page.locator('.editor').getAttribute('data-mode')
+  return page.locator('.editor[data-mode]').getAttribute('data-mode')
 }
 
 export async function openSample(page: Page, title: string): Promise<void> {
@@ -341,6 +384,17 @@ export function sliding(page: Page): Promise<string[]> {
 }
 
 export async function assertUsable(page: Page, shown: string): Promise<void> {
+  // The circle grows as it opens and shrinks as it closes, and is pressed at the
+  // size it grows to.
+  await page
+    .locator('.circle')
+    .evaluateAll((all) =>
+      Promise.allSettled(
+        all
+          .flatMap((circle) => circle.getAnimations({ subtree: true }))
+          .map((motion) => motion.finished),
+      ),
+    )
   assert.deepEqual(await troubles(page), [], shown)
   assert.deepEqual(await sliding(page), [], shown)
 }

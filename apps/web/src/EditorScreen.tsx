@@ -10,10 +10,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { appKeyOf, useAppKey } from './appKeys.ts'
 import { KEEP_TO_SAVE, SAVED, saveNow, useUnsaved } from './autosave.ts'
 import { keepAwake } from './awake.ts'
-import { ChangeBar } from './circle/ChangeBar.tsx'
 import type { Held } from './circle/circles.ts'
-import { CircleButton, CircleTools } from './circle/CircleTools.tsx'
-import { useCircle } from './circle/hasCircle.ts'
+import { CircleTools } from './circle/CircleTools.tsx'
 import { heldAtUsualPlace } from './circle/usualPlace.ts'
 import { saidOver } from './circle/saidOver.ts'
 import { NOTHING } from './clearOfWork.ts'
@@ -58,7 +56,7 @@ import { ImportedChanges } from './ImportedChanges.tsx'
 import { SOUNDFONT_FILE } from './ImportedSounds.tsx'
 import { jumpNotice } from './jumps.ts'
 import { keepingTyped } from './keepingTyped.ts'
-import { Kit } from './Kit.tsx'
+import { isKitMode, Kit } from './Kit.tsx'
 import { keyInWords } from './keyNames.ts'
 import { isShortcutElsewhere, unboundNotice, unboundOffer } from './keys.ts'
 import { isCovered, staysOver } from './leaving.ts'
@@ -66,6 +64,7 @@ import { LookUp, LOOK_UP } from './LookUp.tsx'
 import { loadSongs } from './lazy.ts'
 import { LinkedBar } from './LinkedBar.tsx'
 import {
+  isOnlyRead,
   ListBar,
   openNeighbour,
   turnToNeighbour,
@@ -83,6 +82,8 @@ import {
 import { duplicate } from './newScores.ts'
 import { Palette } from './Palette.tsx'
 import { Pasting } from './Pasting.tsx'
+import { Repeating } from './Repeating.tsx'
+import { ScoreBar } from './ScoreBar.tsx'
 import { PartAsScore, usePartAsScore } from './PartAsScore.tsx'
 import { changeInstrument } from './partChanges.ts'
 import {
@@ -135,9 +136,7 @@ import { getEditor, setEditor, update, useEditor } from './store.ts'
 import { isInTools } from './tools/address.ts'
 import { useToolWindows } from './toolWindows.ts'
 import { isUnkept } from './unkept.ts'
-import { pressedBy, useHasKeyboard, usePointer } from './pointer.ts'
-import { PlayTool } from './PlayTool.tsx'
-import { TouchBar } from './TouchBar.tsx'
+import { useHasKeyboard, usePointer } from './pointer.ts'
 import { bothCovered, type Covered } from './windowBox.ts'
 import { opensClear, useSideWidth } from './usualSizes.ts'
 import { tellRowHeight } from './rowHeight.ts'
@@ -255,9 +254,16 @@ export function EditorScreen(props: {
   const mode = useEditor((editor) => editor.mode.name)
   const reading = useEditor(isReading)
   const typing = useEditor(isTyping)
+  const isByTouch = usePointer() === 'touch'
+  // What is picked on the page while the score is viewed, by the mode that
+  // changes it.
+  const isPicked = useEditor(
+    (editor) =>
+      editor.mode.name === 'view' && editor.mode.touched !== undefined,
+  )
   // A score read in a list is read whenever it is not worked on, with the bars
   // there or away. Any other is viewed while they are there.
-  const isToRead = props.list !== undefined && !props.list.isBook
+  const isToRead = isOnlyRead(props.list, isByTouch)
   const isFullScreen = useFullScreen()
   const isFull = isFullScreen && reading
   const instrument = useEditor((editor) => whereOf(editor).instrument)
@@ -294,7 +300,6 @@ export function EditorScreen(props: {
     change[one](isShown)
   }
   const settings = useSettings()
-  const isByTouch = usePointer() === 'touch'
   const hasKeyboard = useHasKeyboard()
   // A score that has its original pages can be compared with them.
   const canCompare = useTried('compareMeasures') && source !== undefined
@@ -309,29 +314,26 @@ export function EditorScreen(props: {
   const showsIssues = isIssuesOn && !isFull
   const isFingeringOn = hasFingering && !(isPhone && isIssuesOn)
   const showsFingering = isFingeringOn && !isFull
-  // By touch the circle of choices takes the place of the rows of tools for
-  // notes and measures. What is held has it open, and what a right click is on
-  // has its menu.
-  const usesCircle = useCircle()
-  const hasCircle = isByTouch && usesCircle
+  // What is held has the circle of choices open by touch, and what a right click
+  // is on its menu.
   const [held, setHeld] = useState<Held>()
   const staysForFinger =
     isByTouch && mode === 'notes' && !(hasFingering && instrument === 'guitar')
   const showsPiano = (hasPiano || staysForFinger) && !isFull && !isTextOpen
-  // Under the keys that notes are written with, a phone has room for the music
-  // or for the bar, and Done brings the bar back.
-  const hasBar = !(isPhone && isByTouch && mode === 'notes')
-  // With the circle, a score that is not read in a list has the screen: the
-  // round button's circle has what the bar had.
-  const isBare = hasCircle && !reading
-  const hasThumb =
-    isBare && !isTextOpen && mode !== 'lyrics' && mode !== 'chords'
+  // What a finger writes with, in the place of the bar at the foot.
+  const kit = isByTouch && isKitMode(mode) ? mode : undefined
+  // The keys leave a phone room for the music, and for no more.
+  const isShortOfRoom = isPhone && kit === 'notes'
   const isCarrying = useEditor(({ carried }) => carried !== undefined)
   const isPasting = isByTouch && isCarrying
+  const isRepeating =
+    useEditor(({ passage }) => passage !== undefined) && playing
   const scoreDress = useScoreDress()
   const issueCount = useEditor((editor) => issuesOf(editor.score).length)
   // The import report is a way in to the list until the list is open.
   const isWayIn = !isIssuesOn && issueCount > 0
+  const hasReport =
+    !isShortOfRoom && (isWayIn || (props.report?.items.length ?? 0) > 0)
   const unsaved = useUnsaved()
   const print = usePrint(sayRefused)
   useUndoTaps(run)
@@ -362,10 +364,14 @@ export function EditorScreen(props: {
     setFullScreen(false)
     if (!isToRead) update((editor) => setReading(editor, false))
   }
-  // Editing brings the bars back.
+  // Editing brings the bars back, and a finger that comes to a score that a mouse
+  // was reading has on it what it has on any other.
   useEffect(() => {
     if (!reading) setFullScreen(false)
-  }, [reading])
+    else if (isByTouch && !isFullScreen) {
+      update((editor) => setReading(editor, false))
+    }
+  }, [reading, isByTouch, isFullScreen])
 
   // What is open beside the score or under it was asked for, and would go with
   // the bars.
@@ -406,11 +412,12 @@ export function EditorScreen(props: {
     if (wasPlaying.current && !playing) restedAt.current = topMeasure()
     wasPlaying.current = playing
   }, [playing])
-  // A score that is read plays from the line the reader has turned to, since
-  // nothing on it is selected.
+  // A score that is read plays from the line the reader has turned to, where
+  // nothing on it is picked.
   function selectWhatIsRead() {
     const at = topMeasure()
-    if (!reading || isGoing || at === restedAt.current) return
+    const isRead = reading || (isByTouch && mode === 'view' && !isPicked)
+    if (!isRead || isGoing || at === restedAt.current) return
     update((editor) => byApp(goToMeasure(editor, at ?? 0)))
   }
 
@@ -505,12 +512,12 @@ export function EditorScreen(props: {
     openHelp: () => document.getElementById('help')?.showPopover(),
   }
 
-  // A kit opens with nothing playing: what is heard would move on from what is
-  // being changed, and only a note's kit has the button that stops it.
-  const hasKit = isByTouch && mode !== 'view'
+  // A finger begins to change something with nothing playing: what is heard would
+  // move on from it.
+  const isChanging = isByTouch && mode !== 'view'
   useEffect(() => {
-    if (hasKit) stopPlayback()
-  }, [hasKit, mode])
+    if (isChanging) stopPlayback()
+  }, [isChanging, kit])
 
   // The letters are the keys of a piano that is shown.
   useEffect(() => {
@@ -581,11 +588,6 @@ export function EditorScreen(props: {
       update((editor) => editor)
     }
     act?.(shell)
-    // What a finger has changed in a list is read on.
-    const isDone = command.id === 'view' && !isComparing
-    if (isDone && isToRead && pressedBy() === 'touch') {
-      update((editor) => setReading(editor, true))
-    }
   }
 
   useSaysGaveWay((notice) => update((editor) => say(editor, notice)))
@@ -692,33 +694,35 @@ export function EditorScreen(props: {
   )
   const [lineCovers, setLineCovers] = useState<Covered>()
 
+  function toggleFull() {
+    if (mode !== 'view') run(commandById('view'))
+    shell.toggleFullScreen()
+  }
+
   return (
     <div
       className="editor"
       data-mode={mode}
+      data-picked={isPicked || undefined}
       data-help={isByTouch ? 'touch' : mode}
       data-full-screen={isFull || undefined}
       data-typing={typing || undefined}
       data-issues={showsIssues || undefined}
     >
-      {hasBar && (
-        <TopBar
-          run={run}
-          back={wayBack(props.list)}
-          playing={playing}
-          reading={reading}
-          isFull={isFull}
-          onFull={() => {
-            if (mode !== 'view') run(commandById('view'))
-            shell.toggleFullScreen()
-          }}
-          sidePanel={isFingeringOn}
-          piano={showsPiano}
-          issues={isIssuesOn}
-          finding={finding}
-          bare={isBare}
-        />
-      )}
+      <TopBar
+        run={run}
+        back={wayBack(props.list)}
+        title={title}
+        list={mode === 'view' ? props.list : undefined}
+        playing={playing}
+        reading={reading}
+        isFull={isFull}
+        onFull={toggleFull}
+        sidePanel={isFingeringOn}
+        piano={showsPiano}
+        issues={isIssuesOn}
+        finding={finding}
+      />
       {!isByTouch && !reading && <EditBar run={run} />}
       {unsaved && (
         <div className="report" role="alert">
@@ -742,7 +746,7 @@ export function EditorScreen(props: {
           onClose={() => setSharedAs(undefined)}
         />
       )}
-      {props.report && (props.report.items.length > 0 || isWayIn) && (
+      {hasReport && props.report && (
         <ImportedChanges
           items={props.report.items}
           numbers={numbers}
@@ -776,7 +780,7 @@ export function EditorScreen(props: {
             }}
             keepsPlace={props.linked === undefined}
             covered={lineCovers ?? covered}
-            onHold={hasCircle ? setHeld : undefined}
+            onHold={isByTouch ? setHeld : undefined}
             onRightClick={setHeld}
             onTurn={shell.turnPage}
             onFullScreen={shell.toggleFullScreen}
@@ -785,27 +789,16 @@ export function EditorScreen(props: {
             }}
           />
           <div className="window-room" ref={room} />
-          {hasThumb && <div className="foot-margin" {...scoreDress} />}
-          <div
-            className="at-foot"
-            data-thumb={hasThumb ? settings.thumb : undefined}
-            {...saidOver(held)}
-          >
+          {isByTouch && !kit && !isFull && (
+            <div className="foot-margin" {...scoreDress} />
+          )}
+          <div className="at-foot" {...saidOver(held)}>
             {isPasting ? (
               <Pasting run={run} />
             ) : (
               (reading || (isByTouch && !hasKeyboard)) && <Saying run={run} />
             )}
-            {hasThumb && !isPasting && (
-              <div className="by-thumb">
-                {mode === 'view' && (
-                  <div className="plays" data-going={playing || undefined}>
-                    <PlayTool run={run} />
-                  </div>
-                )}
-                <CircleButton isOpen={held !== undefined} onHold={setHeld} />
-              </div>
-            )}
+            {isByTouch && isRepeating && <Repeating run={run} />}
           </div>
         </div>
         {showsIssues && (
@@ -831,7 +824,7 @@ export function EditorScreen(props: {
         {showsPiano && (
           <PianoWindow
             run={run}
-            hasKit={hasKit && mode === 'notes'}
+            hasKit={kit === 'notes'}
             room={room}
             isMovable={!isPhone}
             desk={desk}
@@ -861,31 +854,24 @@ export function EditorScreen(props: {
             data-over-page={isRowOver || undefined}
             ref={tellRowHeight}
           >
-            {hasKit &&
-              (hasCircle && (mode === 'normal' || mode === 'measures') ? (
-                <ChangeBar run={run} mode={mode} piano={showsPiano} />
-              ) : (
-                <Kit
-                  run={run}
-                  mode={mode}
-                  hasPiano={showsPiano}
-                  hasSteps={!hasBar}
-                />
-              ))}
-            {isByTouch && mode === 'view' && (
-              <TouchBar
+            {kit && <Kit run={run} mode={kit} hasPiano={showsPiano} />}
+            {isByTouch && !kit && (
+              <ScoreBar
                 run={run}
-                onChange={() => {
-                  if (hasCircle) setHeld(heldAtUsualPlace())
-                }}
+                isShown={{ piano: showsPiano, panel: isFingeringOn }}
+                onFull={toggleFull}
+                onChange={(button) => setHeld(heldAtUsualPlace(button))}
               />
             )}
-            {isComparing && hasBar && <CompareBar run={run} />}
+            {isComparing && !isShortOfRoom && <CompareBar run={run} />}
           </div>
         )}
-        {((hasCircle && !reading) || held?.place === 'pointer') &&
-          !isTextOpen && <CircleTools run={run} held={held} onHold={setHeld} />}
-        {props.list && !hasKit && <ListBar title={title} list={props.list} />}
+        {(isByTouch || held?.place === 'pointer') && !isTextOpen && (
+          <CircleTools run={run} held={held} onHold={setHeld} />
+        )}
+        {props.list && !isByTouch && (
+          <ListBar title={title} list={props.list} />
+        )}
         {!reading && (!isByTouch || hasKeyboard) && (
           <StatusLine
             hints={settings.hints === 'shown'}

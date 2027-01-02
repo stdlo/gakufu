@@ -54,6 +54,15 @@ export function turnToNeighbour(
   return openNeighbour(list, direction)
 }
 
+// Whether a score opens for reading alone, with the bars of that: in a list, with
+// a mouse. A finger has on it what it has on any score.
+export function isOnlyRead(
+  list: ReadIn | undefined,
+  isByTouch: boolean,
+): boolean {
+  return list !== undefined && !list.isBook && !isByTouch
+}
+
 const PIECES = 'pieces'
 
 // The piece that is open is in sight in a long list.
@@ -63,16 +72,21 @@ function showOpenPiece(): void {
     ?.scrollIntoView({ block: 'nearest' })
 }
 
-// What a score read in a list has under it: which score it is and where in
-// the list, which opens the list, between the ways to the one before and the
-// next, each in a corner where a thumb is. It stays while the other bars are
-// away.
-export function ListBar(props: { title: string; list: ReadIn }) {
-  const { list } = props
+// What a score read in a list has under it: which score it is and where in the
+// list, which opens the list, between the ways to the one before and the next,
+// each in a corner where a thumb is. It stays while the other bars are away. By
+// touch it stands at the top with the way back, without the score's name, which
+// the page has.
+export function ListBar(props: {
+  title: string
+  list: ReadIn
+  isAtTop?: boolean
+}) {
+  const { list, isAtTop } = props
   const { name, place } = list
   const { previous, next } = place
   return (
-    <nav className="list-bar" aria-label={name}>
+    <nav className={isAtTop ? 'list-steps' : 'list-bar'} aria-label={name}>
       <button
         className="tool"
         aria-label="Previous score"
@@ -88,8 +102,12 @@ export function ListBar(props: { title: string; list: ReadIn }) {
         className="tool pieces-opener"
         onPointerDown={keepFocus}
       >
-        <Icon name="list" />
-        <strong>{props.title}</strong>
+        {!isAtTop && (
+          <>
+            <Icon name="list" />
+            <strong>{props.title}</strong>
+          </>
+        )}
         <span>
           {place.number} of {place.count}
         </span>

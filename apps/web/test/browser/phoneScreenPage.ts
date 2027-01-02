@@ -143,10 +143,16 @@ export async function openMinuet(page: Page): Promise<void> {
   await page.locator('.source-page img').waitFor()
 }
 
+// Opens the list of the issues of a score, from “This score”.
+export async function openIssues(page: Page): Promise<void> {
+  await press(page, 'Options')
+  await page.getByRole('button', { name: /^Issues \d+$/ }).tap()
+}
+
 // Opens it with the list of its issues.
 export async function checkMinuet(page: Page): Promise<Locator> {
   await openMinuet(page)
-  await page.locator('.issue-count').tap()
+  await openIssues(page)
   return page.getByLabel('Issues', { exact: true })
 }
 

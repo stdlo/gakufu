@@ -6,6 +6,7 @@ import type { Page } from 'playwright'
 import { address, newContext } from './app.ts'
 import {
   fingerOn,
+  notehead,
   openApp as openPhone,
   openSample,
   press,
@@ -18,9 +19,9 @@ export const ODE = 'Ode to Joy'
 // Clear of the music, on a phone held upright.
 export const ASIDE = { x: 330, y: 600 }
 
-// The app with the circle on and a score open.
+// The app with a score open.
 export async function openApp(width?: number, height?: number) {
-  const opened = await openPhone(width, height, 'on')
+  const opened = await openPhone(width, height)
   await openSample(opened.page, ODE)
   return { ...opened, finger: await holderOn(opened.page) }
 }
@@ -97,8 +98,11 @@ export function choicesOn(page: Page): Promise<string> {
     )
 }
 
-export async function pressButton(page: Page): Promise<void> {
-  await press(page, 'What to do')
+// Has a note picked and its circle open at its usual place, as Change opens it.
+export async function openAt(page: Page, index: number): Promise<void> {
+  const { x, y } = await notehead(page, index)
+  await page.touchscreen.tap(x, y)
+  await press(page, 'Change')
   await opened(page)
 }
 
@@ -297,9 +301,8 @@ export const COVERED = [
 
 // Where things of the page and over it stand, from the top of the screen: the
 // foot of the lower of the two round buttons at the top, the top of the title,
-// of the composer’s name, and of the music, the top of the higher of the two
-// buttons by the thumb, how far down the paper under them is whole, and whether
-// that paper is shown.
+// of the composer’s name, and of the music, the top and the foot of the bar, how
+// far down the paper under it is whole, and whether that paper is shown.
 export function roomOnPage(page: Page) {
   return page.evaluate(() => {
     const box = (selector: string) => {
@@ -316,8 +319,8 @@ export function roomOnPage(page: Page) {
       title: box('.heading h2').top,
       composer: box('.heading p').top,
       music: box('.systems svg').top,
-      byThumb: Math.min(box('.plays .tool').top, box('.circle-button').top),
-      byThumbFoot: box('.circle-button').bottom,
+      bar: box('.score-bar .tool').top,
+      barFoot: box('.score-bar .tool').bottom,
       paper: margin.top + 24,
       isPaperShown: shown,
     }
@@ -334,7 +337,7 @@ export const SCREENS = [
 
 export const LOOKS = ['label', 'material', 'riso', 'sheer', 'sheer as glass']
 
-// The app in a look, with the circle on and a score open.
+// The app in a look, with a score open.
 export async function openIn(look: string, width = 390, height = 844) {
   const context = await newContext({
     viewport: { width, height },
@@ -346,7 +349,7 @@ export async function openIn(look: string, width = 390, height = 844) {
     (settings) => {
       localStorage['gakufu.settings'] ??= JSON.stringify(settings)
     },
-    { circle: 'on', look: name, ...(kind && { sheer: kind }) },
+    { look: name, ...(kind && { sheer: kind }) },
   )
   const page = await context.newPage()
   const errors: string[] = []
@@ -396,6 +399,11 @@ export async function motionsOf(page: Page): Promise<string[]> {
   })
   await page.locator('.circle-parting').waitFor({ state: 'detached' })
   return motions
+}
+
+// What names what is chosen in the open circle, and takes its measure.
+export function middleOn(page: Page) {
+  return circleOn(page).locator('.circle-middle')
 }
 
 export const placed = ({ x, y }: Point) => `${Math.round(x)} ${Math.round(y)}`

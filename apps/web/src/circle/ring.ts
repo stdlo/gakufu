@@ -7,10 +7,12 @@ export type Point = { x: number; y: number }
 export const WAYS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const
 export type Way = (typeof WAYS)[number]
 
-// How far the choices stand from the middle, in CSS pixels, and how far from
-// there a finger still means none of them.
+// How far the choices stand from the middle, in CSS pixels, how far from where it
+// came down a finger still means none of them, and how far the middle goes that a
+// tap is on.
 export const RADIUS = 96
-export const MIDDLE = 30
+const MIDDLE = 30
+const MIDDLE_RIM = 52
 // How far from the middle of its round place a finger is on a choice. The
 // places stand further apart than twice that, so between two it is on neither.
 const ON_CHOICE = 35
@@ -36,11 +38,6 @@ export type Screen = {
   top: number
   right: number
   bottom: number
-}
-
-// The place across a circle from another, which the way back takes.
-export function across(way: Way): Way {
-  return WAYS[(WAYS.indexOf(way) + 4) % 8] ?? way
 }
 
 function within(value: number, from: number, to: number): number {
@@ -95,16 +92,13 @@ export function choiceAt(
   return ways.find((way) => awayFrom(placeOf(way), from) <= ON_CHOICE)
 }
 
-// The finger that opened a circle, from when both met. It is `resting` until it
-// has gone somewhere. `known` is a slide by someone who knows the way, which
-// goes by its direction alone wherever the circle had to move to, and only
-// where `mayKnow` lets one be. `looking` is one by someone who reads the
-// circle, which goes by where the finger is on it. `start` is where it met the
-// circle that is open now, and `began` where it came down, before a choice's own
-// circle opened.
+// The finger that opened a circle, from when both met at `start`. It is
+// `resting` until it has gone somewhere. `known` is a slide by someone who knows
+// the way, which goes by its direction alone wherever the circle had to move to,
+// and only where `mayKnow` lets one be. `looking` is one by someone who reads the
+// circle, which goes by where the finger is on it.
 export type Slide = {
   middle: Point
-  began: Point
   start: Point
   since: number
   mayKnow: boolean
@@ -119,7 +113,6 @@ export function startSlide(
 ): Slide {
   return {
     middle,
-    began: at,
     start: at,
     since: time,
     mayKnow,
@@ -135,13 +128,12 @@ export function slideOn(slide: Slide, at: Point, time: number): Slide {
   return { ...slide, kind: isKnown ? 'known' : 'looking' }
 }
 
-// The choice a finger means, or nothing while it rests, and where it began. To
-// the hand that is the middle, also where the circle had to move away from it,
-// or another has opened since, and has a choice there.
+// The choice a finger means, or nothing while it rests, and where it came down.
+// To the hand that is the middle, also where the circle had to move away from it
+// and has a choice there.
 export function meant(slide: Slide, at: Point, ways: Way[]): Way | undefined {
   const gone = between(slide.start, at)
-  const isBack = awayFrom(slide.began, at) < MIDDLE
-  if (slide.kind === 'resting' || gone.away < MIDDLE || isBack) return undefined
+  if (slide.kind === 'resting' || gone.away < MIDDLE) return undefined
   if (slide.kind === 'looking') return choiceAt(at, slide.middle, ways)
   return gone.away > RIM ? undefined : towards(gone, ways)
 }
@@ -149,4 +141,9 @@ export function meant(slide: Slide, at: Point, ways: Way[]): Way | undefined {
 // Whether a tap is on a circle that stays open, and not on the page round it.
 export function isOnCircle(at: Point, middle: Point): boolean {
   return awayFrom(middle, at) <= RIM
+}
+
+// Whether a tap is on the middle, which says what is chosen.
+export function isOnMiddle(at: Point, middle: Point): boolean {
+  return awayFrom(middle, at) <= MIDDLE_RIM
 }

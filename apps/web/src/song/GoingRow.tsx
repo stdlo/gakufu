@@ -1,7 +1,7 @@
 import { durationText, durationTimes, type Song } from '@gakufu/song'
 import { secondsToPlay } from '@gakufu/song/play'
 import { useMemo } from 'react'
-import { FASTEST, percentOf, SLOWEST, SPEED_STEP } from '../Speed.tsx'
+import { FASTEST, percentOf, SLOWEST, SPEED_STEP } from '../speeds.ts'
 import { keepFocus } from '../keepFocus.ts'
 import type { Going } from './going.ts'
 

@@ -14,7 +14,7 @@ import type { Held } from './circle/circles.ts'
 import { FillingRing } from './circle/FillingRing.tsx'
 import { byApp, EVENT_PLACE, type ModeName } from './editor.ts'
 import { startFollowing, type Follower } from './following.ts'
-import { isReading, toNormal } from './modes.ts'
+import { isReading, toNormal, untouch } from './modes.ts'
 import { drawOverlay, place } from './overlay.ts'
 import { setLooker } from './placeInSight.ts'
 import { PassageMarks } from './PassageMarks.tsx'
@@ -101,8 +101,7 @@ export function ScoreSurface(props: {
   onRightClick: (held: Held) => void
   // A tap on a side of the page while reading: a turn on, or back.
   onTurn: (direction: 1 | -1) => void
-  // A tap in its middle while reading, or by touch round the music while
-  // viewing: the bars go, or come back.
+  // A tap in its middle while reading: the bars go, or come back.
   onFullScreen: () => void
   // A finger drawn sideways across the page while reading: on to the next
   // score of a list, or back.
@@ -599,11 +598,10 @@ export function ScoreSurface(props: {
       .findLast((line) => line.top <= at + 2)?.first
   }
 
-  // While viewing, a tap on the page round the music puts the bars away. A tap
-  // on the music goes no further than the music.
-  function tapToHide(): void {
-    if (mode.name !== 'view' || pressedBy() !== 'touch') return
-    props.onFullScreen()
+  // While viewing, a tap on the page round the music lets go of what is picked. A
+  // tap on the music goes no further than the music.
+  function tapToLetGo(): void {
+    if (pressedBy() === 'touch') update(untouch)
   }
 
   // While reading, a tap on either side turns the page, and one in the
@@ -710,7 +708,7 @@ export function ScoreSurface(props: {
         onPointerDown={({ pointerType }) => {
           isOnPage.current = pointerType !== 'mouse'
         }}
-        onClick={reading ? tapToRead : tapToHide}
+        onClick={reading ? tapToRead : tapToLetGo}
         onContextMenu={askAtPointer}
         {...(reading && swipeHandlers)}
       >

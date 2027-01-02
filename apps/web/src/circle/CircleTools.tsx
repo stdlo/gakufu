@@ -4,30 +4,28 @@ import type { Editor } from '../editor.ts'
 import { commandById } from '../lookup.ts'
 import { setEditing } from '../modes.ts'
 import { PlusSheet } from '../PlusSheet.tsx'
-import { usePlaying } from '../playback.ts'
-import { keepPageStill, takeFinger } from '../stillPage.ts'
+import { useSettings } from '../settings.ts'
 import { getEditor, update, useEditor } from '../store.ts'
 import type { Run } from '../Tool.tsx'
 import { CircleMenu } from './CircleMenu.tsx'
 import {
   choicesFor,
+  hasCircle,
   isOfThePage,
-  KIND_SIGN,
-  kindAtButton,
   modeFor,
   type Choice,
-  type CircleKind,
   type Held,
+  type HeldKind,
 } from './circles.ts'
-import { useCircleAtPointer } from './hasCircle.ts'
+import { take, takingOf } from './middle.ts'
 import { PointerMenu } from './PointerMenu.tsx'
+import type { Point } from './ring.ts'
 import { Said, type Taken } from './Said.tsx'
-import { SignOf } from './SignOf.tsx'
-import { usualPlace } from './usualPlace.ts'
+import type { Placed } from './useFinger.ts'
 import { goOnWriting } from './writing.ts'
 import './circle.css'
 
-const NAMED: Record<CircleKind, string> = {
+const NAMED: Record<HeldKind, string> = {
   note: 'What to do with the note',
   rest: 'What to do with the rest',
   measure: 'What to do with the measure',
@@ -39,61 +37,9 @@ const NAMED: Record<CircleKind, string> = {
   playing: 'What to do while it plays',
 }
 
-// The commands a circle offers itself, on it or among the choices of a choice.
-function commandsOn(choices: Choice[]): string[] {
-  return choices
-    .flatMap(({ command, ring = [] }) => [
-      command,
-      ...ring.map((one) => one.command),
-    ])
-    .flatMap((command) => (command?.id ? [command.id] : []))
-}
-
-// The round button at the thumb. It opens the circle for what is selected as a
-// finger comes down on it, so that a slide from there is a slide from a note.
-export function CircleButton(props: {
-  isOpen: boolean
-  onHold: (held: Held) => void
-}) {
-  // The score starts and ends playing by itself too.
-  usePlaying()
-  const selected = useEditor((editor) => kindAtButton(editor).kind)
-  // The finger that opens it is on the button.
-  function open(finger?: Required<Pick<Held, 'at' | 'by'>>) {
-    const editor = getEditor()
-    const kind = kindAtButton(editor)
-    const writing = editor.mode.name === 'notes' && { writing: editor }
-    const stands = usualPlace(kind.kind)
-    props.onHold({
-      ...kind,
-      at: stands,
-      place: 'usual',
-      stands,
-      ...finger,
-      ...writing,
-    })
-  }
-  return (
-    <button
-      className="circle-button"
-      aria-label="What to do"
-      aria-haspopup="menu"
-      aria-expanded={props.isOpen}
-      onPointerDown={(event) => {
-        if (event.button !== 0 || !event.isPrimary) return
-        event.preventDefault()
-        keepPageStill(event.target)
-        takeFinger()
-        const { clientX: x, clientY: y, pointerId } = event
-        open({ at: { x, y }, by: { pointerId } })
-      }}
-      // A key, and a screen reader, click with no press.
-      onClick={({ detail }) => {
-        if (detail === 0) open()
-      }}
-    >
-      <SignOf sign={KIND_SIGN[selected]} />
-    </button>
+function placedOf(choices: Choice[]): Placed[] {
+  return choices.flatMap((choice) =>
+    choice.way ? [{ ...choice, way: choice.way }] : [],
   )
 }
 
@@ -113,9 +59,11 @@ export function CircleTools(props: {
   const [taken, setTaken] = useState<Taken>()
   // The writing that goes on once what is held has been changed.
   const writing = useRef<Editor>(undefined)
+  // A choice that leaves the circle open changes what the next ones give.
+  const editor = useEditor((now) => (held ? now : undefined))
   const choices = useMemo(
-    () => (held ? choicesFor(getEditor(), held) : []),
-    [held],
+    () => (held && editor ? choicesFor(editor, held) : []),
+    [held, editor],
   )
 
   // Goes on writing, unless a choice has gone on to another mode, as to type a
@@ -124,7 +72,8 @@ export function CircleTools(props: {
     const was = writing.current
     writing.current = undefined
     const { mode, notice, offer } = getEditor()
-    if (!was || (mode.name !== 'normal' && mode.name !== 'notes')) return
+    const isDone = ['normal', 'measures', 'notes'].includes(mode.name)
+    if (!was || !isDone) return
     update((editor) => ({ ...goOnWriting(editor, was), notice, offer }))
   }
 
@@ -134,17 +83,21 @@ export function CircleTools(props: {
   }
 
   const isAtPointer = held?.place === 'pointer'
-  const isMenu = !useCircleAtPointer() && isAtPointer
+  const { rightClick } = useSettings()
+  const isMenu =
+    held !== undefined &&
+    isAtPointer &&
+    (rightClick === 'menu' || !hasCircle(held.kind))
 
   function choose({ command, takesAway }: Choice, stays: boolean) {
     if (!held) return
     if (!stays) letGo()
     // A choice for the page leaves the score as it is read.
     if (!isOfThePage(held.kind)) {
-      update((editor) => ({
-        ...setEditing(editor, true),
-        mode: modeFor(held, editor),
-      }))
+      update((now) => {
+        const editing = setEditing(now, true)
+        return { ...editing, mode: modeFor(held, editing) }
+      })
     }
     if (!command && isAtPointer) {
       writing.current = undefined
@@ -152,7 +105,11 @@ export function CircleTools(props: {
       return
     }
     if (!command) {
-      setMore(commandsOn(choices))
+      setMore(
+        placedOf(choices).flatMap(({ command: { id } = {} }) =>
+          id ? [id] : [],
+        ),
+      )
       return
     }
     const { score } = getEditor()
@@ -183,6 +140,22 @@ export function CircleTools(props: {
     } else goOn()
   }
 
+  // What the middle takes has its circle where that of the note stood, so that
+  // nothing moves under the finger.
+  function takeInstead(middle: Point) {
+    const now = getEditor()
+    if (!held) return
+    const { takes } = takingOf(now, held)
+    update((current) => take(current, takes))
+    onHold({
+      ...takes,
+      at: held.at,
+      place: held.place,
+      stands: middle,
+      ...(held.writing && { writing: held.writing }),
+    })
+  }
+
   function close() {
     letGo()
     goOn()
@@ -205,12 +178,14 @@ export function CircleTools(props: {
           onClose={close}
         />
       )}
-      {held && !isMenu && (
+      {held && editor && !isMenu && (
         <CircleMenu
           held={held}
           label={NAMED[held.kind]}
-          choices={choices}
+          choices={placedOf(choices)}
+          chosen={takingOf(editor, held)}
           onChoose={choose}
+          onTake={takeInstead}
           onClose={close}
         />
       )}
