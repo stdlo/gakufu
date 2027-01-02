@@ -131,7 +131,13 @@ import {
   typeKeys,
   typeRest,
 } from '../src/entry.ts'
-import { setBase, toggleDot, toggleTriplet } from '../src/lengths.ts'
+import {
+  setBase,
+  stepLength,
+  stepNeeds,
+  toggleDot,
+  toggleTriplet,
+} from '../src/lengths.ts'
 import {
   changePassage,
   passagesDrawnTo,
@@ -5988,6 +5994,51 @@ test('a longer length for one note is refused where it would take the note after
   // Over the rest that deleting the next note leaves, it fits.
   const cleared = select(remove(select(first, eventOf(0, 1))), eventOf(0, 0))
   assert.equal(written(keyed(cleared, '6').score, 0)[0], 'E4:half')
+})
+
+test('a note made longer or shorter goes a step at a time through the lengths, the dotted ones too, and stops at the last', () => {
+  const typed = type(toggleNotes(blank(1)), 'C')
+  let editor = select(toggleNotes(typed), eventOf(0, 0))
+  const stepTo = (by: 1 | -1, lengths: string[]) => {
+    for (const length of lengths) {
+      editor = stepLength(editor, by)
+      assert.equal(written(editor.score, 0)[0], `C5:${length}`)
+    }
+  }
+  stepTo(1, ['quarter.', 'half', 'half.', 'whole'])
+  assert.equal(stepNeeds(editor, 1), 'No note here is longer.')
+  assert.equal(stepLength(editor, 1).score, editor.score)
+  stepTo(-1, ['half.', 'half', 'quarter.', 'quarter', 'eighth.', 'eighth'])
+  stepTo(-1, ['16th', '32nd', '64th'])
+  assert.equal(stepNeeds(editor, -1), 'No note here is shorter.')
+  assert.equal(stepNeeds(undo(editor), -1), undefined)
+})
+
+test('several notes made longer each go a step from their own length, and change nothing where one has no room', () => {
+  let typed = typeRest(type(toggleNotes(blank(1)), 'C'))
+  typed = type(setBase(typed, 'eighth'), 'D')
+  const both: Editor = {
+    ...toggleNotes(typed),
+    selection: { anchor: eventOf(0, 0), head: eventOf(0, 2), by: 'person' },
+  }
+  const longer = stepLength(both, 1)
+  assert.deepEqual(written(longer.score, 0), [
+    'C5:quarter.',
+    'r:eighth',
+    'D5:eighth.',
+    'r:16th',
+    'r:quarter',
+  ])
+  assert.deepEqual(longer.selection?.head, eventOf(0, 2))
+  const refused = stepLength(select(editingOde(), eventOf(0, 0)), 1)
+  assert.equal(refused.notice, 'Doesn’t fit in measure 1.')
+})
+
+test('a note of a triplet made longer stays in its triplet', () => {
+  let editor = toggleTriplet(setBase(toggleNotes(blank()), 'eighth'))
+  editor = toggleNotes(type(editor, 'G'))
+  editor = stepLength(select(editor, eventOf(0, 0)), 1)
+  assert.equal(written(editor.score, 0)[0], 'G4:eighth.3')
 })
 
 test('a length or a dot on the last note of a measure is refused where it would take a note after the barline, and goes over rests there', () => {

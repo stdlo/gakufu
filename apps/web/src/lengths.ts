@@ -13,6 +13,7 @@ import {
   type DurationBase,
   type EventRef,
 } from '@gakufu/core'
+import { NOTHING_SELECTED } from './clipboard.ts'
 import {
   commit,
   commitInPlace,
@@ -35,12 +36,14 @@ function choose(editor: Editor, duration: Duration): Editor {
   return { ...editor, duration, isLengthChosen: true }
 }
 
-// Gives the typed length to every selected note when several events are
-// selected: each lasts over the rests after it, and where one would run
-// into the next note or the barline nothing changes.
+// Gives every selected note the length that `to` makes of its own, when several
+// events are selected: each lasts over the rests after it, and where one would
+// run into the next note or the barline nothing changes. The next note typed
+// has `duration`.
 function withDurations(
   editor: Editor,
   refs: EventRef[],
+  to: (from: Duration) => Duration,
   duration: Duration,
 ): Editor {
   const hasNotes = refs.some((ref) => !isRest(eventAt(editor.score, ref)))
@@ -50,7 +53,7 @@ function withDurations(
       duration,
     )
   }
-  const lasting = attempt(() => setDurations(editor.score, refs, duration))
+  const lasting = attempt(() => setDurations(editor.score, refs, to))
   if (!lasting) return refuse(editor, DOES_NOT_FIT)
   if ('runsOnIn' in lasting) {
     return refuse(editor, runsOn(editor, lasting.runsOnIn))
@@ -97,7 +100,7 @@ function withDuration(editor: Editor, duration: Duration): Editor {
   const { name } = editor.mode
   const only = refs.length === 1 ? refs[0] : undefined
   if (name === 'measures' || (name !== 'notes' && refs.length > 1)) {
-    return withDurations(editor, refs, duration)
+    return withDurations(editor, refs, () => duration, duration)
   }
   if (name === 'notes' || !only) return choose(editor, duration)
   // A note of a tuplet keeps its tuplet, as a note typed onto it would.
@@ -142,6 +145,64 @@ export function toggleDot(editor: Editor): Editor {
   const next: Duration = { base, dots: dots === 0 ? 1 : 0 }
   const dotted = tuplet ? { ...next, tuplet } : next
   return withDuration(editor, dotted)
+}
+
+// The lengths that a note goes through as it is made longer or shorter. From an
+// eighth up the dotted ones are among them.
+const STEPS: Duration[] = [
+  { base: '64th', dots: 0 },
+  { base: '32nd', dots: 0 },
+  { base: '16th', dots: 0 },
+  { base: 'eighth', dots: 0 },
+  { base: 'eighth', dots: 1 },
+  { base: 'quarter', dots: 0 },
+  { base: 'quarter', dots: 1 },
+  { base: 'half', dots: 0 },
+  { base: 'half', dots: 1 },
+  { base: 'whole', dots: 0 },
+]
+
+// The step after a length, or the one before. A length that is no step itself
+// goes to the nearest that is longer, or shorter.
+function besideLength(
+  { base, dots }: Duration,
+  by: 1 | -1,
+): Duration | undefined {
+  const ticks = durationTicks({ base, dots })
+  return by === 1
+    ? STEPS.find((step) => durationTicks(step) > ticks)
+    : STEPS.findLast((step) => durationTicks(step) < ticks)
+}
+
+// The length that the selected note has once it is a step longer, or shorter: of
+// several, the first of them, and of rests alone, the first rest.
+export function nextLength(editor: Editor, by: 1 | -1): Duration | undefined {
+  const events = selected(editor).map((ref) => eventAt(editor.score, ref))
+  const first = events.find((event) => !isRest(event)) ?? events[0]
+  return first && besideLength(first.duration, by)
+}
+
+// Why what is selected is made no longer, or no shorter, where it is not.
+export function stepNeeds(editor: Editor, by: 1 | -1): string | undefined {
+  if (!editor.selection) return NOTHING_SELECTED
+  if (nextLength(editor, by)) return undefined
+  return by === 1 ? 'No note here is longer.' : 'No note here is shorter.'
+}
+
+// Makes the selected note a step longer, or shorter, and each of several by a
+// step of its own.
+export function stepLength(editor: Editor, by: 1 | -1): Editor {
+  const next = nextLength(editor, by)
+  if (!next) return refuse(editor, stepNeeds(editor, by) ?? DOES_NOT_FIT)
+  const refs = selected(editor)
+  return refs.length > 1
+    ? withDurations(
+        editor,
+        refs,
+        (from) => besideLength(from, by) ?? from,
+        next,
+      )
+    : withDuration(editor, next)
 }
 
 export function toggleTriplet(editor: Editor): Editor {

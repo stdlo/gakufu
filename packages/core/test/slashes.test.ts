@@ -314,10 +314,10 @@ test('slashes on the beat given the length they have stay on the beat', () => {
   const score = staffOf([[[event('C4', 'half'), event('C4', 'half')]]])
   const { score: slashed } = slashOnBeats(score, refs(0, 1))
   const quarter = { base: 'quarter', dots: 0 } as const
-  assert.deepEqual(setDurations(slashed, refs(0, 1, 2, 3), quarter), {
-    score: slashed,
-    removed: {},
-  })
+  assert.deepEqual(
+    setDurations(slashed, refs(0, 1, 2, 3), () => quarter),
+    { score: slashed, removed: {} },
+  )
 })
 
 test('a slash in a rhythm is tied to a slash after it, and not to a note, and one on a beat is not tied', () => {

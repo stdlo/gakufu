@@ -320,7 +320,7 @@ function copiedLines(editor: Editor): CopiedLine[] {
 
 // Why Copy and Cut do nothing with nothing selected, and Paste with nothing
 // copied.
-const NOTHING_SELECTED = 'Nothing selected. Select a note first.'
+export const NOTHING_SELECTED = 'Nothing selected. Select a note first.'
 const NOTHING_COPIED = 'Nothing copied. Select notes, then “Copy”.'
 
 export function copyNeeds(editor: Editor): string | undefined {

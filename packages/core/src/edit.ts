@@ -144,15 +144,15 @@ export function setDuration(
   return { score: changed, removed }
 }
 
-// Gives each of these notes a new length, as `setDuration` gives one. A
-// longer note takes the place of the rests after it, and of nothing else:
-// where it would run into another note or past its barline, nothing
-// changes and the measure is handed back. Rests among the events are
-// passed over. A note of a tuplet keeps its tuplet.
+// Gives each of these notes the length that `to` makes of its own, as
+// `setDuration` gives one. A longer note takes the place of the rests after it,
+// and of nothing else: where it would run into another note or past its
+// barline, nothing changes and the measure is handed back. Rests among the
+// events are passed over. A note of a tuplet keeps its tuplet.
 export function setDurations(
   score: Score,
   refs: EventRef[],
-  duration: Duration,
+  to: (from: Duration) => Duration,
 ): Lasting | { runsOnIn: number } {
   // The last of each measure first, so that one made shorter, with a rest
   // after it, moves none still to come.
@@ -162,7 +162,9 @@ export function setDurations(
   let changed = score
   let removed: MarksRemoved = {}
   for (const ref of notes) {
-    const { tuplet } = eventAt(changed, ref).duration
+    const has = eventAt(changed, ref).duration
+    const { tuplet } = has
+    const duration = to(has)
     const fitted =
       tuplet && !duration.tuplet ? { ...duration, tuplet } : duration
     const { events } = voiceAt(changed, ref)

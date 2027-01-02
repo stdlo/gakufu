@@ -10,7 +10,13 @@ import { BOTH_STAVES, selectBothStaves } from './selection.ts'
 import { redo, undo, type Editor, type ModeName } from './editor.ts'
 import { MOVING_COMMANDS } from './movingCommands.ts'
 import { invertNeeds, invertSelected } from './chordShapes.ts'
-import { setBase, toggleDot, toggleTriplet } from './lengths.ts'
+import {
+  setBase,
+  stepLength,
+  stepNeeds,
+  toggleDot,
+  toggleTriplet,
+} from './lengths.ts'
 import { addAbove, pickNeeds, pickStep } from './chordNotes.ts'
 import { tie, typeChordNote } from './entry.ts'
 import { lengthPicture, TRIPLET_PICTURE } from './pictures.ts'
@@ -69,6 +75,26 @@ export const NOTE_COMMANDS: Command[] = [
     words: 'dotted longer half more',
     key: '.',
     edit: toggleDot,
+  },
+  {
+    kind: 'lengths',
+    button: 'more',
+    id: 'shorter',
+    in: 'normal',
+    title: 'Shorter',
+    words: 'length half dot less',
+    edit: (e) => stepLength(e, -1),
+    idle: (e) => stepNeeds(e, -1),
+  },
+  {
+    kind: 'lengths',
+    button: 'more',
+    id: 'longer',
+    in: 'normal',
+    title: 'Longer',
+    words: 'length double dot more',
+    edit: (e) => stepLength(e, 1),
+    idle: (e) => stepNeeds(e, 1),
   },
   {
     kind: 'lengths',
