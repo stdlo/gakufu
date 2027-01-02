@@ -632,6 +632,14 @@ test('under a lyric’s box a mouse has the hyphen, a space, the verses, and the
   await tool('Space').click()
   await page.keyboard.type('to')
   assert.equal(await second.inputValue(), 'ry to')
+  // The hyphen's button carries several words on as it does one, where its
+  // key would be typed in them.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
+  await tool('Carry word on with a hyphen').click()
+  assert.equal(await second.inputValue(), '')
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await second.inputValue(), 'ry to-')
   await tool('Previous verse').click()
   await box.waitFor()
   assert.deepEqual(errors, [])

@@ -253,7 +253,6 @@ export function isOffered(command: Command, where: Where): boolean {
   if (command.on && ![command.on].flat().includes(where.instrument)) {
     return false
   }
-  if (command.isForOneWord && where.hasSeveralWords) return false
   if (!isChosen(command, where)) return false
   if (command.reading && !where.isReading) return false
   if (command.typing && !where.isTyping) return false
@@ -282,6 +281,7 @@ export function commandOn(key: string, where: Where): Command | undefined {
   const offered = COMMANDS.filter(
     (command) =>
       keysOf(command).includes(key) &&
+      !(command.isForOneWord && where.hasSeveralWords) &&
       isOffered(asTool(command), where) &&
       (!where.isReading || isForReading(command)),
   )

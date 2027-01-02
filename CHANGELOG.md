@@ -74,6 +74,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 - Two words can be sung on one note: `Shift+Space` puts a space in a note's words, as does “Space”, under the lyric box for a mouse and under the score for a finger, and `Space` still goes to the next note.
 - `Space` in the lyric box goes on from a note that has several words already, where it put a space after them.
+- The hyphen's button carries on a note's words where there are several, where it was dimmed.
 - By touch “Words as text” is in the “+” of a word.
 - With a mouse a lyric's box has buttons under it for the hyphen, the verse before and after, and the words a note earlier or later, and a press leaves the box open.
 - Note dims what can do nothing now: Copy and Cut with nothing selected, Paste with nothing copied, One note and the inversions with no chord selected.
