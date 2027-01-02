@@ -563,7 +563,7 @@ for (const [instrument, title] of [
       'button:not([popovertarget], header > *), [popovertarget=play-in]'
     // Each with what its More leaves out, as the circle it opens from, or the bar, has it.
     for (const [mode, what, ...onCircle] of [
-      ['normal', undefined, 'Sharpen', 'Flatten', 'Repeat'],
+      ['normal', undefined, 'Sharp', 'Flat', 'Repeat'],
       ['notes', 'Notes'],
       ['fingers', 'Fingers'],
       ['lyrics', 'Words'],

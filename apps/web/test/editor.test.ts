@@ -923,8 +923,8 @@ test('each letter key runs what it stands for', () => {
       'Next note',
       'Staff below',
       'Staff above',
-      'Down a step',
-      'Up a step',
+      'Lower',
+      'Higher',
       'Previous measure',
       'Next measure',
       'Whole measure',
@@ -5550,13 +5550,13 @@ test('with the arrows as the letters, an arrow does what its letter does, and Sh
     ),
     ['Previous note', 'Staff below', 'Staff above', 'Next note'],
   )
-  assert.equal(titled('ArrowUp', { shift: true }), 'Up a step')
-  assert.equal(titled('ArrowDown', { shift: true }), 'Down a step')
+  assert.equal(titled('ArrowUp', { shift: true }), 'Higher')
+  assert.equal(titled('ArrowDown', { shift: true }), 'Lower')
   assert.equal(titled('ArrowRight', { shift: true }), 'Select to next note')
   // As other notation programs have them, up and down change the pitch.
   assert.equal(
     commandFor(press('ArrowUp'), at('normal', 'piano'))?.title,
-    'Up a step',
+    'Higher',
   )
 })
 
@@ -5568,7 +5568,7 @@ test('what names a command’s keys follows how the arrows are read, and a text 
   const keysAt = (where: Where, title: string) =>
     keysIn(where).find(({ command }) => command.title === title)?.keys
   const normal = { ...at('normal', 'piano'), arrows: 'letters' } as const
-  assert.deepEqual(keysAt(normal, 'Up a step'), ['Shift+ArrowUp', 'Shift+K'])
+  assert.deepEqual(keysAt(normal, 'Higher'), ['Shift+ArrowUp', 'Shift+K'])
   assert.deepEqual(keysAt(normal, 'Staff above'), [
     'ArrowUp',
     'Alt+ArrowUp',
@@ -6567,7 +6567,7 @@ test('each issue offers what can be done about it, and last to leave it as it is
     ['Fine as written'],
     ['Fine as written'],
     ['Remove it', 'Keep it'],
-    ['Up an octave', 'Fine as written'],
+    ['An octave higher', 'Fine as written'],
     ['Fine as written'],
   ])
 })

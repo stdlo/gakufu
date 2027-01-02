@@ -389,7 +389,7 @@ test('Enter says so where no issue is left, and in Notes the Note menu moves a c
   await page.getByText('No issues.').waitFor()
   await page.keyboard.press('n')
   await page.locator('.systems .vf-notehead').first().click({ force: true })
-  await pressInNote(page, 'Up an octave')
+  await pressInNote(page, 'An octave higher')
   assert.equal((await melodyIn(page, 0))[0], 'E5')
   assert.deepEqual(errors, [])
 })

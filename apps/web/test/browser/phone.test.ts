@@ -56,7 +56,7 @@ for (const [width, height] of UPRIGHT) {
     await chooseOnCircle(page, 'Higher')
     const first = await notehead(page, 0)
     await page.touchscreen.tap(first.x, first.y)
-    await change(page, 'Octave down')
+    await change(page, 'An octave lower')
     await chooseOnCircle(page, 'Lower')
     const third = await notehead(page, 2)
     await page.touchscreen.tap(third.x, third.y)

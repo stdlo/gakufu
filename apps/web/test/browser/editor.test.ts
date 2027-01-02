@@ -718,7 +718,7 @@ test('a press on the music that closes something open over it changes nothing', 
   await page.setViewportSize({ width: 1600, height: 900 })
   await openSample(page, 'Ode to Joy')
   for (const key of ['e', 'Home', 'n']) await page.keyboard.press(key)
-  await page.getByRole('button', { name: 'Flatten' }).click()
+  await page.getByRole('button', { name: 'Flat' }).click()
   const before = await savedScore(page, 'Ode to Joy')
   assert.notDeepEqual(before.parts, odeToJoy().parts)
   const { x, y } = await overNote(page, 1)

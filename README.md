@@ -387,12 +387,12 @@ Every key, by the modes it works in; `?` opens Help with those used most in the 
 | `5` | Length: quarter note |
 | `6` | Length: half note |
 | `7` | Length: whole note |
-| `↑` or `Shift+K` | Up a step |
-| `↓` or `Shift+J` | Down a step |
-| `Ctrl+↑` or `Ctrl+Shift+K` | Up an octave |
-| `Ctrl+↓` or `Ctrl+Shift+J` | Down an octave |
-| `+` | Sharpen |
-| `-` | Flatten |
+| `↑` or `Shift+K` | Higher |
+| `↓` or `Shift+J` | Lower |
+| `Ctrl+↑` or `Ctrl+Shift+K` | An octave higher |
+| `Ctrl+↓` or `Ctrl+Shift+J` | An octave lower |
+| `+` | Sharp |
+| `-` | Flat |
 | `⌫` | Delete |
 | `Ctrl+X` | Cut |
 | `Ctrl+V` | Paste |

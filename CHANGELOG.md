@@ -78,6 +78,7 @@ What changed for whoever uses Gakufu, one line a change. Each line is under the 
 
 ### Writing music
 
+- What changes a note has one name on every screen: Higher and Lower, Sharp and Flat, and An octave higher or lower. “Up a step”, “Sharpen”, and the other names of before still find them.
 - While a score is changed its title and composer are typed over where they stand on the page, and a press on the clef, the key, or the time at its start opens one menu of its key, its time, and its instrument.
 - By touch Write brings up one keyboard with five tabs, Notes, Words, Chords, Fingers, and Marks, in place of a row of tools for each, and a tap on the music leaves the tab that is on as it is.
 - On a computer the modes have the same five names in the same order: “Chord names” is “Chords”, and Marks is one of them. Measures is the button “Whole measure”, and “Words as text” is “Paste a verse”. The old names still find them.

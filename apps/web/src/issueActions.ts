@@ -218,7 +218,7 @@ export function fixesFor(issue: Issue, score: Score): Fix[] {
     isInRange(octaveMoved(score, issue, by), issue.at)
   if (isMoved) {
     fixes.push({
-      label: kind === 'low' ? 'Up an octave' : 'Down an octave',
+      label: kind === 'low' ? 'An octave higher' : 'An octave lower',
       does: (editor) => fixed(editor, octaveMoved(editor.score, issue, by)),
     })
   }
