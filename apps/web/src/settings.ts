@@ -10,7 +10,7 @@ import {
   wearLook,
   type LookName,
 } from './looks.ts'
-import { isHandheld } from './pointer.ts'
+import { isAndroid, isHandheld } from './pointer.ts'
 
 const OFFERED = {
   look: LOOK_NAMES,
@@ -83,9 +83,15 @@ export const CHOICES: {
   [Key in keyof Settings]: readonly Settings[Key][]
 } = OFFERED
 
+// The look a device starts in: a phone and a tablet in the one made after
+// their own, which is Android's or iOS's, and a computer in the first.
+function firstLook(): LookName {
+  if (isAndroid()) return 'material'
+  return isHandheld() ? 'sheer' : FALLBACK
+}
+
 const DEFAULTS: Settings = {
-  // A phone and a tablet start in the look made after their own.
-  look: isHandheld() ? 'sheer' : FALLBACK,
+  look: firstLook(),
   riso: 'full',
   sheer: 'vellum',
   theme: 'system',

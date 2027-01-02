@@ -86,11 +86,11 @@
   outline-offset: 3px;
 }
 
-/* Each look has a fourth of the row, however few there are, so that its picture
-   stays small. The last fourth is for the kinds of the look that is worn, where
-   it has kinds: one over the other, beside the pictures. */
+/* Each look has a fifth of the row, and the last fifth is for the kinds of the
+   look that is worn, where it has kinds: one over the other, beside the
+   pictures. */
 [data-setting='look'] .pictures > label {
-  max-width: calc((100% - 3 * var(--space-8)) / 4);
+  max-width: calc((100% - 4 * var(--space-8)) / 5);
 }
 
 /* One over the other, joined, in the middle of the room they have, and as
@@ -100,7 +100,7 @@
   flex: none;
   flex-direction: column;
   align-self: center;
-  width: calc((100% - 3 * var(--space-8)) / 4);
+  width: calc((100% - 4 * var(--space-8)) / 5);
 }
 
 /* The looks' row has room for the two kinds, each as high as any control,

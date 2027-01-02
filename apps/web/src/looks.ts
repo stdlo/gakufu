@@ -4,7 +4,7 @@
 
 import { loadFonts } from './fonts.ts'
 
-export const LOOK_NAMES = ['label', 'riso', 'sheer'] as const
+export const LOOK_NAMES = ['label', 'riso', 'sheer', 'material'] as const
 
 export type LookName = (typeof LOOK_NAMES)[number]
 
@@ -53,6 +53,13 @@ export const LOOKS: Record<
       vellum: () => import('./looks/sheer/vellum.css'),
       glass: () => import('./looks/sheer/glass.css'),
     },
+  },
+  // After an Android app, as Google's Material 3 draws one: tones made from
+  // the one colour, round buttons, and sheets that cast a shadow.
+  material: {
+    name: 'Material',
+    ground: 'either',
+    stylesheet: () => import('./looks/material.css'),
   },
 }
 

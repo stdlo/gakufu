@@ -331,6 +331,7 @@ export function AppOptions({ isInSight }: { isInSight: boolean }) {
           label: LOOKS.label.name,
           riso: LOOKS.riso.name,
           sheer: LOOKS.sheer.name,
+          material: LOOKS.material.name,
         }}
         picture={(look) =>
           hasLooks || look === settings.look ? (

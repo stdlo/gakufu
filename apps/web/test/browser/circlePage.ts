@@ -332,7 +332,7 @@ export const SCREENS = [
   [820, 1180],
 ] as const
 
-export const LOOKS = ['label', 'riso', 'sheer', 'sheer as glass']
+export const LOOKS = ['label', 'material', 'riso', 'sheer', 'sheer as glass']
 
 // The app in a look, with the circle on and a score open.
 export async function openIn(look: string, width = 390, height = 844) {

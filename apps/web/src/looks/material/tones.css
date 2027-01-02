@@ -1,0 +1,187 @@
+/* The tones of the Material look: each of the app's colours as the one colour
+   that an Android phone makes all of its own from, in a light scheme and a
+   dark one. They are the tonal spot scheme of 2025, as Google's
+   material-color-utilities 0.4.0 works it out, and are named here by what they
+   are for. In Material's own words, the light scheme's first and the dark one's
+   second where they differ:
+
+   ground     surface container, surface
+   bar        surface container
+   paper      surface, surface container
+   sheet      surface container low, surface container high
+   ink        on surface
+   soft       on surface variant
+   outline    outline
+   faint      outline variant
+   tonal      secondary container
+   raised     primary container
+   on-raised  on primary container */
+[data-look='material'][data-accent='vermilion'] {
+  --material-ground: #ffe9e5;
+  --material-bar: #ffe9e5;
+  --material-paper: #fff8f6;
+  --material-sheet: #fff0ed;
+  --material-ink: #3e2f2c;
+  --material-soft: #6d5b57;
+  --material-outline: #8a7672;
+  --material-faint: #c3ada8;
+  --material-tonal: #ffdad2;
+  --material-raised: #fdad9b;
+  --material-on-raised: #622d21;
+}
+
+[data-look='material'][data-accent='amber'] {
+  --material-ground: #fcebde;
+  --material-bar: #fcebde;
+  --material-paper: #fff8f5;
+  --material-sheet: #fff1e7;
+  --material-ink: #3c3026;
+  --material-soft: #6b5c50;
+  --material-outline: #87786b;
+  --material-faint: #c1afa0;
+  --material-tonal: #ffdcbe;
+  --material-raised: #fbbd81;
+  --material-on-raised: #613907;
+}
+
+[data-look='material'][data-accent='teal'] {
+  --material-ground: #e7f0ed;
+  --material-bar: #e7f0ed;
+  --material-paper: #f6faf8;
+  --material-sheet: #eef5f3;
+  --material-ink: #2a3433;
+  --material-soft: #56615f;
+  --material-outline: #727d7b;
+  --material-faint: #a9b4b2;
+  --material-tonal: #cce8e3;
+  --material-raised: #a9f0e5;
+  --material-on-raised: #055c54;
+}
+
+[data-look='material'][data-accent='blue'] {
+  --material-ground: #ededf6;
+  --material-bar: #ededf6;
+  --material-paper: #faf8fe;
+  --material-sheet: #f3f3fa;
+  --material-ink: #30323a;
+  --material-soft: #5c5f68;
+  --material-outline: #787a84;
+  --material-faint: #b0b1bc;
+  --material-tonal: #dce2f9;
+  --material-raised: #b8cbff;
+  --material-on-raised: #30436e;
+}
+
+[data-look='material'][data-accent='violet'] {
+  --material-ground: #f2ecf6;
+  --material-bar: #f2ecf6;
+  --material-paper: #fdf8fe;
+  --material-sheet: #f7f2fa;
+  --material-ink: #34313a;
+  --material-soft: #615d68;
+  --material-outline: #7d7984;
+  --material-faint: #b5b0bb;
+  --material-tonal: #e7def8;
+  --material-raised: #d0c1fa;
+  --material-on-raised: #463b6a;
+}
+
+[data-look='material'][data-accent='rose'] {
+  --material-ground: #fde9ec;
+  --material-bar: #fde9ec;
+  --material-paper: #fff8f7;
+  --material-sheet: #fff0f2;
+  --material-ink: #3d2f32;
+  --material-soft: #6c5b5e;
+  --material-outline: #887679;
+  --material-faint: #c2adb0;
+  --material-tonal: #ffd9e0;
+  --material-raised: #f8acbd;
+  --material-on-raised: #602b3a;
+}
+
+@media screen {
+  [data-look='material'][data-dark][data-accent='vermilion'] {
+    --material-ground: #130d0b;
+    --material-bar: #221715;
+    --material-paper: #221715;
+    --material-sheet: #291d1a;
+    --material-ink: #f9e0db;
+    --material-soft: #bca6a1;
+    --material-outline: #84716d;
+    --material-faint: #554441;
+    --material-tonal: #51342e;
+    --material-raised: #76453a;
+    --material-on-raised: #ffdbd4;
+  }
+
+  [data-look='material'][data-dark][data-accent='amber'] {
+    --material-ground: #120d08;
+    --material-bar: #201811;
+    --material-paper: #201811;
+    --material-sheet: #271e16;
+    --material-ink: #f6e2d2;
+    --material-soft: #b9a89a;
+    --material-outline: #827366;
+    --material-faint: #52463a;
+    --material-tonal: #4c3722;
+    --material-raised: #6f4b24;
+    --material-on-raised: #ffddc0;
+  }
+
+  [data-look='material'][data-dark][data-accent='teal'] {
+    --material-ground: #0a0f0e;
+    --material-bar: #131b1a;
+    --material-paper: #131b1a;
+    --material-sheet: #192120;
+    --material-ink: #dce8e5;
+    --material-soft: #a2adab;
+    --material-outline: #6d7875;
+    --material-faint: #3f4a48;
+    --material-tonal: #27403c;
+    --material-raised: #265b54;
+    --material-on-raised: #b8eee5;
+  }
+
+  [data-look='material'][data-dark][data-accent='blue'] {
+    --material-ground: #0d0e12;
+    --material-bar: #17191f;
+    --material-paper: #17191f;
+    --material-sheet: #1d1f26;
+    --material-ink: #e4e5f0;
+    --material-soft: #a9aab5;
+    --material-outline: #73757f;
+    --material-faint: #454850;
+    --material-tonal: #343b4d;
+    --material-raised: #445274;
+    --material-on-raised: #dae3ff;
+  }
+
+  [data-look='material'][data-dark][data-accent='violet'] {
+    --material-ground: #0f0e12;
+    --material-bar: #1a191f;
+    --material-paper: #1a191f;
+    --material-sheet: #211e26;
+    --material-ink: #e9e3ef;
+    --material-soft: #aea9b4;
+    --material-outline: #78747e;
+    --material-faint: #4a4650;
+    --material-tonal: #3e394c;
+    --material-raised: #564d73;
+    --material-on-raised: #e8deff;
+  }
+
+  [data-look='material'][data-dark][data-accent='rose'] {
+    --material-ground: #130c0e;
+    --material-bar: #211719;
+    --material-paper: #211719;
+    --material-sheet: #281d1f;
+    --material-ink: #f7e0e3;
+    --material-soft: #baa6a9;
+    --material-outline: #837174;
+    --material-faint: #534447;
+    --material-tonal: #4f343a;
+    --material-raised: #744550;
+    --material-on-raised: #ffdae0;
+  }
+}

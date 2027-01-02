@@ -169,7 +169,7 @@ test('what is copied is pasted in another score, or let go of', async () => {
   assert.deepEqual(errors, [])
 })
 
-for (const look of ['label', 'riso', 'sheer'] as const) {
+for (const look of ['label', 'material', 'riso', 'sheer'] as const) {
   test(`what a finger is told over the foot of the page can be read in the look ${look}`, async () => {
     const { page, errors } = await openApp(390, 844, 'on')
     await page.evaluate((look) => {

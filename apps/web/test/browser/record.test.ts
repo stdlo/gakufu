@@ -315,6 +315,7 @@ test('nothing of a tool stands behind the top bar: each face, and each step of R
   }
   for (const settings of [
     { look: 'label' },
+    { look: 'material' },
     { look: 'riso' },
     { look: 'sheer', sheer: 'vellum' },
     { look: 'sheer', sheer: 'glass' },

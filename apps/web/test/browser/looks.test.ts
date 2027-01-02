@@ -88,7 +88,7 @@ function tooClose(page: Page): Promise<string[]> {
         '--on-pressed',
         '--accent-soft',
         4.5,
-        ['label', 'sheer'],
+        ['label', 'material', 'sheer'],
       ],
       [
         'what is on the first ink',
@@ -103,12 +103,45 @@ function tooClose(page: Page): Promise<string[]> {
         '--on-accent',
         '--accent',
         4.5,
-        ['label', 'sheer'],
+        ['label', 'material', 'sheer'],
       ],
       ['the round label’s print', '--paper', '--label-ground', 4.5, ['label']],
+      // What opens over the page in Material, and its tonal buttons.
+      ['ink on a sheet', '--ink', '--material-sheet', 4.5, ['material']],
+      [
+        'small print on a sheet',
+        '--soft',
+        '--material-sheet',
+        4.5,
+        ['material'],
+      ],
+      [
+        'the colour on a sheet',
+        '--accent',
+        '--material-sheet',
+        4.5,
+        ['material'],
+      ],
+      ['a problem on a sheet', '--warn', '--material-sheet', 4.5, ['material']],
+      [
+        'a field’s edge on a sheet',
+        '--field-edge',
+        '--material-sheet',
+        3,
+        ['material'],
+      ],
+      ['ink on a tonal button', '--ink', '--material-tonal', 4.5, ['material']],
+      [
+        'the sign on the raised button',
+        '--material-on-raised',
+        '--material-raised',
+        4.5,
+        ['material'],
+      ],
     ]
     const grounds: Record<string, boolean[]> = {
       label: [false, true],
+      material: [false, true],
       riso: [false],
       sheer: [false, true],
     }
@@ -257,14 +290,14 @@ test('in every look, on every ground, paper, and colour, words read and the mode
   await openSample(page, 'Ode to Joy')
   // Options has a picture of each look, and so every look's stylesheet.
   await openOptions(page)
-  for (const look of ['label', 'riso', 'sheer']) {
+  for (const look of ['label', 'material', 'riso', 'sheer']) {
     await page.locator(`.miniature[data-look=${look}] .mini-bar`).waitFor()
   }
   assert.deepEqual(await tooClose(page), [])
   assert.deepEqual(errors, [])
 })
 
-const LOOKS = ['label', 'riso', 'sheer']
+const LOOKS = ['label', 'material', 'riso', 'sheer']
 
 // The app with some settings chosen before it opens.
 async function openWith(
@@ -2620,6 +2653,8 @@ async function heldAsHovered(
 test('in every look, light and dark, what is held down differs from what the pointer is over: a button, a fold, a row, a choice, a picture of a menu, and a line of Find', async () => {
   const worn: Record<string, string>[] = [
     { look: 'label', theme: 'light' },
+    { look: 'material', theme: 'light' },
+    { look: 'material', theme: 'dark' },
     { look: 'riso' },
     { look: 'sheer', sheer: 'vellum', theme: 'light' },
     { look: 'sheer', sheer: 'glass', theme: 'dark' },
@@ -2829,6 +2864,14 @@ test('a start paints the ground and the bar of the look last worn before anythin
     [
       { look: 'label', theme: 'dark' },
       { ground: 'rgb(9, 9, 9)', bar: '#0f0f0e' },
+    ],
+    [
+      { look: 'material', theme: 'light' },
+      { ground: 'rgb(255, 233, 229)', bar: '#ffe9e5' },
+    ],
+    [
+      { look: 'material', theme: 'dark' },
+      { ground: 'rgb(19, 13, 11)', bar: '#221715' },
     ],
     [{ look: 'riso' }, { ground: 'rgb(241, 234, 217)', bar: '#fcf8ee' }],
     [

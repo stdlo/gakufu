@@ -20,7 +20,7 @@ const TONES = fileURLToPath(
   ),
 )
 
-const LOOKS = ['label', 'riso', 'sheer']
+const LOOKS = ['label', 'material', 'riso', 'sheer']
 
 // Where on the page the fields of each file that has any are found. A file
 // that gets its first field gets a line here, and `walk` a way to it.

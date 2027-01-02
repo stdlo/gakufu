@@ -187,7 +187,7 @@ test('a tool in a window goes on as the score under it is left, has the whole sc
 })
 
 test('the bar of every tool has all the tools’ names and Options whole, with Options at its end, down to the narrowest phone, in every look', async () => {
-  const looks = ['label', 'riso', 'sheer']
+  const looks = ['label', 'material', 'riso', 'sheer']
   const devices = [
     { widths: [1280, 820], options: {} },
     { widths: [820, 390, 320], options: { hasTouch: true, isMobile: true } },
@@ -678,7 +678,7 @@ test('the metronome’s sound is chosen on it and kept, and Options over a tool 
 test('all of a tool is in sight on the smallest phone and in a small window, in every look', async () => {
   const { page, errors } = await openApp()
   const cut: string[] = []
-  for (const look of ['label', 'riso', 'sheer']) {
+  for (const look of ['label', 'material', 'riso', 'sheer']) {
     await page.evaluate(
       (settings) => localStorage.setItem('gakufu.settings', settings),
       JSON.stringify({ look }),

@@ -705,7 +705,7 @@ async function assertHeads(page: Page, worn: string): Promise<void> {
 }
 
 test('a tablet’s library has the app’s name at the left of Options and the list under both, held either way, in every look', async () => {
-  for (const look of ['label', 'riso', 'sheer']) {
+  for (const look of ['label', 'material', 'riso', 'sheer']) {
     const { page, errors } = await openLibrary({
       ...PHONE,
       viewport: { width: 820, height: 1180 },
@@ -727,6 +727,7 @@ test('a tablet’s library has the app’s name at the left of Options and the l
 test('a phone’s library has its buttons in one line at the foot and Options at the top, each as large as a fingertip and named, with a word on New alone, and the app’s name at the left of Options, on the narrowest too, in every look', async () => {
   for (const [look, width] of [
     ['label', 320],
+    ['material', 320],
     ['riso', 320],
     ['sheer', 320],
     ['sheer', 390],

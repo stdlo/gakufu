@@ -1,0 +1,353 @@
+/* The Material look, after an app on an Android phone, as Google's Material 3
+   draws one: https://m3.material.io. Every ground is a tone of the one colour,
+   a button is round and has no edge, what is chosen is filled with the colour,
+   and what lies over the page is told by its tone and its shadow, with no line
+   round it. The names of the tones are in `material/tones.css`. */
+@import './material/tones.css';
+
+[data-look='material'] {
+  --paper: var(--material-paper);
+  --desk: var(--material-ground);
+  --ink: var(--material-ink);
+  --chrome: var(--material-bar);
+  --edge: var(--material-faint);
+  --field-edge: var(--material-outline);
+  --soft: var(--material-soft);
+  /* Far from vermilion, which Material's own red for an error is not. */
+  --warn: #9c1458;
+  --accent-soft: var(--accent);
+  --on-pressed: var(--on-accent);
+  --round-small: 8px;
+  --round: 24px;
+  --round-large: 28px;
+  --small-font: system-ui, sans-serif;
+  --text-label: 0.85rem;
+  --small-case: none;
+  --small-spacing: 0;
+  --sticker-most: 164px;
+  /* The corners of a menu, a row, and the round button, between the two. */
+  --material-corner: 16px;
+  /* The edge of what opens over the page, which its shadow draws on a light
+     page and nothing would on a dark one. */
+  --material-rim: transparent;
+  /* How far over the page something stands: a button, and what opens. */
+  --material-raised-low:
+    0 1px 2px var(--shadow-over), 0 1px 3px 1px var(--shadow-near);
+  --material-raised-high:
+    0 1px 3px var(--shadow-over), 0 4px 8px 3px var(--shadow-near);
+}
+
+[data-look='material'][data-paper='cream'] {
+  --paper: #f2e8d0;
+}
+
+[data-look='material'][data-paper='grey'] {
+  --paper: #e8e7e1;
+}
+
+@media screen {
+  [data-look='material'][data-dark] {
+    --warn: #ff7ab0;
+    --material-rim: var(--material-faint);
+  }
+
+  [data-look='material'][data-dark][data-paper='cream'] {
+    --paper: #242017;
+  }
+
+  [data-look='material'][data-dark][data-paper='grey'] {
+    --paper: #252423;
+  }
+
+  /* A button is a tone and has no edge. The tone is its paper, which is what
+     every rule draws a button from, held down and under the pointer too. */
+  [data-look='material'] :is(button, .button, .tool) {
+    --paper: var(--material-tonal);
+    --edge: transparent;
+    font-weight: 500;
+  }
+
+  [data-look='material'] :is(button, .button) {
+    border-color: transparent;
+  }
+
+  [data-look='material'] :is(input, select, textarea) {
+    border-radius: var(--round-small);
+  }
+
+  /* A joined choice: each answer a shape of its own, with a gap between, the
+     chosen one round. */
+  [data-look='material'] .segmented {
+    --paper: var(--material-tonal);
+    --edge: transparent;
+  }
+
+  [data-look='material'] .segmented > button,
+  [data-look='material'] .segmented > label > span {
+    border-radius: var(--round-small);
+    background-clip: padding-box;
+  }
+
+  [data-look='material'] .segmented > button[aria-pressed='true'],
+  [data-look='material'] .segmented > button[aria-selected='true'],
+  [data-look='material'] .segmented > label > input:checked + span {
+    border-radius: var(--round);
+  }
+
+  [data-look='material'] .segmented:not(.kinds) > * + * {
+    border-left-width: 2px;
+  }
+
+  /* A switch: a small knob in an outlined track, and a large one in a filled
+     track once it is on. */
+  [data-look='material'] input[role='switch'] {
+    border-width: 2px;
+    border-radius: var(--round);
+  }
+
+  [data-look='material'] input[role='switch']::before {
+    border-radius: 50%;
+  }
+
+  [data-look='material'] input[role='switch']:not(:checked) {
+    --switch-gap: calc(var(--switch-height) / 4 - 2px);
+    background: var(--material-tonal);
+  }
+
+  [data-look='material'] input[role='switch']:not(:checked)::before {
+    background: var(--field-edge);
+  }
+
+  /* The bars have no line: a tone tells them from the page. */
+  [data-look='material']
+    :is(
+      .bar,
+      .list-bar,
+      .status,
+      .report,
+      .find-line,
+      .verse-text,
+      .under-score:not(:empty)
+    ) {
+    border-color: transparent;
+  }
+
+  [data-look='material'] .bar.edit .joined {
+    --paper: var(--material-tonal);
+    --edge: transparent;
+  }
+
+  /* What opens over the page. */
+  [data-look='material'] :is(.popover, .palette, .menu [role='menu'], .update) {
+    --paper: var(--material-sheet);
+    --over-shadow: var(--material-raised-high);
+    border-color: var(--material-rim);
+  }
+
+  [data-look='material'] .menu [role='menu'] {
+    border-radius: var(--material-corner);
+  }
+
+  /* It comes from the side its button is on. */
+  [data-look='material'] .popover {
+    --opens-from-place: 0 -12px;
+  }
+
+  [data-look='material'] .popover[data-over] {
+    --opens-from-place: 0 12px;
+  }
+
+  [data-look='material'] .popover-heading h2 {
+    font-family: var(--title-font);
+    font-size: 1.35rem;
+    font-weight: 400;
+  }
+
+  /* A sheet at the foot, with the handle it is drawn down by. */
+  [data-look='material'] .plus-sheet {
+    --chrome: var(--material-sheet);
+    border-color: var(--material-rim);
+    border-radius: var(--round-large) var(--round-large) 0 0;
+    box-shadow: var(--material-raised-high);
+  }
+
+  [data-look='material'] .plus-sheet .tool {
+    background: var(--paper);
+  }
+
+  [data-look='material'] .plus-sheet > .popover-heading::before {
+    width: 32px;
+    background: var(--soft);
+  }
+
+  /* What is said over the foot of the page, and where something was. */
+  [data-look='material'] :is(.at-foot > .saying, .circle-said) {
+    --chrome: var(--material-sheet);
+    border-color: var(--material-rim);
+    box-shadow: var(--material-raised-high);
+  }
+
+  /* The circle, and the button that opens it, which is Material's floating
+     button. */
+  [data-look='material'] .circle {
+    --chrome: var(--material-sheet);
+  }
+
+  [data-look='material'] .circle > .circle-plate {
+    border-color: var(--material-rim);
+    box-shadow: var(--material-raised-high);
+  }
+
+  [data-look='material'] .circle-button {
+    border: none;
+    border-radius: var(--material-corner);
+    background: var(--material-raised);
+    box-shadow: var(--material-raised-high);
+    color: var(--material-on-raised);
+  }
+
+  [data-look='material'] .by-thumb > .plays > .tool {
+    box-shadow: var(--material-raised-high);
+  }
+
+  /* The round buttons over a score by touch. */
+  [data-look='material']
+    .bar.top[data-bare]
+    :is(.way-back, .options-opener, .steps) {
+    --paper: var(--material-tonal);
+    --edge: transparent;
+  }
+
+  [data-look='material'] .bar.top[data-bare] :is(.way-back, .options-opener),
+  [data-look='material'] .bar.top[data-bare] > .steps > .tool {
+    box-shadow: var(--material-raised-low);
+  }
+
+  /* The library: its name in the app's own letters, and its rows one list, each
+     a shape of its own, the first and the last with larger corners. */
+  [data-look='material'] .top-line > h1 {
+    font-family: var(--title-font);
+    font-size: 2.1rem;
+    font-weight: 400;
+    letter-spacing: normal;
+  }
+
+  [data-look='material'] :is(.library, .record) .rows {
+    gap: var(--space-2);
+
+    > li {
+      border-color: transparent;
+      border-radius: var(--space-4);
+
+      &:first-child {
+        border-start-start-radius: var(--material-corner);
+        border-start-end-radius: var(--material-corner);
+      }
+
+      &:last-child {
+        border-end-start-radius: var(--material-corner);
+        border-end-end-radius: var(--material-corner);
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    [data-look='material']
+      :is(.library, .record)
+      .rows
+      > li:hover:not(:has(> a:active)) {
+      background: color-mix(in srgb, var(--ink) 8%, var(--paper));
+    }
+  }
+
+  [data-look='material'] .library .choosing-bar {
+    --paper: var(--material-sheet);
+    border-color: transparent;
+    box-shadow: var(--material-raised-high);
+  }
+
+  /* The row at the foot of a phone is a bar that floats, with New filled and
+     the others their signs alone on it. */
+  @media (pointer: coarse) {
+    [data-look='material'] .library[data-help='library'] > header {
+      border-radius: var(--touch);
+      background: var(--material-bar);
+      box-shadow: var(--material-raised-high);
+    }
+
+    [data-look='material'] .library[data-help='library'] > header > button {
+      box-shadow: none;
+    }
+
+    [data-look='material']
+      .library[data-help='library']
+      > header
+      > button:not(
+        .primary,
+        [popovertarget='options'],
+        [aria-expanded='true']
+      ) {
+      --paper: var(--material-bar);
+    }
+  }
+
+  /* The round label is a disc of the colour's own container. */
+  [data-look='material'] .sticker {
+    background: var(--material-raised);
+    color: var(--material-on-raised);
+  }
+
+  /* Its picture in Options. */
+  .miniature[data-look='material'] :is(.mini-bar, .mini-foot) {
+    border-color: transparent;
+  }
+
+  .miniature[data-look='material'] .mini-bar .pressed {
+    height: 5px;
+    border: none;
+    border-radius: var(--round);
+  }
+
+  .miniature[data-look='material'] .mini-paper {
+    border-radius: var(--round-small);
+  }
+
+  .miniature[data-look='material'] .mini-foot i {
+    border-radius: var(--space-2);
+  }
+}
+
+/* A slider is a thick track, filled up to a thin handle with a gap on either
+   side of it. The handle draws both parts of the track, each as an edge of its
+   own that reaches past the end of the slider, which cuts it off. */
+@media screen and (forced-colors: none) {
+  [data-look='material'] input[type='range'] {
+    --material-track: linear-gradient(
+        to right,
+        var(--accent) 50%,
+        var(--material-tonal) 0
+      )
+      0 1 / 0 100vw / 0 calc(100vw + 6px);
+    appearance: none;
+    height: 24px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  [data-look='material'] input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    width: 4px;
+    height: 24px;
+    border-image: var(--material-track);
+    background: var(--accent);
+  }
+
+  [data-look='material'] input[type='range']::-moz-range-thumb {
+    width: 4px;
+    height: 24px;
+    border: none;
+    border-radius: 0;
+    border-image: var(--material-track);
+    background: var(--accent);
+  }
+}
